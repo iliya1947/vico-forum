@@ -195,3 +195,18 @@ Exact head #402: `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, два diagnostic-o
 Добавлены только диагностические фазы в `tests/browser/forum-control/check.py` и aggregate DB probe при failure в `.github/workflows/forum-control-browser.yml`. Вывод: fixed phase markers, HTTP status, allowlisted MCP status/code/transport, GitHub publication/verification/webhook ACK, counts зарегистрированных/принятых/начатых/завершённых/опубликованных запросов и исходов. DB probe ограничен disposable loopback DB и проверяет database/schema. Не выводятся token/code/cookie/IDs/private payload/worker logs. Self-check: exact head/base и compare подтверждены, только 2 fixture/workflow files, все 45 прежних assert statements сохранены, lost-initial-POST-ACK/redelivery и отказ workflow сохранены, production code не менялся. Runtime и syntax execution не проверены; CI/acceptance не запускались Леной.
 
 Мира — выполнить применимый targeted diagnostic acceptance на этом exact head и вернуть Лене конкретный первый failing phase, safe MCP/GitHub markers и aggregate DB-state. Диагностический запуск не является доказательством устранения B-F02. Stage B HOLD; Stage C не начинать.
+
+
+## B-F02 — targeted diagnostic evidence от Миры
+
+Diagnostic-only exact head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance `46195845942`: FAIL.
+
+Установлено:
+- Owner/consent, tools list, read-only denial и новый read+write+offline OAuth grant проходят; code exchange HTTP 200.
+- `read_admin_overview` и 10 status polls остаются `pending / registered`.
+- Ни одного GitHub fixture marker нет: installation-token/repository/inbox/find/publish/webhook/error handlers не наблюдались.
+- Aggregate DB после failure: `registered=1 accepted=0 started=0 finished=0 published=0 read_ok=0 denied=0 unavailable=0`.
+
+Следовательно наблюдаемый failure находится после durable request registration и до первого фактического HTTP request, дошедшего до local GitHub fixture / webhook acceptance. Overview reader/receipt/result-release ещё не стартовали.
+
+Следующий bounded шаг: сравнить Worker→GitHub adapter/local fetch seam с последним сопоставимым рабочим локальным transport path и установить точную причину. Не чинить по догадке. После подтверждения причины — локальная correction с сохранением исходного lost-initial-POST-ACK/redelivery сценария и security boundaries. Затем source self-check и новый stable exact head Мире. CI/acceptance не запускать и не читать.
