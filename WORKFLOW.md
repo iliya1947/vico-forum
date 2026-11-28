@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-Stage B принятого `PLAN.md`: correction B-F01 на #402 exact head `9cca32e66474434abb690482598db4cd44bb3b06` прошёл полный CI `46175882665` — **PASS**. Coordinator checkpoint остаётся **HOLD** из-за B-F02: обязательный Forum-control local OAuth/GitHub Chromium acceptance `46176491366` воспроизводимо FAIL на attempt 1 и rerun attempt 2 после успешного Owner/consent checkpoint, до `canonical-overview-through-github-receipt`. Остальные 19 реально запущенных acceptance-наборов PASS. Correction возвращён Лене; Stage C заблокирован.
+Stage B принятого `PLAN.md`: correction B-F01 на #402 exact head `9cca32e66474434abb690482598db4cd44bb3b06` прошёл полный CI `46175882665` — **PASS**. Coordinator checkpoint остаётся **HOLD** из-за B-F02: обязательный Forum-control local OAuth/GitHub Chromium acceptance `46176491366` воспроизводимо FAIL на attempt 1 и rerun attempt 2 после успешного Owner/consent checkpoint, до `canonical-overview-through-github-receipt`. Остальные 19 реально запущенных acceptance-наборов PASS. Лена подготовила diagnostic-only head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`; причина пока не установлена. Ожидается targeted diagnostic acceptance Миры. Stage C заблокирован.
 
 ## Назначение
 
@@ -25,7 +25,7 @@ Stage B принятого `PLAN.md`: correction B-F01 на #402 exact head `9cc
 
 ## Следующий переход
 
-Лена локализует и исправляет только B-F02 из `stages/B/REVIEW.md`: воспроизводимый connected failure в bounded post-consent Stage-B GitHub/receipt path. Точная внутренняя причина текущим secret-safe harness не установлена; не исправлять по предположению. После source self-check передать Мире новый stable exact head #402. CI/acceptance запускает и анализирует только Мира. **Stage C зарезервирован за Лёвой, но до PASS Stage B не активируется.**
+Мира — targeted diagnostic acceptance на #402 exact head `fef456028d4b01ab68e4a7f920f632d7a29f16a4` с новым secret-safe выводом. Передать Лене первый failing phase, относящиеся safe MCP/GitHub markers и aggregate DB-state. Лена затем локализует и исправляет подтверждённую причину B-F02, не ослабляя transport/security/lost-ACK boundaries. Контекст: последний раздел `agents/lena.md`. Диагностический head не является исправлением B-F02; CI/acceptance запускает и анализирует только Мира. **Stage C зарезервирован за Лёвой, но до PASS Stage B не активируется.**
 
 ## Параллельные AI product-tracks
 
