@@ -9,7 +9,7 @@
 Implementation PR: **#403**  
 Branch: `feature/user-ai-u1`  
 Base: `main` at `99b40480cb4d777298aafb1ffae7f28cf0c6085d`  
-Stable implementation head: `f17bd79edb3c2b35aee47ac5669513dbd404bfda`
+Stable implementation head: `d6578d092a62db52606bc5099b9e5d37f82e0b92`
 
 Обязательный вход:
 
@@ -51,4 +51,13 @@ Stable implementation head: `f17bd79edb3c2b35aee47ac5669513dbd404bfda`
 6. Source self-check: прочитан diff/изменённый runtime, сверены native auth/locale/permission/public reader contracts и scope; exact-head source assertions подтвердили 17 файлов, 37 уникальных feature keys, 58 связанных message keys в canonical EN/ru/he packs и fingerprints, 12 intent patterns и Worker/private route wiring. Исправлены выявленные до handoff недостатки: admission после body, контекстные best-answer/report/placement predicates, различение search/feature intent, закрытый server-only registry, private 5xx, точное сопоставление public section names.
 7. Ограничения: это детерминированные правила, не multilingual semantic retrieval и не модель. Для локального contextual navigation переиспользован существующий public topic-page reader; bounded retrieval projection принадлежит U3. Полный build/typecheck/lint/unit/database runtime и connected acceptance **не проверены** — CI/checks/acceptance не запускались и их результаты не читались Ада. Stage 6 и U2+ не начаты.
 
-Следующий агент: Business-Мира запускает применимые CI/checks на exact head, проводит coordinator checkpoint по U1 и `PLAN.md`. U1 PASS не присваивать до её проверки. U2 не начинать до PASS; merge не выполнять.
+## Correction U1-F01 (28.11.2026)
+
+По [coordinator finding](../stages/user-ai/U1-REVIEW.md) заменены четыре буквальных пробела перед `route` на эквивалентный quantifier ` {4}` в `app/consultant/consultant.test.ts:291`. Production-код не изменён.
+
+- Предыдущий head: `f17bd79edb3c2b35aee47ac5669513dbd404bfda`.
+- Новый stable exact head: `d6578d092a62db52606bc5099b9e5d37f82e0b92`.
+- Source self-check: сравнение Git подтвердило ровно один изменённый файл, одну заменённую строку; прочитан новый blob и проверено полное равенство ожидаемому локальному изменению. JS-сопоставление исходного и исправленного regex на текущем routes.ts дало одинаковые 79 совпадений (значения и позиции); на дополненных примерах с 0–8 пробелами и табуляцией — одинаковые 80 совпадений. PR #403 и ветка подтверждены на новом head.
+- CI/acceptance не запускались и не анализировались Адой. Фактическое прохождение lint и runtime checks не проверено.
+
+Следующий агент: Business-Мира запускает применимые CI/checks и повторяет coordinator checkpoint всего U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до PASS; merge не выполнять.
