@@ -288,7 +288,7 @@ describe("Consultant deterministic canonical navigation", () => {
   });
   it("matches every catalog link against a real registered route and every label against current translations", async () => {
     const source = readFileSync(new URL("../routes.ts", import.meta.url), "utf8");
-    const patterns = ["/:locale", ...[...source.matchAll(/^    route\("([^"*]+)", "routes\//gm)].map(match => "/:locale/" + match[1])];
+    const patterns = ["/:locale", ...[...source.matchAll(/^ {4}route\("([^"*]+)", "routes\//gm)].map(match => "/:locale/" + match[1])];
     const disclosure = projectDisclosure(snapshot(PERMISSION_CATALOG, "owner", true), true);
     for (const locale of ["en", "ru", "he"]) {
       const env = setup({ locale });
