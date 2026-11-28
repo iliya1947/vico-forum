@@ -8,6 +8,7 @@ import threading
 import uuid
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import os
 import secrets
@@ -38,6 +39,49 @@ fixture_errors = []
 fixture_lock = threading.Lock()
 
 
+def diagnostic(label):
+    # Only fixed phase labels, integer HTTP statuses, and allowlisted states.
+    # Never pass exception text, URLs, headers, identifiers, or response bodies.
+    print("FORUM_CONTROL_DIAG " + label, flush=True)
+
+
+def safe_state(value, allowed):
+    return value if isinstance(value, str) and value in allowed else "other"
+
+
+def describe_mcp(reply):
+    diagnostic("mcp-http-" + str(reply.status))
+    if reply.status != 200:
+        return
+    try:
+        body = reply.json()
+        result = body.get("result")
+        if not isinstance(result, dict):
+            diagnostic("mcp-no-result")
+            return
+        if result.get("isError") is True:
+            diagnostic("mcp-tool-error")
+            return
+        content = result.get("structuredContent")
+        if not isinstance(content, dict):
+            diagnostic("mcp-no-structured-content")
+            return
+        states = ("pending", "read-ok", "denied", "conflict", "stale", "unavailable", "outcome-unknown")
+        codes = ("registered", "accepted", "started", "receipt-unavailable", "receipt-unverified",
+            "receipt-state-changed", "request-delivery-unconfirmed", "transport-unavailable",
+            "overview", "overview-denied", "overview-unavailable", "result-unavailable",
+            "delivery-expired", "request-id-conflict")
+        if "status" in content:
+            diagnostic("mcp-state-" + safe_state(content["status"], states))
+        if "code" in content:
+            diagnostic("mcp-code-" + safe_state(content["code"], codes))
+        if "transport" in content:
+            diagnostic("mcp-transport-" + safe_state(content["transport"],
+                ("pending", "published", "unavailable", "outcome-unknown")))
+    except Exception:
+        diagnostic("mcp-diagnostic-unparseable")
+
+
 def deliver(comment):
     raw = json.dumps({"action": "created", "repository": repository, "issue": issue,
         "sender": bot, "installation": {"id": 234}, "comment": comment}).encode()
@@ -45,8 +89,17 @@ def deliver(comment):
     webhook = Request(origin + "/api/forum-control/webhook", data=raw, headers={
         "Content-Type": "application/json", "X-GitHub-Event": "issue_comment",
         "X-GitHub-Delivery": str(uuid.uuid4()), "X-Hub-Signature-256": signature}, method="POST")
-    with urlopen(webhook, timeout=4) as response:
-        assert response.status == 202
+    diagnostic("webhook-send")
+    try:
+        with urlopen(webhook, timeout=4) as response:
+            diagnostic("webhook-http-" + str(response.status))
+            assert response.status == 202
+    except HTTPError as error:
+        diagnostic("webhook-http-" + str(error.code))
+        raise
+    except Exception:
+        diagnostic("webhook-no-ack")
+        raise
 
 
 class GitHubFixture(BaseHTTPRequestHandler):
@@ -66,18 +119,23 @@ class GitHubFixture(BaseHTTPRequestHandler):
             assert self.headers.get("Authorization") == "Bearer local-installation-token"
             path = urlparse(self.path).path
             if path == repo_path:
+                diagnostic("github-repository")
                 return self.reply(200, repository)
             if path == issue_path:
+                diagnostic("github-inbox")
                 return self.reply(200, issue)
             with fixture_lock:
                 saved = list(comments)
             if path == issue_path + "/comments":
+                diagnostic("github-find")
                 return self.reply(200, saved)
             for comment in saved:
                 if path == repo_path + "/issues/comments/" + str(comment["id"]):
+                    diagnostic("github-verify")
                     return self.reply(200, comment)
             raise AssertionError("Unknown local GitHub endpoint")
         except Exception:
+            diagnostic("github-get-error")
             fixture_errors.append(True)
             self.reply(500, {})
 
@@ -87,6 +145,7 @@ class GitHubFixture(BaseHTTPRequestHandler):
             assert 0 < size < 4096
             data = json.loads(self.rfile.read(size))
             if self.path == "/app/installations/234/access_tokens":
+                diagnostic("github-installation-token")
                 assert self.headers.get("Authorization", "").startswith("Bearer ey")
                 assert data == {"repository_ids": [123], "permissions": {"issues": "write"}}
                 return self.reply(201, {"token": "local-installation-token",
@@ -107,14 +166,17 @@ class GitHubFixture(BaseHTTPRequestHandler):
                 first_request = envelope["kind"] == "request" and not deliveries
                 if envelope["kind"] == "request":
                     deliveries.append(comment)
+            diagnostic("github-published-" + envelope["kind"])
             if envelope["kind"] == "request":
                 deliver(comment)
                 # The first request reached GitHub and its webhook, but its
                 # POST acknowledgement is deliberately lost.
                 if first_request:
+                    diagnostic("github-lost-initial-post-ack")
                     return self.reply(502, {})
             return self.reply(201, comment)
         except Exception:
+            diagnostic("github-post-error")
             fixture_errors.append(True)
             self.reply(500, {})
 
@@ -123,6 +185,7 @@ def run():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox"])
         external = []
+        diagnose = False
         # Independent confidential client: never share the Owner browser cookie jar.
         client = pw.request.new_context()
         def context():
@@ -177,15 +240,20 @@ def run():
             assert query.get("state") == [state] and query.get("iss") == [issuer]
             reply = form("token", grant_type="authorization_code", code=query["code"][0],
                 code_verifier=verifier, redirect_uri=callback, resource=resource)
+            if diagnose:
+                diagnostic("oauth-code-exchange-http-" + str(reply.status))
             assert reply.status == 200, "Native code exchange failed"
             data = reply.json()
             assert data["token_type"] == "Bearer"
             return data
 
         def mcp(token, method, params):
-            return client.post(resource, headers={"Authorization": "Bearer " + token,
+            reply = client.post(resource, headers={"Authorization": "Bearer " + token,
                 "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25"},
                 data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, max_redirects=0)
+            if diagnose:
+                describe_mcp(reply)
+            return reply
 
         owner = context()
         page = owner.new_page()
@@ -202,32 +270,43 @@ def run():
         assert "code" not in parse_qs(urlparse(page.url).query)
         print("FORUM_CONTROL_BROWSER exact-owner-and-consent", flush=True)
 
+        diagnose = True
+        diagnostic("stage-b-list-tools")
         listed = mcp(read_token, "tools/list", {}).json()["result"]["tools"]
         assert [x["name"] for x in listed] == ["read_admin_overview", "read_request_status"]
         args = {"taskId": "e8a018dd-8428-45d0-8a39-95a2f9bbab01", "targetIndex": 0, "stepIndex": 0}
+        diagnostic("stage-b-read-only-denial")
         assert mcp(read_token, "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["isError"]
+        diagnostic("stage-b-mint-both-scopes")
         both = mint(page, [read, write, "offline_access"])
+        diagnostic("stage-b-overview-call")
         overview = mcp(both["access_token"], "tools/call", {"name": "read_admin_overview"}).json()["result"]["structuredContent"]
         request_id = overview["requestId"]
         for _ in range(10):
             if overview["status"] != "pending":
                 break
+            diagnostic("stage-b-poll-status")
             state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
                 "arguments": {"requestId": request_id}}).json()["result"]["structuredContent"]
             overview = state.get("receipt", state)
+        diagnostic("stage-b-receipt-status")
         assert overview["status"] == "read-ok", "Canonical overview receipt missing"
+        diagnostic("stage-b-receipt-projection")
         projection = overview["result"]["projection"]
         assert overview["result"]["source"] == "web" and overview["result"]["coverage"] == "complete"
         assert projection["counts"]["categories"] >= 1 and projection["counts"]["sections"] >= 1
+        diagnostic("stage-b-receipt-marker")
         assert any(event["targetLabel"] == "stage-b-private-marker" and event["action"] == "category.created"
             for event in projection["recent"])
         state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
             "arguments": {"requestId": request_id}}).json()["result"]["structuredContent"]
         assert state["transport"] == "published" and state["receipt"] == overview
+        diagnostic("stage-b-foreign-grant-denial")
         # Same Owner, different admitted grant: no previous projection.
         foreign_status = mcp(read_token, "tools/call", {"name": "read_request_status",
             "arguments": {"requestId": request_id}})
         assert foreign_status.status == 401 or foreign_status.json()["result"]["isError"]
+        diagnostic("stage-b-github-envelope")
         with fixture_lock:
             matching = [json.loads(c["body"]) for c in comments if json.loads(c["body"])["requestId"] == request_id]
         assert {e["kind"] for e in matching} == {"request", "receipt"}
@@ -237,12 +316,14 @@ def run():
             original = next(c for c in deliveries if json.loads(c["body"])["requestId"] == request_id)
         # Redelivery after completion must not execute another read or change
         # the saved result. DB scenarios separately exercise concurrent claims.
+        diagnostic("stage-b-redelivery")
         deliver(original)
         state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
             "arguments": {"requestId": request_id}}).json()["result"]["structuredContent"]
         assert state["transport"] == "published" and state["receipt"] == overview
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER canonical-overview-through-github-receipt", flush=True)
+        diagnose = False
         assert mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]["status"] == "unavailable"
         rotated = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"], resource=resource)
         assert rotated.status == 200, "Native refresh failed"
