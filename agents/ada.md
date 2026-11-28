@@ -9,7 +9,7 @@
 Implementation PR: **#403**  
 Branch: `feature/user-ai-u1`  
 Base: `main` at `99b40480cb4d777298aafb1ffae7f28cf0c6085d`  
-Stable implementation head: `d6578d092a62db52606bc5099b9e5d37f82e0b92`
+Stable implementation head: `52749be1ebd137358093a3b4b3e01645f33e7030`
 
 Обязательный вход:
 
@@ -59,5 +59,15 @@ Stable implementation head: `d6578d092a62db52606bc5099b9e5d37f82e0b92`
 - Новый stable exact head: `d6578d092a62db52606bc5099b9e5d37f82e0b92`.
 - Source self-check: сравнение Git подтвердило ровно один изменённый файл, одну заменённую строку; прочитан новый blob и проверено полное равенство ожидаемому локальному изменению. JS-сопоставление исходного и исправленного regex на текущем routes.ts дало одинаковые 79 совпадений (значения и позиции); на дополненных примерах с 0–8 пробелами и табуляцией — одинаковые 80 совпадений. PR #403 и ветка подтверждены на новом head.
 - CI/acceptance не запускались и не анализировались Адой. Фактическое прохождение lint и runtime checks не проверено.
+
+## Correction U1-F02 (29.11.2026)
+
+По [coordinator finding](../stages/user-ai/U1-REVIEW.md) устранена подтверждённая причина TS6307: в `tsconfig.node.json` добавлен единственный явный include для `app/consultant/disclosure.server.ts`.
+
+- Предыдущий head: `d6578d092a62db52606bc5099b9e5d37f82e0b92`.
+- Новый stable exact head: `52749be1ebd137358093a3b4b3e01645f33e7030`.
+- Source self-check: Git compare подтвердил ровно один commit, один файл, одну добавленную строку; прочитан новый blob и проверено полное равенство ожидаемой правке. JSON-конфигурация отличается только новым include. Проверены imports всех новых U1-модулей, достижимых из node project: disclosure, DB admission и оба изменённых DB tests. Все их прямые зависимости включены в node graph; ранее существовавшие транзитивные зависимости не изменены относительно принятого main. Cloudflare project уже покрывает app/**/* и db/**/*.
+- `projectDisclosure` остаётся единым canonical module, runtime и тесты не изменены. PR #403 и ветка подтверждены на новом head.
+- CI/acceptance не запускались и не анализировались Адой. Фактическое прохождение Typecheck и остальных checks не проверено.
 
 Следующий агент: Business-Мира запускает применимые CI/checks и повторяет coordinator checkpoint всего U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до PASS; merge не выполнять.
