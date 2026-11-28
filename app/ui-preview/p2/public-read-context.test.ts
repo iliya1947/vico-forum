@@ -42,10 +42,10 @@ describe("P2 first production ForumReader and registry contexts", () => {
     expect(topic).toMatchObject({
       id: P0_TOPIC_ID, authorId: "sample-author", authorName: "Preview author",
       section: { id: "sample-section", category: { id: "sample-category" } },
-      isSolved: false, isClosed: false, title: { id: "p0-topic-title-revision" },
+      isSolved: false, isClosed: false, visibilityVersion: 0, title: { id: "p0-topic-title-revision" },
     });
     expect(topic?.posts[0]).toMatchObject({
-      id: "p0-first-post", authorId: "sample-author", parentPostId: null,
+      id: "p0-first-post", authorId: "sample-author", parentPostId: null, visibilityVersion: 0,
       body: { id: "p0-post-body-revision",
         originalContent: P0_POST_BODY + "\n\n![P0 fixture image](vico-attachment:" + P0_ATTACHMENT_ID + ")" },
       attachments: [{ id: P0_ATTACHMENT_ID, detectedType: "png", byteSize: 79 }],
@@ -114,8 +114,10 @@ describe("P2 first production ForumReader and registry contexts", () => {
     const page = await createP2ForumReader(deleted).readTopicPage(P0_TOPIC_ID);
     expect(page?.authorName).toBe("Deleted user");
     expect(page?.authorIdentityKind).toBe("deleted");
-    expect(page?.posts[0]?.authorName).toBe("Deleted user");
-    expect(page?.posts[0]?.authorImage).toBeNull();
+    const post = page?.posts[0];
+    if (!post || post.kind === "hidden") throw new Error("Expected visible fixture post");
+    expect(post.authorName).toBe("Deleted user");
+    expect(post.authorImage).toBeNull();
     const text = JSON.stringify(page);
     expect(text).not.toContain("Inactive member");
     expect(text).not.toContain("deactivatedAt");
@@ -129,7 +131,9 @@ describe("P2 first production ForumReader and registry contexts", () => {
       previewActorId(data, selected);
       const topic = await reader.readTopicPage(P0_TOPIC_ID);
       expect(topic?.authorId).toBe("sample-author");
-      expect(topic?.posts[0]?.authorId).toBe("sample-author");
+      const post = topic?.posts[0];
+      if (!post || post.kind === "hidden") throw new Error("Expected visible fixture post");
+      expect(post.authorId).toBe("sample-author");
     }
   });
 

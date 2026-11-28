@@ -1,3 +1,4 @@
+import { verificationAndSignIn } from "./registration-test-support";
 import { describe, expect, it, vi } from "vitest";
 import { AccountSecurityError, authSessionForRequest } from "../../auth/request-context";
 import { action as accountAction, loader as accountLoader } from "../../routes/settings-account";
@@ -386,6 +387,7 @@ describe("P2-B7b1 password change via original protected Settings action and Aut
       password: "Preview-New-Account-2026!",
     }));
     expect(created.status).toBe(200);
+    await verificationAndSignIn(flow, baseURL, "new-change-password@preview.invalid", "Preview-New-Account-2026!");
     const current = (await flow.runtime.getSession(new Headers())).session!;
     const updated = await settingsAction(flow, changeRequest(current.user.id, current.session.id,
       "Preview-New-Account-2026!", changed));

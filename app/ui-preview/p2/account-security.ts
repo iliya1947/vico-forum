@@ -87,8 +87,13 @@ export function createP2AccountSecurityRuntime(
       const { now, fresh } = verifyLiveSession(selected);
       const linkedMethods = [...new Set(account.methods)];
       const hasPassword = linkedMethods.includes("password");
+      const lifecycle = {
+        email: selected.user.email, emailVerified: selected.user.emailVerified,
+        ...(linkedMethods.includes("google") ? { googleAccountId: "preview-google-account:" + selected.user.id } : {}),
+        pendingEmailChange: null,
+      };
       if (!fresh) {
-        return { linkedMethods, hasPassword, sessionAccess: "not-fresh" as const, sessions: [] };
+        return { ...lifecycle, linkedMethods, hasPassword, sessionAccess: "not-fresh" as const, sessions: [] };
       }
 
       // The current auth session may be transient (new email or Google account)
@@ -109,7 +114,7 @@ export function createP2AccountSecurityRuntime(
         deviceLabel: safeDeviceLabel(selected.session.userAgent),
       });
       sessions.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id));
-      return { linkedMethods, hasPassword, sessionAccess: "ready" as const, sessions };
+      return { ...lifecycle, linkedMethods, hasPassword, sessionAccess: "ready" as const, sessions };
     },
     async changePassword(headers, identity, currentPassword, newPassword) {
       void headers; // The original Settings route independently checks same-Origin.

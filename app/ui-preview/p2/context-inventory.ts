@@ -7,6 +7,7 @@
  * This is a contract inventory, NOT a claim that P2 has provided every value.
  */
 export const P2_WORKER_CONTEXTS = [
+  "authMailRuntimeContext",
   "requestAttemptCollectorContext",
   "forumReaderContext",
   "forumWriterContext",
@@ -31,6 +32,10 @@ export const P2_WORKER_CONTEXTS = [
   "ownerProfileContext",
   "ownerAccountLifecycleContext",
   "authorizationContext",
+  "forumStructureReaderContext",
+  "forumStructureWriterContext",
+  "topicMoveWriterContext",
+  "hiddenQueueContext",
   "userMeasureContext",
   "complaintSubmissionContext",
   "complaintQueueContext",

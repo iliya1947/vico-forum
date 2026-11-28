@@ -32,6 +32,7 @@ export interface PreviewRawTopic {
   readonly isSolved: boolean;
   readonly isClosed: boolean;
   readonly closureVersion: number;
+  readonly visibilityVersion: number;
   readonly needsDetails: boolean;
   readonly duplicateOf: string | null;
   readonly duplicateDisputed: boolean;
@@ -44,6 +45,7 @@ export interface PreviewRawPost {
   readonly topicId: string;
   readonly authorId: string;
   readonly parentPostId: string | null;
+  readonly visibilityVersion: number;
   readonly bodyRevisionId: string;
   readonly body: string;
   readonly sourceLocale: string;
@@ -157,7 +159,7 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
         id: P0_TOPIC_ID, sectionId: "sample-section", authorId,
         titleRevisionId: "p0-topic-title-revision", title: P0_TOPIC_TITLE,
         sourceLocale: "en", createdAt: at(-4 * day), isSolved: false,
-        isClosed: false, closureVersion: 0, needsDetails: false,
+        isClosed: false, closureVersion: 0, visibilityVersion: 0, needsDetails: false,
         duplicateOf: null, duplicateDisputed: false, isPinned: false,
         bestAnswerPostId: null, tags: ["typescript"],
       },
@@ -165,7 +167,7 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
         id: "preview-review-topic", sectionId: "review-section", authorId: memberId,
         titleRevisionId: "review-title-revision", title: "Feedback on a small project",
         sourceLocale: "en", createdAt: at(-3 * day), isSolved: true,
-        isClosed: false, closureVersion: 0, needsDetails: false,
+        isClosed: false, closureVersion: 0, visibilityVersion: 0, needsDetails: false,
         duplicateOf: null, duplicateDisputed: false, isPinned: false,
         bestAnswerPostId: "preview-review-reply", tags: ["typescript"],
       },
@@ -173,20 +175,20 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
     posts: [
       {
         id: "p0-first-post", topicId: P0_TOPIC_ID, authorId,
-        parentPostId: null, bodyRevisionId: "p0-post-body-revision",
+        parentPostId: null, visibilityVersion: 0, bodyRevisionId: "p0-post-body-revision",
         body: P0_POST_BODY + "\n\n![P0 fixture image](vico-attachment:" + P0_ATTACHMENT_ID + ")",
         sourceLocale: "en", createdAt: at(-4 * day + hour),
         solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null,
       },
       {
         id: "preview-review-post", topicId: "preview-review-topic", authorId: memberId,
-        parentPostId: null, bodyRevisionId: "preview-review-body-revision",
+        parentPostId: null, visibilityVersion: 0, bodyRevisionId: "preview-review-body-revision",
         body: "Looking for feedback.", sourceLocale: "en", createdAt: at(-3 * day + hour),
         solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null,
       },
       {
         id: "preview-review-reply", topicId: "preview-review-topic", authorId: moderatorId,
-        parentPostId: "preview-review-post", bodyRevisionId: "preview-review-reply-revision",
+        parentPostId: "preview-review-post", visibilityVersion: 0, bodyRevisionId: "preview-review-reply-revision",
         body: "Check the error boundary and retry path.", sourceLocale: "en",
         createdAt: at(-3 * day + 2 * hour),
         solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null,
@@ -254,6 +256,8 @@ export function assertP2RawBaselineIntegrity(baseline: PreviewRawBaseline): void
   for (const override of baseline.overrides) requireRef(users, override.userId, "permission subject");
   for (const section of baseline.sections) requireRef(categories, section.categoryId, "section category");
   for (const topic of baseline.topics) {
+    if (!Number.isInteger(topic.visibilityVersion) || topic.visibilityVersion < 0 || topic.visibilityVersion > 2_147_483_647)
+      throw new Error("P2 invalid visible topic version");
     requireRef(sections, topic.sectionId, "topic section");
     requireRef(users, topic.authorId, "topic author");
     for (const tag of topic.tags) if (!tag.trim()) throw new Error("P2 empty tag");
@@ -263,6 +267,8 @@ export function assertP2RawBaselineIntegrity(baseline: PreviewRawBaseline): void
     }
   }
   for (const post of baseline.posts) {
+    if (!Number.isInteger(post.visibilityVersion) || post.visibilityVersion < 0 || post.visibilityVersion > 2_147_483_647)
+      throw new Error("P2 invalid visible post version");
     requireRef(topics, post.topicId, "post topic");
     requireRef(users, post.authorId, "post author");
     if (post.parentPostId !== null) {

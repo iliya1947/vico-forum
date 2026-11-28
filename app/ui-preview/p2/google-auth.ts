@@ -66,6 +66,7 @@ export function createP2GoogleSocialAdapter(
   actor: PreviewActor,
   scenario: P2GoogleScenario,
   establishSession: (session: AuthSession) => void,
+  hasTransientEmail: (email: string) => boolean = () => false,
 ) {
   if (!["existing", "new-account", "provider-denied"].includes(scenario)) {
     throw new Error("P2 unknown Google preview scenario");
@@ -127,6 +128,9 @@ export function createP2GoogleSocialAdapter(
         if (baseline.users.some((entry) => entry.identity.id === id
           || entry.identity.email.toLowerCase() === email)) {
           throw new Error("P2 Google fixture registration conflicts with baseline");
+        }
+        if (hasTransientEmail(email)) {
+          return redirect(failurePath(attempt.errorCallback, "account_unavailable", url.origin));
         }
         const now = new Date(baseline.referenceTime);
         registeredGoogleUser = {

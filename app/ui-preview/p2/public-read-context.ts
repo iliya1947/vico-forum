@@ -126,7 +126,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline): ForumReader {
         id: topic.id, sectionId: topic.sectionId, authorId: topic.authorId,
         title: { id: topic.titleRevisionId, originalContent: topic.title, sourceLocale: topic.sourceLocale },
         isSolved: topic.isSolved, isClosed: topic.isClosed,
-        closureVersion: topic.closureVersion, bestAnswerPostId: topic.bestAnswerPostId,
+        closureVersion: topic.closureVersion, visibilityVersion: topic.visibilityVersion, bestAnswerPostId: topic.bestAnswerPostId,
         createdAt: topic.createdAt, needsDetails: topic.needsDetails,
         duplicateOf: duplicate ? { id: duplicate.id, title: duplicate.title } : null,
         duplicateDisputed: topic.duplicateDisputed, authorName: owner.name,
@@ -140,6 +140,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline): ForumReader {
             const poster = author(post.authorId);
             return {
               id: post.id, topicId: post.topicId, authorId: post.authorId,
+              visibilityVersion: post.visibilityVersion,
               parentPostId: post.parentPostId,
               solutionModerationStatus: post.solutionModerationStatus,
               solutionOutdatedReason: post.solutionOutdatedReason,

@@ -1,3 +1,10 @@
+import { authMailRuntimeContext } from "../../auth/auth-mail.server";
+import { forumStructureReaderContext } from "../../admin/structure.server";
+import { forumStructureWriterContext } from "../../admin/structure-actions.server";
+import { topicMoveWriterContext } from "../../forum/topic-move.server";
+import { hiddenQueueContext } from "../../admin/visibility-queue.server";
+import { createP2AuthSessionFlow } from "./session-context";
+import { createP2RawBaseline } from "./raw-baseline";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -17,11 +24,16 @@ describe("P2 production context contract inventory", () => {
 
   it("tracks both session initialization contexts without assuming a session", () => {
     const auth = readFileSync(resolve(process.cwd(), "app/auth/session-context.ts"), "utf8");
-    expect(contextRegistrations(auth).sort()).toEqual([...P2_AUTH_CONTEXTS].sort());
+    const registered = contextRegistrations(auth);
+    expect([...new Set(registered)].sort()).toEqual([...P2_AUTH_CONTEXTS].sort());
+    // Guest verification requests initialize a null session without lookup;
+    // ordinary requests initialize the resolved session in the other branch.
+    expect(registered.filter(name => name === "authRuntimeContext")).toHaveLength(1);
+    expect(registered.filter(name => name === "authSessionContext")).toHaveLength(2);
   });
 
   it("defines a bounded B1 subset rather than asserting all capabilities are wired", () => {
-    expect(P2_WORKER_CONTEXTS).toHaveLength(33);
+    expect(P2_WORKER_CONTEXTS).toHaveLength(38);
     expect(P2_AUTH_CONTEXTS).toHaveLength(2);
     expect(P2_B1_CONFIGURED_CONTEXTS).toEqual([
       "forumReaderContext", "registryLoaderContext",
@@ -30,5 +42,14 @@ describe("P2 production context contract inventory", () => {
       "forumReaderContext", "registryLoaderContext",
       "authRuntimeContext", "authSessionContext",
     ]);
+  });
+  it("tracks the new production contexts while leaving unimplemented bounded capabilities explicitly unbound", async () => {
+    const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date("2026-11-24T10:00:00Z")), "owner");
+    const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
+    expect(() => context.get(authMailRuntimeContext)).toThrow();
+    expect(() => context.get(forumStructureReaderContext)).toThrow();
+    expect(() => context.get(forumStructureWriterContext)).toThrow();
+    expect(() => context.get(topicMoveWriterContext)).toThrow();
+    expect(() => context.get(hiddenQueueContext)).toThrow();
   });
 });

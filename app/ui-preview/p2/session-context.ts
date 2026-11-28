@@ -1,3 +1,5 @@
+import { safeMailAddress } from "../../auth/auth-mail-contract.server";
+import { verificationMailDestination } from "../../auth/auth-mail-urls.server";
 import type { RouterContextProvider } from "react-router";
 import {
   AccountSecurityError, type AuthRuntime, type AuthSession, type AuthSessionResolution,
@@ -80,16 +82,40 @@ const authResponseHeaders = {
 } as const;
 
 /** Local fixture-only Auth endpoints; provider result is selected by trusted preview scenario. */
+export interface P2AuthRuntime extends AuthRuntime {
+  /** Controller-only synthetic mail proof, never a product HTTP response. */
+  verificationProofFor(email: string): string | undefined;
+}
+
 export function createP2AuthRuntime(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
-): AuthRuntime {
+): P2AuthRuntime {
   let activeSession = sessionForActor(baseline, actor);
   // Registrations are transient to this preview flow; published seed users and
   // authorship never change, and another instance starts from the same baseline.
   const registered = new Map<string, {
     readonly account: PreviewRawBaseline["users"][number];
-    readonly session: AuthSession;
   }>();
+  const verifiedEmails = new Set<string>();
+  const verificationProofs = new Map<string, { token: string; userId: string; expiresAt: number }>();
+  const registeredSessions = new Map<string, AuthSession>();
+  const emailAccount = (email: string) => baseline.users.find((user) => user.identity.email.toLowerCase() === email)
+    ?? registered.get(email)?.account ?? [...transientGoogle.values()].find((user) => user.identity.email.toLowerCase() === email);
+  const verified = (account: PreviewRawBaseline["users"][number]) => account.identity.emailVerified || verifiedEmails.has(account.identity.id);
+  const eligible = (account: PreviewRawBaseline["users"][number] | undefined) =>
+    !!account && account.state.status === "active" && account.methods.includes("password") && !verified(account);
+  const issueVerification = (email: string) => {
+    const account = emailAccount(email);
+    if (!account || !eligible(account)) return;
+    verificationProofs.set(email, { token: "preview-verification-" + crypto.randomUUID(),
+      userId: account.identity.id, expiresAt: Date.now() + 3_600_000 });
+  };
+  const liveProof = (token: string) => [...verificationProofs].find(([email, proof]) => {
+    const account = emailAccount(email);
+    return proof.token === token && proof.expiresAt > Date.now()
+      && account?.identity.id === proof.userId && eligible(account);
+  });
+
   let registrationSequence = 0;
   // Never mutate the shared baseline or registered account records on password change.
   // Both the original Settings action and canonical Auth HTTP read this same overlay.
@@ -108,7 +134,7 @@ export function createP2AuthRuntime(
         methods: ["google"], credentialPassword: null,
       });
     }
-  });
+  }, email => registered.has(email));
   const security = createP2AccountSecurityRuntime(baseline, current, (userId) =>
     [...registered.values()].find((item) => item.account.identity.id === userId)?.account
       ?? transientGoogle.get(userId), {
@@ -135,6 +161,10 @@ export function createP2AuthRuntime(
 
   return {
     security,
+    verificationProofFor(email) {
+      const proof = verificationProofs.get(email.toLowerCase());
+      return proof && liveProof(proof.token) ? proof.token : undefined;
+    },
     async getSession(headers: Headers): Promise<AuthSessionResolution> {
       void headers; // Only the trusted preview actor is authoritative.
       return { session: current(), headers: new Headers() };
@@ -221,6 +251,48 @@ export function createP2AuthRuntime(
           headers: authResponseHeaders,
         });
       }
+      if (["/api/auth/inspect-email-verification", "/api/auth/verify-email", "/api/auth/send-verification-email"].includes(url.pathname)) {
+        const inspect = url.pathname.endsWith("/inspect-email-verification");
+        const resend = url.pathname.endsWith("/send-verification-email");
+        const method = inspect ? "GET" : "POST";
+        const reply = (value: object, status = 200, extra: Record<string, string> = {}) =>
+          new Response(JSON.stringify(value), { status, headers: { ...authResponseHeaders, "Referrer-Policy": "no-referrer", ...extra } });
+        if (request.method !== method) return reply({ code: "METHOD_NOT_ALLOWED" }, 405, { Allow: method });
+        const origin = request.headers.get("Origin");
+        if (origin !== null && origin !== url.origin) return reply({ code: "INVALID_ORIGIN" }, 403);
+        let body: Record<string, unknown>;
+        if (inspect) {
+          const tokens = url.searchParams.getAll("token");
+          if (tokens.length !== 1 || url.searchParams.size !== 1) return reply({ code: "INVALID_TOKEN" }, 400);
+          body = { token: tokens[0] };
+        } else {
+          if (request.headers.get("Content-Type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
+            return reply({ code: "UNSUPPORTED_MEDIA_TYPE" }, 415);
+          try {
+            const raw: unknown = await request.json();
+            if (!raw || typeof raw !== "object" || Array.isArray(raw)) return reply({ code: "INVALID_BODY" }, 400);
+            body = raw as Record<string, unknown>;
+          } catch { return reply({ code: "INVALID_BODY" }, 400); }
+        }
+        if (resend) {
+          if (Object.keys(body).some(key => !["email", "callbackURL"].includes(key))
+            || !safeMailAddress(body.email) || (body.callbackURL !== undefined && typeof body.callbackURL !== "string"))
+            return reply({ code: "INVALID_BODY" }, 400);
+          try { verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
+          catch { return reply({ code: "INVALID_CALLBACK_URL" }, 400); }
+          issueVerification(body.email.toLowerCase());
+          return reply({ status: true });
+        }
+        if (Object.keys(body).length !== 1 || typeof body.token !== "string") return reply({ code: "INVALID_TOKEN" }, 400);
+        const match = liveProof(body.token);
+        if (!match) return reply({ code: "INVALID_TOKEN" }, 400);
+        if (!inspect) {
+          const [email, proof] = match;
+          verifiedEmails.add(proof.userId);
+          verificationProofs.delete(email);
+        }
+        return reply({ status: true });
+      }
       if (url.pathname === "/api/auth/sign-up/email") {
         if (request.method !== "POST") {
           return new Response(JSON.stringify({ code: "METHOD_NOT_ALLOWED" }), {
@@ -273,7 +345,7 @@ export function createP2AuthRuntime(
             status: 400, headers: authResponseHeaders,
           });
         }
-        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email)) {
+        if (!safeMailAddress(body.email)) {
           return new Response(JSON.stringify({ code: "INVALID_EMAIL" }), {
             status: 400, headers: authResponseHeaders,
           });
@@ -283,19 +355,13 @@ export function createP2AuthRuntime(
             status: 400, headers: authResponseHeaders,
           });
         }
-        if (body.callbackURL !== undefined && (!body.callbackURL.startsWith("/")
-          || body.callbackURL.startsWith("//") || body.callbackURL.includes("\\"))) {
-          return new Response(JSON.stringify({ code: "INVALID_CALLBACK_URL" }), {
-            status: 400, headers: authResponseHeaders,
-          });
-        }
+        try { verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
+        catch { return new Response(JSON.stringify({ code: "INVALID_CALLBACK_URL" }), { status: 400, headers: authResponseHeaders }); }
         const email = body.email.toLowerCase();
-        if (baseline.users.some((user) => user.identity.email.toLowerCase() === email)
-          || registered.has(email)) {
-          return new Response(JSON.stringify({
-            code: "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL", message: "User already exists",
-          }), { status: 422, headers: authResponseHeaders });
-        }
+        const acknowledge = () => new Response(JSON.stringify({ status: true, token: null }), {
+          headers: { ...authResponseHeaders, "Referrer-Policy": "no-referrer" },
+        });
+        if (emailAccount(email)) return acknowledge();
         // This is the current server-side creation gate, not a UI flag. Do not
         // cache it at runtime creation or default an invalid setting to open.
         const settings = baseline.domains.registrationSettings;
@@ -308,39 +374,17 @@ export function createP2AuthRuntime(
             code: "vico_email_registration_closed", message: "New email registrations are closed.",
           }), { status: 403, headers: authResponseHeaders });
         }
-        // The pinned Better Auth 1.7.7 sign-up contract returns {token,user}
-        // with an automatically established session (verification not required).
-        // Generated identities exist ONLY in this preview flow's transient map.
+        // Fresh signup is an unverified account, not an authenticated session.
         const number = ++registrationSequence;
         const userId = "preview-registered-" + number;
-        if (baseline.users.some((entry) => entry.identity.id === userId)) {
-          throw new Error("P2 generated user ID collides with the raw baseline");
-        }
+        if (baseline.users.some((entry) => entry.identity.id === userId)) throw new Error("P2 generated user ID collision");
         const now = new Date(baseline.referenceTime);
-        const user = {
-          id: userId, name, email, emailVerified: false, image: null,
-          createdAt: new Date(now), updatedAt: new Date(now),
-        };
-        const sessionId = "preview-registered-session-" + number;
-        const session: AuthSession = {
-          user,
-          session: {
-            id: sessionId, token: "p2-internal-only:" + sessionId, userId,
-            createdAt: new Date(now), updatedAt: new Date(now),
-            expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-          },
-        };
-        registered.set(email, {
-          account: { identity: user, state: { status: "active", userId },
-            methods: ["password"], credentialPassword: body.password },
-          session,
-        });
-        activeSession = session;
-        const headers = new Headers(authResponseHeaders);
-        headers.append("Set-Cookie", "better-auth.session_token="
-          + encodeURIComponent(session.session.token) + "; Path=/; HttpOnly; SameSite=Lax"
-          + (url.protocol === "https:" ? "; Secure" : ""));
-        return new Response(JSON.stringify({ token: session.session.token, user }), { headers });
+        const user = { id: userId, name, email, emailVerified: false, image: null,
+          createdAt: new Date(now), updatedAt: new Date(now) };
+        registered.set(email, { account: { identity: user, state: { status: "active", userId },
+          methods: ["password"], credentialPassword: body.password } });
+        issueVerification(email);
+        return acknowledge();
       }
       if (url.pathname === "/api/auth/sign-in/email") {
         if (request.method !== "POST") {
@@ -417,8 +461,27 @@ export function createP2AuthRuntime(
             code: "INVALID_EMAIL_OR_PASSWORD", message: "Invalid email or password",
           }), { status: 401, headers: authResponseHeaders });
         }
-        const resolved = created?.account === account
-          ? created.session : sessionForUser(baseline, account.identity.id);
+        if (!verified(account)) return new Response(JSON.stringify({ code: "EMAIL_NOT_VERIFIED", message: "Email not verified" }), {
+          status: 403, headers: authResponseHeaders,
+        });
+        let resolved: AuthSession | null;
+        if (created?.account === account) {
+          const id = account.identity.id;
+          let session = registeredSessions.get(id);
+          if (!session) {
+            const sessionId = id.replace("preview-registered-", "preview-registered-session-");
+            const now = new Date(baseline.referenceTime);
+            session = { user: { ...account.identity, emailVerified: true }, session: {
+              id: sessionId, token: "p2-internal-only:" + sessionId, userId: id,
+              createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+            } };
+            registeredSessions.set(id, session);
+          }
+          resolved = session;
+        } else {
+          const session = sessionForUser(baseline, account.identity.id);
+          resolved = session ? { ...session, user: { ...session.user, emailVerified: true } } : null;
+        }
         if (!resolved) {
           return new Response(JSON.stringify({ code: "FAILED_TO_CREATE_SESSION" }), {
             status: 401, headers: authResponseHeaders,

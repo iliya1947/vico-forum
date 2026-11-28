@@ -1,3 +1,4 @@
+import { verificationAndSignIn } from "./registration-test-support";
 import { describe, expect, it } from "vitest";
 import {
   isPermissionKey, PERMISSION_CATALOG, INITIAL_ROLE_GRANTS, type PermissionKey,
@@ -243,6 +244,7 @@ describe("P2-B8a original AuthorizationCapability + production route admission",
       }),
     });
     expect((await flow.runtime.handle(signUp)).status).toBe(200);
+    await verificationAndSignIn(flow, origin, "b8a-authorization@preview.invalid", "Preview-New-Authz-2026!");
     const context = await contextFor(flow);
     const id = authSessionForRequest(context)!.user.id;
     expect(id).toBe("preview-registered-1");

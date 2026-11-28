@@ -1,3 +1,4 @@
+import { verificationAndSignIn } from "./registration-test-support";
 import { describe, expect, it } from "vitest";
 import {
   AccountSecurityError, authRuntimeForRequest, authSessionForRequest,
@@ -32,6 +33,7 @@ describe("P2-B7a typed AccountSecurity.read via original settings-account loader
     expect(result.data).toMatchObject({
       locale: "en", accountId: seed.actorIds.member, sessionId: "preview-session-member",
       canViewForum: false, linkedMethods: ["password"], hasPassword: true, sessionAccess: "ready",
+      email: seed.actorIds.member + "@preview.invalid", emailVerified: true, pendingEmailChange: null,
       sessions: [{
         id: "preview-session-member", current: true, deviceLabel: "Unknown device",
         createdAt: seed.domains.sessions[0]!.issuedAt.toISOString(),
@@ -56,6 +58,8 @@ describe("P2-B7a typed AccountSecurity.read via original settings-account loader
     const result = await accountPage(flow);
     expect(result.data.linkedMethods).toEqual(methods);
     expect(result.data.hasPassword).toBe(password);
+    expect(result.data.emailVerified).toBe(true);
+    expect(result.data.googleAccountId).toBe(password ? undefined : "preview-google-account:" + result.data.accountId);
     expect(result.data.canViewForum).toBe(owner);
     expect(result.data.sessions).toHaveLength(1);
     expect(result.data.sessions[0]?.current).toBe(true);
@@ -183,6 +187,7 @@ describe("P2-B7a typed AccountSecurity.read via original settings-account loader
       }),
     });
     expect((await email.runtime.handle(signUp)).status).toBe(200);
+    await verificationAndSignIn(email, baseURL, "account-security-new@preview.invalid", "Preview-Account-New-2026!");
     const result = await accountPage(email);
     expect(result.data).toMatchObject({
       accountId: "preview-registered-1", hasPassword: true,
