@@ -89,5 +89,38 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then echo "Local Worker readiness failed"; exit 1; fi
-          "$RUNNER_TEMP/forum-control-playwright/bin/python" tests/browser/forum-control/check.py
+          if ! "$RUNNER_TEMP/forum-control-playwright/bin/python" tests/browser/forum-control/check.py; then
+            # Read only aggregate phase counts from the disposable fixture DB.
+            # No IDs, credentials, results, raw exception details or Worker logs.
+            node --input-type=module <<'DIAGNOSTICS' || echo "FORUM_CONTROL_DIAG db-probe-unavailable"
+          import pg from "pg";
+          let client;
+          try {
+            const url = new URL(process.env.DATABASE_URL);
+            if (!["127.0.0.1", "localhost"].includes(url.hostname) ||
+                url.pathname !== "/vico_forum_control_browser_test") throw new Error();
+            client = new pg.Client({connectionString: url.href, connectionTimeoutMillis: 3000, query_timeout: 3000});
+            await client.connect();
+            const identity = (await client.query("select current_database() db,current_schema() schema")).rows[0];
+            if (identity.db !== "vico_forum_control_browser_test" || identity.schema !== "public") throw new Error();
+            const row = (await client.query(`
+              select count(*)::int registered,
+                count(accepted_at)::int accepted, count(started_at)::int started,
+                count(finished_at)::int finished, count(receipt_comment_id)::int published,
+                count(*) filter (where outcome='read-ok')::int read_ok,
+                count(*) filter (where outcome='denied')::int denied,
+                count(*) filter (where outcome='unavailable')::int unavailable
+              from public.forum_control_request
+            `)).rows[0];
+            const fields = ["registered","accepted","started","finished","published","read_ok","denied","unavailable"];
+            if (!fields.every(key => Number.isSafeInteger(row[key]) && row[key] >= 0)) throw new Error();
+            console.log("FORUM_CONTROL_DIAG db-state " + fields.map(key => key + "=" + row[key]).join(" "));
+          } catch {
+            console.log("FORUM_CONTROL_DIAG db-probe-unavailable");
+          } finally {
+            if (client) await client.end().catch(() => {});
+          }
+          DIAGNOSTICS
+            exit 1
+          fi
       # Never upload logs, DB data or token-bearing traces.
