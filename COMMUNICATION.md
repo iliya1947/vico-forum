@@ -122,8 +122,12 @@ Scope: один protected Admin Overview read через локальный GitH
 
 ## ChatGPT-control Stage B — coordinator HOLD
 
-#402 exact head `617c16ab0249d5f69c73795871363be084cc49fc`.
+#402 current exact head `9cca32e66474434abb690482598db4cd44bb3b06`.
 
-Source review Stage B: без подтверждённых finding. CI `46173253647` выявил один current-scope blocker: migration `0080` увеличил clean migration count до 81, но `tests/database/migrations.test.ts` остался на expected 80. Остальные Stage-B transport DB tests 7/7 PASS; checks job проходит lint/typecheck/tests/build/metadata/Drizzle parity.
+B-F01 закрыт: CI `46175882665` полностью PASS, включая ранее скрытые database/ACL/Worker gates.
 
-Correction B-F01 возвращён Лене. Acceptance не запускать до зелёного CI; Stage C остаётся заблокирован.
+Текущий blocker B-F02: Forum-control local OAuth/GitHub Chromium acceptance `46176491366` воспроизводимо FAIL и на rerun того же exact head. Успешно проходит `exact-owner-and-consent`, но не достигается `canonical-overview-through-github-receipt`. Exact failing assertion/внутренняя причина текущим secret-safe harness не раскрывается; предположение не зафиксировано как факт.
+
+Из 20 реально запущенных acceptance-наборов 19 PASS; единственный FAIL — Forum-control. Значит подтверждена bounded Stage-B проблема, а не общая регрессия Worker/Admin/Auth.
+
+B-F02 возвращён Лене. Stage C остаётся заблокирован до coordinator PASS Stage B.
