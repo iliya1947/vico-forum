@@ -85,3 +85,21 @@ B-F02 относится к текущему Stage B, потому что его
 4. Выполнить source self-check correction и передать Мире новый stable exact head #402.
 5. CI/acceptance запускает и анализирует Мира.
 6. Stage C остаётся заблокирован до полного coordinator PASS Stage B.
+
+
+## B-F02 diagnostic checkpoint — причина сужена
+
+Diagnostic-only exact head: `fef456028d4b01ab68e4a7f920f632d7a29f16a4`.  
+Targeted acceptance: `46195845942` — **FAIL**, как и ожидалось; это диагностический run, не correction PASS.
+
+Безопасные установленные факты:
+1. `exact-owner-and-consent` PASS.
+2. `tools/list`, read-only write denial и выдача нового read+write+offline grant проходят; code exchange HTTP 200.
+3. Вызов `read_admin_overview` возвращает `pending / registered`.
+4. Десять последующих status polls остаются `pending / registered / transport=pending`.
+5. Ни одного safe GitHub fixture marker не появилось: нет `github-installation-token`, `github-repository`, `github-inbox`, `github-find`, `github-published-request`, `webhook-send` или `github-*-error`.
+6. Aggregate disposable DB probe после failure: `registered=1 accepted=0 started=0 finished=0 published=0 read_ok=0 denied=0 unavailable=0`.
+
+Следствие, которое прямо следует из evidence: request durable-регистрируется, но цепочка не достигает ни первого HTTP обращения к локальному GitHub fixture, ни webhook acceptance. Значит текущий B-F02 находится **после DB registration и до первого наблюдаемого GitHub fixture HTTP request / accepted transition**. Admin Overview execution, receipt publication/readback и protected result release ещё не начинались и не могут быть причиной наблюдаемого failure.
+
+Точная внутренняя причина внутри Worker→GitHub adapter/local-fetch стыка ещё не установлена. Лене сначала проверить этот стык и последний рабочий сопоставимый local transport path; исправлять только после подтверждения причины.
