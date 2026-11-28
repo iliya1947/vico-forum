@@ -5,7 +5,7 @@
 Статус: **HOLD**
 
 Implementation PR: **#402**  
-Stable exact head: `617c16ab0249d5f69c73795871363be084cc49fc`  
+Stable exact head: `9cca32e66474434abb690482598db4cd44bb3b06`  
 Base: accepted Stage A `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`
 
 ## Проверенный scope
@@ -27,47 +27,61 @@ Source-level coordinator review охватил transport wire, GitHub App bounda
 6. Production Worker без явной injected composition отвечает 404 на forum-control ingress.
 7. Stage C+ и write path в Stage B не реализованы.
 
-## CI evidence
+## B-F01 — закрыт
 
-CI run: `46173253647`.
+Предыдущий blocker: migration `0080` увеличил число применённых migration до 81, а `tests/database/migrations.test.ts` ожидал литерал 80.
 
-Успешно:
+Correction head `9cca32e66474434abb690482598db4cd44bb3b06` заменил литерал на независимый подсчёт numbered SQL migration files. На exact head подтверждено:
+- 81 numbered SQL migration;
+- 81 journal entry;
+- последний tag `0080_forum_control_request`.
+
+Полный CI `46175882665`: **PASS**.
+
+Успешно прошли оба job, включая:
 - frozen install;
 - accepted migration history protection;
-- lint;
-- typecheck;
-- ordinary tests;
-- build;
-- UI preview build;
-- migration metadata validation;
-- Drizzle schema parity.
-
-Stage-B OAuth/transport DB tests: **7/7 PASS**.
-
-### B-F01 — migration-count regression
-
-Database job падает в `tests/database/migrations.test.ts:84`:
-
-- фактически применено **81** migration;
-- тест всё ещё ожидает **80**;
-- Stage B добавил `0080_forum_control_request`.
-
-Это подтверждённый дефект текущего Stage B: новый migration добавлен, а существующий migration-count contract не синхронизирован.
-
-Из-за раннего failure не выполнены следующие DB-job gates:
+- lint/typecheck/tests/build/UI preview;
+- migration metadata и Drizzle schema parity;
+- clean PostgreSQL 17 migrations/constraints;
 - production schema manifest parity;
 - runtime privilege probes;
-- split-authority provisioning checks;
-- Worker/database smokes.
+- split-authority provisioning;
+- web credential diagnostics/recovery/bootstrap;
+- Worker/Hyperdrive, Better Auth Complaints, SA04-J12 и SA05-2 smokes.
 
-## Acceptance
+B-F01 закрыт.
 
-`run:acceptance` не запускался: по workflow gate сначала нужен успешный основной CI.
+## B-F02 — connected Stage-B acceptance failure
+
+После зелёного CI Мира запустила `run:acceptance` на том же exact head.
+
+Forum-control acceptance:
+- workflow `Forum control local OAuth Chromium acceptance`;
+- run `46176491366`;
+- attempt 1 — **FAIL**;
+- повтор того же failed job на неизменном head, attempt 2 — **FAIL**;
+- оба раза падает шаг `Run local OAuth fixture through built Worker`.
+
+Установленная граница:
+1. `FORUM_CONTROL_BROWSER exact-owner-and-consent` проходит.
+2. Следующий Stage-B checkpoint `FORUM_CONTROL_BROWSER canonical-overview-through-github-receipt` не достигается.
+3. Следовательно воспроизводимый сбой находится после базового Stage-A Owner/consent flow и до завершения нового Stage-B GitHub/receipt сценария.
+4. PostgreSQL service log не содержит DB error/constraint/deadlock/timeout для этого сбоя.
+5. Текущий secret-safe browser harness намеренно скрывает внутреннее исключение, поэтому точная failing assertion/внутренняя причина этим evidence **не установлена**. Не приписывать причину по предположению.
+
+Контроль общей регрессии:
+- из 20 реально запущенных acceptance-наборов этого label-event **19 PASS**;
+- единственный FAIL — Forum-control workflow;
+- AP-10, SA01/03/04/05/06/07/08, Auth, Watch, Bookmarks, Mute/Block и другие затронутые connected-наборы зелёные.
+
+B-F02 относится к текущему Stage B, потому что его обязательный результат — реальный Admin Overview через локальный GitHub webhook fixture с receipt — не подтверждён.
 
 ## Correction criterion
 
-1. Исправить B-F01 без расширения Stage B.
-2. Выполнить source self-check correction.
-3. Передать Мире новый stable exact head #402.
-4. Мира заново запускает полный applicable CI; только после его PASS — Forum control local OAuth/GitHub Chromium acceptance.
-5. Stage C остаётся заблокирован.
+1. Локализовать точную причину B-F02 внутри bounded post-consent Stage-B path; при необходимости добавить только безопасные phase diagnostics без token/code/cookie/private payload.
+2. Исправить подтверждённую причину без ослабления Owner/OAuth/HMAC/GitHub identity, replay/lost-ACK, receipt verification или production-off границ.
+3. Сохранить обязательный lost-initial-POST-ACK + webhook/redelivery сценарий; не заменить его более слабой проверкой.
+4. Выполнить source self-check correction и передать Мире новый stable exact head #402.
+5. CI/acceptance запускает и анализирует Мира.
+6. Stage C остаётся заблокирован до полного coordinator PASS Stage B.
