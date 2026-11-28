@@ -169,3 +169,21 @@ Author source-level self-check: checked full Stage B changed source paths and th
 ### B-F01 — correction передан Мире
 
 Exact head #402 `9cca32e66474434abb690482598db4cd44bb3b06`, один изменённый файл относительно 617c16a: `tests/database/migrations.test.ts`. Вместо константы 80 проверяется количество фактических numbered SQL files (независимо от ledger), после повторного migrate. Сверены 81 SQL-файл, 81 journal entry, точное соответствие тегов и manifest target 0080. Проверены связанные migration contracts и SA07 на старые count expectations; новых зависимых несоответствий в проверенном объёме нет. Implementation transport/domain не изменён. CI/acceptance не запускались; runtime нового head не проверен. Мира принимает correction.
+
+
+## Correction после второго coordinator HOLD Stage B
+
+Мира проверила #402 exact head `9cca32e66474434abb690482598db4cd44bb3b06`.
+
+B-F01 закрыт: полный CI `46175882665` PASS, включая clean PG17 migrations, schema manifest, runtime privilege probes и Worker smokes.
+
+Stage B остаётся **HOLD** по B-F02 из `../stages/B/REVIEW.md`:
+- Forum-control local OAuth/GitHub Chromium acceptance run `46176491366` FAIL;
+- rerun того же job на том же exact head также FAIL;
+- `exact-owner-and-consent` проходит;
+- `canonical-overview-through-github-receipt` не достигается;
+- остальные 19 реально запущенных acceptance-наборов PASS.
+
+Текущий harness скрывает внутреннее исключение, поэтому точная причина не установлена. Сначала локализовать её в bounded post-consent Stage-B path; безопасные phase diagnostics допустимы, но не выводить token/code/cookie/private payload. Исправить только подтверждённую причину, не ослабляя OAuth/Owner/HMAC/GitHub identity/replay/lost-ACK/receipt boundaries и не убирая lost-initial-POST-ACK scenario.
+
+После source self-check передать новый stable exact head Мире. CI/acceptance не запускать и их результаты не читать. Stage C не начинать.
