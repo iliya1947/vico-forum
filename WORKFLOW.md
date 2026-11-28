@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-Stage B принятого `PLAN.md`: correction B-F01 на #402 exact head `9cca32e66474434abb690482598db4cd44bb3b06` прошёл полный CI `46175882665` — **PASS**. Coordinator checkpoint остаётся **HOLD** из-за B-F02: обязательный Forum-control local OAuth/GitHub Chromium acceptance `46176491366` воспроизводимо FAIL на attempt 1 и rerun attempt 2 после успешного Owner/consent checkpoint, до `canonical-overview-through-github-receipt`. Остальные 19 реально запущенных acceptance-наборов PASS. Лена подготовила diagnostic-only head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`; причина пока не установлена. Ожидается targeted diagnostic acceptance Миры. Stage C заблокирован.
+Stage B `#402` остаётся **HOLD** по B-F02. Diagnostic-only head `fef456028d4b01ab68e4a7f920f632d7a29f16a4` проверен Мирой acceptance `46195845942`: request регистрируется, но остаётся `pending/registered`; aggregate DB state `registered=1 accepted=0 started=0 finished=0 published=0`, при этом ни одного GitHub fixture HTTP marker нет. B-F02 локализован между durable registration и первым наблюдаемым Worker→local-GitHub fixture request / webhook acceptance. Точная внутренняя причина ещё не установлена. Задача возвращена Лене. Stage C заблокирован.
 
 ## Назначение
 
@@ -25,7 +25,7 @@ Stage B принятого `PLAN.md`: correction B-F01 на #402 exact head `9cc
 
 ## Следующий переход
 
-Мира — targeted diagnostic acceptance на #402 exact head `fef456028d4b01ab68e4a7f920f632d7a29f16a4` с новым secret-safe выводом. Передать Лене первый failing phase, относящиеся safe MCP/GitHub markers и aggregate DB-state. Лена затем локализует и исправляет подтверждённую причину B-F02, не ослабляя transport/security/lost-ACK boundaries. Контекст: последний раздел `agents/lena.md`. Диагностический head не является исправлением B-F02; CI/acceptance запускает и анализирует только Мира. **Stage C зарезервирован за Лёвой, но до PASS Stage B не активируется.**
+Лена — продолжить диагностику B-F02 уже внутри узкого стыка **после DB registration → до первого local GitHub fixture HTTP request**. Сопоставить с последним рабочим локальным transport/fetch path, установить причину и только затем внести bounded correction без ослабления GitHub/HMAC/lost-ACK/receipt границ. После source self-check передать Мире новый stable exact head #402. CI/acceptance не запускать и не анализировать. Stage C до coordinator PASS не активировать.
 
 ## Параллельные AI product-tracks
 
