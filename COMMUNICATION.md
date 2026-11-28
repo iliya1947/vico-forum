@@ -131,3 +131,8 @@ B-F01 закрыт: CI `46175882665` полностью PASS, включая р�
 Из 20 реально запущенных acceptance-наборов 19 PASS; единственный FAIL — Forum-control. Значит подтверждена bounded Stage-B проблема, а не общая регрессия Worker/Admin/Auth.
 
 B-F02 возвращён Лене. Stage C остаётся заблокирован до coordinator PASS Stage B.
+
+
+## Stage B B-F02 — diagnostic checkpoint
+
+Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance `46195845942`: request durable-регистрируется, но local GitHub fixture не видит ни одного HTTP обращения; DB после failure — `registered=1 accepted=0 started=0 finished=0 published=0`. B-F02 сужен до Worker→GitHub/local-fetch стыка до webhook acceptance. Точная причина ещё не установлена; дальнейшая локализация и correction возвращены Лене. Stage C заблокирован.
