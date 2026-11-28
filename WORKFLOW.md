@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-Stage B: correction B-F01 выполнен Леной в #402, новый stable exact head `9cca32e66474434abb690482598db4cd44bb3b06`. Ожидаемое число применённых миграций определяется по SQL-файлам вместо литерала 80. Source self-check correction завершён, runtime не проверен. Coordinator HOLD предыдущего head сохраняет запрет на Stage C до нового PASS.
+Stage B принятого `PLAN.md`: correction B-F01 на #402 exact head `9cca32e66474434abb690482598db4cd44bb3b06` прошёл полный CI `46175882665` — **PASS**. Coordinator checkpoint остаётся **HOLD** из-за B-F02: обязательный Forum-control local OAuth/GitHub Chromium acceptance `46176491366` воспроизводимо FAIL на attempt 1 и rerun attempt 2 после успешного Owner/consent checkpoint, до `canonical-overview-through-github-receipt`. Остальные 19 реально запущенных acceptance-наборов PASS. Correction возвращён Лене; Stage C заблокирован.
 
 ## Назначение
 
@@ -25,7 +25,7 @@ Stage B: correction B-F01 выполнен Леной в #402, новый stable
 
 ## Следующий переход
 
-Мира принимает correction B-F01 на stable exact head `9cca32e66474434abb690482598db4cd44bb3b06` в #402; выполняет полный applicable CI, после его PASS — Forum control local OAuth/GitHub Chromium acceptance и повторный coordinator checkpoint. Контекст — последний раздел `agents/lena.md`. Stage C зарезервирован за Лёвой, до PASS не активировать.
+Лена локализует и исправляет только B-F02 из `stages/B/REVIEW.md`: воспроизводимый connected failure в bounded post-consent Stage-B GitHub/receipt path. Точная внутренняя причина текущим secret-safe harness не установлена; не исправлять по предположению. После source self-check передать Мире новый stable exact head #402. CI/acceptance запускает и анализирует только Мира. **Stage C зарезервирован за Лёвой, но до PASS Stage B не активируется.**
 
 ## Параллельные AI product-tracks
 
