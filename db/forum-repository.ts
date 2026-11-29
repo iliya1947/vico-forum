@@ -689,6 +689,7 @@ export interface TopicPinResult {
   isPinned: boolean;
   changed: boolean;
   historyEventId: string | null;
+  version?: string;
 }
 
 type PinTransaction = Pick<ForumTransaction, "select" | "insert" | "delete" | "execute">;
@@ -719,7 +720,7 @@ export async function applyTopicPin(
   tx: PinTransaction,
   input: { topicId: string; actorId: string; isPinned: boolean },
   measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction,
-  prepared?: { expected: TopicPinPreparation; admit: () => Promise<void> },
+  prepared?: { expected: TopicPinPreparation; admit: () => Promise<void | TopicPinPreparation> },
 ): Promise<TopicPinResult> {
   const { topicId, actorId, isPinned } = input;
   const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
@@ -728,10 +729,10 @@ export async function applyTopicPin(
   await assertActiveAccountForDrizzleMutation(tx, actorId);
   await measureAdmission(tx, actorId, "admin.forum");
   if (prepared) {
-    await prepared.admit();
+    const expected = await prepared.admit() ?? prepared.expected;
     const current = await readPinPreparation(tx, topicId);
-    if (!current || Object.keys(current).length !== Object.keys(prepared.expected).length ||
-        (Object.keys(current) as (keyof TopicPinPreparation)[]).some(key => current[key] !== prepared.expected[key]))
+    if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+        (Object.keys(current) as (keyof TopicPinPreparation)[]).some(key => current[key] !== expected[key]))
       throw new ForumStateConflictError("topic pin baseline changed");
   }
   const changed = isPinned
@@ -742,7 +743,12 @@ export async function applyTopicPin(
     action: isPinned ? "topic.pinned" : "topic.unpinned", targetType: "topic", targetId: topicId,
     context: { before: !isPinned, after: isPinned },
   }) : null;
-  return { isPinned, changed: changed.length > 0, historyEventId };
+  // The same topic lock still serializes all canonical pin transitions.
+  // Read the actual postcondition/version, not a predicted History position.
+  const post = prepared ? await readPinPreparation(tx, topicId) : undefined;
+  if (prepared && (!post || post.isPinned !== isPinned))
+    throw new ForumStateConflictError("topic pin postcondition changed");
+  return { isPinned, changed: changed.length > 0, historyEventId, ...(post ? { version: post.pinPosition } : {}) };
 }
 
 export class DrizzleForumRepository {
