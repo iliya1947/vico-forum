@@ -18,3 +18,15 @@
 - Узкий локальный сценарий с HTTP 503 подтвердил восстановление доставки и получение проверенной квитанции. Две части локального Pin/Unpin-сценария заняли по 49 интроспекций. Проверены обе потери ACK, HMAC/GitHub delivery, повтор и сверка квитанции, stale, no-op, Unpin и записи History.
 - Оба TypeScript project graphs, ESLint затронутых файлов, разбор Python и `git diff --check` прошли. Исправления ограничены тестовыми файлами и включением нового вспомогательного файла в Node typecheck.
 - Точный низкоуровневый сбой GitHub в первом удалённом прогоне неизвестен. Локально подтверждена цепочка отказа до публикации и её исправление. Полный CI и connected acceptance на новом head проводит Мира.
+
+
+## Coordinator checkpoint
+
+Stage D принят Мирой на exact head `28aba9411c47839258048fad5cec0ec25027ceed`: **PASS**.
+
+- Main CI `46230049747` — SUCCESS.
+- Forum-control OAuth/GitHub Chromium acceptance `46230052257` — SUCCESS, включая deterministic pre-delivery recovery, lost request ACK, lost receipt ACK и canonical Pin/Unpin receipt markers.
+- Все остальные реально запущенные applicable connected acceptance на exact head — SUCCESS.
+- D-F01 и D-F02 закрыты. Полный evidence: [REVIEW.md](REVIEW.md).
+
+Stage E разрешён в stacked chain без merge Stage D в main.
