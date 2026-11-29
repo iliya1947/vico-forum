@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-Stage B `#402` — **HOLD** до повторного coordinator checkpoint. Лена установила источник B-F02: Workers не поддерживает redirect:error, исключение до HTTP объясняет ранее зарегистрированный, но не доставленный request. Исправление на stable exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: manual + прежний strict HTTP status rejection, regression coverage. Source self-check выполнен, runtime не подтверждён. Передано Мире.
+Stage B принятого `PLAN.md` завершён **PASS** на #402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`. B-F01 и B-F02 закрыты. Основной CI `46207488040` — success; Forum-control OAuth/GitHub Chromium acceptance `46207969717` — success; остальные реально запущенные connected acceptance текущего head завершились без failure. **Stage C пока не активирован.**
 
 ## Назначение
 
@@ -25,7 +25,7 @@ Stage B `#402` — **HOLD** до повторного coordinator checkpoint. Л
 
 ## Следующий переход
 
-Мира — провести повторный coordinator cycle на #402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: применимые checks, обязательный connected OAuth/GitHub acceptance, подтверждение B-F02 и Stage B against accepted plan. Контекст correction: последний раздел `agents/lena.md`. Stage C за Лёвой, только после coordinator PASS.
+Следующий bounded-этап ChatGPT-control — **Stage C**, по прямому назначению владельца его реализует **Лёва**. Этот PASS сам Stage C не активирует: следующий переход должен отдельно создать/назначить stacked implementation ступень от принятого Stage B head `8f60bc580fd6daea0f2c4caee78921385187236c`. До отдельного handoff #402 не изменять.
 
 ## Параллельные AI product-tracks
 
