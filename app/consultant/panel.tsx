@@ -12,7 +12,7 @@ import { HELP_SOLUTIONS_CATEGORY_ID } from "../../db/forum-identifiers";
 import type { TextDirection } from "../localization/locale";
 import { CONSULTANT_MAX_QUESTION_LENGTH, type ConsultantPage, type ConsultantIdentityObservation } from "./contract";
 import { requestConsultant } from "./client";
-import { createConsultantStore } from "./session-store";
+import { boundedConsultantPage, createConsultantStore } from "./session-store";
 
 interface EntryContext {
   panelId: string;
@@ -133,8 +133,9 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
       check.completed = true;
       restoreFreshness();
     }).catch(() => {
-      // Keep the gate closed on refresh failure. Another focus/auth event can
-      // try a new canonical refresh, never a stale Consultant POST.
+      // Keep the gate closed on refresh failure. Another focus/auth event or
+      // reopening can try a new canonical refresh, never a stale Consultant POST.
+      if (refresh.current === check) refresh.current = null;
     });
   }, [revalidator.revalidate, restoreFreshness, suspendIdentity, store]);
 
@@ -200,7 +201,12 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   }, [refreshIdentity, store, suspendIdentity]);
 
   // No active request or private text survives a genuine shell unmount.
-  useEffect(() => () => store.reset(null), [store]);
+  useEffect(() => () => {
+    refresh.current = null;
+    pendingEntry.current = null;
+    openedRef.current = false;
+    store.reset(null);
+  }, [store]);
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -262,8 +268,9 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     setOpened(true);
     const observed = store.get();
     if (observed.suspended || loading || !reconciled) {
-      pendingEntry.current = { page, actor: observed.actor, binding: observed.binding, key: location.key };
-      if (!refresh.current) refreshIdentity();
+      pendingEntry.current = { page: page ? boundedConsultantPage(page) : undefined,
+        actor: observed.actor, binding: observed.binding, key: location.key };
+      if (!refresh.current || refresh.current.completed) refreshIdentity();
     } else if (actor) store.start(actor, page);
     if (opened) (input.current ?? closeButton.current)?.focus({ preventScroll: true });
   }
