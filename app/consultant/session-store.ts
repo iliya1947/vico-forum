@@ -62,11 +62,14 @@ interface Consultation {
 }
 export interface ConsultantSession {
   readonly actor: string | null;
+  readonly binding: string | null;
+  readonly suspended: boolean;
   readonly revoked: boolean;
   readonly consultation: Consultation | null;
 }
 export interface PendingConsultantTurn {
   readonly actor: string;
+  readonly binding: string;
   readonly generation: number;
   readonly request: ConsultantRequest;
   readonly signal: AbortSignal;
@@ -75,7 +78,7 @@ export interface PendingConsultantTurn {
 /** A replaceable, instance-local memory boundary; not a browser or server persistence layer.
  * A single instance lives inside the mounted locale shell, never a module singleton. */
 export function createConsultantStore(randomId: () => string = () => crypto.randomUUID()) {
-  let state: ConsultantSession = { actor: null, revoked: false, consultation: null };
+  let state: ConsultantSession = { actor: null, binding: null, suspended: false, revoked: false, consultation: null };
   let generation = 0;
   let pending: { turn: PendingConsultantTurn; controller: AbortController } | null = null;
   const subscribers = new Set<() => void>();
@@ -90,19 +93,32 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     pending = null;
     old?.controller.abort();
   }
-  function reset(actor: string | null) {
+  function reset(actor: string | null, binding: string | null = null) {
     cancel();
-    publish({ actor, revoked: false, consultation: null });
+    publish({ actor, binding, suspended: state.suspended, revoked: false, consultation: null });
   }
   function end() {
     cancel();
     publish({ ...state, consultation: null });
   }
-  function observeActor(actor: string | null) {
-    if (state.actor !== actor) reset(actor);
+  function observeIdentity(actor: string | null, binding: string | null) {
+    if (!actor || !binding) { actor = null; binding = null; }
+    if (state.actor !== actor || state.binding !== binding) reset(actor, binding);
+  }
+  function suspend() {
+    if (state.suspended) return;
+    cancel();
+    const current = state.consultation;
+    publish({ ...state, suspended: true, consultation: current ? {
+      ...current, result: null, pending: false,
+      error: current.pending || current.result ? "changed" : current.error,
+    } : null });
+  }
+  function resume() {
+    if (state.suspended) publish({ ...state, suspended: false });
   }
   function start(actor: string, page?: ConsultantPage) {
-    if (state.actor !== actor || state.revoked) return;
+    if (state.actor !== actor || !state.binding || state.suspended || state.revoked) return;
     if (state.consultation) {
       if (page) {
         const nextPage = boundedConsultantPage(page);
@@ -129,13 +145,13 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
   }
   function setDraft(actor: string, value: string) {
     const current = state.consultation;
-    if (state.actor === actor && !state.revoked && current) {
+    if (state.actor === actor && state.binding && !state.suspended && !state.revoked && current) {
       update({ ...current, draft: value.slice(0, CONSULTANT_MAX_QUESTION_LENGTH), error: null });
     }
   }
   function prepare(actor: string): PendingConsultantTurn | null {
     const current = state.consultation;
-    if (state.actor !== actor || state.revoked || !current || pending) return null;
+    if (state.actor !== actor || !state.binding || state.suspended || state.revoked || !current || pending) return null;
     const question = cleanText(current.draft.trim(), CONSULTANT_MAX_QUESTION_LENGTH);
     if (!question) { update({ ...current, error: "invalid" }); return null; }
     const last = current.result?.cards.length === 1 ? current.result.cards[0] : undefined;
@@ -148,14 +164,14 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
       update({ ...current, error: "invalid" }); return null;
     }
     const controller = new AbortController();
-    const turn: PendingConsultantTurn = { actor, generation, request, signal: controller.signal };
+    const turn: PendingConsultantTurn = { actor, binding: state.binding, generation, request, signal: controller.signal };
     pending = { turn, controller };
     update({ ...current, draft: "", result: null, pending: true, error: null,
       turns: [...current.turns, { id: request.turnId, question }].slice(-MAX_TURNS) });
     return turn;
   }
   function accepts(turn: PendingConsultantTurn): boolean {
-    return pending?.turn === turn && !turn.signal.aborted && state.actor === turn.actor && !state.revoked
+    return pending?.turn === turn && !turn.signal.aborted && state.actor === turn.actor && state.binding === turn.binding && !state.suspended && !state.revoked
       && generation === turn.generation && state.consultation?.id === turn.request.consultationId;
   }
   function append(turn: PendingConsultantTurn, result: ConsultantResult): boolean {
@@ -174,13 +190,13 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
   function revoke(turn: PendingConsultantTurn): boolean {
     if (!accepts(turn)) return false;
     cancel();
-    publish({ actor: state.actor, revoked: true, consultation: null });
+    publish({ ...state, revoked: true, consultation: null });
     return true;
   }
   return {
     get: () => state,
     subscribe(listener: () => void) { subscribers.add(listener); return () => { subscribers.delete(listener); }; },
-    start, setDraft, prepare, append, fail, revoke, end, reset, observeActor, invalidateObservation,
+    start, setDraft, prepare, append, fail, revoke, end, reset, observeIdentity, suspend, resume, invalidateObservation,
   };
 }
 export type ConsultantStore = ReturnType<typeof createConsultantStore>;

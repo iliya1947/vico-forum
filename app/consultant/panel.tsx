@@ -1,21 +1,23 @@
 import {
-  createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
+  createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { Link, useLocation, useMatches, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser, type HeaderAuthUser } from "../auth/auth-controls";
+import { subscribeAuthSessionChanged } from "../auth/session-change";
 import { credentialPagePath, safeForumReturnPath } from "../auth/credential-path";
 import { forumCategoryPath, forumSearchPath } from "../forum/paths";
 import { HELP_SOLUTIONS_CATEGORY_ID } from "../../db/forum-identifiers";
 import type { TextDirection } from "../localization/locale";
-import { CONSULTANT_MAX_QUESTION_LENGTH, type ConsultantPage } from "./contract";
+import { CONSULTANT_MAX_QUESTION_LENGTH, type ConsultantPage, type ConsultantIdentityObservation } from "./contract";
 import { requestConsultant } from "./client";
 import { createConsultantStore } from "./session-store";
 
 interface EntryContext {
   panelId: string;
   opened: boolean;
+  refreshing: boolean;
   open(page: ConsultantPage | undefined, trigger: HTMLElement): void;
 }
 const ConsultantEntryContext = createContext<EntryContext | null>(null);
@@ -27,7 +29,7 @@ export function ConsultantEntry({ page }: { page: ConsultantPage }) {
   const { t } = useTranslation("common");
   if (!entry) return null;
   return <button type="button" className="consultant-context-entry" aria-haspopup="dialog"
-    aria-controls={entry.panelId} aria-expanded={entry.opened}
+    aria-controls={entry.panelId} aria-expanded={entry.opened} disabled={entry.refreshing}
     onClick={event => entry.open(page, event.currentTarget)}>{t("consultantTitle")}</button>;
 }
 
@@ -48,6 +50,7 @@ interface ConsultantProviderProps {
   locale: string;
   direction: TextDirection;
   loaderUser: HeaderAuthUser | null;
+  identity: ConsultantIdentityObservation;
 }
 
 // Match the framework route identity rather than spelling/case/encoding of the
@@ -64,11 +67,12 @@ export function ConsultantForumBoundary(props: ConsultantProviderProps) {
   return <ConsultantProvider {...props} />;
 }
 
-function ConsultantProvider({ children, locale, direction, loaderUser }: ConsultantProviderProps) {
+function ConsultantProvider({ children, locale, direction, loaderUser, identity }: ConsultantProviderProps) {
   const { t, i18n } = useTranslation("common");
   const headerUser = useHeaderAuthUser();
   // During loader/header reconciliation don't trust either identity alone.
-  const actor = loaderUser?.id && loaderUser.id === headerUser?.id ? loaderUser.id : null;
+  const reconciled = (loaderUser?.id ?? null) === (headerUser?.id ?? null);
+  const actor = reconciled && identity.binding ? loaderUser?.id ?? null : null;
   const location = useLocation();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
@@ -85,42 +89,81 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
   const closeButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
   const loading = navigation.state !== "idle" || revalidator.state !== "idle";
-  const observation = useRef({ actor, locale, key: location.key, loaderUser, headerUser, loading });
-  const consultation = actor && session.actor === actor && !session.revoked ? session.consultation : null;
-  const admitted = !!actor && session.actor === actor && !session.revoked;
-  const hasConsultation = !!session.consultation;
+  const observation = useRef({ actor, identity, locale, key: location.key, loaderUser, headerUser, loading, reconciled });
+  const refreshing = session.suspended || loading || !reconciled;
+  const admitted = !refreshing && !!actor && session.actor === actor && session.binding === identity.binding && !session.revoked;
+  const consultation = admitted ? session.consultation : null;
+
+  // A refresh is not complete merely because a request was started, or an old
+  // navigation became idle. Require a new canonical loader observation, the
+  // completed refresh request, and reconciled header identity. Obsolete refresh
+  // completions cannot reopen the gate after another blur/change.
+  const refresh = useRef<{ baseline: string; completed: boolean } | null>(null);
+  const restoreFreshness = useCallback(() => {
+    const current = refresh.current;
+    const latest = observation.current;
+    if (!current?.completed || latest.identity.observation === current.baseline ||
+      latest.loading || !latest.reconciled || document.visibilityState === "hidden") return;
+    refresh.current = null;
+    store.resume();
+  }, [store]);
+  const suspendIdentity = useCallback(() => {
+    refresh.current = null;
+    store.suspend();
+  }, [store]);
+  const refreshIdentity = useCallback(() => {
+    suspendIdentity();
+    if (document.visibilityState === "hidden") return;
+    const check = { baseline: observation.current.identity.observation, completed: false };
+    refresh.current = check;
+    void Promise.resolve(revalidator.revalidate()).then(() => {
+      if (refresh.current !== check) return;
+      check.completed = true;
+      restoreFreshness();
+    }).catch(() => {
+      // Keep the gate closed on refresh failure. Another focus/auth event can
+      // try a new canonical refresh, never a stale Consultant POST.
+    });
+  }, [revalidator.revalidate, restoreFreshness, suspendIdentity]);
 
   useLayoutEffect(() => {
     const previous = observation.current;
     const pageChanged = previous.key !== location.key || previous.locale !== locale;
-    const identityChanged = previous.actor !== actor;
-    const authorizationChanged = previous.loaderUser !== loaderUser || previous.headerUser !== headerUser;
-    observation.current = { actor, locale, key: location.key, loaderUser, headerUser, loading };
-    store.observeActor(actor);
+    const identityChanged = previous.actor !== actor || previous.identity.binding !== identity.binding;
+    const authorizationChanged = previous.identity.observation !== identity.observation ||
+      previous.loaderUser !== loaderUser || previous.headerUser !== headerUser;
+    observation.current = { actor, identity, locale, key: location.key, loaderUser, headerUser, loading, reconciled };
+    store.observeIdentity(actor, identity.binding);
     if (!identityChanged && (pageChanged || authorizationChanged || loading && !previous.loading)) {
       store.invalidateObservation(pageChanged);
     }
-  }, [actor, locale, location.key, loaderUser, headerUser, loading, store]);
+    restoreFreshness();
+  }, [actor, identity, locale, location.key, loaderUser, headerUser, loading, reconciled, store, restoreFreshness]);
 
-  useEffect(() => {
-    if (!actor || !hasConsultation) return;
-    // A background tab may miss an account/permission change in another tab.
-    // Drop old results before returning to it and ask the existing router for
-    // a fresh canonical identity; this never invokes the Consultant API.
+  useLayoutEffect(() => {
     const onVisibility = () => {
-      store.invalidateObservation(false);
-      if (document.visibilityState === "visible") void revalidator.revalidate();
+      if (document.visibilityState === "hidden") suspendIdentity();
+      else refreshIdentity();
     };
+    window.addEventListener("blur", suspendIdentity);
+    window.addEventListener("focus", refreshIdentity);
     document.addEventListener("visibilitychange", onVisibility);
-    return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [actor, hasConsultation, revalidator.revalidate, store]);
+    const unsubscribe = subscribeAuthSessionChanged(refreshIdentity);
+    if (document.visibilityState === "hidden") suspendIdentity();
+    return () => {
+      window.removeEventListener("blur", suspendIdentity);
+      window.removeEventListener("focus", refreshIdentity);
+      document.removeEventListener("visibilitychange", onVisibility);
+      unsubscribe();
+    };
+  }, [refreshIdentity, suspendIdentity]);
 
   // Full-document transitions, including a possible browser back-forward
   // cache restore, must not turn the tab store into persistent history.
   useEffect(() => {
     const onPageHide = () => { store.end(); setOpened(false); };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) void revalidator.revalidate();
+      if (event.persisted) refreshIdentity();
     };
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
@@ -128,7 +171,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [revalidator.revalidate, store]);
+  }, [refreshIdentity, store]);
 
   // No active request or private text survives a genuine shell unmount.
   useEffect(() => () => store.reset(null), [store]);
@@ -189,7 +232,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
 
   function open(page: ConsultantPage | undefined, trigger: HTMLElement) {
     if (!opened || !dialog.current?.contains(document.activeElement)) returnFocus.current = trigger;
-    if (actor) store.start(actor, page);
+    if (actor && !refreshing) store.start(actor, page);
     setOpened(true);
     if (opened) (input.current ?? closeButton.current)?.focus({ preventScroll: true });
   }
@@ -207,19 +250,19 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
     }
     const pending = store.prepare(actor);
     if (!pending) return;
-    const outcome = await requestConsultant(locale, pending.actor, pending.request, pending.signal,
+    const outcome = await requestConsultant(locale, pending.actor, pending.binding, pending.request, pending.signal,
       key => i18n.exists(key, { ns: "common" }));
     if (outcome.kind === "result") {
       if (!store.append(pending, outcome.result)) store.fail(pending, "unavailable");
     } else if (outcome.kind === "revoked") {
-      if (store.revoke(pending)) void revalidator.revalidate();
+      if (store.revoke(pending)) refreshIdentity();
     } else {
       store.fail(pending, outcome.kind);
     }
   }
 
   const returnTo = safeForumReturnPath(locale, location.pathname, location.search, location.hash);
-  return <ConsultantEntryContext.Provider value={{ panelId, opened, open }}>
+  return <ConsultantEntryContext.Provider value={{ panelId, opened, refreshing, open }}>
     {children}
     <div className="consultant-launcher-space" aria-hidden="true" />
     <button ref={launcher} type="button" className="consultant-launcher"
@@ -238,7 +281,8 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
         <button ref={closeButton} type="button" onClick={close}>{t("consultantClose")}</button>
         {admitted && consultation ? <button type="button" onClick={finish}>{t("consultantFinish")}</button> : null}
       </header>
-      {opened ? (!admitted ? <div className="consultant-panel-body">
+      {opened ? (refreshing ? <div className="consultant-panel-body" role="status" data-consultant-refreshing="true">{t("authPending")}</div>
+      : !admitted ? <div className="consultant-panel-body">
         <p>{t("consultantGuestGate")}</p>
         <div className="consultant-links">
           <Link to={credentialPagePath(locale, "sign-in", returnTo)} onClick={close}>{t("signInGoogle")}</Link>

@@ -5,6 +5,14 @@ export const CONSULTANT_MAX_BODY_BYTES = 8192;
 export const CONSULTANT_MAX_QUESTION_LENGTH = 1000;
 // U2 browser observation guard; never an authority source or a DTO actor.
 export const CONSULTANT_EXPECTED_ACTOR_HEADER = "X-Vico-Consultant-Actor";
+export const CONSULTANT_EXPECTED_SESSION_HEADER = "X-Vico-Consultant-Session";
+
+/** Non-authoritative continuity observation from the canonical locale loader.
+ * Neither field is a credential or a permission source. */
+export interface ConsultantIdentityObservation {
+  readonly binding: string | null;
+  readonly observation: string;
+}
 
 import type { ConsultantFeature } from "./features.server";
 export type { ConsultantFeature } from "./features.server";

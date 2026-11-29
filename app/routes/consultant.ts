@@ -3,7 +3,8 @@ import { requireSameOrigin } from "../forum/mutations.server";
 import { consultantDependenciesContext } from "../consultant/dependencies.server";
 import { ConsultantInputError, readConsultantRequest } from "../consultant/input.server";
 import { navigateConsultant } from "../consultant/navigation.server";
-import { CONSULTANT_EXPECTED_ACTOR_HEADER } from "../consultant/contract";
+import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
+import { consultantSessionBinding } from "../consultant/identity.server";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -28,6 +29,10 @@ export async function action({ request, context }: { request: Request; context: 
   // The optional header cannot select an actor or grant permission.
   const expectedActor = request.headers.get(CONSULTANT_EXPECTED_ACTOR_HEADER);
   if (expectedActor !== null && expectedActor !== encodeURIComponent(session.user.id)) {
+    return failure(409, "account-changed");
+  }
+  const expectedSession = request.headers.get(CONSULTANT_EXPECTED_SESSION_HEADER);
+  if (expectedSession !== null && expectedSession !== await consultantSessionBinding(session)) {
     return failure(409, "account-changed");
   }
   if (!deps.enabled) return failure(503, "unavailable");

@@ -1,4 +1,5 @@
 import { createAuthClient } from "better-auth/react";
+import { notifyAuthSessionChanged } from "./session-change";
 
 const client = createAuthClient();
 
@@ -42,7 +43,9 @@ export interface EmailAuthActions {
 export const emailAuthClientActions: EmailAuthActions = {
   async signInWithEmail(email, password) {
     const { data, error } = await client.signIn.email({ email, password });
-    return !error && data != null;
+    const succeeded = !error && data != null;
+    if (succeeded) notifyAuthSessionChanged();
+    return succeeded;
   },
   async signUpWithEmail(name, email, password, callbackURL) {
     // The canonical endpoint deliberately returns a neutral acknowledgement
@@ -83,6 +86,6 @@ export const authClientActions: AuthClientActions = {
     );
   },
   signOut(handlers) {
-    return client.signOut({ fetchOptions: { onSuccess: handlers.onSuccess, onError: handlers.onError } });
+    return client.signOut({ fetchOptions: { onSuccess: () => { notifyAuthSessionChanged(); handlers.onSuccess(); }, onError: handlers.onError } });
   },
 };

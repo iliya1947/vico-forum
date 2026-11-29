@@ -1,5 +1,5 @@
 import {
-  CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, consultantPath, type ConsultantCard,
+  CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, consultantPath, type ConsultantCard,
   type ConsultantRequest, type ConsultantResult,
 } from "./contract";
 
@@ -47,14 +47,14 @@ export type ConsultantClientOutcome =
   | { kind: "result"; result: ConsultantResult }
   | { kind: "revoked" | "invalid" | "unavailable" };
 
-export async function requestConsultant(locale: string, actor: string, request: ConsultantRequest, signal: AbortSignal,
+export async function requestConsultant(locale: string, actor: string, binding: string, request: ConsultantRequest, signal: AbortSignal,
   hasMessage: (key: string) => boolean, transport: typeof fetch = fetch): Promise<ConsultantClientOutcome> {
   try {
     const response = await transport(consultantPath(locale), {
       method: "POST", mode: "same-origin", credentials: "same-origin",
       cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
       headers: { "Content-Type": "application/json", Accept: "application/json",
-        [CONSULTANT_EXPECTED_ACTOR_HEADER]: encodeURIComponent(actor) },
+        [CONSULTANT_EXPECTED_ACTOR_HEADER]: encodeURIComponent(actor), [CONSULTANT_EXPECTED_SESSION_HEADER]: binding },
       body: JSON.stringify(request), signal,
     });
     if (response.status === 401 || response.status === 409) return { kind: "revoked" };

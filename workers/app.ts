@@ -198,7 +198,17 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       createHyperdriveConsultantAdmission(webConnectionString),
       consultantSetting === undefined || consultantSetting === "true"));
     const response = await requestHandler(request, context);
-    const finalResponse = protectFrameworkFailure(request, response);
+    let finalResponse = protectFrameworkFailure(request, response);
+    if (authSessionForRequest(context) && (request.method === "GET" || request.method === "HEAD")) {
+      const contentType = finalResponse.headers.get("Content-Type") ?? "";
+      if (contentType.includes("text/html") || new URL(request.url).pathname.endsWith(".data")) {
+        const headers = new Headers(finalResponse.headers);
+        headers.set("Cache-Control", "private, no-store");
+        finalResponse = new Response(finalResponse.body, {
+          status: finalResponse.status, statusText: finalResponse.statusText, headers,
+        });
+      }
+    }
     // Record actual 5xx response outcomes only; never request URLs, bodies or credentials.
     // Passive telemetry is best-effort, not a veto for the regular response.
     if (response.status >= 500 && response.status <= 599 && executionContext?.waitUntil) {
