@@ -5,7 +5,7 @@
 Статус: **PASS**
 
 Implementation PR: **#402**  
-Stable exact head: `9cca32e66474434abb690482598db4cd44bb3b06`  
+Stable exact head: `8f60bc580fd6daea0f2c4caee78921385187236c`  
 Base: accepted Stage A `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`
 
 ## Проверенный scope
