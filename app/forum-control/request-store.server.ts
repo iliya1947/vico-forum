@@ -213,7 +213,7 @@ export class PostgresOverviewRequests {
       let canonical = await this.command(commandId);
       if (!canonical) {
         const saved = await this.readArtifact(commandId, grant);
-        if (!saved || saved.tool !== "prepare_task") throw new ForumControlDenied();
+        if (!saved || saved.tool !== "prepare_task") throw new PinWriteRejected("denied", "prepared-task-unavailable");
         if (typeof saved.artifact.digest !== "string" || !await preparedPin(saved.artifact, grant.id, commandId, request.tool))
           throw new PinWriteRejected("conflict", "prepared-step-mismatch");
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id) " +
