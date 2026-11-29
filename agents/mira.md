@@ -6,9 +6,9 @@
 - SYNC-P2 exact `a113171f6e5754a2b9d1313f0fcc37622d745374` — PASS.
 - P2-B8b1 exact `73fda05d1ecf18921a17fed994974e000827eec2` — PASS.
 - P2-B8b2 exact `eb022ab991db7e6bfdc5faf738dc8cfc6931165d` — PASS.
-- **P2-B8c exact `df5144ed2bdb92313da245119159cc7ea751d563` — coordinator PASS.** CI `46230021468`: checks/database SUCCESS; 281/281 files, 3592/3592 tests, lint/typecheck, P0/P1 Chromium, builds, schema and Worker smokes green.
-- B8c now includes six canonical authorization writers over controller-local raw RBAC overlay; standard `then` probe is non-thenable while four unused generic reads/unknown management methods remain fail-closed.
-- Current main unchanged `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
-- **Current assignment: P2-B9 / Settings persistence vertical → Лена.** The earlier standalone B9a assignment is superseded. One coherent slice now covers registration settings + preferred locale + privacy/online visibility through their existing production routes/contexts, with controller-local state, production auth/session admission, coherent read-after-write and reset isolation.
-- B9 excludes auth-mail, forum writes/attachments/structure, admin/history/measures, complaints, translation/generation, Owner/observability, generic authorization reads and P3.
-- After Lena handoff: exact bounded review + applicable CI as Mira. Whole P2 remains incomplete.
+- P2-B8c exact `df5144ed2bdb92313da245119159cc7ea751d563` — PASS.
+- **P2-B9 Settings persistence vertical exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254` — coordinator PASS.** CI `46266552862`: checks/database SUCCESS; 282/282 files, 3599/3599 tests, lint/typecheck, P0/P1 Chromium, production/UI-preview builds, schema and Worker smokes green.
+- B9 covers registration settings + preferred locale + privacy/online visibility through existing production routes/contexts with controller-local state; one commit/five P2-only files, no production changes.
+- Whole P2 remains incomplete. No P3/merge/deploy.
+- Developer granularity decision remains active: next Lena assignment should be a materially larger coherent P2 vertical; do not micro-split without a real technical/review boundary.
+- Next P2 assignment not yet started; determine it only on the next explicit continuation.
