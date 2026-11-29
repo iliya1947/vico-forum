@@ -3908,6 +3908,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "task_mode": {
+          "name": "task_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
