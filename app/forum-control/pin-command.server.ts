@@ -1,7 +1,6 @@
 import type { TopicPinPreparation } from "../../db/forum-repository";
-import { sha256Text } from "../localization/fingerprint";
-import { canonicalJson, exactKeys, isRecord, isTransportUuid } from "./transport-wire.server";
-import { isValidInspectionInput } from "./inspection-tool-contract";
+import { exactKeys, isTransportUuid } from "./transport-wire.server";
+import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
 export const pinWriteTools = ["pin_topic", "unpin_topic"] as const;
@@ -49,23 +48,22 @@ function pinBaseline(value: unknown): TopicPinPreparation | null {
   };
 }
 
-/** Resolve only the original server-owned immutable manifest. Its digest is
- * recomputed at registration and under the locked execution admission. No
- * transport field can replace the target, arguments or expected state. */
+/** Select only a declared Pin/Unpin step and its exact canonical baseline.
+ * No request can supply a replacement target or expected state. */
+export function selectPreparedPin(manifest: PreparedManifest, step: WriteStepInput, tool: PinWriteTool): TopicPinPreparation | null {
+  if (manifest.taskId !== step.taskId) return null;
+  const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
+  if (!selected || selected.op !== tool || !nonblank(selected.args.topicId) ||
+      selected.target.kind !== "topic" || selected.target.id !== selected.args.topicId) return null;
+  const baseline = pinBaseline(selected.preconditions);
+  return baseline?.topicId === selected.args.topicId ? baseline : null;
+}
+
+/** Keep Stage D dispatch closed until the ordered Stage E admission is
+ * connected. General manifest decoding alone does not authorize a write. */
 export async function preparedPin(value: unknown, grantId: string, taskId: string,
   tool: PinWriteTool): Promise<TopicPinPreparation | null> {
-  if (!exactKeys(value, ["taskId", "digest", "mode", "targets"]) || value.taskId !== taskId ||
-      !isTransportUuid(taskId) || typeof value.digest !== "string" || value.digest.length !== 64 || !/^[0-9a-f]{64}$/.test(value.digest) ||
-      value.mode !== "single" || !Array.isArray(value.targets) || value.targets.length !== 1) return null;
-  if (value.digest !== await sha256Text(canonicalJson({ version: 1, grantId, mode: value.mode, targets: value.targets }))) return null;
-  const group: unknown = value.targets[0];
-  if (!exactKeys(group, ["targetIndex", "steps"]) || group.targetIndex !== 0 ||
-      !Array.isArray(group.steps) || group.steps.length !== 1) return null;
-  const step: unknown = group.steps[0];
-  if (!isRecord(step) || step.op !== tool || !isTransportUuid(step.inspectionId) ||
-      (step.after !== undefined && (!Array.isArray(step.after) || step.after.length !== 0)) ||
-      !isValidInspectionInput(tool, step.args) || !isRecord(step.args) || !nonblank(step.args.topicId) ||
-      !exactKeys(step.target, ["kind", "id"]) || step.target.kind !== "topic" || step.target.id !== step.args.topicId) return null;
-  const baseline = pinBaseline(step.preconditions);
-  return baseline?.topicId === step.args.topicId ? baseline : null;
+  const manifest = await readPreparedTask(value, grantId, taskId);
+  return manifest?.mode === "single"
+    ? selectPreparedPin(manifest, { taskId, targetIndex: 0, stepIndex: 0 }, tool) : null;
 }
