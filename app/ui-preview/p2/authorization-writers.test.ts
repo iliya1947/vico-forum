@@ -49,6 +49,22 @@ const postAuth = (path: string, body: object) => new Request(origin + "/api/auth
 });
 
 describe("P2-B8c authorization management writers through the canonical action", () => {
+  it("crosses Promise boundaries as a non-thenable capability while unknown methods fail closed", async () => {
+    const base = seed();
+    const flow = createP2AuthSessionFlow(base, "owner");
+    const direct = authorizationForRequest(await contextFor(flow));
+    expect(Reflect.get(direct, "then")).toBeUndefined();
+    expect((await Promise.resolve(direct)) === direct).toBe(true);
+    const returnCapability = async () => direct;
+    expect((await returnCapability()) === direct).toBe(true);
+    const cap = await capability(flow);
+    expect(await cap.forUser(base.ownerUserId).has("access.authorization.manage")).toBe(true);
+    expect(typeof cap.createCustomRole).toBe("function");
+    for (const method of ["listRoles", "readRole", "listUsers", "resolveUser", "unknownMethod"]) {
+      expect(() => Reflect.get(cap, method)).toThrow(P2AuthorizationManagementNotConfiguredError);
+    }
+  });
+
   it("executes all six intents with coherent fresh reads and cached resolver semantics, without changing baseline", async () => {
     const base = seed();
     const before = JSON.stringify(base);

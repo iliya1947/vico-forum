@@ -276,6 +276,8 @@ export function createP2AuthorizationReadCapability(
   const configured = currentRequestActor ? { ...read, ...writers } : read;
   return new Proxy(configured as AuthorizationManagementCapability, {
     get(target, property, receiver) {
+      // Promise resolution probes "then" even on ordinary non-thenable objects.
+      if (property === "then") return undefined;
       if (typeof property === "symbol" || Object.hasOwn(target, property)) {
         return Reflect.get(target, property, receiver);
       }
