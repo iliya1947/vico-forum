@@ -6,7 +6,7 @@
 
 ## Не входит
 
-1. ChatGPT-control (`#399/#402/#405`) — отдельная задача №1.
+1. ChatGPT-control (`#399/#402/#405/#407`) — отдельная задача №1.
 2. Admin/Moderation AI — отдельная задача №3.
 3. Старый общий embedded-AI technical planning — не использовать как объединённый план.
 
@@ -25,35 +25,36 @@ U1 coordinator checkpoint: **PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8
 1. CI run `46214454363` — success: checks и database PASS.
 2. Все exact-head connected acceptance — PASS; active/failing runs отсутствуют.
 3. U1-F01, U1-F02 и U1-F03 закрыты на одном final head.
-4. `main` на момент PASS остаётся `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
-5. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
+4. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
 
-## Активное назначение — U2
+## U2 — coordinator HOLD
 
-Delivery mode: stacked U1 → U6. Реализатор — Ада.
-
-U2 implementation PR: **#406**  
+Implementation PR: **#406**  
 Branch: `feature/user-ai-u2`  
-Base: `feature/user-ai-u1` at accepted U1 head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`  
-Initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`
+Base: accepted U1 head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`  
+Reviewed exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`  
+[Coordinator review](../stages/user-ai/U2-REVIEW.md)
 
-Scope U2:
+Checkpoint result: **HOLD**.
 
-1. один persistent localized Consultant launcher и один panel/dialog;
-2. signed-in UI admission и guest auth gate;
-3. session-only in-tab store: close сохраняет текущую consultation, Finish/logout/account switch очищают;
-4. никакого localStorage/cookie/server conversation persistence;
-5. context-entry wiring из Search/topic/Help/Editor через bounded typed context; raw Editor draft/body/attachments не передавать;
-6. localization, RTL, keyboard/focus/accessibility;
-7. сохранить U1 protected API/navigation foundation и provider-free behavior.
+1. Основной CI run `46220626105` полностью PASS: checks + database.
+2. U2-only source scope в целом bounded; persistent storage/provider/retrieval/migrations/write authority не добавлены.
+3. U2-only expected actor header принят как correlation guard, не authority; headerless U1 API contract сохранён.
+4. **U2-F01:** `ConsultantProvider` смонтирован выше всего localized Outlet и добавляет guest Consultant links на credential lifecycle routes. Это создаёт второй sign-in link на reset-password и воспроизводимо ломает AUTH-02b connected browser contract; тот же workflow на accepted U1 head проходил.
+5. **U2-F02:** нет прямого connected Chromium acceptance, который реально открывает новый Consultant panel и проверяет его native browser contracts.
+6. `AUTH-02b` run `46220626266` failed; единственный diagnostic rerun failed job на том же head снова упал в том же месте. Это не классифицировано как разовый infrastructure flake.
+7. **Информация не проверена** на текущем head: real Chromium mobile visual viewport/keyboard, native modal focus trap и 200% zoom для Consultant panel.
 
-Не входят U3+ semantic retrieval/index и DB lifecycle, U4 hybrid retrieval, U5 provider/embeddings/generation, production/Stage 6, secrets/paid resources, ChatGPT-control и Admin/Moderation AI.
+## Активное назначение — U2 correction
 
-Текущий переход:
+Ада исправляет только текущие U2 findings и проводит обязательный полный source-level self-check результата.
 
-1. Ада реализует bounded U2 в #406 и выполняет обязательный source self-check всего затронутого результата.
-2. Ада не запускает и не анализирует CI/acceptance.
-3. После stable exact head Business-Мира запускает применимые checks и проводит coordinator checkpoint U2.
-4. U3 остаётся заблокирован до PASS U2.
+1. Исключить credential lifecycle/auth routes (`sign-in`, `sign-up`, `forgot-password`, `reset-password`, `verify-email`, `resend-verification`) из Consultant launcher/dialog mounting, сохранив guest gate на обычных forum surfaces и same-actor continuity на normal forum/settings/locale navigation.
+2. Не менять/не ослаблять AUTH-02b fixture ради U2.
+3. Добавить bounded U2 connected Worker/Chromium acceptance: guest gate/credential exclusion, signed-in open-close-Finish, continuity/cleanup, context boundaries, RTL/mobile/Escape/focus/visual viewport.
+4. Не добавлять provider/retrieval/U3+ и не затрагивать задачи №1/№3.
+5. Ада не запускает и не анализирует CI/acceptance; после source self-check передаёт новый stable exact head Business-Мире.
+6. Business-Мира на новом exact head заново запускает применимые checks и повторяет полный U2 checkpoint.
+7. U3 заблокирован до PASS U2.
 
 External provider, production resources, secrets и Stage 6 не активированы.
