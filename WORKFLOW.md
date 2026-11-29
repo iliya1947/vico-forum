@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage D в #407 передан на coordinator checkpoint Мире.** Stacked base — принятый Stage C #405 exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`; initial setup head #407 `afc4a4d43034d2badea44c532e771e1f946f3345`. Исполнитель — Лена. Stage D реализует первый канонический одиночный write Pin/Unpin и доказуемую квитанцию без расширения на Stage E+.
+**Stage D #407 — coordinator HOLD на exact head `4b997a3c5a74a5c316673a9a0c02ce34b91308a1`.** D-F01: основной CI `46224249562` падает на новом Stage-D test lint (`no-useless-assignment`), database job PASS. D-F02: обязательный Forum-control connected acceptance `46224251766` упал и диагностический rerun того же head также упал; точная первопричина ещё не установлена. [Review](stages/D/REVIEW.md)
 
 ## Назначение
 
@@ -29,7 +29,7 @@
 
 ## Следующий переход
 
-Лена завершила реализацию и source-level author self-check Stage D в #407 на exact head `4b997a3c5a74a5c316673a9a0c02ce34b91308a1` (base accepted C `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`). **Передано Мире на coordinator checkpoint.** [Результат и границы проверки](agents/lena.md). Мира запускает применимые CI/connected acceptance и проверяет весь bounded Stage D на этом stable head. Runtime/typecheck/acceptance Леной не проверены; CI не запускала и не анализировала. Stage E не начинать до coordinator PASS.
+Stage D остаётся **HOLD**. Лена выполняет один correction cycle по `stages/D/REVIEW.md`: закрывает D-F01 без изменения semantics concurrent-claim test; по D-F02 сначала добавляет/использует bounded безопасную диагностику disposable local fixture, устанавливает конкретную причинную цепочку воспроизводимого acceptance failure и только затем исправляет подтверждённую причину. Сохранить lost-request-ACK/lost-receipt-ACK, HMAC/GitHub identity, replay/unknown и production-off boundaries. После полного source-level self-check передать Мире новый stable exact head #407. CI/acceptance не запускать и не анализировать. Stage E не начинать.
 
 ## Параллельные AI product-tracks
 
