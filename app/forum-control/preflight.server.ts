@@ -12,6 +12,7 @@ import { classifyReadFailure, ReadRejected, type createCanonicalReads } from "./
 import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import type { ForumControlGrant } from "./delegation-admission.server";
+import { readPreparedTask, type TaskSnapshot as Snapshot, type PreparedStep as Step, type PreparedTarget as Target, type PreparedManifest as Manifest } from "./prepared-task.server";
 
 type Args = Record<string, unknown>;
 type GetArtifact = PostgresOverviewRequests["readArtifact"];
@@ -47,38 +48,15 @@ const permissions = {
   resolve_complaint_appeal: null, set_complaint_priority_weights: null,
 } satisfies Record<WriteToolName, PermissionKey | null>;
 
-type Condition = { name: string; value: string | number | boolean | null };
-interface Snapshot {
-  target: { kind: string; id: string };
-  preconditions: Condition[];
-  consequences: string[];
-  dependencies: string[];
-}
 function capture(kind: string, id: string, values: Record<string, string | number | boolean | null | undefined>,
   consequences: string[] = [], dependencies: string[] = []): Snapshot {
   return { target: { kind, id }, preconditions: Object.entries(values).flatMap(([name, value]) =>
     value === undefined ? [] : [{ name, value }]), consequences, dependencies };
 }
-interface Step extends Snapshot {
-  inspectionId: string;
-  op: WriteToolName;
-  args: Args;
-  summary: string;
-  observedAt: string;
-  after?: number[];
-}
 function publicStep({ inspectionId, op, args, summary, observedAt, target, preconditions, consequences, after }: Step) {
   return { inspectionId, op, args, summary, observedAt, target, preconditions, consequences,
     ...(after?.length ? { after } : {}) };
 }
-interface Target { targetIndex: number; steps: Step[] }
-interface Manifest {
-  taskId: string;
-  digest: string;
-  mode: "single" | "compound" | "bulk";
-  targets: Target[];
-}
-
 export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, cursorSecret: string) {
   async function ability(grant: ForumControlGrant, permission: PermissionKey) {
     if (!await reads.authorization.forUser(grant.userId).has(permission)) throw denied("current-permission-denied");
@@ -341,7 +319,8 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         const taskId = String(request.arguments.taskId);
         const row = await get(taskId, grant);
         if (!row || row.tool !== "prepare_task") throw denied("task-unavailable");
-        const manifest = row.artifact as unknown as Manifest;
+        const manifest = await readPreparedTask(row.artifact, grant.id, taskId);
+        if (!manifest) throw conflict("invalid-task-manifest");
         let offset = 0;
         if (request.arguments.cursor !== undefined) {
           let parsed: unknown;
