@@ -12,7 +12,7 @@ import { loadForumControlGrant, requireRegisteredClientResource } from "./delega
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
 import { exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
-import { forumControlScopes, isWriteToolName, type WriteToolName, type WriteStepInput } from "./write-tool-contract";
+import { forumControlScopes, type WriteToolName, type WriteStepInput } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
 const readScope = forumControlScopes.read;
@@ -104,7 +104,7 @@ export interface TaskProgress {
   steps: TaskProgressStep[];
 }
 
-export function taskStepState(row: OverviewRequestRow | undefined): "pending" | "committed" | "stopped" {
+function taskStepState(row: OverviewRequestRow | undefined): "pending" | "committed" | "stopped" {
   if (!row) return "pending";
   if (row.finishedAt) return row.outcome === "committed" ? "committed" : "stopped";
   // Expiry or a recorded uncertain attempt blocks this goal, but must not
@@ -578,13 +578,6 @@ export class PostgresOverviewRequests {
     }, true, scope);
   }
 
-  /** The single canonical request is also the durable task-step progress.
-   * This lookup cannot resume an accepted or started command. */
-  async inspectTaskWrite(taskId: string, grant: ForumControlGrant): Promise<OverviewRequestRow | null> {
-    const row = await this.command({ taskId, targetIndex: 0, stepIndex: 0 });
-    return row ? this.inspect(row.id, grant, true) : null;
-  }
-
   /** Snapshot of existing progress only. A retained receipt can outlive its
    * private preparation, but never grants access to missing old steps. */
   async inspectTaskProgress(taskId: string, expected: ForumControlGrant): Promise<TaskProgress | null> {
@@ -638,7 +631,7 @@ export class PostgresOverviewRequests {
         return { taskId, mode, digest: manifest.digest, coverage: "manifest", steps };
       }
       const steps: TaskProgressStep[] = rows.flatMap(row =>
-        row.receiptExpired || (!same && !row.finishedAt) || !isWriteToolName(row.tool) ? [] :
+        row.receiptExpired || (!same && !row.finishedAt) || !isPinWriteTool(row.tool) ? [] :
           [{ targetIndex: row.targetIndex!, stepIndex: row.stepIndex!, op: row.tool, row, skipped: false }]);
       if (!steps.length) throw new ForumControlDenied();
       return { taskId, mode, digest: first.manifestDigest, coverage: "receipts-only", steps };
