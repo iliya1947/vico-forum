@@ -14,13 +14,13 @@ import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
 import {PostgresAuthorizationRepository} from "../../db/authorization-repository";
-import {PostgresOverviewRequests,RequestIdConflict,PinWriteRejected} from "../../app/forum-control/request-store.server";
+import {PostgresOverviewRequests,RequestIdConflict,TopicFlagWriteRejected} from "../../app/forum-control/request-store.server";
 import {forumControlScopes} from "../../app/forum-control/write-tool-contract";
 import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/transport-wire.server";
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import type {PinWriteRequest,PinWriteTool} from "../../app/forum-control/pin-command.server";
+import type {TopicFlagWriteRequest,TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -144,28 +144,28 @@ describe("ordinary History from authoritative forum transactions",()=>{
  it("shares web pin history with a prepared transaction and rejects an ABA-stale baseline",async()=>{
   const id="prepared-pin-aba";
   await topic(id);
-  const baseline=(await repository.readTopicPinPreparation(id))!;
+  const baseline=(await repository.readTopicFlagPreparation(id))!;
   expect(baseline).toMatchObject({topicId:id,isPinned:false,pinPosition:"0",titleRevisionId:id+"-title"});
   expect(await route("manager",id,{intent:"pinTopic"})).toMatchObject({status:302});
   expect(await route("manager",id,{intent:"unpinTopic"})).toMatchObject({status:302});
-  const current=(await repository.readTopicPinPreparation(id))!;
+  const current=(await repository.readTopicFlagPreparation(id))!;
   expect(current.isPinned).toBe(false);
   expect(BigInt(current.pinPosition)>BigInt(baseline.pinPosition)).toBe(true);
   const input={topicId:id,actorId:"manager",isPinned:true};
   const admit=async()=>{};
   await expect(drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:baseline,admit})))
    .rejects.toBeInstanceOf(ForumStateConflictError);
-  expect(await repository.readTopicPinPreparation(id)).toEqual(current);
+  expect(await repository.readTopicFlagPreparation(id)).toEqual(current);
   expect(await events(id)).toHaveLength(2);
   const receipt=await drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:current,admit}));
   expect(receipt).toMatchObject({isPinned:true,changed:true,historyEventId:expect.any(String)});
   const appended=await client.query("select id,action,actor_id,target_id from admin_history where id=$1",[receipt.historyEventId]);
   expect(appended.rows).toEqual([{id:receipt.historyEventId,action:"topic.pinned",actor_id:"manager",target_id:id}]);
-  const pinned=(await repository.readTopicPinPreparation(id))!;
+  const pinned=(await repository.readTopicFlagPreparation(id))!;
   expect(BigInt(pinned.pinPosition)>BigInt(current.pinPosition)).toBe(true);
   expect(await drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:pinned,admit})))
    .toEqual({isPinned:true,changed:false,historyEventId:null,version:pinned.pinPosition});
-  expect(await repository.readTopicPinPreparation(id)).toEqual(pinned);
+  expect(await repository.readTopicFlagPreparation(id)).toEqual(pinned);
   expect(await events(id)).toHaveLength(3);
   const unpinned=await drizzle(pool).transaction(tx=>applyTopicPin(tx,{...input,isPinned:false},undefined,{expected:pinned,admit}));
   expect(unpinned).toMatchObject({isPinned:false,changed:true,historyEventId:expect.any(String)});
@@ -175,7 +175,7 @@ describe("ordinary History from authoritative forum transactions",()=>{
  it("does not change pins or History on denied admission, hidden targets or a failed receipt write",async()=>{
   const id="prepared-pin-rollback";
   await topic(id);
-  const baseline=(await repository.readTopicPinPreparation(id))!;
+  const baseline=(await repository.readTopicFlagPreparation(id))!;
   const input={topicId:id,actorId:"manager",isPinned:true};
   const admit=async()=>{};
   await expect(drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{
@@ -188,10 +188,10 @@ describe("ordinary History from authoritative forum transactions",()=>{
    // back the native effect AND its canonical History in this transaction.
    throw new Error("synthetic receipt write failure");
   })).rejects.toThrow("synthetic receipt write failure");
-  expect(await repository.readTopicPinPreparation(id)).toEqual(baseline);
+  expect(await repository.readTopicFlagPreparation(id)).toEqual(baseline);
   expect(await events(id)).toHaveLength(0);
   await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=clock_timestamp() where id=$1",[id]);
-  expect(await repository.readTopicPinPreparation(id)).toBeUndefined();
+  expect(await repository.readTopicFlagPreparation(id)).toBeUndefined();
   await expect(drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:baseline,admit})))
    .rejects.toBeInstanceOf(ForumEntityNotFoundError);
   expect(await repository.readTopicPinState(id)).toBe(false);
@@ -342,8 +342,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {deliveryId:crypto.randomUUID(),commentId:"42",envelope:{
    version:1 as const,kind:"request" as const,requestId:row.id,ref:row.requestRef}};
  }
- async function preparation(actor:ForumControlGrant,topicId:string,tool:PinWriteTool="pin_topic",publish=true){
-  const baseline=(await repository.readTopicPinPreparation(topicId))!;
+ async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true){
+  const baseline=(await repository.readTopicFlagPreparation(topicId))!;
   const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
   const targets=[{targetIndex:0,steps:[{
    inspectionId,op:tool,args:{topicId},summary:"Prepared pin",observedAt:new Date().toISOString(),
@@ -360,11 +360,11 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.completeOverview(row.id,async()=>({status:"read-ok",result:manifest,
    artifact:{id:taskId,data:manifest}}))).not.toBeNull();
   if(publish)expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
-  const request:PinWriteRequest={version:1,tool,requestId:crypto.randomUUID(),
+  const request:TopicFlagWriteRequest={version:1,tool,requestId:crypto.randomUUID(),
    arguments:{taskId,targetIndex:0,stepIndex:0}};
   return {request,row};
  }
- async function claimed(actor:ForumControlGrant,topicId:string,tool:PinWriteTool="pin_topic"){
+ async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic"){
   const {request}=await preparation(actor,topicId,tool);
   const row=await store.registerWrite(request,actor);
   expect(await store.accept(delivery(row))).not.toBeNull();
@@ -373,12 +373,12 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {request,row,claim};
  }
  async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:PinWriteTool}[])[]){
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
    for(const {topicId,op} of group){
-    const baseline=(await repository.readTopicPinPreparation(topicId))!;
+    const baseline=(await repository.readTopicFlagPreparation(topicId))!;
     const dependencies=["topic:"+topicId];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
     steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId},summary:"Prepared operation",observedAt:new Date().toISOString(),
@@ -395,10 +395,10 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.claim(row.id)).not.toBeNull();
   expect(await store.completeOverview(row.id,async()=>({status:"read-ok",result:manifest,artifact:{id:taskId,data:manifest}}))).not.toBeNull();
   expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
-  return {row,manifest,request:(targetIndex:number,stepIndex:number):PinWriteRequest=>({
+  return {row,manifest,request:(targetIndex:number,stepIndex:number):TopicFlagWriteRequest=>({
    version:1,tool:groups[targetIndex][stepIndex].op,requestId:crypto.randomUUID(),arguments:{taskId,targetIndex,stepIndex}})};
  }
- async function admitStep(actor:ForumControlGrant,request:PinWriteRequest){
+ async function admitStep(actor:ForumControlGrant,request:TopicFlagWriteRequest){
   const row=await store.registerWrite(request,actor);
   expect(await store.accept(delivery(row))).not.toBeNull();
   const claim=await store.claim(row.id);
@@ -419,7 +419,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.recordReceiptPublication(prep.id,actor,prep.receiptRef,"43")).not.toBeNull();
   await expect(store.registerWrite(request,readOnly)).rejects.toThrow();
   await expect(store.registerWrite(request,foreign)).rejects.toThrow();
-  await expect(store.registerWrite({...request,tool:"unpin_topic"},actor)).rejects.toBeInstanceOf(PinWriteRejected);
+  await expect(store.registerWrite({...request,tool:"unpin_topic"},actor)).rejects.toBeInstanceOf(TopicFlagWriteRejected);
   await expect(store.registerWrite({...request,arguments:{...request.arguments,stepIndex:1}},actor)).rejects.toThrow();
   const row=await store.registerWrite(request,actor);
   expect(row).toMatchObject({commandId:request.arguments.taskId,taskId:request.arguments.taskId,targetIndex:0,stepIndex:0});
@@ -446,8 +446,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const claim=claims.find(value=>value!==null);
   expect(claims.filter(Boolean)).toHaveLength(1);
   if(!claim)throw new Error("No durable claim");
-  expect(await store.completePin(claim,client)).toMatchObject({outcome:"committed",commandId:row.commandId});
-  expect(await store.completePin(claim,client)).toBeNull();
+  expect(await store.completeTopicFlag(claim,client)).toMatchObject({outcome:"committed",commandId:row.commandId});
+  expect(await store.completeTopicFlag(claim,client)).toBeNull();
   expect(await store.claim(row.id)).toBeNull();
   expect(await store.readPublishedWrite(row.id,actor,row.receiptRef,"44")).toBeNull();
   expect(await repository.readTopicPinState(id)).toBe(true);
@@ -455,7 +455,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(actual).toHaveLength(1);
   expect(actual[0].action).toBe("topic.pinned");
   const receipt={requestId:row.id,taskId:row.taskId,commandId:row.commandId,op:"pin_topic",
-   target:{kind:"topic",id},status:"committed",code:"topic-pin-changed",changed:true,eventId:actual[0].id,version:(await repository.readTopicPinPreparation(id))!.pinPosition};
+   target:{kind:"topic",id},status:"committed",code:"topic-pin-changed",changed:true,eventId:actual[0].id,version:(await repository.readTopicFlagPreparation(id))!.pinPosition};
   expect(await state(row.id)).toMatchObject({outcome:"committed",result:receipt,input:null});
   expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"44")).not.toBeNull();
   expect(await store.readPublishedWrite(alias.requestId,actor,row.receiptRef,"44")).toEqual(receipt);
@@ -470,26 +470,26 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.readArtifact(request.arguments.taskId,foreign)).toBeNull();
   await expect(store.registerWrite({...request,requestId:crypto.randomUUID()},foreign)).rejects.toThrow();
   const noop=await claimed(actor,id);
-  expect(await store.completePin(noop.claim,client)).toMatchObject({outcome:"committed",code:"topic-pin-already-set"});
+  expect(await store.completeTopicFlag(noop.claim,client)).toMatchObject({outcome:"committed",code:"topic-pin-already-set"});
   expect((await state(noop.row.id)).result).toMatchObject({changed:false});
   expect((await state(noop.row.id)).result).not.toHaveProperty("eventId");
   expect(await history(id)).toHaveLength(1);
   const unpin=await claimed(actor,id,"unpin_topic");
-  expect(await store.completePin(unpin.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.completeTopicFlag(unpin.claim,client)).toMatchObject({outcome:"committed"});
   expect(await repository.readTopicPinState(id)).toBe(false);
   expect((await history(id)).map(event=>event.action)).toEqual(["topic.pinned","topic.unpinned"]);
  });
  it.each([false,true])("executes the exact causal Pin/Unpin pair including first-step no-op (initially pinned=%s)",async initiallyPinned=>{
   const id="stage-e-causal-"+String(initiallyPinned);await topic(id);
   if(initiallyPinned)await forum.pinTopic(id,"manager");
-  const actor=await grant(),before=(await repository.readTopicPinPreparation(id))!;
+  const actor=await grant(),before=(await repository.readTopicFlagPreparation(id))!;
   const task=await multi(actor,"compound",[[{topicId:id,op:"pin_topic"},{topicId:id,op:"unpin_topic"}]]);
   const first=task.request(0,0),second=task.request(0,1);
   await expect(store.registerWrite(second,actor)).rejects.toMatchObject({status:"conflict",code:"previous-step-pending"});
   const a=await admitStep(actor,first);
   await expect(store.registerWrite(second,actor)).rejects.toMatchObject({status:"conflict",code:"previous-step-pending"});
-  expect(await store.completePin(a.claim,client)).toMatchObject({outcome:"committed"});
-  const after=(await repository.readTopicPinPreparation(id))!;
+  expect(await store.completeTopicFlag(a.claim,client)).toMatchObject({outcome:"committed"});
+  const after=(await repository.readTopicFlagPreparation(id))!;
   expect((await state(a.row.id)).result).toMatchObject({changed:!initiallyPinned,version:after.pinPosition});
   if(initiallyPinned)expect(after.pinPosition).toBe(before.pinPosition);
   expect(await store.registerWrite({...first,requestId:crypto.randomUUID()},actor)).toMatchObject({id:a.row.id,commandId:a.row.commandId});
@@ -497,8 +497,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const b=await admitStep(actor,second);
   expect(b.row.commandId).not.toBe(a.row.commandId);
   expect(b.row.taskId).toBe(a.row.taskId);
-  expect(await store.completePin(b.claim,client)).toMatchObject({outcome:"committed"});
-  const final=(await repository.readTopicPinPreparation(id))!;
+  expect(await store.completeTopicFlag(b.claim,client)).toMatchObject({outcome:"committed"});
+  const final=(await repository.readTopicFlagPreparation(id))!;
   expect(final.isPinned).toBe(false);
   expect(BigInt(final.pinPosition)>BigInt(after.pinPosition)).toBe(true);
   expect((await state(b.row.id)).result).toMatchObject({changed:true,version:final.pinPosition,taskId:task.manifest.taskId});
@@ -510,11 +510,11 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const id="stage-e-causal-aba";await topic(id);
   const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"pin_topic"},{topicId:id,op:"unpin_topic"}]]);
   const a=await admitStep(actor,task.request(0,0));
-  expect(await store.completePin(a.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.completeTopicFlag(a.claim,client)).toMatchObject({outcome:"committed"});
   const saved=await state(a.row.id);
   const b=await admitStep(actor,task.request(0,1));
   await forum.unpinTopic(id,"manager");await forum.pinTopic(id,"manager");
-  expect(await store.completePin(b.claim,client)).toMatchObject({outcome:"stale",code:"topic-pin-baseline-changed"});
+  expect(await store.completeTopicFlag(b.claim,client)).toMatchObject({outcome:"stale",code:"topic-pin-baseline-changed"});
   expect(await state(a.row.id)).toEqual(saved);
   expect(await repository.readTopicPinState(id)).toBe(true);
   expect((await history(id)).map(event=>event.action)).toEqual(["topic.pinned","topic.unpinned","topic.pinned"]);
@@ -527,14 +527,14 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    [{topicId:c,op:"pin_topic"}]]);
   const first=await admitStep(actor,task.request(0,0));
   await expect(store.registerWrite(task.request(1,0),actor)).rejects.toMatchObject({status:"conflict"});
-  expect(await store.completePin(first.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.completeTopicFlag(first.claim,client)).toMatchObject({outcome:"committed"});
   const second=await admitStep(actor,task.request(0,1));
   await forum.pinTopic(b,"manager");await forum.unpinTopic(b,"manager");
-  expect(await store.completePin(second.claim,client)).toMatchObject({outcome:"stale"});
+  expect(await store.completeTopicFlag(second.claim,client)).toMatchObject({outcome:"stale"});
   const skipped=task.request(0,2);
   await expect(store.registerWrite(skipped,actor)).rejects.toMatchObject({status:"skipped",code:"previous-step-failed"});
   const independent=await admitStep(actor,task.request(1,0));
-  expect(await store.completePin(independent.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.completeTopicFlag(independent.claim,client)).toMatchObject({outcome:"committed"});
   const counts=await client.query("select target_index,step_index,outcome from forum_control_request where task_id=$1 order by target_index,step_index",[task.manifest.taskId]);
   expect(counts.rows).toEqual([{target_index:0,step_index:0,outcome:"committed"},{target_index:0,step_index:1,outcome:"stale"},{target_index:1,step_index:0,outcome:"committed"}]);
   expect(await repository.readTopicPinState(a)).toBe(true);
@@ -560,7 +560,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await topic(a);await topic(b);await topic(c);
   const actor=await grant(),task=await multi(actor,"bulk",[[{topicId:a,op:"pin_topic"}],[{topicId:b,op:"pin_topic"}]]);
   const first=await admitStep(actor,task.request(0,0));
-  expect(await store.completePin(first.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.completeTopicFlag(first.claim,client)).toMatchObject({outcome:"committed"});
   const replacement=await multi(actor,"bulk",[[{topicId:a,op:"pin_topic"}],[{topicId:c,op:"pin_topic"}]]);
   const altered={...replacement.manifest,taskId:task.manifest.taskId};
   await client.query("update forum_control_request set artifact=$2::jsonb where id=$1",[task.row.id,JSON.stringify(altered)]);
@@ -582,13 +582,13 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    return Reflect.apply(native,worker,args);
   }) as typeof worker.query;
   try{
-   await expect(new PostgresOverviewRequests(worker,config).completePin(first.claim,worker)).rejects.toMatchObject({code:"commit-uncertain"});
+   await expect(new PostgresOverviewRequests(worker,config).completeTopicFlag(first.claim,worker)).rejects.toMatchObject({code:"commit-uncertain"});
   }finally{await worker.end();}
   await store.noteUncertain(first.claim);
   expect(await store.inspect(first.row.id,actor)).toMatchObject({outcome:null,code:"write-unconfirmed",attempt:1});
   await expect(store.registerWrite(task.request(0,1),actor)).rejects.toMatchObject({status:"skipped",code:"previous-step-failed"});
   const independent=await admitStep(actor,task.request(1,0));
-  expect(await store.completePin(independent.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.completeTopicFlag(independent.claim,client)).toMatchObject({outcome:"committed"});
   expect(await store.claim(first.row.id)).toBeNull();
   expect(await repository.readTopicPinState(a)).toBe(false);
   expect(await history(a)).toEqual([]);
@@ -606,11 +606,11 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const id="stage-d-stale";await topic(id);
   const actor=await grant();const stale=await claimed(actor,id);
   await forum.pinTopic(id,"manager");await forum.unpinTopic(id,"manager");
-  expect(await store.completePin(stale.claim,client)).toMatchObject({outcome:"stale",code:"topic-pin-baseline-changed"});
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"topic-pin-baseline-changed"});
   expect(await history(id)).toHaveLength(2);
   const denied=await claimed(actor,id);
   await client.query("update forum_control_grant set revoked_at=timezone('UTC',clock_timestamp()) where id=$1",[actor.id]);
-  expect(await store.completePin(denied.claim,client)).toMatchObject({outcome:"denied"});
+  expect(await store.completeTopicFlag(denied.claim,client)).toMatchObject({outcome:"denied"});
   expect(await history(id)).toHaveLength(2);
   expect(await repository.readTopicPinState(id)).toBe(false);
   await expect(store.claim(denied.row.id)).rejects.toThrow();
@@ -632,7 +632,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   // otherwise valid same-grant manifest under the original taskId.
   other.taskId=first.request.arguments.taskId;
   await client.query("update forum_control_request set artifact=$2::jsonb where id=$1",[first.row.id,JSON.stringify(other)]);
-  expect(await store.completePin(claim,client)).toMatchObject({outcome:"stale",code:"prepared-step-unavailable"});
+  expect(await store.completeTopicFlag(claim,client)).toMatchObject({outcome:"stale",code:"prepared-step-unavailable"});
   expect(await repository.readTopicPinState(id)).toBe(false);
   expect(await repository.readTopicPinState(replacement)).toBe(false);
   expect(await history(id)).toEqual([]);
@@ -648,7 +648,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await client.query(`create function reject_d_effect() returns trigger language plpgsql as $$begin ${body}end$$;
    create trigger reject_d_effect before ${operation} on ${table} for each row execute function reject_d_effect()`);
   try{
-   expect(await store.completePin(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
    expect(await repository.readTopicPinState(id)).toBe(false);
    expect(await history(id)).toEqual([]);
    expect(await state(write.row.id)).toMatchObject({outcome:"unavailable",input:null});
@@ -672,7 +672,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    return Reflect.apply(native,worker,args);
   }) as typeof worker.query;
   try{
-   await expect(new PostgresOverviewRequests(worker,config).completePin(write.claim,worker))
+   await expect(new PostgresOverviewRequests(worker,config).completeTopicFlag(write.claim,worker))
     .rejects.toMatchObject({code:"commit-uncertain"});
   }finally{await worker.end();}
   expect(await store.claim(write.row.id)).toBeNull();
@@ -690,7 +690,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.row.id]);
   const reconciled=await store.reconcileExpiredWrite(write.row.id,actor);
   expect(reconciled).toMatchObject({outcome:serverCommitted?"committed":"not-committed"});
-  expect(await store.completePin(write.claim,client)).toBeNull();
+  expect(await store.completeTopicFlag(write.claim,client)).toBeNull();
   expect(await store.claim(write.row.id)).toBeNull();
   expect(await repository.readTopicPinState(id)).toBe(serverCommitted);
   expect(await history(id)).toHaveLength(serverCommitted?1:0);
