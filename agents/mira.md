@@ -11,4 +11,4 @@
 - B9 covers registration settings + preferred locale + privacy/online visibility through existing production routes/contexts with controller-local state; one commit/five P2-only files, no production changes.
 - Whole P2 remains incomplete. No P3/merge/deploy.
 - Developer granularity decision remains active: next Lena assignment should be a materially larger coherent P2 vertical; do not micro-split without a real technical/review boundary.
-- Next P2 assignment not yet started; determine it only on the next explicit continuation.
+- **Current assignment: P2-B10 / Forum capabilities vertical → Лена.** Parent B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. Scope is the full PLAN §10 Forum group: complete ForumReader + whole ForumWriter + ForumAttachmentStore + PrivateAttachmentBucket with coherent controller-local overlay/bytes; no P3 or adjacent capability groups.
