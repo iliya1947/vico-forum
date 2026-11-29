@@ -84,7 +84,16 @@ export default {
         async call(source, tool = "read_admin_overview", args = {}) {
           const requestId = crypto.randomUUID();
           const deadline = Date.now() + 8000;
-          let outcome = await transport(source, "request", { version: 1, tool, requestId, arguments: args });
+          let outcome: Record<string, unknown>;
+          try { outcome = await transport(source, "request", { version: 1, tool, requestId, arguments: args }); }
+          catch (error) {
+            // Even if the first response disappeared, the task ID is the
+            // stable single-step command identity. Return correlation for
+            // status/reconciliation, never manufacture a fresh dispatch.
+            if (!isPinWriteTool(tool) || !isRecord(args) || typeof args.taskId !== "string") throw error;
+            return { requestId, taskId: args.taskId, commandId: args.taskId, op: tool,
+              status: "outcome-unknown", code: "transport-unavailable" };
+          }
           // Bounded synchronous tool wait; the separate status tool continues
           // the SAME ID if GitHub delivery does not finish in this window.
           for (let attempt = 0; outcome.status === "pending" && attempt < 6 && Date.now() < deadline; attempt++) {
