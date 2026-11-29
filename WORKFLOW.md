@@ -41,21 +41,25 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: единый пакет U2-F05/F06/F07 передан Business-Мире.**
+**Самостоятельная задача №2: checkpoint 4 HOLD; F08 + F06 connected proof возвращены Аде одним correction cycle.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer: Ада.
+- Implementer/correction owner: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Previous HOLD head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`. [Review](stages/user-ai/U2-REVIEW.md)
-- New stable correction exact head: `e02b26a00d668bb0c1561df87b05350e5eace806`. [Author result and limits](stages/user-ai/U2-RESULT.md).
+- Reviewed exact head: `e02b26a00d668bb0c1561df87b05350e5eace806`.
+- Coordinator checkpoint 4: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-F05: fixture проверяет status/headers/request и UI outcome для real 409/401; exact error DTO проверяется отдельным real Worker request. F06: свежесть canonical session/authorization перед display/send; session fingerprint, suspend/cancel/drop cards, same-session continuity, reset на logout/switch/new session; supported auth notifications без private payload. F07: 15 независимых connected groups с отдельными contexts/accounts и aggregate failure, включая EN/RU/HE, continuity, 409, 401, cross-context cases, downgrade, mobile/RTL. F01/F03/F04 scope сохранён. Correction 19 файлов; весь U2 diff 25 файлов; U1 identical.
+Main CI `46269407991` и все generic/regression acceptance PASS. Direct U2 `46269407950` выполнил все 15 groups: 10 PASS, 5 FAIL. F05 CLOSED (real 409/401 PASS); F07 CLOSED (aggregation выполняет поздние independent groups). Все пять failures относятся к одной fixture-точке до своих auth/permission transitions: `check.py:533 page.wait_for_function("!document.hasFocus()")`.
 
-Авторские проверки: source review, exact-blob isolated TypeScript compilation (5 файлов с type-only stubs, не project typecheck), 6 независимых Node assertion groups, isolated Chromium focus behavior, точные helpers `send`/`run_group` в Python с искусственным failure/body invalidation. Full project lint/typecheck/Vitest/build и full connected suite не выполнялись Адой; полный Python fixture не компилировался отдельно целиком (source review и helper probes выполнены). **Информация не проверена**: actual integration, physical mobile OS keyboard и literal desktop zoom. Business-Мира повторяет applicable checks и полный U2 checkpoint без остановки на первом finding. U2-F02 остаётся open до direct connected PASS. U3 не начинать до PASS U2.
+**F08:** выбранный cross-context focus precondition не воспроизводится в connected headless Chromium; поэтому F06 actual logout/switch/relogin/same-session/downgrade outcomes на этом head не проверены. Production defect этим failure не подтверждён.
+
+Ада выполняет один bounded correction cycle F08 + F06 proof: не меняет production freshness без нового runtime evidence; использует воспроизводимый browser lifecycle/visibility/focus primitive без ручного `dispatchEvent`; сохраняет real shared cookies/native auth, independent groups и все 10 проходящих scenarios. После полного source-level self-check всего U2 передаёт один stable head Business-Мире; CI/acceptance не запускает и не анализирует.
+
+**Информация не проверена:** F06 connected outcomes на текущем head, physical mobile OS keyboard и literal desktop zoom. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
