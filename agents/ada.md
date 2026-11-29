@@ -296,3 +296,78 @@ Current direct fixture `tests/browser/user-ai-u2/check.py::send` после `pag
 **Информация не проверена** до нового coordinator cycle: поздние direct-U2 scenarios после прежней 409 точки, physical mobile OS keyboard и actual desktop zoom.
 
 U3 не начинать до coordinator PASS U2; merge не выполнять.
+
+
+## U2 correction 4 — единый пакет после полного coordinator re-review
+
+Предыдущий раздел **U2 correction 3 / F05-only superseded**. Не исправлять F05 изолированно и не передавать очередной head после одного локального finding.
+
+Business-Мира после замечания владельца повторно проверила **весь U2 result** на exact head `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`: все 19 U2 files, весь U2 contract, actor/session lifecycle, credential boundary, context entries, dialog/focus consumers, persistence, CSS/viewport и direct Chromium fixture до конца. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Активный единый correction package: **U2-F05 + U2-F06 + U2-F07**.
+
+### U2-F05 — response-body race в direct fixture
+
+1. `send` безусловно читает `response.json()` и для 409/401.
+2. Production client на 401/409 использует status → revoked → штатная `revalidator.revalidate()`.
+3. На real 409 Playwright потерял body после navigation/revalidation.
+4. Устранить race fixture без изменения production timing, sleep/retry или mocked response.
+5. Сохранить real stale-actor 409, canonical actor-B outcome и real DB-revoked 401. Если exact JSON error body нужен как evidence, получить его безопасным real-Worker способом, не конфликтующим с UI revalidation.
+
+### U2-F06 — cross-tab/window identity freshness
+
+PLAN требует очистку consultation на logout/account switch. Текущий provider имеет только `visibilitychange`; он сначала `invalidateObservation(false)`, который удаляет cards/pending, но сохраняет turns/draft/consultation/actor, и только затем asynchronously revalidates canonical identity. Отдельного window-focus/auth-session refresh нет. Direct fixture также сейчас сохраняет stale A text после cookie switch A→B до следующего Consultant POST/409.
+
+Исправить весь класс:
+
+1. При возврате/фокусе tab/window и поддерживаемом cross-context auth change начать canonical identity refresh.
+2. Пока refresh не завершён, старые actor-specific turns/draft/result не должны быть видимы и отправляемы.
+3. Если canonical actor после refresh тот же — вернуть/сохранить ту же in-tab consultation.
+4. Если logout или actor изменился — очистить private consultation до отображения новой identity.
+5. Не использовать localStorage/cookie transcript и не передавать private text через межвкладочный канал.
+6. Добавить source/unit tests и direct shared-cookie browser scenarios:
+   - actor A consultation → logout в другом page/window → возврат/фокус исходного → A canary отсутствует до нового Consultant action;
+   - A → B в другом page/window → то же требование;
+   - same actor background/return → consultation сохраняется.
+7. Не требовать отправки нового Consultant POST для обнаружения stale actor.
+
+### U2-F07 — direct acceptance не должен прекращать весь review на первом failure
+
+Текущий `check.py` — одна последовательная outer try: guest → desktop → context → logout → actor-switch → 401 → mobile/RTL. Первый assert завершает script и скрывает независимые поздние группы. Именно так F03 затем F05 блокировали остальные проверки.
+
+Исправить harness:
+
+1. Разделить на независимые группы или jobs минимум:
+   - guest/credential isolation;
+   - signed-in persistence/context;
+   - logout;
+   - actor-switch + 409/401;
+   - mobile/RTL/viewport.
+2. Failure зависимых шагов может остановить только свою группу; остальные независимые группы должны выполниться.
+3. Каждая группа получает собственный page/context/account fixture либо явно восстанавливает preconditions.
+4. Собрать все group failures с labels/evidence и завершать workflow failure после выполнения всех доступных независимых групп.
+5. Assertions не ослаблять; Worker, PostgreSQL, native auth и Chromium остаются реальными.
+6. F05 correction встроить в новую структуру так, чтобы 409/401 failure не мог скрыть mobile/RTL results.
+
+### Что уже закрыто и не переписывать без нового основания
+
+1. U2-F01 — CLOSED.
+2. U2-F03 — CLOSED.
+3. U2-F04 — CLOSED.
+4. Accepted U1 branch не изменять.
+5. Не добавлять U3 retrieval/provider/migrations/production scope.
+6. Не затрагивать ChatGPT-control и Admin/Moderation AI.
+
+### Обязательная авторская проверка перед следующим handoff
+
+1. Начать новый self-check с **полного U2 contract**, а не списка внесённых строк.
+2. Проверить все прямые и обратные consumers identity/session/focus/dialog/context/test-harness изменений.
+3. Искать весь класс аналогичных cross-tab identity races и fail-fast verification gaps, не останавливаться на F05/F06/F07.
+4. Проверить весь direct fixture по source path до последней mobile/RTL группы и убедиться, что ранний failure больше не скрывает поздние независимые проверки.
+5. Зафиксировать единый список всех найденных source defects и исправить их **до одного** handoff.
+6. CI/acceptance не запускать и не анализировать.
+7. Передать Business-Мире один stable exact head и source evidence только после завершённого полного self-check.
+
+**Информация не проверена** до следующего coordinator cycle: physical mobile OS keyboard и literal desktop browser zoom; automation может использовать documented viewport/reflow + CDP proxy evidence.
+
+U3 не начинать до coordinator PASS U2; merge не выполнять.
