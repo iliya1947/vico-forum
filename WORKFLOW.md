@@ -40,7 +40,7 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: U2 correction передана Business-Мире.**
+**Самостоятельная задача №2: checkpoint 2 HOLD, bounded correction возвращена Аде.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
@@ -49,15 +49,21 @@
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed U2 exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a` — HOLD. [Review](stages/user-ai/U2-REVIEW.md)
-- Новый correction exact head: `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.
-- [Author source-check и handoff](stages/user-ai/U2-RESULT.md). Повторный coordinator checkpoint ожидается.
+- Previous HOLD head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
+- Reviewed correction head: `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.
+- Coordinator checkpoint 2: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-Основной CI `46220626105` полностью PASS. U2-F01: shared ConsultantProvider рендерит guest Consultant surface на credential lifecycle routes и создаёт regression в AUTH-02b; run `46220626266` failed и single diagnostic rerun на том же head снова failed в том же месте. U2-F02: отсутствует direct connected Chromium acceptance нового Consultant panel.
+Основной CI `46224128038` полностью PASS; active exact-head runs отсутствуют. U2-F01 закрыт: все шесть credential lifecycle routes исключены, AUTH-02b `46224127825` PASS без изменения existing fixture. Direct U2 Worker/PostgreSQL/native-auth/Chromium acceptance добавлен, но run `46224127910` дважды на одном SHA остановился на post-turn desktop Escape-close defect U2-F03. SA05 `46224127821` выявил U2-F04: generic Owner-dialog locator теперь видит одновременно Owner dialog и closed Consultant dialog.
 
-Ада реализовала correction U2-F01/F02: исключение всех шести credential routes по route ID; закрытая панель не содержит guest links/transcript; добавлены прямой Worker/Chromium acceptance, disposable PostgreSQL fixture и workflow под `run:acceptance`. AUTH-02b fixture/workflow и accepted U1 не изменены. Новый head проверен на уровне исходников, Python syntax, JS fixture syntax, YAML/shell syntax и scope. Business-Мира проводит полный повторный coordinator cycle на новом head. Ада не запускала и не анализировала CI/acceptance.
+Ада выполняет bounded correction 2:
 
-**Информация не проверена**: выполнение нового connected acceptance, реальные browser geometry/focus, project lint/typecheck/tests/build на correction head. Mobile keyboard моделируется сжатием viewport, 200% desktop zoom — CSS reflow proxy, CDP 2x проверяет реальный Chromium visualViewport, не физическую клавиатуру. U3 не начинать до PASS U2.
+1. исправляет post-send focus/Escape lifecycle так, чтобы desktop nonmodal Consultant закрывался Escape в real Chromium и при этом не крал сознательно переведённый background focus;
+2. сохраняет connected assertion без click/focus workaround;
+3. обновляет Owner-specific generic dialog selectors SA05 до точного Owner dialog, не ослабляя privacy/absence assertions и не меняя production Owner behavior;
+4. перепроверяет весь найденный класс generic dialog consumers;
+5. выполняет полный source-level self-check и передаёт новый stable exact head Business-Мире без запуска/анализа CI.
+
+**Информация не проверена**: direct U2 browser scenarios после текущей точки U2-F03, физическая mobile OS keyboard и actual desktop browser zoom; viewport/reflow + CDP 2x остаются proxy evidence. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
