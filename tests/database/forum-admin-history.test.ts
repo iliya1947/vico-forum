@@ -543,6 +543,17 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await history(a)).toHaveLength(1);
   expect(await history(b)).toHaveLength(2);
   expect(await history(c)).toHaveLength(1);
+  const progress=await store.inspectTaskProgress(task.manifest.taskId,actor);
+  expect(progress).toMatchObject({mode:"bulk",coverage:"manifest",digest:task.manifest.digest});
+  expect(progress?.steps.map(step=>[step.targetIndex,step.stepIndex,step.skipped,step.row?.outcome??null])).toEqual([
+   [0,0,false,"committed"],[0,1,false,"stale"],[0,2,true,null],[1,0,false,"committed"]]);
+  const rebound=await grant();
+  const retained=await store.inspectTaskProgress(task.manifest.taskId,rebound);
+  expect(retained).toMatchObject({mode:"bulk",coverage:"receipts-only"});
+  expect(retained?.steps.map(step=>[step.targetIndex,step.stepIndex,step.row?.outcome])).toEqual([[0,0,"committed"],[0,1,"stale"],[1,0,"committed"]]);
+  await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[task.row.id]);
+  expect(await store.inspectTaskProgress(task.manifest.taskId,actor)).toEqual(retained);
+  expect((await client.query("select target_index,step_index,outcome from forum_control_request where task_id=$1 order by target_index,step_index",[task.manifest.taskId])).rows).toEqual(counts.rows);
  });
  it("retains the task digest after the first commit and rejects adding or replacing a later target",async()=>{
   const a="stage-e-immutable-a",b="stage-e-immutable-b",c="stage-e-immutable-c";
@@ -584,6 +595,12 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await repository.readTopicPinState(b)).toBe(true);
   expect(await history(b)).toHaveLength(1);
   expect(await state(first.row.id)).toMatchObject({outcome:null,finished_at:null,result:null});
+  const progress=await store.inspectTaskProgress(task.manifest.taskId,actor);
+  expect(progress?.steps.map(step=>[step.skipped,step.row?.code??null])).toEqual([[false,"write-unconfirmed"],[true,null],[false,"topic-pin-changed"]]);
+  const rebound=await grant();
+  expect((await store.inspectTaskProgress(task.manifest.taskId,rebound))?.steps.map(step=>[step.targetIndex,step.stepIndex])).toEqual([[1,0]]);
+  await client.query("update forum_control_grant set revoked_at=timezone('UTC',clock_timestamp()) where id=$1",[actor.id]);
+  await expect(store.inspectTaskProgress(task.manifest.taskId,actor)).rejects.toThrow();
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
