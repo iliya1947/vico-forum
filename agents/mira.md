@@ -7,4 +7,4 @@
 - P2-B8b1 #385 exact `73fda05d1ecf18921a17fed994974e000827eec2` — **coordinator PASS**.
 - Exact-head CI `46213218431`: checks/database SUCCESS; 279 test files / 3577 tests PASS; P0/P1 Chromium green.
 - B8b1 implements canonical bulk authorization-management read only; targeted/list reads and all writers remain fail-closed. Whole P2 remains incomplete.
-- Next only after developer continuation: prepare the next bounded P2 slice from the remaining current capability inventory. Do not start P3.
+- Developer continuation received. P2-B8b2 assigned to Lena: targeted `readUserManagementState()` only; other authorization reads and all writers remain later scope.
