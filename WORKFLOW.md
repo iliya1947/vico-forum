@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage E в #408 передан Мире на coordinator checkpoint.** Stage D #407 принят coordinator PASS на exact head `28aba9411c47839258048fad5cec0ec25027ceed`. #408 — `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`, initial setup head `29b0970b3cb18ad977d1cc100ce46527ae5f786b`. Исполнитель Stage E — Лена. [Stage D review](stages/D/REVIEW.md)
+**Stage F активирован в #409.** Stage E #408 принят coordinator PASS на exact head `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`. #409 — `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`, initial setup head `eca3263c31b622a2e14f7445cfff12caec69dada`. Исполнитель Stage F — Лена. [Stage E review](stages/E/REVIEW.md)
 
 ## Назначение
 
@@ -16,8 +16,9 @@
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
 - Stage D implementation PR — #407, ветка `feature/chatgpt-forum-control-stage-d`, base `feature/chatgpt-forum-control-stage-c`; coordinator PASS на `28aba9411c47839258048fad5cec0ec25027ceed`.
-- Stage E implementation PR — #408, ветка `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`.
-- Исполнитель Stage E — Лена.
+- Stage E implementation PR — #408, ветка `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`; coordinator PASS на `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`.
+- Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`.
+- Исполнитель Stage F — Лена.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -30,7 +31,7 @@
 
 ## Следующий переход
 
-Лена завершила реализацию и source-level author self-check Stage E в #408 на exact head `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f` (base accepted D `28aba9411c47839258048fad5cec0ec25027ceed`). **Передано Мире на coordinator checkpoint.** [Результат и границы проверки](agents/lena.md). Мира запускает применимые CI/connected acceptance и проверяет весь bounded Stage E на stable exact head. Runtime/typecheck/acceptance Леной не проверены. Stage F не начинать до coordinator PASS.
+Лена реализует bounded Stage F в #409 по принятому `PLAN.md`: полное семейство Forum/Help/structure/Move writes подключается к принятому C–E preflight/task/execution framework с сохранением canonical web/domain semantics, History/notifications, real versions/CAS, high-impact preflight, hidden/reserved/Help cases и inherited replay/partial-result boundaries. Stage G/H/I и production Stage 6 не начинать. После полного source-level author self-check передать Мире stable exact head #409; CI/acceptance не запускать и не анализировать.
 
 ## Параллельные AI product-tracks
 
