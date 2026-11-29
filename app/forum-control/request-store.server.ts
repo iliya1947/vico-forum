@@ -131,7 +131,7 @@ export class PostgresOverviewRequests {
    * finished minimal write receipt, never a read payload or an old command. */
   private async withStatusRequest<T>(id: string, expected: ForumControlGrant,
     work: (row: OverviewRequestRow, grant: ForumControlGrant) => Promise<T>,
-    allowReboundWrite = false): Promise<T | null> {
+    allowReboundWrite = false, scope: ForumControlScope = readScope): Promise<T | null> {
     return this.transaction(async () => {
       const first = await this.row(id);
       if (!first) return null;
@@ -139,7 +139,7 @@ export class PostgresOverviewRequests {
       if (!existing || existing.replayOf || (first.replayOf && (!existing.commandId ||
           first.grantId !== existing.grantId || first.ownerId !== existing.ownerId ||
           first.sessionId !== existing.sessionId || first.tool !== existing.tool))) return null;
-      const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId);
+      const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId, scope);
       if (!sameGrant(existing, grant)) {
         if (!allowReboundWrite || !existing.commandId || !existing.finishedAt || existing.receiptExpired ||
             existing.ownerId !== grant.userId) return null;
@@ -425,26 +425,47 @@ export class PostgresOverviewRequests {
   }
 
   /** A status lookup is deliberately unable to invoke a reader or dispatcher. */
-  inspect(id: string, grant: ForumControlGrant, allowReboundWrite = false): Promise<OverviewRequestRow | null> {
+  inspect(id: string, grant: ForumControlGrant, allowReboundWrite = false, scope: ForumControlScope = readScope): Promise<OverviewRequestRow | null> {
     return this.withStatusRequest(id, grant, async row => {
       if (row.expired && !row.commandId)
         await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [row.id]);
       if (row.commandId && row.receiptExpired) return null;
       return row;
-    }, allowReboundWrite);
+    }, allowReboundWrite, scope);
+  }
+
+  /** Record uncertainty only for the original durable attempt. A later
+   * committed receipt wins over this marker; it is never a terminal outcome. */
+  async noteUncertain(claimed: OverviewRequestRow): Promise<void> {
+    await this.transaction(async () => {
+      const row = await this.row(claimed.id, true);
+      if (!this.sameClaim(row, claimed)) return;
+      await this.db.query("update forum_control_request set outcome_code='write-unconfirmed' where id=$1 and finished_at is null", [row.id]);
+    });
+  }
+
+  /** After expiry, holding the same account/grant/request locks used by
+   * completePin proves no earlier transaction can still commit without
+   * observing the closed attempt. No domain mutation or new claim. If the
+   * lock cannot be acquired, the caller must keep the outcome unknown. */
+  reconcileExpiredWrite(id: string, grant: ForumControlGrant, scope: ForumControlScope = readScope): Promise<OverviewRequestRow | null> {
+    return this.withStatusRequest(id, grant, async row => {
+      if (!row.commandId || row.receiptExpired || !row.expired || row.finishedAt || !row.startedAt || row.attempt !== 1) return row;
+      return this.writeReceipt(row, "not-committed", "expired-attempt-closed");
+    }, true, scope);
   }
 
   /** The single canonical request is also the durable task-step progress.
    * This lookup cannot resume an accepted or started command. */
   async inspectTaskWrite(taskId: string, grant: ForumControlGrant): Promise<OverviewRequestRow | null> {
     const row = await this.command(taskId);
-    return row ? this.inspect(row.id, grant) : null;
+    return row ? this.inspect(row.id, grant, true) : null;
   }
 
   /** Only a server-confirmed App receipt comment can be recorded. The caller
    * verifies the exact envelope through the GitHub adapter, outside the tx. */
   recordReceiptPublication(id: string, grant: ForumControlGrant, receiptRef: string,
-    commentId: string, previousCommentId: string | null = null): Promise<OverviewRequestRow | null> {
+    commentId: string, previousCommentId: string | null = null, scope: ForumControlScope = readScope): Promise<OverviewRequestRow | null> {
     if (!validCommentId(commentId)) return Promise.resolve(null);
     return this.withStatusRequest(id, grant, async row => {
       if ((row.commandId ? row.receiptExpired : row.expired) || !row.finishedAt || row.receiptRef !== receiptRef) return null;
@@ -457,7 +478,7 @@ export class PostgresOverviewRequests {
         "and receipt_comment_id is not distinct from $3 returning " + projection,
         [row.id, commentId, previousCommentId]);
       return result.rows[0] ?? null;
-    }, true);
+    }, true, scope);
   }
 
   /** The protected payload is not returned by inspect/register/claim. The
@@ -481,7 +502,7 @@ export class PostgresOverviewRequests {
   /** Minimal committed/negative receipt only, with fresh read delegation,
    * matching verified GitHub envelope, and current native permission. */
   readPublishedWrite(id: string, grant: ForumControlGrant, receiptRef: string,
-    commentId: string): Promise<Record<string, unknown> | null> {
+    commentId: string, scope: ForumControlScope = readScope): Promise<Record<string, unknown> | null> {
     return this.withStatusRequest(id, grant, async (row, current) => {
       if (!row.commandId || row.receiptExpired || !row.finishedAt || row.receiptRef !== receiptRef ||
           row.receiptCommentId !== commentId || !isPinWriteTool(row.tool) ||
@@ -498,7 +519,7 @@ export class PostgresOverviewRequests {
           (payload.changed ? !isTransportUuid(payload.eventId) : Object.hasOwn(payload, "eventId"))) return null;
       return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
         ...(payload.changed ? { eventId: payload.eventId } : {}) };
-    }, true);
+    }, true, scope);
   }
 
 }
