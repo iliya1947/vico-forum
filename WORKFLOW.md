@@ -41,7 +41,7 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: correction U2-F03/F04 передана Business-Мире.**
+**Самостоятельная задача №2: checkpoint 3 HOLD, correction U2-F05 возвращена Аде.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
@@ -50,17 +50,16 @@
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Previous HOLD head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
-- Reviewed correction head: `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.
-- Coordinator checkpoint 2 (предыдущий head): **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
-- Новый stable correction head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
-- [Авторская проверка](stages/user-ai/U2-RESULT.md). Повторный coordinator checkpoint ожидается.
+- Reviewed correction head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
+- Coordinator checkpoint 3: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-Основной CI `46224128038` полностью PASS; active exact-head runs отсутствуют. U2-F01 закрыт: все шесть credential lifecycle routes исключены, AUTH-02b `46224127825` PASS без изменения existing fixture. Direct U2 Worker/PostgreSQL/native-auth/Chromium acceptance добавлен, но run `46224127910` дважды на одном SHA остановился на post-turn desktop Escape-close defect U2-F03. SA05 `46224127821` выявил U2-F04: generic Owner-dialog locator теперь видит одновременно Owner dialog и closed Consultant dialog.
+Main CI `46262593797` полностью PASS; все generic/regression acceptance PASS, active runs отсутствуют. U2-F01/F03/F04 закрыты: AUTH-02b PASS, direct U2 прошёл прежний Escape blocker до actor-switch, SA05 PASS целиком.
 
-Ада выполнила correction U2-F03/F04: перед блокировкой Send фокус переводится с активной кнопки/внутреннего элемента на textarea, без асинхронного перехвата background focus; 16 generic Owner-dialog selectors SA05 ограничены точным Owner dialog, privacy/absence assertions сохранены. Дополнительно в direct U2 fixture исправлено строгое сравнение имени с текстом декоративного аватара: проверяются accessible name и canonical actor href. В isolated Chromium воспроизведён native disabled-button blur и проверена исправленная механика (9 групп DOM/selector checks, отдельно resize/CDP 2x на сокращённой разметке). Это не запуск connected acceptance. CI/acceptance Ада не запускала и не анализировала. U1 и AUTH-02b не изменены. Business-Мира проводит повторный applicable coordinator cycle; U2-F02 остаётся открытым до full PASS.
+Остаётся один current-task blocker: **U2-F05** в direct connected fixture. Helper `send` после реального 409/401 безусловно читает `response.json()`, а production client по этим status сразу делает штатную revalidation. На run `46262593822` Playwright получил ожидаемый 409, затем body стал недоступен после navigation/revalidation. Production defect этим failure не подтверждён.
 
-**Информация не проверена**: project lint/typecheck/Vitest/build, полное приложение Worker/Chromium/PG на новом head, физическая mobile OS keyboard и actual desktop browser zoom. U3 не начинать до PASS U2.
+Ада выполняет bounded correction U2-F05: устраняет race fixture без отключения revalidation, sleep/retry или mocked response; сохраняет реальный stale-actor 409, actor-B identity, real 401 revocation и весь поздний direct-U2 сценарий. После полного source-level self-check передаёт stable exact head Business-Мире; CI/acceptance не запускает и не анализирует.
+
+**Информация не проверена**: direct U2 сценарии после текущей точки actor-switch failure, physical mobile OS keyboard и actual desktop browser zoom. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
