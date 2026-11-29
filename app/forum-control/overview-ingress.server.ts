@@ -7,12 +7,12 @@ import { createAdminOverviewReader } from "./admin-overview.server";
 import { createCanonicalReads, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
-import { PostgresOverviewRequests, RequestIdConflict, PinWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
+import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
 import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { canonicalJson, decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
-import { isPinWriteRequest, type PinWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
 import { taskProgressPage } from "./task-progress.server";
 
 const root = "/api/forum-control/";
@@ -111,7 +111,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     if (!claimed) return;
     if (claimed.commandId) {
       let finished: OverviewRequestRow | null;
-      try { finished = await withDb((db, store) => store.completePin(claimed, db)); }
+      try { finished = await withDb((db, store) => store.completeTopicFlag(claimed, db)); }
       catch {
         // Fresh connection only: the completing Client may have lost COMMIT
         // acknowledgement. The marker never overwrites a terminal receipt.
@@ -214,7 +214,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           const old = progress.steps[index];
           return step.targetIndex !== old.targetIndex || step.stepIndex !== old.stepIndex ||
             step.op !== old.op || step.row?.id !== old.row?.id || step.skipped !== old.skipped;
-        })) throw new PinWriteRejected("conflict", "task-progress-changed");
+        })) throw new TopicFlagWriteRejected("conflict", "task-progress-changed");
     return Response.json({ taskId: progress.taskId, mode: progress.mode, transport,
       ...(progress.coverage === "receipts-only" && progress.mode !== "single" ? { coverage: progress.coverage } : {}),
       targets, nextCursor: page.nextCursor }, { headers });
@@ -295,18 +295,18 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     const statusOnly = url.pathname === root + "status";
     let requestId: string | undefined;
     let requestedTool: string | undefined;
-    let requestedWrite: PinWriteRequest | undefined;
+    let requestedWrite: TopicFlagWriteRequest | undefined;
     let registeredWrite: { id: string; taskId: string; commandId: string; tool: string } | undefined;
     let durableStateMayExist = false;
     try {
       let grant: ForumControlGrant;
       if (url.pathname === root + "request") {
         const input = decodeTransportJson(await readBoundedBody(request, 65536));
-        if (isPinWriteRequest(input)) requestedWrite = input;
+        if (isTopicFlagWriteRequest(input)) requestedWrite = input;
         else if (!isReadTransportRequest(input)) throw new InvalidTransportInput();
         if (requestedWrite) grant = await admit(request, forumControlScopes.write);
         else grant = await admit(request);
-        if (!isPinWriteRequest(input) && !isReadTransportRequest(input)) throw new InvalidTransportInput();
+        if (!isTopicFlagWriteRequest(input) && !isReadTransportRequest(input)) throw new InvalidTransportInput();
         requestedTool = input.tool;
         requestId = input.requestId;
         if (input.tool === "read_task_status" && isReadTransportRequest(input)) {
@@ -315,7 +315,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           if (progress) return await taskProgress(request, progress, grant, input.arguments.cursor);
         }
         durableStateMayExist = true;
-        const row = isPinWriteRequest(input)
+        const row = isTopicFlagWriteRequest(input)
           ? await storage(store => store.registerWrite(input, grant))
           : await storage(store => store.register(input, grant));
         requestId = row.id;
@@ -350,13 +350,13 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       if (requestedWrite && requestId) {
         const observation: WriteObservation = error instanceof RequestIdConflict
           ? { status: "conflict", code: "request-id-conflict" }
-          : error instanceof PinWriteRejected ? { status: error.status, code: error.code }
+          : error instanceof TopicFlagWriteRejected ? { status: error.status, code: error.code }
           : error instanceof ForumControlDenied ? { status: "outcome-unknown", code: "result-unavailable" }
           : { status: durableStateMayExist ? "outcome-unknown" : "unavailable", code: "transport-unavailable" };
         return writeReply(registeredWrite ?? { id: requestId, taskId: requestedWrite.arguments.taskId,
           tool: requestedWrite.tool }, observation, false);
       }
-      if (error instanceof PinWriteRejected && requestId && requestedTool === "read_task_status")
+      if (error instanceof TopicFlagWriteRejected && requestId && requestedTool === "read_task_status")
         return reply(requestId, "conflict", error.code, false, undefined, requestedTool);
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
