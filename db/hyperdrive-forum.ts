@@ -84,7 +84,7 @@ export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
 ): ForumReader & Pick<DrizzleForumRepository,
-  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicPinPreparation"
+  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicFlagPreparation"
 > {
   async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
     const client = clientFactory();
@@ -129,7 +129,7 @@ export function createHyperdriveForumReader(
     readReplyNotifications: (userId, limit) => read((repository) => repository.readReplyNotifications(userId, limit)),
     countUnreadReplyNotifications: (userId) => read((repository) => repository.countUnreadReplyNotifications(userId)),
     readTopicPinState: (topicId) => read((repository) => repository.readTopicPinState(topicId)),
-    readTopicPinPreparation: (topicId) => read((repository) => repository.readTopicPinPreparation(topicId)),
+    readTopicFlagPreparation: (topicId) => read((repository) => repository.readTopicFlagPreparation(topicId)),
     readHelpSolutionsAll: (filters) => read((repository) => repository.readHelpSolutionsAll(filters)),
     readHelpSolutionsOpen: (filters) => read((repository) => repository.readHelpSolutionsOpen(filters)),
     readHelpSolutionsActive: (filters) => read((repository) => repository.readHelpSolutionsActive(filters)),
