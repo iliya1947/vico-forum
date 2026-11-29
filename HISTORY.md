@@ -37,3 +37,5 @@
 12. 29.11.2026 — Stage B #402 завершён coordinator PASS на exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: B-F01/B-F02 закрыты, CI `46207488040` success, Forum-control OAuth/GitHub Chromium acceptance `46207969717` success. Следующий Stage C зарезервирован за Лёвой, но не активирован этим checkpoint.
 
 16. 29.11.2026 — после coordinator PASS Stage B активирован Stage C ChatGPT-control. Создан stacked draft implementation PR `#405` (`feature/chatgpt-forum-control-stage-c`) поверх `#402`; стартовый commit не меняет implementation diff. По прямому назначению владельца Stage C передан Лёве; Stage D заблокирован до coordinator PASS Stage C.
+
+17. 29.11.2026 — Лёва завершил реализацию и проверку исходников ChatGPT-control Stage C в #405 на `24d1d32cce0771b2fdca379ff4b1619a908bc02c` и передал результат Мире на coordinator checkpoint. [Итог](stages/C/RESULT.md)

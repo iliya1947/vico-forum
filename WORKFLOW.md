@@ -4,14 +4,14 @@
 
 ## Активный этап
 
-Stage B принятого `PLAN.md` завершён **PASS** на #402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`. B-F01 и B-F02 закрыты; CI `46207488040` и Forum-control OAuth/GitHub Chromium acceptance `46207969717` — success. **Stage C активирован** в stacked draft PR `#405` (`feature/chatgpt-forum-control-stage-c`) поверх принятого Stage B. Стартовый head `59d3b0bc40c1dfbb3950b98fa6e37a1a0b8f5036` содержит только пустой технический commit и не меняет implementation diff. Исполнитель Stage C — **Лёва**.
+**Stage C в #405 передан Мире на coordinator checkpoint.** Head `24d1d32cce0771b2fdca379ff4b1619a908bc02c` поверх принятого #402 `8f60bc580fd6daea0f2c4caee78921385187236c`. Лёва завершил реализацию и проверку исходников. [Итог реализации](stages/C/RESULT.md)
 
 ## Назначение
 
 - Координатор — Мира.
 - Автор принятого технического плана — Лёва.
 - Stage B завершила Лена (GPT-6.2); coordinator checkpoint — PASS.
-- Исполнитель Stage C — Лёва; после его source-level author self-check следующий checkpoint проводит Мира.
+- Исполнитель Stage C — Лёва. Текущий проверяющий — Мира.
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
@@ -27,7 +27,7 @@ Stage B принятого `PLAN.md` завершён **PASS** на #402 exact h
 
 ## Следующий переход
 
-**Stage C передан Лёве** в `#405`. Результат этапа: полный read contour из принятого плана, закрытые projections/filters и версии, preflight и immutable task plan без запуска write. Лёва выполняет реализацию и source-level author self-check, не запускает и не анализирует CI/acceptance, затем передаёт Мире stable exact head. Stage D не начинать до coordinator PASS Stage C. `#402` не изменять.
+Мира запускает и проверяет применимые CI и OAuth/GitHub Chromium acceptance на `24d1d32cce0771b2fdca379ff4b1619a908bc02c`, затем проводит coordinator checkpoint. В том числе проверить цепочку защищённое чтение → inspection → immutable task → чтение статуса и отсутствие эффекта записи. Stage D ждёт coordinator PASS и назначения. [Итог реализации и границы проверки](stages/C/RESULT.md)
 
 ## Параллельные AI product-tracks
 
