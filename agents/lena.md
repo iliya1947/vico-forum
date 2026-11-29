@@ -1,8 +1,5 @@
 # Лена — UI progress preview
 
-- Current assignment: **P2-B8b2** on Draft #385, base exact `73fda05d1ecf18921a17fed994974e000827eec2`.
-- Implement only typed `AuthorizationManagementCapability.readUserManagementState(userId)` against the accepted B8a/B8b1 raw authorization + transient identity model and exercise the real privileged-profile read path.
-- Preserve exact Owner projection and production `AuthorizationUserManagementState` shape, including `elevatedRoleIds`; invalid/missing targets must use existing typed errors.
-- Do not implement other management list/read primitives or any authorization writer in B8b2. No P3, merge or deploy.
-- Perform source self-check only; do not run CI. Handoff exact head to Mira through `WORKFLOW.md`.
-- `WORKFLOW.md` is authoritative.
+- P2-B8b2 handed to Mira: Draft #385 exact `eb022ab991db7e6bfdc5faf738dc8cfc6931165d`, accepted base #375 `2d6224010eed6dd55026ee91c061447245ea4909`.
+- Targeted authorization management read implemented using shared resolution and raw role choices/elevated grant key. Actual profile admission unchanged; adjacent public/Owner/measures readers are still unconfigured, with explicitly isolated test-only prerequisites in integration regressions. Remaining four management primitives and six writers fail closed. Details in WORKFLOW.md.
+- STOP until checkpoint and next bounded assignment; Mira owns CI.
