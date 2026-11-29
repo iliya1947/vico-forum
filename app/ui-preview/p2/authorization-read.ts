@@ -1,5 +1,5 @@
 import {
-  isPermissionKey, PERMISSION_CATALOG, type PermissionKey,
+  isPermissionKey, type PermissionKey,
 } from "../../authorization/catalog";
 import { ownerAwareEffectivePermissions, isBoundOwner, canMutateAuthorization } from "../../authorization/owner";
 import {
