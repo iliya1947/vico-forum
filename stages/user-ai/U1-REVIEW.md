@@ -129,7 +129,7 @@ U1-F02 закрыт фактически:
 
 Это U1 test-maintenance defect, а не runtime/infra failure.
 
-На exact head `52749be1...` все запущенные connected acceptance завершились **PASS**: AP-10, SA01, SA03, SA04-J12/L3/M2/N/S/K5, SA05, SA06, SA07, SA08, AUTH-02b, AUTH-05, Topic Watch, Topic Bookmarks, Own topic title и Personal Mute/Block. На момент фиксации этого HOLD database job CI продолжал оставшиеся Worker smoke; уже завершённые PostgreSQL/schema/privilege/build/split-Hyperdrive steps — PASS, failures не наблюдались. Этот job не может превратить failed `Test` в PASS, а correction изменит exact head и потребует нового полного coordinator cycle.
+На exact head `52749be1...` все запущенные connected acceptance завершились **PASS**: AP-10, SA01, SA03, SA04-J12/L3/M2/N/S/K5, SA05, SA06, SA07, SA08, AUTH-02b, AUTH-05, Topic Watch, Topic Bookmarks, Own topic title и Personal Mute/Block. Database job CI также завершился **PASS**, включая PostgreSQL tests, schema/privilege checks, Worker build, split-Hyperdrive, Complaints HTTP, AccountState late-deactivation и Owner resource smokes. Единственный подтверждённый failure exact head — `Test` / U1-F03.
 
 ## Correction 3
 
