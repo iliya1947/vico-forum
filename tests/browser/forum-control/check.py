@@ -376,7 +376,8 @@ def run():
         names = [x["name"] for x in mcp(both["access_token"], "tools/list", {}).json()["result"]["tools"]]
         assert len(names) == len(set(names))
         assert {"pin_topic", "unpin_topic"} <= set(names)
-        assert "create_custom_role" not in names and "deactivate_account" not in names and "close_topic" not in names
+        assert {"close_topic", "reopen_topic"} <= set(names)
+        assert "create_custom_role" not in names and "deactivate_account" not in names and "hide_topic" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -454,7 +455,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "close_topic", pin).status == 400
+        assert direct_write(token, "hide_topic", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
