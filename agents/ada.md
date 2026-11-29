@@ -135,3 +135,51 @@ Initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`
 ## Передача U2 (29.11.2026)
 
 Stable implementation head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`, PR #406. Accepted U1 base `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` не изменён. Реализация, author source-check, точные основания локальных проверок и ограничения: [U2-RESULT.md](../stages/user-ai/U2-RESULT.md). U2-only actor correlation добавлен на верхней ступени, не исправляет и не переписывает accepted U1 branch; прежний headerless API contract сохранён. CI/acceptance не запускались и не анализировались Адой. Coordinator checkpoint ожидается; U3 не начат.
+
+
+## U2 correction — coordinator HOLD
+
+Business-Мира проверила U2 exact head `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Решение: **HOLD**.
+
+### U2-F01 — credential lifecycle route isolation
+
+U2 global ConsultantProvider сейчас монтирует launcher/dialog на всех localized child routes, включая `sign-in`, `sign-up`, `forgot-password`, `reset-password`, `verify-email`, `resend-verification`.
+
+Требуемая correction:
+
+1. Исключить эти credential lifecycle/auth routes из Consultant launcher/dialog mounting.
+2. Сохранить guest Consultant auth-gate на обычных forum surfaces.
+3. Сохранить same-actor session-only store continuity на обычной forum/settings/locale navigation.
+4. Не менять и не ослаблять существующий AUTH-02b fixture ради U2.
+5. Проверить весь класс credential routes и их isolated/token-safe contracts, не только reset-password.
+
+Причина относится к U2 shared-shell integration: на reset-password U2 guest dialog добавляет второй `a[href*="/sign-in?returnTo="]` рядом со штатным credential link. Это нарушает существующий browser contract. Исправление должно убрать лишнюю U2 surface на credential lifecycle pages, а не маскировать regression тестом.
+
+### U2-F02 — прямой connected browser acceptance
+
+Добавить bounded U2 connected Worker/Chromium acceptance, применимый к U2 paths и coordinator `run:acceptance`.
+
+Проверить минимум:
+
+1. guest gate на обычной forum page;
+2. отсутствие launcher/dialog на credential lifecycle routes;
+3. signed-in open/close/Finish;
+4. same-actor route/locale continuity;
+5. logout/account switch/revocation cleanup;
+6. Search/topic/Help/Editor context boundary без raw Editor payload;
+7. RTL/mobile native modal, Escape и focus return;
+8. narrow/visual viewport reachability input/Send и применимый zoom/keyboard case.
+
+Использовать local real Worker и canonical auth/DB path, без provider/inference.
+
+### Self-check correction
+
+1. Начать отдельный self-check с исходных U2 требований и обоих findings, а не только с внесённых строк.
+2. Проверить direct и reverse consumers shared locale boundary, credential lifecycle routes, strict browser selectors/contracts и new workflow path filters.
+3. Проверить, что U1 accepted branch не изменён и U2 остаётся stacked на `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+4. Не использовать результаты coordinator CI как авторское доказательство; CI/acceptance не запускать и не анализировать.
+5. После полного source-level correction check передать Business-Мире новый stable exact head и bounded diff evidence.
+
+U3 не начинать до coordinator PASS U2; merge не выполнять.
