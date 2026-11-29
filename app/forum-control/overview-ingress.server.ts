@@ -46,12 +46,12 @@ function reply(id: string, status: Status, code: string, statusOnly = false, pub
   return Response.json({ requestId: id, transport, status, code, ...(published ? { receipt } : {}) }, { headers });
 }
 type WriteObservation = { status: Exclude<Status, "read-ok">; code: string; receipt?: Record<string, unknown> };
-function writeReply(row: { id: string; commandId: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
+function writeReply(row: { id: string; taskId: string; commandId: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
   const { status, code, receipt } = value;
   const transport = receipt ? "published" : status === "pending" ? "pending"
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
   return Response.json(statusOnly ? { requestId: row.id, transport, status, code, ...(receipt ? { receipt } : {}) }
-    : receipt ?? { requestId: row.id, taskId: row.commandId, commandId: row.commandId, op: row.tool, status, code }, { headers });
+    : receipt ?? { requestId: row.id, taskId: row.taskId, commandId: row.commandId, op: row.tool, status, code }, { headers });
 }
 function reject(status: number) { return new Response(null, { status, headers }); }
 
@@ -180,8 +180,9 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
 
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
     if (row.commandId) {
+      if (!row.taskId) return reject(503);
       const scope = statusOnly ? forumControlScopes.read : forumControlScopes.write;
-      return writeReply({ id: row.id, commandId: row.commandId, tool: row.tool },
+      return writeReply({ id: row.id, taskId: row.taskId, commandId: row.commandId, tool: row.tool },
         await observeWrite(request, row, grant, scope), statusOnly);
     }
     if (row.expired) return reply(row.id, row.startedAt && !row.finishedAt ? "outcome-unknown" : "stale", "delivery-expired", statusOnly, undefined, row.tool);
@@ -253,7 +254,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     let requestId: string | undefined;
     let requestedTool: string | undefined;
     let requestedWrite: PinWriteRequest | undefined;
-    let registeredWrite = false;
+    let registeredWrite: { id: string; taskId: string; commandId: string; tool: string } | undefined;
     let durableStateMayExist = false;
     try {
       let grant: ForumControlGrant;
@@ -286,13 +287,16 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           ? await storage(store => store.registerWrite(input, grant))
           : await storage(store => store.register(input, grant));
         requestId = row.id;
-        registeredWrite = !!row.commandId;
+        if (row.commandId) {
+          if (!row.taskId) throw new Error("Invalid canonical task identity");
+          registeredWrite = { id: row.id, taskId: row.taskId, commandId: row.commandId, tool: row.tool };
+        }
         if (!row.acceptedAt && !row.expired) {
           try {
             const message = envelope(row, "request");
             if (!await config.github.find(message, row.createdAt)) await config.github.publish(message);
-          } catch { return row.commandId
-            ? writeReply({ id: row.id, commandId: row.commandId, tool: row.tool }, { status: "pending", code: "request-delivery-unconfirmed" }, false)
+          } catch { return registeredWrite
+            ? writeReply(registeredWrite, { status: "pending", code: "request-delivery-unconfirmed" }, false)
             : reply(row.id, "pending", "request-delivery-unconfirmed", false, undefined, row.tool); }
         }
       } else {
@@ -305,7 +309,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       const row = await storage(store => store.inspect(requestId!, grant, statusOnly,
         requestedWrite ? forumControlScopes.write : forumControlScopes.read));
       if (row) return await result(request, row, grant, statusOnly);
-      if (registeredWrite && requestedWrite) return writeReply({ id: requestId!, commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool },
+      if (registeredWrite && requestedWrite) return writeReply(registeredWrite,
         { status: "outcome-unknown", code: "result-unavailable" }, false);
       return reject(404);
     } catch (error) {
@@ -317,7 +321,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           : error instanceof PinWriteRejected ? { status: error.status, code: error.code }
           : error instanceof ForumControlDenied ? { status: "outcome-unknown", code: "result-unavailable" }
           : { status: durableStateMayExist ? "outcome-unknown" : "unavailable", code: "transport-unavailable" };
-        return writeReply({ id: requestId, commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool }, observation, false);
+        return writeReply(registeredWrite ?? { id: requestId, taskId: requestedWrite.arguments.taskId,
+          commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool }, observation, false);
       }
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
