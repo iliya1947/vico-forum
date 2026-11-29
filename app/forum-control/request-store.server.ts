@@ -11,7 +11,7 @@ import { loadForumControlGrant, requireRegisteredClientResource } from "./delega
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
 import { exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
-import { forumControlScopes } from "./write-tool-contract";
+import { forumControlScopes, type WriteStepInput } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
 const readScope = forumControlScopes.read;
@@ -56,6 +56,9 @@ export interface OverviewRequestRow {
   receiptCommentId: string | null;
   outcome: OverviewOutcome["status"] | WriteTerminalStatus | null;
   commandId: string | null;
+  taskId: string | null;
+  targetIndex: number | null;
+  stepIndex: number | null;
   replayOf: string | null;
   expired: boolean;
   receiptExpired: boolean;
@@ -65,7 +68,8 @@ const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",g
   'accepted_at as "acceptedAt",started_at as "startedAt",finished_at as "finishedAt",' +
   'case when started_at is null then 0 else 1 end as attempt,' +
   'request_comment_id as "requestCommentId",receipt_comment_id as "receiptCommentId",outcome,tool,outcome_code as code,' +
-  'command_id as "commandId",replay_of as "replayOf",expires_at<=clock_timestamp() as expired,' +
+  'command_id as "commandId",task_id as "taskId",target_index as "targetIndex",step_index as "stepIndex",' +
+  'replay_of as "replayOf",expires_at<=clock_timestamp() as expired,' +
   "expires_at+interval '30 days'<=clock_timestamp() as \"receiptExpired\"";
 
 export class RequestIdConflict extends Error {
@@ -74,6 +78,11 @@ export class RequestIdConflict extends Error {
 
 function sameGrant(row: OverviewRequestRow, grant: ForumControlGrant): boolean {
   return row.grantId === grant.id && row.ownerId === grant.userId && row.sessionId === grant.sessionId;
+}
+
+function sameStep(row: OverviewRequestRow, step: WriteStepInput): boolean {
+  return row.commandId !== null && row.replayOf === null && row.taskId === step.taskId &&
+    row.targetIndex === step.targetIndex && row.stepIndex === step.stepIndex;
 }
 
 function validCommentId(id: string): boolean {
@@ -120,10 +129,12 @@ export class PostgresOverviewRequests {
     });
   }
 
-  private async command(commandId: string): Promise<OverviewRequestRow | null> {
-    if (!isTransportUuid(commandId)) return null;
+  private async command(step: WriteStepInput): Promise<OverviewRequestRow | null> {
+    if (!isTransportUuid(step.taskId) || !Number.isSafeInteger(step.targetIndex) || step.targetIndex < 0 || step.targetIndex >= 100 ||
+        !Number.isSafeInteger(step.stepIndex) || step.stepIndex < 0 || step.stepIndex >= 100) return null;
     return (await this.db.query<OverviewRequestRow>(
-      "select " + projection + " from forum_control_request where command_id=$1", [commandId])).rows[0] ?? null;
+      "select " + projection + " from forum_control_request where task_id=$1 and target_index=$2 and step_index=$3 " +
+      "and command_id is not null and replay_of is null", [step.taskId, step.targetIndex, step.stepIndex])).rows[0] ?? null;
   }
 
   /** A replay alias is only an idempotency tombstone, never a delivery.
@@ -150,7 +161,9 @@ export class PostgresOverviewRequests {
       }
       const row = await this.row(existing.id, true);
       if (!row || row.replayOf || row.grantId !== existing.grantId || row.digest !== existing.digest ||
-          row.ownerId !== existing.ownerId || row.sessionId !== existing.sessionId) return null;
+          row.ownerId !== existing.ownerId || row.sessionId !== existing.sessionId ||
+          row.commandId !== existing.commandId || row.taskId !== existing.taskId ||
+          row.targetIndex !== existing.targetIndex || row.stepIndex !== existing.stepIndex) return null;
       return work(row, grant);
     });
   }
@@ -191,13 +204,15 @@ export class PostgresOverviewRequests {
     });
   }
 
-  /** One server-generated task ID identifies its only Stage-D step. A unique
-   * canonical command row owns the first request ID. Later transport UUIDs
-   * get durable digest-bound aliases; they cannot be accepted or claimed. */
+  /** A unique durable task coordinate owns the canonical command and its
+   * first request ID. Stage D's single-step commandId remains taskId until
+   * ordered Stage E admission is enabled. Later transport UUIDs are aliases,
+   * not deliveries or new attempts. */
   async registerWrite(request: PinWriteRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
     if (!isPinWriteRequest(request)) throw new ForumControlDenied();
     const digest = await readRequestDigest(request);
-    const commandId = request.arguments.taskId;
+    const step = request.arguments;
+    const commandId = step.taskId;
     return this.transaction(async () => {
       const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId, writeScope);
       await this.prune();
@@ -206,24 +221,25 @@ export class PostgresOverviewRequests {
         if (!sameGrant(previous, grant)) throw new ForumControlDenied();
         if (previous.digest !== digest) throw new RequestIdConflict();
         const canonical = previous.replayOf ? await this.row(previous.replayOf, true) : previous;
-        if (!canonical || canonical.replayOf || !sameGrant(canonical, grant) ||
-            canonical.commandId !== commandId || canonical.tool !== request.tool) throw new RequestIdConflict();
+        if (!canonical || !sameGrant(canonical, grant) ||
+            !sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
         return canonical;
       }
-      let canonical = await this.command(commandId);
+      let canonical = await this.command(step);
       if (!canonical) {
-        const saved = await this.readArtifact(commandId, grant);
+        const saved = await this.readArtifact(step.taskId, grant);
         if (!saved || saved.tool !== "prepare_task") throw new PinWriteRejected("denied", "prepared-task-unavailable");
-        if (typeof saved.artifact.digest !== "string" || !await preparedPin(saved.artifact, grant.id, commandId, request.tool))
+        if (typeof saved.artifact.digest !== "string" || !await preparedPin(saved.artifact, grant.id, step.taskId, request.tool))
           throw new PinWriteRejected("conflict", "prepared-step-mismatch");
-        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id) " +
-          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10 from (select clock_timestamp() t) time " +
+        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index) " +
+          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
-          grant.sessionId, digest, request.tool, JSON.stringify({ ...request.arguments, manifestDigest: saved.artifact.digest }), commandId]);
-        canonical = await this.command(commandId);
+          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: saved.artifact.digest }),
+          commandId, step.taskId, step.targetIndex, step.stepIndex]);
+        canonical = await this.command(step);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
-      if (canonical.replayOf || canonical.tool !== request.tool) throw new RequestIdConflict();
+      if (!sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
       if (canonical.id !== request.requestId) {
         // Store the alias even though no second GitHub message is registered.
         // A changed digest with the same transport ID remains a conflict.
@@ -313,6 +329,8 @@ export class PostgresOverviewRequests {
 
   private sameClaim(row: OverviewRequestRow | null, claimed: OverviewRequestRow): row is OverviewRequestRow {
     return !!row && !row.replayOf && !!row.commandId && row.commandId === claimed.commandId &&
+      row.taskId !== null && row.taskId === claimed.taskId && row.targetIndex !== null &&
+      row.targetIndex === claimed.targetIndex && row.stepIndex !== null && row.stepIndex === claimed.stepIndex &&
       row.id === claimed.id && row.digest === claimed.digest && row.tool === claimed.tool &&
       row.grantId === claimed.grantId && row.ownerId === claimed.ownerId && row.sessionId === claimed.sessionId &&
       row.attempt === 1 && claimed.attempt === 1 && !!row.acceptedAt && !!row.startedAt &&
@@ -326,14 +344,15 @@ export class PostgresOverviewRequests {
       throw new PinWriteRejected("stale", "saved-command-unavailable");
     const request = { version: 1, tool: row.tool, requestId: row.id,
       arguments: { taskId: input.taskId, targetIndex: input.targetIndex, stepIndex: input.stepIndex } };
-    if (!isPinWriteRequest(request) || row.commandId !== request.arguments.taskId ||
+    if (!isPinWriteRequest(request) || !sameStep(row, request.arguments) ||
         row.digest !== await readRequestDigest(request)) throw new PinWriteRejected("stale", "saved-command-unavailable");
     return { request, manifestDigest: input.manifestDigest };
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
     fields: { target?: { kind: "topic"; id: string }; changed?: boolean; eventId?: string } = {}): Promise<OverviewRequestRow | null> {
-    const result = { requestId: claimed.id, taskId: claimed.commandId, commandId: claimed.commandId,
+    if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
+    const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
       op: claimed.tool, status, code, ...fields };
     return (await this.db.query<OverviewRequestRow>(
       "update forum_control_request set finished_at=clock_timestamp(),outcome=$2,outcome_code=$3,result=$4::jsonb,input=null " +
@@ -364,7 +383,7 @@ export class PostgresOverviewRequests {
         const artifact = (await this.db.query<{ artifact: unknown }>(
           "select artifact from forum_control_request where artifact_id=$1 and grant_id=$2 and owner_id=$3 and session_id=$4 " +
           "and tool='prepare_task' and outcome='read-ok' and receipt_comment_id is not null and artifact_expires_at>clock_timestamp()",
-          [initial.commandId, initial.grantId, initial.ownerId, initial.sessionId])).rows[0]?.artifact;
+          [request.arguments.taskId, initial.grantId, initial.ownerId, initial.sessionId])).rows[0]?.artifact;
         const expected = isRecord(artifact) && artifact.digest === manifestDigest
           ? await preparedPin(artifact, initial.grantId, request.arguments.taskId, request.tool) : null;
         if (!expected) throw new PinWriteRejected("stale", "prepared-step-unavailable");
@@ -458,7 +477,7 @@ export class PostgresOverviewRequests {
   /** The single canonical request is also the durable task-step progress.
    * This lookup cannot resume an accepted or started command. */
   async inspectTaskWrite(taskId: string, grant: ForumControlGrant): Promise<OverviewRequestRow | null> {
-    const row = await this.command(taskId);
+    const row = await this.command({ taskId, targetIndex: 0, stepIndex: 0 });
     return row ? this.inspect(row.id, grant, true) : null;
   }
 
@@ -504,14 +523,15 @@ export class PostgresOverviewRequests {
   readPublishedWrite(id: string, grant: ForumControlGrant, receiptRef: string,
     commentId: string, scope: ForumControlScope = readScope): Promise<Record<string, unknown> | null> {
     return this.withStatusRequest(id, grant, async (row, current) => {
-      if (!row.commandId || row.receiptExpired || !row.finishedAt || row.receiptRef !== receiptRef ||
+      if (!row.commandId || !row.taskId || row.targetIndex === null || row.stepIndex === null ||
+          row.receiptExpired || !row.finishedAt || row.receiptRef !== receiptRef ||
           row.receiptCommentId !== commentId || !isPinWriteTool(row.tool) ||
           !await effectivePermission(this.db, current.userId, "forum.topic.pin", this.binding.ownerUserId)) return null;
       const payload = (await this.db.query<{ result: unknown }>("select result from forum_control_request where id=$1", [row.id])).rows[0]?.result;
       if (!row.outcome || row.outcome === "read-ok" || !row.code || !isRecord(payload) ||
-          payload.requestId !== row.id || payload.commandId !== row.commandId || payload.taskId !== row.commandId ||
+          payload.requestId !== row.id || payload.commandId !== row.commandId || payload.taskId !== row.taskId ||
           payload.op !== row.tool || payload.status !== row.outcome || payload.code !== row.code) return null;
-      const receipt = { requestId: row.id, taskId: row.commandId, commandId: row.commandId,
+      const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
       if (row.outcome !== "committed") return receipt;
       if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== "topic" ||
