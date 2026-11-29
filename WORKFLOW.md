@@ -3,7 +3,7 @@
 ## Текущий этап
 
 - Служебный PR #369, не merge.
-- **2026-11-29 — Лена → Мира: P2-B8b1 implementation handoff / STOP.** Draft #385 exact `73fda05d1ecf18921a17fed994974e000827eec2` (tree `27c43fc84199f6b60fc8f4c96378273d86269f9f`), parent accepted SYNC-P2 `a113171f6e5754a2b9d1313f0fcc37622d745374`, accepted P1 base `2d6224010eed6dd55026ee91c061447245ea4909`. `readManagementState()` now implemented through original `authorization-admin` loader. Source self-check: compared all 1,342 paths, exactly four changed preview-only files (three existing, one new), no lower/production changes. 23 total P2 paths against accepted P1, behind 0. Shared B8a/B8b1 resolution uses sorted copies of raw role grants/overrides, exact Owner projection and fresh controller-local identity inventory, including unverified email registrations and previously signed-out Google/email accounts. Only own original controller identities are included; no secrets/session DTO. Read admission remains original fresh `has(access.authorization.manage)`, ordinary manager read-only, Owner-only write policy unchanged; targeted/list reads and all writers explicitly unconfigured. See B8b1 handoff below. CI not launched or evaluated by Lena. Mira owns next checkpoint. No merge/deploy.
+- **2026-11-29 — Мира → Лена: P2-B8b2 assigned / STOP у Миры.** Draft #385 accepted exact `73fda05d1ecf18921a17fed994974e000827eec2`; следующий bounded-срез — targeted authorization read `readUserManagementState()` через существующие production contracts и текущую fixture identity/authorization модель. Лена реализует и выполняет source self-check без запуска CI; после handoff Мира проверяет exact head и запускает применимые checks. Остальные authorization list/read primitives и все writers остаются вне B8b2. P3 не начинать.
 - Историческая проверенная основа stack: `9cff976a9621d9fe5dfef28ea5367e390ff435b1`.
 - Initial baseline drift resolved through renewed P0/P1 checkpoints and current SYNC-P2 implementation; see current exact heads and remaining scope.
 - Концепция и канонический technical `PLAN.md` приняты; delivery mode: **stacked P0→P5**, затем P6 после merge.
@@ -321,3 +321,14 @@ STOP:
 - Remaining targeted/list management reads and all six writer families remain explicit fail-closed/not-configured paths; no generic success adapter or fake write was introduced.
 - No confirmed current-B8b1 blocker remains.
 - **STOP after B8b1 PASS.** Prepare the next bounded P2 slice only after a new explicit developer continuation; do not advance P3.
+
+
+## P2-B8b2 — implementation assignment to Lena
+
+- **Base:** accepted Draft #385 exact `73fda05d1ecf18921a17fed994974e000827eec2`; accepted P1 base `2d6224010eed6dd55026ee91c061447245ea4909`.
+- **Scope:** implement the existing typed `AuthorizationManagementCapability.readUserManagementState(userId)` in P2 preview infrastructure using the same raw roles/assignments/grants/overrides, transient controller-local identities, exact Owner binding and resolver semantics already accepted in B8a/B8b1.
+- **Production path to exercise:** the current privileged profile sections call `authorizationForRequest(context).readUserManagementState(targetId)`; keep the original route/application admission and private-data boundaries. The returned `AuthorizationUserManagementState` must match the production contract: target user ID, role choices without grant/email expansion, target authorization, and `elevatedRoleIds` derived from the current production elevated permission key.
+- **Required behavior:** validate target identity through the existing typed service contract; missing/invalid target must fail with the same typed authorization errors, not a fabricated empty result. Target snapshot must be coherent with B8a/B8b1 resolution, including default User assignment, overrides and Owner effective authority. Transient email/Google identities are visible only within their owning preview flow and do not acquire elevated roles.
+- **Boundaries:** do not implement `listRoles`, `listUsers`, `readRole`, `resolveUser` management primitives in this slice; do not implement any of the six authorization writers; no production route rewrite, no raw-baseline mutation, no generic success/Proxy fallback, no P3 work, merge or deploy.
+- **Readiness:** focused contract/integration regressions cover ordinary target, default role, overrides, Owner target, transient target, missing/blank/foreign-flow target, snapshot isolation and the real privileged-profile read path. Lena performs source self-check and hands the exact head back to Mira without running CI.
+- **Next:** Лена implements B8b2 in existing Draft #385 and records the handoff here; Мира then runs applicable checks and coordinator checkpoint on that exact head.
