@@ -117,7 +117,11 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           "The supplied reason accompanies the canonical History event if the state changes.",
         ], ["topic:" + topicId]);
       }
-      case "pin_topic": case "unpin_topic": case "close_topic": case "reopen_topic":
+      case "pin_topic": case "unpin_topic": {
+        const state = requireTarget(await reads.forum.readTopicPinPreparation(topicId));
+        return capture("topic", topicId, { ...state }, [], ["topic:" + topicId]);
+      }
+      case "close_topic": case "reopen_topic":
       case "set_topic_solved": case "set_best_answer": case "correct_topic_title_locale": case "correct_post_locale":
       case "set_help_solution_moderation": case "confirm_help_duplicate": case "remove_help_duplicate":
       case "resolve_help_signal": case "resolve_help_duplicate_appeal": {
