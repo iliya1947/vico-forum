@@ -136,3 +136,18 @@ B-F02 возвращён Лене. Stage C остаётся заблокиров
 ## Stage B B-F02 — diagnostic checkpoint
 
 Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance `46195845942`: request durable-регистрируется, но local GitHub fixture не видит ни одного HTTP обращения; DB после failure — `registered=1 accepted=0 started=0 finished=0 published=0`. B-F02 сужен до Worker→GitHub/local-fetch стыка до webhook acceptance. Точная причина ещё не установлена; дальнейшая локализация и correction возвращены Лене. Stage C заблокирован.
+
+
+## ChatGPT-control Stage B — PASS
+
+#402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`.
+
+- B-F01 и B-F02 закрыты.
+- CI `46207488040`: success.
+- Forum-control OAuth/GitHub Chromium acceptance `46207969717`: success.
+- Lost initial POST ACK, webhook/redelivery, receipt verification, protected Admin Overview и grant/revoke boundaries подтверждены.
+- Остальные реально запущенные connected acceptance текущего head завершились без failure.
+- Production/Stage 6 не активированы.
+- Следующий Stage C назначен Лёве, но в рамках этого checkpoint не активирован.
+
+Детали: `stages/B/REVIEW.md`; итог: `stages/B/RESULT.md`.
