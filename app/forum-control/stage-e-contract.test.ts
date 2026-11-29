@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
-import { isPinWriteRequest, preparedPin, selectPreparedPin, type PinWriteTool } from "./pin-command.server";
+import { isPinWriteRequest, selectPreparedPin, type PinWriteTool } from "./pin-command.server";
 
 const taskId = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
 const grantId = "grant-a";
@@ -66,14 +66,12 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(await readPreparedTask(dependent, grantId, taskId)).toBeNull();
   });
 
-  it("preserves the single-step execution boundary until ordered admission is connected", async () => {
-    const single = await manifest("single", [{ targetIndex: 0, steps: [step("pin_topic", "one", 0)] }]);
-    const compound = await manifest("compound", [
-      { targetIndex: 0, steps: [step("pin_topic", "one", 0), step("unpin_topic", "one", 1, [0])] },
-    ]);
-    expect(await preparedPin(single, grantId, taskId, "pin_topic")).toMatchObject({ topicId: "one" });
-    expect(await preparedPin(compound, grantId, taskId, "pin_topic")).toBeNull();
-    expect(isPinWriteRequest({ version: 1, tool: "unpin_topic", requestId: ids[0],
-      arguments: { taskId, targetIndex: 0, stepIndex: 1 } })).toBe(false);
+  it("accepts only bounded exact write coordinates", () => {
+    const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
+      arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
+    expect(isPinWriteRequest(request)).toBe(true);
+    expect(isPinWriteRequest({ ...request, arguments: { ...request.arguments, stepIndex: 100 } })).toBe(false);
+    expect(isPinWriteRequest({ ...request, arguments: { ...request.arguments, topicId: "forged" } })).toBe(false);
+    expect(isPinWriteRequest({ ...request, tool: "close_topic" })).toBe(false);
   });
 });
