@@ -12,6 +12,8 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 import os
 import secrets
+from pathlib import Path
+from subprocess import DEVNULL, run as run_process
 from urllib.parse import parse_qs, urlencode, urlparse
 from playwright.sync_api import sync_playwright, expect
 
@@ -37,6 +39,8 @@ comments = []
 deliveries = []
 fixture_errors = []
 fixture_lock = threading.Lock()
+fail_next_installation_token = threading.Event()
+failed_installation_token = threading.Event()
 lose_next_write_request_ack = []
 write_ack_faults = set()
 lost_write_receipt_acks = set()
@@ -46,6 +50,14 @@ def diagnostic(label):
     # Only fixed phase labels, integer HTTP statuses, and allowlisted states.
     # Never pass exception text, URLs, headers, identifiers, or response bodies.
     print("FORUM_CONTROL_DIAG " + label, flush=True)
+
+
+def reset_introspection_budget():
+    # Keep the native limiter active within each scenario. Only its shared
+    # introspection bucket is reset between scenarios in the disposable DB.
+    script = Path(__file__).with_name("reset-introspection-budget.ts")
+    result = run_process(["node", "--import", "tsx", str(script)], timeout=10, stdout=DEVNULL, stderr=DEVNULL)
+    assert result.returncode == 0, "Disposable fixture introspection budget reset failed"
 
 
 def safe_state(value, allowed):
@@ -157,6 +169,11 @@ class GitHubFixture(BaseHTTPRequestHandler):
                 diagnostic("github-installation-token")
                 assert self.headers.get("Authorization", "").startswith("Bearer ey")
                 assert data == {"repository_ids": [123], "permissions": {"issues": "write"}}
+                if fail_next_installation_token.is_set():
+                    fail_next_installation_token.clear()
+                    failed_installation_token.set()
+                    diagnostic("github-token-unavailable-before-delivery")
+                    return self.reply(503, {})
                 return self.reply(201, {"token": "local-installation-token",
                     "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
                     "permissions": {"issues": "write", "metadata": "read"}, "repositories": [{"id": 123}]})
@@ -370,7 +387,16 @@ def run():
             assert output["status"] == "read-ok", "Stage C did not return a verified receipt"
             return output
 
+        # Stage B has drained. Interrupt the next read before GitHub can
+        # create its request comment, then require the usual verified result.
+        fail_next_installation_token.set()
         before = completed_tool("read_category", {"categoryId": "stage-b-category"})
+        assert failed_installation_token.is_set()
+        with fixture_lock:
+            envelopes = [json.loads(c["body"]) for c in comments]
+        recovered = [e for e in envelopes if e["requestId"] == before["requestId"]]
+        assert sum(e["kind"] == "request" for e in recovered) == 1
+        assert len({e["ref"] for e in recovered if e["kind"] == "receipt"}) == 1
         inspection = completed_tool("inspect_rename_category",
             {"categoryId": "stage-b-category", "name": "stage-c-proposed-name"})["inspection"]
         assert inspection["target"] == {"kind": "category", "id": "stage-b-category"}
@@ -384,6 +410,7 @@ def run():
         assert after["result"]["projection"]["category"] == before["result"]["projection"]["category"]
         assert all("stage-c-proposed-name" not in c["body"] for c in comments)
         print("FORUM_CONTROL_BROWSER closed-read-preflight-immutable-task", flush=True)
+        reset_introspection_budget()
         # Real Stage D write via native issued bearer, GitHub, durable step and
         # canonical writer. Never construct an effect directly in the fixture.
         diagnostic("stage-d-start")
@@ -446,6 +473,7 @@ def run():
         assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is True
         events = pin_events()
         assert len(events) == 1 and events[0]["eventId"] == receipt["eventId"]
+        reset_introspection_budget()
         # A changed snapshot is stale even when it asks for an already
         # satisfied postcondition. A new prepared no-op is admitted normally.
         stale = call_write("pin_topic", stale_pin)

@@ -83,9 +83,11 @@ export default {
         additional: connectedReadDescriptors.filter(tool => tool.name !== adminOverviewDescriptor.name && tool.name !== requestStatusDescriptor.name),
         async call(source, tool = "read_admin_overview", args = {}) {
           const requestId = crypto.randomUUID();
+          const input = { version: 1, tool, requestId, arguments: args };
           const deadline = Date.now() + 8000;
+          let retriedDelivery = false;
           let outcome: Record<string, unknown>;
-          try { outcome = await transport(source, "request", { version: 1, tool, requestId, arguments: args }); }
+          try { outcome = await transport(source, "request", input); }
           catch (error) {
             // Even if the first response disappeared, the task ID is the
             // stable single-step command identity. Return correlation for
@@ -100,8 +102,17 @@ export default {
             await new Promise(resolve => setTimeout(resolve, 200));
             const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
             let state: Record<string, unknown>;
-            try { state = await status(source, canonicalId); }
-            catch {
+            try {
+              state = await status(source, canonicalId);
+              if (!retriedDelivery && canonicalId === requestId && outcome.code === "request-delivery-unconfirmed" &&
+                  state.status === "pending" && state.code === "registered" && Date.now() < deadline) {
+                // Status only observes the row. Let the existing request path
+                // reconcile delivery once, with the same ID and arguments.
+                retriedDelivery = true;
+                outcome = await transport(source, "request", input);
+                continue;
+              }
+            } catch {
               if (isPinWriteTool(tool)) return outcome;
               throw new Error("Read status unavailable");
             }

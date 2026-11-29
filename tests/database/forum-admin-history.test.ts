@@ -403,7 +403,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.accept(delivery(row))).not.toBeNull();
   expect(await store.accept(delivery(row))).not.toBeNull();
   const competing=open();await competing.connect();
-  let claims:Awaited<ReturnType<PostgresOverviewRequests["claim"]>>[]=[];
+  let claims:Awaited<ReturnType<PostgresOverviewRequests["claim"]>>[];
   try{claims=await Promise.all([store.claim(row.id),new PostgresOverviewRequests(competing,config).claim(row.id)]);}
   finally{await competing.end();}
   const claim=claims.find(value=>value!==null);
