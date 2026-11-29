@@ -89,9 +89,9 @@ export default {
           let outcome: Record<string, unknown>;
           try { outcome = await transport(source, "request", input); }
           catch (error) {
-            // Even if the first response disappeared, the task ID is the
-            // stable single-step command identity. Return correlation for
-            // status/reconciliation, never manufacture a fresh dispatch.
+            // Even if the first response disappeared, the request and task
+            // IDs are known. The canonical command ID may not be known yet.
+            // Return correlation, never manufacture a fresh dispatch.
             if (!isPinWriteTool(tool) || !isRecord(args) || typeof args.taskId !== "string") throw error;
             return { requestId, taskId: args.taskId, op: tool,
               status: "outcome-unknown", code: "transport-unavailable" };
