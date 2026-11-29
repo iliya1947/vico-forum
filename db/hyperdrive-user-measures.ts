@@ -23,7 +23,8 @@ function unavailable(error: unknown): boolean {
 }
 
 /** One bounded PostgreSQL pool per operation, including fresh active-session permission resolution. */
-export function createHyperdriveUserMeasures(connectionString: string, ownerUserId?: string): UserMeasureCapability {
+export function createHyperdriveUserMeasures(connectionString: string, ownerUserId?: string):
+  UserMeasureCapability & Pick<PostgresUserMeasureReader, "adminTargetMeasuresPage"> {
   async function run<T>(operation: (reader: PostgresUserMeasureReader, service: UserMeasuresService) => Promise<T>) {
     const pool = createWebPool(connectionString);
     try {
@@ -43,6 +44,7 @@ export function createHyperdriveUserMeasures(connectionString: string, ownerUser
     activeRestrictions: subjectId => run(reader => reader.activeRestrictions(subjectId)),
     ownDetail: (subjectId, measureId) => run(reader => reader.ownDetail(subjectId, measureId)),
     adminTarget: (actorId, targetId) => run(reader => reader.adminTarget(actorId, targetId)),
+    adminTargetMeasuresPage: (actorId, targetId, before) => run(reader => reader.adminTargetMeasuresPage(actorId, targetId, before)),
     adminPendingAppeals: (actorId, page) => run(reader => reader.adminPendingAppeals(actorId, page)),
     adminDetail: (actorId, measureId) => run(reader => reader.adminDetail(actorId, measureId)),
     create: (input: CreateUserMeasureInput) => run((_, service) => service.create(input)),

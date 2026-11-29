@@ -86,11 +86,20 @@ function keyed(value: unknown, timestamp: string) {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value[timestamp] !== "string") throw invalidCursor();
   return { id: value.id, timestamp: String(value[timestamp]) };
 }
-function pageSlice<T extends { id: string }>(items: T[], before: unknown, size: number) {
-  const offset = before === undefined ? 0 : items.findIndex(item => item.id === before) + 1;
-  if (before !== undefined && offset === 0) throw invalidCursor();
-  const values = items.slice(offset, offset + size);
-  return { items: values, next: offset + values.length < items.length ? values.at(-1)?.id : null };
+function readPageKey(value: unknown, field: "createdAt" | "activityAt") {
+  const key = keyed(value, field);
+  if (key && (!key.id || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(key.timestamp))) throw invalidCursor();
+  return key;
+}
+function createdAtCursor(value: unknown) {
+  const key = readPageKey(value, "createdAt");
+  return key && { id: key.id, createdAt: key.timestamp };
+}
+function searchCursor(value: unknown) {
+  const key = readPageKey(value, "activityAt");
+  if (!key) return undefined;
+  if (!isRecord(value) || (value.rank !== 1 && value.rank !== 2 && value.rank !== 3)) throw invalidCursor();
+  return { id: key.id, activityAt: key.timestamp, rank: value.rank };
 }
 function flattenMonitors(area: string, value: unknown): Page {
   const measures: Array<{ path: string; value: string | number | boolean | null }> = [];
@@ -169,9 +178,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
     },
     search_topics: async (actor, args, position) => {
       await requireForum(actor);
-      const query = String(args.search).normalize("NFKC").trim().replace(/\s+/gu, " ");
-      const page = pageSlice(await forum.search(query, 100), position, 25);
-      return resultPage({ items: page.items }, page.next);
+      const page = await forum.searchTopicsPage(String(args.search), searchCursor(position));
+      return resultPage({ items: page.items }, page.next && { ...page.next });
     },
     list_structure_destinations: async (actor, args, position) => {
       const kind = args.kind === "categories" ? "categories" : "sections";
@@ -183,17 +191,18 @@ export function createCanonicalReads(config: ControlReadConfig) {
     read_topic_move_context: async (actor, args) => resultPage(missing(await structure.readMoveContext(actor, String(args.topicId)))),
     read_topic: async (actor, args, position) => {
       await requireForum(actor);
-      const topic = missing(await forum.readTopicPage(String(args.topicId)));
-      const posts = pageSlice(topic.posts, position, 15);
+      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), createdAtCursor(position)));
       const move = await structure.readMoveContext(actor, topic.id);
-      return resultPage({ ...topic, posts: posts.items, locationVersion: move?.locationVersion, structureVersion: move?.structureVersion }, posts.next);
+      return resultPage({ ...topic, locationVersion: move?.locationVersion, structureVersion: move?.structureVersion }, next && { ...next });
     },
     read_post_revisions: async (actor, args, position) => {
       await requireForum(actor);
       await requirePermission(actor, "forum.post.history.read");
-      const page = pageSlice(await forum.readPostHistory(String(args.postId), String(args.topicId)), position, 15);
-      if (!page.items.length && position === undefined) throw denied();
-      return resultPage(page, page.next);
+      const postId = String(args.postId);
+      const topicId = String(args.topicId);
+      const page = await forum.readPostHistoryPage(postId, topicId, createdAtCursor(position));
+      if (!page.items.length && (position === undefined || (await forum.readPostLocation(postId))?.topicId !== topicId)) throw denied();
+      return resultPage(page, page.next && { ...page.next });
     },
     list_hidden_topics: (actor, _args, pos) => hiddenList(actor, "topic", pos),
     list_hidden_posts: (actor, _args, pos) => hiddenList(actor, "post", pos),
@@ -241,9 +250,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
         overrides: Object.entries(state.authorization.overrides).map(([permission, effect]) => ({ permission, effect })) });
     },
     read_user_measures: async (actor, args, position) => {
-      const value = missing(await measures.adminTarget(actor, String(args.userId)));
-      const page = pageSlice(value.measures, position, 20);
-      return resultPage({ ...value, measures: page.items }, page.next);
+      const { target, next } = await measures.adminTargetMeasuresPage(actor, String(args.userId), createdAtCursor(position));
+      return resultPage(target, next && { ...next });
     },
     list_measures: async (actor, _args, position) => {
       const page = await measures.adminPendingAppeals(actor, numberPage(position));

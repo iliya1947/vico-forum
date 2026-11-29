@@ -57,6 +57,25 @@ afterAll(async()=>{
 });
 
 describe("AP-10 purpose-limited own/admin measure read (PostgreSQL 17)",()=>{
+  it("pages the exact target's measures in UUID order and rechecks authority for the next page", async () => {
+    await client.query(`
+      insert into user_measures
+        (id, target_user_id, issuer_user_id, issuer_authority_floor, create_fingerprint, initial_reason, created_at)
+      select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
+        'subject', 'moderator', 1, repeat('a', 64), 'Paged measure', '2026-10-03 00:00:00+00'::timestamptz
+      from generate_series(1, 23) as ids(n)
+    `);
+    const first = await reader.adminTargetMeasuresPage(manager, subject);
+    expect(first.target.measures).toHaveLength(20);
+    expect(first.next?.id).toBe("00000000-0000-4000-8000-000000000004");
+    const second = await reader.adminTargetMeasuresPage(manager, subject, first.next!);
+    expect(second.next).toBeNull();
+    expect([...first.target.measures, ...second.target.measures])
+      .toEqual((await reader.adminTarget(manager, subject)).measures);
+    await client.query("delete from authz_user_permission_overrides where user_id=$1", [manager]);
+    await expect(reader.adminTargetMeasuresPage(manager, subject, first.next!)).rejects.toBeInstanceOf(UserMeasureForbiddenError);
+  });
+
   it("requires exact subject identity and serializes no actor, reviewer, email, rank or raw History context", async()=>{
     const first=await create();
     await writer.submitAppeal({id:uuid(),measureId:first.id,actorId:subject,body:"Please reconsider"});

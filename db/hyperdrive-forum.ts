@@ -83,7 +83,9 @@ type ClientFactory = () => Client;
 export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
-): ForumReader & Pick<DrizzleForumRepository, "readHelpPreparation"> {
+): ForumReader & Pick<DrizzleForumRepository,
+  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage"
+> {
   async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
     const client = clientFactory();
     try {
@@ -111,6 +113,7 @@ export function createHyperdriveForumReader(
     readTags: () => read((repository) => repository.readTags()),
     readTag: (key) => read((repository) => repository.readTag(key)),
     search: (query, limit) => read((repository) => repository.search(query, limit)),
+    searchTopicsPage: (query, before) => read((repository) => repository.searchTopicsPage(query, before)),
     readUnreadForUser: (userId) => read((repository) => repository.readUnreadForUser(userId)),
     readTopicReadState: (userId, topicId) => read((repository) => repository.readTopicReadState(userId, topicId)),
     readTopicWatch: (userId, topicId) => read((repository) => repository.readTopicWatch(userId, topicId)),
@@ -143,7 +146,9 @@ export function createHyperdriveForumReader(
     readCategory: (id, pinnedTopicsPerSection) => read((repository) => repository.readCategory(id, pinnedTopicsPerSection)),
     readSection: (id) => read((repository) => repository.readSection(id)),
     readTopicPage: (id) => read((repository) => repository.readTopicPage(id)),
+    readTopicPostsPage: (id, after) => read((repository) => repository.readTopicPostsPage(id, after)),
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
+    readPostHistoryPage: (postId, topicId, before) => read((repository) => repository.readPostHistoryPage(postId, topicId, before)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
   };
 }

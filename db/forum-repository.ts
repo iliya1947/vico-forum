@@ -8,9 +8,10 @@ import type {HelpSignalHistoryEffect} from "./admin-history";
 import { validateProfileFields, type ForumProfile, type ProfileFields } from "../app/forum/profile";
 import { publishedMentionRecipients } from "../app/forum/mentions";
 import { recordOrdinaryPostNotifications } from "./personal-notification-policy";
-import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
+import { takeReadPage, type TimedReadCursor } from "./read-page";
 import {
   authzRoles,
   authzRolePermissions,
@@ -59,6 +60,16 @@ export interface ForumCategorySummary {
   name: string;
   sectionCount: number;
 }
+
+export interface ForumSearchCursor {
+  rank: number;
+  activityAt: string;
+  id: string;
+}
+
+// Keep PostgreSQL microseconds in a cursor independently of the session time zone.
+const cursorTimestamp = (value: SQLWrapper) =>
+  sql<string>`to_char(${value} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 
 export interface ForumHomepageSectionSummary {
   id: string;
@@ -1545,8 +1556,17 @@ export class DrizzleForumRepository {
   }
 
   async search(query: string, limit = 50): Promise<ForumSearchResult[]> {
+    return (await this.readSearchResults(query, limit, false)).items;
+  }
+
+  searchTopicsPage(query: string, before?: ForumSearchCursor) {
+    return this.readSearchResults(query, 25, true, before);
+  }
+
+  private async readSearchResults(query: string, limit: number, paginated: boolean, before?: ForumSearchCursor):
+    Promise<{ items: ForumSearchResult[]; next: ForumSearchCursor | null }> {
     const normalizedQuery = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    if (!normalizedQuery) return [];
+    if (!normalizedQuery) return { items: [], next: null };
     if (normalizedQuery.length > 200) {
       throw new RangeError("search query must be at most 200 characters");
     }
@@ -1579,6 +1599,7 @@ export class DrizzleForumRepository {
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
         postCount: sql<number>`count(distinct ${forumPosts.id})::int`,
         activityAt,
+        cursorActivityAt: cursorTimestamp(activityAt),
         sectionId: forumSections.id,
         sectionName: forumSections.name,
         categoryId: forumCategories.id,
@@ -1611,12 +1632,19 @@ export class DrizzleForumRepository {
         forumCategories.id,
         forumCategories.name,
       )
-      .having(sql`bool_or(${titleMatch}) or bool_or(${tagMatch}) or bool_or(${postMatch})`)
+      .having(and(
+        sql`(bool_or(${titleMatch}) or bool_or(${tagMatch}) or bool_or(${postMatch}))`,
+        before && sql`(${matchRank}, ${activityAt}, ${forumTopics.id})
+          < (${before.rank}::integer, ${before.activityAt}::timestamptz, ${before.id}::text)`,
+      ))
       .orderBy(desc(matchRank), desc(activityAt), desc(forumTopics.id))
-      .limit(limit);
+      .limit(paginated ? limit + 1 : limit);
 
-    const tagsByTopic = await this.readTagsForTopics(rows.map((row) => row.id));
-    return rows.map((row) => {
+    const { items, next } = takeReadPage(rows, paginated ? limit : undefined, (row) => ({
+      rank: row.matchRank, activityAt: row.cursorActivityAt, id: row.id,
+    }));
+    const tagsByTopic = await this.readTagsForTopics(items.map((row) => row.id));
+    const results = items.map((row) => {
       const author = projectForumPublicAuthor(row);
       return {
         id: row.id,
@@ -1630,6 +1658,7 @@ export class DrizzleForumRepository {
         tags: tagsByTopic.get(row.id) ?? [],
       };
     });
+    return { items: results, next };
   }
 
   async readUnreadForUser(userId: string): Promise<ForumUnreadTopicSummary[]> {
@@ -3641,6 +3670,15 @@ export class DrizzleForumRepository {
   }
 
   async readTopicPage(id: string): Promise<ForumTopicPage | undefined> {
+    return (await this.readTopicWithPosts(id))?.topic;
+  }
+
+  readTopicPostsPage(id: string, after?: TimedReadCursor) {
+    return this.readTopicWithPosts(id, 15, after);
+  }
+
+  private async readTopicWithPosts(id: string, size?: number, after?: TimedReadCursor):
+    Promise<{ topic: ForumTopicPage; next: TimedReadCursor | null } | undefined> {
     return this.database.transaction(async (tx) => {
     const [topic] = await tx
       .select({
@@ -3671,7 +3709,7 @@ export class DrizzleForumRepository {
     const topicAuthor = projectForumPublicAuthor(topic);
     const tags = await this.readTagsForTopics([id], tx);
     const duplicatePresentation = (await this.readHelpDuplicatePresentations([id], tx)).get(id);
-    const posts = await tx
+    const postsQuery = tx
       .select({
         id: forumPosts.id, topicId: forumPosts.topicId, authorId: forumPosts.authorId,
         isHidden: forumPosts.isHidden,
@@ -3680,7 +3718,8 @@ export class DrizzleForumRepository {
         authorName: user.name, authorImage: user.image,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
-        createdAt: forumPosts.createdAt, editedAt: forumPosts.editedAt, revisionId: forumPostRevisions.id,
+        createdAt: forumPosts.createdAt, cursorCreatedAt: cursorTimestamp(forumPosts.createdAt),
+        editedAt: forumPosts.editedAt, revisionId: forumPostRevisions.id,
         originalContent: forumPostRevisions.originalContent, sourceLocale: forumPostRevisions.sourceLocale,
         solutionModerationStatus: forumPosts.solutionModerationStatus,
         solutionOutdatedReason: forumPosts.solutionOutdatedReason,
@@ -3693,8 +3732,15 @@ export class DrizzleForumRepository {
         eq(forumPostRevisions.id, forumPosts.currentRevisionId),
         eq(forumPosts.isHidden, false),
       ))
-      .where(eq(forumPosts.topicId, id))
+      .where(and(
+        eq(forumPosts.topicId, id),
+        after && sql`(${forumPosts.createdAt}, ${forumPosts.id}) > (${after.createdAt}::timestamptz, ${after.id}::text)`,
+      ))
       .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
+    const { items: posts, next } = takeReadPage(
+      await (size === undefined ? postsQuery : postsQuery.limit(size + 1)), size,
+      (post) => ({ id: post.id, createdAt: post.cursorCreatedAt }),
+    );
     // A hidden post must never join attachment metadata into the public snapshot.
     const visiblePostIds = posts.filter((post) => !post.isHidden).map((post) => post.id);
     const attached = visiblePostIds.length === 0 ? [] : await tx.select({
@@ -3713,7 +3759,7 @@ export class DrizzleForumRepository {
       list.push({ id: attachment.id, fileName: attachment.fileName, byteSize: attachment.byteSize, detectedType: attachment.detectedType });
       attachmentsByPost.set(attachment.postId, list);
     }
-    return {
+    const page: ForumTopicPage = {
       id: topic.id, sectionId: topic.sectionId, authorId: topic.authorId, authorName: topicAuthor.name,
       ...(topicAuthor.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
       isSolved: topic.isSolved, bestAnswerPostId: topic.bestAnswerPostId,
@@ -3754,6 +3800,7 @@ export class DrizzleForumRepository {
       };
       }),
     };
+    return { topic: page, next };
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
@@ -3767,7 +3814,15 @@ export class DrizzleForumRepository {
   }
 
   async readPostHistory(postId: string, topicId: string) {
-    const rows = await this.database.select({
+    return (await this.readPostRevisions(postId, topicId)).items;
+  }
+
+  readPostHistoryPage(postId: string, topicId: string, before?: TimedReadCursor) {
+    return this.readPostRevisions(postId, topicId, 15, before);
+  }
+
+  private async readPostRevisions(postId: string, topicId: string, size?: number, before?: TimedReadCursor) {
+    const historyQuery = this.database.select({
       id: forumPostRevisions.id,
       authorId: forumPostRevisions.authorId,
       authorName: user.name,
@@ -3777,6 +3832,7 @@ export class DrizzleForumRepository {
       originalContent: forumPostRevisions.originalContent,
       sourceLocale: forumPostRevisions.sourceLocale,
       createdAt: forumPostRevisions.createdAt,
+      cursorCreatedAt: cursorTimestamp(forumPostRevisions.createdAt),
     }).from(forumPostRevisions)
       .innerJoin(forumPosts, eq(forumPosts.id, forumPostRevisions.postId))
       .innerJoin(forumTopics, eq(forumTopics.id, forumPosts.topicId))
@@ -3784,9 +3840,15 @@ export class DrizzleForumRepository {
       .where(and(
         eq(forumPostRevisions.postId, postId), eq(forumPosts.topicId, topicId),
         eq(forumPosts.isHidden, false), eq(forumTopics.isHidden, false),
+        before && sql`(${forumPostRevisions.createdAt}, ${forumPostRevisions.id})
+          < (${before.createdAt}::timestamptz, ${before.id}::text)`,
       ))
       .orderBy(desc(forumPostRevisions.createdAt), desc(forumPostRevisions.id));
-    return rows.map(row => {
+    const { items, next } = takeReadPage(
+      await (size === undefined ? historyQuery : historyQuery.limit(size + 1)), size,
+      (row) => ({ id: row.id, createdAt: row.cursorCreatedAt }),
+    );
+    const revisions = items.map(row => {
       const author = projectForumPublicAuthor(row);
       return {
         id: row.id, authorId: row.authorId, authorName: author.name,
@@ -3794,6 +3856,7 @@ export class DrizzleForumRepository {
         originalContent: row.originalContent, sourceLocale: row.sourceLocale, createdAt: row.createdAt,
       };
     });
+    return { items: revisions, next };
   }
 
   private async readTagsForTopics(

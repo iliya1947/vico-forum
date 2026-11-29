@@ -6,6 +6,7 @@ import { assertUserMeasureAuthority, rawUserMeasurePermissions, requireUserMeasu
   UserMeasureForbiddenError, BLOCK_MANAGE_PERMISSION, type UserMeasureAuthorityLevel } from "./user-measure-authority";
 import { UserMeasureNotFoundError, UserMeasureConflictError } from "./user-measures";
 import type { UserMeasureRestrictionId } from "../app/admin/user-measure-restrictions";
+import { takeReadPage, type TimedReadCursor } from "./read-page";
 
 export type UserMeasureDisplayStatus = "active" | "expired" | "lifted";
 export type UserMeasureAppealDisplayStatus = "pending" | "rejected" | "accepted" | "moot";
@@ -117,13 +118,21 @@ export class PostgresUserMeasureReader {
 
   /** Independent blocks.manage authority grants no broad user directory snapshot. */
   async adminTarget(actorId: string, targetId: string): Promise<UserMeasureTargetView> {
+    return (await this.readTarget(actorId, targetId)).target;
+  }
+
+  adminTargetMeasuresPage(actorId: string, targetId: string, before?: TimedReadCursor) {
+    return this.readTarget(actorId, targetId, 20, before);
+  }
+
+  private readTarget(actorId: string, targetId: string, size?: number, before?: TimedReadCursor) {
     return this.adminRead(actorId, targetId, async client => {
       const users = await client.query<{ id: string; name: string }>(
         'select id,name from "user" where id=$1', [targetId],
       );
       if (!users.rows[0]) throw new UserMeasureNotFoundError("target not found");
-      return { id: users.rows[0].id, name: users.rows[0].name,
-        measures: await this.listForSubject(client, targetId) };
+      const { items, next } = await this.readSubjectMeasures(client, targetId, size, before);
+      return { target: { ...users.rows[0], measures: items }, next };
     });
   }
 
@@ -236,7 +245,12 @@ export class PostgresUserMeasureReader {
   }
 
   private async listForSubject(client: PoolClient, subjectId: string): Promise<UserMeasureSummary[]> {
-    const rows = await client.query<MeasureRow>(`select m.id,m.created_at,m.expires_at,m.lifted_at,
+    return (await this.readSubjectMeasures(client, subjectId)).items;
+  }
+
+  private async readSubjectMeasures(client: PoolClient, subjectId: string, size?: number, before?: TimedReadCursor) {
+    const rows = await client.query<MeasureRow & { cursor_created_at: string }>(`select m.id,m.created_at,m.expires_at,m.lifted_at,
+      to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_created_at,
       m.version,m.initial_reason,m.latest_change_reason,
       case when m.lifted_at is not null then 'lifted'
         when m.expires_at is not null and m.expires_at <= clock_timestamp() then 'expired'
@@ -245,8 +259,13 @@ export class PostgresUserMeasureReader {
       exists (select 1 from user_measure_appeals a where a.measure_id=m.id
         and a.status='pending' and m.lifted_at is null
         and (m.expires_at is null or m.expires_at>clock_timestamp())) as pending_appeal
-      from user_measures m where m.target_user_id=$1 order by m.created_at desc,m.id desc`, [subjectId]);
-    return Promise.all(rows.rows.map(async row => this.summary(client, row)));
+      from user_measures m
+      where m.target_user_id=$1
+        and ($2::timestamptz is null or (m.created_at,m.id) < ($2::timestamptz,$3::uuid))
+      order by m.created_at desc,m.id desc limit $4::integer`,
+      [subjectId, before?.createdAt ?? null, before?.id ?? null, size === undefined ? null : size + 1]);
+    const { items, next } = takeReadPage(rows.rows, size, row => ({ id: row.id, createdAt: row.cursor_created_at }));
+    return { items: await Promise.all(items.map(row => this.summary(client, row))), next };
   }
 
   private async summary(client: PoolClient, row: MeasureRow): Promise<UserMeasureSummary> {
