@@ -354,8 +354,13 @@ Correction requirements:
 2. Пока canonical identity refresh не завершён, не показывать и не разрешать отправлять старые actor-specific turns/draft/result.
 3. Если canonical actor тот же — восстановить ту же in-tab consultation без потери данных; если logout/account switch — очистить state до показа новой identity.
 4. Не подменять это обязательным Consultant POST: stale private data должно закрываться без «отправь вопрос, чтобы узнать, кто ты».
-5. Добавить source/unit coverage и direct connected cross-tab/window scenario с shared cookies: A consultation → смена A→B или logout в другом page/window → возврат/фокус исходной страницы → отсутствие A canary до взаимодействия с Consultant; same-actor background/return должен сохранить consultation.
-6. Не использовать localStorage/cookie transcript/Broadcast payload с private text.
+5. Добавить source/unit coverage и direct connected cross-tab/window scenarios с shared cookies:
+   - A consultation → logout в другом page/window → возврат/фокус исходной страницы → отсутствие A canary до взаимодействия с Consultant;
+   - A → B в другом page/window → то же требование;
+   - logout → повторный login **того же actor A** в другом context не должен сохранять consultation через разрыв auth-session;
+   - same active session/actor background→return сохраняет consultation.
+6. Тот же refresh boundary должен закрывать stale privileged cards при внешнем permission downgrade: на focus/return сначала убрать stale protected result и проверить canonical loader/permission state до дальнейшей выдачи.
+7. Не использовать localStorage/cookie transcript/Broadcast payload с private text.
 
 ### U2-F07 — direct U2 acceptance fail-fast скрывает независимые поздние дефекты
 
@@ -372,12 +377,19 @@ Correction requirements:
 
 Correction requirements:
 
-1. Разделить direct acceptance на независимые логические группы либо jobs: guest/credential isolation; signed-in persistence/context; logout; actor-switch/401; mobile/RTL/viewport.
-2. Failure внутри группы может остановить зависимые шаги этой группы, но **не должен блокировать независимые последующие группы**.
+1. Разделить direct acceptance на независимые логические группы либо jobs минимум:
+   - guest/credential isolation с Sign in/Register в EN/RU/HE;
+   - signed-in persistence/context с реальной continuity Search → topic → Help/Editor → Settings → locale switch;
+   - logout;
+   - actor-switch / real 409;
+   - independently seeded session-revocation / real 401;
+   - mobile/RTL/viewport.
+2. Failure внутри группы может остановить зависимые шаги этой группы, но **не должен блокировать независимые последующие группы**; 409 и 401 не объединять так, чтобы первый скрывал второй.
 3. Собирать все group failures с точными labels/evidence и завершать workflow failure только после выполнения всех доступных независимых групп.
-4. Каждая группа должна получать собственный безопасный page/context/account state или явно восстанавливать необходимые preconditions, чтобы продолжение после failure не давало ложных результатов.
+4. Каждая группа должна получать собственный безопасный page/context/account/session state или явно восстанавливать необходимые preconditions, чтобы продолжение после failure не давало ложных результатов.
 5. Не ослаблять assertions ради aggregation; real Worker/PostgreSQL/native auth/Chromium остаются обязательными.
-6. F05 actor-switch 409/401 body race исправить внутри этой структуры, чтобы 409 и 401 не блокировали mobile/RTL группу.
+6. В signed-in/identity coverage включить same-actor permission downgrade и проверить удаление stale privileged cards после canonical refresh.
+7. F05 actor-switch 409/401 body race исправить внутри этой структуры, чтобы 409/401 failure не блокировал mobile/RTL группу.
 
 ### Итог полного прохода checkpoint 3
 
