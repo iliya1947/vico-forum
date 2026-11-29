@@ -8,7 +8,7 @@ import { createGitHubInboxClient, type GitHubInboxBinding } from "../../../app/f
 import { createOverviewIngress, isForumControlIngress } from "../../../app/forum-control/overview-ingress.server";
 import { adminOverviewDescriptor } from "../../../app/forum-control/overview-tool-contract";
 import { connectedReadDescriptors, requestStatusDescriptor } from "../../../app/forum-control/task-tool-contract";
-import { pinWriteTools, isPinWriteTool } from "../../../app/forum-control/pin-command.server";
+import { topicFlagWriteTools, isTopicFlagWriteTool } from "../../../app/forum-control/pin-command.server";
 import { writeToolDescriptor } from "../../../app/forum-control/write-tool-contract";
 import { decodeTransportJson, inspectionOperation, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
 
@@ -79,7 +79,7 @@ export default {
         descriptor: adminOverviewDescriptor,
         statusDescriptor: requestStatusDescriptor,
         status,
-        writes: pinWriteTools.map(writeToolDescriptor),
+        writes: topicFlagWriteTools.map(writeToolDescriptor),
         additional: connectedReadDescriptors.filter(tool => tool.name !== adminOverviewDescriptor.name && tool.name !== requestStatusDescriptor.name),
         async call(source, tool = "read_admin_overview", args = {}) {
           const requestId = crypto.randomUUID();
@@ -92,7 +92,7 @@ export default {
             // Even if the first response disappeared, the request and task
             // IDs are known. The canonical command ID may not be known yet.
             // Return correlation, never manufacture a fresh dispatch.
-            if (!isPinWriteTool(tool) || !isRecord(args) || typeof args.taskId !== "string") throw error;
+            if (!isTopicFlagWriteTool(tool) || !isRecord(args) || typeof args.taskId !== "string") throw error;
             return { requestId, taskId: args.taskId, op: tool,
               status: "outcome-unknown", code: "transport-unavailable" };
           }
@@ -113,13 +113,13 @@ export default {
                 continue;
               }
             } catch {
-              if (isPinWriteTool(tool)) return outcome;
+              if (isTopicFlagWriteTool(tool)) return outcome;
               throw new Error("Read status unavailable");
             }
             outcome = isRecord(state.receipt) ? state.receipt : {
               requestId: canonicalId,
               ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
-              ...(isPinWriteTool(tool) && isRecord(args) ? { taskId: args.taskId,
+              ...(isTopicFlagWriteTool(tool) && isRecord(args) ? { taskId: args.taskId,
                 ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
               status: state.status, code: state.code,
             };
