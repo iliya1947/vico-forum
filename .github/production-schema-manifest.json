@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0081_forum_control_stage_c",
+  "targetMigration": "0082_forum_control_stage_d",
   "tables": {
     "account": {
       "columns": [
@@ -3987,6 +3987,18 @@
           "type": "timestamp with time zone",
           "nullable": true,
           "defaultSha256": null
+        },
+        {
+          "name": "command_id",
+          "type": "uuid",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "replay_of",
+          "type": "uuid",
+          "nullable": true,
+          "defaultSha256": null
         }
       ],
       "primaryKeys": [
@@ -4002,6 +4014,13 @@
           "name": "forum_control_request_artifact_id_unique",
           "columns": [
             "artifact_id"
+          ],
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "forum_control_request_command_id_unique",
+          "columns": [
+            "command_id"
           ],
           "nullsNotDistinct": false
         },
