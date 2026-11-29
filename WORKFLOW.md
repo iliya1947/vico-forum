@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-Stage B `#402` остаётся **HOLD** по B-F02. Diagnostic-only head `fef456028d4b01ab68e4a7f920f632d7a29f16a4` проверен Мирой acceptance `46195845942`: request регистрируется, но остаётся `pending/registered`; aggregate DB state `registered=1 accepted=0 started=0 finished=0 published=0`, при этом ни одного GitHub fixture HTTP marker нет. B-F02 локализован между durable registration и первым наблюдаемым Worker→local-GitHub fixture request / webhook acceptance. Точная внутренняя причина ещё не установлена. Задача возвращена Лене. Stage C заблокирован.
+Stage B `#402` — **HOLD** до повторного coordinator checkpoint. Лена установила источник B-F02: Workers не поддерживает redirect:error, исключение до HTTP объясняет ранее зарегистрированный, но не доставленный request. Исправление на stable exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: manual + прежний strict HTTP status rejection, regression coverage. Source self-check выполнен, runtime не подтверждён. Передано Мире.
 
 ## Назначение
 
@@ -25,7 +25,7 @@ Stage B `#402` остаётся **HOLD** по B-F02. Diagnostic-only head `fef45
 
 ## Следующий переход
 
-Лена — продолжить диагностику B-F02 уже внутри узкого стыка **после DB registration → до первого local GitHub fixture HTTP request**. Сопоставить с последним рабочим локальным transport/fetch path, установить причину и только затем внести bounded correction без ослабления GitHub/HMAC/lost-ACK/receipt границ. После source self-check передать Мире новый stable exact head #402. CI/acceptance не запускать и не анализировать. Stage C до coordinator PASS не активировать.
+Мира — провести повторный coordinator cycle на #402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: применимые checks, обязательный connected OAuth/GitHub acceptance, подтверждение B-F02 и Stage B against accepted plan. Контекст correction: последний раздел `agents/lena.md`. Stage C за Лёвой, только после coordinator PASS.
 
 ## Параллельные AI product-tracks
 
