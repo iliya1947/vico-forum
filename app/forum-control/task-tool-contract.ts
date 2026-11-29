@@ -111,12 +111,12 @@ export const requestStatusDescriptor = {
 } as const;
 export const taskStatusDescriptor = {
   name: "read_task_status",
-  description: "Read the existing immutable preparation, including further pages. Never execute, retry or add a step.",
+  description: "Read the existing immutable preparation, including further pages, or the recorded single-step execution status. Never execute, retry or add a step.",
   inputSchema: taskStatusInputSchema, outputSchema: { anyOf: [preparation, taskStatus] },
   ...readToolSecurity,
 } as const;
 
-/** Only connected read and preparation tools. No Stage D write is dispatchable. */
+/** Connected read, preparation and status tools; writes are registered separately. */
 export const connectedReadDescriptors = Object.freeze([
   adminOverviewDescriptor, ...adminReads, ...inspections, prepareTaskDescriptor, taskStatusDescriptor, requestStatusDescriptor,
 ]);
