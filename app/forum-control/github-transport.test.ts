@@ -113,7 +113,7 @@ describe("Stage B closed wire and signed GitHub delivery", () => {
     const fake: typeof fetch = async (input, init) => {
       const req = new Request(input, init), url = new URL(req.url);
       assert.equal(url.origin, "https://api.github.com");
-      assert.equal(req.redirect, "error");
+      assert.equal(req.redirect, "manual");
       calls.push(req.method + " " + url.pathname);
       const authorization = req.headers.get("Authorization");
       if (url.pathname === "/app/installations/234/access_tokens") {
@@ -153,6 +153,43 @@ describe("Stage B closed wire and signed GitHub delivery", () => {
     assert.equal(await client.verify("444/../../other", receipt), false);
     assert.equal(calls.filter(call => call.includes("access_tokens")).length, 1);
     assert.equal(calls.filter(call => call === "POST " + issuePath + "/comments").length, 1);
+  });
+
+  it("never follows redirects from installation, repository, inbox or comment endpoints", async () => {
+    const pair = await keyPair();
+    const installationPath = "/app/installations/234/access_tokens";
+    const commentsPath = issuePath + "/comments";
+    const verifyPath = repoPath + "/issues/comments/444";
+    for (const [operation, expected] of [
+      ["publish", [installationPath, repoPath, issuePath, commentsPath]],
+      ["find", [installationPath, repoPath, issuePath, commentsPath]],
+      ["verify", [installationPath, repoPath, issuePath, verifyPath]],
+    ] as const) {
+      for (const redirectPath of expected) {
+        for (const code of [301, 302, 303, 307, 308]) {
+          const calls: string[] = [];
+          const fake: typeof fetch = async (input, init) => {
+            const req = new Request(input, init), url = new URL(req.url);
+            assert.equal(url.origin, "https://api.github.com");
+            assert.equal(req.redirect, "manual");
+            calls.push(url.pathname);
+            if (url.pathname === redirectPath) {
+              return new Response(null, { status: code, headers: { Location: "https://wrong.example.test/redirect" } });
+            }
+            if (url.pathname === installationPath) return tokenResponse();
+            if (url.pathname === repoPath) return Response.json(repository);
+            if (url.pathname === issuePath) return Response.json(issue);
+            throw Error("Unexpected fixture HTTP call");
+          };
+          const client = createGitHubInboxClient(binding, pair.privateKey, fake);
+          const result = operation === "publish" ? client.publish(envelope)
+            : operation === "find" ? client.find(envelope, new Date("2026-11-28T12:00:00Z"))
+              : client.verify("444", envelope);
+          await assert.rejects(result, GitHubTransportUnavailable);
+          assert.deepEqual(calls, expected.slice(0, expected.indexOf(redirectPath) + 1));
+        }
+      }
+    }
   });
 
   it("fails closed on excessive token authority, repository drift and untrusted publish acknowledgement", async () => {
