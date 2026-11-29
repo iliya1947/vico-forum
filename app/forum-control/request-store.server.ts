@@ -617,14 +617,19 @@ export class PostgresOverviewRequests {
             old.repositoryId !== grant.repositoryId) throw new ForumControlDenied();
       }
       const byStep = new Map<string, OverviewRequestRow>();
+      const checkedPermissions = new Set<string>();
       for (const row of rows) {
         if (row.grantId !== first.grantId || row.ownerId !== first.ownerId || row.sessionId !== first.sessionId ||
             row.taskMode !== mode || row.manifestDigest !== first.manifestDigest || row.targetIndex === null ||
             row.stepIndex === null || !Number.isInteger(row.targetIndex) || row.targetIndex < 0 || row.targetIndex >= 100 ||
             !Number.isInteger(row.stepIndex) || row.stepIndex < 0 || row.stepIndex >= 100 || !isTopicFlagWriteTool(row.tool))
           throw new TopicFlagWriteRejected("conflict", "task-manifest-changed");
-        if (!await effectivePermission(this.db, grant.userId, topicFlagPermission(row.tool), this.binding.ownerUserId))
-          throw new ForumControlDenied();
+        const permission = topicFlagPermission(row.tool);
+        if (!checkedPermissions.has(permission)) {
+          if (!await effectivePermission(this.db, grant.userId, permission, this.binding.ownerUserId))
+            throw new ForumControlDenied();
+          checkedPermissions.add(permission);
+        }
         byStep.set(row.targetIndex + ":" + row.stepIndex, row);
       }
       const artifact = same ? await this.readArtifact(taskId, grant) : null;
@@ -713,6 +718,7 @@ export class PostgresOverviewRequests {
       if (payload.version !== undefined && (typeof payload.version !== "string" ||
           !/^(0|[1-9][0-9]{0,18})$/.test(payload.version) || String(BigInt(payload.version)) !== payload.version ||
           BigInt(payload.version) > 9223372036854775807n)) return null;
+      if (!isPinWriteTool(row.tool) && (typeof payload.version !== "string" || BigInt(payload.version) > 2147483647n)) return null;
       return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
         ...(payload.version !== undefined ? { version: payload.version } : {}),
         ...(payload.changed ? { eventId: payload.eventId } : {}) };
