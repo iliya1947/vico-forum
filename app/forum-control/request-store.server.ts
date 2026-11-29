@@ -12,7 +12,7 @@ import { loadForumControlGrant, requireRegisteredClientResource } from "./delega
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
 import { exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
-import { forumControlScopes, type WriteStepInput } from "./write-tool-contract";
+import { forumControlScopes, isWriteToolName, type WriteToolName, type WriteStepInput } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
 const readScope = forumControlScopes.read;
@@ -61,6 +61,7 @@ export interface OverviewRequestRow {
   targetIndex: number | null;
   stepIndex: number | null;
   manifestDigest: string | null;
+  taskMode: string | null;
   replayOf: string | null;
   expired: boolean;
   receiptExpired: boolean;
@@ -70,7 +71,7 @@ const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",g
   'accepted_at as "acceptedAt",started_at as "startedAt",finished_at as "finishedAt",' +
   'case when started_at is null then 0 else 1 end as attempt,' +
   'request_comment_id as "requestCommentId",receipt_comment_id as "receiptCommentId",outcome,tool,outcome_code as code,' +
-  'command_id as "commandId",task_id as "taskId",target_index as "targetIndex",step_index as "stepIndex",manifest_digest as "manifestDigest",' +
+  'command_id as "commandId",task_id as "taskId",target_index as "targetIndex",step_index as "stepIndex",manifest_digest as "manifestDigest",task_mode as "taskMode",' +
   'replay_of as "replayOf",expires_at<=clock_timestamp() as expired,' +
   "expires_at+interval '30 days'<=clock_timestamp() as \"receiptExpired\"";
 
@@ -88,8 +89,22 @@ function sameStep(row: OverviewRequestRow, step: WriteStepInput): boolean {
 }
 
 type TaskCommandRow = OverviewRequestRow & { result: unknown };
+export interface TaskProgressStep {
+  targetIndex: number;
+  stepIndex: number;
+  op: WriteToolName;
+  row?: OverviewRequestRow;
+  skipped: boolean;
+}
+export interface TaskProgress {
+  taskId: string;
+  mode: PreparedManifest["mode"];
+  digest: string | null;
+  coverage: "manifest" | "receipts-only";
+  steps: TaskProgressStep[];
+}
 
-function taskStepState(row: OverviewRequestRow | undefined): "pending" | "committed" | "stopped" {
+export function taskStepState(row: OverviewRequestRow | undefined): "pending" | "committed" | "stopped" {
   if (!row) return "pending";
   if (row.finishedAt) return row.outcome === "committed" ? "committed" : "stopped";
   // Expiry or a recorded uncertain attempt blocks this goal, but must not
@@ -167,7 +182,7 @@ export class PostgresOverviewRequests {
       [manifest.taskId])).rows;
     const byStep = new Map<string, TaskCommandRow>();
     for (const row of rows) {
-      if (!sameGrant(row, grant) || (row.manifestDigest !== manifest.digest &&
+      if (!sameGrant(row, grant) || row.taskMode !== manifest.mode || (row.manifestDigest !== manifest.digest &&
           !(manifest.mode === "single" && row.manifestDigest === null)) ||
           row.targetIndex === null || row.stepIndex === null ||
           manifest.targets[row.targetIndex]?.steps[row.stepIndex]?.op !== row.tool)
@@ -314,11 +329,11 @@ export class PostgresOverviewRequests {
         if (!manifest) throw new PinWriteRejected("conflict", "prepared-step-mismatch");
         await this.orderedPinBaseline(manifest, request, grant);
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
-        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest) " +
-          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14 from (select clock_timestamp() t) time " +
+        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
+          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
           grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest }),
-          commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest]);
+          commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode]);
         canonical = await this.command(step);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
@@ -414,7 +429,7 @@ export class PostgresOverviewRequests {
     return !!row && !row.replayOf && !!row.commandId && row.commandId === claimed.commandId &&
       row.taskId !== null && row.taskId === claimed.taskId && row.targetIndex !== null &&
       row.targetIndex === claimed.targetIndex && row.stepIndex !== null && row.stepIndex === claimed.stepIndex &&
-      row.manifestDigest === claimed.manifestDigest &&
+      row.manifestDigest === claimed.manifestDigest && row.taskMode === claimed.taskMode &&
       row.id === claimed.id && row.digest === claimed.digest && row.tool === claimed.tool &&
       row.grantId === claimed.grantId && row.ownerId === claimed.ownerId && row.sessionId === claimed.sessionId &&
       row.attempt === 1 && claimed.attempt === 1 && !!row.acceptedAt && !!row.startedAt &&
@@ -482,6 +497,7 @@ export class PostgresOverviewRequests {
             const locked = await this.row(initial.id, true);
             if (!this.sameClaim(locked, claimed)) throw new PinWriteRejected("conflict", "claim-closed");
             if (locked.expired) throw new PinWriteRejected("stale", "delivery-expired");
+            if (locked.code === "write-unconfirmed") throw new PinWriteRejected("not-committed", "uncertain-attempt-closed");
             if (!await effectivePermission(this.db, grant.userId, "forum.topic.pin", this.binding.ownerUserId))
               throw new ForumControlDenied();
             const current = await this.writeInput(locked);
@@ -567,6 +583,66 @@ export class PostgresOverviewRequests {
   async inspectTaskWrite(taskId: string, grant: ForumControlGrant): Promise<OverviewRequestRow | null> {
     const row = await this.command({ taskId, targetIndex: 0, stepIndex: 0 });
     return row ? this.inspect(row.id, grant, true) : null;
+  }
+
+  /** Snapshot of existing progress only. A retained receipt can outlive its
+   * private preparation, but never grants access to missing old steps. */
+  async inspectTaskProgress(taskId: string, expected: ForumControlGrant): Promise<TaskProgress | null> {
+    if (!isTransportUuid(taskId)) return null;
+    return this.transaction(async () => {
+      const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId);
+      const rows = (await this.db.query<OverviewRequestRow>(
+        "select " + projection + " from forum_control_request where task_id=$1 and command_id is not null and replay_of is null " +
+        "order by target_index,step_index limit 101", [taskId])).rows;
+      if (!rows.length) return null; // Stage C undispatched preparation path
+      if (rows.length > 100) throw new PinWriteRejected("conflict", "task-manifest-changed");
+      const first = rows[0], mode = first.taskMode;
+      if (mode !== "single" && mode !== "compound" && mode !== "bulk")
+        throw new PinWriteRejected("conflict", "task-manifest-changed");
+      if (first.ownerId !== grant.userId ||
+          !await effectivePermission(this.db, grant.userId, "forum.topic.pin", this.binding.ownerUserId))
+        throw new ForumControlDenied();
+      const same = sameGrant(first, grant);
+      if (!same) {
+        const old = await loadForumControlGrant(this.db, first.grantId);
+        if (!old || old.userId !== first.ownerId || old.sessionId !== first.sessionId ||
+            old.clientId !== grant.clientId || old.issuer !== grant.issuer || old.resource !== grant.resource ||
+            old.repositoryId !== grant.repositoryId) throw new ForumControlDenied();
+      }
+      const byStep = new Map<string, OverviewRequestRow>();
+      for (const row of rows) {
+        if (row.grantId !== first.grantId || row.ownerId !== first.ownerId || row.sessionId !== first.sessionId ||
+            row.taskMode !== mode || row.manifestDigest !== first.manifestDigest || row.targetIndex === null ||
+            row.stepIndex === null || !Number.isInteger(row.targetIndex) || row.targetIndex < 0 || row.targetIndex >= 100 ||
+            !Number.isInteger(row.stepIndex) || row.stepIndex < 0 || row.stepIndex >= 100 || !isPinWriteTool(row.tool))
+          throw new PinWriteRejected("conflict", "task-manifest-changed");
+        byStep.set(row.targetIndex + ":" + row.stepIndex, row);
+      }
+      const artifact = same ? await this.readArtifact(taskId, grant) : null;
+      if (artifact) {
+        const manifest = artifact.tool === "prepare_task" ? await readPreparedTask(artifact.artifact, grant.id, taskId) : null;
+        if (!manifest || manifest.mode !== mode ||
+            (manifest.digest !== first.manifestDigest && !(mode === "single" && first.manifestDigest === null)) ||
+            rows.some(row => manifest.targets[row.targetIndex!]?.steps[row.stepIndex!]?.op !== row.tool))
+          throw new PinWriteRejected("conflict", "task-manifest-changed");
+        const steps: TaskProgressStep[] = [];
+        for (const target of manifest.targets) {
+          let stopped = false;
+          for (const [stepIndex, step] of target.steps.entries()) {
+            const row = byStep.get(target.targetIndex + ":" + stepIndex);
+            steps.push({ targetIndex: target.targetIndex, stepIndex, op: step.op,
+              ...(row && !row.receiptExpired ? { row } : {}), skipped: !row && stopped });
+            if (taskStepState(row) === "stopped") stopped = true;
+          }
+        }
+        return { taskId, mode, digest: manifest.digest, coverage: "manifest", steps };
+      }
+      const steps: TaskProgressStep[] = rows.flatMap(row =>
+        row.receiptExpired || (!same && !row.finishedAt) || !isWriteToolName(row.tool) ? [] :
+          [{ targetIndex: row.targetIndex!, stepIndex: row.stepIndex!, op: row.tool, row, skipped: false }]);
+      if (!steps.length) throw new ForumControlDenied();
+      return { taskId, mode, digest: first.manifestDigest, coverage: "receipts-only", steps };
+    });
   }
 
   /** Only a server-confirmed App receipt comment can be recorded. The caller
