@@ -287,8 +287,8 @@ export class PostgresOverviewRequests {
   }
 
   /** A unique durable task coordinate owns the canonical command and its
-   * first request ID. Stage D's single-step commandId remains taskId until
-   * ordered Stage E admission is enabled. Later transport UUIDs are aliases,
+   * first request ID. A single task retains the Stage D commandId=taskId
+   * convention; other steps allocate their own ID. Later transport UUIDs are aliases,
    * not deliveries or new attempts. */
   async registerWrite(request: PinWriteRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
     if (!isPinWriteRequest(request)) throw new ForumControlDenied();
@@ -450,7 +450,7 @@ export class PostgresOverviewRequests {
    * connection which owns BEGIN/COMMIT; Drizzle executes queries on that
    * Client without opening a nested transaction. Topic lock comes FIRST,
    * matching the existing web writer, then account/session/grant/request.
-   * The last UPDATE records the command receipt AND single-step progress.
+   * The last UPDATE records the command receipt AND durable task-step progress.
    * Any failure after the domain effect/History rolls the entire tx back. */
   async completePin(claimed: OverviewRequestRow, client: Client): Promise<OverviewRequestRow | null> {
     this.lifecycle.assertConnection(client);
