@@ -4,14 +4,14 @@
 
 ## Активный этап
 
-**Stage C в #405 передан Мире на coordinator checkpoint.** Head `24d1d32cce0771b2fdca379ff4b1619a908bc02c` поверх принятого #402 `8f60bc580fd6daea0f2c4caee78921385187236c`. Лёва завершил реализацию и проверку исходников. [Итог реализации](stages/C/RESULT.md)
+**Stage C #405 — coordinator HOLD** на exact head `24d1d32cce0771b2fdca379ff4b1619a908bc02c`. Source review всего Stage C и применимые checks завершены. Подтверждены C-F01 (Stage-C OAuth/request-store DB fixture не применяет migration `0081`) и C-F02 (часть list reads использует post-load pseudo-pagination; `search_topics` теряет результаты после первых 100). [Review](stages/C/REVIEW.md)
 
 ## Назначение
 
 - Координатор — Мира.
 - Автор принятого технического плана — Лёва.
 - Stage B завершила Лена (GPT-6.2); coordinator checkpoint — PASS.
-- Исполнитель Stage C — Лёва. Текущий проверяющий — Мира.
+- Исполнитель Stage C correction — Лёва. После нового source self-check повторный coordinator checkpoint проводит Мира.
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
@@ -27,7 +27,7 @@
 
 ## Следующий переход
 
-Мира запускает и проверяет применимые CI и OAuth/GitHub Chromium acceptance на `24d1d32cce0771b2fdca379ff4b1619a908bc02c`, затем проводит coordinator checkpoint. В том числе проверить цепочку защищённое чтение → inspection → immutable task → чтение статуса и отсутствие эффекта записи. Stage D ждёт coordinator PASS и назначения. [Итог реализации и границы проверки](stages/C/RESULT.md)
+Лёва исправляет **C-F01 + C-F02** по `stages/C/REVIEW.md` одним correction-пакетом, выполняет source-level author self-check и передаёт новый stable exact head Мире. CI/acceptance не запускать и не анализировать. Stage D остаётся заблокирован до coordinator PASS Stage C.
 
 ## Параллельные AI product-tracks
 
