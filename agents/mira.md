@@ -11,5 +11,5 @@
 7. Stage B `#402` exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: **PASS**.
 8. B-F01 migration-count regression закрыт.
 9. B-F02 закрыт: Workers/workerd не принимал `redirect:"error"`; correction на `manual` сохраняет fail-closed 3xx rejection и regression coverage.
-10. CI `46207488040` success; Forum-control acceptance `46207969717` success; lost-ACK/redelivery/receipt chain подтверждена. Следующий Stage C назначен Лёве, но пока не активирован.
+10. CI `46207488040` success; Forum-control acceptance `46207969717` success; lost-ACK/redelivery/receipt chain подтверждена. Stage C активирован в stacked draft PR `#405` поверх #402; исполнитель — Лёва, следующий coordinator checkpoint после его source self-check — Мира.
 11. Account-specific Site/OAuth/write-approval behavior остаётся Stage-6 gate; production/external activation не выполнять без отдельного разрешения владельца.
