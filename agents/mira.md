@@ -9,6 +9,6 @@
 - **P2-B8c exact `df5144ed2bdb92313da245119159cc7ea751d563` — coordinator PASS.** CI `46230021468`: checks/database SUCCESS; 281/281 files, 3592/3592 tests, lint/typecheck, P0/P1 Chromium, builds, schema and Worker smokes green.
 - B8c now includes six canonical authorization writers over controller-local raw RBAC overlay; standard `then` probe is non-thenable while four unused generic reads/unknown management methods remain fail-closed.
 - Current main unchanged `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
-- **Current assignment: P2-B9a → Лена.** RegistrationSettingsCapability + existing Settings/credential-sign-up/email/Google new-account consumers must share one controller-local policy overlay with production Owner/CAS/no-op/conflict semantics and reset isolation.
-- B9a excludes user locale/privacy, auth-mail, forum writes/attachments/structure, complaints/localization/Owner/observability, generic authorization reads and P3.
+- **Current assignment: P2-B9 / Settings persistence vertical → Лена.** The earlier standalone B9a assignment is superseded. One coherent slice now covers registration settings + preferred locale + privacy/online visibility through their existing production routes/contexts, with controller-local state, production auth/session admission, coherent read-after-write and reset isolation.
+- B9 excludes auth-mail, forum writes/attachments/structure, admin/history/measures, complaints, translation/generation, Owner/observability, generic authorization reads and P3.
 - After Lena handoff: exact bounded review + applicable CI as Mira. Whole P2 remains incomplete.
