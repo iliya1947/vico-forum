@@ -247,3 +247,52 @@ U3 не начинать до coordinator PASS U2; merge не выполнять
 ## U2 correction 2 handoff (29.11.2026)
 
 PR #406: stable exact head `e600b7ec34d71034752afa3ef9d661e9e1b2bb00` поверх HOLD head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`; accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` неизменён. Исправлены F03/F04 и обнаруженный при проверке последующих direct U2 сценариев avatar/name selector. Самостоятельная проверка: native Chromium reduced-DOM repro/fix, isolated strict TS focus block, проверка всех 16 SA05 selectors и всего correction diff, indexed dialog consumer search + полный scan изменённых файлов U1/U2. [Подробности и границы evidence](../stages/user-ai/U2-RESULT.md). CI/acceptance не запускались и не анализировались Адой; U2-F02 требует full coordinator PASS. Следующий агент — Business-Мира; U3 не начат.
+
+
+## U2 correction 3 — coordinator HOLD
+
+Business-Мира проверила exact head `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Решение: **HOLD**.
+
+### Что закрыто
+
+1. U2-F01 — CLOSED: AUTH-02b `46262593735` PASS.
+2. U2-F03 — CLOSED: direct U2 acceptance прошёл прежний Escape blocker и дошёл до actor-switch.
+3. U2-F04 — CLOSED: SA05 `46262593948` PASS целиком.
+4. Main CI `46262593797` — PASS; все generic/regression acceptance — PASS.
+
+Эти coordinator результаты не использовать как основание авторской проверки.
+
+### U2-F05 — fixture race на 409/401 response body
+
+Current direct fixture `tests/browser/user-ai-u2/check.py::send` после `page.expect_response` безусловно делает `response.json()`.
+
+В actor-switch scenario реальный Worker вернул ожидаемый 409. Production `requestConsultant` для 401/409 body не читает, возвращает revoked; panel затем штатно вызывает `revalidator.revalidate()`. Playwright упал при позднем `response.json()` с сообщением, что response body недоступен после navigation.
+
+Это подтверждённый defect connected fixture. Production 409/revalidation path этим failure не опровергнут.
+
+### Correction requirements
+
+1. Устранить race чтения 409/401 body относительно app-triggered revalidation/navigation.
+2. Не отключать/не задерживать production revalidation, не добавлять sleep/retry и не мокать response.
+3. Если connected scenario обязан проверять exact JSON error body, захватить **реальный** Worker response до того, как navigation сделает body недоступным. Допустим другой bounded способ, если он не изменяет production timing/semantics.
+4. Альтернатива допустима только при сохранении contract evidence: UI path проверяет status/headers/request и observable cleanup/identity outcome, а exact body проверяется отдельным real Worker/source contract.
+5. Сохранить stale actor A → cookies actor B → real 409 → canonical actor-B UI/clean consultation.
+6. Сохранить subsequent direct DB session deletion → real 401 → guest gate/private-state cleanup.
+7. Сохранить поздний RTL/native modal/Tab/Escape/focus/reduced-height/CDP 2x сценарий.
+8. Не ослаблять F03 Escape assertion и SA05 privacy/absence assertions.
+9. Не менять production Consultant code без нового подтверждённого production defect.
+
+### Обязательный self-check
+
+1. Пройти весь direct-U2 fixture после correction по source flow, включая все call sites `send(... status=409/401)`.
+2. Искать аналогичные response-body/navigation races во всём U2 fixture, не только строку 116.
+3. Проверить, что correction не превращает real Worker response в mock и не скрывает actor/revocation outcome.
+4. Проверить полный correction diff и неизменность accepted U1.
+5. Не запускать и не анализировать CI/acceptance.
+6. Передать Business-Мире новый stable exact head и source evidence.
+
+**Информация не проверена** до нового coordinator cycle: поздние direct-U2 scenarios после прежней 409 точки, physical mobile OS keyboard и actual desktop zoom.
+
+U3 не начинать до coordinator PASS U2; merge не выполнять.
