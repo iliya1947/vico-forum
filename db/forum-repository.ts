@@ -700,10 +700,11 @@ async function readPinPreparation(database: Pick<ForumTransaction, "select">, to
     sectionId: forumTopics.sectionId,
     visibilityVersion: forumTopics.visibilityVersion,
     locationVersion: sql<string>`${forumTopics.locationVersion}::text`,
-    isPinned: sql<boolean>`exists(select 1 from ${forumTopicPins} where ${forumTopicPins.topicId}=${forumTopics.id})`,
-    pinPosition: sql<string>`coalesce((select max(${adminHistory.position}) from ${adminHistory}
-      where ${adminHistory.targetType}='topic' and ${adminHistory.targetId}=${forumTopics.id}
-        and ${adminHistory.action} in ('topic.pinned','topic.unpinned')),0)::text`,
+    // Explicit aliases preserve correlation even in Drizzle's single-table SELECT.
+    isPinned: sql<boolean>`exists(select 1 from ${forumTopicPins} as pin_row where pin_row.topic_id="forum_topics"."id")`,
+    pinPosition: sql<string>`coalesce((select max(pin_history.position) from ${adminHistory} as pin_history
+      where pin_history.target_type='topic' and pin_history.target_id="forum_topics"."id"
+        and pin_history.action in ('topic.pinned','topic.unpinned')),0)::text`,
   }).from(forumTopics).where(and(eq(forumTopics.id, topicId), eq(forumTopics.isHidden, false)));
   return state;
 }
