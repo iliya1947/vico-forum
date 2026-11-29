@@ -64,9 +64,9 @@ F01/F03/F04 закрыты; main CI `46262593797` и generic/regression acceptan
 Ада выполняет **один** bounded correction package F05+F06+F07 и полный source-level self-check всего U2 результата:
 
 - сохранить real 409/401 без production timing workaround;
-- скрывать старое actor state до identity refresh, сохраняя consultation при подтверждённо том же actor и очищая при logout/switch;
-- добавить cross-tab/window shared-cookie browser cases;
-- разделить direct acceptance на независимые группы/jobs с агрегированием всех failures;
+- скрывать старое actor/private state и protected cards до identity/authorization refresh; same active session сохраняет consultation, logout/switch очищают, включая logout→login того же actor;
+- добавить cross-tab/window shared-cookie cases и permission-downgrade case;
+- разделить direct acceptance на независимые группы/jobs с агрегированием всех failures: guest EN/RU/HE; continuity Search/topic/Help/Editor/Settings/locale; logout; отдельный 409; отдельный 401; mobile/RTL/viewport;
 - сохранить real Worker/PostgreSQL/native auth/Chromium и все прежние strict assertions;
 - CI/acceptance не запускать и не анализировать.
 
