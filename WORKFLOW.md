@@ -4,14 +4,14 @@
 
 ## Активный этап
 
-**Stage C #405 — coordinator HOLD** на exact head `24d1d32cce0771b2fdca379ff4b1619a908bc02c`. Source review всего Stage C и применимые checks завершены. Подтверждены C-F01 (Stage-C OAuth/request-store DB fixture не применяет migration `0081`) и C-F02 (часть list reads использует post-load pseudo-pagination; `search_topics` теряет результаты после первых 100). [Review](stages/C/REVIEW.md)
+**Stage C #405 — исправления C-F01 и C-F02 готовы к повторной проверке Миры.** Новый exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. Предыдущий coordinator HOLD зафиксирован в ревью. [Исправления и проверка исходников](stages/C/RESULT.md#исправления-c-f01-и-c-f02) · [Review](stages/C/REVIEW.md)
 
 ## Назначение
 
 - Координатор — Мира.
 - Автор принятого технического плана — Лёва.
 - Stage B завершила Лена (GPT-6.2); coordinator checkpoint — PASS.
-- Исполнитель Stage C correction — Лёва. После нового source self-check повторный coordinator checkpoint проводит Мира.
+- Исполнитель Stage C correction — Лёва. Повторный coordinator checkpoint проводит Мира.
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
@@ -27,7 +27,7 @@
 
 ## Следующий переход
 
-Лёва исправляет **C-F01 + C-F02** по `stages/C/REVIEW.md` одним correction-пакетом, выполняет source-level author self-check и передаёт новый stable exact head Мире. CI/acceptance не запускать и не анализировать. Stage D остаётся заблокирован до coordinator PASS Stage C.
+Мира проводит повторный coordinator checkpoint Stage C на `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`: проверяет оба исправления и применимые CI/acceptance. Stage D остаётся заблокирован до coordinator PASS Stage C.
 
 ## Параллельные AI product-tracks
 
