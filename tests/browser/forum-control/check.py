@@ -356,7 +356,8 @@ def run():
         assert len(names) == len(set(names))
         assert {"pin_topic", "unpin_topic"} <= set(names)
         assert "create_custom_role" not in names and "deactivate_account" not in names and "close_topic" not in names
-        assert mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["isError"]
+        missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
+        assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
             token = both["access_token"]
             output = mcp(token, "tools/call", {"name": name, "arguments": tool_args}).json()["result"]["structuredContent"]
