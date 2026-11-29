@@ -82,7 +82,7 @@ def open_confirmation(p,user,locale='en'):
  dialog=p.locator('dialog.owner-deactivation-dialog');expect(dialog).to_be_visible();return dialog
 def submit(p,status):
  match=lambda r:r.request.method=='POST' and '/owner/deactivate' in r.url
- with p.expect_response(match) as r:p.locator('dialog button[type=submit]').click()
+ with p.expect_response(match) as r:p.locator('dialog.owner-deactivation-dialog button[type=submit]').click()
  private_headers(r.value,status);return r.value
 
 try:
@@ -138,19 +138,19 @@ try:
   sql("create function sa05_event_fail() returns trigger language plpgsql as $$begin if NEW.source='account' then raise exception 'SA05_PRIVATE_SQL_SECRET';end if;return NEW;end $$")
   sql('create trigger sa05_event_fail before insert on owner_events for each row execute function sa05_event_fail()')
   try:
-   submit(opage,500);expect(opage.locator('dialog [role=alert]')).to_be_visible();opage.wait_for_timeout(500)
-   assert 'SA05_PRIVATE_SQL_SECRET' not in opage.locator('dialog').inner_text()
+   submit(opage,500);expect(opage.locator('dialog.owner-deactivation-dialog [role=alert]')).to_be_visible();opage.wait_for_timeout(500)
+   assert 'SA05_PRIVATE_SQL_SECRET' not in opage.locator('dialog.owner-deactivation-dialog').inner_text()
    private(command(oc,fault),500) # Separate explicit HTTP body/privacy probe.
    assert len(sent)==prior+1 and state(fault)['deactivated_at'] is None and not account_events(fault) and domain()==before
    assert sql('select user_id from forum_online_presence where user_id=$1',[fault])
-   opage.locator('dialog [role=alert] button').click();expect(opage.locator('dialog button[type=submit]')).to_be_disabled();assert len(sent)==prior+1
+   opage.locator('dialog.owner-deactivation-dialog [role=alert] button').click();expect(opage.locator('dialog.owner-deactivation-dialog button[type=submit]')).to_be_disabled();assert len(sent)==prior+1
   finally:sql('drop trigger sa05_event_fail on owner_events');sql('drop function sa05_event_fail()')
-  opage.locator('dialog button[type=button]').last.click();record('actual-action-mandatory-event500-rolls-back-state-presence-and-UI-never-replays')
+  opage.locator('dialog.owner-deactivation-dialog button[type=button]').last.click();record('actual-action-mandatory-event500-rolls-back-state-presence-and-UI-never-replays')
   open_confirmation(opage,fault);prior=len(sent)
   with hold('select id from "user" where id=$1 for update',[fault]):submit(opage,503)
-  expect(opage.locator('dialog [role=alert]')).to_be_visible();opage.wait_for_timeout(500)
+  expect(opage.locator('dialog.owner-deactivation-dialog [role=alert]')).to_be_visible();opage.wait_for_timeout(500)
   assert len(sent)==prior+1 and state(fault)['deactivated_at'] is None and not account_events(fault)
-  opage.locator('dialog button[type=button]').last.click();record('actual-action-lock-timeout503-no-false-success-or-retry')
+  opage.locator('dialog.owner-deactivation-dialog button[type=button]').last.click();record('actual-action-lock-timeout503-no-false-success-or-retry')
 
   old_reply=page(tc);visit(old_reply,topic);reply=old_reply.locator('form').filter(has=old_reply.locator('input[name=intent][value=reply]'))
   resume=old_reply.locator('button.forum-composer-resume')
@@ -161,7 +161,7 @@ try:
   old_sends=[]
   for p in [old_reply,old_profile]:p.on('request',lambda r:old_sends.append(r.url) if r.method=='POST' and ('/topics/' in r.url or '/users/' in r.url) else None)
   saved_cookie=cookie(tc);sql('insert into forum_online_presence(user_id) values($1) on conflict do nothing',[target])
-  before=domain();open_confirmation(opage,target);operation=opage.locator('dialog input[name=operationId]').input_value();prior=len(sent)
+  before=domain();open_confirmation(opage,target);operation=opage.locator('dialog.owner-deactivation-dialog input[name=operationId]').input_value();prior=len(sent)
   with ThreadPoolExecutor(max_workers=1) as executor:
    with hold('select id from forum_topics where id=$1 for update',[fixture['topic']]):
     pending=executor.submit(direct,topic,{'intent':'reply','body':'SA05_DENIED_PENDING_REPLY','editorOperationId':str(uuid4()),'editorAttachmentIds':'[]'},saved_cookie)
@@ -206,10 +206,10 @@ try:
   def lose_ack(route):
    r=route.fetch();assert r.status==200;observed.append(r.json());route.abort('failed')
   opage.route('**/owner/deactivate',lose_ack)
-  opage.locator('dialog button[type=submit]').click();expect(opage.locator('dialog [role=alert]')).to_be_visible()
+  opage.locator('dialog.owner-deactivation-dialog button[type=submit]').click();expect(opage.locator('dialog.owner-deactivation-dialog [role=alert]')).to_be_visible()
   assert observed and state(fault)['deactivated_at'] is not None
   opage.wait_for_timeout(500);assert len(sent)==prior+1
-  opage.unroute('**/owner/deactivate',lose_ack);opage.locator('dialog [role=alert] button').click()
+  opage.unroute('**/owner/deactivate',lose_ack);opage.locator('dialog.owner-deactivation-dialog [role=alert] button').click()
   expect(opage.locator('#owner-lifecycle')).to_contain_text('Deactivated');assert len(sent)==prior+1 and len(account_events(fault))==1
   record('actual-command-committed-lost-HTTP-ACK-explicit-Refresh-observes-state-without-replay')
 
@@ -242,19 +242,19 @@ try:
   def hold_committed(route):
    response=route.fetch();private_headers(response,200);late_routes.append((route,response))
   late_page.route('**/owner/deactivate',hold_committed)
-  late_page.locator('dialog button[type=submit]').click()
+  late_page.locator('dialog.owner-deactivation-dialog button[type=submit]').click()
   for _ in range(100):
    if late_routes:break
    late_page.wait_for_timeout(25)
   assert late_routes and state(late_user)['deactivated_at'] is not None
-  assert len(late_sent)==1;expect(late_page.locator('dialog button[type=submit]')).to_be_disabled()
+  assert len(late_sent)==1;expect(late_page.locator('dialog.owner-deactivation-dialog button[type=submit]')).to_be_disabled()
   late_page.go_back(wait_until='networkidle');expect(late_page.locator('#owner-account')).to_be_visible()
   assert quote(switch_user,safe='') in late_page.url
   for route,response in late_routes:
    try:route.fulfill(response=response)
    except Exception as error:
     assert 'closed' in str(error).lower() or 'interception' in str(error).lower() or 'invalid' in str(error).lower(),str(error)
-  late_page.wait_for_timeout(300);expect(late_page.locator('dialog')).to_have_count(0)
+  late_page.wait_for_timeout(300);expect(late_page.locator('dialog.owner-deactivation-dialog')).to_have_count(0)
   expect(late_page.locator('#owner-account')).not_to_contain_text(late_email);assert len(late_sent)==1
   late_page.unroute('**/owner/deactivate');late_page.close()
   record('actual-committed-late-ACK-after-browser-target-change-cannot-revive-dialog-or-replay')
@@ -268,7 +268,7 @@ try:
   assert oc.request.post(base+'/api/auth/sign-out',headers={'Origin':base},data={}).status==200
   assert oc.request.post(base+'/api/auth/sign-in/email',headers={'Origin':base},data={'email':owner_email,'password':owner_password}).status==200
   assert sql('update "session" set user_id=$1 where user_id=$2 returning id',[owner,issued])
-  open_confirmation(opage,switch_user);opage.keyboard.press('Escape');expect(opage.locator('dialog')).to_have_count(0)
+  open_confirmation(opage,switch_user);opage.keyboard.press('Escape');expect(opage.locator('dialog.owner-deactivation-dialog')).to_have_count(0)
   record('genuine-account-switch-denies-stale-confirmation-and-fresh-Owner-read-never-restores-old-operation')
 
   # Known UI sign-out must clear private DOM even while its fresh GET is held.

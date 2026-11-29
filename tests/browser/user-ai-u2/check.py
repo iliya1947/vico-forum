@@ -120,6 +120,9 @@ def send(page, text, expected_actor, context, status=200, locale="en"):
         for card in data["cards"]:
             assert card["href"].startswith("/" + locale + "/") or card["href"] == "/" + locale
         expect(panel(page).locator(".consultant-cards li")).to_have_count(len(data["cards"]))
+        # The focused Send must not leave the keyboard outside the panel when
+        # its native disabled state changes; do not focus it from the fixture.
+        expect(question(page)).to_be_focused()
     return payload, data
 
 
@@ -386,7 +389,10 @@ try:
         assert switched.status == 200 and switched.json()["user"]["id"] == actor_b
         rejected, error = send(page, "U2-STALE-DRAFT", actor_a, {"kind": "none"}, status=409)
         assert rejected["consultationId"] == before["consultationId"] and error == {"error": "account-changed"}
-        expect(page.locator(".auth-user")).to_have_text("Consultant actor B")
+        # The decorative avatar contributes a visible initial to textContent,
+        # but not to the link's accessible name. Also verify the actor's ID.
+        expect(page.locator(".auth-user")).to_have_accessible_name("Consultant actor B")
+        expect(page.locator(".auth-user")).to_have_attribute("href", "/en/users/" + quote(actor_b, safe=""))
         expect(question(page)).to_have_value("")
         no_private_text(page, "U2-STALE-")
         fresh, _ = send(page, "Where are my bookmarks?", actor_b, {"kind": "none"})

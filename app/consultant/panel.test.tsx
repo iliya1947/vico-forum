@@ -208,6 +208,75 @@ describe("persistent Consultant layout UI", () => {
   });
 
   it.each([
+    { narrow: false, status: 200 },
+    { narrow: false, status: 503 },
+    { narrow: true, status: 200 },
+    { narrow: true, status: 503 },
+  ])("keeps Escape reachable after a focused Send (narrow=$narrow, status=$status)", async ({ narrow, status }) => {
+    const env = setup(actor, "/en/search", narrow);
+    let resolve!: (response: Response) => void;
+    env.transport.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+    const trigger = await launcher();
+    fireEvent.click(trigger);
+    const textarea = panel().getByRole("textbox");
+    const submit = panel().getByRole("button", { name: "Send" });
+    fireEvent.change(textarea, { target: { value: "Where are my bookmarks?" } });
+    submit.focus();
+    expect(submit).toHaveFocus();
+    fireEvent.click(submit);
+    expect(submit).toBeDisabled();
+    expect(textarea).toHaveFocus();
+    const init = env.transport.mock.calls[0][1];
+    await act(async () => {
+      resolve(status === 200 ? reply(init) : new Response(null, { status }));
+    });
+    if (status === 200) expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
+    else expect(panel().getByText(english.consultantUnavailable)).toBeVisible();
+    expect(textarea).toHaveFocus();
+    fireEvent.keyDown(textarea, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    expect(panel().getByText("Where are my bookmarks?")).toBeVisible();
+    expect(panel().getByRole("textbox")).toHaveFocus();
+    fireEvent.click(panel().getByRole("button", { name: "Finish" }));
+    fireEvent.click(trigger);
+    expect(panel().queryByText("Where are my bookmarks?")).not.toBeInTheDocument();
+    expect(env.transport).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([200, 503])("does not take desktop background focus when a pending turn completes (%s)", async status => {
+    const env = setup();
+    let resolve!: (response: Response) => void;
+    env.transport.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+    fireEvent.click(await launcher());
+    const textarea = panel().getByRole("textbox");
+    const submit = panel().getByRole("button", { name: "Send" });
+    fireEvent.change(textarea, { target: { value: "Where are my bookmarks?" } });
+    submit.focus();
+    fireEvent.click(submit);
+    expect(textarea).toHaveFocus();
+    const background = document.querySelector<HTMLInputElement>('input[aria-label="Editor draft"]')!;
+    background.focus();
+    expect(background).toHaveFocus();
+    const init = env.transport.mock.calls[0][1];
+    await act(async () => {
+      resolve(status === 200 ? reply(init) : new Response(null, { status }));
+    });
+    if (status === 200) expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
+    else expect(panel().getByText(english.consultantUnavailable)).toBeVisible();
+    expect(background).toHaveFocus();
+    expect(background).toHaveValue("RAW-EDITOR-CANARY");
+    // Escape is scoped to the panel; other interactive surfaces own their keys.
+    fireEvent.keyDown(background, { key: "Escape" });
+    expect(panel().getByRole("textbox")).toBeVisible();
+    textarea.focus();
+    fireEvent.keyDown(textarea, { key: "Escape" });
+    expect(await launcher()).toHaveAttribute("aria-expanded", "false");
+    expect(env.transport).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
     { kind: "search", term: "Cloudflare" },
     { kind: "topic", topicId: "public" },
     { kind: "category", categoryId: "help-solutions" },

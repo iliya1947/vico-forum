@@ -198,6 +198,13 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
 
   async function send() {
     if (!actor || !admitted || !opened || loading) return;
+    // Transfer focus before prepare clears the draft and disables Send.
+    // Otherwise a focused native submit button blurs to the document body.
+    // Do not refocus on completion: desktop users may work in the background.
+    const focused = document.activeElement;
+    if (focused === document.body || dialog.current?.contains(focused)) {
+      input.current?.focus({ preventScroll: true });
+    }
     const pending = store.prepare(actor);
     if (!pending) return;
     const outcome = await requestConsultant(locale, pending.actor, pending.request, pending.signal,
