@@ -5,85 +5,76 @@
 ## Проверяемый срез
 
 - Implementation PR: `#407`.
-- Exact head: `4b997a3c5a74a5c316673a9a0c02ce34b91308a1`.
+- Принятый exact head: `28aba9411c47839258048fad5cec0ec25027ceed`.
 - Base: принятый Stage C `#405` exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`.
-- Scope: Stage D принятого root `PLAN.md` — первый canonical Pin/Unpin write, immutable single-step dispatch, replay/duplicate safety, stale/conflict, transactional effect+History+receipt и честный unknown/reconciliation boundary без Stage E+.
+- Scope: первый canonical Pin/Unpin write, immutable single-step dispatch, replay/duplicate safety, stale/conflict, transactional effect+History+receipt и honest unknown/reconciliation boundary без Stage E+.
 
 ## Source review
 
-Проверен весь bounded diff Stage D: 19 файлов. Отдельно проверены:
+Проверен полный bounded Stage D и correction `4b997a3c… → 28aba941…`.
 
-1. общий canonical `applyTopicPin` для существующего web path и integration path;
-2. topic/state lock, active-account/AP-10 admission, fresh Owner/grant/permission checks и request-row claim;
-3. immutable prepared manifest/digest и ABA-safe pin baseline через `pinPosition`;
-4. canonical command/replay alias storage, single durable claim и отсутствие второго dispatch;
-5. effect + native History + minimal receipt в одной native transaction;
-6. lost COMMIT ACK: connection становится unusable, negative receipt не изобретается;
-7. expiry reconciliation не запускает write повторно;
-8. receipt publication остаётся вне DB transaction и protected result требует fresh admission;
-9. migration `0082`, journal/snapshot/manifest parity; snapshot 0082 отличается от 0081 только новым id/prevId, `command_id`, `replay_of` и unique constraint, причём 0082.prevId точно равен 0081.id;
-10. connected MCP fixture экспонирует только Pin/Unpin из Stage D; остальные write families не подключены;
-11. PostgreSQL tests покрывают ABA stale, replay aliases, revoke, manifest replacement, History/receipt rollback и оба варианта lost COMMIT acknowledgement.
+1. Existing web Pin/Unpin и integration используют общий canonical writer; permission/AP-10/AccountState/CAS/History не дублируются.
+2. Immutable prepared task, exact tool/target/args, stable command identity, replay aliases и single durable claim сохраняются.
+3. Effect + native History + minimal receipt/progress имеют одну transactional boundary; lost COMMIT ACK не выдаётся за rollback.
+4. Status/reconciliation не повторяет domain write.
+5. GitHub request/receipt остаются opaque; bearer/private forum payload не попадает в GitHub.
+6. Migration 0082 и schema metadata не изменены correction-коммитом.
+7. D-F01 correction меняет только бесполезную initial assignment в concurrent-claim test.
+8. D-F02 correction ограничен disposable local integration harness/client behavior:
+   - доказуемый pre-delivery transport failure восстанавливает **тот же** request ID/args через existing request path только после `pending/registered + request-delivery-unconfirmed`;
+   - повтор безопасен, поскольку server-side registration/ref остаются idempotent и GitHub path сначала ищет уже существующий envelope;
+   - native OAuth introspection limit остаётся активен внутри каждого сценария, а disposable shared bucket очищается только между независимыми acceptance-сценариями.
+9. Domain/authorization/write implementation ради D-F02 не ослаблялся и не обходился.
 
-Нового подтверждённого архитектурного blocker по source review не найдено.
+Новых current-stage source blocker не найдено.
 
-## Проверки
+## Предыдущий HOLD
 
-### Основной CI
+### D-F01 — lint
 
-Run `46224249562` — **FAILURE**.
+Предыдущий head `4b997a3c…`: CI `46224249562` падал на `tests/database/forum-admin-history.test.ts:406` с `no-useless-assignment`.
 
-- `database` job — **SUCCESS**, включая clean PostgreSQL 17 migrations/constraints, schema manifest parity, runtime privilege probes и Worker smokes.
-- `checks` job — **FAILURE** на шаге `Lint`.
-- Typecheck/Test/Build и последующие checks в этом job не выполнялись из-за раннего lint failure.
+**CLOSED.** На `28aba941…` Lint завершился SUCCESS; concurrent-claim semantics и assertions сохранены.
 
-### Connected acceptance
+### D-F02 — Forum-control acceptance
 
-Все реально запущенные path-triggered suites, кроме Forum-control, завершились **SUCCESS**, включая AP-10, SA08, SA07, SA06, SA04, SA03, AUTH, forum structure, Watch/Bookmarks/Mute-Block и own-title.
+Предыдущий head `4b997a3c…`: Forum-control acceptance `46224251766` и диагностический rerun FAIL.
 
-`Forum control local OAuth Chromium acceptance` run `46224251766` — **FAILURE**. Один диагностический rerun того же exact head также завершился **FAILURE**.
+Correction установил две реальные failure chains:
+- pre-delivery GitHub transport failure оставлял durable request в `registered`, а status-only polling не мог сам возобновить delivery;
+- длинный combined fixture доходил до 101-й native OAuth introspection и получал 429 из shared disposable test bucket.
 
-## Findings
+**CLOSED.** Новый targeted run `46230052257` — SUCCESS и фактически прошёл markers:
+- `github-token-unavailable-before-delivery`;
+- `closed-read-preflight-immutable-task`;
+- `stage-d-start`;
+- `github-lost-write-request-ack`;
+- `github-lost-write-receipt-ack`;
+- `stage-d-canonical-pin-unpin-durable-receipts`;
+- `scoped-tools-refresh-revoke`;
+- `original-session-termination`.
 
-### D-F01 — Stage D test fixture не проходит обязательный lint
+## Проверки exact head `28aba941…`
 
-**Статус: blocker текущего Stage.**
-
-`tests/database/forum-admin-history.test.ts:406`:
-
-```ts
-let claims: Awaited<ReturnType<PostgresOverviewRequests["claim"]>>[] = [];
-```
-
-ESLint `no-useless-assignment` сообщает: initial value, присвоенное `claims`, не используется до следующего присваивания внутри `try`. Это новый Stage-D test code, поэтому дефект относится непосредственно к текущему PR.
-
-**Correction contract:** устранить только подтверждённый lint defect без изменения semantics concurrent-claim test; затем выполнить полный source-level self-check затронутого test path. Не ослаблять lint или test assertions.
-
-### D-F02 — обязательный Forum-control connected acceptance воспроизводимо не завершается
-
-**Статус: blocker текущего Stage; точная первопричина пока не установлена.**
-
-Первый run:
-- Stage B canonical Overview полностью проходит;
-- `stage-d-start` не достигается;
-- failure происходит во время следующего Stage-C read/preflight transport sequence;
-- aggregate disposable DB state после failure: `registered=5 accepted=4 started=4 finished=4 published=4 read_ok=4 denied=0 unavailable=0`;
-- последний безопасный transport marker — local GitHub installation-token path; assertion/error detail намеренно не выводится harness.
-
-Диагностический rerun:
-- Stage B и Stage C завершаются;
-- `stage-d-start` достигается;
-- проходят реальные Stage-D GitHub request/webhook paths, включая маркеры `github-lost-write-request-ack` и `github-lost-write-receipt-ack`;
-- до failure появляется один завершённый non-read terminal row: aggregate state `registered=16 accepted=14 started=14 finished=14 published=14 read_ok=13 denied=0 unavailable=0`;
-- финальный marker `stage-d-canonical-pin-unpin-durable-receipts` не достигается;
-- второй run падает позже первого, поэтому по имеющейся диагностике нельзя честно назвать конкретную production/root cause.
-
-Это не можно принять как случайный flake: два запуска exact head завершились failure. Одновременно нельзя исправлять transport/domain code по догадке, поскольку fail point между запусками различается и безопасный harness скрывает точное исключение.
-
-**Correction contract:** сначала локализовать D-F02 bounded безопасной диагностикой в disposable local fixture, не выводя bearer/code/cookies/private payload/IDs/Worker secrets; установить конкретную причинную цепочку и сравнить с принятым Stage C path. Затем исправить только подтверждённую причину. Сохранить реальные lost-request-ACK и lost-receipt-ACK сценарии, HMAC/GitHub identity, replay/unknown semantics и production-off boundary. Не считать один случайный PASS достаточным без устранения/объяснения воспроизводимой причины.
+- Main CI `46230049747` — **SUCCESS**.
+- Forum-control local OAuth Chromium acceptance `46230052257` — **SUCCESS**.
+- AP-10 `46230052191` — **SUCCESS**.
+- SA08 `46230052204` — **SUCCESS**.
+- SA04-K5 `46230052298` — **SUCCESS**.
+- Forum structure `46230052289` — **SUCCESS**.
+- SA07 `46230052183` — **SUCCESS**.
+- SA06 `46230052164` — **SUCCESS**.
+- SA-03 `46230052152` — **SUCCESS**.
+- SA-01 `46230052171` — **SUCCESS**.
+- SA04-J12 `46230052241` — **SUCCESS**.
+- AUTH-05 `46230052243` — **SUCCESS**.
+- AUTH-02b `46230052172` — **SUCCESS**.
+- Watch `46230052125`, Bookmarks `46230052209`, Mute/Block `46230052143`, Own title `46230052180` — **SUCCESS**.
+- Manual PR controls — SUCCESS.
+- Нет failing/in-progress применимых exact-head runs.
 
 ## Итог
 
-**HOLD.**
+**PASS.**
 
-Stage E не активировать. По прямой команде владельца correction cycle передан Лёве. Лёва исправляет D-F01 и диагностирует/исправляет D-F02 одним correction cycle. После полного source-level self-check передаёт Мире новый stable exact head. CI/acceptance Лёва не запускает и не анализирует; новый coordinator cycle выполняет Мира.
+Stage D принят на exact head `28aba9411c47839258048fad5cec0ec25027ceed`. Промежуточный stacked PASS разрешает Stage E без merge в main.
