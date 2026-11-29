@@ -28,7 +28,7 @@ export function isPinWriteRequest(value: unknown): value is PinWriteRequest {
 const pinFields = ["topicId", "titleRevisionId", "sectionId", "visibilityVersion", "locationVersion", "isPinned", "pinPosition"] as const;
 const nonblank = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const decimal = (value: unknown): value is string => typeof value === "string" &&
-  /^(0|[1-9][0-9]{0,18})$/.test(value) && BigInt(value) <= 9223372036854775807n;
+  /^(0|[1-9][0-9]{0,18})$/.test(value) && String(BigInt(value)) === value && BigInt(value) <= 9223372036854775807n;
 
 function pinBaseline(value: unknown): TopicPinPreparation | null {
   if (!Array.isArray(value) || value.length !== pinFields.length) return null;
@@ -55,7 +55,7 @@ function pinBaseline(value: unknown): TopicPinPreparation | null {
 export async function preparedPin(value: unknown, grantId: string, taskId: string,
   tool: PinWriteTool): Promise<TopicPinPreparation | null> {
   if (!exactKeys(value, ["taskId", "digest", "mode", "targets"]) || value.taskId !== taskId ||
-      !isTransportUuid(taskId) || typeof value.digest !== "string" || !/^[0-9a-f]{64}$/.test(value.digest) ||
+      !isTransportUuid(taskId) || typeof value.digest !== "string" || value.digest.length !== 64 || !/^[0-9a-f]{64}$/.test(value.digest) ||
       value.mode !== "single" || !Array.isArray(value.targets) || value.targets.length !== 1) return null;
   if (value.digest !== await sha256Text(canonicalJson({ version: 1, grantId, mode: value.mode, targets: value.targets }))) return null;
   const group: unknown = value.targets[0];
