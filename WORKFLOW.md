@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage D #407 — исправления D-F01 и D-F02 готовы к повторной проверке Миры.** Новый exact head `28aba9411c47839258048fad5cec0ec25027ceed`. [Результат и локальная диагностика](stages/D/RESULT.md) · [Review предыдущего head](stages/D/REVIEW.md)
+**Stage E активирован в #408.** Stage D #407 принят coordinator PASS на exact head `28aba9411c47839258048fad5cec0ec25027ceed`. #408 — `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`, initial setup head `29b0970b3cb18ad977d1cc100ce46527ae5f786b`. Исполнитель Stage E — Лена. [Stage D review](stages/D/REVIEW.md)
 
 ## Назначение
 
@@ -15,8 +15,9 @@
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
-- Stage D implementation PR — #407, ветка `feature/chatgpt-forum-control-stage-d`, base `feature/chatgpt-forum-control-stage-c`.
-- Исполнитель исходной реализации Stage D — Лена; correction после coordinator HOLD по прямой команде владельца передан Лёве.
+- Stage D implementation PR — #407, ветка `feature/chatgpt-forum-control-stage-d`, base `feature/chatgpt-forum-control-stage-c`; coordinator PASS на `28aba9411c47839258048fad5cec0ec25027ceed`.
+- Stage E implementation PR — #408, ветка `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`.
+- Исполнитель Stage E — Лена.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -29,7 +30,7 @@
 
 ## Следующий переход
 
-Мира проводит повторный coordinator checkpoint Stage D на `28aba9411c47839258048fad5cec0ec25027ceed` с применимыми CI и connected acceptance. Stage E остаётся заблокирован до coordinator PASS Stage D.
+Лена реализует bounded Stage E в #408 по принятому `PLAN.md`: immutable compound/bulk task execution, фиксированный набор целей/шагов, ordered progress, causal preconditions, partial-result/skipped policy и продолжение независимых целей. Не расширять write families Stage F–H и не активировать Stage 6. После полного source-level author self-check передать Мире stable exact head #408; CI/acceptance не запускать и не анализировать.
 
 ## Параллельные AI product-tracks
 
