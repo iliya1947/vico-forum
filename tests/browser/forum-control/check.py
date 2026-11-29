@@ -81,13 +81,14 @@ def describe_mcp(reply):
         if not isinstance(content, dict):
             diagnostic("mcp-no-structured-content")
             return
-        states = ("pending", "read-ok", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown")
+        states = ("pending", "read-ok", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown", "skipped")
         codes = ("registered", "accepted", "started", "receipt-unavailable", "receipt-unverified",
             "receipt-state-changed", "request-delivery-unconfirmed", "transport-unavailable",
             "overview", "overview-denied", "overview-unavailable", "result-unavailable",
             "delivery-expired", "request-id-conflict", "write-unconfirmed", "expired-attempt-unconfirmed",
             "topic-pin-changed", "topic-pin-already-set", "topic-pin-baseline-changed", "prepared-step-mismatch",
-            "expired-attempt-closed", "write-rolled-back", "write-admission-denied")
+            "expired-attempt-closed", "write-rolled-back", "write-admission-denied",
+            "previous-step-pending", "previous-step-failed", "task-step-in-progress", "not-dispatched", "task-progress-changed")
         if "status" in content:
             diagnostic("mcp-state-" + safe_state(content["status"], states))
         if "code" in content:
@@ -149,6 +150,8 @@ class GitHubFixture(BaseHTTPRequestHandler):
                 size = int(params.get("per_page", ["50"])[0])
                 page = int(params.get("page", ["1"])[0])
                 assert size == 50 and page in (1, 2)
+                since = datetime.fromisoformat(params["since"][0])
+                saved = [c for c in saved if datetime.fromisoformat(c["updated_at"]) >= since]
                 return self.reply(200, saved[(page - 1) * size:page * size])
             for comment in saved:
                 if path == repo_path + "/issues/comments/" + str(comment["id"]):
@@ -187,7 +190,8 @@ class GitHubFixture(BaseHTTPRequestHandler):
             assert all(marker not in data["body"] for marker in ("stage-b-private-marker", "stage-d-private-title", "stage-d-private-body", "stage-d-topic"))
             with fixture_lock:
                 comment = {"id": 1000 + len(comments), "body": data["body"], "user": bot,
-                    "performed_via_github_app": {"id": 789}, "issue_url": "https://api.github.com" + issue_path}
+                    "performed_via_github_app": {"id": 789}, "issue_url": "https://api.github.com" + issue_path,
+                    "updated_at": datetime.now(timezone.utc).isoformat()}
                 comments.append(comment)
                 first_request = envelope["kind"] == "request" and not deliveries
                 write_request_fault = False
@@ -495,6 +499,99 @@ def run():
             assert len({e["ref"] for e in envelopes if e["kind"] == "receipt"}) == 1
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-d-canonical-pin-unpin-durable-receipts", flush=True)
+        # Stage E: a fresh real grant keeps the extended scenario inside
+        # native token TTL. All inspections and effects below use MCP/Worker.
+        reset_introspection_budget()
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        a, b, c = "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c"
+        def prepare_group(mode, groups):
+            targets = []
+            for group in groups:
+                inspections = [completed_tool("inspect_" + op, {"topicId": target})["inspection"]
+                    for op, target in group]
+                targets.append({"steps": [i["inspectionId"] for i in inspections]})
+            return completed_tool("prepare_task", {"mode": mode, "targets": targets})["task"]
+        def coords(task, target, step):
+            return {"taskId": task["taskId"], "targetIndex": target, "stepIndex": step}
+        def progress(task, bearer=None):
+            return mcp(bearer or token, "tools/call", {"name": "read_task_status",
+                "arguments": {"taskId": task["taskId"]}}).json()["result"]["structuredContent"]
+        def states(value):
+            return [[step["status"] for step in group["steps"]] for group in value["targets"]]
+        def is_pinned(target):
+            return completed_tool("read_topic", {"topicId": target})["result"]["projection"]["isPinned"]
+        def events_for(target):
+            return [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+                if e["targetId"] == target and e["action"] in ("topic.pinned", "topic.unpinned")]
+        compound = prepare_group("compound", [[("pin_topic", a), ("unpin_topic", a)]])
+        assert compound["targets"][0]["steps"][1]["after"] == [0]
+        out_of_order = call_write("unpin_topic", coords(compound, 0, 1))
+        assert out_of_order["status"] == "conflict" and "commandId" not in out_of_order
+        first = call_write("pin_topic", coords(compound, 0, 0))
+        assert first["status"] == "committed" and first["changed"] is True
+        with fixture_lock:
+            deliveries_before_status = len(deliveries)
+        mid = progress(compound)
+        assert mid["mode"] == "compound" and states(mid) == [["committed", "pending"]]
+        assert mid["targets"][0]["steps"][1]["code"] == "not-dispatched"
+        with fixture_lock:
+            assert len(deliveries) == deliveries_before_status
+        second = call_write("unpin_topic", coords(compound, 0, 1))
+        assert second["status"] == "committed" and second["changed"] is True
+        assert first["commandId"] != second["commandId"] and int(second["version"]) > int(first["version"])
+        assert call_write("unpin_topic", coords(compound, 0, 1)) == second
+        full = progress(compound)
+        assert full["transport"] == "published" and states(full) == [["committed", "committed"]]
+        assert not is_pinned(a)
+        assert [e["eventId"] for e in events_for(a)] == [second["eventId"], first["eventId"]]
+        print("FORUM_CONTROL_BROWSER stage-e-causal-compound", flush=True)
+
+        reset_introspection_budget()
+        bulk = prepare_group("bulk", [
+            [("pin_topic", a), ("pin_topic", b), ("unpin_topic", a)], [("pin_topic", c)]])
+        assert call_write("pin_topic", coords(bulk, 1, 0))["status"] == "conflict"
+        kept = call_write("pin_topic", coords(bulk, 0, 0))
+        assert kept["status"] == "committed" and kept["changed"] is True
+        # A separate real canonical operation invalidates the second snapshot.
+        interference = prepare_group("single", [[("pin_topic", b)]])
+        external_write = call_write("pin_topic", coords(interference, 0, 0))
+        assert external_write["status"] == "committed" and external_write["changed"] is True
+        stale = call_write("pin_topic", coords(bulk, 0, 1))
+        assert stale["status"] == "stale" and "changed" not in stale
+        skipped = call_write("unpin_topic", coords(bulk, 0, 2))
+        assert skipped["status"] == "skipped" and "commandId" not in skipped
+        assert call_write("pin_topic", coords(bulk, 2, 0))["status"] == "conflict"
+        independent = call_write("pin_topic", coords(bulk, 1, 0))
+        assert independent["status"] == "committed" and independent["changed"] is True
+        reset_introspection_budget()
+        with fixture_lock:
+            deliveries_before_status = len(deliveries)
+        summary = progress(bulk)
+        assert summary["mode"] == "bulk" and summary["transport"] == "published"
+        assert states(summary) == [["committed", "stale", "skipped"], ["committed"]]
+        assert summary["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
+        assert summary["targets"][0]["steps"][2]["code"] == "previous-step-failed"
+        assert summary["targets"][1]["steps"][0]["commandId"] == independent["commandId"]
+        assert summary["nextCursor"] is None
+        assert progress(bulk) == summary
+        with fixture_lock:
+            assert len(deliveries) == deliveries_before_status
+        assert is_pinned(a) and is_pinned(b) and is_pinned(c)
+        assert [e["eventId"] for e in events_for(a)] == [kept["eventId"], second["eventId"], first["eventId"]]
+        assert [e["eventId"] for e in events_for(b)] == [external_write["eventId"]]
+        assert [e["eventId"] for e in events_for(c)] == [independent["eventId"]]
+        # Rebinding may see only existing retained receipts, not old prepared
+        # arguments or undispatched/skipped private task entries.
+        rebound = mint(page, [read])["access_token"]
+        retained = progress(bulk, rebound)
+        assert retained["coverage"] == "receipts-only"
+        assert states(retained) == [["committed", "stale"], ["committed"]]
+        assert retained["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
+        assert all("stage-e-topic" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-e-bulk-partial-skipped-independent", flush=True)
+        reset_introspection_budget()
         rotated = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"], resource=resource)
         assert rotated.status == 200, "Native refresh failed"
         next_token = rotated.json()
