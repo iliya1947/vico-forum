@@ -209,3 +209,118 @@ Correction boundary:
 4. Ада выполняет полный source-level self-check correction и не запускает/не анализирует CI/acceptance.
 5. После нового stable exact head Business-Мира заново запускает применимые CI/acceptance и повторяет весь U2 checkpoint.
 6. U3 остаётся заблокирован до PASS U2.
+
+
+## Checkpoint 3 — head e600b7e
+
+Reviewed exact head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.  
+Correction base: checkpoint-2 HOLD head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.  
+Accepted U1 remains `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; `main` remains `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+
+Итог: **HOLD**.
+
+### Correction source review
+
+Correction diff проверен полностью:
+
+1. 2 commits, 4 files поверх checkpoint-2 head.
+2. `app/consultant/panel.tsx`: focus transfer выполняется синхронно **до** `store.prepare`, пока native Send ещё не disabled; refocus после async result не добавлен.
+3. `panel.test.tsx`: добавлены success/error × desktop/mobile post-send focus/Escape regressions и отдельные desktop background-focus cases.
+4. `tests/browser/sa05/check.py`: Owner-specific generic dialog selectors сужены до `dialog.owner-deactivation-dialog`; privacy/secret/absence assertions и production Owner behavior не ослаблены.
+5. Repo search на exact head не находит оставшихся `locator('dialog')` в SA05.
+6. Direct U2 fixture сохранил настоящий `Escape` close assertion; дополнительно corrected actor-switch identity assertion использует accessible name + canonical actor href вместо textContent декоративного avatar.
+7. Provider/retrieval/U3+, production, migrations и задачи №1/№3 correction не затронула.
+
+### Основной CI
+
+CI run `46262593797` — **SUCCESS** целиком.
+
+`checks` PASS:
+
+1. accepted migration history;
+2. Lint;
+3. Typecheck;
+4. Test;
+5. Build;
+6. Build UI preview;
+7. migration metadata;
+8. Drizzle schema parity.
+
+`database` PASS:
+
+1. PostgreSQL 17 migrations/constraints;
+2. schema manifest and runtime privileges;
+3. split-authority provisioning/credential diagnostics;
+4. Worker build and split-Hyperdrive smoke;
+5. Better Auth Complaints HTTP smoke;
+6. AccountState late-deactivation smoke;
+7. protected Owner resource/alias smoke.
+
+### Connected regression acceptance
+
+Все triggered generic/regression checks на exact head завершились **SUCCESS**, включая:
+
+- AUTH-02b `46262593735`;
+- AUTH-05;
+- AP-10;
+- SA01, SA03, SA04-J12/K5, SA05, SA06, SA07, SA08;
+- Topic Watch, Topic Bookmarks, Own topic title, Personal Mute/Block.
+
+Активных exact-head runs нет.
+
+### U2-F03 — CLOSED
+
+Direct U2 acceptance run `46262593822` прошёл прежнюю точку F03 и продолжил выполнение:
+
+1. guest/credential isolation — пройдено;
+2. signed-in desktop Close/Finish/route-locale continuity — marker `CONSULTANT_CONNECTED signed-in desktop, Close/Finish, route/locale continuity, new tab/reload reset, responsive reflow and focus`;
+3. пять real context entries и Editor canaries — пройдены;
+4. real sign-out + native credential sign-in — пройдены.
+
+Следовательно post-turn desktop Escape больше не блокирует connected Chromium path. Дополнительно main project tests на exact head PASS.
+
+### U2-F04 — CLOSED
+
+SA05 run `46262593948` — **SUCCESS** целиком, включая real Owner action, native dialog/privacy, late-write и cleanup scenarios. Scoped Owner selectors сохраняют прежний предмет проверки и устраняют collision с независимым Consultant dialog.
+
+### U2-F02 — direct acceptance существует, full PASS всё ещё не доказан
+
+Direct U2 acceptance теперь реально достигает actor-switch участка, но завершился FAIL до 401 revocation и mobile/RTL финальной части. Поэтому требование полного direct browser PASS остаётся открытым.
+
+### U2-F05 — fixture гоняется со штатной revalidation на 409/401
+
+Это current-task **test-fixture defect**, а не подтверждённый production runtime defect.
+
+Подтверждённая цепочка:
+
+1. В `tests/browser/user-ai-u2/check.py::send` после `page.expect_response` helper **безусловно** выполняет `data = response.json()` для любого ожидаемого status.
+2. Actor-switch scenario меняет cookies браузерного context с actor A на actor B и отправляет реальный Consultant POST со stale expected actor A.
+3. Production `requestConsultant` на 401/409 намеренно не читает JSON body, а возвращает `revoked`.
+4. `panel.tsx` после `revoked` делает `store.revoke(pending)` и штатно запускает `revalidator.revalidate()`.
+5. Run `46262593822` получил ожидаемый HTTP 409 и дошёл до `check.py:390`, после чего fixture упал в `send` на строке 116 при `response.json()`.
+6. Playwright error: `Response body is not available for a response that was navigated away from. Read response.body() before triggering any navigation.`
+7. Следовательно failure возникает из-за порядка действий fixture относительно штатной revalidation/navigation. Production status handling соответствует принятому contract; подтверждённого production defect по этому failure нет.
+
+Correction requirements:
+
+1. Убрать гонку чтения body после app-triggered revalidation для 409/401.
+2. Не отключать/задерживать production revalidation, не добавлять sleep/retry и не мокать response.
+3. Если JSON error body остаётся частью connected evidence, захватывать **реальный** Worker response body до его инвалидирования navigation/revalidation; альтернативно UI helper может проверять status/headers/request + observable app outcome, а exact body contract должен остаться проверенным отдельным real Worker request/source test.
+4. Сохранить 409 stale-actor scenario, canonical actor switch assertions и 401 DB-revocation scenario.
+5. Сохранить F03 real Escape assertion без принудительного focus/click workaround.
+6. Новый stable head должен дать полный direct U2 PASS до конца, включая actor switch, 401 revocation, RTL native modal, Tab/Escape/focus return, reduced viewport и CDP 2x checks.
+
+**Информация не проверена** на head `e600b7e…`: direct-U2 scenarios после точки `check.py:390`, в частности итоговая actor-B UI state после 409, real 401 revocation path и финальная mobile/RTL/visualViewport часть. Физическая mobile OS keyboard и actual desktop browser zoom также не воспроизводятся буквально; fixture использует viewport/reflow + CDP 2x proxy evidence.
+
+### Решение checkpoint 3
+
+**U2 coordinator checkpoint: HOLD** на exact head `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
+
+1. U2-F01 — CLOSED.
+2. U2-F03 — CLOSED.
+3. U2-F04 — CLOSED.
+4. U2-F02 остаётся open только потому, что direct acceptance ещё не завершился полным PASS.
+5. U2-F05 требует bounded fixture correction.
+6. Ада выполняет source-level correction/self-check и не запускает/не анализирует CI/acceptance.
+7. После нового stable exact head Business-Мира заново запускает applicable checks и повторяет U2 checkpoint.
+8. U3 остаётся заблокирован до PASS U2.
