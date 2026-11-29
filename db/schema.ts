@@ -2429,6 +2429,7 @@ export const forumControlRequest = pgTable("forum_control_request", {
   taskId: uuid("task_id"),
   targetIndex: integer("target_index"),
   stepIndex: integer("step_index"),
+  manifestDigest: text("manifest_digest"),
 }, (table) => [
   index("forum_control_request_expires_at_idx").on(table.expiresAt),
   index("forum_control_request_artifact_expires_idx").on(table.artifactExpiresAt),
