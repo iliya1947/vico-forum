@@ -523,5 +523,16 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(saved.started_at).toBeInstanceOf(Date);
   if(serverCommitted)expect(saved).toMatchObject({outcome:"committed",result:{changed:true}});
   else expect(saved).toMatchObject({finished_at:null,outcome:null,result:null});
+  await store.noteUncertain(write.claim);
+  const observed=await store.inspect(write.row.id,actor);
+  expect(observed?.code).toBe(serverCommitted?"topic-pin-changed":"write-unconfirmed");
+  expect(observed?.outcome).toBe(serverCommitted?"committed":null);
+  await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.row.id]);
+  const reconciled=await store.reconcileExpiredWrite(write.row.id,actor);
+  expect(reconciled).toMatchObject({outcome:serverCommitted?"committed":"not-committed"});
+  expect(await store.completePin(write.claim,client)).toBeNull();
+  expect(await store.claim(write.row.id)).toBeNull();
+  expect(await repository.readTopicPinState(id)).toBe(serverCommitted);
+  expect(await history(id)).toHaveLength(serverCommitted?1:0);
  });
 });
