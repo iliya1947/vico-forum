@@ -10420,7 +10420,8 @@ a.topic-tag:focus-visible {
   box-shadow: var(--shadow-panel);
   box-sizing: border-box;
   padding: 0;
-  overflow: hidden;
+  /* Keep controls reachable even if a zoomed/keyboard viewport cannot fit the header and form. */
+  overflow: auto;
   max-width: none;
   max-height: none;
   position: fixed;
@@ -10460,12 +10461,15 @@ a.topic-tag:focus-visible {
 .consultant-links { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .5rem; }
 .consultant-question-form {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   gap: .4rem;
   border-top: 1px solid var(--color-border);
   background: var(--color-surface);
   padding: .65rem .75rem;
   flex: none;
 }
+.consultant-question-form label { grid-column: 1 / -1; }
 .consultant-question-form textarea {
   font: inherit;
   box-sizing: border-box;
@@ -10493,6 +10497,10 @@ a.topic-tag:focus-visible {
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
   }
+}
+@media (max-width: 20rem) {
+  .consultant-question-form { grid-template-columns: minmax(0, 1fr); }
+  .consultant-question-form button { justify-self: stretch; }
 }
 /* The existing full-screen Editor has its own overlay and higher stacking
  * level; the nonmodal desktop launcher must not cover its controls. */

@@ -227,6 +227,18 @@ describe("persistent Consultant layout UI", () => {
     expect(panel().getByRole("link", { name: "Sign in" })).toBeVisible();
   });
 
+  it("renders the Russian guest gate with canonical Russian return links and no request", async () => {
+    const env = setup(null, "/ru/search?q=Cloudflare");
+    fireEvent.click(await launcher());
+    expect(panel().getByText(russianCommonValues.consultantGuestGate as string)).toBeVisible();
+    expect(panel().getByRole("link", { name: russianCommonValues.signInGoogle as string })).toHaveAttribute("href",
+      "/ru/sign-in?returnTo=%2Fru%2Fsearch%3Fq%3DCloudflare");
+    expect(panel().getByRole("link", { name: russianCommonValues.signUp as string })).toHaveAttribute("href",
+      "/ru/sign-up?returnTo=%2Fru%2Fsearch%3Fq%3DCloudflare");
+    expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+    expect(env.transport).not.toHaveBeenCalled();
+  });
+
   it("uses modal mode on small screens, returns focus, and shows the current locale", async () => {
     setup(null, "/he", true);
     const trigger = await launcher();
