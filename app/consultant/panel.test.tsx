@@ -230,8 +230,10 @@ describe("persistent Consultant layout UI", () => {
     await act(async () => {
       resolve(status === 200 ? reply(init) : new Response(null, { status }));
     });
-    if (status === 200) expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
-    else expect(panel().getByText(english.consultantUnavailable)).toBeVisible();
+    await waitFor(() => {
+      if (status === 200) expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
+      else expect(panel().getByText(english.consultantUnavailable)).toBeVisible();
+    });
     expect(textarea).toHaveFocus();
     fireEvent.keyDown(textarea, { key: "Escape" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -263,8 +265,10 @@ describe("persistent Consultant layout UI", () => {
     await act(async () => {
       resolve(status === 200 ? reply(init) : new Response(null, { status }));
     });
-    if (status === 200) expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
-    else expect(panel().getByText(english.consultantUnavailable)).toBeVisible();
+    await waitFor(() => {
+      if (status === 200) expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
+      else expect(panel().getByText(english.consultantUnavailable)).toBeVisible();
+    });
     expect(background).toHaveFocus();
     expect(background).toHaveValue("RAW-EDITOR-CANARY");
     // Escape is scoped to the panel; other interactive surfaces own their keys.
