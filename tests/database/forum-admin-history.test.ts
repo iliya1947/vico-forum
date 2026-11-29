@@ -163,7 +163,7 @@ describe("ordinary History from authoritative forum transactions",()=>{
   const pinned=(await repository.readTopicPinPreparation(id))!;
   expect(BigInt(pinned.pinPosition)>BigInt(current.pinPosition)).toBe(true);
   expect(await drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:pinned,admit})))
-   .toEqual({isPinned:true,changed:false,historyEventId:null});
+   .toEqual({isPinned:true,changed:false,historyEventId:null,version:pinned.pinPosition});
   expect(await repository.readTopicPinPreparation(id)).toEqual(pinned);
   expect(await events(id)).toHaveLength(3);
   const unpinned=await drizzle(pool).transaction(tx=>applyTopicPin(tx,{...input,isPinned:false},undefined,{expected:pinned,admit}));
@@ -421,7 +421,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(actual).toHaveLength(1);
   expect(actual[0].action).toBe("topic.pinned");
   const receipt={requestId:row.id,taskId:row.taskId,commandId:row.commandId,op:"pin_topic",
-   target:{kind:"topic",id},status:"committed",code:"topic-pin-changed",changed:true,eventId:actual[0].id};
+   target:{kind:"topic",id},status:"committed",code:"topic-pin-changed",changed:true,eventId:actual[0].id,version:(await repository.readTopicPinPreparation(id))!.pinPosition};
   expect(await state(row.id)).toMatchObject({outcome:"committed",result:receipt,input:null});
   expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"44")).not.toBeNull();
   expect(await store.readPublishedWrite(alias.requestId,actor,row.receiptRef,"44")).toEqual(receipt);
