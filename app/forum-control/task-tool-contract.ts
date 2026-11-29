@@ -68,7 +68,7 @@ const stepStatus = {
 const taskStatus = {
   type: "object", additionalProperties: false,
   properties: {
-    taskId: uuid, mode, transport,
+    taskId: uuid, mode, transport, coverage: { const: "receipts-only" },
     targets: { type: "array", maxItems: 100, items: {
       type: "object", additionalProperties: false,
       properties: { targetIndex: index, steps: { type: "array", maxItems: 100, items: stepStatus } },
@@ -111,7 +111,7 @@ export const requestStatusDescriptor = {
 } as const;
 export const taskStatusDescriptor = {
   name: "read_task_status",
-  description: "Read the existing immutable preparation, including further pages, or the recorded single-step execution status. Never execute, retry or add a step.",
+  description: "Read the existing immutable preparation, including further pages, or ordered execution progress and permitted retained receipts. A receipts-only result does not describe the whole original task. Never execute, retry or add a step.",
   inputSchema: taskStatusInputSchema, outputSchema: { anyOf: [preparation, taskStatus] },
   ...readToolSecurity,
 } as const;
