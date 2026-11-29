@@ -45,7 +45,7 @@ function reply(id: string, status: Status, code: string, statusOnly = false, pub
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
   return Response.json({ requestId: id, transport, status, code, ...(published ? { receipt } : {}) }, { headers });
 }
-type WriteObservation = { status: Status; code: string; receipt?: Record<string, unknown> };
+type WriteObservation = { status: Exclude<Status, "read-ok">; code: string; receipt?: Record<string, unknown> };
 function writeReply(row: { id: string; commandId: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
   const { status, code, receipt } = value;
   const transport = receipt ? "published" : status === "pending" ? "pending"
