@@ -12,4 +12,4 @@
 
 По прямому решению владельца после coordinator PASS Stage B следующий bounded-этап ChatGPT-control, Stage C, будет передан Лёве.
 
-Пока Stage C не активен. Не начинать его реализацию и не создавать/менять implementation PR до coordinator PASS Stage B и отдельного handoff от Миры задачи №1.
+Stage B завершён coordinator PASS на exact head `8f60bc580fd6daea0f2c4caee78921385187236c`. Stage C остаётся следующим назначением Лёвы, но пока не активирован. Не начинать реализацию и не создавать/менять implementation PR до отдельного handoff Миры задачи №1.
