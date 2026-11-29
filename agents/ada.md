@@ -131,3 +131,7 @@ Initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`
 5. Передать Business-Мире stable exact head и краткий source evidence. CI/acceptance не запускать и не анализировать.
 
 Следующий агент после реализации U2: Business-Мира. U3 не начинать до coordinator PASS U2; merge не выполнять.
+
+## Передача U2 (29.11.2026)
+
+Stable implementation head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`, PR #406. Accepted U1 base `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` не изменён. Реализация, author source-check, точные основания локальных проверок и ограничения: [U2-RESULT.md](../stages/user-ai/U2-RESULT.md). U2-only actor correlation добавлен на верхней ступени, не исправляет и не переписывает accepted U1 branch; прежний headerless API contract сохранён. CI/acceptance не запускались и не анализировались Адой. Coordinator checkpoint ожидается; U3 не начат.

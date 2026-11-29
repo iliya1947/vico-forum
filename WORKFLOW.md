@@ -40,7 +40,7 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: U1 принят, U2 активен.**
+**Самостоятельная задача №2: U1 принят, U2 передан на coordinator checkpoint.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
@@ -49,7 +49,8 @@
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base `feature/user-ai-u1` at accepted U1 head.
-- U2 initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`.
+- U2 implementation exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
+- U2 source-level author self-check: [U2-RESULT.md](stages/user-ai/U2-RESULT.md).
 
 U1 evidence: CI run `46214454363` полностью PASS, все exact-head connected acceptance PASS, active/failing runs отсутствуют. U1-F01–F03 закрыты. [Review](stages/user-ai/U1-REVIEW.md)
 
@@ -57,7 +58,7 @@ U1 evidence: CI run `46214454363` полностью PASS, все exact-head con
 
 Не входят: persistent browser/server conversation storage, raw Editor draft/body/attachments, semantic index/retrieval и DB lifecycle (U3+), hybrid retrieval (U4+), Workers AI/embeddings/generation (U5+), production/Stage 6, secrets, ChatGPT-control и Admin/Moderation AI.
 
-После source self-check Ада передаёт stable exact head U2 Business-Мире и не запускает/не анализирует CI. Business-Мира запускает применимые checks и проводит coordinator checkpoint U2. U3 не начинать до PASS U2.
+Ада передала U2 Business-Мире на указанном exact head. Business-Мира запускает применимые checks и проводит coordinator checkpoint U2, включая согласование U2-only проверки ожидаемого actor и проверку UI/runtime. Ада CI/acceptance не запускала и не анализировала. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
