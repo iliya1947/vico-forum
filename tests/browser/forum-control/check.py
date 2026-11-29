@@ -133,7 +133,11 @@ class GitHubFixture(BaseHTTPRequestHandler):
                 saved = list(comments)
             if path == issue_path + "/comments":
                 diagnostic("github-find")
-                return self.reply(200, saved)
+                params = parse_qs(urlparse(self.path).query)
+                size = int(params.get("per_page", ["50"])[0])
+                page = int(params.get("page", ["1"])[0])
+                assert size == 50 and page in (1, 2)
+                return self.reply(200, saved[(page - 1) * size:page * size])
             for comment in saved:
                 if path == repo_path + "/issues/comments/" + str(comment["id"]):
                     diagnostic("github-verify")
@@ -413,6 +417,12 @@ def run():
         stale_pin = prepare_pin("pin_topic")
         pin = prepare_pin("pin_topic")
         assert mcp(read_token, "tools/call", {"name": "pin_topic", "arguments": pin}).json()["result"]["isError"]
+        def direct_write(bearer, op, fields):
+            return client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + bearer},
+                data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
+        assert direct_write(read_token, "pin_topic", pin).status == 401
+        assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
+        assert direct_write(token, "close_topic", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
