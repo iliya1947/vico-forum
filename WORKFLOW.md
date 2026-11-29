@@ -41,36 +41,21 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: checkpoint 3 HOLD; после полного повторного review Аде возвращён единый пакет F05+F06+F07.**
+**Самостоятельная задача №2: единый пакет U2-F05/F06/F07 передан Business-Мире.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer/correction owner: Ада.
+- Implementer: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed exact head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
-- Coordinator checkpoint 3 after full re-review: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- Previous HOLD head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`. [Review](stages/user-ai/U2-REVIEW.md)
+- New stable correction exact head: `e02b26a00d668bb0c1561df87b05350e5eace806`. [Author result and limits](stages/user-ai/U2-RESULT.md).
 
-Предыдущий handoff «только U2-F05» superseded. Полный повторный проход всего U2 на том же exact head выявил единый remaining package:
+F05: fixture проверяет status/headers/request и UI outcome для real 409/401; exact error DTO проверяется отдельным real Worker request. F06: свежесть canonical session/authorization перед display/send; session fingerprint, suspend/cancel/drop cards, same-session continuity, reset на logout/switch/new session; supported auth notifications без private payload. F07: 15 независимых connected groups с отдельными contexts/accounts и aggregate failure, включая EN/RU/HE, continuity, 409, 401, cross-context cases, downgrade, mobile/RTL. F01/F03/F04 scope сохранён. Correction 19 файлов; весь U2 diff 25 файлов; U1 identical.
 
-1. **U2-F05** — race connected fixture при чтении 409/401 response body после штатной revalidation/navigation.
-2. **U2-F06** — отсутствует identity-freshness barrier для cross-tab/cross-window logout/account switch; старый actor-specific private state может оставаться видимым до canonical refresh/следующего 409.
-3. **U2-F07** — direct U2 acceptance fail-fast одной цепочкой и после первого failure не выполняет независимые поздние группы.
-
-F01/F03/F04 закрыты; main CI `46262593797` и generic/regression acceptance PASS.
-
-Ада выполняет **один** bounded correction package F05+F06+F07 и полный source-level self-check всего U2 результата:
-
-- сохранить real 409/401 без production timing workaround;
-- скрывать старое actor/private state и protected cards до identity/authorization refresh; same active session сохраняет consultation, logout/switch очищают, включая logout→login того же actor;
-- добавить cross-tab/window shared-cookie cases и permission-downgrade case;
-- разделить direct acceptance на независимые группы/jobs с агрегированием всех failures: guest EN/RU/HE; continuity Search/topic/Help/Editor/Settings/locale; logout; отдельный 409; отдельный 401; mobile/RTL/viewport;
-- сохранить real Worker/PostgreSQL/native auth/Chromium и все прежние strict assertions;
-- CI/acceptance не запускать и не анализировать.
-
-**Информация не проверена**: physical mobile OS keyboard и literal desktop browser zoom; текущая automation использует bounded viewport/reflow + CDP 2x. U3 не начинать до PASS U2.
+Авторские проверки: source review, exact-blob isolated TypeScript compilation (5 файлов с type-only stubs, не project typecheck), 6 независимых Node assertion groups, isolated Chromium focus behavior, точные helpers `send`/`run_group` в Python с искусственным failure/body invalidation. Full project lint/typecheck/Vitest/build и full connected suite не выполнялись Адой; полный Python fixture не компилировался отдельно целиком (source review и helper probes выполнены). **Информация не проверена**: actual integration, physical mobile OS keyboard и literal desktop zoom. Business-Мира повторяет applicable checks и полный U2 checkpoint без остановки на первом finding. U2-F02 остаётся open до direct connected PASS. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 

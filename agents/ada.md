@@ -376,3 +376,7 @@ PLAN требует очистку consultation на logout/account switch. Те
 **Информация не проверена** до следующего coordinator cycle: physical mobile OS keyboard и literal desktop browser zoom; automation может использовать documented viewport/reflow + CDP proxy evidence.
 
 U3 не начинать до coordinator PASS U2; merge не выполнять.
+
+## U2 correction F05/F06/F07 handoff — 29.11.2026
+
+PR #406 stable exact head `e02b26a00d668bb0c1561df87b05350e5eace806`; previous HOLD `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`; accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` unchanged. Единый пакет реализован: status-only error fixture + separate real DTO check; canonical session continuity/refresh gate, supported auth notifications, no stale private rendering/send; 15 isolated browser groups with aggregate results. Дополнительно исправлены defer/open focus, obsolete refresh cleanup, context projection и narrow native dialog edge Tab. [Source/isolated evidence and limitations](../stages/user-ai/U2-RESULT.md). CI/acceptance не запускала и не анализировала. Full project and browser integration ещё не подтверждены. Business-Мира проводит полный coordinator review; U3 не начат.
