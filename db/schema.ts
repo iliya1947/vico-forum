@@ -2424,6 +2424,8 @@ export const forumControlRequest = pgTable("forum_control_request", {
   artifact: jsonb("artifact"),
   outcomeCode: text("outcome_code"),
   artifactExpiresAt: timestamp("artifact_expires_at", { withTimezone: true }),
+  commandId: uuid("command_id").unique("forum_control_request_command_id_unique"),
+  replayOf: uuid("replay_of"),
 }, (table) => [
   index("forum_control_request_expires_at_idx").on(table.expiresAt),
   index("forum_control_request_artifact_expires_idx").on(table.artifactExpiresAt),
