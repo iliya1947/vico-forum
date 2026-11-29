@@ -4023,6 +4023,12 @@
           "type": "text",
           "nullable": true,
           "defaultSha256": null
+        },
+        {
+          "name": "task_mode",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
         }
       ],
       "primaryKeys": [
