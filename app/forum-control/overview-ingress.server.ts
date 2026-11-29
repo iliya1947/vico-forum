@@ -33,7 +33,7 @@ export interface OverviewIngressConfig extends Omit<ControlReadConfig, "ownerUse
 function envelope(row: OverviewRequestRow, kind: InboxEnvelope["kind"]): InboxEnvelope {
   return { version: 1, kind, ref: kind === "request" ? row.requestRef : row.receiptRef, requestId: row.id };
 }
-type Status = "pending" | "read-ok" | WriteTerminalStatus | "outcome-unknown";
+type Status = "pending" | "read-ok" | WriteTerminalStatus | "outcome-unknown" | "skipped";
 function reply(id: string, status: Status, code: string, statusOnly = false, published?: OverviewOutcome, tool = "read_admin_overview") {
   const inspection = inspectionOperation(tool);
   const planning = tool === "prepare_task" || tool === "read_task_status";
@@ -46,12 +46,12 @@ function reply(id: string, status: Status, code: string, statusOnly = false, pub
   return Response.json({ requestId: id, transport, status, code, ...(published ? { receipt } : {}) }, { headers });
 }
 type WriteObservation = { status: Exclude<Status, "read-ok">; code: string; receipt?: Record<string, unknown> };
-function writeReply(row: { id: string; taskId: string; commandId: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
+function writeReply(row: { id: string; taskId: string; commandId?: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
   const { status, code, receipt } = value;
   const transport = receipt ? "published" : status === "pending" ? "pending"
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
   return Response.json(statusOnly ? { requestId: row.id, transport, status, code, ...(receipt ? { receipt } : {}) }
-    : receipt ?? { requestId: row.id, taskId: row.taskId, commandId: row.commandId, op: row.tool, status, code }, { headers });
+    : receipt ?? { requestId: row.id, taskId: row.taskId, ...(row.commandId ? { commandId: row.commandId } : {}), op: row.tool, status, code }, { headers });
 }
 function reject(status: number) { return new Response(null, { status, headers }); }
 
@@ -322,7 +322,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           : error instanceof ForumControlDenied ? { status: "outcome-unknown", code: "result-unavailable" }
           : { status: durableStateMayExist ? "outcome-unknown" : "unavailable", code: "transport-unavailable" };
         return writeReply(registeredWrite ?? { id: requestId, taskId: requestedWrite.arguments.taskId,
-          commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool }, observation, false);
+          tool: requestedWrite.tool }, observation, false);
       }
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
