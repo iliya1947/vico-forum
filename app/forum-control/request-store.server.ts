@@ -1,6 +1,12 @@
 import type { Client } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { applyTopicPin, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
+import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
+import { effectivePermission } from "../../db/authorization-repository";
+import { isPinWriteRequest, isPinWriteTool, preparedPin, type PinWriteRequest } from "./pin-command.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
-import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant } from "./delegation-admission.server";
+import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
 import { loadForumControlGrant, requireRegisteredClientResource } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
@@ -9,6 +15,21 @@ import { forumControlScopes } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
 const readScope = forumControlScopes.read;
+const writeScope = forumControlScopes.write;
+export type WriteTerminalStatus = "committed" | "denied" | "stale" | "conflict" | "unavailable" | "not-committed";
+export class PinWriteRejected extends Error {
+  constructor(readonly status: Exclude<WriteTerminalStatus, "committed">, readonly code: string) {
+    super("Forum control write rejected"); this.name = "PinWriteRejected";
+  }
+}
+function writeFailure(error: unknown): PinWriteRejected {
+  if (error instanceof PinWriteRejected) return error;
+  if (error instanceof ForumStateConflictError) return new PinWriteRejected("stale", "topic-pin-baseline-changed");
+  if (error instanceof ForumControlDenied || error instanceof ForumAuthorizationError || error instanceof AccountInactiveError ||
+      error instanceof AccountMissingError || error instanceof UserMeasureRestrictedError || error instanceof ForumEntityNotFoundError)
+    return new PinWriteRejected("denied", "write-admission-denied");
+  return new PinWriteRejected("unavailable", "write-rolled-back");
+}
 export type OverviewOutcome =
   | { status: "read-ok"; result: Record<string, unknown>; code?: string;
       artifact?: { id: string; data: Record<string, unknown> } }
@@ -31,14 +52,18 @@ export interface OverviewRequestRow {
   finishedAt: Date | null;
   requestCommentId: string | null;
   receiptCommentId: string | null;
-  outcome: OverviewOutcome["status"] | null;
+  outcome: OverviewOutcome["status"] | WriteTerminalStatus | null;
+  commandId: string | null;
+  replayOf: string | null;
   expired: boolean;
+  receiptExpired: boolean;
 }
 const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",grant_id as "grantId",' +
   'owner_id as "ownerId",session_id as "sessionId",digest,created_at as "createdAt",expires_at as "expiresAt",' +
   'accepted_at as "acceptedAt",started_at as "startedAt",finished_at as "finishedAt",' +
   'request_comment_id as "requestCommentId",receipt_comment_id as "receiptCommentId",outcome,tool,outcome_code as code,' +
-  'expires_at<=clock_timestamp() as expired';
+  'command_id as "commandId",replay_of as "replayOf",expires_at<=clock_timestamp() as expired,' +
+  "expires_at+interval '30 days'<=clock_timestamp() as \"receiptExpired\"";
 
 export class RequestIdConflict extends Error {
   constructor() { super("Forum control request ID conflict"); this.name = "RequestIdConflict"; }
@@ -64,9 +89,9 @@ export class PostgresOverviewRequests {
     return this.lifecycle.runAdapterOperation(work, true);
   }
 
-  private async lockedGrant(id: string, userId: string, sessionId: string): Promise<ForumControlGrant> {
+  private async lockedGrant(id: string, userId: string, sessionId: string, scope: ForumControlScope = readScope): Promise<ForumControlGrant> {
     const grant = await requireLockedForumControlGrant(this.db, this.lifecycle, this.binding, id, { userId, sessionId },
-      (db, grantId) => loadForumControlGrant(db, grantId, true), readScope);
+      (db, grantId) => loadForumControlGrant(db, grantId, true), scope);
     await requireRegisteredClientResource(this.db, this.binding);
     return grant;
   }
@@ -80,13 +105,49 @@ export class PostgresOverviewRequests {
 
   // Do not take a request-row lock before the account/session/grant locks.
   private async withRequest<T>(id: string, expected: ForumControlGrant | undefined,
-    work: (row: OverviewRequestRow, grant: ForumControlGrant) => Promise<T>): Promise<T | null> {
+    work: (row: OverviewRequestRow, grant: ForumControlGrant) => Promise<T>, delivery = false): Promise<T | null> {
     return this.transaction(async () => {
       const existing = await this.row(id);
-      if (!existing || (expected && !sameGrant(existing, expected))) return null;
-      const grant = await this.lockedGrant(existing.grantId, existing.ownerId, existing.sessionId);
+      if (!existing || existing.replayOf || (expected && !sameGrant(existing, expected))) return null;
+      const grant = await this.lockedGrant(existing.grantId, existing.ownerId, existing.sessionId,
+        delivery && existing.commandId ? writeScope : readScope);
       const row = await this.row(id, true);
-      if (!row || !sameGrant(row, grant)) return null;
+      if (!row || row.replayOf || !sameGrant(row, grant)) return null;
+      return work(row, grant);
+    });
+  }
+
+  private async command(commandId: string): Promise<OverviewRequestRow | null> {
+    if (!isTransportUuid(commandId)) return null;
+    return (await this.db.query<OverviewRequestRow>(
+      "select " + projection + " from forum_control_request where command_id=$1", [commandId])).rows[0] ?? null;
+  }
+
+  /** A replay alias is only an idempotency tombstone, never a delivery.
+   * A new live binding of the exact same Owner/integration may reconcile a
+   * finished minimal write receipt, never a read payload or an old command. */
+  private async withStatusRequest<T>(id: string, expected: ForumControlGrant,
+    work: (row: OverviewRequestRow, grant: ForumControlGrant) => Promise<T>,
+    allowReboundWrite = false): Promise<T | null> {
+    return this.transaction(async () => {
+      const first = await this.row(id);
+      if (!first) return null;
+      const existing = first.replayOf ? await this.row(first.replayOf) : first;
+      if (!existing || existing.replayOf || (first.replayOf && (!existing.commandId ||
+          first.grantId !== existing.grantId || first.ownerId !== existing.ownerId ||
+          first.sessionId !== existing.sessionId || first.tool !== existing.tool))) return null;
+      const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId);
+      if (!sameGrant(existing, grant)) {
+        if (!allowReboundWrite || !existing.commandId || !existing.finishedAt || existing.receiptExpired ||
+            existing.ownerId !== grant.userId) return null;
+        const old = await loadForumControlGrant(this.db, existing.grantId);
+        if (!old || old.userId !== existing.ownerId || old.sessionId !== existing.sessionId ||
+            old.clientId !== grant.clientId || old.issuer !== grant.issuer || old.resource !== grant.resource ||
+            old.repositoryId !== grant.repositoryId) return null;
+      }
+      const row = await this.row(existing.id, true);
+      if (!row || row.replayOf || row.grantId !== existing.grantId || row.digest !== existing.digest ||
+          row.ownerId !== existing.ownerId || row.sessionId !== existing.sessionId) return null;
       return work(row, grant);
     });
   }
@@ -95,7 +156,7 @@ export class PostgresOverviewRequests {
   // has not run yet. Keep minimal correlation/digest after payload removal.
   private async prune(): Promise<void> {
     await this.db.query("update forum_control_request set result=null where id in (" +
-      "select id from forum_control_request where expires_at<=clock_timestamp() and result is not null " +
+      "select id from forum_control_request where expires_at<=clock_timestamp() and result is not null and command_id is null " +
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set input=null where id in (" +
       "select id from forum_control_request where expires_at<=clock_timestamp() and input is not null " +
@@ -122,8 +183,56 @@ export class PostgresOverviewRequests {
         [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId, grant.sessionId, digest, request.tool, JSON.stringify(request.arguments)]);
       const row = await this.row(request.requestId, true);
       if (!row || !sameGrant(row, grant)) throw new ForumControlDenied();
-      if (row.digest !== digest) throw new RequestIdConflict();
+      if (row.commandId || row.replayOf || row.digest !== digest) throw new RequestIdConflict();
       return row;
+    });
+  }
+
+  /** One server-generated task ID identifies its only Stage-D step. A unique
+   * canonical command row owns the first request ID. Later transport UUIDs
+   * get durable digest-bound aliases; they cannot be accepted or claimed. */
+  async registerWrite(request: PinWriteRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
+    if (!isPinWriteRequest(request)) throw new ForumControlDenied();
+    const digest = await readRequestDigest(request);
+    const commandId = request.arguments.taskId;
+    return this.transaction(async () => {
+      const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId, writeScope);
+      await this.prune();
+      const previous = await this.row(request.requestId, true);
+      if (previous) {
+        if (!sameGrant(previous, grant)) throw new ForumControlDenied();
+        if (previous.digest !== digest) throw new RequestIdConflict();
+        const canonical = previous.replayOf ? await this.row(previous.replayOf, true) : previous;
+        if (!canonical || canonical.replayOf || !sameGrant(canonical, grant) ||
+            canonical.commandId !== commandId || canonical.tool !== request.tool) throw new RequestIdConflict();
+        return canonical;
+      }
+      let canonical = await this.command(commandId);
+      if (!canonical) {
+        const saved = await this.readArtifact(commandId, grant);
+        if (!saved || saved.tool !== "prepare_task") throw new ForumControlDenied();
+        if (!await preparedPin(saved.artifact, grant.id, commandId, request.tool))
+          throw new PinWriteRejected("conflict", "prepared-step-mismatch");
+        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id) " +
+          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10 from (select clock_timestamp() t) time " +
+          "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
+          grant.sessionId, digest, request.tool, JSON.stringify(request.arguments), commandId]);
+        canonical = await this.command(commandId);
+      }
+      if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
+      if (canonical.replayOf || canonical.tool !== request.tool) throw new RequestIdConflict();
+      if (canonical.id !== request.requestId) {
+        // Store the alias even though no second GitHub message is registered.
+        // A changed digest with the same transport ID remains a conflict.
+        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,replay_of) " +
+          "values ($1,$2,$3,$4,$5,$6,$7,clock_timestamp(),$8,$9,$10) on conflict(id) do nothing",
+          [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId, grant.sessionId,
+          digest, canonical.expiresAt, request.tool, canonical.id]);
+        const alias = await this.row(request.requestId, true);
+        if (!alias || !sameGrant(alias, grant)) throw new ForumControlDenied();
+        if (alias.digest !== digest || alias.replayOf !== canonical.id) throw new RequestIdConflict();
+      } else if (canonical.digest !== digest) throw new RequestIdConflict();
+      return canonical;
     });
   }
 
@@ -140,7 +249,7 @@ export class PostgresOverviewRequests {
       }
       const accepted = await this.row(row.id);
       return accepted?.acceptedAt && !accepted.expired ? accepted : null;
-    });
+    }, true);
   }
 
   /** The single durable claim. Never reset started_at after an uncertain ACK.
@@ -152,7 +261,7 @@ export class PostgresOverviewRequests {
         "update forum_control_request set started_at=clock_timestamp() where id=$1 and accepted_at is not null " +
         "and started_at is null and finished_at is null and expires_at>clock_timestamp() returning " + projection, [id]);
       return result.rows[0] ?? null;
-    });
+    }, true);
   }
 
   private async requestInput(row: OverviewRequestRow): Promise<ReadTransportRequest> {
@@ -168,7 +277,7 @@ export class PostgresOverviewRequests {
    * saved outcome is gated again by the same live delegation at completion. */
   readClaimed(id: string): Promise<{ grant: ForumControlGrant; request: ReadTransportRequest } | null> {
     return this.withRequest(id, undefined, async (row, grant) => {
-      if (row.expired || !row.startedAt || row.finishedAt) return null;
+      if (row.commandId || row.expired || !row.startedAt || row.finishedAt) return null;
       return { grant, request: await this.requestInput(row) };
     });
   }
@@ -178,7 +287,7 @@ export class PostgresOverviewRequests {
    * A failure or lost acknowledgement leaves started intact, not retryable. */
   completeOverview(id: string, read: (grant: ForumControlGrant, request: ReadTransportRequest) => Promise<OverviewOutcome>): Promise<OverviewRequestRow | null> {
     return this.withRequest(id, undefined, async (row, grant) => {
-      if (row.expired || !row.startedAt || row.finishedAt) return null;
+      if (row.commandId || row.expired || !row.startedAt || row.finishedAt) return null;
       const outcome = await read(grant, await this.requestInput(row));
       let result: string | null = null;
       if (outcome.status === "read-ok") {
@@ -199,6 +308,100 @@ export class PostgresOverviewRequests {
     });
   }
 
+  private sameClaim(row: OverviewRequestRow | null, claimed: OverviewRequestRow): row is OverviewRequestRow {
+    return !!row && !row.replayOf && !!row.commandId && row.commandId === claimed.commandId &&
+      row.id === claimed.id && row.digest === claimed.digest && row.tool === claimed.tool &&
+      row.grantId === claimed.grantId && row.ownerId === claimed.ownerId && row.sessionId === claimed.sessionId &&
+      !!row.acceptedAt && !!row.startedAt && row.startedAt.getTime() === claimed.startedAt?.getTime() && !row.finishedAt;
+  }
+
+  private async writeInput(row: OverviewRequestRow): Promise<PinWriteRequest> {
+    const input = (await this.db.query<{ input: unknown }>("select input from forum_control_request where id=$1", [row.id])).rows[0]?.input;
+    const request = { version: 1, tool: row.tool, requestId: row.id, arguments: input };
+    if (!isPinWriteRequest(request) || row.commandId !== request.arguments.taskId ||
+        row.digest !== await readRequestDigest(request)) throw new PinWriteRejected("stale", "saved-command-unavailable");
+    return request;
+  }
+
+  private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
+    fields: { target?: { kind: "topic"; id: string }; changed?: boolean; eventId?: string } = {}): Promise<OverviewRequestRow | null> {
+    const result = { requestId: claimed.id, taskId: claimed.commandId, commandId: claimed.commandId,
+      op: claimed.tool, status, code, ...fields };
+    return (await this.db.query<OverviewRequestRow>(
+      "update forum_control_request set finished_at=clock_timestamp(),outcome=$2,outcome_code=$3,result=$4::jsonb,input=null " +
+      "where id=$1 and command_id=$5 and replay_of is null and accepted_at is not null and started_at is not null " +
+      "and finished_at is null " + (status === "committed" ? "and expires_at>clock_timestamp() " : "") +
+      "returning " + projection, [claimed.id, status, code, JSON.stringify(result), claimed.commandId])).rows[0] ?? null;
+  }
+
+  /** Only a successful durable claimant can enter. Use exactly the native
+   * connection which owns BEGIN/COMMIT; Drizzle executes queries on that
+   * Client without opening a nested transaction. Topic lock comes FIRST,
+   * matching the existing web writer, then account/session/grant/request.
+   * The last UPDATE records the command receipt AND single-step progress.
+   * Any failure after the domain effect/History rolls the entire tx back. */
+  async completePin(claimed: OverviewRequestRow, client: Client): Promise<OverviewRequestRow | null> {
+    this.lifecycle.assertConnection(client);
+    if (!claimed.commandId || claimed.replayOf || !claimed.startedAt || claimed.finishedAt ||
+        !isPinWriteTool(claimed.tool)) return null;
+    try {
+      return await this.transaction(async () => {
+        await this.db.query("set transaction isolation level read committed");
+        const initial = await this.row(claimed.id);
+        if (!this.sameClaim(initial, claimed)) return null;
+        if (initial.expired) throw new PinWriteRejected("stale", "delivery-expired");
+        const request = await this.writeInput(initial);
+        // A non-locking lookup only locates the native topic lock. The
+        // immutable preparation and live delegation are checked again below.
+        const artifact = (await this.db.query<{ artifact: unknown }>(
+          "select artifact from forum_control_request where artifact_id=$1 and grant_id=$2 and owner_id=$3 and session_id=$4 " +
+          "and tool='prepare_task' and outcome='read-ok' and receipt_comment_id is not null and artifact_expires_at>clock_timestamp()",
+          [initial.commandId, initial.grantId, initial.ownerId, initial.sessionId])).rows[0]?.artifact;
+        const expected = await preparedPin(artifact, initial.grantId, request.arguments.taskId, request.tool);
+        if (!expected) throw new PinWriteRejected("stale", "prepared-step-unavailable");
+        const outcome = await applyTopicPin(drizzle(client), {
+          topicId: expected.topicId, actorId: initial.ownerId, isPinned: request.tool === "pin_topic",
+        }, withOwnerUserMeasureAdmission(this.binding.ownerUserId), {
+          expected,
+          admit: async () => {
+            const grant = await this.lockedGrant(initial.grantId, initial.ownerId, initial.sessionId, writeScope);
+            const locked = await this.row(initial.id, true);
+            if (!this.sameClaim(locked, claimed)) throw new PinWriteRejected("conflict", "claim-closed");
+            if (locked.expired) throw new PinWriteRejected("stale", "delivery-expired");
+            if (!await effectivePermission(this.db, grant.userId, "forum.topic.pin", this.binding.ownerUserId))
+              throw new ForumControlDenied();
+            const current = await this.writeInput(locked);
+            const saved = await this.readArtifact(request.arguments.taskId, grant);
+            const baseline = saved?.tool === "prepare_task"
+              ? await preparedPin(saved.artifact, grant.id, current.arguments.taskId, current.tool) : null;
+            if (!baseline || Object.keys(expected).some(key =>
+                baseline[key as keyof typeof baseline] !== expected[key as keyof typeof expected]))
+              throw new PinWriteRejected("stale", "prepared-step-unavailable");
+          },
+        });
+        const finished = await this.writeReceipt(claimed, "committed", outcome.changed ? "topic-pin-changed" : "topic-pin-already-set", {
+          target: { kind: "topic", id: expected.topicId }, changed: outcome.changed,
+          ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
+        });
+        if (!finished) throw new PinWriteRejected("stale", "delivery-expired");
+        return finished;
+      });
+    } catch (error) {
+      // AuthLifecycleTransaction guarantees rollback before returning a
+      // normal domain/query error. An uncertain BEGIN/COMMIT/ROLLBACK makes
+      // the connection unusable; never manufacture a negative receipt then.
+      if (!this.lifecycle.connectionUsable) throw error;
+      const failure = writeFailure(error);
+      return this.transaction(async () => {
+        // This tx only records proven no-effect evidence. It never admits
+        // a revoked grant, takes a domain lock or publishes a receipt.
+        const locked = await this.row(claimed.id, true);
+        if (!this.sameClaim(locked, claimed)) return null;
+        return this.writeReceipt(claimed, failure.status, failure.code);
+      });
+    }
+  }
+
   /** Called under the caller's live delegation lock by read-only planning.
    * A private artifact cannot be used before its matching GitHub receipt. */
   async readArtifact(id: string, grant: ForumControlGrant): Promise<{ tool: string; artifact: Record<string, unknown> } | null> {
@@ -212,11 +415,20 @@ export class PostgresOverviewRequests {
   }
 
   /** A status lookup is deliberately unable to invoke a reader or dispatcher. */
-  inspect(id: string, grant: ForumControlGrant): Promise<OverviewRequestRow | null> {
-    return this.withRequest(id, grant, async row => {
-      if (row.expired) await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [id]);
+  inspect(id: string, grant: ForumControlGrant, allowReboundWrite = false): Promise<OverviewRequestRow | null> {
+    return this.withStatusRequest(id, grant, async row => {
+      if (row.expired && !row.commandId)
+        await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [row.id]);
+      if (row.commandId && row.receiptExpired) return null;
       return row;
-    });
+    }, allowReboundWrite);
+  }
+
+  /** The single canonical request is also the durable task-step progress.
+   * This lookup cannot resume an accepted or started command. */
+  async inspectTaskWrite(taskId: string, grant: ForumControlGrant): Promise<OverviewRequestRow | null> {
+    const row = await this.command(taskId);
+    return row ? this.inspect(row.id, grant) : null;
   }
 
   /** Only a server-confirmed App receipt comment can be recorded. The caller
@@ -224,8 +436,8 @@ export class PostgresOverviewRequests {
   recordReceiptPublication(id: string, grant: ForumControlGrant, receiptRef: string,
     commentId: string, previousCommentId: string | null = null): Promise<OverviewRequestRow | null> {
     if (!validCommentId(commentId)) return Promise.resolve(null);
-    return this.withRequest(id, grant, async row => {
-      if (row.expired || !row.finishedAt || row.receiptRef !== receiptRef) return null;
+    return this.withStatusRequest(id, grant, async row => {
+      if ((row.commandId ? row.receiptExpired : row.expired) || !row.finishedAt || row.receiptRef !== receiptRef) return null;
       // Two publishers can race after GitHub accepted the same opaque ref.
       // Preserve the first recorded comment unless the caller has verified
       // that exact previous comment is missing/mismatched.
@@ -233,9 +445,9 @@ export class PostgresOverviewRequests {
       const result = await this.db.query<OverviewRequestRow>(
         "update forum_control_request set receipt_comment_id=$2 where id=$1 and finished_at is not null " +
         "and receipt_comment_id is not distinct from $3 returning " + projection,
-        [id, commentId, previousCommentId]);
+        [row.id, commentId, previousCommentId]);
       return result.rows[0] ?? null;
-    });
+    }, true);
   }
 
   /** The protected payload is not returned by inspect/register/claim. The
@@ -243,7 +455,7 @@ export class PostgresOverviewRequests {
   readPublished(id: string, grant: ForumControlGrant, receiptRef: string, commentId: string,
     admitProjection: (grant: ForumControlGrant, tool: string, args: Record<string, unknown>, result: Record<string, unknown>) => Promise<boolean> = async () => false): Promise<OverviewOutcome | null> {
     return this.withRequest(id, grant, async (row, currentGrant) => {
-      if (row.expired || !row.finishedAt || row.receiptRef !== receiptRef || row.receiptCommentId !== commentId) return null;
+      if (row.commandId || row.expired || !row.finishedAt || row.receiptRef !== receiptRef || row.receiptCommentId !== commentId) return null;
       if (row.outcome === "denied" || row.outcome === "unavailable" || row.outcome === "stale" || row.outcome === "conflict")
         return { status: row.outcome, ...(row.code ? { code: row.code } : {}) };
       if (row.outcome !== "read-ok") return null;
@@ -255,4 +467,21 @@ export class PostgresOverviewRequests {
       return isRecord(payload) ? { status: "read-ok", result: payload, ...(row.code ? { code: row.code } : {}) } : null;
     });
   }
+
+  /** Minimal committed/negative receipt only, with fresh read delegation,
+   * matching verified GitHub envelope, and current native permission. */
+  readPublishedWrite(id: string, grant: ForumControlGrant, receiptRef: string,
+    commentId: string): Promise<Record<string, unknown> | null> {
+    return this.withStatusRequest(id, grant, async (row, current) => {
+      if (!row.commandId || row.receiptExpired || !row.finishedAt || row.receiptRef !== receiptRef ||
+          row.receiptCommentId !== commentId || !isPinWriteTool(row.tool) ||
+          !await effectivePermission(this.db, current.userId, "forum.topic.pin", this.binding.ownerUserId)) return null;
+      const payload = (await this.db.query<{ result: unknown }>("select result from forum_control_request where id=$1", [row.id])).rows[0]?.result;
+      if (!isRecord(payload) || payload.requestId !== row.id || payload.commandId !== row.commandId ||
+          payload.taskId !== row.commandId || payload.op !== row.tool || payload.status !== row.outcome ||
+          payload.code !== row.code) return null;
+      return payload;
+    }, true);
+  }
+
 }
