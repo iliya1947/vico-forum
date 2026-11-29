@@ -88,7 +88,8 @@ def describe_mcp(reply):
             "delivery-expired", "request-id-conflict", "write-unconfirmed", "expired-attempt-unconfirmed",
             "topic-pin-changed", "topic-pin-already-set", "topic-pin-baseline-changed", "prepared-step-mismatch",
             "expired-attempt-closed", "write-rolled-back", "write-admission-denied",
-            "previous-step-pending", "previous-step-failed", "task-step-in-progress", "not-dispatched", "task-progress-changed")
+            "previous-step-pending", "previous-step-failed", "task-step-in-progress", "not-dispatched", "task-progress-changed",
+            "topic-closure-changed", "topic-closure-already-set", "topic-closure-baseline-changed")
         if "status" in content:
             diagnostic("mcp-state-" + safe_state(content["status"], states))
         if "code" in content:
@@ -606,6 +607,30 @@ def run():
         assert retained["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-e-rebound-minimal-receipts", flush=True)
+
+        reset_introspection_budget()
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        mixed = prepare_group("compound", [[("close_topic", a), ("unpin_topic", a), ("reopen_topic", a)]])
+        assert mixed["targets"][0]["steps"][1]["after"] == [0]
+        assert mixed["targets"][0]["steps"][2]["after"] == [0, 1]
+        receipts = []
+        for index, op in enumerate(("close_topic", "unpin_topic", "reopen_topic")):
+            result = call_write(op, coords(mixed, 0, index))
+            assert result["status"] == "committed" and result["changed"] is True
+            receipts.append(result)
+        reset_introspection_budget()
+        projection = completed_tool("read_topic", {"topicId": a})["result"]["projection"]
+        assert projection["isClosed"] is False and projection["isPinned"] is False
+        assert str(projection["closureVersion"]) == receipts[2]["version"]
+        assert int(receipts[2]["version"]) == int(receipts[0]["version"]) + 1
+        assert states(progress(mixed)) == [["committed", "committed", "committed"]]
+        actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+            if e["eventId"] in {result["eventId"] for result in receipts}]
+        assert [e["action"] for e in actual] == ["topic.reopened", "topic.unpinned", "topic.closed"]
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-mixed-topic-flags", flush=True)
+        reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
         assert owner.request.post(issuer + "/sign-out", headers={"Origin": origin}, data={}).ok
