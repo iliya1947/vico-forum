@@ -187,3 +187,59 @@ U3 не начинать до coordinator PASS U2; merge не выполнять
 ## U2 correction handoff (29.11.2026)
 
 PR #406, новый stable exact head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`, предыдущий reviewed HOLD head `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`, accepted U1 base `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` неизменён. U2-F01/F02 implementation correction передана Business-Мире. Проверены exact diff, route inventory, strict AUTH-02b fixture preservation, layout/credential/store/context consumers, acceptance workflow wiring и синтаксис Python/JS/YAML/shell. [Evidence, решения и ограничения](../stages/user-ai/U2-RESULT.md). CI/acceptance не запускались и не анализировались Адой. Повторный coordinator checkpoint ожидается; U3 не начат.
+
+
+## U2 correction 2 — coordinator HOLD
+
+Business-Мира повторно проверила exact head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Решение: **HOLD**. U2-F01 закрыт; direct U2 acceptance добавлен, но полный PASS U2-F02 ещё не доказан из-за нового runtime blocker.
+
+### U2-F03 — post-turn Escape/focus lifecycle
+
+Direct U2 Chromium acceptance `46224127910` на exact head дважды завершился failure в одном месте: `tests/browser/user-ai-u2/check.py:287`, `close_panel(page)`. После completed Hebrew turn `page.keyboard.press("Escape")` не закрывает видимый desktop Consultant dialog. Business-Мира выполнила один diagnostic rerun failed job на том же SHA; он повторил failure на той же строке.
+
+Correction requirements:
+
+1. Гарантировать Escape-close после completed/error turn в real desktop Chromium.
+2. Не менять acceptance на click Close и не добавлять искусственный focus перед Escape, скрывающий defect.
+3. Учесть pending → completed focus lifecycle: submit может становиться disabled; исправление не должно красть focus, если пользователь сознательно ушёл на разрешённую background surface desktop nonmodal режима.
+4. Добавить unit/source regression именно для post-send Escape/focus, а не только pre-send Escape.
+5. Повторно проверить close/reopen/Finish, mobile modal Escape/focus return, route/locale continuity и error result как связанный focus lifecycle.
+
+Connected evidence доказывает внешний симптом. Точный `document.activeElement` в момент failure не логировался; конкретная focus target **не проверена** и не должна выдаваться за установленный факт.
+
+### U2-F04 — existing Owner dialog consumer после добавления Consultant dialog
+
+SA05 run `46224127821` упал после успешных Owner/EN/RU/HE modal cases на `tests/browser/sa05/check.py:142`: unscoped `locator('dialog')` теперь разрешается одновременно в открытый `.owner-deactivation-dialog` и независимый closed `.consultant-panel`.
+
+Correction requirements:
+
+1. Не менять production Owner behavior и не ослаблять privacy assertion.
+2. Bounded integration correction: Owner-specific assertions SA05 должны выбирать точный `.owner-deactivation-dialog` или эквивалентный точный role/name locator.
+3. Сохранить проверку `SA05_PRIVATE_SQL_SECRET` и более позднюю проверку отсутствия именно Owner dialog; не заменять их общими/слабыми assertions.
+4. Повторно найти весь класс generic `dialog` consumers; coordinator search нашёл unscoped `locator('dialog')` в SA05, но авторская проверка должна подтвердить весь актуальный source на новом head.
+5. Не расширять correction на ChatGPT-control или Admin/Moderation AI.
+
+### Состояние coordinator evidence
+
+1. Main CI `46224128038` — полностью PASS.
+2. AUTH-02b `46224127825` — PASS, поэтому U2-F01 CLOSED.
+3. AP-10, AUTH-05, SA01, SA03, SA04-J12/K5, SA06, SA07, SA08, Topic Watch/Bookmarks, Own topic title, Personal Mute/Block — PASS на exact head.
+4. Direct U2 acceptance `46224127910` — FAIL дважды на U2-F03.
+5. SA05 `46224127821` — FAIL на U2-F04.
+6. Active exact-head runs отсутствуют.
+
+Эти CI/acceptance результаты принадлежат coordinator cycle и **не являются основанием авторской проверки Ады**.
+
+### Обязательный self-check correction 2
+
+1. Начать с полного U2 contract и findings F03/F04, а не только изменённых строк.
+2. Проверить focus lifecycle до конечного browser consumer и все affected dialog selectors.
+3. Убедиться, что accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` не изменён и branch остаётся stacked.
+4. Не запускать и не анализировать CI/acceptance.
+5. После нового stable exact head обновить author evidence и передать Business-Мире bounded diff.
+
+**Информация не проверена** до нового coordinator cycle: сценарии direct U2 acceptance после прежней точки F03, physical mobile OS keyboard и actual desktop zoom.
+
+U3 не начинать до coordinator PASS U2; merge не выполнять.
