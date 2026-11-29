@@ -13,6 +13,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
 import { takeReadPage, type TimedReadCursor } from "./read-page";
 import {
+  adminHistory,
   authzRoles,
   authzRolePermissions,
   authzUserPermissionOverrides,
@@ -669,6 +670,78 @@ async function publicationFingerprint(input: unknown): Promise<string> {
   const payload = new TextEncoder().encode(JSON.stringify(input));
   const hash = await crypto.subtle.digest("SHA-256", payload);
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** A bounded snapshot of the pin-specific state and target identity. The
+ * latest immutable canonical pin/unpin History position is the ABA-safe
+ * revision, including when the topic currently has no pin row. */
+export interface TopicPinPreparation {
+  topicId: string;
+  titleRevisionId: string;
+  sectionId: string;
+  visibilityVersion: number;
+  locationVersion: string;
+  isPinned: boolean;
+  pinPosition: string;
+}
+
+export interface TopicPinResult {
+  isPinned: boolean;
+  changed: boolean;
+  historyEventId: string | null;
+}
+
+type PinTransaction = Pick<ForumTransaction, "select" | "insert" | "delete" | "execute">;
+
+async function readPinPreparation(database: Pick<ForumTransaction, "select">, topicId: string): Promise<TopicPinPreparation | undefined> {
+  const [state] = await database.select({
+    topicId: forumTopics.id,
+    titleRevisionId: forumTopics.currentTitleRevisionId,
+    sectionId: forumTopics.sectionId,
+    visibilityVersion: forumTopics.visibilityVersion,
+    locationVersion: sql<string>`${forumTopics.locationVersion}::text`,
+    isPinned: sql<boolean>`exists(select 1 from ${forumTopicPins} where ${forumTopicPins.topicId}=${forumTopics.id})`,
+    pinPosition: sql<string>`coalesce((select max(${adminHistory.position}) from ${adminHistory}
+      where ${adminHistory.targetType}='topic' and ${adminHistory.targetId}=${forumTopics.id}
+        and ${adminHistory.action} in ('topic.pinned','topic.unpinned')),0)::text`,
+  }).from(forumTopics).where(and(eq(forumTopics.id, topicId), eq(forumTopics.isHidden, false)));
+  return state;
+}
+
+/** Caller owns the actual transaction, from the topic lock through COMMIT.
+ * The web route supplies its existing permission admission; a prepared command
+ * additionally locks and revalidates its delegation and durable step via admit.
+ * No new domain locks after History. The caller may persist the receipt using
+ * this same transaction before committing; errors must propagate to rollback.
+ * Read committed is required so the snapshot is fresh after the topic lock. */
+export async function applyTopicPin(
+  tx: PinTransaction,
+  input: { topicId: string; actorId: string; isPinned: boolean },
+  measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction,
+  prepared?: { expected: TopicPinPreparation; admit: () => Promise<void> },
+): Promise<TopicPinResult> {
+  const { topicId, actorId, isPinned } = input;
+  const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
+    .from(forumTopics).where(eq(forumTopics.id, topicId)).for("no key update");
+  if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) {
+    await prepared.admit();
+    const current = await readPinPreparation(tx, topicId);
+    if (!current || Object.keys(current).length !== Object.keys(prepared.expected).length ||
+        (Object.keys(current) as (keyof TopicPinPreparation)[]).some(key => current[key] !== prepared.expected[key]))
+      throw new ForumStateConflictError("topic pin baseline changed");
+  }
+  const changed = isPinned
+    ? await tx.insert(forumTopicPins).values({ topicId, pinnedByUserId: actorId })
+      .onConflictDoNothing({ target: forumTopicPins.topicId }).returning({ topicId: forumTopicPins.topicId })
+    : await tx.delete(forumTopicPins).where(eq(forumTopicPins.topicId, topicId)).returning({ topicId: forumTopicPins.topicId });
+  const historyEventId = changed.length ? await appendForumHistory(tx, actorId, {
+    action: isPinned ? "topic.pinned" : "topic.unpinned", targetType: "topic", targetId: topicId,
+    context: { before: !isPinned, after: isPinned },
+  }) : null;
+  return { isPinned, changed: changed.length > 0, historyEventId };
 }
 
 export class DrizzleForumRepository {
@@ -2389,33 +2462,19 @@ export class DrizzleForumRepository {
     });
   }
 
+  readTopicPinPreparation(topicId: string): Promise<TopicPinPreparation | undefined> {
+    return readPinPreparation(this.database, topicId);
+  }
+
   async pinTopic(topicId: string, pinnedByUserId: string): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
-        .from(forumTopics)
-        .where(eq(forumTopics.id, topicId))
-        .for("no key update");
-      if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
-      await assertActiveAccountForDrizzleMutation(tx, pinnedByUserId);
-      await this.measureAdmission(tx, pinnedByUserId, "admin.forum");
-      const changed = await tx.insert(forumTopicPins)
-        .values({ topicId, pinnedByUserId })
-        .onConflictDoNothing({ target: forumTopicPins.topicId }).returning({topicId:forumTopicPins.topicId});
-      if (changed.length) await appendForumHistory(tx,pinnedByUserId,{action:"topic.pinned",targetType:"topic",targetId:topicId,context:{before:false,after:true}});
+    await this.database.transaction(async tx => {
+      await applyTopicPin(tx, { topicId, actorId: pinnedByUserId, isPinned: true }, this.measureAdmission);
     });
   }
 
   async unpinTopic(topicId: string, actorId: string): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
-        .from(forumTopics)
-        .where(eq(forumTopics.id, topicId))
-        .for("no key update");
-      if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      await this.measureAdmission(tx, actorId, "admin.forum");
-      const changed=await tx.delete(forumTopicPins).where(eq(forumTopicPins.topicId, topicId)).returning({topicId:forumTopicPins.topicId});
-      if(changed.length)await appendForumHistory(tx,actorId,{action:"topic.unpinned",targetType:"topic",targetId:topicId,context:{before:true,after:false}});
+    await this.database.transaction(async tx => {
+      await applyTopicPin(tx, { topicId, actorId, isPinned: false }, this.measureAdmission);
     });
   }
 
