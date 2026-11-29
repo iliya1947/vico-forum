@@ -404,3 +404,156 @@ Correction requirements:
 Не считать U2-F02 закрытым до полного direct connected PASS после исправления всего пакета. **Информация не проверена**: physical mobile OS keyboard и literal desktop browser zoom; текущая automation использует reduced viewport/reflow + CDP 2x proxy evidence.
 
 U3 остаётся заблокирован.
+
+
+## Checkpoint 4 — head e02b26a
+
+Reviewed exact head: `e02b26a00d668bb0c1561df87b05350e5eace806`.  
+Previous HOLD head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.  
+Accepted U1 base: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.  
+`main` remains `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+
+Итог: **HOLD**.
+
+Business-Мира завершила весь доступный coordinator cycle до конца: correction diff, весь U2 result относительно accepted U1, основной CI, все triggered regression acceptance и все 15 direct-U2 browser groups. Проверка не остановлена после первого failure.
+
+### Полный source review
+
+Correction `e600b7e…e02b26a` проверена полностью: 6 commits, 19 correction files; полный U2 diff от accepted U1 — 25 files. #406 остаётся stacked непосредственно на accepted U1; lower stage не изменён.
+
+Подтверждено:
+
+1. F05 correction не меняет production timing: UI fixture на 401/409 проверяет status/headers/request и observable cleanup, а exact error DTO — отдельным real Worker request; retries/sleeps/mocked response не добавлены.
+2. Session continuity теперь привязана к domain-separated SHA-256 observation canonical session ID + actor, а не к bearer token; смена session ID при том же actor сбрасывает private consultation.
+3. Store freshness gate отменяет pending, скрывает actor text/result от render/send на suspension, сохраняет same-session turns/draft только в памяти и не принимает late response.
+4. Locale loader выдаёт fresh observation, Worker делает authenticated framework HTML/Router data `private, no-store`; expected actor/session guards остаются mismatch guards и не становятся authority.
+5. Cross-context notification передаёт только константу, без user/session/consultation/private payload.
+6. F07 harness действительно выполняет независимые groups с isolated contexts/accounts и агрегирует failures в конце.
+7. Credential isolation, context-entry boundaries, no-persistence, EN/RU/HE, RTL/modal/focus, Editor canaries, accepted U1 server navigation/authorization и shared auth/runtime reverse consumers повторно проверены. Нового подтверждённого production blocker в остальных U2 boundaries не найдено.
+8. Broad auth/runtime changes проверены также существующими exact-head regression suites; подтверждённой regression вне U2 нет.
+
+### Основной CI
+
+CI run `46269407991` — **SUCCESS** полностью.
+
+`checks` PASS:
+
+1. accepted migration history;
+2. Lint;
+3. Typecheck;
+4. Test;
+5. Build;
+6. Build UI preview;
+7. migration metadata;
+8. Drizzle schema parity.
+
+`database` PASS:
+
+1. PostgreSQL 17 migrations/constraints;
+2. schema manifest/runtime privileges;
+3. split-authority provisioning;
+4. credential diagnostics/recovery/bootstrap compensation;
+5. Worker build/smoke;
+6. Better Auth Complaints HTTP smoke;
+7. AccountState late-deactivation;
+8. protected Owner resource/alias smoke.
+
+### Общие regression acceptance
+
+Все triggered generic/regression checks на exact head завершились **SUCCESS**; active runs отсутствуют.
+
+В том числе PASS: AUTH-02b, AUTH-05, AP-10, SA-01, SA-03, SA04-J12/K5/L3/M2/N/S, SA05, SA06, SA07, SA08, Topic Watch, Topic Bookmarks, Own topic title, Personal Mute/Block.
+
+### Direct U2 acceptance — полный агрегированный результат
+
+Run `46269407950` завершился FAILURE, но F07 aggregation сработала: **все 15 groups были реально выполнены**, включая группы после failures.
+
+PASS — 10 groups:
+
+1. `guest-en`;
+2. `guest-ru`;
+3. `guest-he`;
+4. `desktop-lifecycle`;
+5. `context-entries`;
+6. `continuity-chain`;
+7. `logout-local`;
+8. `stale-409`;
+9. `revoked-401`;
+10. `mobile-rtl-viewport`.
+
+FAIL — 5 groups:
+
+1. `cross-context-logout`;
+2. `cross-context-switch`;
+3. `cross-context-same-actor-relogin`;
+4. `cross-context-same-session`;
+5. `permission-downgrade`.
+
+Все пять failures имеют **одну и ту же точку до своих различающихся auth/permission mutations**:
+
+`tests/browser/user-ai-u2/check.py:533`
+
+```python
+page.wait_for_function("!document.hasFocus()")
+```
+
+Каждая группа timeout на этом precondition в `other_page`. Следовательно этот run **не доказывает production failure F06**: logout/switch/relogin/downgrade действия в этих пяти groups ещё не были достигнуты.
+
+### U2-F05 — CLOSED
+
+Direct groups `stale-409` и `revoked-401` обе PASS.
+
+1. Real stale actor POST получил canonical 409.
+2. UI cleanup/revalidation завершились без прежнего response-body race.
+3. Fresh actor B consultation создана отдельно.
+4. Independently seeded DB revocation получил real 401 и очистил consultation.
+5. Exact 409/401 error DTO проверен отдельным real Worker request.
+
+### U2-F07 — CLOSED
+
+Harness больше не fail-fast на уровне whole suite:
+
+1. после пяти cross-context failures была выполнена финальная `mobile-rtl-viewport` group и она PASS;
+2. все 15 group results записаны;
+3. workflow завершил failure только после агрегирования списка failed groups.
+
+### U2-F06 — OPEN: production correction source-reviewed, connected evidence заблокирован
+
+Source correction freshness barrier не опровергнута текущим run, но обязательные connected cross-context cases не дошли до проверяемых transitions. Поэтому F06 нельзя закрыть.
+
+### U2-F08 — invalid cross-context focus precondition в connected fixture
+
+Это current-task **verification-harness defect**, а не установленный production defect.
+
+Факты:
+
+1. `real_focus` отключает CDP focus emulation и вызывает `page.bring_to_front()`.
+2. `other_page` после активации второй page требует, чтобы исходная page обязательно дала `document.hasFocus() === false`.
+3. В actual headless Chromium этого не произошло ни в одном из пяти независимых scenarios; все пять timeout на одной строке 533.
+4. Failure происходит до sign-out/account switch/relogin/permission mutation, поэтому outcome F06 не проверяется.
+5. Остальные 10 groups, включая 409/401 и mobile/RTL, выполняются независимо и PASS.
+
+Correction requirements:
+
+1. Исправить только cross-context acceptance precondition/driver, не менять production freshness code без нового runtime evidence.
+2. Не использовать обязательное `!document.hasFocus()` как доказательство перехода, пока выбранный Chromium primitive реально не обеспечивает этот observable state в CI.
+3. Cross-context logout/switch/relogin должны использовать реальные browser pages с общими cookies и реальные native auth actions/notification path; исходная page должна доказуемо скрыть old private canary и не отправить Consultant POST до canonical refresh.
+4. Same-session return и permission-downgrade должны упражнять реальный production freshness trigger через browser lifecycle/visibility/focus mechanism, который фактически воспроизводим в connected Chromium. Не подменять это ручным `window.dispatchEvent` или прямым вызовом внутренней функции.
+5. Сохранить пять groups независимыми; один failure не должен скрывать остальные.
+6. Сохранить уже проходящие F05/F07 groups и все прежние strict assertions.
+7. Ада обязана проверить весь исправленный cross-context class и весь direct fixture до конца на source level, но не запускает/не анализирует CI/acceptance.
+
+### Решение checkpoint 4
+
+1. U2-F01 — CLOSED.
+2. U2-F03 — CLOSED.
+3. U2-F04 — CLOSED.
+4. U2-F05 — CLOSED.
+5. U2-F07 — CLOSED.
+6. U2-F06 — OPEN до connected proof.
+7. U2-F08 — OPEN, bounded acceptance-driver correction.
+8. U2-F02 — OPEN до полного direct connected PASS.
+9. Новых подтверждённых production defects после полного source/CI/regression/direct-group review не найдено.
+10. U3 остаётся заблокирован.
+
+**Информация не проверена**: фактические F06 cross-context outcomes на этом head из-за F08; physical mobile OS keyboard и literal desktop browser zoom. Текущая mobile automation подтверждает reduced viewport/reflow + real CDP 2x proxy evidence.
