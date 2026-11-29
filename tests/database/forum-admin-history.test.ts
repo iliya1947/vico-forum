@@ -602,6 +602,64 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await client.query("update forum_control_grant set revoked_at=timezone('UTC',clock_timestamp()) where id=$1",[actor.id]);
   await expect(store.inspectTaskProgress(task.manifest.taskId,actor)).rejects.toThrow();
  });
+ it("shares native closure versions and History between the web route and the connected command",async()=>{
+  const web="stage-f-closure-web",connected="stage-f-closure-connected";await topic(web);await topic(connected);
+  const actor=await grant();
+  const flagHistory=async(id:string)=>(await client.query("select action,actor_id,context from admin_history where target_type='topic' and target_id=$1 order by position",[id])).rows;
+  for(const [op,intent,wanted] of [["close_topic","closeTopic",true],["close_topic","closeTopic",true],["reopen_topic","reopenTopic",false]] as const){
+   const base=(await repository.readTopicFlagPreparation(web))!;
+   const write=await claimed(actor,connected,op);
+   const expectedChanged=base.isClosed!==wanted;
+   expect(await route("manager",web,{intent,editorActorId:"manager",expectedClosureVersion:String(base.closureVersion)})).toMatchObject({status:302});
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const webState=(await repository.readTopicFlagPreparation(web))!,actual=(await repository.readTopicFlagPreparation(connected))!;
+   expect([actual.isClosed,actual.closureVersion]).toEqual([webState.isClosed,webState.closureVersion]);
+   const receipt=(await state(write.row.id)).result;
+   expect(receipt).toMatchObject({changed:expectedChanged,version:String(webState.closureVersion),target:{kind:"topic",id:connected}});
+   if(expectedChanged){
+    expect((await client.query("select action,target_id from admin_history where id=$1",[receipt.eventId])).rows)
+     .toEqual([{action:wanted?"topic.closed":"topic.reopened",target_id:connected}]);
+   }else expect(receipt).not.toHaveProperty("eventId");
+   expect(await flagHistory(connected)).toEqual(await flagHistory(web));
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  }
+  expect(await flagHistory(connected)).toHaveLength(2);
+ });
+ it("executes mixed pin and closure causal steps on the exact joint snapshot",async()=>{
+  const id="stage-f-mixed-flags";await topic(id);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"pin_topic"},{topicId:id,op:"close_topic"},{topicId:id,op:"unpin_topic"},{topicId:id,op:"reopen_topic"}]]);
+  const ids=new Set<string>();
+  for(let index=0;index<4;index++){
+   const write=await admitStep(actor,task.request(0,index));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const receipt=(await state(write.row.id)).result;
+   expect(receipt.changed).toBe(true);ids.add(receipt.eventId);
+  }
+  const final=(await repository.readTopicFlagPreparation(id))!;
+  expect(final).toMatchObject({isPinned:false,isClosed:false,closureVersion:2});
+  const rows=(await client.query("select id,action from admin_history where target_id=$1 order by position",[id])).rows;
+  expect(rows.map(x=>x.action)).toEqual(["topic.pinned","topic.closed","topic.unpinned","topic.reopened"]);
+  expect(new Set(rows.map(x=>x.id))).toEqual(ids);
+ });
+ it("rejects closure ABA and hidden targets before effects and rolls back closure on receipt failure",async()=>{
+  const id="stage-f-closure-stale";await topic(id);
+  const actor=await grant(),write=await claimed(actor,id,"close_topic");
+  await forum.setTopicClosed({topicId:id,actorId:"manager",isClosed:true,expectedClosureVersion:0});
+  await forum.setTopicClosed({topicId:id,actorId:"manager",isClosed:false,expectedClosureVersion:1});
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"stale",code:"topic-closure-baseline-changed"});
+  const before=(await repository.readTopicFlagPreparation(id))!;
+  const rollback=await claimed(actor,id,"close_topic");
+  await client.query("create function reject_f_closure_receipt() returns trigger language plpgsql as $begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end$; create trigger reject_f_closure_receipt before update on forum_control_request for each row execute function reject_f_closure_receipt()");
+  try{
+   expect(await store.completeTopicFlag(rollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readTopicFlagPreparation(id)).toEqual(before);
+  }finally{await client.query("drop trigger reject_f_closure_receipt on forum_control_request;drop function reject_f_closure_receipt()");}
+  const hidden=await claimed(actor,id,"close_topic");
+  await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=clock_timestamp() where id=$1",[id]);
+  expect(await store.completeTopicFlag(hidden.claim,client)).toMatchObject({outcome:"denied"});
+  expect((await client.query("select is_closed,closure_version from forum_topics where id=$1",[id])).rows[0]).toEqual({is_closed:false,closure_version:2});
+  expect((await client.query("select action from admin_history where target_id=$1 order by position",[id])).rows).toEqual([{action:"topic.closed"},{action:"topic.reopened"}]);
+ });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
   const actor=await grant();const stale=await claimed(actor,id);
