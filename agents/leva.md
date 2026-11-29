@@ -13,6 +13,6 @@
 Лёва передал исправления C-F01 и C-F02 на exact head #405 `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. Source-level self-check завершён. Повторный coordinator checkpoint и применимые CI/acceptance проводит Мира. [Результат](../stages/C/RESULT.md#исправления-c-f01-и-c-f02) · [Review предыдущего head](../stages/C/REVIEW.md)
 
 
-## Stage D ChatGPT-control — исправления переданы Мире
+## Stage D ChatGPT-control — correction принят
 
-Лёва передал исправления D-F01 и D-F02 на exact head #407 `28aba9411c47839258048fad5cec0ec25027ceed`. Повторный coordinator checkpoint и применимые CI/acceptance проводит Мира. [Результат и локальная диагностика](../stages/D/RESULT.md)
+Исправления Лёвы D-F01/D-F02 на #407 exact head `28aba9411c47839258048fad5cec0ec25027ceed` прошли повторный coordinator checkpoint Миры: **PASS**. Stage E передан Лене в #408. Лёва не меняет #408 без новой технической эскалации.
