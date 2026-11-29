@@ -1,16 +1,21 @@
 import {
   isPermissionKey, PERMISSION_CATALOG, type PermissionKey,
 } from "../../authorization/catalog";
-import { ownerAwareEffectivePermissions, isBoundOwner } from "../../authorization/owner";
+import { ownerAwareEffectivePermissions, isBoundOwner, canMutateAuthorization } from "../../authorization/owner";
 import {
-  InvalidAuthorizationInputError, AuthorizationNotFoundError,
+  InvalidAuthorizationInputError, AuthorizationNotFoundError, AuthorizationForbiddenError,
+  AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError,
 } from "../../../db/authorization-error";
 import type {
   AuthorizationManagementCapability, PermissionResolver,
 } from "../../../db/authorization-service";
 import { BLOCK_MANAGE_PRIVILEGED_PERMISSION } from "../../../db/user-measure-authority";
-import type { AuthorizationManagementState, AuthorizationUserManagementState, AuthorizationUserSummary, UserAuthorization } from "../../../db/authorization-repository";
-import type { PreviewRawBaseline, PreviewRoleId } from "./raw-baseline";
+import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
+import type {
+  AuthorizationManagementState, AuthorizationRoleDetails, AuthorizationUserManagementState,
+  AuthorizationUserSummary, UserAuthorization,
+} from "../../../db/authorization-repository";
+import type { PreviewRawBaseline, PreviewRoleId, PreviewPermissionOverride } from "./raw-baseline";
 
 const builtInRoles = {
   user: { id: "builtin-user", slug: "user", displayName: "User", isSystem: true },
@@ -28,13 +33,58 @@ export class P2AuthorizationManagementNotConfiguredError extends Error {
 /** Only the identity fields needed by the canonical management read. */
 export type P2AuthorizationIdentity = Pick<AuthorizationUserSummary, "id" | "name" | "email">;
 
+interface AuthorizationFacts {
+  roles: AuthorizationRoleDetails[];
+  assignments: { userId: string; roleId: string }[];
+  overrides: { userId: string; permission: PermissionKey; effect: PreviewPermissionOverride }[];
+}
+
+/** One controller-local overlay, installed only after a successful mutation. */
+export function createP2AuthorizationState(baseline: PreviewRawBaseline) {
+  let overlay: AuthorizationFacts | undefined;
+  const read = (): AuthorizationFacts => overlay ?? {
+    roles: baseline.roles.map(raw => ({ ...builtInRoles[raw.id], grants: [...raw.grants] })),
+    assignments: baseline.assignments.map(row => ({ userId: row.userId, roleId: builtInRoles[row.roleId]?.id ?? row.roleId })),
+    overrides: baseline.overrides.map(row => ({ ...row })),
+  };
+  return {
+    read,
+    change(operation: (draft: AuthorizationFacts) => void) {
+      const current = read();
+      const draft: AuthorizationFacts = {
+        roles: current.roles.map(role => ({ ...role, grants: [...role.grants] })),
+        assignments: current.assignments.map(row => ({ ...row })),
+        overrides: current.overrides.map(row => ({ ...row })),
+      };
+      operation(draft);
+      overlay = draft;
+    },
+  };
+}
+type AuthorizationState = ReturnType<typeof createP2AuthorizationState>;
+type Writers = Pick<AuthorizationManagementCapability, "createCustomRole" | "renameCustomRole" |
+  "replaceRoleGrants" | "deleteCustomRole" | "assignUserRole" | "setUserOverride">;
+
+function requiredText(value: unknown, field: string): string {
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new InvalidAuthorizationInputError(field + " must not be blank");
+  }
+  return value;
+}
+function roleChoice({ id, slug, displayName, isSystem }: AuthorizationRoleDetails) {
+  return { id, slug, displayName, isSystem };
+}
+
 /**
- * B8a/B8b1/B8b2 share the original permission resolution and read snapshots.
- * Other management operations fail explicitly until their bounded slices.
+ * Read projections and explicitly configured writers share one raw RBAC state.
+ * Standalone readers have no mutation actor; request-bound capabilities also
+ * check the controller's current authenticated session before each mutation.
  */
 export function createP2AuthorizationReadCapability(
   baseline: PreviewRawBaseline,
   transientUsers: () => readonly P2AuthorizationIdentity[] = () => [],
+  state: AuthorizationState = createP2AuthorizationState(baseline),
+  currentRequestActor?: () => string | null,
 ): AuthorizationManagementCapability {
   function readUsers(): P2AuthorizationIdentity[] {
     const users = [...baseline.users.map(({ identity }) => identity), ...transientUsers()]
@@ -45,29 +95,30 @@ export function createP2AuthorizationReadCapability(
     return users;
   }
 
-  function validateUserId(userId: string): void {
-    if (typeof userId !== "string" || userId.trim().length === 0) {
-      throw new InvalidAuthorizationInputError("user id must not be blank");
-    }
+  function readRoleEntries(facts: AuthorizationFacts) {
+    return [...facts.roles].sort((a, b) => Number(b.isSystem) - Number(a.isSystem) || a.slug.localeCompare(b.slug));
   }
 
-  function readRoleEntries() {
-    return baseline.roles.map(raw => ({ role: { ...builtInRoles[raw.id] }, grants: raw.grants }))
-      .sort((a, b) => Number(b.role.isSystem) - Number(a.role.isSystem) || a.role.slug.localeCompare(b.role.slug));
+  function requireRole(facts: AuthorizationFacts, roleId: string): AuthorizationRoleDetails {
+    const role = facts.roles.find(item => item.id === roleId);
+    if (!role) throw new AuthorizationNotFoundError("role does not exist");
+    return role;
   }
 
-  function resolveUser(userId: string, users = readUsers()): UserAuthorization {
+  function requireUser(userId: string, users = readUsers()): void {
     if (!users.some(user => user.id === userId)) {
       throw new AuthorizationNotFoundError("user does not exist");
     }
-    const assignment = baseline.assignments.find((item) => item.userId === userId);
-    const roleId = assignment?.roleId ?? "user";
-    const role = baseline.roles.find((item) => item.id === roleId);
-    if (!role) throw new AuthorizationNotFoundError("assigned role is missing");
+  }
+
+  function resolveUser(userId: string, users = readUsers(), facts = state.read()): UserAuthorization {
+    requireUser(userId, users);
+    const assignment = facts.assignments.find(item => item.userId === userId);
+    const role = requireRole(facts, assignment?.roleId ?? builtInRoles.user.id);
     const grants = [...role.grants].sort();
     const overrides: UserAuthorization["overrides"] = {};
     const effective = new Set<PermissionKey>(grants);
-    for (const override of baseline.overrides.filter(item => item.userId === userId)
+    for (const override of facts.overrides.filter(item => item.userId === userId)
       .sort((a, b) => a.permission.localeCompare(b.permission))) {
       if (override.effect === "inherit") continue;
       overrides[override.permission] = override.effect;
@@ -77,7 +128,7 @@ export function createP2AuthorizationReadCapability(
     }
     const bound = isBoundOwner(userId, baseline.ownerUserId);
     return {
-      role: { ...builtInRoles[roleId] },
+      role: roleChoice(role),
       explicitAssignment: assignment !== undefined,
       grants,
       overrides,
@@ -88,39 +139,35 @@ export function createP2AuthorizationReadCapability(
 
   const read: Pick<AuthorizationManagementCapability, "forUser" | "readManagementState" | "readUserManagementState"> = {
     async readManagementState(): Promise<AuthorizationManagementState> {
-      // All raw reads and projections happen synchronously in this one call;
-      // no cached management result or await between role and user snapshots.
       const users = readUsers();
-      const roles = readRoleEntries().map(({ role, grants }) => ({ ...role, grants: [...grants].sort() }));
+      const facts = state.read();
+      const roles = readRoleEntries(facts).map(role => ({ ...roleChoice(role), grants: [...role.grants].sort() }));
       return {
         roles,
         users: users.sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email) || a.id.localeCompare(b.id))
           .map(user => {
-            const authorization = resolveUser(user.id, users);
+            const authorization = resolveUser(user.id, users, facts);
             return { ...user, role: { ...authorization.role },
               explicitAssignment: authorization.explicitAssignment, authorization };
           }),
       };
     },
     async readUserManagementState(userId: string): Promise<AuthorizationUserManagementState> {
-      validateUserId(userId);
-      // One synchronous snapshot; role choices deliberately omit all grants.
-      // Only the target's own authorization and raw elevated-role membership
-      // are exposed, not the bulk user/role-grant directory.
-      const authorization = resolveUser(userId);
-      const entries = readRoleEntries();
+      requiredText(userId, "user id");
+      const facts = state.read();
+      const authorization = resolveUser(userId, readUsers(), facts);
+      const entries = readRoleEntries(facts);
       return {
         userId,
-        roles: entries.map(({ role }) => role),
-        elevatedRoleIds: entries.filter(({ grants }) => grants.includes(BLOCK_MANAGE_PRIVILEGED_PERMISSION))
-          .map(({ role }) => role.id),
+        roles: entries.map(roleChoice),
+        elevatedRoleIds: entries.filter(role => role.grants.includes(BLOCK_MANAGE_PRIVILEGED_PERMISSION))
+          .map(role => role.id),
         authorization,
       };
     },
     forUser(userId: string): PermissionResolver {
-      validateUserId(userId);
-      // Production resolve() is consistent per handle; has() checks current
-      // server-side authorization state on every call.
+      requiredText(userId, "user id");
+      // resolve() is consistent per handle; has() checks fresh facts.
       let cached: Promise<UserAuthorization> | undefined;
       return {
         resolve() {
@@ -131,30 +178,107 @@ export function createP2AuthorizationReadCapability(
           if (!isPermissionKey(permission)) {
             throw new InvalidAuthorizationInputError("permission must be a known catalog key");
           }
-          if (!readUsers().some(user => user.id === userId)) return false;
-          if (isBoundOwner(userId, baseline.ownerUserId)) {
-            return PERMISSION_CATALOG.includes(permission);
-          }
-          const assignment = baseline.assignments.find((item) => item.userId === userId);
-          const role = baseline.roles.find((item) => item.id === (assignment?.roleId ?? "user"));
-          if (!role) throw new AuthorizationNotFoundError("assigned role is missing");
-          const override = baseline.overrides.find((item) =>
-            item.userId === userId && item.permission === permission);
-          if (override?.effect === "deny") return false;
-          if (override?.effect === "allow") return true;
-          if (override && override.effect !== "inherit") {
-            throw new Error("P2 invalid permission override effect");
-          }
-          return role.grants.includes(permission);
+          const users = readUsers();
+          if (!users.some(user => user.id === userId)) return false;
+          return resolveUser(userId, users).effectivePermissions.includes(permission);
         },
       };
     },
   };
 
-  return new Proxy(read as AuthorizationManagementCapability, {
+  // Each write validates input first, then checks trusted request identity,
+  // active account, fresh permissions and exact Owner policy before changing
+  // even a no-op. Owner is exempt from AP-10 administrative restrictions.
+  function mutate(actorId: string, operation: (draft: AuthorizationFacts) => void): void {
+    requiredText(actorId, "actor id");
+    if (currentRequestActor?.() !== actorId) {
+      throw new AuthorizationForbiddenError("actor is not the authenticated preview user");
+    }
+    const account = baseline.users.find(user => user.identity.id === actorId);
+    if (!account && !readUsers().some(user => user.id === actorId)) throw new AccountMissingError();
+    if (account && account.state.status !== "active") throw new AccountInactiveError();
+    if (!canMutateAuthorization(actorId, baseline.ownerUserId)) {
+      throw new AuthorizationForbiddenError("only the bound owner may mutate authorization");
+    }
+    state.change(draft => {
+      if (!resolveUser(actorId, readUsers(), draft).effectivePermissions.includes("access.authorization.manage")) {
+        throw new AuthorizationForbiddenError("actor cannot manage authorization");
+      }
+      operation(draft);
+    });
+  }
+
+  const writers: Writers = {
+    async createCustomRole(actorId, input) {
+      const slug = requiredText(input.slug, "role slug");
+      if (!/^[a-z][a-z0-9-]{0,62}$/.test(slug)) throw new InvalidAuthorizationInputError("role slug is invalid");
+      const displayName = requiredText(input.displayName, "display name");
+      mutate(actorId, draft => {
+        if (draft.roles.some(role => role.slug === slug)) throw new AuthorizationRoleSlugConflictError("role slug already exists");
+        draft.roles.push({ id: crypto.randomUUID(), slug, displayName, isSystem: false, grants: [] });
+      });
+    },
+    async renameCustomRole(actorId, roleId, input) {
+      requiredText(roleId, "role id");
+      const displayName = requiredText(input.displayName, "display name");
+      mutate(actorId, draft => {
+        const role = requireRole(draft, roleId);
+        if (role.isSystem) throw new AuthorizationNotFoundError("custom role does not exist");
+        role.displayName = displayName;
+      });
+    },
+    async replaceRoleGrants(actorId, roleId, permissions) {
+      if (!Array.isArray(permissions) || !Array.from(permissions).every(isPermissionKey)) {
+        throw new InvalidAuthorizationInputError("permissions must be known catalog keys");
+      }
+      requiredText(roleId, "role id");
+      const grants = [...new Set<PermissionKey>(permissions)];
+      mutate(actorId, draft => { requireRole(draft, roleId).grants = grants; });
+    },
+    async deleteCustomRole(actorId, roleId) {
+      requiredText(roleId, "role id");
+      mutate(actorId, draft => {
+        const role = requireRole(draft, roleId);
+        if (role.isSystem) throw new AuthorizationNotFoundError("custom role does not exist");
+        if (draft.assignments.some(row => row.roleId === roleId)) {
+          throw new AuthorizationRoleAssignedError("role is assigned to users");
+        }
+        draft.roles = draft.roles.filter(row => row.id !== roleId);
+      });
+    },
+    async assignUserRole(actorId, userId, roleId) {
+      requiredText(userId, "user id");
+      requiredText(roleId, "role id");
+      mutate(actorId, draft => {
+        requireRole(draft, roleId);
+        requireUser(userId);
+        draft.assignments = draft.assignments.filter(row => row.userId !== userId);
+        draft.assignments.push({ userId, roleId });
+      });
+    },
+    async setUserOverride(actorId, userId, permission, effect) {
+      if (!isPermissionKey(permission)) throw new InvalidAuthorizationInputError("permission must be a known catalog key");
+      if (effect !== "allow" && effect !== "deny" && effect !== null) {
+        throw new InvalidAuthorizationInputError("override must be allow, deny, or null");
+      }
+      requiredText(userId, "user id");
+      mutate(actorId, draft => {
+        requireUser(userId);
+        draft.overrides = draft.overrides.filter(row => row.userId !== userId || row.permission !== permission);
+        if (effect !== null) draft.overrides.push({ userId, permission, effect });
+      });
+    },
+  };
+
+  // The original application policy makes every writer Owner-only, including
+  // elevated grant addition/removal, role switches and elevated custom deletion.
+  // Only these six explicit writers are configured in the session flow.
+  const configured = currentRequestActor ? { ...read, ...writers } : read;
+  return new Proxy(configured as AuthorizationManagementCapability, {
     get(target, property, receiver) {
-      if (property === "forUser" || property === "readManagementState" || property === "readUserManagementState") return Reflect.get(target, property, receiver);
-      if (typeof property === "symbol") return Reflect.get(target, property, receiver);
+      if (typeof property === "symbol" || Object.hasOwn(target, property)) {
+        return Reflect.get(target, property, receiver);
+      }
       throw new P2AuthorizationManagementNotConfiguredError(property);
     },
   });

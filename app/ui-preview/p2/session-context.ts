@@ -2,12 +2,12 @@ import { safeMailAddress } from "../../auth/auth-mail-contract.server";
 import { verificationMailDestination } from "../../auth/auth-mail-urls.server";
 import type { RouterContextProvider } from "react-router";
 import {
-  AccountSecurityError, type AuthRuntime, type AuthSession, type AuthSessionResolution,
+  AccountSecurityError, authSessionForRequest, type AuthRuntime, type AuthSession, type AuthSessionResolution,
 } from "../../auth/request-context";
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
 import { authorizationContext, authorizationOwnerContext } from "../../authorization/request-context";
-import { createP2AuthorizationReadCapability, type P2AuthorizationIdentity } from "./authorization-read";
+import { createP2AuthorizationReadCapability, createP2AuthorizationState, type P2AuthorizationIdentity } from "./authorization-read";
 import { createP2AccountSecurityRuntime } from "./account-security";
 import { createP2GoogleSocialAdapter, type P2GoogleScenario } from "./google-auth";
 import { previewActorId, type PreviewActor, type PreviewRawBaseline } from "./raw-baseline";
@@ -86,6 +86,8 @@ export interface P2AuthRuntime extends AuthRuntime {
   verificationProofFor(email: string): string | undefined;
   /** Read controller-local account identities, not sessions, methods or credentials. */
   transientAuthorizationUsers(): readonly P2AuthorizationIdentity[];
+  /** Compare the request-bound session with the controller’s current session. */
+  isCurrentAuthorizationSession(session: AuthSession | null): boolean;
 }
 
 export function createP2AuthRuntime(
@@ -162,6 +164,7 @@ export function createP2AuthRuntime(
 
   return {
     security,
+    isCurrentAuthorizationSession(session) { return session !== null && session === current(); },
     transientAuthorizationUsers() {
       return [...registered.values()].map(item => item.account.identity)
         .concat([...transientGoogle.values()].map(item => item.identity))
@@ -566,6 +569,7 @@ export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
 ) {
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario);
+  const authorizationState = createP2AuthorizationState(baseline);
   return {
     runtime,
     async createRequestContext(request: Request): Promise<P2SessionReadContext> {
@@ -574,8 +578,10 @@ export function createP2AuthSessionFlow(
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.
+      const session = authSessionForRequest(context);
       context.set(authorizationContext,
-        createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers()));
+        createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
+          authorizationState, () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null));
       return { context, authHeaders };
     },
   };

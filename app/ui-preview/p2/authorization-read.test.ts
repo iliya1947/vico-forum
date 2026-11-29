@@ -223,7 +223,7 @@ describe("P2-B8a original AuthorizationCapability + production route admission",
     expect(await capability.forUser("not-registered").has("forum.topic.create")).toBe(false);
   });
 
-  it("does not fabricate success for unconfigured targeted/list reads and authorization writers", async () => {
+  it("does not configure generic reads or writers in a standalone reader without a trusted request actor", async () => {
     const capability = createP2AuthorizationReadCapability(baseline());
     for (const method of ["listRoles", "readRole", "listUsers", "resolveUser",
       "createCustomRole", "renameCustomRole", "assignUserRole", "replaceRoleGrants", "setUserOverride", "deleteCustomRole"]) {

@@ -6,7 +6,7 @@ import { AuthorizationNotFoundError, AuthorizationUnavailableError } from "../..
 import { action, headers, loader } from "../../routes/authorization-admin";
 import { createP2RawBaseline } from "./raw-baseline";
 import { createP2AuthSessionFlow } from "./session-context";
-import { createP2AuthorizationReadCapability, P2AuthorizationManagementNotConfiguredError } from "./authorization-read";
+import { createP2AuthorizationReadCapability } from "./authorization-read";
 import { verificationAndSignIn } from "./registration-test-support";
 
 const origin = "https://vico.test";
@@ -203,11 +203,10 @@ describe("P2-B8b1 canonical authorization-management bulk snapshot", () => {
     expect(independent.users.some(user => user.email === email)).toBe(false);
   });
 
-  it("keeps unavailable and invariant failures distinct and all management writes unconfigured", async () => {
+  it("keeps unavailable and invariant failures distinct", async () => {
     const base = seed();
     const ctx = await contextFor(createP2AuthSessionFlow(base, "owner"));
     const capability = authorizationForRequest(ctx);
-    await expect(action({ request: write(), context: ctx })).rejects.toBeInstanceOf(P2AuthorizationManagementNotConfiguredError);
     ctx.set(authorizationContext, new Proxy(capability, {
       get(target, key, receiver) {
         if (key === "readManagementState") return async () => { throw new AuthorizationUnavailableError(); };
