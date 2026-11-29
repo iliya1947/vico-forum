@@ -18,3 +18,14 @@ Implementation PR #407, exact head `4b997a3c5a74a5c316673a9a0c02ce34b91308a1`, b
 D4 сверила весь diff (19 файлов) с принятым Stage C, актуальный AGENTS/PLAN/TASK и source contracts: closed schemas, binding/lock/transaction paths, retention, stale/no-op, web parity, read/transport separation, connected local acceptance and schema metadata. Исправлены найденные transport/result-boundary дефекты. На уровне исходников не осталось установленного blocker текущего Stage D.
 
 **Информация не проверена:** фактический runtime, TypeScript compilation, PostgreSQL execution и Chromium acceptance. CI/tests/acceptance не запускались и их результаты не анализировались Леной. Мира запускает применимые CI и connected acceptance на указанном exact head, проверяет весь Stage D против принятого Stage C, возвращает подтверждённые current-stage findings Лене. Stage E+ и production Stage 6 не активировать.
+
+
+## Coordinator HOLD — correction cycle
+
+Мира проверила #407 exact head `4b997a3c5a74a5c316673a9a0c02ce34b91308a1`: **HOLD**. Полный finding/evidence — `../stages/D/REVIEW.md`.
+
+1. **D-F01:** основной CI `46224249562` — checks FAIL на Lint: `tests/database/forum-admin-history.test.ts:406`, `no-useless-assignment` для начальной инициализации `claims`. Database job PASS. Исправить без изменения semantics concurrent-claim test и без ослабления lint/assertions.
+2. **D-F02:** Forum-control acceptance `46224251766` FAIL; диагностический rerun того же exact head также FAIL. Первый запуск остановился до `stage-d-start`; rerun прошёл Stage C, дошёл до Stage D, подтвердил lost request ACK + lost receipt ACK paths и один finished non-read outcome, но не дошёл до финального `stage-d-canonical-pin-unpin-durable-receipts`. Fail point между запусками различается; точная причина текущей безопасной диагностикой не установлена.
+3. По D-F02 сначала локализовать причинную цепочку bounded диагностикой disposable local fixture без bearer/code/cookies/private payload/IDs/Worker secrets. Сравнить с принятым Stage C transport path. Только после подтверждения причины исправлять соответствующий код/harness. Один случайный PASS без объяснения двух failures не считать достаточным.
+4. Сохранить HMAC/GitHub identity, lost-request-ACK/lost-receipt-ACK, replay/outcome-unknown, immutable task и production-off boundaries.
+5. После одного correction cycle выполнить полный source-level self-check и передать Мире новый stable exact head #407. CI/acceptance не запускать и не анализировать. Stage E не начинать.
