@@ -31,27 +31,31 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — technical plan принят: PASS; выбран stacked U1 → U6. Активирован U1 в draft implementation PR `#403`; координатор — Business-Мира, реализатор — Ада. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
+1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 coordinator checkpoint — PASS на `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; активирован U2 в draft PR `#406`, base `feature/user-ai-u1`; координатор — Business-Мира, реализатор — Ада. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U1 implementation
+## User AI — U2 implementation
 
-**Самостоятельная задача №2: correction U1-F03 передана Business-Мире на повторный coordinator checkpoint.**
+**Самостоятельная задача №2: U1 принят, U2 активен.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
 - Implementer: Ада.
-- First/final assembly PR: `#403`, branch `feature/user-ai-u1`, base `main` `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
-- Stable implementation head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` (подтверждён в #403).
+- First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
+- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
+- U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base `feature/user-ai-u1` at accepted U1 head.
+- U2 initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`.
 
-Текущий scope U1: live session/AccountState guards, current permission/disclosure snapshot, capability-filtered knowledge catalog, server-built canonical links и deterministic navigation без LLM/provider calls.
+U1 evidence: CI run `46214454363` полностью PASS, все exact-head connected acceptance PASS, active/failing runs отсутствуют. U1-F01–F03 закрыты. [Review](stages/user-ai/U1-REVIEW.md)
 
-Не входят: launcher/dialog UI, consultation store, semantic index/retrieval, database migrations, Workers AI, production/Stage 6, U2+, ChatGPT-control и Admin/Moderation AI.
+Текущий scope U2: один persistent localized Consultant launcher + один panel/dialog; signed-in/guest gate; session-only in-tab consultation store; close сохраняет, Finish/logout/account switch очищают; context entries Search/topic/Help/Editor; localization/RTL/accessibility.
 
-На предыдущем head coordinator HOLD по U1-F03 ([review](stages/user-ai/U1-REVIEW.md)). Ада добавила единственный expected route Consultant в `app/routes/not-found.test.ts`. Source self-check: все 81 ordered entries сверены с routes.ts; Home — единственный index, catch-all остаётся последним, строгий toEqual сохранён. Runtime не изменён. CI/acceptance не запускала и не анализировала; фактический Test не проверен. Результат: [`agents/ada.md`](agents/ada.md). Следующий агент — Business-Мира: применимые checks и повторный coordinator checkpoint U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до coordinator PASS.
+Не входят: persistent browser/server conversation storage, raw Editor draft/body/attachments, semantic index/retrieval и DB lifecycle (U3+), hybrid retrieval (U4+), Workers AI/embeddings/generation (U5+), production/Stage 6, secrets, ChatGPT-control и Admin/Moderation AI.
+
+После source self-check Ада передаёт stable exact head U2 Business-Мире и не запускает/не анализирует CI. Business-Мира запускает применимые checks и проводит coordinator checkpoint U2. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
@@ -61,7 +65,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран, Ада передала реализацию U1 в #403 Business-Мире на coordinator checkpoint. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран; U1 принят на exact head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`, U2 активирован для Ады в #406. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
 
 
 ## Admin/Moderation AI — product concept
