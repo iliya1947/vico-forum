@@ -25,7 +25,8 @@ U1 coordinator checkpoint: **PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8
 1. CI run `46214454363` — success: checks и database PASS.
 2. Все exact-head connected acceptance — PASS; active/failing runs отсутствуют.
 3. U1-F01, U1-F02 и U1-F03 закрыты на одном final head.
-4. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
+4. `main` на момент U1 PASS и текущей U2 HOLD-проверки остаётся `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+5. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
 
 ## U2 — coordinator HOLD
 
