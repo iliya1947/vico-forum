@@ -21,6 +21,7 @@ import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
 import type {PinWriteRequest,PinWriteTool} from "../../app/forum-control/pin-command.server";
+import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
 const url=process.env.DATABASE_URL!;
@@ -371,6 +372,39 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   if(!claim)throw new Error("Expected one durable claimant");
   return {request,row,claim};
  }
+ async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
+  groups:readonly (readonly {topicId:string;op:PinWriteTool}[])[]){
+  const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
+  for(const [targetIndex,group] of groups.entries()){
+   const steps:PreparedStep[]=[];
+   for(const {topicId,op} of group){
+    const baseline=(await repository.readTopicPinPreparation(topicId))!;
+    const dependencies=["topic:"+topicId];
+    const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId},summary:"Prepared operation",observedAt:new Date().toISOString(),
+     target:{kind:"topic",id:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+     consequences:[],dependencies,...(after.length?{after}:{})});
+   }
+   targets.push({targetIndex,steps});
+  }
+  const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode,targets}));
+  const manifest={taskId,digest,mode,targets};
+  const row=await store.register({version:1,tool:"prepare_task",requestId:crypto.randomUUID(),
+   arguments:{mode,targets:targets.map(group=>({steps:group.steps.map(step=>step.inspectionId)}))}},actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  expect(await store.claim(row.id)).not.toBeNull();
+  expect(await store.completeOverview(row.id,async()=>({status:"read-ok",result:manifest,artifact:{id:taskId,data:manifest}}))).not.toBeNull();
+  expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
+  return {row,manifest,request:(targetIndex:number,stepIndex:number):PinWriteRequest=>({
+   version:1,tool:groups[targetIndex][stepIndex].op,requestId:crypto.randomUUID(),arguments:{taskId,targetIndex,stepIndex}})};
+ }
+ async function admitStep(actor:ForumControlGrant,request:PinWriteRequest){
+  const row=await store.registerWrite(request,actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  const claim=await store.claim(row.id);
+  if(!claim)throw new Error("Expected a durable step claim");
+  return {row,claim};
+ }
  async function history(id:string){
   return (await client.query<{id:string;action:string}>("select id,action from admin_history where target_type='topic' and target_id=$1 and action in ('topic.pinned','topic.unpinned') order by position",[id])).rows;
  }
@@ -444,6 +478,111 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.completePin(unpin.claim,client)).toMatchObject({outcome:"committed"});
   expect(await repository.readTopicPinState(id)).toBe(false);
   expect((await history(id)).map(event=>event.action)).toEqual(["topic.pinned","topic.unpinned"]);
+ });
+ it.each([false,true])("executes the exact causal Pin/Unpin pair including first-step no-op (initially pinned=%s)",async initiallyPinned=>{
+  const id="stage-e-causal-"+String(initiallyPinned);await topic(id);
+  if(initiallyPinned)await forum.pinTopic(id,"manager");
+  const actor=await grant(),before=(await repository.readTopicPinPreparation(id))!;
+  const task=await multi(actor,"compound",[[{topicId:id,op:"pin_topic"},{topicId:id,op:"unpin_topic"}]]);
+  const first=task.request(0,0),second=task.request(0,1);
+  await expect(store.registerWrite(second,actor)).rejects.toMatchObject({status:"conflict",code:"previous-step-pending"});
+  const a=await admitStep(actor,first);
+  await expect(store.registerWrite(second,actor)).rejects.toMatchObject({status:"conflict",code:"previous-step-pending"});
+  expect(await store.completePin(a.claim,client)).toMatchObject({outcome:"committed"});
+  const after=(await repository.readTopicPinPreparation(id))!;
+  expect((await state(a.row.id)).result).toMatchObject({changed:!initiallyPinned,version:after.pinPosition});
+  if(initiallyPinned)expect(after.pinPosition).toBe(before.pinPosition);
+  expect(await store.registerWrite({...first,requestId:crypto.randomUUID()},actor)).toMatchObject({id:a.row.id,commandId:a.row.commandId});
+  const b=await admitStep(actor,second);
+  expect(b.row.commandId).not.toBe(a.row.commandId);
+  expect(b.row.taskId).toBe(a.row.taskId);
+  expect(await store.completePin(b.claim,client)).toMatchObject({outcome:"committed"});
+  const final=(await repository.readTopicPinPreparation(id))!;
+  expect(final.isPinned).toBe(false);
+  expect(BigInt(final.pinPosition)>BigInt(after.pinPosition)).toBe(true);
+  expect((await state(b.row.id)).result).toMatchObject({changed:true,version:final.pinPosition,taskId:task.manifest.taskId});
+  expect(await store.registerWrite({...second,requestId:crypto.randomUUID()},actor)).toMatchObject({id:b.row.id,commandId:b.row.commandId});
+  expect(await store.claim(b.row.id)).toBeNull();
+  expect((await history(id)).map(event=>event.action)).toEqual(["topic.pinned","topic.unpinned"]);
+ });
+ it("rejects external ABA after a committed predecessor and preserves prior receipts",async()=>{
+  const id="stage-e-causal-aba";await topic(id);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"pin_topic"},{topicId:id,op:"unpin_topic"}]]);
+  const a=await admitStep(actor,task.request(0,0));
+  expect(await store.completePin(a.claim,client)).toMatchObject({outcome:"committed"});
+  const saved=await state(a.row.id);
+  const b=await admitStep(actor,task.request(0,1));
+  await forum.unpinTopic(id,"manager");await forum.pinTopic(id,"manager");
+  expect(await store.completePin(b.claim,client)).toMatchObject({outcome:"stale",code:"topic-pin-baseline-changed"});
+  expect(await state(a.row.id)).toEqual(saved);
+  expect(await repository.readTopicPinState(id)).toBe(true);
+  expect((await history(id)).map(event=>event.action)).toEqual(["topic.pinned","topic.unpinned","topic.pinned"]);
+ });
+ it("stops only the failed ordered group and continues the next fixed independent bulk goal",async()=>{
+  const a="stage-e-partial-a",b="stage-e-partial-b",c="stage-e-partial-c";
+  await topic(a);await topic(b);await topic(c);
+  const actor=await grant(),task=await multi(actor,"bulk",[
+   [{topicId:a,op:"pin_topic"},{topicId:b,op:"pin_topic"},{topicId:a,op:"unpin_topic"}],
+   [{topicId:c,op:"pin_topic"}]]);
+  const first=await admitStep(actor,task.request(0,0));
+  await expect(store.registerWrite(task.request(1,0),actor)).rejects.toMatchObject({status:"conflict"});
+  expect(await store.completePin(first.claim,client)).toMatchObject({outcome:"committed"});
+  const second=await admitStep(actor,task.request(0,1));
+  await forum.pinTopic(b,"manager");await forum.unpinTopic(b,"manager");
+  expect(await store.completePin(second.claim,client)).toMatchObject({outcome:"stale"});
+  const skipped=task.request(0,2);
+  await expect(store.registerWrite(skipped,actor)).rejects.toMatchObject({status:"skipped",code:"previous-step-failed"});
+  const independent=await admitStep(actor,task.request(1,0));
+  expect(await store.completePin(independent.claim,client)).toMatchObject({outcome:"committed"});
+  const counts=await client.query("select target_index,step_index,outcome from forum_control_request where task_id=$1 order by target_index,step_index",[task.manifest.taskId]);
+  expect(counts.rows).toEqual([{target_index:0,step_index:0,outcome:"committed"},{target_index:0,step_index:1,outcome:"stale"},{target_index:1,step_index:0,outcome:"committed"}]);
+  expect(await repository.readTopicPinState(a)).toBe(true);
+  expect(await repository.readTopicPinState(b)).toBe(false);
+  expect(await repository.readTopicPinState(c)).toBe(true);
+  expect(await history(a)).toHaveLength(1);
+  expect(await history(b)).toHaveLength(2);
+  expect(await history(c)).toHaveLength(1);
+ });
+ it("retains the task digest after the first commit and rejects adding or replacing a later target",async()=>{
+  const a="stage-e-immutable-a",b="stage-e-immutable-b",c="stage-e-immutable-c";
+  await topic(a);await topic(b);await topic(c);
+  const actor=await grant(),task=await multi(actor,"bulk",[[{topicId:a,op:"pin_topic"}],[{topicId:b,op:"pin_topic"}]]);
+  const first=await admitStep(actor,task.request(0,0));
+  expect(await store.completePin(first.claim,client)).toMatchObject({outcome:"committed"});
+  const replacement=await multi(actor,"bulk",[[{topicId:a,op:"pin_topic"}],[{topicId:c,op:"pin_topic"}]]);
+  const altered={...replacement.manifest,taskId:task.manifest.taskId};
+  await client.query("update forum_control_request set artifact=$2::jsonb where id=$1",[task.row.id,JSON.stringify(altered)]);
+  await expect(store.registerWrite(task.request(1,0),actor)).rejects.toMatchObject({status:"conflict",code:"task-manifest-changed"});
+  expect(await repository.readTopicPinState(b)).toBe(false);
+  expect(await repository.readTopicPinState(c)).toBe(false);
+  expect(await history(a)).toHaveLength(1);
+ });
+ it("blocks a dependent step after an ambiguous COMMIT and allows an independent bulk target without retry",async()=>{
+  const a="stage-e-unknown-a",b="stage-e-unknown-b";
+  await topic(a);await topic(b);
+  const actor=await grant(),task=await multi(actor,"bulk",[
+   [{topicId:a,op:"pin_topic"},{topicId:a,op:"unpin_topic"}],[{topicId:b,op:"pin_topic"}]]);
+  const first=await admitStep(actor,task.request(0,0));
+  const worker=open();await worker.connect();
+  const native=worker.query.bind(worker);
+  worker.query=((...args:unknown[])=>{
+   if(args[0]==="COMMIT")return Promise.reject(new Error("synthetic lost COMMIT acknowledgement"));
+   return Reflect.apply(native,worker,args);
+  }) as typeof worker.query;
+  try{
+   await expect(new PostgresOverviewRequests(worker,config).completePin(first.claim,worker)).rejects.toMatchObject({code:"commit-uncertain"});
+  }finally{await worker.end();}
+  await store.noteUncertain(first.claim);
+  expect(await store.inspect(first.row.id,actor)).toMatchObject({outcome:null,code:"write-unconfirmed",attempt:1});
+  await expect(store.registerWrite(task.request(0,1),actor)).rejects.toMatchObject({status:"skipped",code:"previous-step-failed"});
+  const independent=await admitStep(actor,task.request(1,0));
+  expect(await store.completePin(independent.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.claim(first.row.id)).toBeNull();
+  expect(await repository.readTopicPinState(a)).toBe(false);
+  expect(await history(a)).toEqual([]);
+  expect(await repository.readTopicPinState(b)).toBe(true);
+  expect(await history(b)).toHaveLength(1);
+  expect(await state(first.row.id)).toMatchObject({outcome:null,finished_at:null,result:null});
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
