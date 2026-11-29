@@ -99,11 +99,12 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   // completed refresh request, and reconciled header identity. Obsolete refresh
   // completions cannot reopen the gate after another blur/change.
   const refresh = useRef<{ baseline: string; completed: boolean } | null>(null);
+  const background = useRef(false);
   const restoreFreshness = useCallback(() => {
     const current = refresh.current;
     const latest = observation.current;
     if (!current?.completed || latest.identity.observation === current.baseline ||
-      latest.loading || !latest.reconciled || document.visibilityState === "hidden") return;
+      latest.loading || !latest.reconciled || background.current || document.visibilityState === "hidden") return;
     refresh.current = null;
     store.resume();
   }, [store]);
@@ -113,7 +114,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   }, [store]);
   const refreshIdentity = useCallback(() => {
     suspendIdentity();
-    if (document.visibilityState === "hidden") return;
+    if (background.current || document.visibilityState === "hidden") return;
     const check = { baseline: observation.current.identity.observation, completed: false };
     refresh.current = check;
     void Promise.resolve(revalidator.revalidate()).then(() => {
@@ -141,18 +142,23 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   }, [actor, identity, locale, location.key, loaderUser, headerUser, loading, reconciled, store, restoreFreshness]);
 
   useLayoutEffect(() => {
+    const onBlur = () => { background.current = true; suspendIdentity(); };
+    const onFocus = () => { background.current = false; refreshIdentity(); };
     const onVisibility = () => {
-      if (document.visibilityState === "hidden") suspendIdentity();
-      else refreshIdentity();
+      if (document.visibilityState === "hidden") onBlur();
+      else {
+        background.current = !document.hasFocus();
+        refreshIdentity();
+      }
     };
-    window.addEventListener("blur", suspendIdentity);
-    window.addEventListener("focus", refreshIdentity);
+    window.addEventListener("blur", onBlur);
+    window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
     const unsubscribe = subscribeAuthSessionChanged(refreshIdentity);
-    if (document.visibilityState === "hidden") suspendIdentity();
+    if (document.visibilityState === "hidden") onBlur();
     return () => {
-      window.removeEventListener("blur", suspendIdentity);
-      window.removeEventListener("focus", refreshIdentity);
+      window.removeEventListener("blur", onBlur);
+      window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onVisibility);
       unsubscribe();
     };
@@ -163,7 +169,10 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   useEffect(() => {
     const onPageHide = () => { store.end(); setOpened(false); };
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) refreshIdentity();
+      if (event.persisted) {
+        background.current = !document.hasFocus();
+        refreshIdentity();
+      }
     };
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
@@ -279,7 +288,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
       <header className="consultant-panel-header">
         <h2 id={titleId}>{t("consultantTitle")}</h2>
         <button ref={closeButton} type="button" onClick={close}>{t("consultantClose")}</button>
-        {admitted && consultation ? <button type="button" onClick={finish}>{t("consultantFinish")}</button> : null}
+        {session.consultation && (admitted || refreshing) ? <button type="button" onClick={finish}>{t("consultantFinish")}</button> : null}
       </header>
       {opened ? (refreshing ? <div className="consultant-panel-body" role="status" data-consultant-refreshing="true">{t("authPending")}</div>
       : !admitted ? <div className="consultant-panel-body">

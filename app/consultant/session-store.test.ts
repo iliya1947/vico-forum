@@ -19,7 +19,7 @@ describe("Consultant in-tab state boundary", () => {
     const store = fixture();
     store.start("unobserved");
     expect(store.get().consultation).toBeNull();
-    store.observeActor("actor");
+    store.observeIdentity("actor", "actor-session");
     const notifications = vi.fn();
     const unsubscribe = store.subscribe(notifications);
     store.start("actor");
@@ -35,12 +35,12 @@ describe("Consultant in-tab state boundary", () => {
     expect(notifications).toHaveBeenCalled();
     unsubscribe();
     const independent = fixture();
-    expect(independent.get()).toEqual({ actor: null, revoked: false, consultation: null });
+    expect(independent.get()).toEqual({ actor: null, binding: null, suspended: false, revoked: false, consultation: null });
   });
 
   it("admits one in-flight turn, keeps only validated continuation, rejects mismatched and late responses", () => {
     const store = fixture();
-    store.observeActor("actor");
+    store.observeIdentity("actor", "actor-session");
     store.start("actor", { kind: "topic", topicId: "public" });
     store.setDraft("actor", "How do I watch a topic?");
     const first = store.prepare("actor")!;
@@ -62,41 +62,41 @@ describe("Consultant in-tab state boundary", () => {
 
   it("clears old turns, draft, context, in-flight and result on logout or account switch", () => {
     const store = fixture();
-    store.observeActor("first");
+    store.observeIdentity("first", "first-session");
     store.start("first", { kind: "search", term: "private-context" });
     store.setDraft("first", "private-question");
     const first = store.prepare("first")!;
     store.setDraft("first", "private-draft");
-    store.observeActor("second");
+    store.observeIdentity("second", "second-session");
     expect(first.signal.aborted).toBe(true);
-    expect(store.get()).toEqual({ actor: "second", revoked: false, consultation: null });
+    expect(store.get()).toEqual({ actor: "second", binding: "second-session", suspended: false, revoked: false, consultation: null });
     expect(store.append(first, result(first))).toBe(false);
     store.start("second");
     expect(store.get().consultation?.turns).toEqual([]);
     expect(JSON.stringify(store.get())).not.toContain("private-");
     store.setDraft("second", "another question");
     const second = store.prepare("second")!;
-    store.observeActor(null);
+    store.observeIdentity(null, null);
     expect(second.signal.aborted).toBe(true);
     expect(store.get().consultation).toBeNull();
-    store.observeActor("first");
+    store.observeIdentity("first", "first-session");
     store.start("first");
     expect(store.get().consultation?.draft).toBe("");
   });
 
   it("revokes all local consultation data and cannot restart against the same stale identity", () => {
     const store = fixture();
-    store.observeActor("actor");
+    store.observeIdentity("actor", "actor-session");
     store.start("actor");
     store.setDraft("actor", "question");
     const turn = store.prepare("actor")!;
     expect(store.revoke(turn)).toBe(true);
     expect(turn.signal.aborted).toBe(true);
-    store.observeActor("actor");
+    store.observeIdentity("actor", "actor-session");
     store.start("actor");
-    expect(store.get()).toEqual({ actor: "actor", revoked: true, consultation: null });
-    store.observeActor(null);
-    store.observeActor("actor");
+    expect(store.get()).toEqual({ actor: "actor", binding: "actor-session", suspended: false, revoked: true, consultation: null });
+    store.observeIdentity(null, null);
+    store.observeIdentity("actor", "actor-session");
     store.start("actor");
     expect(store.get().consultation).not.toBeNull();
     expect(store.revoke(turn)).toBe(false);
@@ -104,7 +104,7 @@ describe("Consultant in-tab state boundary", () => {
 
   it("preserves consultation and unsent draft across navigation, but never carries old cards or pending responses", () => {
     const store = fixture();
-    store.observeActor("actor");
+    store.observeIdentity("actor", "actor-session");
     store.start("actor", { kind: "topic", topicId: "public" });
     store.setDraft("actor", "question");
     const turn = store.prepare("actor")!;
@@ -122,6 +122,55 @@ describe("Consultant in-tab state boundary", () => {
     expect(store.get().consultation).toMatchObject({ result: null, page: { kind: "editor", destination: "help" } });
   });
 
+  it("closes the send gate during freshness loss, cancels pending, and restores only the same active session", () => {
+    const store = fixture();
+    store.observeIdentity("actor", "session-1");
+    store.start("actor", { kind: "topic", topicId: "public" });
+    store.setDraft("actor", "private question");
+    const first = store.prepare("actor")!;
+    expect(first.binding).toBe("session-1");
+    store.setDraft("actor", "unsent draft");
+    store.suspend();
+    expect(first.signal.aborted).toBe(true);
+    expect(store.get().suspended).toBe(true);
+    expect(store.prepare("actor")).toBeNull();
+    store.setDraft("actor", "must not replace");
+    store.start("actor", { kind: "none" });
+    expect(store.append(first, result(first))).toBe(false);
+    store.observeIdentity("actor", "session-1");
+    store.resume();
+    expect(store.get().consultation).toMatchObject({
+      id: first.request.consultationId, draft: "unsent draft", page: { kind: "topic", topicId: "public" },
+      turns: [{ question: "private question" }], result: null, pending: false,
+    });
+    const next = store.prepare("actor")!;
+    expect(store.append(next, result(next))).toBe(true);
+    store.suspend();
+    expect(store.get().consultation?.result).toBeNull();
+    // Same account, different canonical session: no private state survives.
+    store.observeIdentity("actor", "session-2");
+    expect(store.get()).toMatchObject({ actor: "actor", binding: "session-2", suspended: true, consultation: null });
+    store.start("actor");
+    expect(store.get().consultation).toBeNull();
+    store.resume();
+    store.start("actor");
+    expect(store.get().consultation?.id).not.toBe(first.request.consultationId);
+    expect(store.get().consultation?.turns).toEqual([]);
+  });
+
+  it.each([["other", "other-session"], [null, null]] as const)(
+    "discards a suspended consultation before admitting the new identity", (actor, binding) => {
+      const store = fixture();
+      store.observeIdentity("actor", "session-1");
+      store.start("actor");
+      store.setDraft("actor", "private question");
+      store.suspend();
+      store.observeIdentity(actor, binding);
+      expect(store.get()).toMatchObject({ actor, binding, suspended: true, consultation: null });
+      store.resume();
+      expect(store.get().consultation).toBeNull();
+    });
+
   it("reconstructs only bounded typed context, excludes raw editor data and caps questions/turns", () => {
     const raw = { kind: "editor", destination: "section", sectionId: "public", tagIds: ["tag", "..", ...Array(12).fill("other")],
       body: "secret draft", title: "secret title", attachments: ["secret attachment"], dom: "secret DOM" } as ConsultantPage;
@@ -131,7 +180,7 @@ describe("Consultant in-tab state boundary", () => {
     expect(boundedConsultantPage({ kind: "topic", topicId: ".." })).toEqual({ kind: "none" });
     expect(boundedConsultantPage({ kind: "search", term: "x".repeat(201) })).toEqual({ kind: "search", term: "" });
     const store = fixture();
-    store.observeActor("actor");
+    store.observeIdentity("actor", "actor-session");
     store.start("actor", raw);
     store.setDraft("actor", "x".repeat(1001));
     const bounded = store.prepare("actor")!;

@@ -24,12 +24,13 @@ import type { UserAuthorization } from "../../db/authorization-repository";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
-import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_MAX_BODY_BYTES, consultantPath, type ConsultantPage, type ConsultantRequest, type ConsultantResult } from "./contract";
+import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, CONSULTANT_MAX_BODY_BYTES, consultantPath, type ConsultantPage, type ConsultantRequest, type ConsultantResult } from "./contract";
 import { CONSULTANT_FEATURES } from "./features.server";
+import { consultantSessionBinding } from "./identity.server";
 import { consultantDependenciesContext, createConsultantDependencies } from "./dependencies.server";
 import { projectDisclosure } from "./disclosure.server";
 import { permittedNavigationCatalog } from "./navigation.server";
-import { isConsultantPath, protectFrameworkFailure } from "../../workers/private-failure-response";
+import { isConsultantPath, protectFrameworkFailure, protectAuthenticatedFrameworkData } from "../../workers/private-failure-response";
 
 const origin = "https://forum.test";
 const actor = "actor";
@@ -103,6 +104,49 @@ function topic(authorId = actor): ForumTopicPage {
 }
 
 describe("Consultant U2 browser identity correlation", () => {
+  it("binds continuity to the canonical session ID rather than actor or bearer token", async () => {
+    const original = session();
+    const binding = await consultantSessionBinding(original);
+    expect(binding).toMatch(/^[a-f0-9]{64}$/);
+    expect(binding).not.toContain(original.session.id);
+    expect(binding).not.toContain(original.session.token);
+    expect(await consultantSessionBinding({ ...original, session: {
+      ...original.session, expiresAt: new Date(Date.now() + 120_000), token: "rotated-token",
+    } })).toBe(binding);
+    const replacement = { ...original, session: { ...original.session, id: "new-session" } };
+    expect(await consultantSessionBinding(replacement)).not.toBe(binding);
+    expect(await consultantSessionBinding(null)).toBeNull();
+    const env = setup({ user: replacement });
+    const stale = request();
+    stale.headers.set(CONSULTANT_EXPECTED_ACTOR_HEADER, actor);
+    stale.headers.set(CONSULTANT_EXPECTED_SESSION_HEADER, binding!);
+    const denied = await action({ request: stale, context: env.context });
+    expect(denied.status).toBe(409);
+    expect(await denied.json()).toEqual({ error: "account-changed" });
+    expect(stale.bodyUsed).toBe(false);
+    expect(env.assertActive).not.toHaveBeenCalled();
+    expect(env.resolve).not.toHaveBeenCalled();
+    const fresh = request();
+    fresh.headers.set(CONSULTANT_EXPECTED_ACTOR_HEADER, actor);
+    fresh.headers.set(CONSULTANT_EXPECTED_SESSION_HEADER, (await consultantSessionBinding(replacement))!);
+    expect((await action({ request: fresh, context: env.context })).status).toBe(200);
+  });
+
+  it("keeps authenticated locale observations out of HTTP caches without changing unrelated resources", () => {
+    for (const [path, method, contentType] of [
+      ["/en/search", "GET", "text/html; charset=utf-8"],
+      ["/en/search.data", "GET", "text/x-script"],
+      ["/en/search.data", "POST", "text/x-script"],
+      ["/en/search.DATA/", "GET", "text/x-script"],
+    ]) {
+      const response = new Response("fixture", { headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=60" } });
+      const protectedResponse = protectAuthenticatedFrameworkData(new Request(origin + path, { method }), response);
+      expect(protectedResponse.headers.get("Cache-Control")).toBe("private, no-store");
+    }
+    const resource = new Response("fixture", { headers: { "Content-Type": "image/png" } });
+    expect(protectAuthenticatedFrameworkData(new Request(origin + "/assets/icon.png"), resource)).toBe(resource);
+  });
+
   it("rejects a stale or malformed expected actor before reading/admitting a question", async () => {
     for (const expected of ["other", "", "actor, other"]) {
       const env = setup();

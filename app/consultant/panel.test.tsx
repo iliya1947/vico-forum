@@ -7,7 +7,7 @@ import { HeaderAuthProvider, type HeaderAuthUser } from "../auth/auth-controls";
 import { canonicalEnglishCatalog } from "../localization/catalog";
 import { russianCommonValues, hebrewCommonValues } from "../localization/manual-values";
 import { createTranslationRuntime } from "../localization/runtime";
-import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, type ConsultantPage, type ConsultantRequest } from "./contract";
+import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, type ConsultantIdentityObservation, type ConsultantPage, type ConsultantRequest } from "./contract";
 import { ConsultantEntry, ConsultantForumBoundary } from "./panel";
 import routes from "../routes";
 
@@ -67,15 +67,18 @@ function runtime(locale: string) {
 function setup(user: HeaderAuthUser | null = actor, path = "/en/search?q=Cloudflare", narrow = false,
   page: ConsultantPage = { kind: "search", term: "Cloudflare" }) {
   let currentUser = user;
+  let binding = user ? user.id + "-session" : null;
+  let observation = 0;
+  let loaderBarrier: Promise<void> | null = null;
   vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   const transport = vi.fn<typeof fetch>();
   vi.stubGlobal("fetch", transport);
   function Shell() {
     const { locale = "en" } = useParams();
-    const data = useLoaderData() as { authUser: HeaderAuthUser | null };
+    const data = useLoaderData() as { authUser: HeaderAuthUser | null; identity: ConsultantIdentityObservation };
     return <I18nextProvider i18n={runtime(locale)}>
       <HeaderAuthProvider initialUser={data.authUser}>
-        <ConsultantForumBoundary locale={locale} direction={locale === "he" ? "rtl" : "ltr"} loaderUser={data.authUser}>
+        <ConsultantForumBoundary locale={locale} direction={locale === "he" ? "rtl" : "ltr"} loaderUser={data.authUser} identity={data.identity}>
           <Outlet />
         </ConsultantForumBoundary>
       </HeaderAuthProvider>
@@ -85,7 +88,10 @@ function setup(user: HeaderAuthUser | null = actor, path = "/en/search?q=Cloudfl
     <input aria-label="Editor draft" defaultValue="RAW-EDITOR-CANARY" />
     <ConsultantEntry page={page} />
   </form></main>;
-  const router = createMemoryRouter([{ path: "/:locale", loader: () => ({ authUser: currentUser }), Component: Shell,
+  const router = createMemoryRouter([{ path: "/:locale", loader: async () => {
+      await loaderBarrier;
+      return { authUser: currentUser ? { ...currentUser } : null, identity: { binding, observation: String(++observation) } };
+    }, Component: Shell,
     children: [
       ...credentialRoutes.map(([path, id]) => ({ path, id, element: <main className="credential-page">Credential lifecycle</main> })),
       { index: true, element: forum },
@@ -93,8 +99,16 @@ function setup(user: HeaderAuthUser | null = actor, path = "/en/search?q=Cloudfl
     ],
   }], { initialEntries: [path] });
   const rendered = render(<RouterProvider router={router} />);
-  return { transport, router, rendered, setActor: async (next: HeaderAuthUser | null) => {
+  function setIdentity(next: HeaderAuthUser | null, nextBinding = next ? next.id + "-session" : null) {
     currentUser = next;
+    binding = nextBinding;
+  }
+  return { transport, router, rendered, setIdentity, pauseLoader: () => {
+    let release!: () => void;
+    loaderBarrier = new Promise<void>(resolve => { release = resolve; });
+    return () => { loaderBarrier = null; release(); };
+  }, setActor: async (next: HeaderAuthUser | null) => {
+    setIdentity(next);
     await act(async () => { await router.revalidate(); });
   } };
 }
@@ -299,6 +313,7 @@ describe("persistent Consultant layout UI", () => {
     const init = env.transport.mock.calls[0][1];
     expect(JSON.parse(String(init?.body))).toMatchObject({ question: "Find a place", page });
     expect(new Headers(init?.headers).get(CONSULTANT_EXPECTED_ACTOR_HEADER)).toBe(actor.id);
+    expect(new Headers(init?.headers).get(CONSULTANT_EXPECTED_SESSION_HEADER)).toBe(actor.id + "-session");
     expect(JSON.parse(String(init?.body))).not.toHaveProperty("actor");
     expect(String(init?.body)).not.toContain("RAW-EDITOR-CANARY");
     expect(document.querySelectorAll(".consultant-panel")).toHaveLength(1);
@@ -328,6 +343,42 @@ describe("persistent Consultant layout UI", () => {
     expect(env.transport.mock.calls[1][0]).toBe("/he/consultant");
     await waitFor(() => expect(panel().getByRole("link", { name: hebrewCommonValues.bookmarksNav as string })).toHaveAttribute("href", "/he/bookmarks"));
   });
+
+  it.each(["same-session", "logout", "switch", "same-actor-new-session"] as const)(
+    "hides all actor text and prevents sends until a fresh canonical observation: %s", async mode => {
+      const env = setup();
+      env.transport.mockImplementation(async (_url, init) => reply(init));
+      fireEvent.click(await launcher());
+      send("PRIVATE-QUESTION bookmarks");
+      await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+      const original = JSON.parse(String(env.transport.mock.calls[0][1]?.body)) as ConsultantRequest;
+      fireEvent.change(panel().getByRole("textbox"), { target: { value: "PRIVATE-DRAFT" } });
+      const release = env.pauseLoader();
+      if (mode === "logout") env.setIdentity(null);
+      if (mode === "switch") env.setIdentity({ id: "actor-b", name: "B" });
+      if (mode === "same-actor-new-session") env.setIdentity(actor, "new-session");
+      act(() => { window.dispatchEvent(new Event("blur")); });
+      expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+      expect(panel().queryByText("PRIVATE-QUESTION bookmarks")).not.toBeInTheDocument();
+      expect(panel().queryByRole("link", { name: "Bookmarks" })).not.toBeInTheDocument();
+      act(() => { window.dispatchEvent(new Event("focus")); });
+      expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+      expect(panel().queryByRole("button", { name: "Send" })).not.toBeInTheDocument();
+      expect(env.transport).toHaveBeenCalledTimes(1);
+      await act(async () => { release(); });
+      if (mode === "logout") {
+        await waitFor(() => expect(panel().getByRole("link", { name: "Sign in" })).toBeVisible());
+        expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+      } else {
+        await waitFor(() => expect(panel().getByRole("textbox")).toHaveValue(mode === "same-session" ? "PRIVATE-DRAFT" : ""));
+        expect(panel().queryByRole("link", { name: "Bookmarks" })).not.toBeInTheDocument();
+        send("New question");
+        const next = JSON.parse(String(env.transport.mock.calls[1][1]?.body)) as ConsultantRequest;
+        if (mode === "same-session") expect(next.consultationId).toBe(original.consultationId);
+        else expect(next.consultationId).not.toBe(original.consultationId);
+      }
+      if (mode !== "same-session") expect(panel().queryByText("PRIVATE-QUESTION bookmarks")).not.toBeInTheDocument();
+    });
 
   it("discards a privileged card after same-actor permission revalidation without discarding the consultation", async () => {
     const env = setup({ ...actor, canViewAdminPanel: true });

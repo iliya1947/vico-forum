@@ -85,7 +85,7 @@ import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { consultantDependenciesContext, createConsultantDependencies } from "../app/consultant/dependencies.server";
 import { createHyperdriveConsultantAdmission } from "../db/hyperdrive-consultant-admission";
-import { isConsultantPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
+import { protectAuthenticatedFrameworkData, isConsultantPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -198,17 +198,9 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       createHyperdriveConsultantAdmission(webConnectionString),
       consultantSetting === undefined || consultantSetting === "true"));
     const response = await requestHandler(request, context);
-    let finalResponse = protectFrameworkFailure(request, response);
-    if (authSessionForRequest(context) && (request.method === "GET" || request.method === "HEAD")) {
-      const contentType = finalResponse.headers.get("Content-Type") ?? "";
-      if (contentType.includes("text/html") || new URL(request.url).pathname.endsWith(".data")) {
-        const headers = new Headers(finalResponse.headers);
-        headers.set("Cache-Control", "private, no-store");
-        finalResponse = new Response(finalResponse.body, {
-          status: finalResponse.status, statusText: finalResponse.statusText, headers,
-        });
-      }
-    }
+    const protectedResponse = protectFrameworkFailure(request, response);
+    const finalResponse = authSessionForRequest(context)
+      ? protectAuthenticatedFrameworkData(request, protectedResponse) : protectedResponse;
     // Record actual 5xx response outcomes only; never request URLs, bodies or credentials.
     // Passive telemetry is best-effort, not a veto for the regular response.
     if (response.status >= 500 && response.status <= 599 && executionContext?.waitUntil) {

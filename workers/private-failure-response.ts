@@ -97,3 +97,18 @@ export function isConsultantPath(pathname: string): boolean {
     return parts.length === 3 && !!parts[1] && ["consultant", "consultant.data"].includes(decodeURIComponent(parts[2]).toLowerCase());
   } catch { return false; }
 }
+
+/** Authenticated framework documents/data carry the session-bound locale
+ * observation. Keep them out of shared and browser HTTP caches, including
+ * action revalidation data. Native resources and anonymous policy are unchanged. */
+export function protectAuthenticatedFrameworkData(request: Request, response: Response): Response {
+  let routerData = false;
+  try {
+    routerData = decodeURIComponent(new URL(request.url).pathname).replace(/\/+$/u, "").toLowerCase().endsWith(".data");
+  } catch { /* Malformed paths cannot bypass the document content-type check. */ }
+  const contentType = response.headers.get("Content-Type")?.toLowerCase() ?? "";
+  if (!routerData && !contentType.includes("text/html")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
