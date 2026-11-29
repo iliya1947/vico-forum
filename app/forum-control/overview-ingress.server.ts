@@ -13,7 +13,7 @@ import { canonicalJson, decodeTransportJson, exactKeys, isRecord, InvalidTranspo
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 import { isPinWriteRequest, type PinWriteRequest } from "./pin-command.server";
-import { scopedReadCursor } from "./read-cursor.server";
+import { taskProgressPage } from "./task-progress.server";
 
 const root = "/api/forum-control/";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -181,25 +181,10 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
 
   async function taskProgress(request: Request, progress: TaskProgress, grant: ForumControlGrant,
     cursor: unknown): Promise<Response> {
-    // Status pages contain at most ten observations, even for a single large
-    // compound group. A signed offset is scoped to grant, task, digest and
-    // coverage; it cannot select another task or expose a private artifact.
-    const codec = await scopedReadCursor(config.webhookSecret, [grant.id, "task-progress",
-      progress.taskId, progress.digest, progress.coverage,
-      ...(progress.coverage === "receipts-only" ? [progress.steps.map(step => step.row?.id)] : [])]);
-    let offset = 0;
-    if (cursor !== undefined) {
-      let decoded: unknown;
-      try { decoded = await codec.decode(cursor); }
-      catch { throw new InvalidTransportInput(); }
-      if (typeof decoded !== "number" || !Number.isSafeInteger(decoded) || decoded < 1 ||
-          decoded >= progress.steps.length) throw new InvalidTransportInput();
-      offset = decoded;
-    }
-    const page = progress.steps.slice(offset, offset + 10);
+    const page = await taskProgressPage(config.webhookSecret, grant.id, progress, cursor);
     const targets: { targetIndex: number; steps: Record<string, unknown>[] }[] = [];
     let transport: "published" | "pending" | "unavailable" | "outcome-unknown" = "published";
-    for (const step of page) {
+    for (const step of page.steps) {
       const state: WriteObservation = step.row
         ? await observeWrite(request, step.row, grant, forumControlScopes.read)
         : step.skipped ? { status: "skipped", code: "previous-step-failed" }
@@ -230,10 +215,9 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           return step.targetIndex !== old.targetIndex || step.stepIndex !== old.stepIndex ||
             step.op !== old.op || step.row?.id !== old.row?.id || step.skipped !== old.skipped;
         })) throw new PinWriteRejected("conflict", "task-progress-changed");
-    const next = offset + page.length;
     return Response.json({ taskId: progress.taskId, mode: progress.mode, transport,
       ...(progress.coverage === "receipts-only" && progress.mode !== "single" ? { coverage: progress.coverage } : {}),
-      targets, nextCursor: next < progress.steps.length ? await codec.encode(next) : null }, { headers });
+      targets, nextCursor: page.nextCursor }, { headers });
   }
 
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
