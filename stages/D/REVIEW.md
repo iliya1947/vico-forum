@@ -86,4 +86,4 @@ ESLint `no-useless-assignment` сообщает: initial value, присвоен
 
 **HOLD.**
 
-Stage E не активировать. Лена исправляет D-F01 и диагностирует/исправляет D-F02 одним correction cycle. После полного source-level self-check передаёт Мире новый stable exact head. CI/acceptance Лена не запускает и не анализирует; новый coordinator cycle выполняет Мира.
+Stage E не активировать. По прямой команде владельца correction cycle передан Лёве. Лёва исправляет D-F01 и диагностирует/исправляет D-F02 одним correction cycle. После полного source-level self-check передаёт Мире новый stable exact head. CI/acceptance Лёва не запускает и не анализирует; новый coordinator cycle выполняет Мира.
