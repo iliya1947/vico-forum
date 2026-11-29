@@ -9,7 +9,7 @@ import {readFile,readdir} from "node:fs/promises";
 import {drizzle} from "drizzle-orm/node-postgres";
 import {Client,Pool} from "pg";
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
-import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError} from "../../db/forum-repository";
+import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin} from "../../db/forum-repository";
 import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
@@ -131,6 +131,62 @@ describe("ordinary History from authoritative forum transactions",()=>{
   await forum.pinTopic("pins","manager");await forum.pinTopic("pins","manager");
   await forum.unpinTopic("pins","other");await forum.unpinTopic("pins","other");
   expect((await events("pins")).map(e=>[e.change.action,e.actorId])).toEqual([["topic.unpinned","other"],["topic.pinned","manager"]]);
+ });
+ it("shares web pin history with a prepared transaction and rejects an ABA-stale baseline",async()=>{
+  const id="prepared-pin-aba";
+  await topic(id);
+  const baseline=(await repository.readTopicPinPreparation(id))!;
+  expect(baseline).toMatchObject({topicId:id,isPinned:false,pinPosition:"0",titleRevisionId:id+"-title"});
+  expect(await route("manager",id,{intent:"pinTopic"})).toMatchObject({status:302});
+  expect(await route("manager",id,{intent:"unpinTopic"})).toMatchObject({status:302});
+  const current=(await repository.readTopicPinPreparation(id))!;
+  expect(current.isPinned).toBe(false);
+  expect(BigInt(current.pinPosition)>BigInt(baseline.pinPosition)).toBe(true);
+  const input={topicId:id,actorId:"manager",isPinned:true};
+  const admit=async()=>{};
+  await expect(drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:baseline,admit})))
+   .rejects.toBeInstanceOf(ForumStateConflictError);
+  expect(await repository.readTopicPinPreparation(id)).toEqual(current);
+  expect(await events(id)).toHaveLength(2);
+  const receipt=await drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:current,admit}));
+  expect(receipt).toMatchObject({isPinned:true,changed:true,historyEventId:expect.any(String)});
+  const appended=await client.query("select id,action,actor_id,target_id from admin_history where id=$1",[receipt.historyEventId]);
+  expect(appended.rows).toEqual([{id:receipt.historyEventId,action:"topic.pinned",actor_id:"manager",target_id:id}]);
+  const pinned=(await repository.readTopicPinPreparation(id))!;
+  expect(BigInt(pinned.pinPosition)>BigInt(current.pinPosition)).toBe(true);
+  expect(await drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:pinned,admit})))
+   .toEqual({isPinned:true,changed:false,historyEventId:null});
+  expect(await repository.readTopicPinPreparation(id)).toEqual(pinned);
+  expect(await events(id)).toHaveLength(3);
+  const unpinned=await drizzle(pool).transaction(tx=>applyTopicPin(tx,{...input,isPinned:false},undefined,{expected:pinned,admit}));
+  expect(unpinned).toMatchObject({isPinned:false,changed:true,historyEventId:expect.any(String)});
+  expect(await repository.readTopicPinState(id)).toBe(false);
+  expect(await events(id)).toHaveLength(4);
+ });
+ it("does not change pins or History on denied admission, hidden targets or a failed receipt write",async()=>{
+  const id="prepared-pin-rollback";
+  await topic(id);
+  const baseline=(await repository.readTopicPinPreparation(id))!;
+  const input={topicId:id,actorId:"manager",isPinned:true};
+  const admit=async()=>{};
+  await expect(drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{
+   expected:baseline,admit:async()=>{throw new ForumAuthorizationError("synthetic delegation denial");},
+  }))).rejects.toBeInstanceOf(ForumAuthorizationError);
+  await expect(drizzle(pool).transaction(async tx=>{
+   const outcome=await applyTopicPin(tx,input,undefined,{expected:baseline,admit});
+   expect(outcome.changed).toBe(true);
+   // A caller-owned receipt must be saved before committing; failure rolls
+   // back the native effect AND its canonical History in this transaction.
+   throw new Error("synthetic receipt write failure");
+  })).rejects.toThrow("synthetic receipt write failure");
+  expect(await repository.readTopicPinPreparation(id)).toEqual(baseline);
+  expect(await events(id)).toHaveLength(0);
+  await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=clock_timestamp() where id=$1",[id]);
+  expect(await repository.readTopicPinPreparation(id)).toBeUndefined();
+  await expect(drizzle(pool).transaction(tx=>applyTopicPin(tx,input,undefined,{expected:baseline,admit})))
+   .rejects.toBeInstanceOf(ForumEntityNotFoundError);
+  expect(await repository.readTopicPinState(id)).toBe(false);
+  expect(await events(id)).toHaveLength(0);
  });
  it("rolls back a domain change if the History insert fails and allows one real retry",async()=>{
   await topic("rollback");
