@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider, useLoaderData, useParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,12 +14,13 @@ const actor = { id: "actor-a", name: "A" };
 const dialogPrototype = HTMLDialogElement.prototype;
 const originalMethods = Object.fromEntries(["show", "showModal", "close"].map(key =>
   [key, Object.getOwnPropertyDescriptor(dialogPrototype, key)]));
-let show: ReturnType<typeof vi.fn>, showModal: ReturnType<typeof vi.fn>;
+const show = vi.fn(function(this: HTMLDialogElement) { this.setAttribute("open", ""); });
+const showModal = vi.fn(function(this: HTMLDialogElement) { this.setAttribute("open", ""); });
 function installDialogMethods() {
   // jsdom does not reproduce the browser top layer/focus trap. Exercise the
   // actual mode selection and focus restoration; connected Chromium covers it.
-  show = vi.fn(function(this: HTMLDialogElement) { this.setAttribute("open", ""); });
-  showModal = vi.fn(function(this: HTMLDialogElement) { this.setAttribute("open", ""); });
+  show.mockClear();
+  showModal.mockClear();
   Object.defineProperties(dialogPrototype, {
     show: { configurable: true, writable: true, value: show },
     showModal: { configurable: true, writable: true, value: showModal },
@@ -199,6 +200,26 @@ describe("persistent Consultant layout UI", () => {
     expect(second.page).toEqual({ kind: "none" });
     expect(env.transport.mock.calls[1][0]).toBe("/he/consultant");
     await waitFor(() => expect(panel().getByRole("link", { name: hebrewCommonValues.bookmarksNav as string })).toHaveAttribute("href", "/he/bookmarks"));
+  });
+
+  it("discards a privileged card after same-actor permission revalidation without discarding the consultation", async () => {
+    const env = setup({ ...actor, canViewAdminPanel: true });
+    env.transport.mockImplementation(async (_url, init) => {
+      const request = JSON.parse(String(init?.body)) as ConsultantRequest;
+      return Response.json({ catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
+        turnId: request.turnId, kind: "navigation", cards: [{ feature: "admin-overview", labelKey: "adminPanelTitle",
+          instructionKey: "consultantOpenPage", href: "/en/admin" }] });
+    });
+    fireEvent.click(await launcher());
+    send("Where is admin?");
+    const name = english.adminPanelTitle;
+    await waitFor(() => expect(panel().getByRole("link", { name })).toBeVisible());
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: "Unsent" } });
+    await env.setActor({ ...actor, canViewAdminPanel: false });
+    expect(panel().queryByRole("link", { name })).not.toBeInTheDocument();
+    expect(panel().getByRole("textbox")).toHaveValue("Unsent");
+    expect(panel().getByText("Where is admin?")).toBeVisible();
+    expect(env.transport).toHaveBeenCalledTimes(1);
   });
 
   it("aborts and drops late results on Finish and account change, even when the transport ignores abort", async () => {
