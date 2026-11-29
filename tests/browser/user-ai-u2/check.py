@@ -723,6 +723,7 @@ try:
         for label, scenario in scenarios:
             run_group(label, scenario)
         browser.close()
+        assert [result["group"] for result in group_results] == [label for label, _ in scenarios]
         failed = [result["group"] for result in group_results if not result["pass"]]
         assert not failed, "Independent Consultant acceptance failures: " + ", ".join(failed)
 finally:

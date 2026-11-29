@@ -380,6 +380,42 @@ describe("persistent Consultant layout UI", () => {
       if (mode !== "same-session") expect(panel().queryByText("PRIVATE-QUESTION bookmarks")).not.toBeInTheDocument();
     });
 
+  it("does not revalidate unrelated pages for an empty closed Consultant; a later context entry waits for freshness", async () => {
+    const env = setup();
+    await launcher();
+    const before = env.router.state.loaderData;
+    act(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+    expect(env.router.state.revalidation).toBe("idle");
+    expect(env.router.state.loaderData).toBe(before);
+    const release = env.pauseLoader();
+    const entry = document.querySelector<HTMLButtonElement>(".consultant-context-entry")!;
+    expect(entry).toBeEnabled();
+    fireEvent.click(entry);
+    expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+    await act(async () => { release(); });
+    await waitFor(() => expect(panel().getByRole("textbox")).toBeVisible());
+    env.transport.mockImplementation(async (_url, init) => reply(init));
+    send("New question");
+    expect(JSON.parse(String(env.transport.mock.calls[0][1]?.body))).toMatchObject({
+      page: { kind: "search", term: "Cloudflare" },
+    });
+    await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+  });
+
+  it("keeps a second blur closed even when the preceding refresh completes", async () => {
+    const env = setup();
+    fireEvent.click(await launcher());
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: "PRIVATE-DRAFT" } });
+    const release = env.pauseLoader();
+    act(() => { window.dispatchEvent(new Event("blur")); window.dispatchEvent(new Event("focus")); });
+    act(() => { window.dispatchEvent(new Event("blur")); });
+    await act(async () => { release(); });
+    expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+    expect(env.transport).not.toHaveBeenCalled();
+    act(() => { window.dispatchEvent(new Event("focus")); });
+    await waitFor(() => expect(panel().getByRole("textbox")).toHaveValue("PRIVATE-DRAFT"));
+  });
+
   it("discards a privileged card after same-actor permission revalidation without discarding the consultation", async () => {
     const env = setup({ ...actor, canViewAdminPanel: true });
     env.transport.mockImplementation(async (_url, init) => {
@@ -506,7 +542,7 @@ describe("persistent Consultant layout UI", () => {
     act(() => { window.dispatchEvent(new Event("pagehide")); });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     fireEvent.click(trigger);
-    expect(panel().getByRole("textbox")).toHaveValue("");
+    await waitFor(() => expect(panel().getByRole("textbox")).toHaveValue(""));
     expect(env.transport).not.toHaveBeenCalled();
   });
 

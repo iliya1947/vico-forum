@@ -29,7 +29,7 @@ export function ConsultantEntry({ page }: { page: ConsultantPage }) {
   const { t } = useTranslation("common");
   if (!entry) return null;
   return <button type="button" className="consultant-context-entry" aria-haspopup="dialog"
-    aria-controls={entry.panelId} aria-expanded={entry.opened} disabled={entry.refreshing}
+    aria-controls={entry.panelId} aria-expanded={entry.opened} disabled={entry.refreshing && entry.opened}
     onClick={event => entry.open(page, event.currentTarget)}>{t("consultantTitle")}</button>;
 }
 
@@ -79,6 +79,8 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   const [store] = useState(() => createConsultantStore());
   const session = useSyncExternalStore(store.subscribe, store.get, store.get);
   const [opened, setOpened] = useState(false);
+  const openedRef = useRef(false);
+  const pendingEntry = useRef<{ page?: ConsultantPage; actor: string | null; binding: string | null; key: string } | null>(null);
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot, serverNarrow);
   const panelId = useId();
   const titleId = useId();
@@ -106,15 +108,24 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     if (!current?.completed || latest.identity.observation === current.baseline ||
       latest.loading || !latest.reconciled || background.current || document.visibilityState === "hidden") return;
     refresh.current = null;
+    const entry = pendingEntry.current;
+    pendingEntry.current = null;
     store.resume();
+    if (entry && openedRef.current && latest.actor && entry.actor === latest.actor &&
+        entry.binding === latest.identity.binding && entry.key === latest.key) {
+      store.start(latest.actor, entry.page);
+    }
   }, [store]);
   const suspendIdentity = useCallback(() => {
     refresh.current = null;
     store.suspend();
   }, [store]);
-  const refreshIdentity = useCallback(() => {
+  const refreshIdentity = useCallback((force = false) => {
     suspendIdentity();
     if (background.current || document.visibilityState === "hidden") return;
+    // A closed, empty Consultant has no private state to refresh. Defer the
+    // canonical read until it is opened; do not revalidate unrelated forms.
+    if (!force && !openedRef.current && !store.get().consultation) return;
     const check = { baseline: observation.current.identity.observation, completed: false };
     refresh.current = check;
     void Promise.resolve(revalidator.revalidate()).then(() => {
@@ -125,7 +136,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
       // Keep the gate closed on refresh failure. Another focus/auth event can
       // try a new canonical refresh, never a stale Consultant POST.
     });
-  }, [revalidator.revalidate, restoreFreshness, suspendIdentity]);
+  }, [revalidator.revalidate, restoreFreshness, suspendIdentity, store]);
 
   useLayoutEffect(() => {
     const previous = observation.current;
@@ -142,7 +153,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   }, [actor, identity, locale, location.key, loaderUser, headerUser, loading, reconciled, store, restoreFreshness]);
 
   useLayoutEffect(() => {
-    const onBlur = () => { background.current = true; suspendIdentity(); };
+    const onBlur = () => { background.current = true; pendingEntry.current = null; suspendIdentity(); };
     const onFocus = () => { background.current = false; refreshIdentity(); };
     const onVisibility = () => {
       if (document.visibilityState === "hidden") onBlur();
@@ -154,7 +165,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     window.addEventListener("blur", onBlur);
     window.addEventListener("focus", onFocus);
     document.addEventListener("visibilitychange", onVisibility);
-    const unsubscribe = subscribeAuthSessionChanged(refreshIdentity);
+    const unsubscribe = subscribeAuthSessionChanged(() => refreshIdentity());
     if (document.visibilityState === "hidden") onBlur();
     return () => {
       window.removeEventListener("blur", onBlur);
@@ -167,7 +178,13 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   // Full-document transitions, including a possible browser back-forward
   // cache restore, must not turn the tab store into persistent history.
   useEffect(() => {
-    const onPageHide = () => { store.end(); setOpened(false); };
+    const onPageHide = () => {
+      pendingEntry.current = null;
+      openedRef.current = false;
+      store.end();
+      suspendIdentity();
+      setOpened(false);
+    };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
         background.current = !document.hasFocus();
@@ -180,7 +197,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
     };
-  }, [refreshIdentity, store]);
+  }, [refreshIdentity, store, suspendIdentity]);
 
   // No active request or private text survives a genuine shell unmount.
   useEffect(() => () => store.reset(null), [store]);
@@ -241,11 +258,16 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
 
   function open(page: ConsultantPage | undefined, trigger: HTMLElement) {
     if (!opened || !dialog.current?.contains(document.activeElement)) returnFocus.current = trigger;
-    if (actor && !refreshing) store.start(actor, page);
+    openedRef.current = true;
     setOpened(true);
+    const observed = store.get();
+    if (observed.suspended || loading || !reconciled) {
+      pendingEntry.current = { page, actor: observed.actor, binding: observed.binding, key: location.key };
+      if (!refresh.current) refreshIdentity();
+    } else if (actor) store.start(actor, page);
     if (opened) (input.current ?? closeButton.current)?.focus({ preventScroll: true });
   }
-  function close() { setOpened(false); }
+  function close() { pendingEntry.current = null; openedRef.current = false; setOpened(false); }
   function finish() { store.end(); close(); }
 
   async function send() {
@@ -264,7 +286,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     if (outcome.kind === "result") {
       if (!store.append(pending, outcome.result)) store.fail(pending, "unavailable");
     } else if (outcome.kind === "revoked") {
-      if (store.revoke(pending)) refreshIdentity();
+      if (store.revoke(pending)) refreshIdentity(true);
     } else {
       store.fail(pending, outcome.kind);
     }
