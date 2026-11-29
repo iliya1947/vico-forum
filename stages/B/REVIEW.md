@@ -2,7 +2,7 @@
 
 # Stage B — coordinator review Миры
 
-Статус: **HOLD**
+Статус: **PASS**
 
 Implementation PR: **#402**  
 Stable exact head: `9cca32e66474434abb690482598db4cd44bb3b06`  
@@ -103,3 +103,49 @@ Targeted acceptance: `46195845942` — **FAIL**, как и ожидалось; �
 Следствие, которое прямо следует из evidence: request durable-регистрируется, но цепочка не достигает ни первого HTTP обращения к локальному GitHub fixture, ни webhook acceptance. Значит текущий B-F02 находится **после DB registration и до первого наблюдаемого GitHub fixture HTTP request / accepted transition**. Admin Overview execution, receipt publication/readback и protected result release ещё не начинались и не могут быть причиной наблюдаемого failure.
 
 Точная внутренняя причина внутри Worker→GitHub adapter/local-fetch стыка ещё не установлена. Лене сначала проверить этот стык и последний рабочий сопоставимый local transport path; исправлять только после подтверждения причины.
+
+
+## Финальный coordinator cycle — PASS
+
+Проверенный exact head: `8f60bc580fd6daea0f2c4caee78921385187236c`.
+
+### B-F02 — закрыт
+
+Подтверждённая причина: pinned Workers/workerd path отклонял `fetch(..., { redirect: "error" })` до фактического HTTP обращения. Это полностью объясняло ранее установленную цепочку: durable request был зарегистрирован, но local GitHub fixture не видел ни одного request.
+
+Correction:
+- GitHub adapter использует Workers-supported `redirect: "manual"`;
+- redirect по-прежнему **не следует**: API helper принимает только точный ожидаемый status и fail-closed отклоняет любой 3xx;
+- regression coverage проверяет 301/302/303/307/308 для installation-token, repository, inbox, publish/find/verify endpoints.
+
+### Runtime evidence
+
+Основной CI `46207488040`: **PASS** — оба jobs success, включая lint, typecheck, tests, builds, clean PostgreSQL 17, schema/Drizzle parity, runtime privilege/split-authority probes и Worker smokes.
+
+Stage-B-specific acceptance `46207969717`: **PASS**.
+
+Лог подтверждает обязательную цепочку:
+1. exact Owner/consent PASS;
+2. scoped tool/grant PASS;
+3. GitHub App installation token/repository/inbox/find;
+4. request publish;
+5. webhook HTTP 202;
+6. intentionally lost initial POST ACK;
+7. request recovery/find без повторного read;
+8. receipt publish + verify;
+9. canonical Admin Overview returned as `read-ok`;
+10. private marker присутствует в защищённой проекции;
+11. foreign grant denial;
+12. redelivery после завершения не повторяет read;
+13. final `canonical-overview-through-github-receipt` PASS;
+14. refresh/revoke и original-session termination PASS.
+
+Все реально запущенные connected acceptance-наборы текущего head завершились без failure; duplicate label-event также завершился без failure.
+
+## Итог
+
+**Stage B PASS.**
+
+Result из принятого `PLAN.md` выполнен: один реальный Admin Overview проходит от tool через локальный GitHub webhook fixture и возвращается через verified receipt; внешних credentials нет, production ingress штатно не активирован.
+
+Stage C в этот checkpoint не входит. По прямому назначению владельца следующий Stage C должен быть передан Лёве только отдельным следующим переходом.
