@@ -388,13 +388,16 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await expect(store.registerWrite({...request,tool:"unpin_topic"},actor)).rejects.toBeInstanceOf(PinWriteRejected);
   await expect(store.registerWrite({...request,arguments:{...request.arguments,stepIndex:1}},actor)).rejects.toThrow();
   const row=await store.registerWrite(request,actor);
-  expect(row.commandId).toBe(request.arguments.taskId);
+  expect(row).toMatchObject({commandId:request.arguments.taskId,taskId:request.arguments.taskId,targetIndex:0,stepIndex:0});
+  await expect(client.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,command_id,task_id,target_index,step_index) "+
+   "select $2,$3,$4,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,$5,task_id,target_index,step_index from forum_control_request where id=$1",
+   [row.id,crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID(),crypto.randomUUID()])).rejects.toMatchObject({code:"23505",constraint:"forum_control_request_task_step_unique"});
   expect(await store.claim(row.id)).toBeNull();
   expect(await store.registerWrite(request,actor)).toMatchObject({id:row.id,expiresAt:row.expiresAt,requestRef:row.requestRef});
   const alias={...request,requestId:crypto.randomUUID()};
   expect(await store.registerWrite(alias,actor)).toMatchObject({id:row.id,commandId:row.commandId,expiresAt:row.expiresAt});
-  const aliasRow=(await client.query("select replay_of,request_ref,command_id from forum_control_request where id=$1",[alias.requestId])).rows[0];
-  expect(aliasRow).toMatchObject({replay_of:row.id,command_id:null});
+  const aliasRow=(await client.query("select replay_of,request_ref,command_id,task_id,target_index,step_index from forum_control_request where id=$1",[alias.requestId])).rows[0];
+  expect(aliasRow).toMatchObject({replay_of:row.id,command_id:null,task_id:null,target_index:null,step_index:null});
   expect(await store.accept(delivery({id:alias.requestId,requestRef:aliasRow.request_ref}))).toBeNull();
   expect(await store.claim(alias.requestId)).toBeNull();
   await expect(store.registerWrite({...alias,tool:"unpin_topic"},actor)).rejects.toBeInstanceOf(RequestIdConflict);
@@ -417,7 +420,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const actual=await history(id);
   expect(actual).toHaveLength(1);
   expect(actual[0].action).toBe("topic.pinned");
-  const receipt={requestId:row.id,taskId:row.commandId,commandId:row.commandId,op:"pin_topic",
+  const receipt={requestId:row.id,taskId:row.taskId,commandId:row.commandId,op:"pin_topic",
    target:{kind:"topic",id},status:"committed",code:"topic-pin-changed",changed:true,eventId:actual[0].id};
   expect(await state(row.id)).toMatchObject({outcome:"committed",result:receipt,input:null});
   expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"44")).not.toBeNull();
