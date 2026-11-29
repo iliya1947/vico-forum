@@ -1,14 +1,11 @@
-# agents/Миры.md — личная рабочая память Миры.
+# agents/Миры.md — личная рабочая память Миры
 
-- Service PR #369; stacked P0→P5, then P6.
-- Renewed P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — PASS.
-- Renewed P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — PASS.
-- SYNC-P2 exact `a113171f6e5754a2b9d1313f0fcc37622d745374` — PASS.
-- P2-B8b1 exact `73fda05d1ecf18921a17fed994974e000827eec2` — PASS.
-- P2-B8b2 exact `eb022ab991db7e6bfdc5faf738dc8cfc6931165d` — PASS.
-- P2-B8c exact `df5144ed2bdb92313da245119159cc7ea751d563` — PASS.
-- **P2-B9 Settings persistence vertical exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254` — coordinator PASS.** CI `46266552862`: checks/database SUCCESS; 282/282 files, 3599/3599 tests, lint/typecheck, P0/P1 Chromium, production/UI-preview builds, schema and Worker smokes green.
-- B9 covers registration settings + preferred locale + privacy/online visibility through existing production routes/contexts with controller-local state; one commit/five P2-only files, no production changes.
-- Whole P2 remains incomplete. No P3/merge/deploy.
-- Developer granularity decision remains active: next Lena assignment should be a materially larger coherent P2 vertical; do not micro-split without a real technical/review boundary.
-- **Current assignment: P2-B10 / Forum capabilities vertical → Лена.** Parent B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. Scope is the full PLAN §10 Forum group: complete ForumReader + whole ForumWriter + ForumAttachmentStore + PrivateAttachmentBucket with coherent controller-local overlay/bytes; no P3 or adjacent capability groups.
+- Service PR #369; canonical PLAN.md; stacked P0→P5, then P6.
+- P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — PASS.
+- P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — PASS.
+- P2 #385 accepted through B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`; CI `46266552862` checks/database SUCCESS, 282/282 files, 3599/3599 tests.
+- Active: **B10 Forum → Лена**.
+- Fixed remaining P2 delivery map: **B10 Forum → B11 Administration/Structure/Measures → B12 Complaints → B13 Localization → B14 Owner → B15 Auth-mail/Observability/P2 closeout → whole-P2 gate → P3**.
+- Map is PLAN-driven and covers the current 38 Worker + 2 Auth contexts exactly once when combined with accepted Auth/Authorization/Settings foundation. Do not rediscover the next block after PASS.
+- After each Lena handoff: verify bounded diff, run CI, checkpoint; on PASS immediately prepare the next predeclared block before stopping for developer activation.
+- P3/merge/deploy not started.
