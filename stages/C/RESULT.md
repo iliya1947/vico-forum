@@ -2,7 +2,7 @@
 
 # Stage C — итог реализации
 
-**Статус — исправления готовы к повторному coordinator checkpoint.**
+**Статус — coordinator checkpoint PASS.**
 
 - Implementation PR — [#405](https://github.com/iliya1947/vico-forum/pull/405)
 - Exact head исправлений — `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`
@@ -27,4 +27,6 @@
 - **C-F01.** OAuth/request-store fixture применяет настоящую миграцию `0081_forum_control_stage_c` сразу после `0080_forum_control_request`. Код OAuth и хранилища запросов сохранён.
 - **C-F02.** `search_topics`, `read_topic`, `read_post_revisions` и `read_user_measures` используют канонические запросы PostgreSQL с условием продолжения и `LIMIT` на размер страницы плюс одну строку. Поиск продолжает выдачу за пределами первых 100 совпадений. Поля сортировки и ID образуют курсор, а точность временных меток сохраняется до микросекунд. Подпись по-прежнему привязывает курсор к инструменту, аргументам и делегации. С курсором от предыдущего head выдачу нужно начать с первой страницы.
 - Self-check охватил предикаты видимости, порядок элементов, границы страниц, вызовы канонических readers и последовательность миграций fixture. Оба TypeScript project graphs, целевой ESLint и `git diff --check` прошли. Добавлены регрессии для поиска за пределами 100 совпадений, границ с одинаковым временем, скрытого сообщения и повторной проверки права читать меры.
-- CI, DB-регрессии и connected acceptance ожидают повторного coordinator checkpoint Миры. [Review](REVIEW.md)
+- Повторный coordinator checkpoint завершён **PASS** на exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`.
+- Основной CI `46214719105` — SUCCESS; Forum-control OAuth/GitHub Chromium acceptance `46214721508` — SUCCESS; AP-10 `46214721409` и SA08 `46214721391` — SUCCESS; остальные реально запущенные path-triggered connected acceptance также завершились SUCCESS.
+- Coordinator source review correction diff новых blocker текущего Stage не выявил. [Review](REVIEW.md)
