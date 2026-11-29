@@ -2426,7 +2426,11 @@ export const forumControlRequest = pgTable("forum_control_request", {
   artifactExpiresAt: timestamp("artifact_expires_at", { withTimezone: true }),
   commandId: uuid("command_id").unique("forum_control_request_command_id_unique"),
   replayOf: uuid("replay_of"),
+  taskId: uuid("task_id"),
+  targetIndex: integer("target_index"),
+  stepIndex: integer("step_index"),
 }, (table) => [
   index("forum_control_request_expires_at_idx").on(table.expiresAt),
   index("forum_control_request_artifact_expires_idx").on(table.artifactExpiresAt),
+  unique("forum_control_request_task_step_unique").on(table.taskId, table.targetIndex, table.stepIndex),
 ]);
