@@ -253,6 +253,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     let requestId: string | undefined;
     let requestedTool: string | undefined;
     let requestedWrite: PinWriteRequest | undefined;
+    let registeredWrite = false;
     let durableStateMayExist = false;
     try {
       let grant: ForumControlGrant;
@@ -285,6 +286,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           ? await storage(store => store.registerWrite(input, grant))
           : await storage(store => store.register(input, grant));
         requestId = row.id;
+        registeredWrite = !!row.commandId;
         if (!row.acceptedAt && !row.expired) {
           try {
             const message = envelope(row, "request");
@@ -302,14 +304,18 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       }
       const row = await storage(store => store.inspect(requestId!, grant, statusOnly,
         requestedWrite ? forumControlScopes.write : forumControlScopes.read));
-      return row ? await result(request, row, grant, statusOnly) : reject(404);
+      if (row) return await result(request, row, grant, statusOnly);
+      if (registeredWrite && requestedWrite) return writeReply({ id: requestId!, commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool },
+        { status: "outcome-unknown", code: "result-unavailable" }, false);
+      return reject(404);
     } catch (error) {
       if (error instanceof InvalidTransportInput) return reject(400);
-      if (error instanceof ForumControlDenied) return reject(401);
+      if (error instanceof ForumControlDenied && !registeredWrite) return reject(401);
       if (requestedWrite && requestId) {
         const observation: WriteObservation = error instanceof RequestIdConflict
           ? { status: "conflict", code: "request-id-conflict" }
           : error instanceof PinWriteRejected ? { status: error.status, code: error.code }
+          : error instanceof ForumControlDenied ? { status: "outcome-unknown", code: "result-unavailable" }
           : { status: durableStateMayExist ? "outcome-unknown" : "unavailable", code: "transport-unavailable" };
         return writeReply({ id: requestId, commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool }, observation, false);
       }
