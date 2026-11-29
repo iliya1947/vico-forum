@@ -675,7 +675,7 @@ async function publicationFingerprint(input: unknown): Promise<string> {
 /** A bounded snapshot of the pin-specific state and target identity. The
  * latest immutable canonical pin/unpin History position is the ABA-safe
  * revision, including when the topic currently has no pin row. */
-export interface TopicPinPreparation {
+export interface TopicFlagPreparation {
   topicId: string;
   titleRevisionId: string;
   sectionId: string;
@@ -683,6 +683,8 @@ export interface TopicPinPreparation {
   locationVersion: string;
   isPinned: boolean;
   pinPosition: string;
+  isClosed: boolean;
+  closureVersion: number;
 }
 
 export interface TopicPinResult {
@@ -694,13 +696,15 @@ export interface TopicPinResult {
 
 type PinTransaction = Pick<ForumTransaction, "select" | "insert" | "delete" | "execute">;
 
-async function readPinPreparation(database: Pick<ForumTransaction, "select">, topicId: string): Promise<TopicPinPreparation | undefined> {
+async function readTopicFlagPreparation(database: Pick<ForumTransaction, "select">, topicId: string): Promise<TopicFlagPreparation | undefined> {
   const [state] = await database.select({
     topicId: forumTopics.id,
     titleRevisionId: forumTopics.currentTitleRevisionId,
     sectionId: forumTopics.sectionId,
     visibilityVersion: forumTopics.visibilityVersion,
     locationVersion: sql<string>`${forumTopics.locationVersion}::text`,
+    isClosed: forumTopics.isClosed,
+    closureVersion: forumTopics.closureVersion,
     // Explicit aliases preserve correlation even in Drizzle's single-table SELECT.
     isPinned: sql<boolean>`exists(select 1 from ${forumTopicPins} as pin_row where pin_row.topic_id="forum_topics"."id")`,
     pinPosition: sql<string>`coalesce((select max(pin_history.position) from ${adminHistory} as pin_history
@@ -720,7 +724,7 @@ export async function applyTopicPin(
   tx: PinTransaction,
   input: { topicId: string; actorId: string; isPinned: boolean },
   measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction,
-  prepared?: { expected: TopicPinPreparation; admit: () => Promise<void | TopicPinPreparation> },
+  prepared?: { expected: TopicFlagPreparation; admit: () => Promise<void | TopicFlagPreparation> },
 ): Promise<TopicPinResult> {
   const { topicId, actorId, isPinned } = input;
   const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
@@ -730,9 +734,9 @@ export async function applyTopicPin(
   await measureAdmission(tx, actorId, "admin.forum");
   if (prepared) {
     const expected = await prepared.admit() ?? prepared.expected;
-    const current = await readPinPreparation(tx, topicId);
+    const current = await readTopicFlagPreparation(tx, topicId);
     if (!current || Object.keys(current).length !== Object.keys(expected).length ||
-        (Object.keys(current) as (keyof TopicPinPreparation)[]).some(key => current[key] !== expected[key]))
+        (Object.keys(current) as (keyof TopicFlagPreparation)[]).some(key => current[key] !== expected[key]))
       throw new ForumStateConflictError("topic pin baseline changed");
   }
   const changed = isPinned
@@ -745,10 +749,50 @@ export async function applyTopicPin(
   }) : null;
   // The same topic lock still serializes all canonical pin transitions.
   // Read the actual postcondition/version, not a predicted History position.
-  const post = prepared ? await readPinPreparation(tx, topicId) : undefined;
+  const post = prepared ? await readTopicFlagPreparation(tx, topicId) : undefined;
   if (prepared && (!post || post.isPinned !== isPinned))
     throw new ForumStateConflictError("topic pin postcondition changed");
   return { isPinned, changed: changed.length > 0, historyEventId, ...(post ? { version: post.pinPosition } : {}) };
+}
+
+/** Shared canonical closure writer. Prepared calls use the identical topic
+ * lock, but must also admit the exact stored task, including on a no-op.
+ * Ordinary web calls retain their original version and no-op admission. */
+export async function applyTopicClosure(
+  tx: Pick<ForumTransaction, "select" | "update" | "insert" | "execute">,
+  input: { topicId: string; actorId: string; isClosed: boolean; expectedClosureVersion: number },
+  measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction,
+  prepared?: { expected: TopicFlagPreparation; admit: () => Promise<void | TopicFlagPreparation> },
+): Promise<{ isClosed: boolean; closureVersion: number; changed: boolean; historyEventId: string | null }> {
+  const [topic] = await tx.select({
+    isClosed: forumTopics.isClosed, closureVersion: forumTopics.closureVersion, isHidden: forumTopics.isHidden,
+  }).from(forumTopics).where(eq(forumTopics.id, input.topicId)).for("no key update");
+  if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
+  if (!prepared && topic.closureVersion !== input.expectedClosureVersion)
+    throw new ForumStateConflictError("topic closure state changed");
+  await assertActiveAccountForDrizzleMutation(tx, input.actorId);
+  if (prepared) {
+    await measureAdmission(tx, input.actorId, "admin.forum");
+    const expected = await prepared.admit() ?? prepared.expected;
+    const current = await readTopicFlagPreparation(tx, input.topicId);
+    if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+        (Object.keys(current) as (keyof TopicFlagPreparation)[]).some(key => current[key] !== expected[key]))
+      throw new ForumStateConflictError("topic closure baseline changed");
+  }
+  if (topic.isClosed === input.isClosed)
+    return { isClosed: topic.isClosed, closureVersion: topic.closureVersion, changed: false, historyEventId: null };
+  if (!prepared) await measureAdmission(tx, input.actorId, "admin.forum");
+  if (topic.closureVersion >= 2_147_483_647)
+    throw new ForumStateConflictError("topic closure version exhausted");
+  const version = topic.closureVersion + 1;
+  await tx.update(forumTopics).set({ isClosed: input.isClosed, closureVersion: version })
+    .where(eq(forumTopics.id, input.topicId));
+  const historyEventId = await appendForumHistory(tx, input.actorId, {
+    action: input.isClosed ? "topic.closed" : "topic.reopened",
+    targetType: "topic", targetId: input.topicId,
+    context: { before: topic.isClosed, after: input.isClosed, previousVersion: topic.closureVersion, version },
+  });
+  return { isClosed: input.isClosed, closureVersion: version, changed: true, historyEventId };
 }
 
 export class DrizzleForumRepository {
@@ -2438,39 +2482,14 @@ export class DrizzleForumRepository {
   async setTopicClosed(input: {
     topicId: string; actorId: string; isClosed: boolean; expectedClosureVersion: number;
   }): Promise<{ isClosed: boolean; closureVersion: number; changed: boolean }> {
-    return this.database.transaction(async (tx) => {
-      const [topic] = await tx.select({
-        isClosed: forumTopics.isClosed, closureVersion: forumTopics.closureVersion,
-        isHidden: forumTopics.isHidden,
-      }).from(forumTopics).where(eq(forumTopics.id, input.topicId)).for("no key update");
-      if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
-      if (topic.closureVersion !== input.expectedClosureVersion)
-        throw new ForumStateConflictError("topic closure state changed");
-      await assertActiveAccountForDrizzleMutation(tx, input.actorId);
-      if (topic.isClosed === input.isClosed)
-        return { isClosed: topic.isClosed, closureVersion: topic.closureVersion, changed: false };
-      await this.measureAdmission(tx, input.actorId, "admin.forum");
-      if (topic.closureVersion >= 2_147_483_647)
-        throw new ForumStateConflictError("topic closure version exhausted");
-
-      const version = topic.closureVersion + 1;
-      await tx.update(forumTopics).set({
-        isClosed: input.isClosed, closureVersion: version,
-      }).where(eq(forumTopics.id, input.topicId));
-      await appendForumHistory(tx, input.actorId, {
-        action: input.isClosed ? "topic.closed" : "topic.reopened",
-        targetType: "topic", targetId: input.topicId,
-        context: {
-          before: topic.isClosed, after: input.isClosed,
-          previousVersion: topic.closureVersion, version,
-        },
-      });
-      return { isClosed: input.isClosed, closureVersion: version, changed: true };
+    return this.database.transaction(async tx => {
+      const { isClosed, closureVersion, changed } = await applyTopicClosure(tx, input, this.measureAdmission);
+      return { isClosed, closureVersion, changed };
     });
   }
 
-  readTopicPinPreparation(topicId: string): Promise<TopicPinPreparation | undefined> {
-    return readPinPreparation(this.database, topicId);
+  readTopicFlagPreparation(topicId: string): Promise<TopicFlagPreparation | undefined> {
+    return readTopicFlagPreparation(this.database, topicId);
   }
 
   async pinTopic(topicId: string, pinnedByUserId: string): Promise<void> {
