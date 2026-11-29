@@ -4,14 +4,14 @@
 
 ## Активный этап
 
-**Stage C #405 — исправления C-F01 и C-F02 готовы к повторной проверке Миры.** Новый exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. Предыдущий coordinator HOLD зафиксирован в ревью. [Исправления и проверка исходников](stages/C/RESULT.md#исправления-c-f01-и-c-f02) · [Review](stages/C/REVIEW.md)
+**Stage C #405 — coordinator checkpoint PASS.** Принятый exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. C-F01/C-F02 закрыты; CI и все реально запущенные applicable connected acceptance завершились SUCCESS. [Итог](stages/C/RESULT.md) · [Review](stages/C/REVIEW.md)
 
 ## Назначение
 
 - Координатор — Мира.
 - Автор принятого технического плана — Лёва.
 - Stage B завершила Лена (GPT-6.2); coordinator checkpoint — PASS.
-- Исполнитель Stage C correction — Лёва. Повторный coordinator checkpoint проводит Мира.
+- Stage C реализовал Лёва; coordinator checkpoint Миры — PASS.
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
@@ -27,7 +27,7 @@
 
 ## Следующий переход
 
-Мира проводит повторный coordinator checkpoint Stage C на `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`: проверяет оба исправления и применимые CI/acceptance. Stage D остаётся заблокирован до coordinator PASS Stage C.
+Stage C завершён промежуточным coordinator PASS. Следующий этап по принятому плану — **Stage D: канонический одиночный write и квитанция**. Stage D не активирован и ждёт отдельного назначения разработчика.
 
 ## Параллельные AI product-tracks
 
