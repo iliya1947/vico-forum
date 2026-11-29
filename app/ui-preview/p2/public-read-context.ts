@@ -8,6 +8,7 @@ import { forumReaderContext } from "../../forum/request-context";
 import { registryLoaderContext } from "../../localization/request-context";
 import { createRequestRegistryLoader } from "../../localization/persistent-registry";
 import type { PreviewRawBaseline } from "./raw-baseline";
+import type { P2SettingsState } from "./settings-state";
 
 /** Only this declared subset is readable in P2-B1; no generic success methods. */
 export type P2B1ForumReaderMethods =
@@ -28,7 +29,8 @@ function strictForumReader(configured: Pick<ForumReader, P2B1ForumReaderMethods>
  * Public projections are derived from one raw baseline and production lifecycle
  * masking, never from authenticated actor or private profile/Owner fields.
  */
-export function createP2ForumReader(baseline: PreviewRawBaseline): ForumReader {
+export function createP2ForumReader(baseline: PreviewRawBaseline,
+  settings?: Pick<P2SettingsState, "readPresence" | "showOnline">): ForumReader {
   const user = (id: string) => {
     const found = baseline.users.find((item) => item.identity.id === id);
     if (!found) throw new Error("P2 forum reader missing user: " + id);
@@ -190,10 +192,10 @@ export function createP2ForumReader(baseline: PreviewRawBaseline): ForumReader {
       };
     },
     async readOnlinePresence() {
-      const live = baseline.domains.presence
+      const live = (settings?.readPresence() ?? baseline.domains.presence)
         .filter((entry) => entry.seenAt.getTime() >= baseline.referenceTime.getTime() - 5 * 60_000)
         .filter((entry) => user(entry.userId).state.status === "active")
-        .filter((entry) => baseline.domains.privacy.find(
+        .filter((entry) => settings ? settings.showOnline(entry.userId) : baseline.domains.privacy.find(
           (item) => item.userId === entry.userId)?.showOnline !== false)
         .sort((a, b) => b.seenAt.getTime() - a.seenAt.getTime() || a.userId.localeCompare(b.userId));
       return {
@@ -229,9 +231,10 @@ export function createP2ForumReader(baseline: PreviewRawBaseline): ForumReader {
  * First fresh-context slice. Missing Writer/Auth/Owner/Admin contracts remain
  * genuinely absent, not magically present with a generic empty/success result.
  */
-export function createP2PublicReadContext(baseline: PreviewRawBaseline): RouterContextProvider {
+export function createP2PublicReadContext(baseline: PreviewRawBaseline,
+  settings?: Pick<P2SettingsState, "readPresence" | "showOnline">): RouterContextProvider {
   const context = new RouterContextProvider();
-  context.set(forumReaderContext, createP2ForumReader(baseline));
+  context.set(forumReaderContext, createP2ForumReader(baseline, settings));
   context.set(registryLoaderContext, createRequestRegistryLoader({
     readAll: async () => baseline.domains.locales.filter((locale) => locale.tag !== "en")
       .map((locale) => ({

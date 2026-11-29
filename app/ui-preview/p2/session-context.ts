@@ -11,6 +11,10 @@ import { createP2AuthorizationReadCapability, createP2AuthorizationState, type P
 import { createP2AccountSecurityRuntime } from "./account-security";
 import { createP2GoogleSocialAdapter, type P2GoogleScenario } from "./google-auth";
 import { previewActorId, type PreviewActor, type PreviewRawBaseline } from "./raw-baseline";
+import { createP2SettingsState, type P2SettingsState } from "./settings-state";
+import { registrationSettingsContext } from "../../settings/request-context";
+import { userLocaleWriterContext } from "../../settings/user-locale-context";
+import { userPrivacyContext } from "../../settings/user-privacy-context";
 
 /**
  * Preview controller selects a fixture actor before request routing; incoming
@@ -92,6 +96,7 @@ export interface P2AuthRuntime extends AuthRuntime {
 
 export function createP2AuthRuntime(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
+  settings: P2SettingsState = createP2SettingsState(baseline),
 ): P2AuthRuntime {
   let activeSession = sessionForActor(baseline, actor);
   // Registrations are transient to this preview flow; published seed users and
@@ -127,6 +132,18 @@ export function createP2AuthRuntime(
   // Revoke only from this preview controller; raw fixture sessions stay immutable.
   const revokedSessionIds = new Set<string>();
   const current = () => activeSession;
+  // Locale projection must not invalidate a still-current authenticated session
+  // or allow an old request after a session transition.
+  const projectedSessions = new WeakMap<AuthSession, AuthSession>();
+  const projectedCurrent = (): AuthSession | null => {
+    const session = current();
+    if (!session) return null;
+    const user = settings.projectUser(session.user);
+    if (user === session.user) return session;
+    const projected = { ...session, user };
+    projectedSessions.set(projected, session);
+    return projected;
+  };
   const transientGoogle = new Map<string, PreviewRawBaseline["users"][number]>();
   const google = createP2GoogleSocialAdapter(baseline, actor, googleScenario, (session) => {
     activeSession = session;
@@ -137,7 +154,7 @@ export function createP2AuthRuntime(
         methods: ["google"], credentialPassword: null,
       });
     }
-  }, email => registered.has(email));
+  }, email => registered.has(email), settings.readRegistration);
   const security = createP2AccountSecurityRuntime(baseline, current, (userId) =>
     [...registered.values()].find((item) => item.account.identity.id === userId)?.account
       ?? transientGoogle.get(userId), {
@@ -164,7 +181,9 @@ export function createP2AuthRuntime(
 
   return {
     security,
-    isCurrentAuthorizationSession(session) { return session !== null && session === current(); },
+    isCurrentAuthorizationSession(session) {
+      return session !== null && (session === current() || projectedSessions.get(session) === current());
+    },
     transientAuthorizationUsers() {
       return [...registered.values()].map(item => item.account.identity)
         .concat([...transientGoogle.values()].map(item => item.identity))
@@ -176,7 +195,7 @@ export function createP2AuthRuntime(
     },
     async getSession(headers: Headers): Promise<AuthSessionResolution> {
       void headers; // Only the trusted preview actor is authoritative.
-      return { session: current(), headers: new Headers() };
+      return { session: projectedCurrent(), headers: new Headers() };
     },
     async handle(request: Request): Promise<Response> {
       const googleResponse = await google.handle(request);
@@ -189,7 +208,7 @@ export function createP2AuthRuntime(
           });
         }
         // Better Auth 1.7.7 exposes { session, user } or JSON null; no wrapper.
-        const session = current();
+        const session = projectedCurrent();
         return new Response(JSON.stringify(session), { headers: authResponseHeaders });
       }
       if (url.pathname === "/api/auth/change-password") {
@@ -373,12 +392,7 @@ export function createP2AuthRuntime(
         if (emailAccount(email)) return acknowledge();
         // This is the current server-side creation gate, not a UI flag. Do not
         // cache it at runtime creation or default an invalid setting to open.
-        const settings = baseline.domains.registrationSettings;
-        if (typeof settings.emailRegistrationEnabled !== "boolean"
-          || !Number.isSafeInteger(settings.version) || settings.version < 1) {
-          throw new Error("P2 registration settings are missing or invalid");
-        }
-        if (!settings.emailRegistrationEnabled) {
+        if (!settings.readRegistration().emailRegistrationEnabled) {
           return new Response(JSON.stringify({
             code: "vico_email_registration_closed", message: "New email registrations are closed.",
           }), { status: 403, headers: authResponseHeaders });
@@ -496,7 +510,9 @@ export function createP2AuthRuntime(
             status: 401, headers: authResponseHeaders,
           });
         }
-        activeSession = resolved;
+        // Registered fixture session records can be reused on sign-in, but
+        // a prior request must never regain authority after a login transition.
+        activeSession = { ...resolved };
         const headers = new Headers(authResponseHeaders);
         headers.append("Set-Cookie", "better-auth.session_token="
           + encodeURIComponent(resolved.session.token) + "; Path=/; HttpOnly; SameSite=Lax"
@@ -506,7 +522,7 @@ export function createP2AuthRuntime(
           redirect: Boolean(body.callbackURL),
           token: resolved.session.token,
           ...(body.callbackURL ? { url: body.callbackURL } : {}),
-          user: resolved.user,
+          user: settings.projectUser(resolved.user),
         }), { headers });
       }
       if (url.pathname === "/api/auth/sign-out") {
@@ -568,20 +584,27 @@ export async function createP2SessionReadContext(
 export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
 ) {
-  const runtime = createP2AuthRuntime(baseline, actor, googleScenario);
+  const settings = createP2SettingsState(baseline);
+  const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
   const authorizationState = createP2AuthorizationState(baseline);
   return {
     runtime,
     async createRequestContext(request: Request): Promise<P2SessionReadContext> {
-      const context = createP2PublicReadContext(baseline);
+      const context = createP2PublicReadContext(baseline, settings);
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.
       const session = authSessionForRequest(context);
+      const currentActor = () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null;
       context.set(authorizationContext,
         createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
-          authorizationState, () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null));
+          authorizationState, currentActor));
+      const capabilities = settings.forRequest(currentActor,
+        id => runtime.transientAuthorizationUsers().some(user => user.id === id));
+      context.set(registrationSettingsContext, capabilities.registrationSettings);
+      context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
+      context.set(userPrivacyContext, capabilities.userPrivacy);
       return { context, authHeaders };
     },
   };

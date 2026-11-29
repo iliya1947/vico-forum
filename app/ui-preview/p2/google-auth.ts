@@ -1,4 +1,5 @@
 import type { AuthSession, AuthUser } from "../../auth/request-context";
+import type { RegistrationSettings } from "../../../db/registration-settings";
 import type { PreviewActor, PreviewRawBaseline } from "./raw-baseline";
 
 /**
@@ -67,6 +68,7 @@ export function createP2GoogleSocialAdapter(
   scenario: P2GoogleScenario,
   establishSession: (session: AuthSession) => void,
   hasTransientEmail: (email: string) => boolean = () => false,
+  readRegistration: () => RegistrationSettings = () => baseline.domains.registrationSettings,
 ) {
   if (!["existing", "new-account", "provider-denied"].includes(scenario)) {
     throw new Error("P2 unknown Google preview scenario");
@@ -114,7 +116,7 @@ export function createP2GoogleSocialAdapter(
       if (registeredGoogleUser) {
         user = registeredGoogleUser;
       } else {
-        const settings = baseline.domains.registrationSettings;
+        const settings = readRegistration();
         if (typeof settings.googleRegistrationEnabled !== "boolean"
           || !Number.isSafeInteger(settings.version) || settings.version < 1) {
           throw new Error("P2 Google registration settings are missing or invalid");
