@@ -8,6 +8,7 @@ import type { UiKey } from "./catalog";
  * translation stale until that translation is reviewed again.
  */
 export const reviewedCommonFingerprints = {
+  consultantChanged: "5d2cca045aa6a2ed23cb9aa30f2024e673f389fb5901df2ff567be65690eccd8",
   consultantTitle: "530a768f60b74ed1275def549edef00b4582e386f5b139019fdf399bc84f81d0",
   consultantClose: "5f4f9c3c3e40be097506b7649bb4d0eb08f48dae31ecb1be95dc3316ec1ec0c3",
   consultantFinish: "591b931dab407a2b18a13d63d78d65349dee5d6d139d751282d7c4359032a70a",

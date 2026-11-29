@@ -16,6 +16,7 @@ export interface UiMessageDescriptor {
 
 export const canonicalEnglishCatalog = {
   common: {
+    consultantChanged: message("consultantChanged", "The previous suggestion or request is no longer current. Ask again when you are ready.", "Consultant in-tab interface: consultantChanged."),
     consultantTitle: message("consultantTitle", "Consultant", "Consultant in-tab interface: consultantTitle."),
     consultantClose: message("consultantClose", "Close", "Consultant in-tab interface: consultantClose."),
     consultantFinish: message("consultantFinish", "Finish", "Consultant in-tab interface: consultantFinish."),

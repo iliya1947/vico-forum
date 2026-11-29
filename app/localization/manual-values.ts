@@ -4,6 +4,7 @@ import type { ProviderTranslationValue } from "./translation-validation";
 type CommonTranslationValues = Readonly<Record<UiKey<"common">, ProviderTranslationValue>>;
 
 export const russianCommonValues = {
+  consultantChanged: "Предыдущая рекомендация или запрос больше не актуальны. Задайте вопрос снова, когда будете готовы.",
   consultantTitle: "Консультант",
   consultantClose: "Закрыть",
   consultantFinish: "Завершить",
@@ -2034,6 +2035,7 @@ export const russianCommonValues = {
 } as const satisfies CommonTranslationValues;
 
 export const hebrewCommonValues = {
+  consultantChanged: "ההמלצה או הבקשה הקודמת אינן עדכניות עוד. שאלו שוב כשתהיו מוכנים.",
   consultantTitle: "יועץ",
   consultantClose: "סגירה",
   consultantFinish: "סיום",

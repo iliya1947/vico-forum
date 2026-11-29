@@ -32,8 +32,11 @@ export function ConsultantEntry({ page }: { page: ConsultantPage }) {
 }
 
 const NARROW = "(max-width: 48rem)";
-function narrowSnapshot() { return typeof window !== "undefined" && window.matchMedia(NARROW).matches; }
+function narrowSnapshot() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(NARROW).matches;
+}
 function subscribeNarrow(listener: () => void) {
+  if (typeof window.matchMedia !== "function") return () => undefined;
   const media = window.matchMedia(NARROW);
   media.addEventListener("change", listener);
   return () => media.removeEventListener("change", listener);
@@ -75,20 +78,35 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
   const input = useRef<HTMLTextAreaElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const returnFocus = useRef<HTMLElement | null>(null);
-  const observation = useRef({ actor, locale, key: location.key, loaderUser, headerUser });
+  const loading = navigation.state !== "idle" || revalidator.state !== "idle";
+  const observation = useRef({ actor, locale, key: location.key, loaderUser, headerUser, loading });
   const consultation = actor && session.actor === actor && !session.revoked ? session.consultation : null;
   const admitted = !!actor && session.actor === actor && !session.revoked;
-  const loading = navigation.state !== "idle" || revalidator.state !== "idle";
 
   useLayoutEffect(() => {
     const previous = observation.current;
     const pageChanged = previous.key !== location.key || previous.locale !== locale;
     const identityChanged = previous.actor !== actor;
     const authorizationChanged = previous.loaderUser !== loaderUser || previous.headerUser !== headerUser;
-    observation.current = { actor, locale, key: location.key, loaderUser, headerUser };
+    observation.current = { actor, locale, key: location.key, loaderUser, headerUser, loading };
     store.observeActor(actor);
-    if (!identityChanged && (pageChanged || authorizationChanged)) store.invalidateObservation(pageChanged);
-  }, [actor, locale, location.key, loaderUser, headerUser, store]);
+    if (!identityChanged && (pageChanged || authorizationChanged || loading && !previous.loading)) {
+      store.invalidateObservation(pageChanged);
+    }
+  }, [actor, locale, location.key, loaderUser, headerUser, loading, store]);
+
+  useEffect(() => {
+    if (!actor || !session.consultation) return;
+    // A background tab may miss an account/permission change in another tab.
+    // Drop old results before returning to it and ask the existing router for
+    // a fresh canonical identity; this never invokes the Consultant API.
+    const onVisibility = () => {
+      store.invalidateObservation(false);
+      if (document.visibilityState === "visible") void revalidator.revalidate();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [actor, !!session.consultation, revalidator.revalidate, store]);
 
   // No active request or private text survives a genuine shell unmount.
   useEffect(() => () => store.reset(null), [store]);
@@ -112,13 +130,35 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
     return () => { if (element.open) element.close(); };
   }, [opened, narrow]);
 
+  // On mobile the on-screen keyboard may resize only the visual viewport.
+  // Keep the native sheet inside that viewport rather than behind the keyboard.
+  useLayoutEffect(() => {
+    const element = dialog.current;
+    const viewport = window.visualViewport;
+    if (!opened || !narrow || !element || !viewport) return;
+    const updateViewport = () => {
+      element.style.setProperty("--consultant-viewport-height", Math.floor(viewport.height) + "px");
+      element.style.setProperty("--consultant-viewport-bottom",
+        Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + "px");
+    };
+    updateViewport();
+    viewport.addEventListener("resize", updateViewport);
+    viewport.addEventListener("scroll", updateViewport);
+    return () => {
+      viewport.removeEventListener("resize", updateViewport);
+      viewport.removeEventListener("scroll", updateViewport);
+      element.style.removeProperty("--consultant-viewport-height");
+      element.style.removeProperty("--consultant-viewport-bottom");
+    };
+  }, [opened, narrow]);
+
   // A revoked session/account switch changes the contents without mounting a
   // second dialog. Move focus to the available gate rather than a removed input.
   useLayoutEffect(() => {
     if (opened && dialog.current && !dialog.current.contains(document.activeElement)) {
       (input.current ?? closeButton.current)?.focus({ preventScroll: true });
     }
-  }, [opened, admitted]);
+  }, [opened, admitted, location.key]);
 
   function open(page: ConsultantPage | undefined, trigger: HTMLElement) {
     if (!opened || !dialog.current?.contains(document.activeElement)) returnFocus.current = trigger;
@@ -180,7 +220,8 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
           </ol>
           <div aria-live="polite" aria-atomic="true" className="consultant-result">
             {consultation?.pending ? <p role="status">{t("consultantPending")}</p> : null}
-            {consultation?.error ? <p role="status">{t(consultation.error === "invalid" ? "consultantInvalid" : "consultantUnavailable")}</p> : null}
+            {consultation?.error ? <p role="status">{t(consultation.error === "invalid" ? "consultantInvalid"
+              : consultation.error === "changed" ? "consultantChanged" : "consultantUnavailable")}</p> : null}
             {consultation?.result ? <>
               <p>{t(consultation.result.kind === "fallback" ? "consultantFallback" : "consultantResult")}</p>
               <ul className="consultant-cards">
@@ -191,7 +232,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
               </ul>
             </> : null}
           </div>
-          {(consultation?.error || consultation?.result?.kind === "fallback") ? <div className="consultant-links">
+          {consultation?.error ? <div className="consultant-links">
             <Link to={forumSearchPath(locale)}>{t("searchHeading")}</Link>
             <Link to={forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID)}>{t("helpSolutionsHeading")}</Link>
           </div> : null}

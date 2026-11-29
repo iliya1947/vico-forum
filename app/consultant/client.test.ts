@@ -1,0 +1,60 @@
+// @vitest-environment node
+import { describe, expect, it, vi } from "vitest";
+import { decodeConsultantResult, requestConsultant } from "./client";
+import { CONSULTANT_CATALOG_VERSION, type ConsultantRequest } from "./contract";
+
+const request: ConsultantRequest = {
+  consultationId: "12345678-1234-4234-8234-123456789abc",
+  turnId: "12345678-1234-4234-9234-123456789abc",
+  question: "Where is Help?", page: { kind: "none" },
+};
+const card = { feature: "help", labelKey: "helpSolutionsHeading", instructionKey: "helpSolutionsIntro", href: "/en/categories/help-solutions" };
+const valid = { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
+  turnId: request.turnId, kind: "navigation", cards: [card] };
+const known = (key: string) => key === card.labelKey || key === card.instructionKey;
+
+describe("Consultant resource client", () => {
+  it("decodes bounded same-locale cards and rejects unknown shapes, mismatched turns and arbitrary links", () => {
+    expect(decodeConsultantResult(valid, request, "en", known)).toEqual(valid);
+    for (const value of [
+      { ...valid, consultationId: "other" }, { ...valid, turnId: "other" }, { ...valid, catalogVersion: 0 },
+      { ...valid, cards: [] }, { ...valid, cards: Array(4).fill(card) }, { ...valid, secret: "x" },
+      ...["https://evil.invalid/en", "//evil.invalid/en", "/ru/other", "/en/../admin", "/en\\evil", "javascript:alert(1)"].map(href =>
+        ({ ...valid, cards: [{ ...card, href }] })),
+      { ...valid, cards: [{ ...card, labelKey: "unrecognized" }] },
+      { ...valid, cards: [{ ...card, resourceLabel: "x".repeat(201) }] },
+      { ...valid, cards: [{ ...card, html: "<img>" }] },
+    ]) expect(decodeConsultantResult(value, request, "en", known)).toBeNull();
+  });
+
+  it("performs exactly one explicit same-origin JSON POST and never retries or sends previous turns", async () => {
+    const transport = vi.fn<typeof fetch>(async () => Response.json(valid));
+    const controller = new AbortController();
+    await expect(requestConsultant("en", request, controller.signal, known, transport))
+      .resolves.toEqual({ kind: "result", result: valid });
+    expect(transport).toHaveBeenCalledExactlyOnceWith("/en/consultant", expect.objectContaining({
+      method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
+      cache: "no-store", referrerPolicy: "no-referrer", body: JSON.stringify(request), signal: controller.signal,
+    }));
+    transport.mockResolvedValueOnce(Response.json({ error: "unavailable" }, { status: 503 }));
+    await expect(requestConsultant("en", request, controller.signal, known, transport)).resolves.toEqual({ kind: "unavailable" });
+    expect(transport).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([[401, "revoked"], [400, "invalid"], [413, "invalid"], [415, "invalid"],
+    [403, "unavailable"], [500, "unavailable"], [503, "unavailable"]] as const)(
+    "maps HTTP %s to a safe local outcome", async (status, kind) => {
+      const transport = vi.fn<typeof fetch>(async () => new Response("private diagnostic", { status }));
+      await expect(requestConsultant("en", request, new AbortController().signal, known, transport)).resolves.toEqual({ kind });
+    });
+  it("does not reflect untrusted HTML, invalid JSON or network exceptions", async () => {
+    const transport = vi.fn<typeof fetch>();
+    transport.mockResolvedValueOnce(new Response("<html>secret</html>", { headers: { "Content-Type": "text/html" } }));
+    transport.mockResolvedValueOnce(new Response("{", { headers: { "Content-Type": "application/json" } }));
+    transport.mockRejectedValueOnce(new Error("private token"));
+    for (let index = 0; index < 3; index++) {
+      await expect(requestConsultant("en", request, new AbortController().signal, known, transport))
+        .resolves.toEqual({ kind: "unavailable" });
+    }
+  });
+});

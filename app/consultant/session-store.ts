@@ -58,7 +58,7 @@ interface Consultation {
   readonly turns: readonly ConsultantTurn[];
   readonly result: ConsultantResult | null;
   readonly pending: boolean;
-  readonly error: "invalid" | "unavailable" | null;
+  readonly error: "invalid" | "unavailable" | "changed" | null;
 }
 export interface ConsultantSession {
   readonly actor: string | null;
@@ -108,7 +108,8 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
         const nextPage = boundedConsultantPage(page);
         if (JSON.stringify(nextPage) !== JSON.stringify(state.consultation.page)) {
           cancel();
-          update({ ...state.consultation, page: nextPage, pending: false, result: null, error: null });
+          update({ ...state.consultation, page: nextPage, pending: false, result: null,
+            error: state.consultation.pending || state.consultation.result ? "changed" : state.consultation.error });
         }
       }
       return;
@@ -123,7 +124,8 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     // all cards (including public ones) when their authorization observation
     // becomes stale. Keep the consultation ID, questions and unsent draft.
     cancel();
-    update({ ...current, page: pageChanged ? none() : current.page, result: null, pending: false, error: null });
+    update({ ...current, page: pageChanged ? none() : current.page, result: null, pending: false,
+      error: current.pending || current.result ? "changed" : current.error });
   }
   function setDraft(actor: string, value: string) {
     const current = state.consultation;

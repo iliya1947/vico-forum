@@ -2702,7 +2702,7 @@ export function TopicView({
           ) : null}
         </div>
 
-        <div className="consultant-topic-entry"><ConsultantEntry page={{ kind: "topic", topicId: topic.id }} /></div>
+        <ConsultantEntry page={{ kind: "topic", topicId: topic.id }} />
         {canSubmitComplaint && <ComplaintSubmissionForm locale={locale} topicId={topic.id} revisionId={topic.title.id} />}
         {correctionError && <p className="topic-page-alert" role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p>}
         {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(forumWriteError === "conflict" && actionData && (

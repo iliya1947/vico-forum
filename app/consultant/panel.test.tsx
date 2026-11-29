@@ -1,0 +1,274 @@
+import "@testing-library/jest-dom/vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { I18nextProvider } from "react-i18next";
+import { createMemoryRouter, RouterProvider, useLoaderData, useParams } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { HeaderAuthProvider, type HeaderAuthUser } from "../auth/auth-controls";
+import { canonicalEnglishCatalog } from "../localization/catalog";
+import { russianCommonValues, hebrewCommonValues } from "../localization/manual-values";
+import { createTranslationRuntime } from "../localization/runtime";
+import { CONSULTANT_CATALOG_VERSION, type ConsultantPage, type ConsultantRequest } from "./contract";
+import { ConsultantEntry, ConsultantProvider } from "./panel";
+
+const actor = { id: "actor-a", name: "A" };
+const dialogPrototype = HTMLDialogElement.prototype;
+const originalMethods = Object.fromEntries(["show", "showModal", "close"].map(key =>
+  [key, Object.getOwnPropertyDescriptor(dialogPrototype, key)]));
+let show: ReturnType<typeof vi.fn>, showModal: ReturnType<typeof vi.fn>;
+function installDialogMethods() {
+  // jsdom does not reproduce the browser top layer/focus trap. Exercise the
+  // actual mode selection and focus restoration; connected Chromium covers it.
+  show = vi.fn(function(this: HTMLDialogElement) { this.setAttribute("open", ""); });
+  showModal = vi.fn(function(this: HTMLDialogElement) { this.setAttribute("open", ""); });
+  Object.defineProperties(dialogPrototype, {
+    show: { configurable: true, writable: true, value: show },
+    showModal: { configurable: true, writable: true, value: showModal },
+    close: { configurable: true, writable: true, value: function(this: HTMLDialogElement) { this.removeAttribute("open"); } },
+  });
+}
+beforeEach(installDialogMethods);
+afterEach(() => {
+  cleanup();
+  for (const [key, descriptor] of Object.entries(originalMethods)) {
+    if (descriptor) Object.defineProperty(dialogPrototype, key, descriptor);
+    else Reflect.deleteProperty(dialogPrototype, key);
+  }
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+function flatten(values: Readonly<Record<string, string | Readonly<Record<string, string>>>>) {
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(values)) {
+    if (typeof value === "string") result[key] = value;
+    else for (const [branch, text] of Object.entries(value)) result[key + "_" + branch] = text;
+  }
+  return result;
+}
+const english = flatten(Object.fromEntries(Object.entries(canonicalEnglishCatalog.common).map(([key, descriptor]) => [key, descriptor.source])));
+function runtime(locale: string) {
+  const direction = locale === "he" ? "rtl" : "ltr";
+  return createTranslationRuntime({
+    locale: { translationLocale: locale, fallbackLocales: locale === "en" ? [] : ["en"], direction,
+      formatting: { locale, timeZone: "UTC" }, nativeName: locale, presentationMetadata: {} },
+    fallbackLocales: locale === "en" ? [] : ["en"],
+    resourcesByLocale: { en: { common: english }, ru: { common: flatten(russianCommonValues) },
+      he: { common: flatten(hebrewCommonValues) } },
+    bundleVersions: { en: { common: "test" } }, staleKeys: {},
+  });
+}
+function setup(user: HeaderAuthUser | null = actor, path = "/en/search?q=Cloudflare", narrow = false,
+  page: ConsultantPage = { kind: "search", term: "Cloudflare" }) {
+  let currentUser = user;
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: narrow, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
+  const transport = vi.fn<typeof fetch>();
+  vi.stubGlobal("fetch", transport);
+  function Shell() {
+    const { locale = "en" } = useParams();
+    const data = useLoaderData() as { authUser: HeaderAuthUser | null };
+    return <I18nextProvider i18n={runtime(locale)}>
+      <HeaderAuthProvider initialUser={data.authUser}>
+        <ConsultantProvider locale={locale} direction={locale === "he" ? "rtl" : "ltr"} loaderUser={data.authUser}>
+          <main><form onSubmit={event => event.preventDefault()}>
+            <input aria-label="Editor draft" defaultValue="RAW-EDITOR-CANARY" />
+            <ConsultantEntry page={page} />
+          </form></main>
+        </ConsultantProvider>
+      </HeaderAuthProvider>
+    </I18nextProvider>;
+  }
+  const router = createMemoryRouter([{ path: "/:locale/*", loader: () => ({ authUser: currentUser }), Component: Shell }],
+    { initialEntries: [path] });
+  const rendered = render(<RouterProvider router={router} />);
+  return { transport, router, rendered, setActor: async (next: HeaderAuthUser | null) => {
+    currentUser = next;
+    await act(async () => { await router.revalidate(); });
+  } };
+}
+async function launcher() {
+  return await waitFor(() => {
+    const button = document.querySelector<HTMLButtonElement>(".consultant-launcher");
+    expect(button).not.toBeNull();
+    return button!;
+  });
+}
+function panel() {
+  const element = document.querySelector<HTMLDialogElement>(".consultant-panel");
+  expect(element?.open).toBe(true);
+  return within(element!);
+}
+function reply(init: RequestInit | undefined, locale = "en", card = "bookmarks") {
+  const request = JSON.parse(String(init?.body)) as ConsultantRequest;
+  return Response.json({ catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
+    turnId: request.turnId, kind: "navigation", cards: [{
+      feature: card, labelKey: "bookmarksNav", instructionKey: "bookmarksIntro", href: "/" + locale + "/bookmarks",
+    }] });
+}
+function send(question: string) {
+  fireEvent.change(panel().getByRole("textbox"), { target: { value: question } });
+  fireEvent.click(panel().getByRole("button", { name: "Send" }));
+}
+
+describe("persistent Consultant layout UI", () => {
+  it("shows guest auth gate and safe return links without creating a turn or calling the API", async () => {
+    const env = setup(null, "/en/settings/account#token=private-proof");
+    const trigger = await launcher();
+    fireEvent.click(trigger);
+    expect(panel().getByText("Sign in or register to use the forum consultant.")).toBeVisible();
+    expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+    for (const name of ["Sign in", "Sign up"]) {
+      expect(panel().getByRole("link", { name })).toHaveAttribute("href",
+        "/en/" + (name === "Sign in" ? "sign-in" : "sign-up") + "?returnTo=%2Fen%2Fsettings%2Faccount");
+    }
+    expect(env.transport).not.toHaveBeenCalled();
+    fireEvent.click(panel().getByRole("button", { name: "Close" }));
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("uses one dialog, keeps draft and completed result across Close, and clears on Finish", async () => {
+    const env = setup();
+    env.transport.mockImplementation(async (_url, init) => reply(init));
+    const trigger = await launcher();
+    fireEvent.click(trigger);
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(showModal).not.toHaveBeenCalled();
+    expect(panel().getByRole("textbox")).toHaveFocus();
+    send("Where are my bookmarks?");
+    await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toHaveAttribute("href", "/en/bookmarks"));
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: "Unsent draft" } });
+    fireEvent.keyDown(panel().getByRole("textbox"), { key: "Escape" });
+    expect(trigger).toHaveFocus();
+    fireEvent.click(trigger);
+    expect(panel().getByRole("textbox")).toHaveValue("Unsent draft");
+    expect(panel().getByText("Where are my bookmarks?")).toBeVisible();
+    expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible();
+    expect(document.querySelectorAll(".consultant-panel")).toHaveLength(1);
+    fireEvent.click(panel().getByRole("button", { name: "Finish" }));
+    fireEvent.click(trigger);
+    expect(panel().getByRole("textbox")).toHaveValue("");
+    expect(panel().queryByText("Where are my bookmarks?")).not.toBeInTheDocument();
+    expect(panel().queryByRole("link", { name: "Bookmarks" })).not.toBeInTheDocument();
+    expect(env.transport).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { kind: "search", term: "Cloudflare" },
+    { kind: "topic", topicId: "public" },
+    { kind: "category", categoryId: "help-solutions" },
+    { kind: "editor", destination: "help" },
+    { kind: "editor", destination: "section", sectionId: "public-section" },
+  ] satisfies ConsultantPage[])("opens the same panel with only typed context $kind", async page => {
+    const env = setup(actor, "/en/search", false, page);
+    env.transport.mockImplementation(async (_url, init) => reply(init));
+    await launcher();
+    const entry = document.querySelector<HTMLButtonElement>(".consultant-context-entry")!;
+    expect(entry).toHaveAttribute("type", "button");
+    fireEvent.click(entry);
+    expect(env.transport).not.toHaveBeenCalled();
+    send("Find a place");
+    await waitFor(() => expect(env.transport).toHaveBeenCalledTimes(1));
+    const init = env.transport.mock.calls[0][1];
+    expect(JSON.parse(String(init?.body))).toMatchObject({ question: "Find a place", page });
+    expect(String(init?.body)).not.toContain("RAW-EDITOR-CANARY");
+    expect(document.querySelectorAll(".consultant-panel")).toHaveLength(1);
+    await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+    fireEvent.click(panel().getByRole("button", { name: "Close" }));
+    expect(entry).toHaveFocus();
+  });
+
+  it("preserves in-tab text and consultation identity across route/locale changes and rehydrates only fresh cards", async () => {
+    const env = setup();
+    env.transport.mockImplementation(async (url, init) => reply(init, String(url).split("/")[1]));
+    fireEvent.click(await launcher());
+    send("Where are my bookmarks?");
+    await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+    const first = JSON.parse(String(env.transport.mock.calls[0][1]?.body)) as ConsultantRequest;
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: "Preserved draft" } });
+    await act(async () => { await env.router.navigate("/he/topics/public"); });
+    expect(document.querySelector(".consultant-panel")).toHaveAttribute("dir", "rtl");
+    expect(panel().getByRole("textbox")).toHaveValue("Preserved draft");
+    expect(panel().getByText("Where are my bookmarks?")).toBeVisible();
+    expect(panel().queryByRole("link", { name: hebrewCommonValues.bookmarksNav as string })).not.toBeInTheDocument();
+    fireEvent.click(panel().getByRole("button", { name: hebrewCommonValues.consultantSend as string }));
+    await waitFor(() => expect(env.transport).toHaveBeenCalledTimes(2));
+    const second = JSON.parse(String(env.transport.mock.calls[1][1]?.body)) as ConsultantRequest;
+    expect(second.consultationId).toBe(first.consultationId);
+    expect(second.page).toEqual({ kind: "none" });
+    expect(env.transport.mock.calls[1][0]).toBe("/he/consultant");
+    await waitFor(() => expect(panel().getByRole("link", { name: hebrewCommonValues.bookmarksNav as string })).toHaveAttribute("href", "/he/bookmarks"));
+  });
+
+  it("aborts and drops late results on Finish and account change, even when the transport ignores abort", async () => {
+    const env = setup();
+    let resolve!: (response: Response) => void;
+    env.transport.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+    fireEvent.click(await launcher());
+    send("private first");
+    const first = env.transport.mock.calls[0][1];
+    fireEvent.click(panel().getByRole("button", { name: "Finish" }));
+    expect(first?.signal?.aborted).toBe(true);
+    await act(async () => { resolve(reply(first)); });
+    fireEvent.click(await launcher());
+    expect(panel().queryByText("private first")).not.toBeInTheDocument();
+    env.transport.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+    send("private second");
+    const second = env.transport.mock.calls[1][1];
+    await env.setActor({ id: "actor-b", name: "B" });
+    expect(second?.signal?.aborted).toBe(true);
+    await act(async () => { resolve(reply(second)); });
+    expect(panel().queryByText("private second")).not.toBeInTheDocument();
+    expect(panel().queryByRole("link", { name: "Bookmarks" })).not.toBeInTheDocument();
+    expect(panel().getByRole("textbox")).toHaveValue("");
+    await env.setActor(null);
+    expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+    expect(panel().getByRole("link", { name: "Sign in" })).toBeVisible();
+  });
+
+  it("uses modal mode on small screens, returns focus, and shows the current locale", async () => {
+    setup(null, "/he", true);
+    const trigger = await launcher();
+    expect(trigger).toHaveTextContent(hebrewCommonValues.consultantTitle as string);
+    fireEvent.click(trigger);
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(show).not.toHaveBeenCalled();
+    const element = document.querySelector(".consultant-panel");
+    expect(element).toHaveAttribute("aria-modal", "true");
+    expect(element).toHaveAttribute("dir", "rtl");
+    fireEvent.keyDown(panel().getByRole("button", { name: hebrewCommonValues.consultantClose as string }), { key: "Escape" });
+    expect(trigger).toHaveFocus();
+  });
+
+  it("shows local fallback after a failure and clears the whole session on a 401", async () => {
+    const env = setup();
+    env.transport.mockResolvedValueOnce(new Response("private error", { status: 503 }));
+    fireEvent.click(await launcher());
+    send("Where is help?");
+    await waitFor(() => expect(panel().getByText(english.consultantUnavailable)).toBeVisible());
+    expect(panel().getByRole("link", { name: "Search" })).toHaveAttribute("href", "/en/search");
+    expect(panel().queryByText("private error")).not.toBeInTheDocument();
+    env.transport.mockResolvedValueOnce(new Response(null, { status: 401 }));
+    send("private question");
+    await waitFor(() => expect(panel().getByRole("link", { name: "Sign in" })).toBeVisible());
+    expect(panel().queryByText("private question")).not.toBeInTheDocument();
+    expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
+    expect(env.transport).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not touch persistence APIs when opening, asking, closing or ending", async () => {
+    const env = setup();
+    env.transport.mockImplementation(async (_url, init) => reply(init));
+    const setItem = vi.spyOn(Storage.prototype, "setItem");
+    const getItem = vi.spyOn(Storage.prototype, "getItem");
+    const removeItem = vi.spyOn(Storage.prototype, "removeItem");
+    fireEvent.click(await launcher());
+    send("question");
+    await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+    fireEvent.click(panel().getByRole("button", { name: "Close" }));
+    fireEvent.click(await launcher());
+    fireEvent.click(panel().getByRole("button", { name: "Finish" }));
+    expect(setItem).not.toHaveBeenCalled();
+    expect(getItem).not.toHaveBeenCalled();
+    expect(removeItem).not.toHaveBeenCalled();
+  });
+});

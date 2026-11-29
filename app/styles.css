@@ -10412,7 +10412,6 @@ a.topic-tag:focus-visible {
 }
 .consultant-panel button:disabled { cursor: default; opacity: .65; }
 .consultant-context-entry { margin-block: .3rem; max-width: 100%; }
-.consultant-topic-entry { margin-block: .4rem; }
 .consultant-panel {
   color: var(--color-text);
   background: var(--color-surface);
@@ -10486,9 +10485,9 @@ a.topic-tag:focus-visible {
   .consultant-panel {
     right: 0;
     left: 0;
-    bottom: 0;
+    bottom: var(--consultant-viewport-bottom, 0px);
     width: 100%;
-    max-block-size: calc(100dvh - max(.5rem, env(safe-area-inset-top, 0px)));
+    max-block-size: calc(var(--consultant-viewport-height, 100dvh) - max(.5rem, env(safe-area-inset-top, 0px)));
     border-radius: .75rem .75rem 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
     padding-left: env(safe-area-inset-left, 0px);
