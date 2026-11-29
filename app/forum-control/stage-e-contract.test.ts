@@ -3,6 +3,8 @@ import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
 import { isPinWriteRequest, selectPreparedPin, type PinWriteTool } from "./pin-command.server";
+import { taskProgressPage } from "./task-progress.server";
+import type { TaskProgress } from "./request-store.server";
 
 const taskId = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
 const grantId = "grant-a";
@@ -64,6 +66,26 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
       { targetIndex: 1, steps: [step("unpin_topic", "one", 1)] },
     ]);
     expect(await readPreparedTask(dependent, grantId, taskId)).toBeNull();
+  });
+
+  it("pages an ordered status without losing or renumbering steps, and binds the cursor to its task and grant", async () => {
+    const progress: TaskProgress = { taskId, mode: "bulk", digest: "a".repeat(64), coverage: "manifest",
+      steps: Array.from({ length: 23 }, (_, index) => ({
+        targetIndex: Math.floor(index / 12), stepIndex: index % 12, op: "pin_topic", skipped: false,
+      })) };
+    const first = await taskProgressPage("secret", grantId, progress, undefined);
+    expect(first.steps).toEqual(progress.steps.slice(0, 10));
+    expect(first.nextCursor).not.toBeNull();
+    const second = await taskProgressPage("secret", grantId, progress, first.nextCursor);
+    expect(second.steps).toEqual(progress.steps.slice(10, 20));
+    const third = await taskProgressPage("secret", grantId, progress, second.nextCursor);
+    expect(third.steps).toEqual(progress.steps.slice(20));
+    expect(third.nextCursor).toBeNull();
+    await expect(taskProgressPage("secret", "other-grant", progress, first.nextCursor)).rejects.toThrow();
+    await expect(taskProgressPage("secret", grantId, { ...progress, taskId: ids[0] }, first.nextCursor)).rejects.toThrow();
+    await expect(taskProgressPage("secret", grantId, { ...progress, digest: "b".repeat(64) }, first.nextCursor)).rejects.toThrow();
+    await expect(taskProgressPage("secret", grantId, { ...progress, coverage: "receipts-only" }, first.nextCursor)).rejects.toThrow();
+    await expect(taskProgressPage("secret", grantId, progress, JSON.stringify(["0".repeat(64), 10]))).rejects.toThrow();
   });
 
   it("accepts only bounded exact write coordinates", () => {
