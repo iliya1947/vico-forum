@@ -5,6 +5,7 @@ import {
   isValidReadToolInput, readToolInputSchema, readToolSecurity, matchesInputSchema, requestStatusInputSchema,
 } from "../../app/forum-control/read-tool-contract";
 
+import { isPinWriteTool } from "../../app/forum-control/pin-command.server";
 import { decodeTransportJson, readBoundedBody } from "../../app/forum-control/transport-wire.server";
 
 interface ConnectedDescriptor {
@@ -17,6 +18,7 @@ export interface ConnectedOverview {
   readonly descriptor: ConnectedDescriptor;
   readonly statusDescriptor: ConnectedDescriptor;
   readonly additional?: readonly ConnectedDescriptor[];
+  readonly writes?: readonly ConnectedDescriptor[];
   call(request: Request, tool?: string, args?: unknown): Promise<Record<string, unknown>>;
   status(request: Request, requestId: string): Promise<Record<string, unknown>>;
 }
@@ -58,7 +60,9 @@ const writes = fixtureWriteNames.map(name => ({
 }));
 
 export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureAdmission, connected?: ConnectedOverview) {
-  const tools = connected ? [connected.descriptor, connected.statusDescriptor, ...(connected.additional ?? []), ...writes] : [overview, ...writes];
+  const connectedWrites = connected?.writes ?? [];
+  if (connectedWrites.some(tool => !isPinWriteTool(tool.name))) throw new Error("Unsupported connected write");
+  const tools = connected ? [connected.descriptor, connected.statusDescriptor, ...(connected.additional ?? []), ...connectedWrites] : [overview, ...writes];
   if (!["127.0.0.1", "localhost", "[::1]"].includes(endpoint.hostname) ||
       endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error("The local MCP fixture requires a loopback endpoint");
@@ -106,7 +110,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
     if (body.method === "ping") return result({});
     if (body.method === "tools/list") {
       return result({ tools: tools.filter(tool => scopes.has(
-        isFixtureWrite(tool.name) ? forumControlScopes.write : forumControlScopes.read)) });
+        (connected ? isPinWriteTool(tool.name) : isFixtureWrite(tool.name)) ? forumControlScopes.write : forumControlScopes.read)) });
     }
     if (body.method !== "tools/call") return error(-32601, "Method not found");
     if (!body.params || typeof body.params !== "object" || Array.isArray(body.params)) {
@@ -141,6 +145,14 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
       if (!scopes.has(forumControlScopes.read)) return toolError("Insufficient scope");
       try { return toolResult(await connected.call(request, name, args)); }
       catch { return toolError("Read or preparation transport unavailable"); }
+    }
+    if (connected) {
+      if (!isPinWriteTool(name) || !connectedWrites.some(tool => tool.name === name)) return error(-32602, "Unknown tool");
+      if (!scopes.has(forumControlScopes.write)) return toolError("Insufficient scope");
+      const step = parseWriteStepInput(args);
+      if (!step || step.targetIndex !== 0 || step.stepIndex !== 0) return error(-32602, "Invalid tool arguments");
+      try { return toolResult(await connected.call(request, name, step)); }
+      catch { return toolError("Write transport unavailable; do not redispatch an unknown command"); }
     }
     if (!isFixtureWrite(name)) return error(-32602, "Unknown tool");
     if (!scopes.has(forumControlScopes.write)) return toolError("Insufficient scope");
