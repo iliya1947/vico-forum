@@ -324,3 +324,71 @@ Correction requirements:
 6. Ада выполняет source-level correction/self-check и не запускает/не анализирует CI/acceptance.
 7. После нового stable exact head Business-Мира заново запускает applicable checks и повторяет U2 checkpoint.
 8. U3 остаётся заблокирован до PASS U2.
+
+
+## Дополнительный полный проход checkpoint 3
+
+После замечания владельца Business-Мира повторно проверила **весь U2 result на том же exact head `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`**, а не только последний CI failure. Повторно сопоставлены все 19 U2 файлов с принятым U2 contract, весь direct Chromium fixture до конца, actor/session lifecycle, dialog/focus consumers, credential boundary, context entries, persistence boundary, CSS overlay/visualViewport и accepted U1 integration.
+
+Предыдущий handoff «исправить только U2-F05» **считать superseded**. До нового coordinator cycle Ада должна получить единый bounded package **U2-F05 + U2-F06 + U2-F07**.
+
+### U2-F06 — cross-tab / cross-window account change не закрывает старое private consultation до следующего канонического refresh
+
+Это current-task privacy/lifecycle defect.
+
+Подтверждённая source chain:
+
+1. PLAN U2 требует: logout/account switch очищают всю consultation state.
+2. `ConsultantProvider` хранит actor-specific questions/draft/result в instance-local store.
+3. Для изменений в другой вкладке текущий код подписан только на `visibilitychange`, и только при `actor && hasConsultation`.
+4. При возврате вкладки handler сначала вызывает `store.invalidateObservation(false)`, затем `revalidator.revalidate()`.
+5. `invalidateObservation(false)` отменяет pending и удаляет cards, **но сохраняет старые questions, draft, consultationId и actor**.
+6. Пока async revalidation не вернула новый canonical actor, вычисления `consultation` / `admitted` не зависят от identity-refresh barrier; старый actor A state может оставаться renderable.
+7. Отдельного auth BroadcastChannel/session subscription или `window.focus` refresh в текущем HeaderAuthProvider/AuthControls нет.
+8. Direct fixture actor-switch это подтверждает на уровне сценария: после native cookie sign-out A + sign-in B он оставляет `U2-STALE-QUESTION` / `U2-STALE-DRAFT` в текущей странице A и очищает их только после следующего Consultant POST, который получает 409.
+9. Поэтому account switch в другом tab/window может оставлять private state A видимым до revalidation либо вообще до следующего действия, если исходное окно не получает visibility transition.
+
+Correction requirements:
+
+1. Ввести identity-freshness barrier для возврата/фокуса tab/window и иных поддерживаемых cross-context auth changes.
+2. Пока canonical identity refresh не завершён, не показывать и не разрешать отправлять старые actor-specific turns/draft/result.
+3. Если canonical actor тот же — восстановить ту же in-tab consultation без потери данных; если logout/account switch — очистить state до показа новой identity.
+4. Не подменять это обязательным Consultant POST: stale private data должно закрываться без «отправь вопрос, чтобы узнать, кто ты».
+5. Добавить source/unit coverage и direct connected cross-tab/window scenario с shared cookies: A consultation → смена A→B или logout в другом page/window → возврат/фокус исходной страницы → отсутствие A canary до взаимодействия с Consultant; same-actor background/return должен сохранить consultation.
+6. Не использовать localStorage/cookie transcript/Broadcast payload с private text.
+
+### U2-F07 — direct U2 acceptance fail-fast скрывает независимые поздние дефекты
+
+Это current-stage verification-harness defect и прямая причина поштучного discovery.
+
+Факты:
+
+1. `tests/browser/user-ai-u2/check.py` выполняет guest, desktop continuity, context entries, logout, actor-switch, 401 revocation и mobile/RTL в одной последовательной outer `try`.
+2. Внутри используются обычные `assert`/Playwright expects без per-group aggregation.
+3. Первый failure завершает основной сценарий; все независимые группы ниже точки failure не выполняются.
+4. На checkpoint 2 F03 остановил suite до actor-switch/401/mobile.
+5. После F03 correction checkpoint 3 дошёл только до F05 и снова остановил 401/mobile.
+6. Такой fixture не позволяет coordinator review выполнить обязательное правило «не прекращать проверку после первой ошибки» на одном exact head.
+
+Correction requirements:
+
+1. Разделить direct acceptance на независимые логические группы либо jobs: guest/credential isolation; signed-in persistence/context; logout; actor-switch/401; mobile/RTL/viewport.
+2. Failure внутри группы может остановить зависимые шаги этой группы, но **не должен блокировать независимые последующие группы**.
+3. Собирать все group failures с точными labels/evidence и завершать workflow failure только после выполнения всех доступных независимых групп.
+4. Каждая группа должна получать собственный безопасный page/context/account state или явно восстанавливать необходимые preconditions, чтобы продолжение после failure не давало ложных результатов.
+5. Не ослаблять assertions ради aggregation; real Worker/PostgreSQL/native auth/Chromium остаются обязательными.
+6. F05 actor-switch 409/401 body race исправить внутри этой структуры, чтобы 409 и 401 не блокировали mobile/RTL группу.
+
+### Итог полного прохода checkpoint 3
+
+Подтверждённый единый correction package на текущем head:
+
+1. **U2-F05** — direct fixture race чтения 409/401 body после штатной revalidation/navigation.
+2. **U2-F06** — old-actor private consultation не имеет identity-freshness barrier при cross-tab/window auth change.
+3. **U2-F07** — direct acceptance fail-fast не выполняет все независимые проверки после первого failure.
+
+Дополнительных подтверждённых production defects в остальных проверенных U2 boundaries на этом head не найдено.
+
+Не считать U2-F02 закрытым до полного direct connected PASS после исправления всего пакета. **Информация не проверена**: physical mobile OS keyboard и literal desktop browser zoom; текущая automation использует reduced viewport/reflow + CDP 2x proxy evidence.
+
+U3 остаётся заблокирован.
