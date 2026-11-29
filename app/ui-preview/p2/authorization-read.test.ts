@@ -225,7 +225,7 @@ describe("P2-B8a original AuthorizationCapability + production route admission",
 
   it("does not fabricate success for unconfigured targeted/list reads and authorization writers", async () => {
     const capability = createP2AuthorizationReadCapability(baseline());
-    for (const method of ["listRoles", "readRole", "listUsers", "resolveUser", "readUserManagementState",
+    for (const method of ["listRoles", "readRole", "listUsers", "resolveUser",
       "createCustomRole", "renameCustomRole", "assignUserRole", "replaceRoleGrants", "setUserOverride", "deleteCustomRole"]) {
       expect(() => Reflect.get(capability, method))
         .toThrow(P2AuthorizationManagementNotConfiguredError);

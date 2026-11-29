@@ -8,7 +8,8 @@ import {
 import type {
   AuthorizationManagementCapability, PermissionResolver,
 } from "../../../db/authorization-service";
-import type { AuthorizationManagementState, AuthorizationUserSummary, UserAuthorization } from "../../../db/authorization-repository";
+import { BLOCK_MANAGE_PRIVILEGED_PERMISSION } from "../../../db/user-measure-authority";
+import type { AuthorizationManagementState, AuthorizationUserManagementState, AuthorizationUserSummary, UserAuthorization } from "../../../db/authorization-repository";
 import type { PreviewRawBaseline, PreviewRoleId } from "./raw-baseline";
 
 const builtInRoles = {
@@ -28,7 +29,7 @@ export class P2AuthorizationManagementNotConfiguredError extends Error {
 export type P2AuthorizationIdentity = Pick<AuthorizationUserSummary, "id" | "name" | "email">;
 
 /**
- * B8a/B8b1 share the original permission resolution and a bulk read snapshot.
+ * B8a/B8b1/B8b2 share the original permission resolution and read snapshots.
  * Other management operations fail explicitly until their bounded slices.
  */
 export function createP2AuthorizationReadCapability(
@@ -42,6 +43,17 @@ export function createP2AuthorizationReadCapability(
       throw new Error("P2 duplicate authorization user identity");
     }
     return users;
+  }
+
+  function validateUserId(userId: string): void {
+    if (typeof userId !== "string" || userId.trim().length === 0) {
+      throw new InvalidAuthorizationInputError("user id must not be blank");
+    }
+  }
+
+  function readRoleEntries() {
+    return baseline.roles.map(raw => ({ role: { ...builtInRoles[raw.id] }, grants: raw.grants }))
+      .sort((a, b) => Number(b.role.isSystem) - Number(a.role.isSystem) || a.role.slug.localeCompare(b.role.slug));
   }
 
   function resolveUser(userId: string, users = readUsers()): UserAuthorization {
@@ -74,14 +86,12 @@ export function createP2AuthorizationReadCapability(
     };
   }
 
-  const read: Pick<AuthorizationManagementCapability, "forUser" | "readManagementState"> = {
+  const read: Pick<AuthorizationManagementCapability, "forUser" | "readManagementState" | "readUserManagementState"> = {
     async readManagementState(): Promise<AuthorizationManagementState> {
       // All raw reads and projections happen synchronously in this one call;
       // no cached management result or await between role and user snapshots.
       const users = readUsers();
-      const roles = baseline.roles.map(role => ({
-        ...builtInRoles[role.id], grants: [...role.grants].sort(),
-      })).sort((a, b) => Number(b.isSystem) - Number(a.isSystem) || a.slug.localeCompare(b.slug));
+      const roles = readRoleEntries().map(({ role, grants }) => ({ ...role, grants: [...grants].sort() }));
       return {
         roles,
         users: users.sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email) || a.id.localeCompare(b.id))
@@ -92,10 +102,23 @@ export function createP2AuthorizationReadCapability(
           }),
       };
     },
+    async readUserManagementState(userId: string): Promise<AuthorizationUserManagementState> {
+      validateUserId(userId);
+      // One synchronous snapshot; role choices deliberately omit all grants.
+      // Only the target's own authorization and raw elevated-role membership
+      // are exposed, not the bulk user/role-grant directory.
+      const authorization = resolveUser(userId);
+      const entries = readRoleEntries();
+      return {
+        userId,
+        roles: entries.map(({ role }) => role),
+        elevatedRoleIds: entries.filter(({ grants }) => grants.includes(BLOCK_MANAGE_PRIVILEGED_PERMISSION))
+          .map(({ role }) => role.id),
+        authorization,
+      };
+    },
     forUser(userId: string): PermissionResolver {
-      if (typeof userId !== "string" || userId.trim().length === 0) {
-        throw new InvalidAuthorizationInputError("user id must not be blank");
-      }
+      validateUserId(userId);
       // Production resolve() is consistent per handle; has() checks current
       // server-side authorization state on every call.
       let cached: Promise<UserAuthorization> | undefined;
@@ -130,7 +153,7 @@ export function createP2AuthorizationReadCapability(
 
   return new Proxy(read as AuthorizationManagementCapability, {
     get(target, property, receiver) {
-      if (property === "forUser" || property === "readManagementState") return Reflect.get(target, property, receiver);
+      if (property === "forUser" || property === "readManagementState" || property === "readUserManagementState") return Reflect.get(target, property, receiver);
       if (typeof property === "symbol") return Reflect.get(target, property, receiver);
       throw new P2AuthorizationManagementNotConfiguredError(property);
     },
