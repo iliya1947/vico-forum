@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
-import { isPinWriteRequest, selectPreparedPin, type PinWriteTool } from "./pin-command.server";
+import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTool } from "./pin-command.server";
 import { taskProgressPage } from "./task-progress.server";
 import type { TaskProgress } from "./request-store.server";
 
@@ -10,13 +10,13 @@ const taskId = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
 const grantId = "grant-a";
 const ids = ["82080d3f-680c-4e27-a1e6-72923ba80698", "972dba6e-72ae-4615-af82-c90c662cbdf1",
   "93e57862-515a-4c64-907b-e80f33ed49a4"];
-function step(op: PinWriteTool, topicId: string, index: number, after?: number[]): PreparedStep {
+function step(op: TopicFlagWriteTool, topicId: string, index: number, after?: number[]): PreparedStep {
   return {
     inspectionId: ids[index], op, args: { topicId }, summary: op, observedAt: "2026-11-29T00:00:00.000Z",
     target: { kind: "topic", id: topicId }, dependencies: ["topic:" + topicId],
     consequences: [], preconditions: Object.entries({
       topicId, titleRevisionId: "revision-" + topicId, sectionId: "section",
-      visibilityVersion: 0, locationVersion: "0", isPinned: false, pinPosition: "0",
+      visibilityVersion: 0, locationVersion: "0", isPinned: false, pinPosition: "0", isClosed: false, closureVersion: 0,
     }).map(([name, value]) => ({ name, value })), ...(after ? { after } : {}),
   };
 }
@@ -33,12 +33,12 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     const parsed = await readPreparedTask(value, grantId, taskId);
     expect(parsed).toEqual(value);
     if (!parsed) throw new Error("Expected valid manifest");
-    expect(selectPreparedPin(parsed, { taskId, targetIndex: 0, stepIndex: 1 }, "unpin_topic"))
+    expect(selectPreparedTopicFlag(parsed, { taskId, targetIndex: 0, stepIndex: 1 }, "unpin_topic"))
       .toMatchObject({ topicId: "one", pinPosition: "0" });
-    expect(selectPreparedPin(parsed, { taskId, targetIndex: 1, stepIndex: 0 }, "pin_topic"))
+    expect(selectPreparedTopicFlag(parsed, { taskId, targetIndex: 1, stepIndex: 0 }, "pin_topic"))
       .toMatchObject({ topicId: "two" });
-    expect(selectPreparedPin(parsed, { taskId, targetIndex: 0, stepIndex: 1 }, "pin_topic")).toBeNull();
-    expect(selectPreparedPin(parsed, { taskId, targetIndex: 1, stepIndex: 1 }, "pin_topic")).toBeNull();
+    expect(selectPreparedTopicFlag(parsed, { taskId, targetIndex: 0, stepIndex: 1 }, "pin_topic")).toBeNull();
+    expect(selectPreparedTopicFlag(parsed, { taskId, targetIndex: 1, stepIndex: 1 }, "pin_topic")).toBeNull();
     const compound = await manifest("compound", value.targets.slice(0, 1));
     expect(await readPreparedTask(compound, grantId, taskId)).toEqual(compound);
   });
@@ -91,9 +91,10 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
-    expect(isPinWriteRequest(request)).toBe(true);
-    expect(isPinWriteRequest({ ...request, arguments: { ...request.arguments, stepIndex: 100 } })).toBe(false);
-    expect(isPinWriteRequest({ ...request, arguments: { ...request.arguments, topicId: "forged" } })).toBe(false);
-    expect(isPinWriteRequest({ ...request, tool: "close_topic" })).toBe(false);
+    expect(isTopicFlagWriteRequest(request)).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, arguments: { ...request.arguments, stepIndex: 100 } })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, arguments: { ...request.arguments, topicId: "forged" } })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "close_topic" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "hide_topic" })).toBe(false);
   });
 });
