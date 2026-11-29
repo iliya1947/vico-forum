@@ -16,7 +16,7 @@
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
 - Stage D implementation PR — #407, ветка `feature/chatgpt-forum-control-stage-d`, base `feature/chatgpt-forum-control-stage-c`.
-- Исполнитель Stage D — Лена.
+- Исполнитель исходной реализации Stage D — Лена; correction после coordinator HOLD по прямой команде владельца передан Лёве.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -29,7 +29,7 @@
 
 ## Следующий переход
 
-Stage D остаётся **HOLD**. Лена выполняет один correction cycle по `stages/D/REVIEW.md`: закрывает D-F01 без изменения semantics concurrent-claim test; по D-F02 сначала добавляет/использует bounded безопасную диагностику disposable local fixture, устанавливает конкретную причинную цепочку воспроизводимого acceptance failure и только затем исправляет подтверждённую причину. Сохранить lost-request-ACK/lost-receipt-ACK, HMAC/GitHub identity, replay/unknown и production-off boundaries. После полного source-level self-check передать Мире новый stable exact head #407. CI/acceptance не запускать и не анализировать. Stage E не начинать.
+Stage D остаётся **HOLD**. По прямой команде владельца correction cycle передан **Лёве**. Лёва работает по `stages/D/REVIEW.md`: закрывает D-F01 без изменения semantics concurrent-claim test; по D-F02 сначала локализует воспроизводимый acceptance failure bounded безопасной диагностикой disposable local fixture, устанавливает конкретную причинную цепочку и только затем исправляет подтверждённую причину. Сохранить lost-request-ACK/lost-receipt-ACK, HMAC/GitHub identity, replay/unknown и production-off boundaries. После полного source-level self-check передать Мире новый stable exact head #407. CI/acceptance не запускать и не анализировать. Stage E не начинать.
 
 ## Параллельные AI product-tracks
 
