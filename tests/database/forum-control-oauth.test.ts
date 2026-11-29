@@ -48,7 +48,7 @@ beforeAll(async () => {
   }
   await installRegistrationPolicyFixture(db);
   await installAuthLifecycleFixture(db);
-  for (const path of ["0079_forum_control_oauth", "0080_forum_control_request", "0081_forum_control_stage_c", "0082_forum_control_stage_d"]) {
+  for (const path of ["0079_forum_control_oauth", "0080_forum_control_request", "0081_forum_control_stage_c", "0082_forum_control_stage_d", "0083_forum_control_stage_e"]) {
     await db.query((await readFile("drizzle/" + path + ".sql", "utf8")).replaceAll('"public".', '"' + schema + '".'));
   }
   const passwordHash = await hashPassword(password);
