@@ -1,11 +1,5 @@
 # Лена — UI progress preview
 
-- Текущее назначение: **P2-B8c** в Draft #385, parent accepted exact `eb022ab991db7e6bfdc5faf738dc8cfc6931165d`.
-- Завершить шесть реально используемых authorization-management writers через существующий canonical `authorization-admin` action: create/rename/delete custom role, replace role grants, assign user role, set user override.
-- Сохранить exact-Owner-only write policy, fresh `access.authorization.manage`, same-origin/validation/error semantics, built-in/custom/assigned/elevated ограничения и raw Owner binding.
-- Успешные transient mutations должны быть согласованно видимы последующим fresh request/handle в уже реализованных bulk/targeted reads и effective authorization; reset/new preview instance возвращает baseline.
-- Проверить настоящий route action для всех шести intents, Owner vs read-only actor, read-after-write и isolation/reset.
-- **Не входят:** `listRoles/readRole/listUsers/resolveUser`, Admin History implementation, registration settings, остальные P2 contexts, P3, SQL emulator, production architecture changes.
-- Generic success/unknown-method fallback запрещён. Если корректный результат требует изменения PLAN/production contract — STOP и передать Мире.
-- Выполнить author self-check; **CI не запускать**. После handoff CI/checkpoint выполняет Мира.
-- `WORKFLOW.md` — authoritative scope.
+- P2-B8c handed to Mira: Draft #385 exact `b853fdc460baae75e499f2e48a2f3272f83ca6fe`, accepted base #375 `2d6224010eed6dd55026ee91c061447245ea4909`.
+- Six typed authorization writers implemented through the canonical action; controller-local RBAC overlay shared by bulk/targeted/effective readers, exact current-session Owner-only write guard. Original baseline unchanged. Four unused management reads remain unconfigured; History and all other P2 capabilities untouched. Details in WORKFLOW.md.
+- STOP until checkpoint and next bounded assignment; Mira owns CI.
