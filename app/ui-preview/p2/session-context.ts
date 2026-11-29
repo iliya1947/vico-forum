@@ -7,8 +7,7 @@ import {
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
 import { authorizationContext, authorizationOwnerContext } from "../../authorization/request-context";
-import { authSessionForRequest } from "../../auth/request-context";
-import { createP2AuthorizationReadCapability } from "./authorization-read";
+import { createP2AuthorizationReadCapability, type P2AuthorizationIdentity } from "./authorization-read";
 import { createP2AccountSecurityRuntime } from "./account-security";
 import { createP2GoogleSocialAdapter, type P2GoogleScenario } from "./google-auth";
 import { previewActorId, type PreviewActor, type PreviewRawBaseline } from "./raw-baseline";
@@ -85,6 +84,8 @@ const authResponseHeaders = {
 export interface P2AuthRuntime extends AuthRuntime {
   /** Controller-only synthetic mail proof, never a product HTTP response. */
   verificationProofFor(email: string): string | undefined;
+  /** Read controller-local account identities, not sessions, methods or credentials. */
+  transientAuthorizationUsers(): readonly P2AuthorizationIdentity[];
 }
 
 export function createP2AuthRuntime(
@@ -161,6 +162,11 @@ export function createP2AuthRuntime(
 
   return {
     security,
+    transientAuthorizationUsers() {
+      return [...registered.values()].map(item => item.account.identity)
+        .concat([...transientGoogle.values()].map(item => item.identity))
+        .map(({ id, name, email }) => ({ id, name, email }));
+    },
     verificationProofFor(email) {
       const proof = verificationProofs.get(email.toLowerCase());
       return proof && liveProof(proof.token) ? proof.token : undefined;
@@ -566,10 +572,10 @@ export function createP2AuthSessionFlow(
       const context = createP2PublicReadContext(baseline);
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       const authHeaders = await initializeAuthContext(context, request, runtime);
-      // A new transient email/Google actor inherits built-in user grants; raw
-      // roles/assignments stay unchanged and each request gets a fresh reader.
+      // Account existence is independent of the selected session: management
+      // reads include registered identities even after sign-out or actor switch.
       context.set(authorizationContext,
-        createP2AuthorizationReadCapability(baseline, authSessionForRequest(context)?.user.id));
+        createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers()));
       return { context, authHeaders };
     },
   };

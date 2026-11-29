@@ -6,9 +6,9 @@ import {
   InvalidAuthorizationInputError, AuthorizationNotFoundError,
 } from "../../../db/authorization-error";
 import type {
-  AuthorizationCapability, AuthorizationManagementCapability, PermissionResolver,
+  AuthorizationManagementCapability, PermissionResolver,
 } from "../../../db/authorization-service";
-import type { UserAuthorization } from "../../../db/authorization-repository";
+import type { AuthorizationManagementState, AuthorizationUserSummary, UserAuthorization } from "../../../db/authorization-repository";
 import type { PreviewRawBaseline, PreviewRoleId } from "./raw-baseline";
 
 const builtInRoles = {
@@ -24,28 +24,39 @@ export class P2AuthorizationManagementNotConfiguredError extends Error {
   }
 }
 
+/** Only the identity fields needed by the canonical management read. */
+export type P2AuthorizationIdentity = Pick<AuthorizationUserSummary, "id" | "name" | "email">;
+
 /**
- * The original context accepts the full management capability. B8a provides
- * its read-only PermissionResolver alone, and rejects every unconfigured
- * management operation rather than fabricating a partial success.
+ * B8a/B8b1 share the original permission resolution and a bulk read snapshot.
+ * Other management operations fail explicitly until their bounded slices.
  */
 export function createP2AuthorizationReadCapability(
-  baseline: PreviewRawBaseline, currentTransientUserId?: string,
+  baseline: PreviewRawBaseline,
+  transientUsers: () => readonly P2AuthorizationIdentity[] = () => [],
 ): AuthorizationManagementCapability {
-  function resolveUser(userId: string): UserAuthorization {
-    const user = baseline.users.find((item) => item.identity.id === userId);
-    if (!user && userId !== currentTransientUserId) {
+  function readUsers(): P2AuthorizationIdentity[] {
+    const users = [...baseline.users.map(({ identity }) => identity), ...transientUsers()]
+      .map(({ id, name, email }) => ({ id, name, email }));
+    if (new Set(users.map(user => user.id)).size !== users.length) {
+      throw new Error("P2 duplicate authorization user identity");
+    }
+    return users;
+  }
+
+  function resolveUser(userId: string, users = readUsers()): UserAuthorization {
+    if (!users.some(user => user.id === userId)) {
       throw new AuthorizationNotFoundError("user does not exist");
     }
     const assignment = baseline.assignments.find((item) => item.userId === userId);
     const roleId = assignment?.roleId ?? "user";
     const role = baseline.roles.find((item) => item.id === roleId);
     if (!role) throw new AuthorizationNotFoundError("assigned role is missing");
-    const grants = [...role.grants];
+    const grants = [...role.grants].sort();
     const overrides: UserAuthorization["overrides"] = {};
     const effective = new Set<PermissionKey>(grants);
-    for (const override of baseline.overrides) {
-      if (override.userId !== userId) continue;
+    for (const override of baseline.overrides.filter(item => item.userId === userId)
+      .sort((a, b) => a.permission.localeCompare(b.permission))) {
       if (override.effect === "inherit") continue;
       overrides[override.permission] = override.effect;
       if (override.effect === "deny") effective.delete(override.permission);
@@ -63,7 +74,24 @@ export function createP2AuthorizationReadCapability(
     };
   }
 
-  const read: AuthorizationCapability = {
+  const read: Pick<AuthorizationManagementCapability, "forUser" | "readManagementState"> = {
+    async readManagementState(): Promise<AuthorizationManagementState> {
+      // All raw reads and projections happen synchronously in this one call;
+      // no cached management result or await between role and user snapshots.
+      const users = readUsers();
+      const roles = baseline.roles.map(role => ({
+        ...builtInRoles[role.id], grants: [...role.grants].sort(),
+      })).sort((a, b) => Number(b.isSystem) - Number(a.isSystem) || a.slug.localeCompare(b.slug));
+      return {
+        roles,
+        users: users.sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email) || a.id.localeCompare(b.id))
+          .map(user => {
+            const authorization = resolveUser(user.id, users);
+            return { ...user, role: { ...authorization.role },
+              explicitAssignment: authorization.explicitAssignment, authorization };
+          }),
+      };
+    },
     forUser(userId: string): PermissionResolver {
       if (typeof userId !== "string" || userId.trim().length === 0) {
         throw new InvalidAuthorizationInputError("user id must not be blank");
@@ -80,8 +108,7 @@ export function createP2AuthorizationReadCapability(
           if (!isPermissionKey(permission)) {
             throw new InvalidAuthorizationInputError("permission must be a known catalog key");
           }
-          if (!baseline.users.some((item) => item.identity.id === userId)
-            && userId !== currentTransientUserId) return false;
+          if (!readUsers().some(user => user.id === userId)) return false;
           if (isBoundOwner(userId, baseline.ownerUserId)) {
             return PERMISSION_CATALOG.includes(permission);
           }
@@ -103,7 +130,7 @@ export function createP2AuthorizationReadCapability(
 
   return new Proxy(read as AuthorizationManagementCapability, {
     get(target, property, receiver) {
-      if (property === "forUser") return Reflect.get(target, property, receiver);
+      if (property === "forUser" || property === "readManagementState") return Reflect.get(target, property, receiver);
       if (typeof property === "symbol") return Reflect.get(target, property, receiver);
       throw new P2AuthorizationManagementNotConfiguredError(property);
     },

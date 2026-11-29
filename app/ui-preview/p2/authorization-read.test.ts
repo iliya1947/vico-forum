@@ -44,7 +44,7 @@ describe("P2-B8a original AuthorizationCapability + production route admission",
     expect(resolved).toEqual({
       role: { id: "builtin-user", slug: "user", displayName: "User", isSystem: true },
       explicitAssignment: true,
-      grants: [...INITIAL_ROLE_GRANTS.user],
+      grants: [...INITIAL_ROLE_GRANTS.user].sort(),
       overrides: {},
       effectivePermissions: [...INITIAL_ROLE_GRANTS.user].sort(),
     });
@@ -75,7 +75,7 @@ describe("P2-B8a original AuthorizationCapability + production route admission",
     if (actor === "owner") {
       expect(auth.role.slug).toBe("user");
       expect(auth.authoritySource).toBe("owner");
-      expect(auth.grants).toEqual([...INITIAL_ROLE_GRANTS.user]);
+      expect(auth.grants).toEqual([...INITIAL_ROLE_GRANTS.user].sort());
       expect(auth.effectivePermissions).toEqual([...PERMISSION_CATALOG].sort());
     } else {
       expect(auth.authoritySource).toBeUndefined();
@@ -223,10 +223,10 @@ describe("P2-B8a original AuthorizationCapability + production route admission",
     expect(await capability.forUser("not-registered").has("forum.topic.create")).toBe(false);
   });
 
-  it("does not fabricate success or management state for unconfigured authorization writers", async () => {
+  it("does not fabricate success for unconfigured targeted/list reads and authorization writers", async () => {
     const capability = createP2AuthorizationReadCapability(baseline());
-    for (const method of ["readManagementState", "listRoles", "createCustomRole", "assignUserRole",
-      "replaceRoleGrants", "setUserOverride", "readUserManagementState", "deleteCustomRole"]) {
+    for (const method of ["listRoles", "readRole", "listUsers", "resolveUser", "readUserManagementState",
+      "createCustomRole", "renameCustomRole", "assignUserRole", "replaceRoleGrants", "setUserOverride", "deleteCustomRole"]) {
       expect(() => Reflect.get(capability, method))
         .toThrow(P2AuthorizationManagementNotConfiguredError);
     }
