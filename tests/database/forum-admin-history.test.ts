@@ -14,6 +14,14 @@ import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
 import {PostgresAuthorizationRepository} from "../../db/authorization-repository";
+import {PostgresOverviewRequests,RequestIdConflict,PinWriteRejected} from "../../app/forum-control/request-store.server";
+import {forumControlScopes} from "../../app/forum-control/write-tool-contract";
+import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/transport-wire.server";
+import {sha256Text} from "../../app/localization/fingerprint";
+import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
+import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
+import type {PinWriteRequest,PinWriteTool} from "../../app/forum-control/pin-command.server";
+
 
 const url=process.env.DATABASE_URL!;
 if(!url||!["127.0.0.1","localhost"].includes(new URL(url).hostname)||!new URL(url).pathname.endsWith("_test"))throw new Error("Disposable loopback *_test DB required");
@@ -300,5 +308,200 @@ describe("ordinary History from authoritative forum transactions",()=>{
    const older=await reader.read(beforeCommit.next!,50);
    expect(older.events.some(e=>["order","ordered-role","order-role"].includes(e.change.targetId))).toBe(false);
   }finally{await blocker.query("rollback");blocker.release();await Promise.allSettled(pending);}
+ });
+});
+
+
+describe("Stage D durable single-step pin receipts on the native transaction",()=>{
+ const config:ForumControlOAuthConfig={
+  ownerUserId:"manager",issuer:"http://localhost:5173/api/auth",clientId:"stage-d-client",
+  resource:"http://localhost:8765/mcp",repositoryId:"123",redirectUri:"http://localhost:8765/callback",
+  loginPage:"http://localhost:5173/login",consentPage:"http://localhost:5173/consent",
+ };
+ const scopes=[forumControlScopes.read,forumControlScopes.write];
+ const store=new PostgresOverviewRequests(client,config);
+ const open=()=>new Client({connectionString:url,options:`-c search_path=${schema}`});
+ beforeAll(async()=>{
+  await client.query("insert into oauth_client(id,client_id,redirect_uris,disabled,skip_consent,subject_type,require_pkce) values('stage-d-client',$1,$2,false,false,'public',true)",[config.clientId,[config.redirectUri]]);
+  await client.query("insert into oauth_resource(id,identifier,name,disabled) values('stage-d-resource',$1,'Stage D fixture',false)",[config.resource]);
+  await client.query("insert into oauth_client_resource(id,client_id,resource_id) values('stage-d-link',$1,$2)",[config.clientId,config.resource]);
+ });
+ // Native storage fixtures exercise the server-owned admission and writer;
+ // the connected browser suite separately proves real provider issuance/HMAC.
+ async function grant(allowed:readonly string[]=scopes):Promise<ForumControlGrant>{
+  const id=crypto.randomUUID(),sessionId=crypto.randomUUID();
+  await client.query("insert into session(id,user_id,token,expires_at,updated_at) values($1,$2,$3,timezone('UTC',clock_timestamp())+interval '1 hour',timezone('UTC',clock_timestamp()))",
+   [sessionId,config.ownerUserId,crypto.randomUUID()]);
+  await client.query("insert into forum_control_grant(id,user_id,session_id,client_id,issuer,resource,repository_id,scopes,created_at) values($1,$2,$3,$4,$5,$6,$7,$8,timezone('UTC',clock_timestamp()))",
+   [id,config.ownerUserId,sessionId,config.clientId,config.issuer,config.resource,config.repositoryId,allowed]);
+  return {id,userId:config.ownerUserId,sessionId,clientId:config.clientId,issuer:config.issuer,
+   resource:config.resource,repositoryId:config.repositoryId,scopes:allowed,revokedAt:null};
+ }
+ function delivery(row:{id:string;requestRef:string}){
+  return {deliveryId:crypto.randomUUID(),commentId:"42",envelope:{
+   version:1 as const,kind:"request" as const,requestId:row.id,ref:row.requestRef}};
+ }
+ async function preparation(actor:ForumControlGrant,topicId:string,tool:PinWriteTool="pin_topic",publish=true){
+  const baseline=(await repository.readTopicPinPreparation(topicId))!;
+  const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
+  const targets=[{targetIndex:0,steps:[{
+   inspectionId,op:tool,args:{topicId},summary:"Prepared pin",observedAt:new Date().toISOString(),
+   target:{kind:"topic",id:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+   consequences:[],dependencies:["topic:"+topicId],
+  }]}];
+  const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode:"single",targets}));
+  const manifest={taskId,digest,mode:"single",targets};
+  const req:ReadTransportRequest={version:1,tool:"prepare_task",requestId:crypto.randomUUID(),
+   arguments:{mode:"single",targets:[{steps:[inspectionId]}]}};
+  const row=await store.register(req,actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  expect(await store.claim(row.id)).not.toBeNull();
+  expect(await store.completeOverview(row.id,async()=>({status:"read-ok",result:manifest,
+   artifact:{id:taskId,data:manifest}}))).not.toBeNull();
+  if(publish)expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
+  const request:PinWriteRequest={version:1,tool,requestId:crypto.randomUUID(),
+   arguments:{taskId,targetIndex:0,stepIndex:0}};
+  return {request,row};
+ }
+ async function claimed(actor:ForumControlGrant,topicId:string,tool:PinWriteTool="pin_topic"){
+  const {request}=await preparation(actor,topicId,tool);
+  const row=await store.registerWrite(request,actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  const claim=await store.claim(row.id);
+  if(!claim)throw new Error("Expected one durable claimant");
+  return {request,row,claim};
+ }
+ async function history(id:string){
+  return (await client.query<{id:string;action:string}>("select id,action from admin_history where target_type='topic' and target_id=$1 and action in ('topic.pinned','topic.unpinned') order by position",[id])).rows;
+ }
+ async function state(id:string){
+  return (await client.query("select started_at,finished_at,outcome,result,input from forum_control_request where id=$1",[id])).rows[0];
+ }
+ it("deduplicates new transport IDs, requires a published immutable task, and records actual effect plus receipt once",async()=>{
+  const id="stage-d-durable-pin";await topic(id);
+  const actor=await grant(),foreign=await grant(),readOnly=await grant([forumControlScopes.read]);
+  const {request,row:prep}=await preparation(actor,id,"pin_topic",false);
+  await expect(store.registerWrite(request,actor)).rejects.toThrow();
+  expect(await store.recordReceiptPublication(prep.id,actor,prep.receiptRef,"43")).not.toBeNull();
+  await expect(store.registerWrite(request,readOnly)).rejects.toThrow();
+  await expect(store.registerWrite(request,foreign)).rejects.toThrow();
+  await expect(store.registerWrite({...request,tool:"unpin_topic"},actor)).rejects.toBeInstanceOf(PinWriteRejected);
+  await expect(store.registerWrite({...request,arguments:{...request.arguments,stepIndex:1}},actor)).rejects.toThrow();
+  const row=await store.registerWrite(request,actor);
+  expect(row.commandId).toBe(request.arguments.taskId);
+  expect(await store.claim(row.id)).toBeNull();
+  expect(await store.registerWrite(request,actor)).toMatchObject({id:row.id,expiresAt:row.expiresAt,requestRef:row.requestRef});
+  const alias={...request,requestId:crypto.randomUUID()};
+  expect(await store.registerWrite(alias,actor)).toMatchObject({id:row.id,commandId:row.commandId,expiresAt:row.expiresAt});
+  const aliasRow=(await client.query("select replay_of,request_ref,command_id from forum_control_request where id=$1",[alias.requestId])).rows[0];
+  expect(aliasRow).toMatchObject({replay_of:row.id,command_id:null});
+  expect(await store.accept(delivery({id:alias.requestId,requestRef:aliasRow.request_ref}))).toBeNull();
+  expect(await store.claim(alias.requestId)).toBeNull();
+  await expect(store.registerWrite({...alias,tool:"unpin_topic"},actor)).rejects.toBeInstanceOf(RequestIdConflict);
+  expect(await store.inspect(alias.requestId,actor)).toMatchObject({id:row.id});
+  expect(await store.inspect(row.id,foreign)).toBeNull();
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  const competing=open();await competing.connect();
+  let claims;
+  try{claims=await Promise.all([store.claim(row.id),new PostgresOverviewRequests(competing,config).claim(row.id)]);}
+  finally{await competing.end();}
+  const claim=claims.find(value=>value!==null);
+  expect(claims.filter(Boolean)).toHaveLength(1);
+  if(!claim)throw new Error("No durable claim");
+  expect(await store.completePin(claim,client)).toMatchObject({outcome:"committed",commandId:row.commandId});
+  expect(await store.completePin(claim,client)).toBeNull();
+  expect(await store.claim(row.id)).toBeNull();
+  expect(await store.readPublishedWrite(row.id,actor,row.receiptRef,"44")).toBeNull();
+  expect(await repository.readTopicPinState(id)).toBe(true);
+  const actual=await history(id);
+  expect(actual).toHaveLength(1);
+  expect(actual[0].action).toBe("topic.pinned");
+  const receipt={requestId:row.id,taskId:row.commandId,commandId:row.commandId,op:"pin_topic",
+   target:{kind:"topic",id},status:"committed",code:"topic-pin-changed",changed:true,eventId:actual[0].id};
+  expect(await state(row.id)).toMatchObject({outcome:"committed",result:receipt,input:null});
+  expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(alias.requestId,actor,row.receiptRef,"44")).toEqual(receipt);
+  await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[row.id]);
+  // Registration prunes ordinary expired payloads, but not a minimal write receipt.
+  await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
+  expect(await store.inspectTaskWrite(request.arguments.taskId,actor)).toMatchObject({outcome:"committed",expired:true});
+  expect(await store.readPublishedWrite(row.id,actor,row.receiptRef,"44")).toEqual(receipt);
+  // A new live binding can reconcile only a finished receipt, never dispatch the old task.
+  expect(await store.inspect(row.id,foreign,true)).toMatchObject({id:row.id,outcome:"committed"});
+  expect(await store.readPublishedWrite(row.id,foreign,row.receiptRef,"44")).toEqual(receipt);
+  expect(await store.readArtifact(request.arguments.taskId,foreign)).toBeNull();
+  await expect(store.registerWrite({...request,requestId:crypto.randomUUID()},foreign)).rejects.toThrow();
+  const noop=await claimed(actor,id);
+  expect(await store.completePin(noop.claim,client)).toMatchObject({outcome:"committed",code:"topic-pin-already-set"});
+  expect((await state(noop.row.id)).result).toMatchObject({changed:false});
+  expect((await state(noop.row.id)).result).not.toHaveProperty("eventId");
+  expect(await history(id)).toHaveLength(1);
+  const unpin=await claimed(actor,id,"unpin_topic");
+  expect(await store.completePin(unpin.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await repository.readTopicPinState(id)).toBe(false);
+  expect((await history(id)).map(event=>event.action)).toEqual(["topic.pinned","topic.unpinned"]);
+ });
+ it("records stale and revoked claims without any new domain effect",async()=>{
+  const id="stage-d-stale";await topic(id);
+  const actor=await grant();const stale=await claimed(actor,id);
+  await forum.pinTopic(id,"manager");await forum.unpinTopic(id,"manager");
+  expect(await store.completePin(stale.claim,client)).toMatchObject({outcome:"stale",code:"topic-pin-baseline-changed"});
+  expect(await history(id)).toHaveLength(2);
+  const denied=await claimed(actor,id);
+  await client.query("update forum_control_grant set revoked_at=timezone('UTC',clock_timestamp()) where id=$1",[actor.id]);
+  expect(await store.completePin(denied.claim,client)).toMatchObject({outcome:"denied"});
+  expect(await history(id)).toHaveLength(2);
+  expect(await repository.readTopicPinState(id)).toBe(false);
+  await expect(store.claim(denied.row.id)).rejects.toThrow();
+  await expect(store.inspect(denied.row.id,actor)).rejects.toThrow();
+  const rebound=await grant();
+  expect(await store.inspect(denied.row.id,rebound,true)).toMatchObject({outcome:"denied"});
+ });
+ it.each(["history","receipt"] as const)("rolls back native pin and History if the %s boundary fails",async fault=>{
+  const id="stage-d-failure-"+fault;await topic(id);
+  const actor=await grant();const write=await claimed(actor,id);
+  const table=fault==="history"?"admin_history":"forum_control_request";
+  const operation=fault==="history"?"insert":"update";
+  const body=fault==="history"?"raise exception 'synthetic History failure';":
+   "if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new;";
+  await client.query(`create function reject_d_effect() returns trigger language plpgsql as $$begin ${body}end$$;
+   create trigger reject_d_effect before ${operation} on ${table} for each row execute function reject_d_effect()`);
+  try{
+   expect(await store.completePin(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readTopicPinState(id)).toBe(false);
+   expect(await history(id)).toEqual([]);
+   expect(await state(write.row.id)).toMatchObject({outcome:"unavailable",input:null});
+   expect((await state(write.row.id)).result).not.toHaveProperty("changed");
+   expect(await store.claim(write.row.id)).toBeNull();
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"unavailable"});
+  }finally{await client.query(`drop trigger reject_d_effect on ${table};drop function reject_d_effect()`);}
+ });
+ it.each([true,false])("never retries or invents a rollback after ambiguous COMMIT (server committed=%s)",async serverCommitted=>{
+  const id="stage-d-unknown-"+String(serverCommitted);await topic(id);
+  const actor=await grant();const write=await claimed(actor,id);
+  const worker=open();await worker.connect();
+  const native=worker.query.bind(worker);
+  // Fault is isolated to this request-local connection. If COMMIT is sent,
+  // the database acknowledges it before the simulated lost acknowledgement.
+  worker.query=((...args:unknown[])=>{
+   if(args[0]==="COMMIT")return (async()=>{
+    if(serverCommitted)await native("COMMIT");
+    throw new Error("synthetic lost COMMIT acknowledgement");
+   })();
+   return Reflect.apply(native,worker,args);
+  }) as typeof worker.query;
+  try{
+   await expect(new PostgresOverviewRequests(worker,config).completePin(write.claim,worker))
+    .rejects.toMatchObject({code:"commit-uncertain"});
+  }finally{await worker.end();}
+  expect(await store.claim(write.row.id)).toBeNull();
+  expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id});
+  expect(await repository.readTopicPinState(id)).toBe(serverCommitted);
+  expect(await history(id)).toHaveLength(serverCommitted?1:0);
+  const saved=await state(write.row.id);
+  expect(saved.started_at).toBeInstanceOf(Date);
+  if(serverCommitted)expect(saved).toMatchObject({outcome:"committed",result:{changed:true}});
+  else expect(saved).toMatchObject({finished_at:null,outcome:null,result:null});
  });
 });
