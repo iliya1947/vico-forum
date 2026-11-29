@@ -672,9 +672,9 @@ async function publicationFingerprint(input: unknown): Promise<string> {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** A bounded snapshot of the pin-specific state and target identity. The
- * latest immutable canonical pin/unpin History position is the ABA-safe
- * revision, including when the topic currently has no pin row. */
+/** Joint pin/closure state and target identity for causal flag steps. The
+ * immutable pin/unpin History position and native closureVersion are the
+ * independent ABA-safe revisions, including when there is no pin row. */
 export interface TopicFlagPreparation {
   topicId: string;
   titleRevisionId: string;
