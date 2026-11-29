@@ -380,3 +380,68 @@ U3 не начинать до coordinator PASS U2; merge не выполнять
 ## U2 correction F05/F06/F07 handoff — 29.11.2026
 
 PR #406 stable exact head `e02b26a00d668bb0c1561df87b05350e5eace806`; previous HOLD `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`; accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` unchanged. Единый пакет реализован: status-only error fixture + separate real DTO check; canonical session continuity/refresh gate, supported auth notifications, no stale private rendering/send; 15 isolated browser groups with aggregate results. Дополнительно исправлены defer/open focus, obsolete refresh cleanup, context projection и narrow native dialog edge Tab. [Source/isolated evidence and limitations](../stages/user-ai/U2-RESULT.md). CI/acceptance не запускала и не анализировала. Full project and browser integration ещё не подтверждены. Business-Мира проводит полный coordinator review; U3 не начат.
+
+
+## U2 correction 5 — F08 + F06 connected proof
+
+Business-Мира завершила полный coordinator cycle на exact head `e02b26a00d668bb0c1561df87b05350e5eace806`. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Решение: **HOLD**.
+
+### Что закрыто фактически
+
+1. **U2-F05 CLOSED.** Direct `stale-409` и `revoked-401` groups PASS на real Worker/auth/DB. UI path больше не теряет body, потому что 401/409 status-only; exact DTO проверен отдельным real request.
+2. **U2-F07 CLOSED.** Direct suite выполнил все 15 independent groups и агрегировал failures в конце; поздний `mobile-rtl-viewport` PASS даже после пяти failures.
+3. Main CI `46269407991` полностью PASS.
+4. Все generic/regression acceptance на exact head PASS.
+5. Full coordinator source review correction + всего U2 result не подтвердил нового production blocker.
+
+Эти coordinator результаты не являются основанием author self-check.
+
+### U2-F06 — source correction не опровергнута, connected evidence не получен
+
+Пять groups должны были проверить cross-context freshness:
+
+- logout;
+- actor A → B;
+- logout → login same actor/new session;
+- same active session return;
+- permission downgrade.
+
+Все пять упали **до своих различающихся transitions** в общем helper `other_page`.
+
+### U2-F08 — invalid connected focus precondition
+
+Все пять failures имеют одну точку:
+
+`tests/browser/user-ai-u2/check.py:533`
+
+```python
+page.wait_for_function("!document.hasFocus()")
+```
+
+Current driver делает `Emulation.setFocusEmulationEnabled(false)` и `bring_to_front()` второй page, затем требует, чтобы исходная page обязательно дала `document.hasFocus() === false`. В actual connected headless Chromium это precondition не наступает; каждая group ждёт timeout. Поэтому дальнейшие auth/permission assertions не исполняются.
+
+Это подтверждённый defect **acceptance driver**, а не подтверждённый production defect.
+
+### Correction requirements
+
+1. Не менять production Consultant freshness/session code без нового runtime evidence.
+2. Устранить зависимость от недоказанного `!document.hasFocus()` precondition либо выбрать другой browser primitive, который в CI реально воспроизводит production focus/visibility lifecycle.
+3. Не использовать ручной `window.dispatchEvent("blur"/"focus"/"visibilitychange")` и не вызывать internal freshness functions напрямую в connected acceptance.
+4. Сохранить реальные pages/shared cookies/Worker/PostgreSQL/native auth.
+5. Cross-context auth groups должны реально дойти до:
+   - sign-out other page → original old canary скрыт, guest gate после canonical refresh, zero Consultant turn;
+   - A→B → old A state скрыт, B identity + fresh consultation;
+   - logout→login same A/new session → old consultation не восстанавливается.
+6. Same-session return должен подтвердить preservation consultation при canonical same binding.
+7. Permission downgrade должен подтвердить скрытие old protected card до next turn и отсутствие privileged result после canonical refresh.
+8. Пять groups остаются независимыми и не могут скрывать друг друга.
+9. Сохранить все 10 PASS groups и строгие F05/F07/credential/context/mobile assertions без ослабления.
+10. После correction выполнить **полный author self-check всего U2 result**, включая reverse consumers auth/session/cache/focus и весь direct fixture до конца; первый найденный source issue не завершает self-check.
+11. CI/acceptance не запускать и не анализировать.
+12. Передать Business-Мире один stable exact head + source evidence только после завершения всего self-check.
+
+**Информация не проверена** до следующего coordinator run: actual F06 cross-context outcomes, physical mobile OS keyboard и literal desktop browser zoom.
+
+U3 не начинать до coordinator PASS U2; merge не выполнять.
