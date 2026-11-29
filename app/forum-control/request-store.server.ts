@@ -10,7 +10,7 @@ import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGr
 import { loadForumControlGrant, requireRegisteredClientResource } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
-import { isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
+import { exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
@@ -49,6 +49,8 @@ export interface OverviewRequestRow {
   expiresAt: Date;
   acceptedAt: Date | null;
   startedAt: Date | null;
+  /** Stage D admits exactly one attempt; its durable started_at is never reset. */
+  attempt: number;
   finishedAt: Date | null;
   requestCommentId: string | null;
   receiptCommentId: string | null;
@@ -61,6 +63,7 @@ export interface OverviewRequestRow {
 const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",grant_id as "grantId",' +
   'owner_id as "ownerId",session_id as "sessionId",digest,created_at as "createdAt",expires_at as "expiresAt",' +
   'accepted_at as "acceptedAt",started_at as "startedAt",finished_at as "finishedAt",' +
+  'case when started_at is null then 0 else 1 end as attempt,' +
   'request_comment_id as "requestCommentId",receipt_comment_id as "receiptCommentId",outcome,tool,outcome_code as code,' +
   'command_id as "commandId",replay_of as "replayOf",expires_at<=clock_timestamp() as expired,' +
   "expires_at+interval '30 days'<=clock_timestamp() as \"receiptExpired\"";
@@ -211,12 +214,12 @@ export class PostgresOverviewRequests {
       if (!canonical) {
         const saved = await this.readArtifact(commandId, grant);
         if (!saved || saved.tool !== "prepare_task") throw new ForumControlDenied();
-        if (!await preparedPin(saved.artifact, grant.id, commandId, request.tool))
+        if (typeof saved.artifact.digest !== "string" || !await preparedPin(saved.artifact, grant.id, commandId, request.tool))
           throw new PinWriteRejected("conflict", "prepared-step-mismatch");
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
-          grant.sessionId, digest, request.tool, JSON.stringify(request.arguments), commandId]);
+          grant.sessionId, digest, request.tool, JSON.stringify({ ...request.arguments, manifestDigest: saved.artifact.digest }), commandId]);
         canonical = await this.command(commandId);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
@@ -312,15 +315,20 @@ export class PostgresOverviewRequests {
     return !!row && !row.replayOf && !!row.commandId && row.commandId === claimed.commandId &&
       row.id === claimed.id && row.digest === claimed.digest && row.tool === claimed.tool &&
       row.grantId === claimed.grantId && row.ownerId === claimed.ownerId && row.sessionId === claimed.sessionId &&
-      !!row.acceptedAt && !!row.startedAt && row.startedAt.getTime() === claimed.startedAt?.getTime() && !row.finishedAt;
+      row.attempt === 1 && claimed.attempt === 1 && !!row.acceptedAt && !!row.startedAt &&
+      row.startedAt.getTime() === claimed.startedAt?.getTime() && !row.finishedAt;
   }
 
-  private async writeInput(row: OverviewRequestRow): Promise<PinWriteRequest> {
+  private async writeInput(row: OverviewRequestRow): Promise<{ request: PinWriteRequest; manifestDigest: string }> {
     const input = (await this.db.query<{ input: unknown }>("select input from forum_control_request where id=$1", [row.id])).rows[0]?.input;
-    const request = { version: 1, tool: row.tool, requestId: row.id, arguments: input };
+    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest"]) ||
+        typeof input.manifestDigest !== "string" || input.manifestDigest.length !== 64 || !/^[0-9a-f]{64}$/.test(input.manifestDigest))
+      throw new PinWriteRejected("stale", "saved-command-unavailable");
+    const request = { version: 1, tool: row.tool, requestId: row.id,
+      arguments: { taskId: input.taskId, targetIndex: input.targetIndex, stepIndex: input.stepIndex } };
     if (!isPinWriteRequest(request) || row.commandId !== request.arguments.taskId ||
         row.digest !== await readRequestDigest(request)) throw new PinWriteRejected("stale", "saved-command-unavailable");
-    return request;
+    return { request, manifestDigest: input.manifestDigest };
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
@@ -350,14 +358,15 @@ export class PostgresOverviewRequests {
         const initial = await this.row(claimed.id);
         if (!this.sameClaim(initial, claimed)) return null;
         if (initial.expired) throw new PinWriteRejected("stale", "delivery-expired");
-        const request = await this.writeInput(initial);
+        const { request, manifestDigest } = await this.writeInput(initial);
         // A non-locking lookup only locates the native topic lock. The
         // immutable preparation and live delegation are checked again below.
         const artifact = (await this.db.query<{ artifact: unknown }>(
           "select artifact from forum_control_request where artifact_id=$1 and grant_id=$2 and owner_id=$3 and session_id=$4 " +
           "and tool='prepare_task' and outcome='read-ok' and receipt_comment_id is not null and artifact_expires_at>clock_timestamp()",
           [initial.commandId, initial.grantId, initial.ownerId, initial.sessionId])).rows[0]?.artifact;
-        const expected = await preparedPin(artifact, initial.grantId, request.arguments.taskId, request.tool);
+        const expected = isRecord(artifact) && artifact.digest === manifestDigest
+          ? await preparedPin(artifact, initial.grantId, request.arguments.taskId, request.tool) : null;
         if (!expected) throw new PinWriteRejected("stale", "prepared-step-unavailable");
         const outcome = await applyTopicPin(drizzle(client), {
           topicId: expected.topicId, actorId: initial.ownerId, isPinned: request.tool === "pin_topic",
@@ -372,8 +381,9 @@ export class PostgresOverviewRequests {
               throw new ForumControlDenied();
             const current = await this.writeInput(locked);
             const saved = await this.readArtifact(request.arguments.taskId, grant);
-            const baseline = saved?.tool === "prepare_task"
-              ? await preparedPin(saved.artifact, grant.id, current.arguments.taskId, current.tool) : null;
+            const baseline = saved?.tool === "prepare_task" && current.manifestDigest === manifestDigest &&
+                saved.artifact.digest === manifestDigest
+              ? await preparedPin(saved.artifact, grant.id, current.request.arguments.taskId, current.request.tool) : null;
             if (!baseline || Object.keys(expected).some(key =>
                 baseline[key as keyof typeof baseline] !== expected[key as keyof typeof expected]))
               throw new PinWriteRejected("stale", "prepared-step-unavailable");
@@ -477,10 +487,17 @@ export class PostgresOverviewRequests {
           row.receiptCommentId !== commentId || !isPinWriteTool(row.tool) ||
           !await effectivePermission(this.db, current.userId, "forum.topic.pin", this.binding.ownerUserId)) return null;
       const payload = (await this.db.query<{ result: unknown }>("select result from forum_control_request where id=$1", [row.id])).rows[0]?.result;
-      if (!isRecord(payload) || payload.requestId !== row.id || payload.commandId !== row.commandId ||
-          payload.taskId !== row.commandId || payload.op !== row.tool || payload.status !== row.outcome ||
-          payload.code !== row.code) return null;
-      return payload;
+      if (!row.outcome || row.outcome === "read-ok" || !row.code || !isRecord(payload) ||
+          payload.requestId !== row.id || payload.commandId !== row.commandId || payload.taskId !== row.commandId ||
+          payload.op !== row.tool || payload.status !== row.outcome || payload.code !== row.code) return null;
+      const receipt = { requestId: row.id, taskId: row.commandId, commandId: row.commandId,
+        op: row.tool, status: row.outcome, code: row.code };
+      if (row.outcome !== "committed") return receipt;
+      if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== "topic" ||
+          typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
+          (payload.changed ? !isTransportUuid(payload.eventId) : Object.hasOwn(payload, "eventId"))) return null;
+      return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
+        ...(payload.changed ? { eventId: payload.eventId } : {}) };
     }, true);
   }
 
