@@ -403,7 +403,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.accept(delivery(row))).not.toBeNull();
   expect(await store.accept(delivery(row))).not.toBeNull();
   const competing=open();await competing.connect();
-  let claims;
+  let claims:Awaited<ReturnType<PostgresOverviewRequests["claim"]>>[]=[];
   try{claims=await Promise.all([store.claim(row.id),new PostgresOverviewRequests(competing,config).claim(row.id)]);}
   finally{await competing.end();}
   const claim=claims.find(value=>value!==null);
@@ -457,6 +457,26 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await expect(store.inspect(denied.row.id,actor)).rejects.toThrow();
   const rebound=await grant();
   expect(await store.inspect(denied.row.id,rebound,true)).toMatchObject({outcome:"denied"});
+ });
+ it("rejects replacement of the registered manifest even with a freshly valid digest",async()=>{
+  const id="stage-d-manifest-original",replacement="stage-d-manifest-replacement";
+  await topic(id);await topic(replacement);
+  const actor=await grant();const first=await preparation(actor,id),second=await preparation(actor,replacement);
+  const row=await store.registerWrite(first.request,actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();
+  const claim=await store.claim(row.id);
+  if(!claim)throw new Error("Expected one durable claim");
+  expect(claim.attempt).toBe(1);
+  const other=(await client.query("select artifact from forum_control_request where id=$1",[second.row.id])).rows[0].artifact;
+  // A synthetic storage fault replaces the immutable task with another
+  // otherwise valid same-grant manifest under the original taskId.
+  other.taskId=first.request.arguments.taskId;
+  await client.query("update forum_control_request set artifact=$2::jsonb where id=$1",[first.row.id,JSON.stringify(other)]);
+  expect(await store.completePin(claim,client)).toMatchObject({outcome:"stale",code:"prepared-step-unavailable"});
+  expect(await repository.readTopicPinState(id)).toBe(false);
+  expect(await repository.readTopicPinState(replacement)).toBe(false);
+  expect(await history(id)).toEqual([]);
+  expect(await history(replacement)).toEqual([]);
  });
  it.each(["history","receipt"] as const)("rolls back native pin and History if the %s boundary fails",async fault=>{
   const id="stage-d-failure-"+fault;await topic(id);
