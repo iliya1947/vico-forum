@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage D активирован в #407.** Stacked base — принятый Stage C #405 exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`; initial setup head #407 `afc4a4d43034d2badea44c532e771e1f946f3345`. Исполнитель — Лена. Stage D реализует первый канонический одиночный write Pin/Unpin и доказуемую квитанцию без расширения на Stage E+.
+**Stage D в #407 передан на coordinator checkpoint Мире.** Stacked base — принятый Stage C #405 exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`; initial setup head #407 `afc4a4d43034d2badea44c532e771e1f946f3345`. Исполнитель — Лена. Stage D реализует первый канонический одиночный write Pin/Unpin и доказуемую квитанцию без расширения на Stage E+.
 
 ## Назначение
 
@@ -29,7 +29,7 @@
 
 ## Следующий переход
 
-Лена реализует Stage D в #407 по принятому `PLAN.md`: первый канонический Pin/Unpin через существующий writer, immutable prepared task step, replay/duplicate safety, stale/conflict, транзакционную квитанцию/History и честный `outcome-unknown`, сохраняя существующий web path. Stage E+ не начинать. После полного source-level author self-check передать stable exact head Мире; CI/acceptance не запускать и не анализировать.
+Лена завершила реализацию и source-level author self-check Stage D в #407 на exact head `4b997a3c5a74a5c316673a9a0c02ce34b91308a1` (base accepted C `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`). **Передано Мире на coordinator checkpoint.** [Результат и границы проверки](agents/lena.md). Мира запускает применимые CI/connected acceptance и проверяет весь bounded Stage D на этом stable head. Runtime/typecheck/acceptance Леной не проверены; CI не запускала и не анализировала. Stage E не начинать до coordinator PASS.
 
 ## Параллельные AI product-tracks
 
