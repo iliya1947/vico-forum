@@ -7,12 +7,13 @@ import { createAdminOverviewReader } from "./admin-overview.server";
 import { createCanonicalReads, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
-import { PostgresOverviewRequests, RequestIdConflict, PinWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus } from "./request-store.server";
+import { PostgresOverviewRequests, RequestIdConflict, PinWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
 import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { canonicalJson, decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 import { isPinWriteRequest, type PinWriteRequest } from "./pin-command.server";
+import { scopedReadCursor } from "./read-cursor.server";
 
 const root = "/api/forum-control/";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -178,6 +179,62 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     return { status: row.outcome, code: receipt.code, receipt };
   }
 
+  async function taskProgress(request: Request, progress: TaskProgress, grant: ForumControlGrant,
+    cursor: unknown): Promise<Response> {
+    // Status pages contain at most ten observations, even for a single large
+    // compound group. A signed offset is scoped to grant, task, digest and
+    // coverage; it cannot select another task or expose a private artifact.
+    const codec = await scopedReadCursor(config.webhookSecret, [grant.id, "task-progress",
+      progress.taskId, progress.digest, progress.coverage]);
+    let offset = 0;
+    if (cursor !== undefined) {
+      let decoded: unknown;
+      try { decoded = await codec.decode(cursor); }
+      catch { throw new InvalidTransportInput(); }
+      if (typeof decoded !== "number" || !Number.isSafeInteger(decoded) || decoded < 1 ||
+          decoded >= progress.steps.length) throw new InvalidTransportInput();
+      offset = decoded;
+    }
+    const page = progress.steps.slice(offset, offset + 10);
+    const targets: { targetIndex: number; steps: Record<string, unknown>[] }[] = [];
+    let transport: "published" | "pending" | "unavailable" | "outcome-unknown" = "published";
+    for (const step of page) {
+      const state: WriteObservation = step.row
+        ? await observeWrite(request, step.row, grant, forumControlScopes.read)
+        : step.skipped ? { status: "skipped", code: "previous-step-failed" }
+          : { status: "pending", code: "not-dispatched" };
+      let group = targets.at(-1);
+      if (!group || group.targetIndex !== step.targetIndex) {
+        group = { targetIndex: step.targetIndex, steps: [] };
+        targets.push(group);
+      }
+      group.steps.push({ stepIndex: step.stepIndex, op: step.op,
+        ...(step.row?.commandId ? { commandId: step.row.commandId } : {}),
+        status: state.status, code: state.code,
+        ...(state.status === "committed" && state.receipt ? { changed: state.receipt.changed } : {}) });
+      if (state.status === "outcome-unknown") transport = "outcome-unknown";
+      else if (transport !== "outcome-unknown") {
+        if (state.status === "pending") transport = "pending";
+        else if (transport !== "pending" && !state.receipt && state.status !== "skipped") transport = "unavailable";
+      }
+    }
+    // Recheck current admission after network IO; if the manifest/grant
+    // expired or changed during observation, do not issue the old page.
+    const current = await admit(request);
+    if (current.id !== grant.id) throw new ForumControlDenied();
+    const fresh = await storage(store => store.inspectTaskProgress(progress.taskId, current));
+    if (!fresh || fresh.digest !== progress.digest || fresh.coverage !== progress.coverage ||
+        fresh.steps.length !== progress.steps.length || fresh.steps.some((step, index) => {
+          const old = progress.steps[index];
+          return step.targetIndex !== old.targetIndex || step.stepIndex !== old.stepIndex ||
+            step.op !== old.op || step.row?.id !== old.row?.id || step.skipped !== old.skipped;
+        })) throw new PinWriteRejected("conflict", "task-progress-changed");
+    const next = offset + page.length;
+    return Response.json({ taskId: progress.taskId, mode: progress.mode, transport,
+      ...(progress.coverage === "receipts-only" && progress.mode !== "single" ? { coverage: progress.coverage } : {}),
+      targets, nextCursor: next < progress.steps.length ? await codec.encode(next) : null }, { headers });
+  }
+
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
     if (row.commandId) {
       if (!row.taskId) return reject(503);
@@ -269,18 +326,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         requestId = input.requestId;
         if (input.tool === "read_task_status" && isReadTransportRequest(input)) {
           const taskId = String(input.arguments.taskId);
-          const command = await storage(store => store.inspectTaskWrite(taskId, grant));
-          if (command?.commandId) {
-            if (input.arguments.cursor !== undefined) throw new InvalidTransportInput();
-            const state = await observeWrite(request, command, grant, forumControlScopes.read);
-            return Response.json({ taskId, mode: "single",
-              transport: state.receipt ? "published" : state.status === "pending" ? "pending"
-                : state.status === "outcome-unknown" ? "outcome-unknown" : "unavailable",
-              targets: [{ targetIndex: 0, steps: [{ stepIndex: 0, op: command.tool, commandId: command.commandId,
-                status: state.status, code: state.code,
-                ...(state.status === "committed" && state.receipt ? { changed: state.receipt.changed } : {}) }] }],
-              nextCursor: null }, { headers });
-          }
+          const progress = await storage(store => store.inspectTaskProgress(taskId, grant));
+          if (progress) return await taskProgress(request, progress, grant, input.arguments.cursor);
         }
         durableStateMayExist = true;
         const row = isPinWriteRequest(input)
@@ -324,6 +371,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         return writeReply(registeredWrite ?? { id: requestId, taskId: requestedWrite.arguments.taskId,
           tool: requestedWrite.tool }, observation, false);
       }
+      if (error instanceof PinWriteRejected && requestId && requestedTool === "read_task_status")
+        return reply(requestId, error.status === "skipped" ? "conflict" : error.status, error.code, false, undefined, requestedTool);
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
     }
