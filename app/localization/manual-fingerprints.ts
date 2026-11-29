@@ -8,6 +8,20 @@ import type { UiKey } from "./catalog";
  * translation stale until that translation is reviewed again.
  */
 export const reviewedCommonFingerprints = {
+  consultantTitle: "530a768f60b74ed1275def549edef00b4582e386f5b139019fdf399bc84f81d0",
+  consultantClose: "5f4f9c3c3e40be097506b7649bb4d0eb08f48dae31ecb1be95dc3316ec1ec0c3",
+  consultantFinish: "591b931dab407a2b18a13d63d78d65349dee5d6d139d751282d7c4359032a70a",
+  consultantGuestGate: "facaf8a85a5d632e5a065187d85812a006149bf3aa13c968260c95e2e6abce83",
+  consultantIntro: "4e502182668fee8bc93f0ce658a81bd181dfab5db6f3df633973f9b2044ac393",
+  consultantContextNote: "104d76c2f4c755af4a09cf8c96f6b7f98023f456ed9559e6c22d2e840c0e5c88",
+  consultantTurns: "2fe0f843186185b7afcb8577f75b366d13553109ae4f287117b219c0decba80f",
+  consultantPending: "609e24471779a525860022ea457842c09b4c793418b5bd0d358ae1e8022d9858",
+  consultantInvalid: "922d7dfdd4adcaa84be2f621ef0569202b453cba7f3bf45196b84af12ec06247",
+  consultantUnavailable: "0c2087c6e34a9648f61dc5a6e322b0248b82661fbc0a2d0aba382c2d36aa27d6",
+  consultantFallback: "5b703df91f6a89eae5974070033668c4d5b509e1f8d7538975aec88016c5e6cf",
+  consultantResult: "e6fb3c2dc28d9e285c559101f71aa792b30237c83b7e6ecf5ae29721ad17a6a2",
+  consultantQuestion: "4e8f90d13396ed2ade04ab824a04d2c7da8789438f9ba234b0723352e5367f44",
+  consultantSend: "b453fc35aba6a625aa55a62967d1d7851d21056dcbd55bf67513f480d9708485",
   consultantFilters: "073c8f27e605467dfe490c0874f97deaede7e7850c8ccd137f8a45b5ac446520",
   consultantReadBestAnswer: "885d2068ec5ba921c8dcd70e2891ca0ef79bc6b36b95732582fb0152faa8a693",
   consultantSaveTopic: "0a0971b5d0dac9f7eea449c38329e98a38c12aa3b6f41cbde58c98a9358d3fa1",

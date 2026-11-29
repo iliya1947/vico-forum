@@ -16,6 +16,20 @@ export interface UiMessageDescriptor {
 
 export const canonicalEnglishCatalog = {
   common: {
+    consultantTitle: message("consultantTitle", "Consultant", "Consultant in-tab interface: consultantTitle."),
+    consultantClose: message("consultantClose", "Close", "Consultant in-tab interface: consultantClose."),
+    consultantFinish: message("consultantFinish", "Finish", "Consultant in-tab interface: consultantFinish."),
+    consultantGuestGate: message("consultantGuestGate", "Sign in or register to use the forum consultant.", "Consultant in-tab interface: consultantGuestGate."),
+    consultantIntro: message("consultantIntro", "Ask where to find something or what to do on Vico Forum. Only the question you send and limited page hints are used. Do not send passwords or secrets.", "Consultant in-tab interface: consultantIntro."),
+    consultantContextNote: message("consultantContextNote", "Current page context is selected.", "Consultant in-tab interface: consultantContextNote."),
+    consultantTurns: message("consultantTurns", "Your questions", "Consultant in-tab interface: consultantTurns."),
+    consultantPending: message("consultantPending", "Finding the forum destination…", "Consultant in-tab interface: consultantPending."),
+    consultantInvalid: message("consultantInvalid", "The question or page context is not valid. Please shorten the question and try again.", "Consultant in-tab interface: consultantInvalid."),
+    consultantUnavailable: message("consultantUnavailable", "The consultant is unavailable. You can still use forum search or Help & solutions.", "Consultant in-tab interface: consultantUnavailable."),
+    consultantFallback: message("consultantFallback", "No specific destination was confirmed. Try these forum pages.", "Consultant in-tab interface: consultantFallback."),
+    consultantResult: message("consultantResult", "Suggested forum destination", "Consultant in-tab interface: consultantResult."),
+    consultantQuestion: message("consultantQuestion", "Your question", "Consultant in-tab interface: consultantQuestion."),
+    consultantSend: message("consultantSend", "Send", "Consultant in-tab interface: consultantSend."),
     consultantFilters: message("consultantFilters", "Use Mute topic on a topic or Block user on their public profile. Your personal filters list lets you manage existing muted topics and blocked users.", "Consultant deterministic navigation instruction: consultantFilters."),
     consultantReadBestAnswer: message("consultantReadBestAnswer", "Open a discussion and look for its marked best answer or use Help & solutions to browse solved questions.", "Consultant deterministic navigation instruction: consultantReadBestAnswer."),
     consultantSaveTopic: message("consultantSaveTopic", "Open the topic and use Save topic. Saved topics are available in Bookmarks.", "Consultant deterministic navigation instruction: consultantSaveTopic."),

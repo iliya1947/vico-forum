@@ -1,0 +1,184 @@
+import {
+  CONSULTANT_MAX_BODY_BYTES, CONSULTANT_MAX_QUESTION_LENGTH,
+  type ConsultantPage, type ConsultantRequest, type ConsultantResult,
+} from "./contract";
+
+const MAX_TURNS = 12;
+const none = (): ConsultantPage => ({ kind: "none" });
+
+function cleanText(value: string, limit: number): string | undefined {
+  if (value.length > limit || Array.from(value).some(char => {
+    const code = char.charCodeAt(0);
+    return (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127;
+  })) return undefined;
+  return value;
+}
+function safeId(value: string): string | undefined {
+  return value && value.trim() === value && value !== "." && value !== ".." && !/[\r\n\t]/u.test(value)
+    ? cleanText(value, 200) : undefined;
+}
+
+/** Reconstruct the allowlisted DTO. Never spread a view model, form or editor state into a request. */
+export function boundedConsultantPage(page: ConsultantPage): ConsultantPage {
+  switch (page.kind) {
+    case "none": return none();
+    case "search": return { kind: "search", term: cleanText(page.term, 200) ?? "" };
+    case "topic": {
+      const topicId = safeId(page.topicId);
+      const postId = page.postId === undefined ? undefined : safeId(page.postId);
+      return topicId && (page.postId === undefined || postId !== undefined)
+        ? { kind: "topic", topicId, ...(postId === undefined ? {} : { postId }) } : none();
+    }
+    case "category": {
+      const categoryId = safeId(page.categoryId);
+      return categoryId ? { kind: "category", categoryId } : none();
+    }
+    case "section": {
+      const sectionId = safeId(page.sectionId);
+      return sectionId ? { kind: "section", sectionId } : none();
+    }
+    case "editor": {
+      const tagIds = page.tagIds?.slice(0, 8).map(safeId).filter((id): id is string => id !== undefined);
+      const tags = tagIds?.length ? { tagIds } : {};
+      if (page.destination === "help") return { kind: "editor", destination: "help", ...tags };
+      const sectionId = safeId(page.sectionId);
+      return sectionId ? { kind: "editor", destination: "section", sectionId, ...tags } : none();
+    }
+  }
+}
+
+export interface ConsultantTurn {
+  readonly id: string;
+  readonly question: string;
+}
+interface Consultation {
+  readonly id: string;
+  readonly draft: string;
+  readonly page: ConsultantPage;
+  readonly turns: readonly ConsultantTurn[];
+  readonly result: ConsultantResult | null;
+  readonly pending: boolean;
+  readonly error: "invalid" | "unavailable" | null;
+}
+export interface ConsultantSession {
+  readonly actor: string | null;
+  readonly revoked: boolean;
+  readonly consultation: Consultation | null;
+}
+export interface PendingConsultantTurn {
+  readonly actor: string;
+  readonly generation: number;
+  readonly request: ConsultantRequest;
+  readonly signal: AbortSignal;
+}
+
+/** A replaceable, instance-local memory boundary; not a browser or server persistence layer.
+ * A single instance lives inside the mounted locale shell, never a module singleton. */
+export function createConsultantStore(randomId: () => string = () => crypto.randomUUID()) {
+  let state: ConsultantSession = { actor: null, revoked: false, consultation: null };
+  let generation = 0;
+  let pending: { turn: PendingConsultantTurn; controller: AbortController } | null = null;
+  const subscribers = new Set<() => void>();
+  const publish = (next: ConsultantSession) => {
+    state = next;
+    subscribers.forEach(listener => listener());
+  };
+  const update = (next: Consultation) => publish({ ...state, consultation: next });
+  function cancel() {
+    generation++;
+    const old = pending;
+    pending = null;
+    old?.controller.abort();
+  }
+  function reset(actor: string | null) {
+    cancel();
+    publish({ actor, revoked: false, consultation: null });
+  }
+  function end() {
+    cancel();
+    publish({ ...state, consultation: null });
+  }
+  function observeActor(actor: string | null) {
+    if (state.actor !== actor) reset(actor);
+  }
+  function start(actor: string, page?: ConsultantPage) {
+    if (state.actor !== actor || state.revoked) return;
+    if (state.consultation) {
+      if (page) {
+        const nextPage = boundedConsultantPage(page);
+        if (JSON.stringify(nextPage) !== JSON.stringify(state.consultation.page)) {
+          cancel();
+          update({ ...state.consultation, page: nextPage, pending: false, result: null, error: null });
+        }
+      }
+      return;
+    }
+    update({ id: randomId(), draft: "", page: page ? boundedConsultantPage(page) : none(),
+      turns: [], result: null, pending: false, error: null });
+  }
+  function invalidateObservation(pageChanged: boolean) {
+    const current = state.consultation;
+    if (!current) return;
+    // No permission inventory is mirrored in the browser. Conservatively drop
+    // all cards (including public ones) when their authorization observation
+    // becomes stale. Keep the consultation ID, questions and unsent draft.
+    cancel();
+    update({ ...current, page: pageChanged ? none() : current.page, result: null, pending: false, error: null });
+  }
+  function setDraft(actor: string, value: string) {
+    const current = state.consultation;
+    if (state.actor === actor && !state.revoked && current) {
+      update({ ...current, draft: value.slice(0, CONSULTANT_MAX_QUESTION_LENGTH), error: null });
+    }
+  }
+  function prepare(actor: string): PendingConsultantTurn | null {
+    const current = state.consultation;
+    if (state.actor !== actor || state.revoked || !current || pending) return null;
+    const question = cleanText(current.draft.trim(), CONSULTANT_MAX_QUESTION_LENGTH);
+    if (!question) { update({ ...current, error: "invalid" }); return null; }
+    const last = current.result?.cards.length === 1 ? current.result.cards[0] : undefined;
+    const request: ConsultantRequest = {
+      consultationId: current.id, turnId: randomId(), question, page: boundedConsultantPage(current.page),
+      ...(last ? { continuation: { selectedFeature: last.feature,
+        ...(current.page.kind === "topic" ? { selectedTopicId: current.page.topicId } : {}) } } : {}),
+    };
+    if (new TextEncoder().encode(JSON.stringify(request)).byteLength > CONSULTANT_MAX_BODY_BYTES) {
+      update({ ...current, error: "invalid" }); return null;
+    }
+    const controller = new AbortController();
+    const turn: PendingConsultantTurn = { actor, generation, request, signal: controller.signal };
+    pending = { turn, controller };
+    update({ ...current, draft: "", result: null, pending: true, error: null,
+      turns: [...current.turns, { id: request.turnId, question }].slice(-MAX_TURNS) });
+    return turn;
+  }
+  function accepts(turn: PendingConsultantTurn): boolean {
+    return pending?.turn === turn && !turn.signal.aborted && state.actor === turn.actor && !state.revoked
+      && generation === turn.generation && state.consultation?.id === turn.request.consultationId;
+  }
+  function append(turn: PendingConsultantTurn, result: ConsultantResult): boolean {
+    if (!accepts(turn) || result.consultationId !== turn.request.consultationId ||
+        result.turnId !== turn.request.turnId || !state.consultation) return false;
+    pending = null;
+    update({ ...state.consultation, result, pending: false, error: null });
+    return true;
+  }
+  function fail(turn: PendingConsultantTurn, error: "invalid" | "unavailable"): boolean {
+    if (!accepts(turn) || !state.consultation) return false;
+    pending = null;
+    update({ ...state.consultation, result: null, pending: false, error });
+    return true;
+  }
+  function revoke(turn: PendingConsultantTurn): boolean {
+    if (!accepts(turn)) return false;
+    cancel();
+    publish({ actor: state.actor, revoked: true, consultation: null });
+    return true;
+  }
+  return {
+    get: () => state,
+    subscribe(listener: () => void) { subscribers.add(listener); return () => { subscribers.delete(listener); }; },
+    start, setDraft, prepare, append, fail, revoke, end, reset, observeActor, invalidateObservation,
+  };
+}
+export type ConsultantStore = ReturnType<typeof createConsultantStore>;

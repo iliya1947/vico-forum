@@ -1,0 +1,69 @@
+import {
+  CONSULTANT_CATALOG_VERSION, consultantPath, type ConsultantCard,
+  type ConsultantRequest, type ConsultantResult,
+} from "./contract";
+
+type UnknownRecord = Record<string, unknown>;
+function record(value: unknown, keys: readonly string[]): UnknownRecord | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    && Object.keys(value).every(key => keys.includes(key)) ? value as UnknownRecord : null;
+}
+function sameLocalePath(href: unknown, locale: string): href is string {
+  if (typeof href !== "string" || href.length > 2048 || !href.startsWith("/") || href.startsWith("//") ||
+      href.includes("\\") || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(href)) return false;
+  try {
+    const url = new URL(href, "https://consultant.invalid");
+    const root = "/" + encodeURIComponent(locale);
+    return url.origin === "https://consultant.invalid" &&
+      (url.pathname === root || url.pathname.startsWith(root + "/"));
+  } catch { return false; }
+}
+export function decodeConsultantResult(value: unknown, request: ConsultantRequest, locale: string,
+  hasMessage: (key: string) => boolean): ConsultantResult | null {
+  const result = record(value, ["catalogVersion", "consultationId", "turnId", "kind", "cards"]);
+  if (!result || result.catalogVersion !== CONSULTANT_CATALOG_VERSION ||
+    result.consultationId !== request.consultationId || result.turnId !== request.turnId ||
+    (result.kind !== "navigation" && result.kind !== "fallback") ||
+    !Array.isArray(result.cards) || result.cards.length < 1 || result.cards.length > 3) return null;
+  const cards: ConsultantCard[] = [];
+  for (const item of result.cards) {
+    const card = record(item, ["feature", "labelKey", "instructionKey", "href", "resourceLabel"]);
+    if (!card || typeof card.feature !== "string" || !/^[a-z0-9-]{1,64}$/.test(card.feature) ||
+        typeof card.labelKey !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(card.labelKey) || !hasMessage(card.labelKey) ||
+        typeof card.instructionKey !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(card.instructionKey) || !hasMessage(card.instructionKey) ||
+        !sameLocalePath(card.href, locale) || (card.resourceLabel !== undefined &&
+          (typeof card.resourceLabel !== "string" || card.resourceLabel.length > 200))) return null;
+    // The server is the feature/permission authority. The client has no
+    // executable registry of privileged features. Display only decoded data.
+    cards.push({ feature: card.feature as ConsultantCard["feature"],
+      labelKey: card.labelKey as ConsultantCard["labelKey"], instructionKey: card.instructionKey as ConsultantCard["instructionKey"],
+      href: card.href, ...(typeof card.resourceLabel === "string" ? { resourceLabel: card.resourceLabel } : {}) });
+  }
+  return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
+    turnId: request.turnId, kind: result.kind, cards };
+}
+
+export type ConsultantClientOutcome =
+  | { kind: "result"; result: ConsultantResult }
+  | { kind: "revoked" | "invalid" | "unavailable" };
+
+export async function requestConsultant(locale: string, request: ConsultantRequest, signal: AbortSignal,
+  hasMessage: (key: string) => boolean, transport: typeof fetch = fetch): Promise<ConsultantClientOutcome> {
+  try {
+    const response = await transport(consultantPath(locale), {
+      method: "POST", mode: "same-origin", credentials: "same-origin",
+      cache: "no-store", redirect: "error", referrerPolicy: "no-referrer",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(request), signal,
+    });
+    if (response.status === 401) return { kind: "revoked" };
+    if (response.status === 400 || response.status === 413 || response.status === 415) return { kind: "invalid" };
+    if (!response.ok || response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+      return { kind: "unavailable" };
+    }
+    const result = decodeConsultantResult(await response.json(), request, locale, hasMessage);
+    return result ? { kind: "result", result } : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
+  }
+}

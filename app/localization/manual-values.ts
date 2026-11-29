@@ -4,6 +4,20 @@ import type { ProviderTranslationValue } from "./translation-validation";
 type CommonTranslationValues = Readonly<Record<UiKey<"common">, ProviderTranslationValue>>;
 
 export const russianCommonValues = {
+  consultantTitle: "Консультант",
+  consultantClose: "Закрыть",
+  consultantFinish: "Завершить",
+  consultantGuestGate: "Войдите или зарегистрируйтесь, чтобы воспользоваться консультантом форума.",
+  consultantIntro: "Спросите, где найти что-либо или что делать на Vico Forum. Используются только отправленный вопрос и ограниченные сведения о странице. Не отправляйте пароли и секреты.",
+  consultantContextNote: "Выбран контекст текущей страницы.",
+  consultantTurns: "Ваши вопросы",
+  consultantPending: "Ищем подходящее место на форуме…",
+  consultantInvalid: "Вопрос или контекст страницы некорректен. Сократите вопрос и повторите попытку.",
+  consultantUnavailable: "Консультант недоступен. Поиск по форуму и раздел «Помощь и решения» по-прежнему доступны.",
+  consultantFallback: "Конкретное место не удалось определить. Воспользуйтесь этими страницами форума.",
+  consultantResult: "Подходящее место на форуме",
+  consultantQuestion: "Ваш вопрос",
+  consultantSend: "Отправить",
   consultantFilters: "Воспользуйтесь отключением уведомлений в нужной теме или блокировкой в публичном профиле пользователя. В личных фильтрах можно управлять уже заглушёнными темами и заблокированными пользователями.",
   consultantReadBestAnswer: "Откройте обсуждение и найдите отмеченный лучший ответ либо просмотрите решённые вопросы в разделе «Помощь и решения».",
   consultantSaveTopic: "Откройте тему и нажмите «Сохранить тему». Сохранённые темы доступны в закладках.",
@@ -2020,6 +2034,20 @@ export const russianCommonValues = {
 } as const satisfies CommonTranslationValues;
 
 export const hebrewCommonValues = {
+  consultantTitle: "יועץ",
+  consultantClose: "סגירה",
+  consultantFinish: "סיום",
+  consultantGuestGate: "היכנסו או הירשמו כדי להשתמש ביועץ הפורום.",
+  consultantIntro: "שאלו היכן למצוא משהו או מה לעשות ב־Vico Forum. נעשה שימוש רק בשאלה ששלחתם וברמזים מוגבלים מהדף. אל תשלחו סיסמאות או סודות.",
+  consultantContextNote: "נבחר ההקשר של הדף הנוכחי.",
+  consultantTurns: "השאלות שלכם",
+  consultantPending: "מחפשים יעד מתאים בפורום…",
+  consultantInvalid: "השאלה או הקשר הדף אינם תקינים. קצרו את השאלה ונסו שוב.",
+  consultantUnavailable: "היועץ אינו זמין. עדיין ניתן להשתמש בחיפוש בפורום ובעזרה ופתרונות.",
+  consultantFallback: "לא נמצא יעד מסוים שאפשר לאשר. נסו את דפי הפורום האלה.",
+  consultantResult: "יעד מוצע בפורום",
+  consultantQuestion: "השאלה שלכם",
+  consultantSend: "שליחה",
   consultantFilters: "השתמשו בהשתקת נושא בדף הנושא או בחסימת משתמש בפרופיל הציבורי שלו. ברשימת המסננים האישיים ניתן לנהל נושאים מושתקים ומשתמשים חסומים.",
   consultantReadBestAnswer: "פתחו דיון וחפשו את התשובה המיטבית המסומנת, או עיינו בשאלות שנפתרו במדור עזרה ופתרונות.",
   consultantSaveTopic: "פתחו את הנושא והשתמשו בשמירת הנושא. נושאים שמורים זמינים בסימניות.",

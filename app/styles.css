@@ -10378,3 +10378,126 @@ a.topic-tag:focus-visible {
   .home-shell .site-primary-nav { gap: 0.25rem; padding-inline: 0.35rem; }
   .home-shell .site-primary-nav .home-discovery-link { width: 3.05rem; min-width: 0; }
 }
+
+
+/* One Consultant in the locale shell. Physical right is intentional in LTR and RTL.
+ * A bottom spacer makes the last page controls scroll clear of the closed launcher. */
+.consultant-launcher-space {
+  height: calc(3.75rem + env(safe-area-inset-bottom, 0px));
+}
+.consultant-launcher, .consultant-panel button, .consultant-context-entry {
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0.55rem;
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 0.45rem 0.75rem;
+  min-height: 2.5rem;
+}
+.consultant-launcher {
+  position: fixed;
+  z-index: 8;
+  right: max(0.75rem, env(safe-area-inset-right, 0px));
+  bottom: max(0.75rem, env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 1.5rem);
+  border-color: var(--color-accent-hover);
+  color: var(--color-on-accent);
+  background: var(--color-accent-hover);
+  box-shadow: var(--shadow-panel);
+}
+.consultant-launcher:hover, .consultant-panel button:not(:disabled):hover, .consultant-context-entry:hover {
+  outline: 1px solid var(--color-accent-hover);
+}
+.consultant-panel button:disabled { cursor: default; opacity: .65; }
+.consultant-context-entry { margin-block: .3rem; max-width: 100%; }
+.consultant-topic-entry { margin-block: .4rem; }
+.consultant-panel {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: .75rem;
+  box-shadow: var(--shadow-panel);
+  box-sizing: border-box;
+  padding: 0;
+  overflow: hidden;
+  max-width: none;
+  max-height: none;
+  position: fixed;
+  z-index: 9;
+  top: auto;
+  left: auto;
+  right: max(.75rem, env(safe-area-inset-right, 0px));
+  bottom: calc(3.8rem + env(safe-area-inset-bottom, 0px));
+  margin: 0;
+  width: min(26rem, calc(100vw - 1.5rem));
+  max-block-size: min(36rem, calc(100dvh - 5rem - env(safe-area-inset-bottom, 0px)));
+}
+.consultant-panel[open] { display: flex; flex-direction: column; }
+.consultant-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem;
+  padding: .65rem .75rem;
+  border-bottom: 1px solid var(--color-border);
+  flex: none;
+}
+.consultant-panel-header h2 { margin: 0; font-size: 1rem; flex: 1 1 auto; }
+.consultant-panel-content { display: flex; flex-direction: column; min-height: 0; }
+.consultant-panel-body {
+  overflow: auto;
+  min-height: 0;
+  padding: .75rem;
+  overflow-wrap: anywhere;
+  overscroll-behavior: contain;
+}
+.consultant-intro, .consultant-context-note { color: var(--color-text-muted); margin: 0 0 .6rem; font-size: .9rem; }
+.consultant-turns, .consultant-cards { display: grid; gap: .5rem; padding: 0; margin: 0; list-style: none; }
+.consultant-turns li { background: var(--color-surface-muted); border-radius: .5rem; padding: .5rem; white-space: pre-wrap; }
+.consultant-cards li { border: 1px solid var(--color-border); padding: .55rem; border-radius: .5rem; }
+.consultant-cards p { margin: .3rem 0 0; }
+.consultant-links { display: flex; flex-wrap: wrap; gap: .75rem; margin-block: .5rem; }
+.consultant-question-form {
+  display: grid;
+  gap: .4rem;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface);
+  padding: .65rem .75rem;
+  flex: none;
+}
+.consultant-question-form textarea {
+  font: inherit;
+  box-sizing: border-box;
+  resize: vertical;
+  width: 100%;
+  max-height: 7rem;
+  min-height: 2.5rem;
+  border: 1px solid var(--color-border-strong);
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-radius: .4rem;
+  padding: .4rem;
+}
+.consultant-question-form button { justify-self: end; }
+.consultant-panel::backdrop { background: rgb(0 0 0 / 40%); }
+@media (max-width: 48rem) {
+  .consultant-panel {
+    right: 0;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    max-block-size: calc(100dvh - max(.5rem, env(safe-area-inset-top, 0px)));
+    border-radius: .75rem .75rem 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+}
+/* The existing full-screen Editor has its own overlay and higher stacking
+ * level; the nonmodal desktop launcher must not cover its controls. */
+body:has(.markdown-editor.is-fullscreen) .consultant-launcher,
+body:has(.markdown-editor.is-fullscreen) .consultant-panel:not([aria-modal="true"]) {
+  visibility: hidden;
+}

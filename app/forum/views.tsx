@@ -71,6 +71,7 @@ import {
 } from "./content-generation-controls";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
+import { ConsultantEntry } from "../consultant/panel";
 import { attributedQuoteMarkdown } from "./quote-markdown";
 
 export function HomeView({
@@ -487,6 +488,7 @@ export function SearchView({
         <p className="eyebrow">{t("searchEyebrow")}</p>
         <h1>{t("searchHeading")}</h1>
         <p>{t("searchIntro")}</p>
+        <ConsultantEntry page={{ kind: "search", term: queryTooLong ? "" : query }} />
       </header>
 
       <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search">
@@ -1196,6 +1198,7 @@ export function HelpSolutionsView({
             <p className="eyebrow">{t("categoryLabel")}</p>
             <h1>{t("helpSolutionsHeading")}</h1>
             <p>{t("helpSolutionsIntro")}</p>
+            <ConsultantEntry page={{ kind: "category", categoryId: HELP_SOLUTIONS_CATEGORY_ID }} />
           </div>
           {canAskQuestion ? (
             <button
@@ -1328,6 +1331,7 @@ export function HelpSolutionsView({
                 <h2 id="help-question-create-heading">{t("helpSolutionsAskHeading")}</h2>
               </div>
               <p>{t("helpSolutionsAskHelp")}</p>
+              <ConsultantEntry page={{ kind: "editor", destination: "help" }} />
             </header>
 
             {mutationError ? (
@@ -2068,6 +2072,7 @@ export function SectionView({
               <h2 id="create-topic-heading">{t("createTopicHeading")}</h2>
             </div>
             <p>{t("createTopicHelp")}</p>
+            <ConsultantEntry page={{ kind: "editor", destination: "section", sectionId: section.id }} />
           </header>
 
           {actionData?.error && (
@@ -2697,6 +2702,7 @@ export function TopicView({
           ) : null}
         </div>
 
+        <div className="consultant-topic-entry"><ConsultantEntry page={{ kind: "topic", topicId: topic.id }} /></div>
         {canSubmitComplaint && <ComplaintSubmissionForm locale={locale} topicId={topic.id} revisionId={topic.title.id} />}
         {correctionError && <p className="topic-page-alert" role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p>}
         {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(forumWriteError === "conflict" && actionData && (
