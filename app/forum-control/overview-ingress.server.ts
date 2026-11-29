@@ -185,7 +185,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     // compound group. A signed offset is scoped to grant, task, digest and
     // coverage; it cannot select another task or expose a private artifact.
     const codec = await scopedReadCursor(config.webhookSecret, [grant.id, "task-progress",
-      progress.taskId, progress.digest, progress.coverage]);
+      progress.taskId, progress.digest, progress.coverage,
+      ...(progress.coverage === "receipts-only" ? [progress.steps.map(step => step.row?.id)] : [])]);
     let offset = 0;
     if (cursor !== undefined) {
       let decoded: unknown;
@@ -372,7 +373,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           tool: requestedWrite.tool }, observation, false);
       }
       if (error instanceof PinWriteRejected && requestId && requestedTool === "read_task_status")
-        return reply(requestId, error.status === "skipped" ? "conflict" : error.status, error.code, false, undefined, requestedTool);
+        return reply(requestId, "conflict", error.code, false, undefined, requestedTool);
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
     }
