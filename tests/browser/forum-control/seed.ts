@@ -31,12 +31,14 @@ try {
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
     [crypto.randomUUID(), config.ownerUserId, JSON.stringify({ previousVersion: "0", version: "1", after: { name: "stage-b-private-marker", sortPosition: "100" } })]);
   const forum = new ForumService(new DrizzleForumRepository(drizzle(client)));
-  await forum.createTopicWithInitialPost({
-    id: "stage-d-topic", sectionId: "stage-b-section", authorId: "fixture-nonowner",
-    titleRevision: { id: "stage-d-title", originalContent: "stage-d-private-title", sourceLocale: "en" },
-    initialPost: { id: "stage-d-first", topicId: "stage-d-topic", authorId: "fixture-nonowner",
-      bodyRevision: { id: "stage-d-body", originalContent: "stage-d-private-body", sourceLocale: "en" } },
-  });
+  for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c"]) {
+    await forum.createTopicWithInitialPost({
+      id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
+      titleRevision: { id: id + "-title", originalContent: id + "-private-title", sourceLocale: "en" },
+      initialPost: { id: id + "-first", topicId: id, authorId: "fixture-nonowner",
+        bodyRevision: { id: id + "-body", originalContent: id + "-private-body", sourceLocale: "en" } },
+    });
+  }
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
