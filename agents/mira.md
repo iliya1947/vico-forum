@@ -11,5 +11,5 @@
 7. Stage B `#402` exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: **PASS**.
 8. B-F01 migration-count regression закрыт.
 9. B-F02 закрыт: Workers/workerd не принимал `redirect:"error"`; correction на `manual` сохраняет fail-closed 3xx rejection и regression coverage.
-10. CI `46207488040` success; Forum-control acceptance `46207969717` success; lost-ACK/redelivery/receipt chain подтверждена. Stage C активирован в stacked draft PR `#405` поверх #402; исполнитель — Лёва, следующий coordinator checkpoint после его source self-check — Мира.
+10. Stage C `#405` exact head `24d1d32cce0771b2fdca379ff4b1619a908bc02c`: coordinator **HOLD**. Forum-control acceptance `46213199494` PASS; основной CI `46213197321` database FAIL. C-F01 — OAuth/request-store DB fixture не применяет migration 0081. C-F02 — post-load pseudo-pagination в нескольких Stage-C list reads, включая недостижимые `search_topics` результаты после первых 100. Correction возвращён Лёве; Stage D заблокирован.
 11. Account-specific Site/OAuth/write-approval behavior остаётся Stage-6 gate; production/external activation не выполнять без отдельного разрешения владельца.
