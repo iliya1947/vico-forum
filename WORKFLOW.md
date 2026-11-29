@@ -38,20 +38,20 @@ Stage B принятого `PLAN.md` завершён **PASS** на #402 exact h
 
 ## User AI — U1 implementation
 
-**Самостоятельная задача №2: correction U1-F02 передана Business-Мире на повторный coordinator checkpoint.**
+**Самостоятельная задача №2: correction U1-F03 передана Business-Мире на повторный coordinator checkpoint.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
 - Implementer: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`, base `main` `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
-- Stable implementation head: `52749be1ebd137358093a3b4b3e01645f33e7030` (подтверждён в #403).
+- Stable implementation head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` (подтверждён в #403).
 
 Текущий scope U1: live session/AccountState guards, current permission/disclosure snapshot, capability-filtered knowledge catalog, server-built canonical links и deterministic navigation без LLM/provider calls.
 
 Не входят: launcher/dialog UI, consultation store, semantic index/retrieval, database migrations, Workers AI, production/Stage 6, U2+, ChatGPT-control и Admin/Moderation AI.
 
-На предыдущем head coordinator HOLD по U1-F02 / TS6307 ([review](stages/user-ai/U1-REVIEW.md)). Ада исправила только `tsconfig.node.json`: добавила `app/consultant/disclosure.server.ts` в include. Source self-check подтвердил одну добавленную строку, включение всех новых node-графов U1 и отсутствие изменений canonical disclosure/runtime. CI/acceptance не запускала и не анализировала; фактический typecheck не проверен. Результат: [`agents/ada.md`](agents/ada.md). Следующий агент — Business-Мира: применимые checks и повторный coordinator checkpoint U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до coordinator PASS.
+На предыдущем head coordinator HOLD по U1-F03 ([review](stages/user-ai/U1-REVIEW.md)). Ада добавила единственный expected route Consultant в `app/routes/not-found.test.ts`. Source self-check: все 81 ordered entries сверены с routes.ts; Home — единственный index, catch-all остаётся последним, строгий toEqual сохранён. Runtime не изменён. CI/acceptance не запускала и не анализировала; фактический Test не проверен. Результат: [`agents/ada.md`](agents/ada.md). Следующий агент — Business-Мира: применимые checks и повторный coordinator checkpoint U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до coordinator PASS.
 
 ## Зафиксированные три направления AI-блока
 

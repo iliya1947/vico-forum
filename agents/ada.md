@@ -9,7 +9,7 @@
 Implementation PR: **#403**  
 Branch: `feature/user-ai-u1`  
 Base: `main` at `99b40480cb4d777298aafb1ffae7f28cf0c6085d`  
-Stable implementation head: `52749be1ebd137358093a3b4b3e01645f33e7030`
+Stable implementation head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`
 
 Обязательный вход:
 
@@ -69,5 +69,15 @@ Stable implementation head: `52749be1ebd137358093a3b4b3e01645f33e7030`
 - Source self-check: Git compare подтвердил ровно один commit, один файл, одну добавленную строку; прочитан новый blob и проверено полное равенство ожидаемой правке. JSON-конфигурация отличается только новым include. Проверены imports всех новых U1-модулей, достижимых из node project: disclosure, DB admission и оба изменённых DB tests. Все их прямые зависимости включены в node graph; ранее существовавшие транзитивные зависимости не изменены относительно принятого main. Cloudflare project уже покрывает app/**/* и db/**/*.
 - `projectDisclosure` остаётся единым canonical module, runtime и тесты не изменены. PR #403 и ветка подтверждены на новом head.
 - CI/acceptance не запускались и не анализировались Адой. Фактическое прохождение Typecheck и остальных checks не проверено.
+
+## Correction U1-F03 (29.11.2026)
+
+По [coordinator finding](../stages/user-ai/U1-REVIEW.md) добавлена одна строка в `app/routes/not-found.test.ts`: точный expected object Consultant между Search и Popular.
+
+- Предыдущий head: `52749be1ebd137358093a3b4b3e01645f33e7030`.
+- Новый stable exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+- Source self-check: Git compare и чтение blobs подтвердили один файл, одну добавленную строку; всё остальное неизменно. Полностью сопоставлены упорядоченные 81 entry из актуального `routes.ts` и исправленного fixture: совпадают path/file/index и порядок. До исправления отсутствовал ровно Consultant. Строгий `toEqual`, единственный Home index и последний catch-all сохранены. PR #403 и ветка подтверждены на новом head.
+- CI/acceptance не запускались и не анализировались Адой. Фактическое прохождение unit Test и остальных checks не проверено.
+- Авторская ошибка: первоначальная source-проверка не охватила связанные lint constraints, node composite file graph и существующий strict route fixture; это привело к трём отдельным correction cycles. Для последующих этапов до handoff сверять новые модули с обоими TS project graphs, изменения inventories с существующими consumers/fixtures, тесты с действующими lint rules и явными инвариантами, а не только с новым runtime.
 
 Следующий агент: Business-Мира запускает применимые CI/checks и повторяет coordinator checkpoint всего U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до PASS; merge не выполнять.
