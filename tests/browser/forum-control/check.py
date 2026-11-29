@@ -37,6 +37,9 @@ comments = []
 deliveries = []
 fixture_errors = []
 fixture_lock = threading.Lock()
+lose_next_write_request_ack = []
+write_ack_faults = set()
+lost_write_receipt_acks = set()
 
 
 def diagnostic(label):
@@ -66,11 +69,13 @@ def describe_mcp(reply):
         if not isinstance(content, dict):
             diagnostic("mcp-no-structured-content")
             return
-        states = ("pending", "read-ok", "denied", "conflict", "stale", "unavailable", "outcome-unknown")
+        states = ("pending", "read-ok", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown")
         codes = ("registered", "accepted", "started", "receipt-unavailable", "receipt-unverified",
             "receipt-state-changed", "request-delivery-unconfirmed", "transport-unavailable",
             "overview", "overview-denied", "overview-unavailable", "result-unavailable",
-            "delivery-expired", "request-id-conflict")
+            "delivery-expired", "request-id-conflict", "write-unconfirmed", "expired-attempt-unconfirmed",
+            "topic-pin-changed", "topic-pin-already-set", "topic-pin-baseline-changed", "prepared-step-mismatch",
+            "expired-attempt-closed", "write-rolled-back", "write-admission-denied")
         if "status" in content:
             diagnostic("mcp-state-" + safe_state(content["status"], states))
         if "code" in content:
@@ -158,14 +163,23 @@ class GitHubFixture(BaseHTTPRequestHandler):
             assert set(envelope) == {"version", "kind", "ref", "requestId"}
             assert envelope["version"] == 1 and envelope["kind"] in ("request", "receipt")
             assert all(str(uuid.UUID(envelope[key])) == envelope[key] for key in ("ref", "requestId"))
-            assert "stage-b-private-marker" not in data["body"]
+            assert all(marker not in data["body"] for marker in ("stage-b-private-marker", "stage-d-private-title", "stage-d-private-body", "stage-d-topic"))
             with fixture_lock:
                 comment = {"id": 1000 + len(comments), "body": data["body"], "user": bot,
                     "performed_via_github_app": {"id": 789}, "issue_url": "https://api.github.com" + issue_path}
                 comments.append(comment)
                 first_request = envelope["kind"] == "request" and not deliveries
+                write_request_fault = False
+                write_receipt_fault = False
                 if envelope["kind"] == "request":
                     deliveries.append(comment)
+                    if lose_next_write_request_ack:
+                        lose_next_write_request_ack.pop()
+                        write_ack_faults.add(envelope["requestId"])
+                        write_request_fault = True
+                elif envelope["requestId"] in write_ack_faults and envelope["requestId"] not in lost_write_receipt_acks:
+                    lost_write_receipt_acks.add(envelope["requestId"])
+                    write_receipt_fault = True
             diagnostic("github-published-" + envelope["kind"])
             if envelope["kind"] == "request":
                 deliver(comment)
@@ -174,6 +188,12 @@ class GitHubFixture(BaseHTTPRequestHandler):
                 if first_request:
                     diagnostic("github-lost-initial-post-ack")
                     return self.reply(502, {})
+                if write_request_fault:
+                    diagnostic("github-lost-write-request-ack")
+                    return self.reply(502, {})
+            if write_receipt_fault:
+                diagnostic("github-lost-write-receipt-ack")
+                return self.reply(502, {})
             return self.reply(201, comment)
         except Exception:
             diagnostic("github-post-error")
@@ -328,7 +348,11 @@ def run():
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER canonical-overview-through-github-receipt", flush=True)
         diagnose = False
-        assert mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]["status"] == "unavailable"
+        names = [x["name"] for x in mcp(both["access_token"], "tools/list", {}).json()["result"]["tools"]]
+        assert len(names) == len(set(names))
+        assert {"pin_topic", "unpin_topic"} <= set(names)
+        assert "create_custom_role" not in names and "deactivate_account" not in names and "close_topic" not in names
+        assert mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["isError"]
         def completed_tool(name, tool_args):
             token = both["access_token"]
             output = mcp(token, "tools/call", {"name": name, "arguments": tool_args}).json()["result"]["structuredContent"]
@@ -355,6 +379,83 @@ def run():
         assert after["result"]["projection"]["category"] == before["result"]["projection"]["category"]
         assert all("stage-c-proposed-name" not in c["body"] for c in comments)
         print("FORUM_CONTROL_BROWSER closed-read-preflight-immutable-task", flush=True)
+        # Real Stage D write via native issued bearer, GitHub, durable step and
+        # canonical writer. Never construct an effect directly in the fixture.
+        diagnostic("stage-d-start")
+        token = both["access_token"]
+        topic = {"topicId": "stage-d-topic"}
+        def prepare_pin(op):
+            inspected = completed_tool("inspect_" + op, topic)["inspection"]
+            assert inspected["target"] == {"kind": "topic", "id": topic["topicId"]}
+            assert {"isPinned", "pinPosition", "locationVersion", "visibilityVersion"} <= {
+                p["name"] for p in inspected["preconditions"]}
+            saved = completed_tool("prepare_task", {"mode": "single",
+                "targets": [{"steps": [inspected["inspectionId"]]}]})["task"]
+            assert saved["targets"][0]["steps"][0] == inspected
+            return {"taskId": saved["taskId"], "targetIndex": 0, "stepIndex": 0}
+        def call_write(op, args):
+            output = mcp(token, "tools/call", {"name": op, "arguments": args}).json()["result"]["structuredContent"]
+            assert output["taskId"] == args["taskId"] and output["op"] == op
+            for _ in range(12):
+                if output["status"] != "pending":
+                    break
+                status = mcp(token, "tools/call", {"name": "read_request_status",
+                    "arguments": {"requestId": output["requestId"]}}).json()["result"]["structuredContent"]
+                if "receipt" in status:
+                    output = status["receipt"]
+                elif status["status"] != "pending":
+                    output = {**output, "status": status["status"], "code": status["code"]}
+            return output
+        def pin_events():
+            return [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+                if e["targetId"] == topic["topicId"] and e["action"] in ("topic.pinned", "topic.unpinned")]
+        assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is False
+        stale_pin = prepare_pin("pin_topic")
+        pin = prepare_pin("pin_topic")
+        assert mcp(read_token, "tools/call", {"name": "pin_topic", "arguments": pin}).json()["result"]["isError"]
+        mismatch = call_write("unpin_topic", pin)
+        assert mismatch["status"] == "conflict"
+        with fixture_lock:
+            lose_next_write_request_ack.append(True)
+        receipt = call_write("pin_topic", pin)
+        assert receipt["status"] == "committed" and receipt["changed"] is True
+        assert receipt["target"] == {"kind": "topic", "id": topic["topicId"]}
+        assert receipt["commandId"] == pin["taskId"]
+        with fixture_lock:
+            assert receipt["requestId"] in write_ack_faults and receipt["requestId"] in lost_write_receipt_acks
+            original_write = next(c for c in deliveries if json.loads(c["body"])["requestId"] == receipt["requestId"])
+        deliver(original_write)
+        duplicate = call_write("pin_topic", pin)
+        assert duplicate == receipt
+        task_state = mcp(token, "tools/call", {"name": "read_task_status",
+            "arguments": {"taskId": pin["taskId"]}}).json()["result"]["structuredContent"]
+        assert task_state["transport"] == "published"
+        assert task_state["targets"] == [{"targetIndex": 0, "steps": [{"stepIndex": 0, "op": "pin_topic",
+            "commandId": receipt["commandId"], "status": "committed", "code": receipt["code"], "changed": True}]}]
+        assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is True
+        events = pin_events()
+        assert len(events) == 1 and events[0]["eventId"] == receipt["eventId"]
+        # A changed snapshot is stale even when it asks for an already
+        # satisfied postcondition. A new prepared no-op is admitted normally.
+        stale = call_write("pin_topic", stale_pin)
+        assert stale["status"] == "stale" and "changed" not in stale
+        noop = call_write("pin_topic", prepare_pin("pin_topic"))
+        assert noop["status"] == "committed" and noop["changed"] is False and "eventId" not in noop
+        assert len(pin_events()) == 1
+        unpin = call_write("unpin_topic", prepare_pin("unpin_topic"))
+        assert unpin["status"] == "committed" and unpin["changed"] is True
+        assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is False
+        events = pin_events()
+        assert [e["action"] for e in events] == ["topic.unpinned", "topic.pinned"]
+        assert events[0]["eventId"] == unpin["eventId"]
+        with fixture_lock:
+            assert all("stage-d-topic" not in c["body"] for c in comments)
+            envelopes = [json.loads(c["body"]) for c in comments if json.loads(c["body"])["requestId"] == receipt["requestId"]]
+            assert {e["kind"] for e in envelopes} == {"request", "receipt"}
+            assert len({e["ref"] for e in envelopes if e["kind"] == "request"}) == 1
+            assert len({e["ref"] for e in envelopes if e["kind"] == "receipt"}) == 1
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-d-canonical-pin-unpin-durable-receipts", flush=True)
         rotated = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"], resource=resource)
         assert rotated.status == 200, "Native refresh failed"
         next_token = rotated.json()
