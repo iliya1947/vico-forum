@@ -5,7 +5,7 @@ import {
   isValidReadToolInput, readToolInputSchema, readToolSecurity, matchesInputSchema, requestStatusInputSchema,
 } from "../../app/forum-control/read-tool-contract";
 
-import { isPinWriteTool } from "../../app/forum-control/pin-command.server";
+import { isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
 import { decodeTransportJson, readBoundedBody } from "../../app/forum-control/transport-wire.server";
 
 interface ConnectedDescriptor {
@@ -61,7 +61,7 @@ const writes = fixtureWriteNames.map(name => ({
 
 export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureAdmission, connected?: ConnectedOverview) {
   const connectedWrites = connected?.writes ?? [];
-  if (connectedWrites.some(tool => !isPinWriteTool(tool.name))) throw new Error("Unsupported connected write");
+  if (connectedWrites.some(tool => !isTopicFlagWriteTool(tool.name))) throw new Error("Unsupported connected write");
   const tools = connected ? [connected.descriptor, connected.statusDescriptor, ...(connected.additional ?? []), ...connectedWrites] : [overview, ...writes];
   if (!["127.0.0.1", "localhost", "[::1]"].includes(endpoint.hostname) ||
       endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
@@ -110,7 +110,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
     if (body.method === "ping") return result({});
     if (body.method === "tools/list") {
       return result({ tools: tools.filter(tool => scopes.has(
-        (connected ? isPinWriteTool(tool.name) : isFixtureWrite(tool.name)) ? forumControlScopes.write : forumControlScopes.read)) });
+        (connected ? isTopicFlagWriteTool(tool.name) : isFixtureWrite(tool.name)) ? forumControlScopes.write : forumControlScopes.read)) });
     }
     if (body.method !== "tools/call") return error(-32601, "Method not found");
     if (!body.params || typeof body.params !== "object" || Array.isArray(body.params)) {
@@ -147,7 +147,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
       catch { return toolError("Read or preparation transport unavailable"); }
     }
     if (connected) {
-      if (!isPinWriteTool(name) || !connectedWrites.some(tool => tool.name === name)) return error(-32602, "Unknown tool");
+      if (!isTopicFlagWriteTool(name) || !connectedWrites.some(tool => tool.name === name)) return error(-32602, "Unknown tool");
       if (!scopes.has(forumControlScopes.write)) return toolError("Insufficient scope");
       const step = parseWriteStepInput(args);
       if (!step || step.targetIndex >= 100 || step.stepIndex >= 100) return error(-32602, "Invalid tool arguments");
