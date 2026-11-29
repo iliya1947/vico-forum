@@ -93,7 +93,7 @@ export default {
             // stable single-step command identity. Return correlation for
             // status/reconciliation, never manufacture a fresh dispatch.
             if (!isPinWriteTool(tool) || !isRecord(args) || typeof args.taskId !== "string") throw error;
-            return { requestId, taskId: args.taskId, commandId: args.taskId, op: tool,
+            return { requestId, taskId: args.taskId, op: tool,
               status: "outcome-unknown", code: "transport-unavailable" };
           }
           // Bounded synchronous tool wait; the separate status tool continues
@@ -119,7 +119,8 @@ export default {
             outcome = isRecord(state.receipt) ? state.receipt : {
               requestId: canonicalId,
               ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
-              ...(isPinWriteTool(tool) && isRecord(args) ? { taskId: args.taskId, commandId: args.taskId } : {}),
+              ...(isPinWriteTool(tool) && isRecord(args) ? { taskId: args.taskId,
+                ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
               status: state.status, code: state.code,
             };
           }
