@@ -125,8 +125,10 @@ export function createGitHubInboxClient(binding: GitHubInboxBinding,
 
   async function api(path: string, bearer: string, status: number, body?: object, allowMissing = false): Promise<unknown> {
     try {
+      // Workers supports manual/follow only. Never follow a redirect; the
+      // exact expected status below rejects every redirect before body parsing.
       const response = await fetcher(apiOrigin + path, {
-        method: body ? "POST" : "GET", redirect: "error", signal: AbortSignal.timeout(5000),
+        method: body ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(5000),
         headers: { Accept: "application/vnd.github+json", Authorization: "Bearer " + bearer,
           "X-GitHub-Api-Version": apiVersion, "User-Agent": "Vico-Forum-Control", ...(body ? { "Content-Type": "application/json" } : {}) },
         ...(body ? { body: JSON.stringify(body) } : {}),
