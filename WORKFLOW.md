@@ -299,3 +299,12 @@ STOP:
 - Remaining new lifecycle/structure/hidden capabilities are still unfinished P2 work; reset/create-password, email-change/confirm/unlink and other not-yet-bounded endpoints remain explicit not-configured paths. They are not findings against this synchronization because the whole P2 gate has not been claimed.
 - Current main remains `99b40480cb4d777298aafb1ffae7f28cf0c6085d`; accepted lower stack is stable.
 - **STOP after SYNC-P2 PASS.** The previously queued P2-B8b1 remains the next bounded implementation step on a new explicit developer continuation; later bounded P2 work must also close all newly inventoried current capabilities before whole-P2 checkpoint.
+
+## P2-B8b1 — assignment to Lena
+
+- Accepted starting point: Draft #385 exact `a113171f6e5754a2b9d1313f0fcc37622d745374` after SYNC-P2 PASS.
+- Implement the next bounded authorization-management read step: `AuthorizationManagementCapability.readManagementState()` through the existing canonical authorization-management route/loader and current production contracts.
+- Preserve raw role/grant/assignment/override state and exact Owner effective projection; protected admission must remain fresh and private.
+- Keep targeted/list follow-up reads and all authorization-management writers for later bounded steps. No fake writes or generic success adapter.
+- After source self-check, hand the stable exact head to Mira. Mira owns CI/checkpoint.
+- STOP after B8b1; do not advance the remaining P2 capabilities or P3.
