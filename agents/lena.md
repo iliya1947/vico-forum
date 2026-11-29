@@ -29,3 +29,8 @@ D4 сверила весь diff (19 файлов) с принятым Stage C, �
 3. По D-F02 сначала локализовать причинную цепочку bounded диагностикой disposable local fixture без bearer/code/cookies/private payload/IDs/Worker secrets. Сравнить с принятым Stage C transport path. Только после подтверждения причины исправлять соответствующий код/harness. Один случайный PASS без объяснения двух failures не считать достаточным.
 4. Сохранить HMAC/GitHub identity, lost-request-ACK/lost-receipt-ACK, replay/outcome-unknown, immutable task и production-off boundaries.
 5. После одного correction cycle выполнить полный source-level self-check и передать Мире новый stable exact head #407. CI/acceptance не запускать и не анализировать. Stage E не начинать.
+
+
+## Передача correction
+
+По прямой команде владельца correction Stage D после coordinator HOLD передан Лёве. Лена больше не является исполнителем текущего correction cycle и не меняет #407 без нового назначения.
