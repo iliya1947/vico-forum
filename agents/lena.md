@@ -1,8 +1,5 @@
 # Лена — UI progress preview
 
-- Active assignment: **P2-B8b1**.
-- Start from #385 exact `a113171f6e5754a2b9d1313f0fcc37622d745374`.
-- Implement bounded `AuthorizationManagementCapability.readManagementState()` on current production contracts.
-- Do not advance targeted/list reads, writers or other P2 capabilities.
-- After source self-check, hand the stable exact head to Mira. Mira runs CI/checkpoint.
-- `WORKFLOW.md` is authoritative.
+- P2-B8b1 handed to Mira: Draft #385 exact `73fda05d1ecf18921a17fed994974e000827eec2`, accepted base #375 `2d6224010eed6dd55026ee91c061447245ea4909`.
+- Bulk authorization-management read implemented through canonical loader; existing B8a resolution shared, all controller-local identities included, protected admission unchanged. Remaining targeted/list reads and all writers fail closed. Details in WORKFLOW.md.
+- STOP until checkpoint and next bounded assignment; Mira owns CI.
