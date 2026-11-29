@@ -283,7 +283,21 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
       aria-labelledby={titleId} aria-modal={narrow || undefined}
       onCancel={event => { event.preventDefault(); close(); }}
       onKeyDown={event => {
-        if (event.key === "Escape" && !event.defaultPrevented) { event.preventDefault(); close(); }
+        if (event.defaultPrevented) return;
+        if (event.key === "Escape") { event.preventDefault(); close(); }
+        // Native modal inertness prevents focus in the forum, but Chromium may
+        // still Tab into browser chrome at either edge. Keep the modal's own
+        // keyboard cycle inside the panel so that is not a false auth blur.
+        if (narrow && event.key === "Tab") {
+          const controls = Array.from(event.currentTarget.querySelectorAll<HTMLElement>(
+            "button, a[href], input, textarea, select, [tabindex]",
+          )).filter(element => element.tabIndex >= 0 && !element.matches(":disabled") && element.getClientRects().length > 0);
+          const first = controls[0], last = controls.at(-1);
+          if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first).focus({ preventScroll: true });
+          }
+        }
       }}>
       <header className="consultant-panel-header">
         <h2 id={titleId}>{t("consultantTitle")}</h2>

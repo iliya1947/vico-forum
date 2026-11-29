@@ -32,6 +32,15 @@ async function createTopic(authorId, sectionId, title) {
   return { id, postId, title };
 }
 
+for (const [tag, direction, nativeName] of [
+  ["ru", "ltr", "Русский"], ["he", "rtl", "עברית"],
+]) {
+  await client.query(
+    "insert into locales(tag,translation_status,publication_status,direction,fallback_chain,aliases,match_tags,native_name,presentation_metadata) "
+    + "values($1,'draft','active',$2,'{en}','{}','{}',$3,'{}') on conflict(tag) do nothing",
+    [tag, direction, nativeName],
+  );
+}
 console.log("READY");
 try {
   for await (const line of readline.createInterface({ input: process.stdin, crlfDelay: Infinity })) {
@@ -41,15 +50,6 @@ try {
       if (input.operation === "sql") {
         result = (await client.query(input.sql, input.params ?? [])).rows;
       } else if (input.operation === "seed") {
-        for (const [tag, direction, nativeName] of [
-          ["ru", "ltr", "Русский"], ["he", "rtl", "עברית"],
-        ]) {
-          await client.query(
-            "insert into locales(tag,translation_status,publication_status,direction,fallback_chain,aliases,match_tags,native_name,presentation_metadata) "
-            + "values($1,'draft','active',$2,'{en}','{}','{}',$3,'{}') on conflict(tag) do nothing",
-            [tag, direction, nativeName],
-          );
-        }
         await forum.createCategory({ id: input.prefix, name: "Consultant acceptance category" });
         await forum.createSection({ id: input.prefix, categoryId: input.prefix, name: "Consultant acceptance section" });
         result = { sectionId: input.prefix, topic: await createTopic(input.author, input.prefix, "Consultant browser fixture topic") };

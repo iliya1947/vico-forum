@@ -438,6 +438,26 @@ describe("persistent Consultant layout UI", () => {
     expect(env.transport).not.toHaveBeenCalled();
   });
 
+  it("keeps narrow modal Tab at either edge inside its enabled controls", async () => {
+    setup(actor, "/en/search", true);
+    const trigger = await launcher();
+    fireEvent.click(trigger);
+    const first = panel().getByRole("button", { name: "Close" });
+    const input = panel().getByRole("textbox");
+    fireEvent.change(input, { target: { value: "question" } });
+    const last = panel().getByRole("button", { name: "Send" });
+    vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return this.closest(".consultant-panel") ? [{}] as unknown as DOMRectList : [] as unknown as DOMRectList;
+    });
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: "Tab", shiftKey: true });
+    expect(last).toHaveFocus();
+    fireEvent.keyDown(last, { key: "Escape" });
+    expect(trigger).toHaveFocus();
+  });
+
   it("uses modal mode on small screens, returns focus, and shows the current locale", async () => {
     setup(null, "/he", true);
     const trigger = await launcher();
