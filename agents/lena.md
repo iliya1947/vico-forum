@@ -1,20 +1,26 @@
-# Лена — ChatGPT-control Stage E
+Этот файл хранит персональную рабочую память Лены по данной задаче.
 
-Implementation PR #408, exact head `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`, base accepted Stage D `28aba9411c47839258048fad5cec0ec25027ceed`.
+# Лена — ChatGPT-control Stage F
 
-**Реализация и авторская проверка исходников Stage E завершены; передано Мире для coordinator checkpoint.** Это не runtime PASS. Stage F не начинать до coordinator PASS.
+Implementation PR: **#409**  
+Branch: `feature/chatgpt-forum-control-stage-f`  
+Base: accepted Stage E `feature/chatgpt-forum-control-stage-e` exact head `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`  
+Initial setup head: `eca3263c31b622a2e14f7445cfff12caec69dada`
 
-## Реализация и source evidence
+## Активное назначение
 
-1. Immutable task: `prepared-task.server.ts` validates complete manifest digest bound to exact grant, modes/counts (at most 100 total steps), closed inspection args, contiguous coordinates, duplicates, exact causal links and independent bulk resources. Preflight/status shares immutable model. No dynamic target expansion. Native Pin/Unpin remains the only dispatchable connected write family.
-2. Migration 0083: task_id, target_index, step_index, manifest_digest, task_mode; unique(task_id,target_index,step_index) plus existing unique command_id. Preserves Stage D single identity and migrates active command digest; legacy committed single receipt without version stays readable. Metadata (schema, snapshot, journal, production manifest, explicit OAuth fixture) aligned; all unrelated snapshot and manifest content structurally compared unchanged. Same relation/privileges; no production activation.
-3. `request-store.server.ts`: one server commandId per exact tuple; duplicate transport UUID/digest and replay aliases reuse canonical row. Manifest digest retained after input cleanup. Registration and native commit validate ordered steps under shared exact Owner account/session/grant locks. Local terminal/expired/uncertain predecessor blocks dependent steps; a live pending attempt blocks concurrent execution in task; stopped independent bulk goal does not prevent later fixed independent goal. Unknown marker excludes late effect admission; reconciliation never starts new attempt. Global access/DB admission fail closed. Actual effect/History/receipt remain Stage D's same Client transaction.
-4. `applyTopicPin` under topic lock compares original invariant snapshot plus exact committed predecessor post-version and postcondition; no live rebase. Prior receipt checked for identity, target, changed/no-op, monotonic version. Actual pin version returned after History in the same transaction. Causal own transition accepted, external ABA stale. Web path unchanged; no extra query for ordinary web operation.
-5. `inspectTaskProgress`, `task-progress.server.ts`, ingress: status aggregates original ordered steps, verified receipts, pending and skipped derived from durable preceding state. At most 10 steps/page; HMAC cursor scoped to grant, task, digest and coverage; receipt-only cursor binds exact retained sequence. No dispatch/claim; fresh actual bearer and live grant checked after receipt network I/O. Published receipt required for committed and changed projection. Undispatched task uses existing Stage C preparation path. After artifact expiry or same-integration rebind, only permitted recorded steps/receipts, explicit receipts-only coverage for compound/bulk, no old arguments or missing private goals; rebound only finished receipts. Stage D single receipt shape preserved. Status transport is page-level.
-6. Contract and DB fixtures cover immutable task shape, signed cursor isolation and page boundaries, duplicate and cross-step request IDs, causal success including no-op, web interference and ABA, partial stale/skipped, independent bulk continuation after failure or uncertain COMMIT, retained manifest digest, same-grant expiry and rebind/revocation. Connected local browser fixture uses genuine OAuth/Worker/private GitHub API/HMAC/PG with native Pin/Unpin and History readback: causal success, out-of-order rejection, replay, external separate canonical write interference, skipped and fixed bulk continuation, no status dispatch, receipt-only reconciliation after grant revocation. Seed uses existing canonical writer with deterministic fixture time for cooldown. GitHub fixture respects actual since/page parameters. Stage A standalone and prior A–D connected assertions retained.
+Реализовать bounded **Stage F: Forum и структура** по принятому root `PLAN.md`.
 
-## Авторская проверка и ограничения
+Требуемый результат:
 
-Сверены 20 изменённых файлов #408 против accepted D, актуальный AGENTS/PLAN/TASK, immutable shape, source transaction/lock/receipt/replay paths, status/cursor/admission, миграционные метаданные, DB/connected acceptance setup и совместимость A–D. Исправлены обнаруженные в ходе реализации границы неопределённой попытки, пагинации и cooldown fixture. По проверенным исходникам нет установленного блокера Stage E.
+1. Подключить полное Stage-F семейство Forum/Help/structure/Move writes к уже принятому C–E inspection → immutable task → ordered execution → receipt/status framework. Pin/Unpin остаются базовой принятой реализацией.
+2. Для каждого нового write переиспользовать authoritative canonical domain/web semantics, current identity/authorization/AP-10/resource checks, native CAS/version boundaries, History и существующие notification side effects; не создавать второй command/RBAC path.
+3. Закрыть предусмотренные планом high-impact preflight, hidden targets, reserved Help/structure cases, Move boundaries и реальные no-op/stale/conflict outcomes.
+4. Сохранить Stage E compound/bulk semantics: фиксированный manifest, causal ordering, partial/skipped, replay/unknown handling и независимые bulk targets.
+5. Repository/local acceptance должен сравнивать integration outcome с canonical web/domain behavior на равном исходном состоянии, включая History/notifications и реальные versions/CAS для новых Stage-F operations.
+6. Не включать Stage G Authorization/Settings/Account, Stage H Complaints, Stage I reserve/acceptance, production/Stage 6 или параллельные AI tracks.
+7. Не расширять scope ради будущих стадий и не менять unrelated code без текущей необходимости.
 
-**Информация не проверена:** фактическое выполнение PostgreSQL migration/DB scenarios, TypeScript compilation, Chromium/Worker runtime и connected acceptance. Лена не запускала и не анализировала CI/tests/acceptance. Мира проводит весь bounded Stage E coordinator review и применимые CI/connected acceptance на exact head `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`. Stage F–I и production Stage 6 не активировать до соответствующих разрешений/checkpoints.
+После реализации выполнить полный source-level author self-check всего bounded Stage F и взаимодействия с accepted C–E. CI/acceptance не запускать и не анализировать — это делает Мира.
+
+Передать Мире stable exact head #409 и краткий source evidence. Stage G не начинать до coordinator PASS Stage F.
