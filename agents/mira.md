@@ -11,5 +11,6 @@
 7. Stage B `#402` exact head `8f60bc580fd6daea0f2c4caee78921385187236c`: **PASS**.
 8. B-F01 migration-count regression закрыт.
 9. B-F02 закрыт: Workers/workerd не принимал `redirect:"error"`; correction на `manual` сохраняет fail-closed 3xx rejection и regression coverage.
-10. Stage C `#405` принят: coordinator **PASS** на exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. C-F01/C-F02 закрыты. CI `46214719105` SUCCESS; Forum-control OAuth/GitHub acceptance `46214721508` SUCCESS; AP-10 `46214721409`, SA08 `46214721391` и остальные реально запущенные applicable connected acceptance — SUCCESS. Stage D ещё не активирован.
-11. Account-specific Site/OAuth/write-approval behavior остаётся Stage-6 gate; production/external activation не выполнять без отдельного разрешения владельца.
+10. Stage C `#405` принят: coordinator **PASS** на exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. C-F01/C-F02 закрыты. CI `46214719105` SUCCESS; Forum-control OAuth/GitHub acceptance `46214721508` SUCCESS; AP-10 `46214721409`, SA08 `46214721391` и остальные реально запущенные applicable connected acceptance — SUCCESS.
+11. Stage D активирован в stacked draft `#407` (`feature/chatgpt-forum-control-stage-d`) поверх #405; initial setup head `afc4a4d43034d2badea44c532e771e1f946f3345`. Исполнитель — Лена. Scope: первый canonical Pin/Unpin write + receipt/replay/stale/outcome-unknown boundary; Stage E+ запрещён до coordinator PASS.
+12. Account-specific Site/OAuth/write-approval behavior остаётся Stage-6 gate; production/external activation не выполнять без отдельного разрешения владельца.
