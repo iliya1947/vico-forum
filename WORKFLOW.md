@@ -40,7 +40,7 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: coordinator HOLD, correction возвращена Аде.**
+**Самостоятельная задача №2: U2 correction передана Business-Мире.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
@@ -49,20 +49,15 @@
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed U2 exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
-- Coordinator checkpoint: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- Reviewed U2 exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a` — HOLD. [Review](stages/user-ai/U2-REVIEW.md)
+- Новый correction exact head: `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.
+- [Author source-check и handoff](stages/user-ai/U2-RESULT.md). Повторный coordinator checkpoint ожидается.
 
 Основной CI `46220626105` полностью PASS. U2-F01: shared ConsultantProvider рендерит guest Consultant surface на credential lifecycle routes и создаёт regression в AUTH-02b; run `46220626266` failed и single diagnostic rerun на том же head снова failed в том же месте. U2-F02: отсутствует direct connected Chromium acceptance нового Consultant panel.
 
-Ада выполняет bounded correction:
+Ада реализовала correction U2-F01/F02: исключение всех шести credential routes по route ID; закрытая панель не содержит guest links/transcript; добавлены прямой Worker/Chromium acceptance, disposable PostgreSQL fixture и workflow под `run:acceptance`. AUTH-02b fixture/workflow и accepted U1 не изменены. Новый head проверен на уровне исходников, Python syntax, JS fixture syntax, YAML/shell syntax и scope. Business-Мира проводит полный повторный coordinator cycle на новом head. Ада не запускала и не анализировала CI/acceptance.
 
-1. не монтировать Consultant launcher/dialog на sign-in/sign-up/forgot/reset/verify/resend credential routes;
-2. сохранить guest gate на обычных forum surfaces и normal same-actor continuity;
-3. не ослаблять существующий AUTH-02b contract;
-4. добавить прямой U2 Worker/Chromium acceptance для guest/signed-in lifecycle, context boundaries, RTL/mobile/Escape/focus/visual viewport;
-5. выполнить полный source-level self-check и передать новый stable exact head Business-Мире без запуска/анализа CI.
-
-**Информация не проверена** на текущем head: real Chromium Consultant mobile keyboard/visual viewport, native modal focus trap и 200% zoom. U3 не начинать до PASS U2.
+**Информация не проверена**: выполнение нового connected acceptance, реальные browser geometry/focus, project lint/typecheck/tests/build на correction head. Mobile keyboard моделируется сжатием viewport, 200% desktop zoom — CSS reflow proxy, CDP 2x проверяет реальный Chromium visualViewport, не физическую клавиатуру. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 

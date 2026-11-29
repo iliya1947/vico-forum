@@ -183,3 +183,7 @@ U2 global ConsultantProvider сейчас монтирует launcher/dialog н�
 5. После полного source-level correction check передать Business-Мире новый stable exact head и bounded diff evidence.
 
 U3 не начинать до coordinator PASS U2; merge не выполнять.
+
+## U2 correction handoff (29.11.2026)
+
+PR #406, новый stable exact head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`, предыдущий reviewed HOLD head `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`, accepted U1 base `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` неизменён. U2-F01/F02 implementation correction передана Business-Мире. Проверены exact diff, route inventory, strict AUTH-02b fixture preservation, layout/credential/store/context consumers, acceptance workflow wiring и синтаксис Python/JS/YAML/shell. [Evidence, решения и ограничения](../stages/user-ai/U2-RESULT.md). CI/acceptance не запускались и не анализировались Адой. Повторный coordinator checkpoint ожидается; U3 не начат.
