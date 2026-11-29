@@ -9,6 +9,7 @@ import { russianCommonValues, hebrewCommonValues } from "../localization/manual-
 import { createTranslationRuntime } from "../localization/runtime";
 import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, type ConsultantPage, type ConsultantRequest } from "./contract";
 import { ConsultantEntry, ConsultantForumBoundary } from "./panel";
+import routes from "../routes";
 
 const actor = { id: "actor-a", name: "A" };
 const credentialRoutes = [
@@ -122,6 +123,15 @@ function send(question: string) {
 }
 
 describe("persistent Consultant layout UI", () => {
+  it("binds the six exclusions to the actual framework route files/IDs", () => {
+    const localized = routes.find(route => route.path === ":locale")?.children;
+    for (const [path, id] of credentialRoutes) {
+      const configured = localized?.find(route => route.path === path);
+      expect(configured?.file).toBe(id + ".tsx");
+      expect(configured?.id ?? configured?.file.replace(/\.tsx$/, "")).toBe(id);
+    }
+  });
+
   it.each(credentialRoutes)("does not mount any Consultant surface on credential route %s", async (path) => {
     const env = setup(null, "/he/" + path.toUpperCase() + "/?token=PRIVATE-PROOF");
     await waitFor(() => expect(document.querySelector(".credential-page")).toBeInTheDocument());
@@ -136,19 +146,28 @@ describe("persistent Consultant layout UI", () => {
     fireEvent.click(await launcher());
     send("Old private question");
     await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+    let resolve!: (response: Response) => void;
+    env.transport.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+    send("Old in-flight question");
+    const pending = env.transport.mock.calls[1][1];
     fireEvent.change(panel().getByRole("textbox"), { target: { value: "Old draft" } });
     await act(async () => { await env.router.navigate("/en/forgot-password"); });
     expect(document.querySelector(".consultant-launcher, .consultant-panel")).toBeNull();
+    expect(pending?.signal?.aborted).toBe(true);
+    await act(async () => { resolve(reply(pending)); });
     await act(async () => { await env.router.navigate("/en/search"); });
     fireEvent.click(await launcher());
     expect(panel().getByRole("textbox")).toHaveValue("");
     expect(panel().queryByText("Old private question")).not.toBeInTheDocument();
-    expect(env.transport).toHaveBeenCalledTimes(1);
+    expect(panel().queryByText("Old in-flight question")).not.toBeInTheDocument();
+    expect(panel().queryByRole("link", { name: "Bookmarks" })).not.toBeInTheDocument();
+    expect(env.transport).toHaveBeenCalledTimes(2);
   });
 
   it("shows guest auth gate and safe return links without creating a turn or calling the API", async () => {
     const env = setup(null, "/en/settings/account#token=private-proof");
     const trigger = await launcher();
+    expect(document.querySelector(".consultant-panel a")).toBeNull();
     fireEvent.click(trigger);
     expect(panel().getByText("Sign in or register to use the forum consultant.")).toBeVisible();
     expect(panel().queryByRole("textbox")).not.toBeInTheDocument();

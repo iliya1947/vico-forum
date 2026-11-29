@@ -129,7 +129,7 @@ def no_surface(page):
 
 
 def no_private_text(page, marker):
-    assert marker not in page.locator("body").inner_text()
+    assert marker not in page.locator("body").text_content()
     assert page.evaluate("""marker => !Array.from(document.querySelectorAll('input, textarea'))
         .some(element => element.value.includes(marker))""", marker)
 
@@ -160,6 +160,10 @@ def controls_in_visual_viewport(page):
       return inside(panel.querySelector('textarea')) &&
         inside(panel.querySelector('.consultant-question-form button[type=submit]'));
     }""")
+    # Playwright trial clicks check that the controls receive pointer events,
+    # without submitting or changing the consultation.
+    question(page).click(trial=True)
+    send_button(page).click(trial=True)
 
 
 try:
@@ -203,7 +207,7 @@ try:
             return current, response.json()["user"]["id"], email
 
         a, actor_a, email_a = account("Consultant actor A")
-        b, actor_b, email_b = account("Consultant actor B")
+        _, actor_b, email_b = account("Consultant actor B")
         seed = rpc({"operation": "seed", "author": actor_a, "prefix": "consultant-" + uuid4().hex})
         topic = seed["topic"]["id"]
         section = seed["sectionId"]
@@ -281,12 +285,32 @@ try:
           Object.entries(store).some(([key,value]) =>
             (key+value).includes('U2-UNSENT-DRAFT') || (key+value).includes('Where are my bookmarks?')))""")
         close_panel(page)
+        fresh_tab = new_page(a)
+        document(fresh_tab, "/en/search")
+        open_panel(fresh_tab)
+        expect(question(fresh_tab)).to_have_value("")
+        expect(panel(fresh_tab).locator(".consultant-turns li")).to_have_count(0)
+        new_tab_turn, _ = send(fresh_tab, "Where are my bookmarks?", actor_a, {"kind": "none"})
+        assert new_tab_turn["consultationId"] != third["consultationId"]
+        fresh_tab.close()
         page.reload(wait_until="networkidle")
         open_panel(page)
         expect(question(page)).to_have_value("")
         expect(panel(page).locator(".consultant-turns li")).to_have_count(0)
+        question(page).fill("U2-REFLOW-DRAFT")
+        # Effective CSS viewport of a 1280x900 window at 200% desktop zoom.
+        # This is a layout reflow proxy, in addition to real mobile CDP scale.
+        page.set_viewport_size({"width": 640, "height": 450})
+        expect(panel(page)).to_have_attribute("aria-modal", "true")
+        controls_in_visual_viewport(page)
+        expect(question(page)).to_have_value("U2-REFLOW-DRAFT")
+        page.set_viewport_size({"width": 1280, "height": 900})
+        expect(panel(page)).not_to_have_attribute("aria-modal", "true")
+        assert panel(page).evaluate("el => !el.matches(':modal')")
+        expect(question(page)).to_have_value("U2-REFLOW-DRAFT")
+        question(page).focus()
         close_panel(page)
-        record("signed-in desktop, Close/Finish, route/locale continuity, fresh IDs, reload reset, focus return")
+        record("signed-in desktop, Close/Finish, route/locale continuity, new tab/reload reset, responsive reflow and focus")
 
         # Each real context entry uses a fresh document so no preceding turn can
         # accidentally contribute a continuation. No editor form is submitted.
@@ -386,6 +410,8 @@ try:
         document(m, "/he/search")
         expect(m.locator("html")).to_have_attribute("dir", "rtl")
         expect(launcher(m)).to_have_text("יועץ")
+        box = launcher(m).bounding_box()
+        assert box and 0 <= 390 - box["x"] - box["width"] <= 32, "RTL launcher not at physical right"
         open_panel(m)
         expect(panel(m)).to_have_attribute("aria-modal", "true")
         assert panel(m).evaluate("el => el.matches(':modal')")
@@ -421,6 +447,7 @@ try:
         cdp.send("Emulation.setPageScaleFactor", {"pageScaleFactor": 1})
         m.wait_for_function("visualViewport.scale <= 1.01")
         controls_in_visual_viewport(m)
+        question(m).focus()
         close_panel(m)
         expect(launcher(m)).to_be_focused()
         open_panel(m)
@@ -440,6 +467,6 @@ finally:
         fixture.wait()
     (args.output / "results.json").write_text(json.dumps(
         {"cases": cases, "pageErrorCount": len(page_errors), "externalRequestCount": len(external),
-         "viewportNote": "Chromium resized viewport and CDP page scale; no physical OS keyboard."},
+         "viewportNote": "Chromium resized viewport, 200% desktop CSS reflow proxy, and real CDP 2x page scale; no physical OS keyboard."},
         ensure_ascii=False, indent=2,
     ))

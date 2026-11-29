@@ -5,7 +5,7 @@ import {
 import { Link, useLocation, useMatches, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser, type HeaderAuthUser } from "../auth/auth-controls";
-import { credentialPagePath, credentialReturnPath, safeForumReturnPath } from "../auth/credential-path";
+import { credentialPagePath, safeForumReturnPath } from "../auth/credential-path";
 import { forumCategoryPath, forumSearchPath } from "../forum/paths";
 import { HELP_SOLUTIONS_CATEGORY_ID } from "../../db/forum-identifiers";
 import type { TextDirection } from "../localization/locale";
@@ -42,16 +42,6 @@ function subscribeNarrow(listener: () => void) {
   return () => media.removeEventListener("change", listener);
 }
 const serverNarrow = () => false;
-
-function guestReturn(locale: string, location: ReturnType<typeof useLocation>): string {
-  // Reuse native redirect validation, but don't reproduce auth-page queries or
-  // a Consultant transcript inside a credential URL.
-  const root = "/" + encodeURIComponent(locale);
-  if (location.pathname === root + "/sign-in" || location.pathname === root + "/sign-up") {
-    return credentialReturnPath(locale, new URLSearchParams(location.search).get("returnTo"));
-  }
-  return safeForumReturnPath(locale, location.pathname, location.search, location.hash);
-}
 
 interface ConsultantProviderProps {
   children: ReactNode;
@@ -221,7 +211,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser }: Consult
     }
   }
 
-  const returnTo = guestReturn(locale, location);
+  const returnTo = safeForumReturnPath(locale, location.pathname, location.search, location.hash);
   return <ConsultantEntryContext.Provider value={{ panelId, opened, open }}>
     {children}
     <div className="consultant-launcher-space" aria-hidden="true" />
