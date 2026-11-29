@@ -581,13 +581,6 @@ def run():
         assert [e["eventId"] for e in events_for(a)] == [kept["eventId"], second["eventId"], first["eventId"]]
         assert [e["eventId"] for e in events_for(b)] == [external_write["eventId"]]
         assert [e["eventId"] for e in events_for(c)] == [independent["eventId"]]
-        # Rebinding may see only existing retained receipts, not old prepared
-        # arguments or undispatched/skipped private task entries.
-        rebound = mint(page, [read])["access_token"]
-        retained = progress(bulk, rebound)
-        assert retained["coverage"] == "receipts-only"
-        assert states(retained) == [["committed", "stale"], ["committed"]]
-        assert retained["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
         assert all("stage-e-topic" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-e-bulk-partial-skipped-independent", flush=True)
@@ -602,6 +595,16 @@ def run():
             "arguments": {"requestId": request_id}}).status == 401
         assert form("token", grant_type="refresh_token", refresh_token=next_token["refresh_token"], resource=resource).status >= 400
         print("FORUM_CONTROL_BROWSER scoped-tools-refresh-revoke", flush=True)
+        reset_introspection_budget()
+        # Rebinding may see only existing retained receipts, not old prepared
+        # arguments or undispatched/skipped private task entries.
+        rebound = mint(page, [read])["access_token"]
+        retained = progress(bulk, rebound)
+        assert retained["coverage"] == "receipts-only"
+        assert states(retained) == [["committed", "stale"], ["committed"]]
+        assert retained["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-e-rebound-minimal-receipts", flush=True)
 
         live = mint(page, [read, write, "offline_access"])
         assert owner.request.post(issuer + "/sign-out", headers={"Origin": origin}, data={}).ok
