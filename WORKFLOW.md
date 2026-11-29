@@ -4,15 +4,17 @@
 
 ## Активный этап
 
-Stage B принятого `PLAN.md` завершён **PASS** на #402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`. B-F01 и B-F02 закрыты. Основной CI `46207488040` — success; Forum-control OAuth/GitHub Chromium acceptance `46207969717` — success; остальные реально запущенные connected acceptance текущего head завершились без failure. **Stage C пока не активирован.**
+Stage B принятого `PLAN.md` завершён **PASS** на #402 exact head `8f60bc580fd6daea0f2c4caee78921385187236c`. B-F01 и B-F02 закрыты; CI `46207488040` и Forum-control OAuth/GitHub Chromium acceptance `46207969717` — success. **Stage C активирован** в stacked draft PR `#405` (`feature/chatgpt-forum-control-stage-c`) поверх принятого Stage B. Стартовый head `59d3b0bc40c1dfbb3950b98fa6e37a1a0b8f5036` содержит только пустой технический commit и не меняет implementation diff. Исполнитель Stage C — **Лёва**.
 
 ## Назначение
 
 - Координатор — Мира.
 - Автор принятого технического плана — Лёва.
-- Исполнитель Stage B — Лена (GPT-6.2); следующий checkpoint после её author self-check — Мира.
+- Stage B завершила Лена (GPT-6.2); coordinator checkpoint — PASS.
+- Исполнитель Stage C — Лёва; после его source-level author self-check следующий checkpoint проводит Мира.
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
+- Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -25,7 +27,7 @@ Stage B принятого `PLAN.md` завершён **PASS** на #402 exact h
 
 ## Следующий переход
 
-Следующий bounded-этап ChatGPT-control — **Stage C**, по прямому назначению владельца его реализует **Лёва**. Этот PASS сам Stage C не активирует: следующий переход должен отдельно создать/назначить stacked implementation ступень от принятого Stage B head `8f60bc580fd6daea0f2c4caee78921385187236c`. До отдельного handoff #402 не изменять.
+**Stage C передан Лёве** в `#405`. Результат этапа: полный read contour из принятого плана, закрытые projections/filters и версии, preflight и immutable task plan без запуска write. Лёва выполняет реализацию и source-level author self-check, не запускает и не анализирует CI/acceptance, затем передаёт Мире stable exact head. Stage D не начинать до coordinator PASS Stage C. `#402` не изменять.
 
 ## Параллельные AI product-tracks
 
