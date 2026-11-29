@@ -322,14 +322,17 @@ PLAN требует очистку consultation на logout/account switch. Те
 
 1. При возврате/фокусе tab/window и поддерживаемом cross-context auth change начать canonical identity refresh.
 2. Пока refresh не завершён, старые actor-specific turns/draft/result не должны быть видимы и отправляемы.
-3. Если canonical actor после refresh тот же — вернуть/сохранить ту же in-tab consultation.
-4. Если logout или actor изменился — очистить private consultation до отображения новой identity.
-5. Не использовать localStorage/cookie transcript и не передавать private text через межвкладочный канал.
-6. Добавить source/unit tests и direct shared-cookie browser scenarios:
+3. Если canonical actor **и active auth-session continuity** после refresh подтверждены — вернуть/сохранить ту же in-tab consultation.
+4. Если logout или actor изменился — очистить private consultation до отображения новой identity. Logout → повторный login того же actor также считается разрывом session lifecycle и не должен автоматически восстанавливать старую consultation.
+5. Тот же freshness boundary должен закрывать stale protected cards при внешнем permission downgrade: на return/focus старые privileged results скрываются до canonical authorization refresh.
+6. Не использовать localStorage/cookie transcript и не передавать private text через межвкладочный канал.
+7. Добавить source/unit tests и direct shared-cookie browser scenarios:
    - actor A consultation → logout в другом page/window → возврат/фокус исходного → A canary отсутствует до нового Consultant action;
    - A → B в другом page/window → то же требование;
-   - same actor background/return → consultation сохраняется.
-7. Не требовать отправки нового Consultant POST для обнаружения stale actor.
+   - logout → новый login того же A → старая consultation не восстанавливается;
+   - same active session/actor background→return → consultation сохраняется;
+   - same actor permission downgrade → stale privileged card исчезает после canonical refresh.
+8. Не требовать отправки нового Consultant POST для обнаружения stale actor.
 
 ### U2-F07 — direct acceptance не должен прекращать весь review на первом failure
 
@@ -338,16 +341,18 @@ PLAN требует очистку consultation на logout/account switch. Те
 Исправить harness:
 
 1. Разделить на независимые группы или jobs минимум:
-   - guest/credential isolation;
-   - signed-in persistence/context;
+   - guest/credential isolation + Sign in/Register EN/RU/HE;
+   - signed-in persistence/context с continuity Search → topic → Help/Editor → Settings → locale;
    - logout;
-   - actor-switch + 409/401;
+   - actor-switch + real 409;
+   - independently seeded DB session revocation + real 401;
    - mobile/RTL/viewport.
-2. Failure зависимых шагов может остановить только свою группу; остальные независимые группы должны выполниться.
-3. Каждая группа получает собственный page/context/account fixture либо явно восстанавливает preconditions.
-4. Собрать все group failures с labels/evidence и завершать workflow failure после выполнения всех доступных независимых групп.
-5. Assertions не ослаблять; Worker, PostgreSQL, native auth и Chromium остаются реальными.
-6. F05 correction встроить в новую структуру так, чтобы 409/401 failure не мог скрыть mobile/RTL results.
+2. Failure зависимых шагов может остановить только свою группу; остальные независимые группы должны выполниться. 409 и 401 не связывать одной зависимой цепочкой.
+3. Каждая группа получает собственный page/context/account/session fixture либо явно восстанавливает preconditions.
+4. Signed-in/identity coverage включает permission downgrade и удаление stale privileged cards после canonical refresh.
+5. Собрать все group failures с labels/evidence и завершать workflow failure после выполнения всех доступных независимых групп.
+6. Assertions не ослаблять; Worker, PostgreSQL, native auth и Chromium остаются реальными.
+7. F05 correction встроить в новую структуру так, чтобы 409/401 failure не мог скрыть mobile/RTL results.
 
 ### Что уже закрыто и не переписывать без нового основания
 
