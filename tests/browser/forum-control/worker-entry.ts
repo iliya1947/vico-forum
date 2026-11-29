@@ -8,6 +8,8 @@ import { createGitHubInboxClient, type GitHubInboxBinding } from "../../../app/f
 import { createOverviewIngress, isForumControlIngress } from "../../../app/forum-control/overview-ingress.server";
 import { adminOverviewDescriptor } from "../../../app/forum-control/overview-tool-contract";
 import { connectedReadDescriptors, requestStatusDescriptor } from "../../../app/forum-control/task-tool-contract";
+import { pinWriteTools, isPinWriteTool } from "../../../app/forum-control/pin-command.server";
+import { writeToolDescriptor } from "../../../app/forum-control/write-tool-contract";
 import { decodeTransportJson, inspectionOperation, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
 
 const inbox: GitHubInboxBinding = {
@@ -77,6 +79,7 @@ export default {
         descriptor: adminOverviewDescriptor,
         statusDescriptor: requestStatusDescriptor,
         status,
+        writes: pinWriteTools.map(writeToolDescriptor),
         additional: connectedReadDescriptors.filter(tool => tool.name !== adminOverviewDescriptor.name && tool.name !== requestStatusDescriptor.name),
         async call(source, tool = "read_admin_overview", args = {}) {
           const requestId = crypto.randomUUID();
@@ -86,9 +89,17 @@ export default {
           // the SAME ID if GitHub delivery does not finish in this window.
           for (let attempt = 0; outcome.status === "pending" && attempt < 6 && Date.now() < deadline; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 200));
-            const state = await status(source, requestId);
+            const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
+            let state: Record<string, unknown>;
+            try { state = await status(source, canonicalId); }
+            catch {
+              if (isPinWriteTool(tool)) return outcome;
+              throw new Error("Read status unavailable");
+            }
             outcome = isRecord(state.receipt) ? state.receipt : {
-              requestId, ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
+              requestId: canonicalId,
+              ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
+              ...(isPinWriteTool(tool) && isRecord(args) ? { taskId: args.taskId, commandId: args.taskId } : {}),
               status: state.status, code: state.code,
             };
           }
