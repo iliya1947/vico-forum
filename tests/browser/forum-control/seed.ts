@@ -30,7 +30,10 @@ try {
   await client.query("insert into forum_sections(id,category_id,name,sort_position) values('stage-b-section','stage-b-category','Stage B section',100)");
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
     [crypto.randomUUID(), config.ownerUserId, JSON.stringify({ previousVersion: "0", version: "1", after: { name: "stage-b-private-marker", sortPosition: "100" } })]);
-  const forum = new ForumService(new DrizzleForumRepository(drizzle(client)));
+  let seedTime = Date.now() - 60000;
+  const forum = new ForumService(new DrizzleForumRepository(drizzle(client), {
+    cooldownMs: 5000, now: () => new Date(seedTime += 5001),
+  }));
   for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c"]) {
     await forum.createTopicWithInitialPost({
       id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
