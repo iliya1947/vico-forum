@@ -95,11 +95,11 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           "The supplied reason accompanies the canonical History event if the state changes.",
         ], ["topic:" + topicId]);
       }
-      case "pin_topic": case "unpin_topic": {
-        const state = requireTarget(await reads.forum.readTopicPinPreparation(topicId));
-        return capture("topic", topicId, { ...state }, [], ["topic:" + topicId]);
+      case "pin_topic": case "unpin_topic": case "close_topic": case "reopen_topic": {
+        const state = requireTarget(await reads.forum.readTopicFlagPreparation(topicId));
+        return capture("topic", topicId, { ...state },
+          op === "close_topic" ? ["New replies will be blocked. Existing content stays visible."] : [], ["topic:" + topicId]);
       }
-      case "close_topic": case "reopen_topic":
       case "set_topic_solved": case "set_best_answer": case "correct_topic_title_locale": case "correct_post_locale":
       case "set_help_solution_moderation": case "confirm_help_duplicate": case "remove_help_duplicate":
       case "resolve_help_signal": case "resolve_help_duplicate_appeal": {
@@ -162,7 +162,6 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         }
         const target = op === "correct_post_locale" ? { kind: "post", id: postId } : { kind: "topic", id: topicId };
         const consequences = [];
-        if (op === "close_topic") consequences.push("New replies will be blocked. Existing content stays visible.");
         if (affectedSignalIds.length && op !== "resolve_help_signal")
           consequences.push("The canonical operation can supersede the listed pending Help signals.");
         if (pendingAppeal && op === "remove_help_duplicate") consequences.push("Removing this relationship will resolve pending appeal " + pendingAppeal + ".");
