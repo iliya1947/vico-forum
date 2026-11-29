@@ -150,7 +150,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
       if (!isPinWriteTool(name) || !connectedWrites.some(tool => tool.name === name)) return error(-32602, "Unknown tool");
       if (!scopes.has(forumControlScopes.write)) return toolError("Insufficient scope");
       const step = parseWriteStepInput(args);
-      if (!step || step.targetIndex !== 0 || step.stepIndex !== 0) return error(-32602, "Invalid tool arguments");
+      if (!step || step.targetIndex >= 100 || step.stepIndex >= 100) return error(-32602, "Invalid tool arguments");
       try { return toolResult(await connected.call(request, name, step)); }
       catch { return toolError("Write transport unavailable; do not redispatch an unknown command"); }
     }
