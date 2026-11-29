@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage C #405 — coordinator checkpoint PASS.** Принятый exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`. C-F01/C-F02 закрыты; CI и все реально запущенные applicable connected acceptance завершились SUCCESS. [Итог](stages/C/RESULT.md) · [Review](stages/C/REVIEW.md)
+**Stage D активирован в #407.** Stacked base — принятый Stage C #405 exact head `ee33b0bb7e736ad129f64afe27f10d1fb93091ea`; initial setup head #407 `afc4a4d43034d2badea44c532e771e1f946f3345`. Исполнитель — Лена. Stage D реализует первый канонический одиночный write Pin/Unpin и доказуемую квитанцию без расширения на Stage E+.
 
 ## Назначение
 
@@ -15,6 +15,8 @@
 - Stage A / финально собираемый первый PR — #399, ветка `feature/chatgpt-forum-control`.
 - Stage B implementation PR — #402, ветка `feature/chatgpt-forum-control-stage-b`, base `feature/chatgpt-forum-control`.
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
+- Stage D implementation PR — #407, ветка `feature/chatgpt-forum-control-stage-d`, base `feature/chatgpt-forum-control-stage-c`.
+- Исполнитель Stage D — Лена.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -27,7 +29,7 @@
 
 ## Следующий переход
 
-Stage C завершён промежуточным coordinator PASS. Следующий этап по принятому плану — **Stage D: канонический одиночный write и квитанция**. Stage D не активирован и ждёт отдельного назначения разработчика.
+Лена реализует Stage D в #407 по принятому `PLAN.md`: первый канонический Pin/Unpin через существующий writer, immutable prepared task step, replay/duplicate safety, stale/conflict, транзакционную квитанцию/History и честный `outcome-unknown`, сохраняя существующий web path. Stage E+ не начинать. После полного source-level author self-check передать stable exact head Мире; CI/acceptance не запускать и не анализировать.
 
 ## Параллельные AI product-tracks
 
