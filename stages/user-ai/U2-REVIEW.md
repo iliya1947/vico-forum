@@ -105,3 +105,107 @@ U2 содержит browser-native contracts: один dialog, desktop nonmodal/
 3. Ада выполняет source-level correction/self-check и не запускает/не анализирует CI.
 4. После нового stable exact head Business-Мира заново запускает применимые CI/acceptance и повторяет полный U2 checkpoint.
 5. U3 остаётся заблокирован до PASS U2.
+
+
+## Checkpoint 2 — head dc2e89a
+
+Reviewed exact head: `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.  
+Correction base: previous HOLD head `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.  
+Accepted lower stage remains U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; `main` remains `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+
+Итог: **HOLD**.
+
+### Source correction review
+
+Business-Мира проверила correction diff и взаимодействие с принятым U2 result.
+
+1. Correction bounded: 7 файлов поверх предыдущего U2 head; полный U2 diff — 18 файлов. Provider/retrieval/U3+, migrations, production, secrets и write authority не добавлены.
+2. `ConsultantForumBoundary` исключает шесть credential lifecycle routes по matched framework route ID, а не по строковому URL.
+3. Закрытый Consultant dialog больше не содержит guest links или consultation body; instance-local store остаётся в layout и сохраняет нормальную same-actor continuity.
+4. Добавлен отдельный `User AI U2 Consultant connected acceptance`: PostgreSQL 17, реальные migrations, built Worker, native auth и Chromium; UI/auth/DB не заменены mock-ами.
+5. Existing AUTH-02b fixture/workflow и accepted U1 branch не изменены.
+
+### U2-F01 — CLOSED
+
+Credential lifecycle isolation подтверждена двумя независимыми runtime evidence:
+
+1. Новый Consultant acceptance до последующего failure прошёл marker: guest gate + CSR/SSR exclusion всех шести credential routes + RU/HE aliases + zero turns.
+2. `AUTH-02b connected email verification Worker Chromium acceptance`, run `46224127825` / run number 92, завершился **SUCCESS** на exact head `dc2e89a…`.
+
+Следовательно прежняя regression с лишним Consultant sign-in link на reset-password закрыта. AUTH-02b fixture не ослаблялся.
+
+### U2-F02 — direct browser acceptance добавлен, но PASS ещё не доказан
+
+Missing-workflow finding закрыт структурно: отдельный direct Worker/Chromium acceptance существует и действительно исполняет приложение. Однако checkpoint requirement остаётся открытым до полного успешного прогона этого acceptance, потому что он дважды остановился раньше поздних lifecycle/mobile/context сценариев на U2-F03.
+
+**Информация не проверена** на этом head для сценариев direct U2 acceptance, расположенных после точки U2-F03 и не достигнутых обоими прогонами. Физическая mobile OS keyboard и actual desktop browser zoom также не воспроизводятся буквально: текущий fixture использует bounded viewport/reflow и CDP 2x visualViewport evidence.
+
+### Основной CI
+
+CI run `46224128038` — **SUCCESS** целиком.
+
+1. `checks` PASS: migration history, Lint, Typecheck, Test, Build, UI preview, migration metadata, Drizzle schema parity.
+2. `database` PASS: PostgreSQL 17 migration/constraint checks, schema/privilege checks и Worker smokes, включая Better Auth Complaints, AccountState late-deactivation и protected Owner resource smoke.
+
+### Connected regression acceptance
+
+На exact head `dc2e89a…` завершились SUCCESS: AUTH-02b, AUTH-05, AP-10, SA01, SA03, SA04-J12, SA04-K5, SA06, SA07, SA08, Topic Watch, Topic Bookmarks, Own topic title, Personal Mute/Block и остальные завершённые triggered checks.
+
+Два failure остаются current-task blockers:
+
+1. `User AI U2 Consultant connected acceptance`, run `46224127910` — FAIL.
+2. `SA05 whole Owner deactivation connected acceptance`, run `46224127821` — FAIL.
+
+После diagnostic rerun только failed U2 job на том же exact head активных runs нет. Diagnostic rerun также FAIL.
+
+### U2-F03 — Escape не закрывает desktop Consultant после completed turn
+
+Это подтверждённый U2 runtime/accessibility defect.
+
+Факты:
+
+1. Direct U2 Chromium run `46224127910`, attempt 1, прошёл credential exclusion и затем на `check.py:287` вызвал `close_panel(page)`.
+2. `close_panel` посылает только `page.keyboard.press("Escape")` и ожидает закрытия `dialog.consultant-panel`.
+3. После третьего successful turn на Hebrew UI dialog остался `open` и видимым до timeout; никакого click/fixture substitute нет.
+4. Business-Мира выполнила один diagnostic rerun failed job на том же exact head. Attempt 2 снова FAIL на той же `check.py:287` / `close_panel` и после того же первого `CONSULTANT_CONNECTED` marker.
+5. Принятый PLAN U2 прямо требует: desktop nonmodal panel с корректным focus management и **Escape закрывает**.
+
+Source diagnosis: Escape handler находится на самом `dialog` через `onKeyDown`; после send/pending/result focus lifecycle не имеет отдельной гарантии, что клавиатурное событие останется внутри dialog. Connected evidence доказывает внешний симптом; конкретный `document.activeElement` в момент failure не логировался, поэтому точная focus target **не проверена**.
+
+Требуемая correction:
+
+1. Гарантировать Escape-close после completed/error turn в реальном desktop Chromium, включая сценарий, когда submit во время pending меняет focus.
+2. Не маскировать defect изменением acceptance на click Close или принудительным focus перед Escape.
+3. Не красть focus у пользователя, если он сознательно перевёл его на разрешённую background surface desktop nonmodal режима.
+4. Добавить source/unit regression на post-send focus/Escape lifecycle и сохранить connected assertion.
+5. Повторно проверить close/reopen/Finish, mobile modal Escape/focus return и same-actor continuity как один класс focus lifecycle.
+
+### U2-F04 — closed Consultant dialog конфликтует с существующим Owner-dialog consumer
+
+Это current-task integration compatibility defect в результате добавления новой global dialog surface.
+
+Факты:
+
+1. SA05 run `46224127821` прошёл genuine Owner flow и EN/RU/HE native modal keyboard/cancel cases.
+2. Затем `tests/browser/sa05/check.py:142` выполняет privacy assertion через `opage.locator('dialog').inner_text()`.
+3. На U2 DOM locator разрешается в два элемента: открытый `.owner-deactivation-dialog` и закрытый `.consultant-panel`. Playwright останавливается strict-mode violation до проверки секрета.
+4. Source search generic dialog consumers нашёл этот класс unscoped `locator('dialog')` в SA05, включая более позднюю проверку отсутствия dialog. Других `locator('dialog')` / `querySelector('dialog')` consumers в репозитории не найдено.
+
+Correction boundary:
+
+1. Сохранить production Owner dialog и его privacy/lifecycle semantics без изменений.
+2. Поскольку SA05 assertions относятся именно к Owner deactivation dialog, bounded compatibility correction может сузить их к `.owner-deactivation-dialog` или эквивалентному точному role/name locator.
+3. Не ослаблять secret assertion и не удалять проверку отсутствия Owner dialog; изменить только селектор так, чтобы он выражал прежний предмет проверки при появлении независимого Consultant dialog.
+4. Повторно проверить весь найденный класс generic dialog consumers после правки.
+5. Не расширять correction на ChatGPT-control или Admin/Moderation AI.
+
+### Решение checkpoint 2
+
+**U2 coordinator checkpoint: HOLD** на exact head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.
+
+1. U2-F01 закрыт.
+2. U2-F02 имеет настоящий direct acceptance, но его full PASS остаётся недоказан до закрытия U2-F03.
+3. U2-F03 и U2-F04 требуют одного bounded correction cycle.
+4. Ада выполняет полный source-level self-check correction и не запускает/не анализирует CI/acceptance.
+5. После нового stable exact head Business-Мира заново запускает применимые CI/acceptance и повторяет весь U2 checkpoint.
+6. U3 остаётся заблокирован до PASS U2.
