@@ -582,6 +582,13 @@
       "when": 1795915899724,
       "tag": "0082_forum_control_stage_d",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795915899725,
+      "tag": "0083_forum_control_stage_e",
+      "breakpoints": true
     }
   ]
 }
