@@ -4017,6 +4017,12 @@
           "type": "integer",
           "nullable": true,
           "defaultSha256": null
+        },
+        {
+          "name": "manifest_digest",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
         }
       ],
       "primaryKeys": [
