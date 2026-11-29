@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage D #407 — coordinator HOLD на exact head `4b997a3c5a74a5c316673a9a0c02ce34b91308a1`.** D-F01: основной CI `46224249562` падает на новом Stage-D test lint (`no-useless-assignment`), database job PASS. D-F02: обязательный Forum-control connected acceptance `46224251766` упал и диагностический rerun того же head также упал; точная первопричина ещё не установлена. [Review](stages/D/REVIEW.md)
+**Stage D #407 — исправления D-F01 и D-F02 готовы к повторной проверке Миры.** Новый exact head `28aba9411c47839258048fad5cec0ec25027ceed`. [Результат и локальная диагностика](stages/D/RESULT.md) · [Review предыдущего head](stages/D/REVIEW.md)
 
 ## Назначение
 
@@ -29,7 +29,7 @@
 
 ## Следующий переход
 
-Stage D остаётся **HOLD**. По прямой команде владельца correction cycle передан **Лёве**. Лёва работает по `stages/D/REVIEW.md`: закрывает D-F01 без изменения semantics concurrent-claim test; по D-F02 сначала локализует воспроизводимый acceptance failure bounded безопасной диагностикой disposable local fixture, устанавливает конкретную причинную цепочку и только затем исправляет подтверждённую причину. Сохранить lost-request-ACK/lost-receipt-ACK, HMAC/GitHub identity, replay/unknown и production-off boundaries. После полного source-level self-check передать Мире новый stable exact head #407. CI/acceptance не запускать и не анализировать. Stage E не начинать.
+Мира проводит повторный coordinator checkpoint Stage D на `28aba9411c47839258048fad5cec0ec25027ceed` с применимыми CI и connected acceptance. Stage E остаётся заблокирован до coordinator PASS Stage D.
 
 ## Параллельные AI product-tracks
 
