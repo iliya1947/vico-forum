@@ -6,6 +6,9 @@ import {
 } from "../../auth/request-context";
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
+import { createP2AttachmentState } from "./attachment-state";
+import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../../forum/attachment-request-context";
+import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
 import { authorizationContext, authorizationOwnerContext } from "../../authorization/request-context";
 import { createP2AuthorizationReadCapability, createP2AuthorizationState, type P2AuthorizationIdentity } from "./authorization-read";
 import { createP2AccountSecurityRuntime } from "./account-security";
@@ -587,10 +590,19 @@ export function createP2AuthSessionFlow(
   const settings = createP2SettingsState(baseline);
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
   const authorizationState = createP2AuthorizationState(baseline);
+  const attachments = createP2AttachmentState(baseline, id => baseline.posts.some(post => post.id === id));
+  function assertActive(id: string) {
+    const account = baseline.users.find(user => user.identity.id === id);
+    if (account) {
+      if (account.state.status !== "active") throw new AccountInactiveError();
+    } else if (!runtime.transientAuthorizationUsers().some(user => user.id === id)) {
+      throw new AccountMissingError();
+    }
+  }
   return {
     runtime,
     async createRequestContext(request: Request): Promise<P2SessionReadContext> {
-      const context = createP2PublicReadContext(baseline, settings);
+      const context = createP2PublicReadContext(baseline, settings, attachments);
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
@@ -605,6 +617,9 @@ export function createP2AuthSessionFlow(
       context.set(registrationSettingsContext, capabilities.registrationSettings);
       context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
       context.set(userPrivacyContext, capabilities.userPrivacy);
+      const attachmentCapabilities = attachments.forRequest(currentActor, assertActive);
+      context.set(forumAttachmentStoreContext, attachmentCapabilities.store);
+      context.set(privateAttachmentBucketContext, attachmentCapabilities.bucket);
       return { context, authHeaders };
     },
   };

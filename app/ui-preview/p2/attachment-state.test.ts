@@ -127,3 +127,30 @@ it("rejects stale/forged attachment mutations and preserves terminal cancellatio
   expect(await cap.bucket.listReservations({ limit: 1 })).toEqual({ keys: [] });
   expect(await cap.bucket.reserve(key)).toBeNull();
 });
+
+it("binds both attachment capabilities to the actual controller session flow", async () => {
+  const baseline = seed();
+  const flow = createP2AuthSessionFlow(baseline, "member");
+  const args = async (req: Request) => ({ request: req, context: (await flow.createRequestContext(req)).context });
+  const first = await upload(await args(request()));
+  expect(first.status).toBe(201);
+  const pool = await list(await args(request("GET")));
+  expect((await pool.json()).attachments.map((row: { id: string }) => row.id)).toEqual([asset]);
+  const privateUrl = origin + "/api/attachments/file/" + asset + "?operation=" + operation + "&context=" + encodeURIComponent(contextKey);
+  const result = await download({ ...await args(new Request(privateUrl)), params: { attachmentId: asset } });
+  expect(result.status).toBe(200);
+  expect(await result.text()).toBe("hello preview");
+  const fresh = createP2AuthSessionFlow(baseline, "member");
+  const resetRequest = new Request(privateUrl);
+  expect((await download({ request: resetRequest, params: { attachmentId: asset },
+    context: (await fresh.createRequestContext(resetRequest)).context })).status).toBe(404);
+  const cancelled = await upload(await args(request("DELETE")));
+  expect(cancelled.status).toBe(200);
+  expect((await upload(await args(request()))).status).toBe(410);
+  const guest = createP2AuthSessionFlow(baseline, "guest");
+  const fixtureRequest = new Request(origin + "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post&view=inline");
+  const fixture = await download({ request: fixtureRequest, params: { attachmentId: P0_ATTACHMENT_ID },
+    context: (await guest.createRequestContext(fixtureRequest)).context });
+  expect(fixture.status).toBe(200);
+  expect((await fixture.arrayBuffer()).byteLength).toBe(P0_ATTACHMENT_BYTE_SIZE);
+});

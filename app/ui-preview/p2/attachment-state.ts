@@ -233,7 +233,7 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
           || (input.expectedVersion !== undefined && (!Number.isSafeInteger(input.expectedVersion) || input.expectedVersion < 0))) return invalid();
         const row = journal.get(input.objectKey);
         const entry = physical.get(input.objectKey);
-        if (!row || row.ownerId !== input.ownerId || !row.etag || entry?.etag !== row.etag
+        if (!row || !entry || row.ownerId !== input.ownerId || !row.etag || entry.etag !== row.etag
           || entry.bytes?.byteLength !== input.byteSize) return invalid();
         const id = input.id.toLowerCase();
         const existing = metadata.get(id);
