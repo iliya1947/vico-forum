@@ -502,7 +502,7 @@ try:
             # Direct disposable DB session deletion models remote revocation; the
             # next turn must traverse real session lookup and return 401.
             revoked = sql("delete from session where user_id=$1 returning id", [actor_a])
-            assert revoked, "No active B sessions to revoke"
+            assert revoked, "No active fixture sessions to revoke"
             _, _ = send(page, "U2-REVOKED-QUESTION", actor_a, {"kind": "none"}, status=401)
             expect(panel(page).get_by_role("link", name="Sign in")).to_be_visible()
             expect(question(page)).to_have_count(0)

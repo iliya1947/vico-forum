@@ -393,7 +393,7 @@ describe("persistent Consultant layout UI", () => {
     fireEvent.click(entry);
     expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
     await act(async () => { release(); });
-    await waitFor(() => expect(panel().getByRole("textbox")).toBeVisible());
+    await waitFor(() => expect(panel().getByRole("textbox")).toHaveFocus());
     env.transport.mockImplementation(async (_url, init) => reply(init));
     send("New question");
     expect(JSON.parse(String(env.transport.mock.calls[0][1]?.body))).toMatchObject({

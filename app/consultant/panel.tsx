@@ -80,6 +80,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   const session = useSyncExternalStore(store.subscribe, store.get, store.get);
   const [opened, setOpened] = useState(false);
   const openedRef = useRef(false);
+  const focusOnAdmission = useRef(false);
   const pendingEntry = useRef<{ page?: ConsultantPage; actor: string | null; binding: string | null; key: string } | null>(null);
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot, serverNarrow);
   const panelId = useId();
@@ -182,6 +183,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     const onPageHide = () => {
       pendingEntry.current = null;
       openedRef.current = false;
+      focusOnAdmission.current = false;
       store.end();
       suspendIdentity();
       setOpened(false);
@@ -205,6 +207,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     refresh.current = null;
     pendingEntry.current = null;
     openedRef.current = false;
+    focusOnAdmission.current = false;
     store.reset(null);
   }, [store]);
 
@@ -256,6 +259,14 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
   // A revoked session/account switch changes the contents without mounting a
   // second dialog. Move focus to the available gate rather than a removed input.
   useLayoutEffect(() => {
+    if (opened && admitted && focusOnAdmission.current) {
+      focusOnAdmission.current = false;
+      // A deferred initial open focused the Close button while waiting.
+      // Do not steal focus from the forum or an intentional Finish action.
+      if (document.activeElement === closeButton.current || document.activeElement === document.body) {
+        input.current?.focus({ preventScroll: true });
+      }
+    }
     if (opened && dialog.current && (narrow || document.activeElement === document.body)
       && !dialog.current.contains(document.activeElement)) {
       (input.current ?? closeButton.current)?.focus({ preventScroll: true });
@@ -268,13 +279,14 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     setOpened(true);
     const observed = store.get();
     if (observed.suspended || loading || !reconciled) {
+      if (!opened) focusOnAdmission.current = true;
       pendingEntry.current = { page: page ? boundedConsultantPage(page) : undefined,
         actor: observed.actor, binding: observed.binding, key: location.key };
       if (!refresh.current || refresh.current.completed) refreshIdentity();
     } else if (actor) store.start(actor, page);
     if (opened) (input.current ?? closeButton.current)?.focus({ preventScroll: true });
   }
-  function close() { pendingEntry.current = null; openedRef.current = false; setOpened(false); }
+  function close() { pendingEntry.current = null; focusOnAdmission.current = false; openedRef.current = false; setOpened(false); }
   function finish() { store.end(); close(); }
 
   async function send() {
