@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0082_forum_control_stage_d",
+  "targetMigration": "0083_forum_control_stage_e",
   "tables": {
     "account": {
       "columns": [
@@ -3999,6 +3999,24 @@
           "type": "uuid",
           "nullable": true,
           "defaultSha256": null
+        },
+        {
+          "name": "task_id",
+          "type": "uuid",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "target_index",
+          "type": "integer",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "step_index",
+          "type": "integer",
+          "nullable": true,
+          "defaultSha256": null
         }
       ],
       "primaryKeys": [
@@ -4035,6 +4053,15 @@
           "name": "forum_control_request_request_ref_unique",
           "columns": [
             "request_ref"
+          ],
+          "nullsNotDistinct": false
+        },
+        {
+          "name": "forum_control_request_task_step_unique",
+          "columns": [
+            "task_id",
+            "target_index",
+            "step_index"
           ],
           "nullsNotDistinct": false
         }
