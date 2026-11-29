@@ -41,7 +41,7 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: checkpoint 3 HOLD, correction U2-F05 возвращена Аде.**
+**Самостоятельная задача №2: checkpoint 3 HOLD; после полного повторного review Аде возвращён единый пакет F05+F06+F07.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
@@ -50,16 +50,27 @@
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed correction head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
-- Coordinator checkpoint 3: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- Reviewed exact head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
+- Coordinator checkpoint 3 after full re-review: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-Main CI `46262593797` полностью PASS; все generic/regression acceptance PASS, active runs отсутствуют. U2-F01/F03/F04 закрыты: AUTH-02b PASS, direct U2 прошёл прежний Escape blocker до actor-switch, SA05 PASS целиком.
+Предыдущий handoff «только U2-F05» superseded. Полный повторный проход всего U2 на том же exact head выявил единый remaining package:
 
-Остаётся один current-task blocker: **U2-F05** в direct connected fixture. Helper `send` после реального 409/401 безусловно читает `response.json()`, а production client по этим status сразу делает штатную revalidation. На run `46262593822` Playwright получил ожидаемый 409, затем body стал недоступен после navigation/revalidation. Production defect этим failure не подтверждён.
+1. **U2-F05** — race connected fixture при чтении 409/401 response body после штатной revalidation/navigation.
+2. **U2-F06** — отсутствует identity-freshness barrier для cross-tab/cross-window logout/account switch; старый actor-specific private state может оставаться видимым до canonical refresh/следующего 409.
+3. **U2-F07** — direct U2 acceptance fail-fast одной цепочкой и после первого failure не выполняет независимые поздние группы.
 
-Ада выполняет bounded correction U2-F05: устраняет race fixture без отключения revalidation, sleep/retry или mocked response; сохраняет реальный stale-actor 409, actor-B identity, real 401 revocation и весь поздний direct-U2 сценарий. После полного source-level self-check передаёт stable exact head Business-Мире; CI/acceptance не запускает и не анализирует.
+F01/F03/F04 закрыты; main CI `46262593797` и generic/regression acceptance PASS.
 
-**Информация не проверена**: direct U2 сценарии после текущей точки actor-switch failure, physical mobile OS keyboard и actual desktop browser zoom. U3 не начинать до PASS U2.
+Ада выполняет **один** bounded correction package F05+F06+F07 и полный source-level self-check всего U2 результата:
+
+- сохранить real 409/401 без production timing workaround;
+- скрывать старое actor state до identity refresh, сохраняя consultation при подтверждённо том же actor и очищая при logout/switch;
+- добавить cross-tab/window shared-cookie browser cases;
+- разделить direct acceptance на независимые группы/jobs с агрегированием всех failures;
+- сохранить real Worker/PostgreSQL/native auth/Chromium и все прежние strict assertions;
+- CI/acceptance не запускать и не анализировать.
+
+**Информация не проверена**: physical mobile OS keyboard и literal desktop browser zoom; текущая automation использует bounded viewport/reflow + CDP 2x. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
