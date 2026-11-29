@@ -189,6 +189,7 @@ export class PostgresOverviewRequests {
     if (rows.some(row => row.id !== currentId && taskStepState(row) === "pending"))
       throw new PinWriteRejected("conflict", "task-step-in-progress");
 
+    if (!currentId) return baseline;
     const selected = manifest.targets[step.targetIndex].steps[step.stepIndex];
     let expected = baseline;
     // Only an explicitly declared dependency can supply a new pin version.
@@ -494,6 +495,7 @@ export class PostgresOverviewRequests {
             return this.orderedPinBaseline(fresh, current.request, grant, locked.id);
           },
         });
+        if (outcome.version === undefined) throw new Error("Missing canonical pin version");
         const finished = await this.writeReceipt(claimed, "committed", outcome.changed ? "topic-pin-changed" : "topic-pin-already-set", {
           target: { kind: "topic", id: expected.topicId }, changed: outcome.changed, version: outcome.version,
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
