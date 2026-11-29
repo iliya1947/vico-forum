@@ -172,7 +172,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     if (!commentId) return { status: "pending", code: "receipt-unverified" };
     const current = await admit(request, scope);
     const receipt = await storage(store => store.readPublishedWrite(row.id, current, row.receiptRef, commentId!, scope));
-    if (!receipt) return { status: "denied", code: "result-unavailable" };
+    if (!receipt) return { status: "outcome-unknown", code: "result-unavailable" };
     if (receipt.status !== row.outcome || typeof receipt.code !== "string" || !row.outcome || row.outcome === "read-ok")
       return { status: "outcome-unknown", code: "receipt-state-changed" };
     return { status: row.outcome, code: receipt.code, receipt };
