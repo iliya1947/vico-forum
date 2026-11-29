@@ -2,7 +2,7 @@ import {
   createContext, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { Link, useLocation, useNavigation, useRevalidator } from "react-router";
+import { Link, useLocation, useMatches, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser, type HeaderAuthUser } from "../auth/auth-controls";
 import { credentialPagePath, credentialReturnPath, safeForumReturnPath } from "../auth/credential-path";
@@ -53,12 +53,28 @@ function guestReturn(locale: string, location: ReturnType<typeof useLocation>): 
   return safeForumReturnPath(locale, location.pathname, location.search, location.hash);
 }
 
-export function ConsultantProvider({ children, locale, direction, loaderUser }: {
+interface ConsultantProviderProps {
   children: ReactNode;
   locale: string;
   direction: TextDirection;
   loaderUser: HeaderAuthUser | null;
-}) {
+}
+
+// Match the framework route identity rather than spelling/case/encoding of the
+// URL. Credential lifecycle pages are deliberately isolated surfaces, including
+// their SSR and closed-panel DOM. Crossing that boundary ends the consultation.
+const credentialRouteIds = new Set([
+  "routes/credential-sign-in", "routes/credential-sign-up",
+  "routes/forgot-password", "routes/reset-password",
+  "routes/verify-email", "routes/resend-verification",
+]);
+export function ConsultantForumBoundary(props: ConsultantProviderProps) {
+  const matches = useMatches();
+  if (matches.some(match => credentialRouteIds.has(match.id))) return <>{props.children}</>;
+  return <ConsultantProvider {...props} />;
+}
+
+function ConsultantProvider({ children, locale, direction, loaderUser }: ConsultantProviderProps) {
   const { t, i18n } = useTranslation("common");
   const headerUser = useHeaderAuthUser();
   // During loader/header reconciliation don't trust either identity alone.
@@ -154,6 +170,8 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
     if (!opened || !narrow || !element || !viewport) return;
     const updateViewport = () => {
       element.style.setProperty("--consultant-viewport-height", Math.floor(viewport.height) + "px");
+      element.style.setProperty("--consultant-viewport-width", Math.floor(viewport.width) + "px");
+      element.style.setProperty("--consultant-viewport-left", Math.max(0, viewport.offsetLeft) + "px");
       element.style.setProperty("--consultant-viewport-bottom",
         Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop) + "px");
     };
@@ -164,6 +182,8 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
       viewport.removeEventListener("resize", updateViewport);
       viewport.removeEventListener("scroll", updateViewport);
       element.style.removeProperty("--consultant-viewport-height");
+      element.style.removeProperty("--consultant-viewport-width");
+      element.style.removeProperty("--consultant-viewport-left");
       element.style.removeProperty("--consultant-viewport-bottom");
     };
   }, [opened, narrow]);
@@ -221,7 +241,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
         <button ref={closeButton} type="button" onClick={close}>{t("consultantClose")}</button>
         {admitted && consultation ? <button type="button" onClick={finish}>{t("consultantFinish")}</button> : null}
       </header>
-      {!admitted ? <div className="consultant-panel-body">
+      {opened ? (!admitted ? <div className="consultant-panel-body">
         <p>{t("consultantGuestGate")}</p>
         <div className="consultant-links">
           <Link to={credentialPagePath(locale, "sign-in", returnTo)} onClick={close}>{t("signInGoogle")}</Link>
@@ -267,7 +287,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
             {t("consultantSend")}
           </button>
         </form>
-      </div>}
+      </div>) : null}
     </dialog>
   </ConsultantEntryContext.Provider>;
 }

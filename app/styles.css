@@ -10487,10 +10487,10 @@ a.topic-tag:focus-visible {
 .consultant-panel::backdrop { background: rgb(0 0 0 / 40%); }
 @media (max-width: 48rem) {
   .consultant-panel {
-    right: 0;
-    left: 0;
+    right: auto;
+    left: var(--consultant-viewport-left, 0px);
     bottom: var(--consultant-viewport-bottom, 0px);
-    width: 100%;
+    width: var(--consultant-viewport-width, 100%);
     max-block-size: calc(var(--consultant-viewport-height, 100dvh) - max(.5rem, env(safe-area-inset-top, 0px)));
     border-radius: .75rem .75rem 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);

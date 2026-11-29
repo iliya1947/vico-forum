@@ -1,16 +1,21 @@
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { createMemoryRouter, RouterProvider, useLoaderData, useParams } from "react-router";
+import { createMemoryRouter, Outlet, RouterProvider, useLoaderData, useParams } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HeaderAuthProvider, type HeaderAuthUser } from "../auth/auth-controls";
 import { canonicalEnglishCatalog } from "../localization/catalog";
 import { russianCommonValues, hebrewCommonValues } from "../localization/manual-values";
 import { createTranslationRuntime } from "../localization/runtime";
 import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, type ConsultantPage, type ConsultantRequest } from "./contract";
-import { ConsultantEntry, ConsultantProvider } from "./panel";
+import { ConsultantEntry, ConsultantForumBoundary } from "./panel";
 
 const actor = { id: "actor-a", name: "A" };
+const credentialRoutes = [
+  ["sign-in", "routes/credential-sign-in"], ["sign-up", "routes/credential-sign-up"],
+  ["forgot-password", "routes/forgot-password"], ["reset-password", "routes/reset-password"],
+  ["verify-email", "routes/verify-email"], ["resend-verification", "routes/resend-verification"],
+] as const;
 const dialogPrototype = HTMLDialogElement.prototype;
 const originalMethods = Object.fromEntries(["show", "showModal", "close"].map(key =>
   [key, Object.getOwnPropertyDescriptor(dialogPrototype, key)]));
@@ -69,17 +74,23 @@ function setup(user: HeaderAuthUser | null = actor, path = "/en/search?q=Cloudfl
     const data = useLoaderData() as { authUser: HeaderAuthUser | null };
     return <I18nextProvider i18n={runtime(locale)}>
       <HeaderAuthProvider initialUser={data.authUser}>
-        <ConsultantProvider locale={locale} direction={locale === "he" ? "rtl" : "ltr"} loaderUser={data.authUser}>
-          <main><form onSubmit={event => event.preventDefault()}>
-            <input aria-label="Editor draft" defaultValue="RAW-EDITOR-CANARY" />
-            <ConsultantEntry page={page} />
-          </form></main>
-        </ConsultantProvider>
+        <ConsultantForumBoundary locale={locale} direction={locale === "he" ? "rtl" : "ltr"} loaderUser={data.authUser}>
+          <Outlet />
+        </ConsultantForumBoundary>
       </HeaderAuthProvider>
     </I18nextProvider>;
   }
-  const router = createMemoryRouter([{ path: "/:locale/*", loader: () => ({ authUser: currentUser }), Component: Shell }],
-    { initialEntries: [path] });
+  const forum = <main><form onSubmit={event => event.preventDefault()}>
+    <input aria-label="Editor draft" defaultValue="RAW-EDITOR-CANARY" />
+    <ConsultantEntry page={page} />
+  </form></main>;
+  const router = createMemoryRouter([{ path: "/:locale", loader: () => ({ authUser: currentUser }), Component: Shell,
+    children: [
+      ...credentialRoutes.map(([path, id]) => ({ path, id, element: <main className="credential-page">Credential lifecycle</main> })),
+      { index: true, element: forum },
+      { path: "*", element: forum },
+    ],
+  }], { initialEntries: [path] });
   const rendered = render(<RouterProvider router={router} />);
   return { transport, router, rendered, setActor: async (next: HeaderAuthUser | null) => {
     currentUser = next;
@@ -111,6 +122,30 @@ function send(question: string) {
 }
 
 describe("persistent Consultant layout UI", () => {
+  it.each(credentialRoutes)("does not mount any Consultant surface on credential route %s", async (path) => {
+    const env = setup(null, "/he/" + path.toUpperCase() + "/?token=PRIVATE-PROOF");
+    await waitFor(() => expect(document.querySelector(".credential-page")).toBeInTheDocument());
+    expect(document.querySelector(".consultant-launcher, .consultant-panel, .consultant-launcher-space")).toBeNull();
+    expect(document.querySelectorAll('a[href*="PRIVATE-PROOF"]')).toHaveLength(0);
+    expect(env.transport).not.toHaveBeenCalled();
+  });
+
+  it("unmounts on credential navigation and never restores that consultation on return", async () => {
+    const env = setup();
+    env.transport.mockImplementation(async (_url, init) => reply(init));
+    fireEvent.click(await launcher());
+    send("Old private question");
+    await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: "Old draft" } });
+    await act(async () => { await env.router.navigate("/en/forgot-password"); });
+    expect(document.querySelector(".consultant-launcher, .consultant-panel")).toBeNull();
+    await act(async () => { await env.router.navigate("/en/search"); });
+    fireEvent.click(await launcher());
+    expect(panel().getByRole("textbox")).toHaveValue("");
+    expect(panel().queryByText("Old private question")).not.toBeInTheDocument();
+    expect(env.transport).toHaveBeenCalledTimes(1);
+  });
+
   it("shows guest auth gate and safe return links without creating a turn or calling the API", async () => {
     const env = setup(null, "/en/settings/account#token=private-proof");
     const trigger = await launcher();

@@ -19,7 +19,7 @@ import {
 import { CanonicalEnglishSource, LocalTranslationSource } from "../localization/sources";
 import { authSessionForRequest } from "../auth/request-context";
 import { HeaderAuthProvider } from "../auth/auth-controls";
-import { ConsultantProvider } from "../consultant/panel";
+import { ConsultantForumBoundary } from "../consultant/panel";
 import { AdministrativeRoutingProvider } from "../administrative-routing/provider";
 import { OnlinePresenceHeartbeat } from "../forum/online-presence-heartbeat";
 import { LocaleNavigationProvider } from "../localization/locale-navigation";
@@ -202,9 +202,9 @@ export default function LocaleBoundary() {
       <LocaleNavigationProvider locales={snapshot.activeLocales}>
         <HeaderAuthProvider initialUser={snapshot.authUser}>
           <OnlinePresenceHeartbeat />
-          <ConsultantProvider locale={snapshot.locale.translationLocale} direction={snapshot.locale.direction} loaderUser={snapshot.authUser}>
+          <ConsultantForumBoundary locale={snapshot.locale.translationLocale} direction={snapshot.locale.direction} loaderUser={snapshot.authUser}>
             <Outlet />
-          </ConsultantProvider>
+          </ConsultantForumBoundary>
         </HeaderAuthProvider>
       </LocaleNavigationProvider>
       </AdministrativeRoutingProvider>
