@@ -462,7 +462,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[row.id]);
   // Registration prunes ordinary expired payloads, but not a minimal write receipt.
   await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
-  expect(await store.inspectTaskWrite(request.arguments.taskId,actor)).toMatchObject({outcome:"committed",expired:true});
+  expect(await store.inspectTaskProgress(request.arguments.taskId,actor)).toMatchObject({mode:"single",steps:[{row:{outcome:"committed",expired:true}}]});
   expect(await store.readPublishedWrite(row.id,actor,row.receiptRef,"44")).toEqual(receipt);
   // A new live binding can reconcile only a finished receipt, never dispatch the old task.
   expect(await store.inspect(row.id,foreign,true)).toMatchObject({id:row.id,outcome:"committed"});
