@@ -40,25 +40,29 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: U1 принят, U2 передан на coordinator checkpoint.**
+**Самостоятельная задача №2: coordinator HOLD, correction возвращена Аде.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer: Ада.
+- Implementer/correction owner: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
-- U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base `feature/user-ai-u1` at accepted U1 head.
-- U2 implementation exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
-- U2 source-level author self-check: [U2-RESULT.md](stages/user-ai/U2-RESULT.md).
+- U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
+- Reviewed U2 exact head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
+- Coordinator checkpoint: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-U1 evidence: CI run `46214454363` полностью PASS, все exact-head connected acceptance PASS, active/failing runs отсутствуют. U1-F01–F03 закрыты. [Review](stages/user-ai/U1-REVIEW.md)
+Основной CI `46220626105` полностью PASS. U2-F01: shared ConsultantProvider рендерит guest Consultant surface на credential lifecycle routes и создаёт regression в AUTH-02b; run `46220626266` failed и single diagnostic rerun на том же head снова failed в том же месте. U2-F02: отсутствует direct connected Chromium acceptance нового Consultant panel.
 
-Текущий scope U2: один persistent localized Consultant launcher + один panel/dialog; signed-in/guest gate; session-only in-tab consultation store; close сохраняет, Finish/logout/account switch очищают; context entries Search/topic/Help/Editor; localization/RTL/accessibility.
+Ада выполняет bounded correction:
 
-Не входят: persistent browser/server conversation storage, raw Editor draft/body/attachments, semantic index/retrieval и DB lifecycle (U3+), hybrid retrieval (U4+), Workers AI/embeddings/generation (U5+), production/Stage 6, secrets, ChatGPT-control и Admin/Moderation AI.
+1. не монтировать Consultant launcher/dialog на sign-in/sign-up/forgot/reset/verify/resend credential routes;
+2. сохранить guest gate на обычных forum surfaces и normal same-actor continuity;
+3. не ослаблять существующий AUTH-02b contract;
+4. добавить прямой U2 Worker/Chromium acceptance для guest/signed-in lifecycle, context boundaries, RTL/mobile/Escape/focus/visual viewport;
+5. выполнить полный source-level self-check и передать новый stable exact head Business-Мире без запуска/анализа CI.
 
-Ада передала U2 Business-Мире на указанном exact head. Business-Мира запускает применимые checks и проводит coordinator checkpoint U2, включая согласование U2-only проверки ожидаемого actor и проверку UI/runtime. Ада CI/acceptance не запускала и не анализировала. U3 не начинать до PASS U2.
+**Информация не проверена** на текущем head: real Chromium Consultant mobile keyboard/visual viewport, native modal focus trap и 200% zoom. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 
