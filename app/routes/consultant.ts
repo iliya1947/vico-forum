@@ -3,6 +3,7 @@ import { requireSameOrigin } from "../forum/mutations.server";
 import { consultantDependenciesContext } from "../consultant/dependencies.server";
 import { ConsultantInputError, readConsultantRequest } from "../consultant/input.server";
 import { navigateConsultant } from "../consultant/navigation.server";
+import { CONSULTANT_EXPECTED_ACTOR_HEADER } from "../consultant/contract";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -22,6 +23,13 @@ export async function action({ request, context }: { request: Request; context: 
   if (!session || !session.user.id || session.session.userId !== session.user.id ||
     !(session.session.expiresAt instanceof Date) || session.session.expiresAt.getTime() <= Date.now() ||
     !Number.isFinite(session.session.expiresAt.getTime())) return failure(401, "unauthenticated");
+  // U2's tab may still show the previous actor after another tab changes the
+  // cookie. Match its observation before accepting any question or context.
+  // The optional header cannot select an actor or grant permission.
+  const expectedActor = request.headers.get(CONSULTANT_EXPECTED_ACTOR_HEADER);
+  if (expectedActor !== null && expectedActor !== encodeURIComponent(session.user.id)) {
+    return failure(409, "account-changed");
+  }
   if (!deps.enabled) return failure(503, "unavailable");
   let input;
   try { input = await readConsultantRequest(request); }

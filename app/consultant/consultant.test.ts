@@ -24,7 +24,7 @@ import type { UserAuthorization } from "../../db/authorization-repository";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
-import { CONSULTANT_CATALOG_VERSION, CONSULTANT_MAX_BODY_BYTES, consultantPath, type ConsultantPage, type ConsultantRequest, type ConsultantResult } from "./contract";
+import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_MAX_BODY_BYTES, consultantPath, type ConsultantPage, type ConsultantRequest, type ConsultantResult } from "./contract";
 import { CONSULTANT_FEATURES } from "./features.server";
 import { consultantDependenciesContext, createConsultantDependencies } from "./dependencies.server";
 import { projectDisclosure } from "./disclosure.server";
@@ -101,6 +101,39 @@ function topic(authorId = actor): ForumTopicPage {
     posts: [{ id: "question" }, { id: "public-reply" }, { kind: "hidden", id: "hidden-reply" }],
     title: { originalContent: "not returned" } } as unknown as ForumTopicPage;
 }
+
+describe("Consultant U2 browser identity correlation", () => {
+  it("rejects a stale or malformed expected actor before reading/admitting a question", async () => {
+    for (const expected of ["other", "", "actor, other"]) {
+      const env = setup();
+      const req = request();
+      req.headers.set(CONSULTANT_EXPECTED_ACTOR_HEADER, expected);
+      const response = await action({ request: req, context: env.context });
+      expect(response.status).toBe(409);
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(req.bodyUsed).toBe(false);
+      expect(await response.json()).toEqual({ error: "account-changed" });
+      expect(env.assertActive).not.toHaveBeenCalled();
+      expect(env.resolve).not.toHaveBeenCalled();
+      expect(env.readTopicPage).not.toHaveBeenCalled();
+    }
+  });
+  it("admits matching non-ASCII opaque IDs, but only resolves the canonical session actor", async () => {
+    const currentActor = "участник";
+    const env = setup({ user: session(currentActor) });
+    const req = request();
+    req.headers.set(CONSULTANT_EXPECTED_ACTOR_HEADER, encodeURIComponent(currentActor));
+    const response = await action({ request: req, context: env.context });
+    expect(response.status).toBe(200);
+    expect(env.forUser).toHaveBeenCalledExactlyOnceWith(currentActor);
+    expect(env.assertActive).toHaveBeenCalledExactlyOnceWith(currentActor);
+    const guest = setup({ user: null });
+    const forged = request();
+    forged.headers.set(CONSULTANT_EXPECTED_ACTOR_HEADER, encodeURIComponent(currentActor));
+    expect((await action({ request: forged, context: guest.context })).status).toBe(401);
+    expect(guest.resolve).not.toHaveBeenCalled();
+  });
+});
 
 describe("Consultant U1 private request admission", () => {
   it("rejects guest, inactive, missing, expired, cross-origin, disabled and non-POST without resolving permissions", async () => {

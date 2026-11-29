@@ -66,7 +66,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
   const location = useLocation();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
-  const [store] = useState(createConsultantStore);
+  const [store] = useState(() => createConsultantStore());
   const session = useSyncExternalStore(store.subscribe, store.get, store.get);
   const [opened, setOpened] = useState(false);
   const narrow = useSyncExternalStore(subscribeNarrow, narrowSnapshot, serverNarrow);
@@ -82,6 +82,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
   const observation = useRef({ actor, locale, key: location.key, loaderUser, headerUser, loading });
   const consultation = actor && session.actor === actor && !session.revoked ? session.consultation : null;
   const admitted = !!actor && session.actor === actor && !session.revoked;
+  const hasConsultation = !!session.consultation;
 
   useLayoutEffect(() => {
     const previous = observation.current;
@@ -96,7 +97,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
   }, [actor, locale, location.key, loaderUser, headerUser, loading, store]);
 
   useEffect(() => {
-    if (!actor || !session.consultation) return;
+    if (!actor || !hasConsultation) return;
     // A background tab may miss an account/permission change in another tab.
     // Drop old results before returning to it and ask the existing router for
     // a fresh canonical identity; this never invokes the Consultant API.
@@ -106,7 +107,22 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
     };
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
-  }, [actor, !!session.consultation, revalidator.revalidate, store]);
+  }, [actor, hasConsultation, revalidator.revalidate, store]);
+
+  // Full-document transitions, including a possible browser back-forward
+  // cache restore, must not turn the tab store into persistent history.
+  useEffect(() => {
+    const onPageHide = () => { store.end(); setOpened(false); };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) void revalidator.revalidate();
+    };
+    window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    return () => {
+      window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+    };
+  }, [revalidator.revalidate, store]);
 
   // No active request or private text survives a genuine shell unmount.
   useEffect(() => () => store.reset(null), [store]);
@@ -155,10 +171,11 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
   // A revoked session/account switch changes the contents without mounting a
   // second dialog. Move focus to the available gate rather than a removed input.
   useLayoutEffect(() => {
-    if (opened && dialog.current && !dialog.current.contains(document.activeElement)) {
+    if (opened && dialog.current && (narrow || document.activeElement === document.body)
+      && !dialog.current.contains(document.activeElement)) {
       (input.current ?? closeButton.current)?.focus({ preventScroll: true });
     }
-  }, [opened, admitted, location.key]);
+  }, [opened, admitted, narrow, location.key]);
 
   function open(page: ConsultantPage | undefined, trigger: HTMLElement) {
     if (!opened || !dialog.current?.contains(document.activeElement)) returnFocus.current = trigger;
@@ -173,7 +190,7 @@ export function ConsultantProvider({ children, locale, direction, loaderUser }: 
     if (!actor || !admitted || !opened || loading) return;
     const pending = store.prepare(actor);
     if (!pending) return;
-    const outcome = await requestConsultant(locale, pending.request, pending.signal,
+    const outcome = await requestConsultant(locale, pending.actor, pending.request, pending.signal,
       key => i18n.exists(key, { ns: "common" }));
     if (outcome.kind === "result") {
       if (!store.append(pending, outcome.result)) store.fail(pending, "unavailable");

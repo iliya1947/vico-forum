@@ -3,6 +3,8 @@ import type { UiKey } from "../localization/catalog";
 export const CONSULTANT_CATALOG_VERSION = 1;
 export const CONSULTANT_MAX_BODY_BYTES = 8192;
 export const CONSULTANT_MAX_QUESTION_LENGTH = 1000;
+// U2 browser observation guard; never an authority source or a DTO actor.
+export const CONSULTANT_EXPECTED_ACTOR_HEADER = "X-Vico-Consultant-Actor";
 
 import type { ConsultantFeature } from "./features.server";
 export type { ConsultantFeature } from "./features.server";

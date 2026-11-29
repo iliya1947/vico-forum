@@ -7,7 +7,7 @@ import { HeaderAuthProvider, type HeaderAuthUser } from "../auth/auth-controls";
 import { canonicalEnglishCatalog } from "../localization/catalog";
 import { russianCommonValues, hebrewCommonValues } from "../localization/manual-values";
 import { createTranslationRuntime } from "../localization/runtime";
-import { CONSULTANT_CATALOG_VERSION, type ConsultantPage, type ConsultantRequest } from "./contract";
+import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, type ConsultantPage, type ConsultantRequest } from "./contract";
 import { ConsultantEntry, ConsultantProvider } from "./panel";
 
 const actor = { id: "actor-a", name: "A" };
@@ -170,6 +170,8 @@ describe("persistent Consultant layout UI", () => {
     await waitFor(() => expect(env.transport).toHaveBeenCalledTimes(1));
     const init = env.transport.mock.calls[0][1];
     expect(JSON.parse(String(init?.body))).toMatchObject({ question: "Find a place", page });
+    expect(new Headers(init?.headers).get(CONSULTANT_EXPECTED_ACTOR_HEADER)).toBe(actor.id);
+    expect(JSON.parse(String(init?.body))).not.toHaveProperty("actor");
     expect(String(init?.body)).not.toContain("RAW-EDITOR-CANARY");
     expect(document.querySelectorAll(".consultant-panel")).toHaveLength(1);
     await waitFor(() => expect(panel().getByRole("link", { name: "Bookmarks" })).toBeVisible());
@@ -253,6 +255,28 @@ describe("persistent Consultant layout UI", () => {
     expect(panel().queryByText("private question")).not.toBeInTheDocument();
     expect(panel().queryByRole("textbox")).not.toBeInTheDocument();
     expect(env.transport).toHaveBeenCalledTimes(2);
+  });
+
+  it("clears a tab whose request reaches a different server actor", async () => {
+    const env = setup();
+    env.transport.mockResolvedValueOnce(new Response(null, { status: 409 }));
+    fireEvent.click(await launcher());
+    send("old actor's text");
+    await waitFor(() => expect(panel().getByRole("link", { name: "Sign in" })).toBeVisible());
+    expect(panel().queryByText("old actor's text")).not.toBeInTheDocument();
+    expect(env.transport).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops the consultation on a full page transition, even if the document is retained", async () => {
+    const env = setup();
+    const trigger = await launcher();
+    fireEvent.click(trigger);
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: "private draft" } });
+    act(() => { window.dispatchEvent(new Event("pagehide")); });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(trigger);
+    expect(panel().getByRole("textbox")).toHaveValue("");
+    expect(env.transport).not.toHaveBeenCalled();
   });
 
   it("does not touch persistence APIs when opening, asking, closing or ending", async () => {
