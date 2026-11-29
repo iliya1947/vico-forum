@@ -493,6 +493,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await state(a.row.id)).result).toMatchObject({changed:!initiallyPinned,version:after.pinPosition});
   if(initiallyPinned)expect(after.pinPosition).toBe(before.pinPosition);
   expect(await store.registerWrite({...first,requestId:crypto.randomUUID()},actor)).toMatchObject({id:a.row.id,commandId:a.row.commandId});
+  await expect(store.registerWrite({...second,requestId:first.requestId},actor)).rejects.toBeInstanceOf(RequestIdConflict);
   const b=await admitStep(actor,second);
   expect(b.row.commandId).not.toBe(a.row.commandId);
   expect(b.row.taskId).toBe(a.row.taskId);
