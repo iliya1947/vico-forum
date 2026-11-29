@@ -1,17 +1,18 @@
 import type { AuthRuntime } from "../auth/request-context";
 import { createWebClient, bestEffortDiscardClient } from "../../db/postgres-deadlines";
-import { ForumControlDenied, type ForumControlGrant } from "./delegation-admission.server";
-import { admitForumControlAccessToken } from "./delegation-store.server";
+import { ForumControlDenied, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
+import { admitForumControlAccessToken, loadForumControlGrant } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import { createAdminOverviewReader } from "./admin-overview.server";
 import { createCanonicalReads, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
-import { PostgresOverviewRequests, RequestIdConflict, type OverviewRequestRow, type OverviewOutcome } from "./request-store.server";
+import { PostgresOverviewRequests, RequestIdConflict, PinWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus } from "./request-store.server";
 import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { canonicalJson, decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
-  inspectionOperation, parseReadRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
+  inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
+import { isPinWriteRequest, type PinWriteRequest } from "./pin-command.server";
 
 const root = "/api/forum-control/";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -32,7 +33,7 @@ export interface OverviewIngressConfig extends Omit<ControlReadConfig, "ownerUse
 function envelope(row: OverviewRequestRow, kind: InboxEnvelope["kind"]): InboxEnvelope {
   return { version: 1, kind, ref: kind === "request" ? row.requestRef : row.receiptRef, requestId: row.id };
 }
-type Status = "pending" | "read-ok" | "denied" | "conflict" | "stale" | "unavailable" | "outcome-unknown";
+type Status = "pending" | "read-ok" | WriteTerminalStatus | "outcome-unknown";
 function reply(id: string, status: Status, code: string, statusOnly = false, published?: OverviewOutcome, tool = "read_admin_overview") {
   const inspection = inspectionOperation(tool);
   const planning = tool === "prepare_task" || tool === "read_task_status";
@@ -43,6 +44,14 @@ function reply(id: string, status: Status, code: string, statusOnly = false, pub
   const transport = published ? "published" : status === "pending" ? "pending"
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
   return Response.json({ requestId: id, transport, status, code, ...(published ? { receipt } : {}) }, { headers });
+}
+type WriteObservation = { status: Status; code: string; receipt?: Record<string, unknown> };
+function writeReply(row: { id: string; commandId: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
+  const { status, code, receipt } = value;
+  const transport = receipt ? "published" : status === "pending" ? "pending"
+    : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
+  return Response.json(statusOnly ? { requestId: row.id, transport, status, code, ...(receipt ? { receipt } : {}) }
+    : receipt ?? { requestId: row.id, taskId: row.commandId, commandId: row.commandId, op: row.tool, status, code }, { headers });
 }
 function reject(status: number) { return new Response(null, { status, headers }); }
 
@@ -62,7 +71,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   }
   const storage = <T>(work: (store: PostgresOverviewRequests) => Promise<T>) => withDb((_db, store) => work(store));
 
-  async function admit(request: Request): Promise<ForumControlGrant> {
+  async function admit(request: Request, scope: ForumControlScope = forumControlScopes.read): Promise<ForumControlGrant> {
     const token = /^Bearer ([A-Za-z0-9_-]{1,2048})$/i.exec(request.headers.get("Authorization") ?? "")?.[1];
     if (!token || request.headers.has("Cookie")) throw new ForumControlDenied();
     const response = await config.auth.handle(new Request(config.oauth.issuer + "/oauth2/introspect", {
@@ -72,14 +81,15 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     if ([400, 401, 403].includes(response.status)) throw new ForumControlDenied();
     if (!response.ok) throw new Error("OAuth introspection unavailable");
     const claims = decodeTransportJson(await readBoundedBody(response, 16384));
-    return withDb(db => admitForumControlAccessToken(db, config.oauth, token, claims, forumControlScopes.read));
+    return withDb(db => admitForumControlAccessToken(db, config.oauth, token, claims, scope));
   }
 
   // All GitHub IO takes place after durable transaction acknowledgement.
   // An ambiguous POST may be reconciled or republished using the SAME ref.
-  async function publishReceipt(row: OverviewRequestRow, grant: ForumControlGrant): Promise<string | null> {
-    const current = await storage(store => store.inspect(row.id, grant));
-    if (!current || current.expired || !current.finishedAt) return null;
+  async function publishReceipt(row: OverviewRequestRow, grant: ForumControlGrant,
+    scope: ForumControlScope = forumControlScopes.read): Promise<string | null> {
+    const current = await storage(store => store.inspect(row.id, grant, scope === forumControlScopes.read, scope));
+    if (!current || (current.commandId ? current.receiptExpired : current.expired) || !current.finishedAt) return null;
     const receipt = envelope(current, "receipt");
     let id = current.receiptCommentId;
     if (!id || !await config.github.verify(id, receipt)) {
@@ -87,7 +97,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       if (!id) id = await config.github.publish(receipt);
       if (!await config.github.verify(id, receipt)) return null;
       const recorded = await storage(store => store.recordReceiptPublication(current.id, grant, current.receiptRef,
-        id!, current.receiptCommentId));
+        id!, current.receiptCommentId, scope));
       if (!recorded?.receiptCommentId) return null;
       if (recorded.receiptCommentId !== id && !await config.github.verify(recorded.receiptCommentId, receipt)) return null;
       id = recorded.receiptCommentId;
@@ -98,6 +108,21 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   async function execute(row: OverviewRequestRow): Promise<void> {
     const claimed = await storage(store => store.claim(row.id));
     if (!claimed) return;
+    if (claimed.commandId) {
+      let finished: OverviewRequestRow | null;
+      try { finished = await withDb((db, store) => store.completePin(claimed, db)); }
+      catch {
+        // Fresh connection only: the completing Client may have lost COMMIT
+        // acknowledgement. The marker never overwrites a terminal receipt.
+        await storage(store => store.noteUncertain(claimed)).catch(() => undefined);
+        return;
+      }
+      if (finished) {
+        const grant = await withDb(db => loadForumControlGrant(db, finished.grantId));
+        if (grant) await publishReceipt(finished, grant, forumControlScopes.write);
+      }
+      return;
+    }
     if (claimed.tool === "read_admin_overview") {
       let grant: ForumControlGrant | undefined;
       const finished = await storage(store => store.completeOverview(row.id, current => {
@@ -119,7 +144,46 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     if (finished) await publishReceipt(finished, grant);
   }
 
+  async function observeWrite(request: Request, row: OverviewRequestRow, grant: ForumControlGrant,
+    scope: ForumControlScope): Promise<WriteObservation> {
+    if (row.receiptExpired) return { status: "stale", code: "receipt-expired" };
+    if (!row.finishedAt && row.expired) {
+      if (!row.startedAt) return { status: "stale", code: "delivery-expired" };
+      // Close a provably uncommitted expired attempt under its own locks.
+      // If the first executor still owns them, do not guess the result.
+      try {
+        const reconciled = await storage(store => store.reconcileExpiredWrite(row.id, grant, scope));
+        if (reconciled) row = reconciled;
+      } catch (error) {
+        if (error instanceof ForumControlDenied) throw error;
+        return { status: "outcome-unknown", code: "expired-attempt-unconfirmed" };
+      }
+      if (!row.finishedAt) return { status: "outcome-unknown", code: "expired-attempt-unconfirmed" };
+    }
+    if (!row.finishedAt) return row.code === "write-unconfirmed"
+      ? { status: "outcome-unknown", code: "write-unconfirmed" }
+      : { status: "pending", code: row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered" };
+    let commentId: string | null;
+    try { commentId = await publishReceipt(row, grant, scope); }
+    catch (error) {
+      if (error instanceof ForumControlDenied) throw error;
+      return { status: "pending", code: "receipt-unavailable" };
+    }
+    if (!commentId) return { status: "pending", code: "receipt-unverified" };
+    const current = await admit(request, scope);
+    const receipt = await storage(store => store.readPublishedWrite(row.id, current, row.receiptRef, commentId!, scope));
+    if (!receipt) return { status: "denied", code: "result-unavailable" };
+    if (receipt.status !== row.outcome || typeof receipt.code !== "string" || !row.outcome || row.outcome === "read-ok")
+      return { status: "outcome-unknown", code: "receipt-state-changed" };
+    return { status: row.outcome, code: receipt.code, receipt };
+  }
+
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
+    if (row.commandId) {
+      const scope = statusOnly ? forumControlScopes.read : forumControlScopes.write;
+      return writeReply({ id: row.id, commandId: row.commandId, tool: row.tool },
+        await observeWrite(request, row, grant, scope), statusOnly);
+    }
     if (row.expired) return reply(row.id, row.startedAt && !row.finishedAt ? "outcome-unknown" : "stale", "delivery-expired", statusOnly, undefined, row.tool);
     if (!row.finishedAt) return reply(row.id, "pending", row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered", statusOnly, undefined, row.tool);
     let commentId: string | null;
@@ -188,32 +252,67 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     const statusOnly = url.pathname === root + "status";
     let requestId: string | undefined;
     let requestedTool: string | undefined;
+    let requestedWrite: PinWriteRequest | undefined;
     let durableStateMayExist = false;
     try {
-      const grant = await admit(request);
+      let grant: ForumControlGrant;
       if (url.pathname === root + "request") {
-        const input = await parseReadRequest(request);
+        const input = decodeTransportJson(await readBoundedBody(request, 65536));
+        if (isPinWriteRequest(input)) requestedWrite = input;
+        else if (!isReadTransportRequest(input)) throw new InvalidTransportInput();
+        if (requestedWrite) grant = await admit(request, forumControlScopes.write);
+        else grant = await admit(request);
+        if (!isPinWriteRequest(input) && !isReadTransportRequest(input)) throw new InvalidTransportInput();
         requestedTool = input.tool;
         requestId = input.requestId;
+        if (input.tool === "read_task_status" && isReadTransportRequest(input)) {
+          const taskId = String(input.arguments.taskId);
+          const command = await storage(store => store.inspectTaskWrite(taskId, grant));
+          if (command?.commandId) {
+            if (input.arguments.cursor !== undefined) throw new InvalidTransportInput();
+            const state = await observeWrite(request, command, grant, forumControlScopes.read);
+            return Response.json({ taskId, mode: "single",
+              transport: state.receipt ? "published" : state.status === "pending" ? "pending"
+                : state.status === "outcome-unknown" ? "outcome-unknown" : "unavailable",
+              targets: [{ targetIndex: 0, steps: [{ stepIndex: 0, op: command.tool, commandId: command.commandId,
+                status: state.status, code: state.code,
+                ...(state.status === "committed" && state.receipt ? { changed: state.receipt.changed } : {}) }] }],
+              nextCursor: null }, { headers });
+          }
+        }
         durableStateMayExist = true;
-        const row = await storage(store => store.register(input, grant));
+        const row = isPinWriteRequest(input)
+          ? await storage(store => store.registerWrite(input, grant))
+          : await storage(store => store.register(input, grant));
+        requestId = row.id;
         if (!row.acceptedAt && !row.expired) {
           try {
             const message = envelope(row, "request");
             if (!await config.github.find(message, row.createdAt)) await config.github.publish(message);
-          } catch { return reply(row.id, "pending", "request-delivery-unconfirmed", false, undefined, row.tool); }
+          } catch { return row.commandId
+            ? writeReply({ id: row.id, commandId: row.commandId, tool: row.tool }, { status: "pending", code: "request-delivery-unconfirmed" }, false)
+            : reply(row.id, "pending", "request-delivery-unconfirmed", false, undefined, row.tool); }
         }
       } else {
+        grant = await admit(request);
         const body = decodeTransportJson(await readBoundedBody(request, 4096));
         if (!exactKeys(body, ["requestId"]) || !isTransportUuid(body.requestId)) throw new InvalidTransportInput();
         requestId = body.requestId;
         durableStateMayExist = true;
       }
-      const row = await storage(store => store.inspect(requestId!, grant));
+      const row = await storage(store => store.inspect(requestId!, grant, statusOnly,
+        requestedWrite ? forumControlScopes.write : forumControlScopes.read));
       return row ? await result(request, row, grant, statusOnly) : reject(404);
     } catch (error) {
       if (error instanceof InvalidTransportInput) return reject(400);
       if (error instanceof ForumControlDenied) return reject(401);
+      if (requestedWrite && requestId) {
+        const observation: WriteObservation = error instanceof RequestIdConflict
+          ? { status: "conflict", code: "request-id-conflict" }
+          : error instanceof PinWriteRejected ? { status: error.status, code: error.code }
+          : { status: durableStateMayExist ? "outcome-unknown" : "unavailable", code: "transport-unavailable" };
+        return writeReply({ id: requestId, commandId: requestedWrite.arguments.taskId, tool: requestedWrite.tool }, observation, false);
+      }
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
     }
