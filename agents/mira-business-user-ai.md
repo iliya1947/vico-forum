@@ -30,7 +30,7 @@ Delivery mode: stacked U1 → U6. Реализатор — Ада. Первый/
 3. Ада исправила U1-F02 bounded correction одной include-строкой в `tsconfig.node.json`.
 4. Новый head `52749be1ebd137358093a3b4b3e01645f33e7030`: Lint **PASS**, Typecheck **PASS**, значит U1-F01 и U1-F02 закрыты.
 5. `Test` CI `46205410492` — **FAIL** только на U1-F03: strict route-shape fixture `app/routes/not-found.test.ts` не включает новый `consultant → routes/consultant.ts`. Всего 1 failed / 3369 passed tests.
-6. Все connected acceptance exact head `52749be1...` завершились **PASS**. Подтверждённых runtime/source regressions нет.
+6. Все connected acceptance и database job exact head `52749be1...` завершились **PASS**. Подтверждённых runtime/source regressions нет; единственный failure — unit `Test` / U1-F03.
 7. `main` остаётся на принятой базе `99b40480cb4d777298aafb1ffae7f28cf0c6085d`; U2 не начат.
 
 Текущий переход:
