@@ -148,3 +148,71 @@ CI/acceptance Ада не запускает и не анализирует.
 После нового stable exact head Business-Мира заново запускает применимые checks и повторяет coordinator checkpoint всего U1.
 
 U2 не активировать до PASS U1.
+
+
+## Correction 3 — результат
+
+Ада добавила ровно один expected route Consultant в `app/routes/not-found.test.ts`.
+
+Correction diff `52749be...fb1495a` подтверждён координатором:
+
+1. ровно 1 commit;
+2. ровно 1 файл — `app/routes/not-found.test.ts`;
+3. добавлена ровно 1 строка;
+4. strict `toEqual`, порядок routes и последний catch-all сохранены;
+5. production/runtime код не изменён.
+
+Новый stable exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+
+## Checkpoint 4 — head fb1495a
+
+Business-Мира заново запустила `run:ci` и `run:acceptance` на exact head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+
+Итог: **PASS**.
+
+### CI
+
+CI run `46214454363` завершился **success** целиком.
+
+Job `checks` — PASS:
+
+1. Protect accepted migration history.
+2. Lint.
+3. Typecheck.
+4. Test — все 3370 tests проходят; U1-F03 закрыт.
+5. Build.
+6. Build UI preview.
+7. Validate migration metadata.
+8. Verify Drizzle schema parity.
+
+Job `database` — PASS:
+
+1. clean PostgreSQL 17 migrations and constraints;
+2. production schema manifest parity;
+3. runtime privilege probes;
+4. split-authority web relation provisioning;
+5. credential diagnostics/recovery/bootstrap compensation checks;
+6. Worker build;
+7. split-Hyperdrive Worker smoke;
+8. Better Auth Complaints local HTTP smoke;
+9. AccountState late-deactivation smoke;
+10. protected Owner resource/alias smoke.
+
+### Connected acceptance
+
+Все запущенные exact-head connected acceptance завершились **PASS**; failing и active runs отсутствуют. В том числе: AP-10, SA01, SA03, SA04-J12/L3/M2/N/S/K5, SA05, SA06, SA07, SA08, AUTH-02b, AUTH-05, Topic Watch, Topic Bookmarks, Own topic title и Personal Mute/Block.
+
+### Закрытие findings
+
+1. U1-F01 — закрыт на final head: Lint PASS.
+2. U1-F02 — закрыт на final head: Typecheck PASS.
+3. U1-F03 — закрыт на final head: Test PASS.
+4. Новых подтверждённых source/runtime blockers на полном U1 checkpoint не найдено.
+
+## Решение U1
+
+**U1 coordinator checkpoint: PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+
+U1 принят как нижняя ступень stacked chain и не merge в `main` отдельно. Следующая ступень U2 разрешена только поверх этого accepted head.
+
+U2 активирован в draft PR `#406`, branch `feature/user-ai-u2`, base `feature/user-ai-u1` at `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`. Initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`. U3 остаётся заблокирован до coordinator PASS U2.
