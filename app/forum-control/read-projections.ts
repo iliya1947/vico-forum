@@ -1,0 +1,179 @@
+import { COMPLAINT_REASONS } from "../../db/complaints-domain";
+
+type Scalar = "text" | "number" | "boolean" | "scalar";
+type Shape = Scalar | RecordShape | readonly [Shape];
+interface RecordShape { readonly [key: string]: Shape }
+const record = (text = "", number = "", boolean = "", nested: RecordShape = {}): RecordShape => ({
+  ...Object.fromEntries(text.split(" ").filter(Boolean).map(key => [key, "text"])),
+  ...Object.fromEntries(number.split(" ").filter(Boolean).map(key => [key, "number"])),
+  ...Object.fromEntries(boolean.split(" ").filter(Boolean).map(key => [key, "boolean"])),
+  ...nested,
+});
+const page = (item: Shape) => record("", "total page", "hasMore", { items: [item] });
+const name = record("id name");
+const category = record("id name", "sectionCount topicCount postCount", "reserved");
+const section = record("id name", "topicCount postCount", "service", { category: name });
+const topicSummary = record("id title sourceLocale", "postCount", "isSolved");
+const evidence = record("id fileName detectedType path", "byteSize");
+const revision = record("id revisionId originalContent sourceLocale createdAt");
+const user = record("id name");
+const role = record("id slug displayName", "", "isSystem", { grants: ["text"] });
+const ownerEvent = record("id origin occurredAt recordedAt kind source quality", "", "", { monitorKeys: ["text"] });
+const adminEvent = record("eventId at action targetType targetId actorLabel targetLabel");
+const measure = record("id createdAt expiresAt liftedAt status initialReason latestChangeReason", "version usedAppeals", "pendingAppeal", { restrictions: ["text"] });
+const measureAppeal = record("id body status createdAt resolvedAt explanation remedy", "ordinal");
+const measureState = record("expiresAt", "version", "lifted", { restrictions: ["text"] });
+const weight = record("", COMPLAINT_REASONS.join(" "));
+const queueCase = record("id state kind topicId postId revisionId topicTitle topicLocale excerpt sourceLocale firstReportedAt lastReportedAt",
+  "version reportCount automaticPriority priorityOverride priority", "activeElsewhere", { reasons: weight });
+const appeal = record("id caseId decisionId topicId postId targetId status outcome argument reasoning side createdAt resolvedAt kind excerpt sourceLocale initialOutcome effectiveOutcome", "ordinal", "ownInitialDecision", { appellant: user });
+const decision = record("id outcome reasoning createdAt reviewerName");
+const contextPost = record("id topicId createdAt excerpt sourceLocale", "number", "truncated", { source: revision, author: user });
+const review = record("id previousCaseId state kind targetId topicId postId", "version automaticPriority priorityOverride priority independentReporterCount",
+  "activeElsewhere targetPresent", {
+    reported: revision, current: revision, currentTopicTitle: revision, decision,
+    reports: page(record("id reason explanation createdAt", "", "", { reporter: user })),
+    notes: page(record("id body createdAt", "", "", { author: user })),
+    evidence: page(evidence), context: page(contextPost),
+    topic: record("id authorId sectionId bestAnswerPostId duplicateRelationshipId", "", "isPinned isSolved", {
+      title: revision, duplicateOf: record("id"), pendingHelpDuplicateAppeal: record("id"),
+      bestAnswer: record("id solutionModerationStatus solutionOutdatedReason"),
+    }),
+  });
+const ownerHistory = record("", "", "", { entries: [ownerEvent],
+  coverage: [record("origin source state status quality reason count")] });
+const attachmentSecurity = record("id uploadId uploadedByUserId contextKey fileName declaredMime detectedType reason createdAt", "declaredByteSize");
+const hidden = record("id topicId kind parentPostId visibilityChangedAt currentRevisionId changedAt", "visibilityVersion",
+  "isHidden isOrdinary topicHidden parentUnavailable", { lastEvent: record("action at reason") });
+const monitors = record("area state", "", "", {
+  measures: [record("path", "", "", { value: "scalar" })],
+  areas: [record("area status", "", "", { sources: [record("id connection status observedAt code")] })],
+});
+
+export const readProjections = {
+  list_categories: record("structureVersion", "total", "", { items: [category] }),
+  read_category: record("structureVersion", "", "", { category, sections: page(section) }),
+  read_section: { ...section, structureVersion: "text" },
+  list_section_topics: record("structureVersion", "", "", { section, topics: page(topicSummary) }),
+  search_topics: record("", "", "", { items: [record("id title sourceLocale authorName activityAt", "postCount", "", {
+    section: name, category: name, tags: [record("key name")],
+  })] }),
+  list_structure_destinations: record("structureVersion", "total", "", { items: [record("id name", "", "", { category: name })] }),
+  read_topic_move_context: record("topicId locationVersion structureVersion", "", "isHidden", {
+    currentSection: record("id name", "", "", { category: name }),
+  }),
+  read_topic: record("id authorName sectionId bestAnswerPostId createdAt duplicateRelationshipId locationVersion structureVersion",
+    "visibilityVersion closureVersion", "isSolved isClosed needsDetails duplicateDisputed isPinned", {
+      title: revision, section, duplicateOf: record("id title"), tags: [record("key name")],
+      posts: [record("id kind parentPostId authorName createdAt editedAt solutionModerationStatus solutionOutdatedReason",
+        "visibilityVersion number", "", { body: revision, attachments: [evidence] })],
+    }),
+  read_post_revisions: record("", "", "", { items: [revision] }),
+  list_hidden_topics: record("", "", "", { items: [hidden] }),
+  list_hidden_posts: record("", "", "", { items: [hidden] }),
+  inspect_hidden_topic: hidden,
+  inspect_hidden_post: hidden,
+  read_hidden_post_revisions: record("", "", "", { items: [revision] }),
+  read_hidden_attachment: evidence,
+  read_attention_signals: record("", "page", "hasMore", { cases: [record("id type topicId kind createdAt authorName topicTitle title targetPostId", "", "", {
+    original: record("id title"), explanation: "text",
+  })] }),
+  read_attention_security: record("", "page", "hasMore", { events: [attachmentSecurity] }),
+  list_users: record("", "total", "", { items: [record("id name joinedAt identityKind")] }),
+  read_user_profile: record("id name bio joinedAt identityKind", "messageCount bestAnswerCount", "", { role }),
+  read_user_authorization: record("userId", "", "", { user, role, grants: ["text"], effectivePermissions: ["text"],
+    overrides: [record("permission permissionKey effect")] }),
+  read_user_measures: record("id name", "", "", { measures: [measure] }),
+  list_measures: record("", "nextPage", "", { appeals: [record("id measureId submittedAt targetUserId targetName", "ordinal")] }),
+  read_measure: { ...measure, targetUserId: "text", targetName: "text", canMutate: "boolean", appeals: [measureAppeal], timeline: [record("action occurredAt reason outcome remedy", "", "", { before: measureState, after: measureState })] },
+  read_role: role,
+  read_owner_user_private_profile: record("targetUserId email createdAt updatedAt observedAt", "", "emailVerified hasPassword", {
+    lifecycle: record("status deactivatedAt deactivatedByUserId retainAtLeastUntil"), linkedMethods: ["text"],
+    sessionCounts: record("active expiredRetained"),
+    sessions: [record("id createdAt expiresAt status deviceLabel recordedIp", "", "current")],
+    history: ownerHistory, nextHistoryCursor: "text",
+  }),
+  list_complaint_cases: record("", "total page", "hasMore", { cases: [queueCase] }),
+  read_complaint_triage: queueCase,
+  read_complaint_review: review,
+  read_complaint_context: contextPost,
+  read_complaint_evidence: evidence,
+  list_resolved_complaints: record("", "total page", "hasMore", { cases: [record("id caseId topicId postId targetId kind state outcome decidedAt resolvedAt lastReportedAt topicTitle sourceLocale text", "version reportCount independentReporterCount")] }),
+  read_complaint_history: record("", "total page", "hasMore", { events: [record("id kind type occurredAt createdAt moderatorName reason explanation noteBody decisionOutcome reasoning appealArgument appealSide appealOutcome appealReasoning reporterName reporterId appellantName appellantId", "priorityOverride appealOrdinal")] }),
+  list_pending_complaint_appeals: record("", "total page", "hasMore", { appeals: [appeal] }),
+  read_complaint_appeal: record("", "", "", { appeal, caseReview: review, appeals: [appeal] }),
+  read_complaint_appeal_context: contextPost,
+  read_complaint_appeal_evidence: evidence,
+  read_complaint_priority_settings: record("", "version", "", { weights: weight }),
+  read_admin_history: record("", "", "", { events: [adminEvent] }),
+  read_super_admin_overview: monitors,
+  read_monitor_system: monitors,
+  read_monitor_accounts: monitors,
+  read_monitor_security: monitors,
+  read_monitor_forum: monitors,
+  read_monitor_localization: monitors,
+  read_monitor_notifications: monitors,
+  read_monitor_files: monitors,
+  read_monitor_administration: monitors,
+  read_monitor_moderation: monitors,
+  read_monitor_background: monitors,
+  read_monitor_data: monitors,
+  read_monitor_integrations: monitors,
+  read_monitor_infrastructure: monitors,
+  read_owner_history: ownerHistory,
+  read_owner_event_log: ownerHistory,
+  read_registration_settings: record("", "version", "googleRegistrationEnabled emailRegistrationEnabled"),
+  read_authorization_settings: record("", "", "", { roles: [role] }),
+} as const satisfies Record<Exclude<import("./read-tool-contract").ReadToolName, "read_admin_overview">, RecordShape>;
+
+function fieldSchema(shape: Shape): object {
+  if (shape === "scalar") return { type: ["string", "number", "boolean", "null"] };
+  if (typeof shape === "string") return { type: [shape === "text" ? "string" : shape, "null"] };
+  if (shape instanceof Array) return { type: ["array", "null"], maxItems: 200, items: fieldSchema(shape[0]) };
+  return { anyOf: [projectionSchema(shape as RecordShape), { type: "null" }] };
+}
+
+export function projectionSchema(shape: RecordShape) {
+  return {
+    type: "object", additionalProperties: false, required: [],
+    properties: Object.fromEntries(Object.entries(shape).map(([key, field]) => [key, fieldSchema(field)])),
+  } as const;
+}
+
+/** Pick only explicitly named properties from canonical results. Truncation
+ * is reported by the enclosing receipt, never hidden as complete coverage. */
+export function projectRead(shape: RecordShape, input: unknown) {
+  let partial = false;
+  let textBudget = 12000;
+  function field(value: unknown, rule: Shape): unknown {
+    if (value === null) return null;
+    if (rule instanceof Array) {
+      if (!Array.isArray(value)) return undefined;
+      if (value.length > 200) partial = true;
+      return value.slice(0, 200).map(item => field(item, rule[0]) ?? null);
+    }
+    if (typeof rule === "object") {
+      if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+      const source = value as Record<string, unknown>;
+      return Object.fromEntries(Object.entries(rule).flatMap(([key, entry]) => {
+        if (!Object.hasOwn(source, key)) return [];
+        const result = field(source[key], entry);
+        return result === undefined ? [] : [[key, result]];
+      }));
+    }
+    if (rule === "text" || rule === "scalar") {
+      if (value instanceof Date && Number.isFinite(value.getTime())) value = value.toISOString();
+      if (typeof value === "string") {
+        const size = Math.min(value.length, 10000, textBudget);
+        textBudget -= size;
+        if (size < value.length) partial = true;
+        return value.slice(0, size);
+      }
+    }
+    if ((rule === "number" || rule === "scalar") && typeof value === "number" && Number.isFinite(value)) return value;
+    if ((rule === "boolean" || rule === "scalar") && typeof value === "boolean") return value;
+    return undefined;
+  }
+  const projection = field(input, shape) as Record<string, unknown> | undefined;
+  return { projection: projection ?? {}, partial };
+}

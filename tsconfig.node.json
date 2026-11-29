@@ -60,6 +60,8 @@
     "app/admin/access.server.ts",
     "app/admin/overview.server.ts",
     "app/admin/history.server.ts",
+    "app/admin/visibility-queue-path.ts",
+    "app/super-admin/history-query.server.ts",
     "app/admin/forum.server.ts",
     "app/admin/forum-paths.ts",
     "app/admin/history-path.ts",

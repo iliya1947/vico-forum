@@ -1,8 +1,8 @@
 import { forumControlScopes } from "./write-tool-contract";
 
 /**
- * Model-facing read/preparation inputs. Native domain filters, cursor binding,
- * protected projections and effects are connected in later bounded stages.
+ * Model-facing read and preparation inputs. Native readers validate filters
+ * and opaque cursors, and return closed protected projections.
  * A cursor is an opaque server-issued value, never an arbitrary query.
  */
 export type Field =
@@ -46,6 +46,9 @@ const reads = {
   read_category: object({ categoryId: id, search, cursor }, ["categoryId"]),
   read_section: object({ sectionId: id }, ["sectionId"]),
   list_section_topics: object({ sectionId: id, search, cursor }, ["sectionId"]),
+  search_topics: object({ search, cursor }, ["search"]),
+  list_structure_destinations: object({ kind: { type: "string", maxLength: 12, enum: ["categories", "sections"] }, parent: id, search, cursor }),
+  read_topic_move_context: object({ topicId: id }, ["topicId"]),
   read_topic: object({ topicId: id, cursor }, ["topicId"]),
   read_post_revisions: object({ topicId: id, postId: id, cursor }, ["topicId", "postId"]),
   list_hidden_topics: object({ cursor }),
@@ -54,7 +57,8 @@ const reads = {
   inspect_hidden_post: object({ topicId: id, postId: id }, ["topicId", "postId"]),
   read_hidden_post_revisions: object({ topicId: id, postId: id, cursor }, ["topicId", "postId"]),
   read_hidden_attachment: object({ topicId: id, postId: id, attachmentId: id }, ["topicId", "postId", "attachmentId"]),
-  read_attention_signals: object({ cursor }),
+  read_attention_signals: object({ cursor, group: { type: "string", maxLength: 32,
+    enum: ["mixed", "needs-details", "duplicate", "solution-outdated", "appeals", "needs-review"] } }),
   read_attention_security: object({ cursor }),
   list_users: browse,
   read_user_profile: object({ userId: id }, ["userId"]),
@@ -160,7 +164,7 @@ export function isValidPrepareTaskInput(value: unknown): boolean {
   if (task.mode === "single" && task.targets[0].steps.length !== 1) return false;
   if (task.mode === "compound" && task.targets[0].steps.length < 2) return false;
   const inspections = task.targets.flatMap(target => target.steps);
-  return new Set(inspections).size === inspections.length;
+  return inspections.length <= 100 && new Set(inspections).size === inspections.length;
 }
 
 // These operations create/use private transport records; the MCP annotation

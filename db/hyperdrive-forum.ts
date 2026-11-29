@@ -83,7 +83,7 @@ type ClientFactory = () => Client;
 export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
-): ForumReader {
+): ForumReader & Pick<DrizzleForumRepository, "readHelpPreparation"> {
   async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
     const client = clientFactory();
     try {
@@ -138,6 +138,7 @@ export function createHyperdriveForumReader(
     readHelpSolutionsForMe: (userId, filters) => read((repository) => repository.readHelpSolutionsForMe(userId, filters)),
     searchHelpSolutionsSimilar: (query, limit) => read((repository) => repository.searchHelpSolutionsSimilar(query, limit)),
     readPendingHelpDuplicateAppeal: (topicId) => read((repository) => repository.readPendingHelpDuplicateAppeal(topicId)),
+    readHelpPreparation: (topicId, originalTopicId) => read(repository => repository.readHelpPreparation(topicId, originalTopicId)),
     readHelpSignal: (id) => read((repository) => repository.readHelpSignal(id)),
     readCategory: (id, pinnedTopicsPerSection) => read((repository) => repository.readCategory(id, pinnedTopicsPerSection)),
     readSection: (id) => read((repository) => repository.readSection(id)),

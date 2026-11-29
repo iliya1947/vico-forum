@@ -154,6 +154,16 @@ export async function appendStructureHistory(
 
 export class PostgresAdminHistoryReader implements AdminHistoryReader {
   constructor(private readonly database: Pick<Pool, "query">) {}
+  /** Existing authorization writers append their events atomically while
+   * serialized by the authorization mutex. This position catches A→B→A
+   * changes without assuming the current role values alone identify a version. */
+  async authorizationPosition(): Promise<string> {
+    const result = await this.database.query<{ position: string }>(
+      "select coalesce(max(position),0)::text as position from admin_history " +
+      "where action in ('role.created','role.renamed','role.deleted','role.grantsChanged','user.roleAssigned','user.overrideChanged')");
+    return result.rows[0].position;
+  }
+
   async read(cursor?: HistoryCursor, limit = 25): Promise<AdminHistoryPage> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Invalid history page size");
     const result = await this.database.query<{

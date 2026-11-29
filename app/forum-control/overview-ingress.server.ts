@@ -4,10 +4,13 @@ import { ForumControlDenied, type ForumControlGrant } from "./delegation-admissi
 import { admitForumControlAccessToken } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import { createAdminOverviewReader } from "./admin-overview.server";
+import { createCanonicalReads, type ControlReadConfig } from "./canonical-reads.server";
+import { createPreflight } from "./preflight.server";
+import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, type OverviewRequestRow, type OverviewOutcome } from "./request-store.server";
 import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
-import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTransportUuid,
-  parseOverviewRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
+import { canonicalJson, decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
+  inspectionOperation, parseReadRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 
 const root = "/api/forum-control/";
@@ -16,7 +19,7 @@ export function isForumControlIngress(path: string): boolean { return path.start
 type Defer = (task: Promise<void>) => void;
 export type OverviewIngress = (request: Request, defer?: Defer) => Promise<Response>;
 
-export interface OverviewIngressConfig {
+export interface OverviewIngressConfig extends Omit<ControlReadConfig, "ownerUserId" | "cursorSecret"> {
   readonly origin: string;
   readonly oauth: ForumControlOAuthConfig;
   readonly inbox: GitHubInboxBinding;
@@ -30,9 +33,12 @@ function envelope(row: OverviewRequestRow, kind: InboxEnvelope["kind"]): InboxEn
   return { version: 1, kind, ref: kind === "request" ? row.requestRef : row.receiptRef, requestId: row.id };
 }
 type Status = "pending" | "read-ok" | "denied" | "conflict" | "stale" | "unavailable" | "outcome-unknown";
-function reply(id: string, status: Status, code: string, statusOnly = false, published?: OverviewOutcome) {
-  const receipt = { requestId: id, op: "read_admin_overview", status, code,
-    ...(published?.status === "read-ok" ? { result: published.result } : {}) };
+function reply(id: string, status: Status, code: string, statusOnly = false, published?: OverviewOutcome, tool = "read_admin_overview") {
+  const inspection = inspectionOperation(tool);
+  const planning = tool === "prepare_task" || tool === "read_task_status";
+  const field = inspection ? "inspection" : planning ? "task" : "result";
+  const receipt = { requestId: id, ...(!planning ? { op: inspection ?? tool } : {}), status, code,
+    ...(published?.status === "read-ok" ? { [field]: published.result } : {}) };
   if (!statusOnly) return Response.json(receipt, { headers });
   const transport = published ? "published" : status === "pending" ? "pending"
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
@@ -48,6 +54,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       config.inbox.repositoryId !== config.oauth.repositoryId || !config.clientSecret || !config.webhookSecret)
     throw new Error("Invalid forum control ingress binding");
   const reader = createAdminOverviewReader(config.connectionString, config.oauth.ownerUserId);
+  const canonical = () => createCanonicalReads({ ...config, cursorSecret: config.webhookSecret, ownerUserId: config.oauth.ownerUserId });
   async function withDb<T>(work: (db: ReturnType<typeof createWebClient>, store: PostgresOverviewRequests) => Promise<T>): Promise<T> {
     const db = createWebClient(config.connectionString);
     try { await db.connect(); return await work(db, new PostgresOverviewRequests(db, config.oauth)); }
@@ -91,38 +98,71 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   async function execute(row: OverviewRequestRow): Promise<void> {
     const claimed = await storage(store => store.claim(row.id));
     if (!claimed) return;
-    let grant: ForumControlGrant | undefined;
-    const finished = await storage(store => store.completeOverview(row.id, current => {
-      grant = current;
-      return reader.read(current);
-    }));
-    if (finished && grant) await publishReceipt(finished, grant);
+    if (claimed.tool === "read_admin_overview") {
+      let grant: ForumControlGrant | undefined;
+      const finished = await storage(store => store.completeOverview(row.id, current => {
+        grant = current;
+        return reader.read(current);
+      }));
+      if (finished && grant) await publishReceipt(finished, grant);
+      return;
+    }
+    const context = await storage(store => store.readClaimed(row.id));
+    if (!context) return;
+    const { grant, request } = context;
+    const reads = canonical();
+    const plan = createPreflight(reads, config.webhookSecret);
+    const outcome = isReadToolName(request.tool) && request.tool !== "read_admin_overview"
+      ? await reads.read(request.tool, request.arguments, grant)
+      : await storage(store => plan(request, grant, store.readArtifact.bind(store)));
+    const finished = await storage(store => store.completeOverview(row.id, async () => outcome));
+    if (finished) await publishReceipt(finished, grant);
   }
 
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
-    if (row.expired) return reply(row.id, row.startedAt && !row.finishedAt ? "outcome-unknown" : "stale", "delivery-expired", statusOnly);
-    if (!row.finishedAt) return reply(row.id, "pending", row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered", statusOnly);
+    if (row.expired) return reply(row.id, row.startedAt && !row.finishedAt ? "outcome-unknown" : "stale", "delivery-expired", statusOnly, undefined, row.tool);
+    if (!row.finishedAt) return reply(row.id, "pending", row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered", statusOnly, undefined, row.tool);
     let commentId: string | null;
     try { commentId = await publishReceipt(row, grant); }
     catch (error) {
       if (error instanceof ForumControlDenied) throw error;
-      return reply(row.id, "pending", "receipt-unavailable", statusOnly);
+      return reply(row.id, "pending", "receipt-unavailable", statusOnly, undefined, row.tool);
     }
-    if (!commentId) return reply(row.id, "pending", "receipt-unverified", statusOnly);
+    if (!commentId) return reply(row.id, "pending", "receipt-unverified", statusOnly, undefined, row.tool);
     // Re-admit the actual bearer after external IO, not only a captured
     // grant snapshot. The protected read additionally checks the live grant,
     // current permission projection and matching receipt under row locks.
     const current = await admit(request);
-    const outcome = await storage(store => store.readPublished(row.id, current, row.receiptRef,
-      commentId!, reader.canReadResult));
+    let args: Record<string, unknown> = {};
+    let outcome = await storage(store => store.readPublished(row.id, current, row.receiptRef, commentId!,
+      async (_grant, _tool, input) => { args = input; return true; }));
+    if (outcome?.status === "read-ok") {
+      const tool = row.tool;
+      if (tool === "read_admin_overview" && !await reader.canReadResult(current))
+        return reply(row.id, "denied", "result-unavailable", statusOnly, undefined, tool);
+      if (isReadToolName(tool) && tool !== "read_admin_overview" && (
+          tool === "read_topic" || tool === "search_topics" || tool === "list_section_topics" || tool === "read_post_revisions" ||
+          tool.startsWith("read_hidden_") || tool.startsWith("list_hidden_") || tool.startsWith("inspect_hidden_") ||
+          tool.startsWith("read_complaint_") || tool.startsWith("list_complaint_") ||
+          tool.startsWith("list_pending_complaint_") || tool.startsWith("list_resolved_") ||
+          tool.startsWith("read_user_") || tool === "read_measure" || tool === "read_owner_user_private_profile")) {
+        const fresh = await canonical().read(tool, args, current);
+        if (fresh.status !== "read-ok" || !isRecord(fresh.result.projection) ||
+            canonicalJson(fresh.result.projection) !== canonicalJson(outcome.result.projection))
+          return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
+      }
+      const finalGrant = await admit(request);
+      outcome = await storage(store => store.readPublished(row.id, finalGrant, row.receiptRef,
+        commentId!, async () => true));
+    }
     if (!outcome) {
       const latest = await storage(store => store.inspect(row.id, current));
-      if (latest?.expired) return reply(row.id, "stale", "delivery-expired", statusOnly);
-      if (latest && latest.receiptCommentId !== commentId) return reply(row.id, "pending", "receipt-state-changed", statusOnly);
-      return reply(row.id, "denied", "result-unavailable", statusOnly);
+      if (latest?.expired) return reply(row.id, "stale", "delivery-expired", statusOnly, undefined, row.tool);
+      if (latest && latest.receiptCommentId !== commentId) return reply(row.id, "pending", "receipt-state-changed", statusOnly, undefined, row.tool);
+      return reply(row.id, "denied", "result-unavailable", statusOnly, undefined, row.tool);
     }
-    return reply(row.id, outcome.status, outcome.status === "read-ok" ? "overview" : "overview-" + outcome.status,
-      statusOnly, outcome);
+    return reply(row.id, outcome.status, outcome.code ?? (outcome.status === "read-ok" ? "overview" : "overview-" + outcome.status),
+      statusOnly, outcome, row.tool);
   }
 
   return async (request, defer) => {
@@ -147,11 +187,13 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     if (origin !== null && origin !== config.origin) return reject(403);
     const statusOnly = url.pathname === root + "status";
     let requestId: string | undefined;
+    let requestedTool: string | undefined;
     let durableStateMayExist = false;
     try {
       const grant = await admit(request);
       if (url.pathname === root + "request") {
-        const input = await parseOverviewRequest(request);
+        const input = await parseReadRequest(request);
+        requestedTool = input.tool;
         requestId = input.requestId;
         durableStateMayExist = true;
         const row = await storage(store => store.register(input, grant));
@@ -159,7 +201,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           try {
             const message = envelope(row, "request");
             if (!await config.github.find(message, row.createdAt)) await config.github.publish(message);
-          } catch { return reply(row.id, "pending", "request-delivery-unconfirmed"); }
+          } catch { return reply(row.id, "pending", "request-delivery-unconfirmed", false, undefined, row.tool); }
         }
       } else {
         const body = decodeTransportJson(await readBoundedBody(request, 4096));
@@ -172,8 +214,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     } catch (error) {
       if (error instanceof InvalidTransportInput) return reject(400);
       if (error instanceof ForumControlDenied) return reject(401);
-      if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly);
-      return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly) : reject(503);
+      if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
+      return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
     }
   };
 }

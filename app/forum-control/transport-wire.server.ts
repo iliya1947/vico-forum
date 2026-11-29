@@ -1,3 +1,8 @@
+import { isReadToolName, isValidPrepareTaskInput, isValidReadToolInput, matchesInputSchema, taskStatusInputSchema } from "./read-tool-contract";
+import { isValidInspectionInput } from "./inspection-tool-contract";
+import { isWriteToolName } from "./write-tool-contract";
+import { sha256Text } from "../localization/fingerprint";
+
 /** Stage B wire boundaries. A parsed envelope is not an authorization grant. */
 export class InvalidTransportInput extends Error {
   constructor() { super("Invalid forum control transport input"); this.name = "InvalidTransportInput"; }
@@ -95,6 +100,47 @@ export async function overviewRequestDigest(request: OverviewTransportRequest): 
   const canonical = JSON.stringify({ version: request.version, tool: request.tool, requestId: request.requestId, arguments: {} });
   const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export interface ReadTransportRequest {
+  readonly version: 1;
+  readonly tool: string;
+  readonly requestId: string;
+  readonly arguments: Record<string, unknown>;
+}
+
+export function inspectionOperation(tool: string) {
+  const operation = tool.startsWith("inspect_") ? tool.slice(8) : "";
+  return isWriteToolName(operation) ? operation : null;
+}
+
+export function isReadTransportRequest(value: unknown): value is ReadTransportRequest {
+  if (!exactKeys(value, ["version", "tool", "requestId", "arguments"]) || value.version !== 1 ||
+      typeof value.tool !== "string" || !isTransportUuid(value.requestId) || !isRecord(value.arguments)) return false;
+  if (isReadToolName(value.tool)) return isValidReadToolInput(value.tool, value.arguments);
+  const operation = inspectionOperation(value.tool);
+  if (operation) return isValidInspectionInput(operation, value.arguments);
+  if (value.tool === "prepare_task") return isValidPrepareTaskInput(value.arguments);
+  return value.tool === "read_task_status" && matchesInputSchema(taskStatusInputSchema, value.arguments);
+}
+
+export async function parseReadRequest(request: Request): Promise<ReadTransportRequest> {
+  if (!isJsonPost(request)) throw new InvalidTransportInput();
+  const body = decodeTransportJson(await readBoundedBody(request, 65536));
+  if (!isReadTransportRequest(body)) throw new InvalidTransportInput();
+  return body;
+}
+
+export function canonicalJson(value: unknown): string {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (isRecord(value)) return "{" + Object.keys(value).sort().map(key =>
+    JSON.stringify(key) + ":" + canonicalJson(value[key])).join(",") + "}";
+  return JSON.stringify(value);
+}
+
+export function readRequestDigest(request: ReadTransportRequest): Promise<string> {
+  if (request.tool === "read_admin_overview") return overviewRequestDigest({ ...request, tool: "read_admin_overview", arguments: {} });
+  return sha256Text(canonicalJson(request));
 }
 
 export interface InboxEnvelope {

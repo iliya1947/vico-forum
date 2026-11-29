@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0080_forum_control_request",
+  "targetMigration": "0081_forum_control_stage_c",
   "tables": {
     "account": {
       "columns": [
@@ -3951,6 +3951,42 @@
           "type": "jsonb",
           "nullable": true,
           "defaultSha256": null
+        },
+        {
+          "name": "tool",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": "8395449dbb19f06afd09b3f23f5c0ae1bf617903c04a8bfccab42406bcdc2eb7"
+        },
+        {
+          "name": "input",
+          "type": "jsonb",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "artifact_id",
+          "type": "uuid",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "artifact",
+          "type": "jsonb",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "outcome_code",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "artifact_expires_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
         }
       ],
       "primaryKeys": [
@@ -3962,6 +3998,13 @@
         }
       ],
       "uniqueConstraints": [
+        {
+          "name": "forum_control_request_artifact_id_unique",
+          "columns": [
+            "artifact_id"
+          ],
+          "nullsNotDistinct": false
+        },
         {
           "name": "forum_control_request_receipt_ref_unique",
           "columns": [
@@ -3980,6 +4023,19 @@
       "foreignKeys": [],
       "checks": [],
       "indexes": [
+        {
+          "name": "forum_control_request_artifact_expires_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "artifact_expires_at",
+              "order": "asc",
+              "nulls": "last"
+            }
+          ],
+          "predicateSha256": null
+        },
         {
           "name": "forum_control_request_expires_at_idx",
           "unique": false,

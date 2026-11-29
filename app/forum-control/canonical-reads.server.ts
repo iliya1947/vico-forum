@@ -1,0 +1,388 @@
+import { requireAdminActorAccess } from "../admin/access.server";
+import { parseHistoryCursor } from "../admin/history.server";
+import { hiddenQueueQuery } from "../admin/visibility-queue-path";
+import { parseOwnerHistoryQuery } from "../super-admin/history-query.server";
+import { complaintId, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
+import type { PermissionKey } from "../authorization/catalog";
+import type { IntegrationRuntimeFacts } from "../observability/integration-runtime";
+import { createHyperdriveAdminForum } from "../../db/hyperdrive-admin-forum";
+import { createHyperdriveAdminUsers } from "../../db/hyperdrive-admin-users";
+import { createHyperdriveAdminHistory } from "../../db/hyperdrive-admin-history";
+import { createHyperdriveForumReader } from "../../db/hyperdrive-forum";
+import { createHyperdriveForumStructureReader } from "../../db/hyperdrive-forum-structure-reader";
+import { createHyperdriveHiddenQueue } from "../../db/hyperdrive-private-visibility-queue";
+import { createHyperdriveForumAttachmentStore } from "../../db/hyperdrive-forum-attachments";
+import { createHyperdriveUserMeasures } from "../../db/hyperdrive-user-measures";
+import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization";
+import { createHyperdriveOwnerProfile } from "../../db/hyperdrive-owner-profile";
+import { createHyperdriveComplaintQueue } from "../../db/hyperdrive-complaint-queue";
+import { createHyperdriveComplaintReview } from "../../db/hyperdrive-complaint-review";
+import { createHyperdriveComplaintAppeal } from "../../db/hyperdrive-complaint-appeal";
+import { createHyperdriveRegistrationSettings } from "../../db/hyperdrive-registration-settings";
+import { createHyperdriveOwnerSystem } from "../../db/hyperdrive-owner-system";
+import { createHyperdriveOwnerOverview } from "../../db/hyperdrive-owner-overview";
+import { createHyperdriveOwnerLocalization } from "../../db/hyperdrive-owner-localization";
+import { createHyperdriveOwnerFiles } from "../../db/hyperdrive-owner-files";
+import { createHyperdriveOwnerData } from "../../db/hyperdrive-owner-data";
+import { createHyperdriveOwnerIntegrations } from "../../db/hyperdrive-owner-integrations";
+import { withForumAdministrativeRestrictions } from "../../db/user-measure-admin-forum";
+import { StructureForbiddenError, StructureValidationError } from "../../db/forum-structure";
+import { HiddenQueueForbiddenError } from "../../db/private-visibility-queue";
+import { UserMeasureForbiddenError } from "../../db/user-measure-authority";
+import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotFoundError } from "../../db/user-measures";
+import { AuthorizationNotFoundError } from "../../db/authorization-repository";
+import type { ForumControlGrant } from "./delegation-admission.server";
+import { scopedReadCursor } from "./read-cursor.server";
+import { isRecord } from "./transport-wire.server";
+import { projectRead, readProjections } from "./read-projections";
+import type { ReadToolName } from "./read-tool-contract";
+import type { OverviewOutcome } from "./request-store.server";
+
+type Args = Record<string, unknown>;
+type ReadName = Exclude<ReadToolName, "read_admin_overview">;
+type Scope = "web" | "combined" | "placeholder";
+export class ReadRejected extends Error {
+  constructor(readonly status: "denied" | "stale" | "conflict", readonly code: string) { super(code); }
+}
+const denied = () => new ReadRejected("denied", "resource-unavailable");
+const invalidCursor = () => new ReadRejected("conflict", "invalid-cursor-or-filter");
+const missing = <T>(result: T | null | undefined): T => {
+  if (result == null) throw denied();
+  return result;
+};
+
+export function classifyReadFailure(error: unknown): OverviewOutcome {
+  if (error instanceof ReadRejected) return { status: error.status, code: error.code };
+  if (error instanceof StructureValidationError || error instanceof ComplaintInputError || error instanceof InvalidUserMeasureInputError || error instanceof UserMeasureConflictError || error instanceof RangeError)
+    return { status: "conflict", code: "invalid-filter-or-input" };
+  if (error instanceof HiddenQueueForbiddenError || error instanceof StructureForbiddenError ||
+      error instanceof ComplaintForbiddenError || error instanceof ComplaintNotFoundError ||
+      error instanceof UserMeasureForbiddenError || error instanceof UserMeasureNotFoundError || error instanceof AuthorizationNotFoundError ||
+      (error instanceof Response && [401, 403, 404].includes(error.status))) return { status: "denied", code: "resource-unavailable" };
+  if (error instanceof Response && error.status === 400) return { status: "conflict", code: "invalid-filter-or-input" };
+  return { status: "unavailable", code: "canonical-reader-unavailable" };
+}
+
+interface Page {
+  value: unknown;
+  next?: string | number | Record<string, unknown> | null;
+  source?: Scope;
+  partial?: boolean;
+  unavailable?: boolean;
+  observedAt?: string;
+}
+const resultPage = (value: unknown, next?: Page["next"]): Page => ({ value, next });
+const numberPage = (value: unknown): number => {
+  if (value === undefined || value === null) return 0;
+  if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 10000) throw invalidCursor();
+  return Number(value);
+};
+function textCursor(value: unknown): string | undefined {
+  if (value === undefined || typeof value === "string") return value;
+  throw invalidCursor();
+}
+function keyed(value: unknown, timestamp: string) {
+  if (value === undefined) return undefined;
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value[timestamp] !== "string") throw invalidCursor();
+  return { id: value.id, timestamp: String(value[timestamp]) };
+}
+function pageSlice<T extends { id: string }>(items: T[], before: unknown, size: number) {
+  const offset = before === undefined ? 0 : items.findIndex(item => item.id === before) + 1;
+  if (before !== undefined && offset === 0) throw invalidCursor();
+  const values = items.slice(offset, offset + size);
+  return { items: values, next: offset + values.length < items.length ? values.at(-1)?.id : null };
+}
+function flattenMonitors(area: string, value: unknown): Page {
+  const measures: Array<{ path: string; value: string | number | boolean | null }> = [];
+  let partial = false;
+  // Input comes only from server-owned, already bounded Super-admin DTOs.
+  function visit(node: unknown, path: string, depth: number) {
+    if (depth > 8 || measures.length >= 200) { partial = true; return; }
+    if (typeof node === "string" || typeof node === "number" || typeof node === "boolean" || node === null) {
+      if (["quality", "status"].some(key => path.endsWith("." + key)) &&
+          ["unavailable", "partial", "incompatible", "limited", "degraded"].includes(String(node))) partial = true;
+      measures.push({ path, value: node });
+    } else if (Array.isArray(node)) {
+      node.forEach((item, index) => visit(item, path + "." + index, depth + 1));
+    } else if (isRecord(node)) {
+      for (const [key, entry] of Object.entries(node)) {
+        if (!/^[A-Za-z0-9_.-]{1,100}$/.test(key) || /token|secret|passwordHash|objectKey|payload|url|recent/i.test(key)) continue;
+        visit(entry, path + "." + key, depth + 1);
+      }
+    }
+  }
+  visit(value, area, 0);
+  return { value: { area, measures }, partial };
+}
+
+export interface ControlReadConfig {
+  connectionString: string;
+  cursorSecret: string;
+  ownerUserId: string;
+  localizationConnectionString?: string;
+  mode?: string;
+  integrationFacts?: IntegrationRuntimeFacts;
+}
+
+export function createCanonicalReads(config: ControlReadConfig) {
+  const { connectionString: db, ownerUserId: owner } = config;
+  const authorization = withForumAdministrativeRestrictions(createHyperdriveAuthorization(db, undefined, owner), db, undefined, owner);
+  const forum = createHyperdriveForumReader(db);
+  const admin = createHyperdriveAdminForum(db);
+  const adminHistory = createHyperdriveAdminHistory(db);
+  const structure = createHyperdriveForumStructureReader(db, authorization, owner);
+  const hidden = createHyperdriveHiddenQueue(db, authorization);
+  const users = createHyperdriveAdminUsers(db);
+  const measures = createHyperdriveUserMeasures(db, owner);
+  const profile = createHyperdriveOwnerProfile(db);
+  const queue = createHyperdriveComplaintQueue(db, authorization, undefined, owner);
+  const review = createHyperdriveComplaintReview(db, authorization, undefined, owner);
+  const appeal = createHyperdriveComplaintAppeal(db, authorization, undefined, owner);
+  const system = createHyperdriveOwnerSystem(db, config.mode ?? "local", owner);
+  const registrations = createHyperdriveRegistrationSettings(db, owner);
+  const requirePermission = async (actor: string, key: PermissionKey) => {
+    if (!await authorization.forUser(actor).has(key)) throw denied();
+  };
+  const requireForum = async (actor: string) => {
+    if (!(await requireAdminActorAccess(authorization, actor)).canReadForum) throw denied();
+  };
+
+  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant) => Promise<Page>> = {
+    list_categories: async (actor, args, position) => {
+      await requireForum(actor);
+      const page = await admin.listCategories({search: String(args.search ?? "").trim(), after: textCursor(position)});
+      return resultPage(page, page.next);
+    },
+    read_category: async (actor, args, position) => {
+      await requireForum(actor);
+      const page = missing(await admin.readCategory(String(args.categoryId), {search: String(args.search ?? "").trim(), after: textCursor(position)}));
+      return resultPage(page, page.sections.next);
+    },
+    read_section: async (actor, args) => {
+      await requireForum(actor);
+      return resultPage(missing(await admin.readSection(String(args.sectionId))));
+    },
+    list_section_topics: async (actor, args, position) => {
+      await requireForum(actor);
+      const page = missing(await admin.readSectionTopics(String(args.sectionId), {search: String(args.search ?? "").trim(), after: textCursor(position)}));
+      return resultPage(page, page.topics.next);
+    },
+    search_topics: async (actor, args, position) => {
+      await requireForum(actor);
+      const query = String(args.search).normalize("NFKC").trim().replace(/\s+/gu, " ");
+      const page = pageSlice(await forum.search(query, 100), position, 25);
+      return resultPage({ items: page.items }, page.next);
+    },
+    list_structure_destinations: async (actor, args, position) => {
+      const kind = args.kind === "categories" ? "categories" : "sections";
+      if (kind === "categories" && args.parent !== undefined) throw invalidCursor();
+      const page = await structure.listDestinations(actor, { kind, search: String(args.search ?? "").trim(),
+        parent: args.parent === undefined ? undefined : String(args.parent), after: textCursor(position) });
+      return resultPage(page, page.next);
+    },
+    read_topic_move_context: async (actor, args) => resultPage(missing(await structure.readMoveContext(actor, String(args.topicId)))),
+    read_topic: async (actor, args, position) => {
+      await requireForum(actor);
+      const topic = missing(await forum.readTopicPage(String(args.topicId)));
+      const posts = pageSlice(topic.posts, position, 15);
+      const move = await structure.readMoveContext(actor, topic.id);
+      return resultPage({ ...topic, posts: posts.items, locationVersion: move?.locationVersion, structureVersion: move?.structureVersion }, posts.next);
+    },
+    read_post_revisions: async (actor, args, position) => {
+      await requireForum(actor);
+      await requirePermission(actor, "forum.post.history.read");
+      const page = pageSlice(await forum.readPostHistory(String(args.postId), String(args.topicId)), position, 15);
+      if (!page.items.length && position === undefined) throw denied();
+      return resultPage(page, page.next);
+    },
+    list_hidden_topics: (actor, _args, pos) => hiddenList(actor, "topic", pos),
+    list_hidden_posts: (actor, _args, pos) => hiddenList(actor, "post", pos),
+    inspect_hidden_topic: async (actor, args) => resultPage(missing(await hidden.inspect(actor, {kind: "topic", topicId: String(args.topicId)}))),
+    inspect_hidden_post: async (actor, args) => resultPage(missing(await hidden.inspect(actor, {kind: "post", topicId: String(args.topicId), postId: String(args.postId)}))),
+    read_hidden_post_revisions: async (actor, args, position) => {
+      await requirePermission(actor, "forum.post.history.read");
+      const before = keyed(position, "createdAt");
+      const value = await hidden.revisions(actor, { kind: "post", topicId: String(args.topicId), postId: String(args.postId) },
+        before && { createdAt: before.timestamp, id: before.id });
+      return resultPage(value, value.next ? {...value.next} : null);
+    },
+    read_hidden_attachment: async (actor, args) => {
+      const item = missing(await hidden.attachment(actor, String(args.topicId), String(args.postId), String(args.attachmentId)));
+      return resultPage({ ...item, path: "/en/admin/forum/topics/" + encodeURIComponent(String(args.topicId)) + "/posts/" +
+        encodeURIComponent(String(args.postId)) + "/attachments/" + encodeURIComponent(String(args.attachmentId)) });
+    },
+    read_attention_signals: async (actor, args, position) => {
+      const resolver = authorization.forUser(actor);
+      const [needs, solution, duplicate] = await Promise.all([resolver.has("forum.helpNeedsDetails.manage"),
+        resolver.has("forum.solution.manageAny"), resolver.has("forum.helpDuplicate.manage")]);
+      if (!needs && !solution && !duplicate) throw denied();
+      const group = (args.group ?? "mixed") as import("../../db/forum-repository").ForumAttentionQueueGroup;
+      const page = await forum.readHelpAttentionCases(group, { signalKinds: [
+        ...(needs ? ["needs-details" as const] : []),
+        ...(solution ? ["needs-review" as const, "solution-outdated" as const] : []),
+        ...(duplicate ? ["duplicate" as const] : [])], appeals: duplicate }, numberPage(position));
+      return resultPage(page, page.hasMore ? page.page + 1 : null);
+    },
+    read_attention_security: async (actor, _args, position) => {
+      await requirePermission(actor, "forum.attachmentSecurity.read");
+      const page = await createHyperdriveForumAttachmentStore(db).readSecurityAttachmentEvents(numberPage(position));
+      return resultPage(page, page.hasMore ? numberPage(position) + 1 : null);
+    },
+    list_users: async (actor, args, position) => {
+      await requirePermission(actor, "admin.users.read");
+      const page = await users.listUsers({search: String(args.search ?? "").trim(), after: textCursor(position)});
+      return resultPage(page, page.next);
+    },
+    read_user_profile: async (_actor, args) => resultPage(missing(await forum.readProfile(String(args.userId)))),
+    read_user_authorization: async (actor, args) => {
+      await requirePermission(actor, "access.authorization.manage");
+      const state = await authorization.readUserManagementState(String(args.userId));
+      return resultPage({ userId: state.userId, ...state.authorization,
+        overrides: Object.entries(state.authorization.overrides).map(([permission, effect]) => ({ permission, effect })) });
+    },
+    read_user_measures: async (actor, args, position) => {
+      const value = missing(await measures.adminTarget(actor, String(args.userId)));
+      const page = pageSlice(value.measures, position, 20);
+      return resultPage({ ...value, measures: page.items }, page.next);
+    },
+    list_measures: async (actor, _args, position) => {
+      const page = await measures.adminPendingAppeals(actor, numberPage(position));
+      return resultPage(page, page.nextPage);
+    },
+    read_measure: async (actor, args) => resultPage(missing(await measures.adminDetail(actor, String(args.measureId)))),
+    read_role: async (actor, args) => {
+      await requirePermission(actor, "access.authorization.manage");
+      return resultPage(missing(await authorization.readRole(String(args.roleId))));
+    },
+    read_owner_user_private_profile: async (actor, args, position, grant) => {
+      const target = String(args.userId);
+      const sessionCursor = isRecord(position) ? position.sessions : position;
+      const historyCursor = isRecord(position) ? position.history : undefined;
+      const account = missing(await profile.readTarget({ targetId: target, viewerUserId: actor,
+        currentSessionId: grant.sessionId, before: sessionCursor === null ? undefined : textCursor(sessionCursor) }));
+      const history = historyCursor === null ? { entries: [], next: null } : await profile.readHistory(target, textCursor(historyCursor));
+      const sessions = sessionCursor === null ? null : account.nextSessionsCursor;
+      return resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
+        sessions || history.next ? { sessions, history: history.next } : null);
+    },
+    list_complaint_cases: async (actor, args) => resultPage(await queue.readQueue(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
+    read_complaint_triage: async (actor, args) => resultPage(await queue.readTriage(actor, complaintId(args.caseId))),
+    read_complaint_review: async (actor, args) => resultPage(await review.read(actor, complaintId(args.caseId), reviewPages(args))),
+    read_complaint_context: async (actor, args) => resultPage(await review.context(actor, complaintId(args.caseId), complaintId(args.postId))),
+    read_complaint_evidence: async (actor, args) => {
+      const [id, asset] = [complaintId(args.caseId), complaintId(args.attachmentId)];
+      const { fileName, byteSize } = await review.evidence(actor, id, asset);
+      return resultPage({ id: asset, fileName, byteSize, path: "/en/attention/complaints/" + encodeURIComponent(id) + "/evidence/" + encodeURIComponent(asset) });
+    },
+    list_resolved_complaints: async (actor, args) => resultPage(await queue.readResolvedHistory(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
+    read_complaint_history: async (actor, args) => resultPage(await queue.readHistoryTimeline(actor, complaintId(args.caseId), numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
+    list_pending_complaint_appeals: async (actor, args) => resultPage(await appeal.pendingQueue(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
+    read_complaint_appeal: async (actor, args) => resultPage(await appeal.review(actor, complaintId(args.caseId), complaintId(args.appealId), reviewPages(args))),
+    read_complaint_appeal_context: async (actor, args) => resultPage(await appeal.context(actor, complaintId(args.caseId), complaintId(args.appealId), complaintId(args.postId))),
+    read_complaint_appeal_evidence: async (actor, args) => {
+      const [id, aid, asset] = [complaintId(args.caseId), complaintId(args.appealId), complaintId(args.attachmentId)];
+      const { fileName, byteSize } = await appeal.evidence(actor, id, aid, asset);
+      return resultPage({ id: asset, fileName, byteSize, path: "/en/attention/complaints/" + encodeURIComponent(id) +
+        "/appeals/" + encodeURIComponent(aid) + "/evidence/" + encodeURIComponent(asset) });
+    },
+    read_complaint_priority_settings: async actor => resultPage(await queue.readPrioritySettings(actor)),
+    read_admin_history: async (actor, _args, position) => {
+      await requirePermission(actor, "admin.history.read");
+      const query = new URL("https://internal.invalid/");
+      if (position !== undefined) query.searchParams.set("before", textCursor(position)!);
+      const { events, next } = await adminHistory.read(parseHistoryCursor(query.href));
+      return resultPage({ events: events.map(event => ({ eventId: event.id, at: event.at, actorLabel: event.actorLabel,
+        action: event.change.action, targetType: event.change.targetType, targetId: event.change.targetId, targetLabel: event.change.targetLabel })) }, next?.position);
+    },
+    read_super_admin_overview: async () => {
+      if (!config.localizationConnectionString || !config.integrationFacts) return { value: {}, unavailable: true };
+      const value = await createHyperdriveOwnerOverview(db, config.localizationConnectionString, owner, config.mode ?? "local", config.integrationFacts, () => null).readCurrent();
+      const monitors = flattenMonitors("overview", {
+        figures: value.areas.map(area => ({ area: area.area, figures: area.figures.slice(0, 3) })),
+        recording: value.recording, recentUnavailable: value.recentUnavailable, terminalCoverage: value.terminalCoverage,
+      });
+      const summary = monitors.value as Record<string, unknown>;
+      return { ...monitors, value: { ...summary, areas: value.areas.map(({area, status, sources}) => ({ area, status, sources })) },
+        source: "combined", partial: monitors.partial ||
+          value.areas.some(area => area.figures.length > 3 || area.status === "partial" || area.status === "unavailable") };
+    },
+    read_monitor_system: async () => flattenMonitors("system", await system.readSystem()),
+    read_monitor_accounts: async () => {
+      const value = await system.readSa02Current();
+      return flattenMonitors("accounts", { ...value, monitors: value.monitors.filter(item => item.key.startsWith("accounts.")) });
+    },
+    read_monitor_security: async () => {
+      const value = await system.readSa02Current();
+      return flattenMonitors("security", { ...value, monitors: value.monitors.filter(item => item.key.startsWith("security.")) });
+    },
+    read_monitor_forum: async () => flattenMonitors("forum", await system.readNativeCurrent("forum")),
+    read_monitor_localization: async () => config.localizationConnectionString ?
+      { ...flattenMonitors("localization", await createHyperdriveOwnerLocalization(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
+      { value: {}, unavailable: true },
+    read_monitor_notifications: async () => flattenMonitors("notifications", await system.readNativeCurrent("notifications")),
+    read_monitor_files: async () => config.integrationFacts ?
+      flattenMonitors("files", await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCurrent()) :
+      { value: {}, unavailable: true },
+    read_monitor_administration: async () => flattenMonitors("administration", await system.readNativeCurrent("administration")),
+    read_monitor_moderation: async () => flattenMonitors("moderation", await system.readNativeCurrent("moderation")),
+    read_monitor_background: async () => flattenMonitors("background", await system.readTaskCurrent()),
+    read_monitor_data: async () => config.localizationConnectionString ?
+      { ...flattenMonitors("data", await createHyperdriveOwnerData(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
+      { value: {}, unavailable: true },
+    read_monitor_integrations: async () => config.integrationFacts ?
+      flattenMonitors("integrations", await createHyperdriveOwnerIntegrations(db, owner, () => system.readSystem(), config.integrationFacts, () => null).readCurrent()) :
+      { value: {}, unavailable: true },
+    read_monitor_infrastructure: async () => ({ value: { area: "infrastructure", state: "placeholder", measures: [] }, source: "placeholder", partial: true }),
+    read_owner_history: async (_actor, args, position) => {
+      if (args.area === undefined && args.monitor === undefined) throw invalidCursor();
+      return ownerHistory(args, position);
+    },
+    read_owner_event_log: async (_actor, args, position) => ownerHistory(args, position),
+    read_registration_settings: async () => resultPage(await registrations.read()),
+    read_authorization_settings: async actor => {
+      await requirePermission(actor, "access.authorization.manage");
+      return resultPage({ roles: (await authorization.readManagementState()).roles });
+    },
+  };
+
+  async function hiddenList(actor: string, kind: "topic" | "post", position: unknown): Promise<Page> {
+    const params = new URLSearchParams({ kind });
+    const before = keyed(position, "changedAt");
+    if (before) { params.set("beforeChangedAt", before.timestamp); params.set("beforeId", before.id); }
+    const page = await hidden.list(actor, hiddenQueueQuery(params));
+    return resultPage(page, page.next ? { ...page.next } : null);
+  }
+  async function ownerHistory(args: Args, position: unknown): Promise<Page> {
+    const url = new URL("https://internal.invalid/");
+    for (const key of ["area", "monitor", "origin", "kind", "from", "until"])
+      if (args[key] !== undefined) url.searchParams.set(key, String(args[key]));
+    if (position !== undefined) url.searchParams.set("before", textCursor(position)!);
+    let filters;
+    try { filters = parseOwnerHistoryQuery(url.href); }
+    catch { throw invalidCursor(); }
+    const page = await system.readSa02History({ ...filters, limit: 20 });
+    return { ...resultPage(page, page.next), partial: Boolean(page.coverage?.length) };
+  }
+  function reviewPages(args: Args) {
+    const index = (key: string) => numberPage(args[key] === undefined ? 0 : Number(args[key]) - 1);
+    return { reports: index("reports"), notes: index("notes"), evidence: index("evidence"), context: index("context") };
+  }
+  return {
+    authorization, forum, admin, adminHistory, structure, hidden, users, measures, profile, queue, review, appeal, registrations,
+    async read(name: ReadName, args: Args, grant: ForumControlGrant): Promise<OverviewOutcome> {
+      try {
+        if (grant.userId !== owner) throw denied();
+        const cursor = await scopedReadCursor(config.cursorSecret, [name, grant.id, Object.fromEntries(
+          Object.entries(args).filter(([key]) => key !== "cursor"))]);
+        let position: unknown;
+        try { position = await cursor.decode(args.cursor); } catch { throw invalidCursor(); }
+        const page = await reads[name](grant.userId, args, position, grant);
+        if (page.unavailable) return { status: "unavailable", code: "canonical-reader-unavailable" };
+        const value = projectRead(readProjections[name], page.value);
+        return { status: "read-ok", code: name, result: { projection: value.projection,
+          source: page.source ?? "web", coverage: page.partial || value.partial ? "partial" : "complete",
+          observedAt: page.observedAt ?? new Date().toISOString(), nextCursor: await cursor.encode(page.next) } };
+      } catch (error) { return classifyReadFailure(error); }
+    },
+  };
+}

@@ -131,8 +131,18 @@ export function inspectedStepSchema(operation: WriteToolName) {
       summary: resultText,
       consequences: { type: "array", items: resultText, maxItems: 100 },
       observedAt: { type: "string", format: "date-time" },
+      target: { type: "object", additionalProperties: false, properties: {
+        kind: { type: "string", minLength: 1, maxLength: 64 }, id: { type: "string", minLength: 1, maxLength: 2048 },
+      }, required: ["kind", "id"] },
+      after: { type: "array", items: { type: "integer", minimum: 0 }, maxItems: 100 },
+      preconditions: { type: "array", maxItems: 50, items: {
+        type: "object", additionalProperties: false, properties: {
+          name: { type: "string", minLength: 1, maxLength: 64 },
+          value: { type: ["string", "integer", "boolean", "null"] },
+        }, required: ["name", "value"],
+      } },
     },
-    required: ["inspectionId", "op", "args", "summary", "consequences", "observedAt"],
+    required: ["inspectionId", "op", "args", "summary", "consequences", "observedAt", "target", "preconditions"],
   } as const;
 }
 

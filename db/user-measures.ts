@@ -90,7 +90,7 @@ export class UserMeasuresService {
     const targetUserId = createTargetIdentity(input.targetUserId);
     const reason = explanation(input.reason);
     const restrictions = restrictionSet(input.restrictions);
-    const expiresAt = instant(input.expiresAt);
+    const expiresAt = normalizeUserMeasureExpiry(input.expiresAt);
     const fingerprint = await digest(["create", id, actorId, targetUserId, reason, restrictions, expiresAt]);
     return this.repository.create({ id, actorId, targetUserId, reason, restrictions, expiresAt, fingerprint });
   }
@@ -102,7 +102,7 @@ export class UserMeasuresService {
     const expectedVersion = version(input.expectedVersion);
     const reason = explanation(input.reason);
     const restrictions = restrictionSet(input.restrictions);
-    const expiresAt = instant(input.expiresAt);
+    const expiresAt = normalizeUserMeasureExpiry(input.expiresAt);
     const fingerprint = await digest(["change", measureId, operationId, actorId, expectedVersion, reason, restrictions, expiresAt]);
     return this.repository.change({ measureId, operationId, actorId, expectedVersion, reason, restrictions, expiresAt, fingerprint });
   }
@@ -146,7 +146,7 @@ export class UserMeasuresService {
       throw new InvalidUserMeasureInputError("only change remedy accepts restrictions and expiry");
     }
     const restrictions = remedy === "change" ? restrictionSet(input.restrictions) : null;
-    const expiresAt = remedy === "change" ? instant(input.expiresAt) : null;
+    const expiresAt = remedy === "change" ? normalizeUserMeasureExpiry(input.expiresAt) : null;
     const fingerprint = await digest([
       "appeal.resolve", measureId, appealId, operationId, actorId, expectedVersion,
       outcome, explanationText, remedy, restrictions, expiresAt,
@@ -604,7 +604,7 @@ function restrictionSet(value: unknown): UserMeasureRestrictionId[] {
 }
 
 /** Explicit offset mandatory; never interpret browser-local ambiguous dates on the server. */
-function instant(value: unknown): string | null {
+export function normalizeUserMeasureExpiry(value: unknown): string | null {
   if (value === null) return null;
   if (typeof value !== "string") throw new InvalidUserMeasureInputError("expiry must be offset-qualified ISO");
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);

@@ -273,7 +273,11 @@ def run():
         diagnose = True
         diagnostic("stage-b-list-tools")
         listed = mcp(read_token, "tools/list", {}).json()["result"]["tools"]
-        assert [x["name"] for x in listed] == ["read_admin_overview", "read_request_status"]
+        tool_names = [x["name"] for x in listed]
+        assert len(tool_names) == len(set(tool_names))
+        assert {"read_admin_overview", "read_request_status", "read_owner_event_log", "read_complaint_review",
+                "inspect_rename_category", "read_monitor_integrations", "prepare_task", "read_task_status"} <= set(tool_names)
+        assert "pin_topic" not in tool_names
         args = {"taskId": "e8a018dd-8428-45d0-8a39-95a2f9bbab01", "targetIndex": 0, "stepIndex": 0}
         diagnostic("stage-b-read-only-denial")
         assert mcp(read_token, "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["isError"]
@@ -325,6 +329,32 @@ def run():
         print("FORUM_CONTROL_BROWSER canonical-overview-through-github-receipt", flush=True)
         diagnose = False
         assert mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]["status"] == "unavailable"
+        def completed_tool(name, tool_args):
+            token = both["access_token"]
+            output = mcp(token, "tools/call", {"name": name, "arguments": tool_args}).json()["result"]["structuredContent"]
+            for _ in range(10):
+                if output["status"] != "pending":
+                    break
+                polled = mcp(token, "tools/call", {"name": "read_request_status",
+                    "arguments": {"requestId": output["requestId"]}}).json()["result"]["structuredContent"]
+                output = polled.get("receipt", polled)
+            assert output["status"] == "read-ok", "Stage C did not return a verified receipt"
+            return output
+
+        before = completed_tool("read_category", {"categoryId": "stage-b-category"})
+        inspection = completed_tool("inspect_rename_category",
+            {"categoryId": "stage-b-category", "name": "stage-c-proposed-name"})["inspection"]
+        assert inspection["target"] == {"kind": "category", "id": "stage-b-category"}
+        assert any(item["name"] == "structureVersion" for item in inspection["preconditions"])
+        manifest = completed_tool("prepare_task",
+            {"mode": "single", "targets": [{"steps": [inspection["inspectionId"]]}]})["task"]
+        assert manifest["targets"][0]["steps"][0] == inspection
+        saved = completed_tool("read_task_status", {"taskId": manifest["taskId"]})["task"]
+        assert saved == manifest
+        after = completed_tool("read_category", {"categoryId": "stage-b-category"})
+        assert after["result"]["projection"]["category"] == before["result"]["projection"]["category"]
+        assert all("stage-c-proposed-name" not in c["body"] for c in comments)
+        print("FORUM_CONTROL_BROWSER closed-read-preflight-immutable-task", flush=True)
         rotated = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"], resource=resource)
         assert rotated.status == 200, "Native refresh failed"
         next_token = rotated.json()

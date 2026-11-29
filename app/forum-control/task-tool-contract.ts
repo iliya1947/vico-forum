@@ -1,7 +1,16 @@
-import { prepareTaskInputSchema, requestStatusInputSchema, taskStatusInputSchema, readToolSecurity } from "./read-tool-contract";
-import { inspectedStepSchema } from "./inspection-tool-contract";
+import { prepareTaskInputSchema, requestStatusInputSchema, taskStatusInputSchema, readToolSecurity, readToolDescriptor } from "./read-tool-contract";
+import { inspectedStepSchema, inspectionToolNames, inspectionToolDescriptor } from "./inspection-tool-contract";
 import { writeToolDescriptor, writeToolNames } from "./write-tool-contract";
 import { adminOverviewDescriptor } from "./overview-tool-contract";
+import { projectionSchema, readProjections } from "./read-projections";
+import type { WriteToolName } from "./write-tool-contract";
+import type { ReadToolName } from "./read-tool-contract";
+
+const adminReads = (Object.keys(readProjections) as Exclude<ReadToolName, "read_admin_overview">[]).map(name =>
+  readToolDescriptor(name, "Read the forum " + name.replace(/^(read|list|inspect)_/, "").replaceAll("_", " ") + " projection.",
+    projectionSchema(readProjections[name])));
+const inspections = inspectionToolNames.map(name => inspectionToolDescriptor(name.slice(8) as WriteToolName));
+
 
 const uuid = { type: "string", minLength: 36, maxLength: 36, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" } as const;
 const digest = { type: "string", minLength: 64, maxLength: 64, pattern: "^[0-9a-f]{64}$" } as const;
@@ -76,19 +85,18 @@ const requestStatus = {
     requestId: uuid, transport,
     status: { enum: ["read-ok", "pending", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown", "skipped"] },
     code,
-    receipt: { oneOf: [adminOverviewDescriptor.outputSchema, ...writeToolNames.map(name => writeToolDescriptor(name).outputSchema)] },
+    receipt: { anyOf: [adminOverviewDescriptor.outputSchema, ...adminReads.map(tool => tool.outputSchema),
+      ...inspections.map(tool => tool.outputSchema), preparation, ...writeToolNames.map(name => writeToolDescriptor(name).outputSchema)] },
   },
   required: ["requestId", "transport", "status", "code"],
   allOf: [{
     if: { properties: { status: { const: "read-ok" } } },
-    then: { required: ["receipt"], properties: { transport: { const: "published" },
-      receipt: adminOverviewDescriptor.outputSchema } },
+    then: { required: ["receipt"], properties: { transport: { const: "published" } } },
   }],
 } as const;
 
-/** Preflight/task persistence is attached in later stages. Stage B connects
- * only the Overview receipt variant of request status. Status never dispatches
- * or resumes a domain operation. */
+/** Preparation and status publish read-only domain data through the private
+ * transport. Status never dispatches or resumes a domain operation. */
 export const prepareTaskDescriptor = {
   name: "prepare_task",
   description: "Prepare an immutable task from individually inspected operations. Does not execute a domain command. Records the preparation privately. Explain the full fixed task and obtain separate confirmation before dispatch.",
@@ -103,7 +111,12 @@ export const requestStatusDescriptor = {
 } as const;
 export const taskStatusDescriptor = {
   name: "read_task_status",
-  description: "Read ordered per-target and per-step state for the existing task; never execute, retry or add steps.",
-  inputSchema: taskStatusInputSchema, outputSchema: taskStatus,
+  description: "Read the existing immutable preparation, including further pages. Never execute, retry or add a step.",
+  inputSchema: taskStatusInputSchema, outputSchema: { anyOf: [preparation, taskStatus] },
   ...readToolSecurity,
 } as const;
+
+/** Only connected read and preparation tools. No Stage D write is dispatchable. */
+export const connectedReadDescriptors = Object.freeze([
+  adminOverviewDescriptor, ...adminReads, ...inspections, prepareTaskDescriptor, taskStatusDescriptor, requestStatusDescriptor,
+]);

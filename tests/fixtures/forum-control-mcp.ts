@@ -16,7 +16,8 @@ interface ConnectedDescriptor {
 export interface ConnectedOverview {
   readonly descriptor: ConnectedDescriptor;
   readonly statusDescriptor: ConnectedDescriptor;
-  call(request: Request): Promise<Record<string, unknown>>;
+  readonly additional?: readonly ConnectedDescriptor[];
+  call(request: Request, tool?: string, args?: unknown): Promise<Record<string, unknown>>;
   status(request: Request, requestId: string): Promise<Record<string, unknown>>;
 }
 
@@ -57,7 +58,7 @@ const writes = fixtureWriteNames.map(name => ({
 }));
 
 export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureAdmission, connected?: ConnectedOverview) {
-  const tools = connected ? [connected.descriptor, connected.statusDescriptor, ...writes] : [overview, ...writes];
+  const tools = connected ? [connected.descriptor, connected.statusDescriptor, ...(connected.additional ?? []), ...writes] : [overview, ...writes];
   if (!["127.0.0.1", "localhost", "[::1]"].includes(endpoint.hostname) ||
       endpoint.username || endpoint.password || endpoint.search || endpoint.hash) {
     throw new Error("The local MCP fixture requires a loopback endpoint");
@@ -83,7 +84,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
     const requestedVersion = request.headers.get("MCP-Protocol-Version");
     if (requestedVersion && requestedVersion !== version) return new Response(null, { status: 400, headers });
     let message: unknown;
-    try { message = decodeTransportJson(await readBoundedBody(request, 16384)); }
+    try { message = decodeTransportJson(await readBoundedBody(request, 65536)); }
     catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400); }
     if (!message || typeof message !== "object" || Array.isArray(message)) {
       return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } }, 400);
@@ -105,7 +106,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
     if (body.method === "ping") return result({});
     if (body.method === "tools/list") {
       return result({ tools: tools.filter(tool => scopes.has(
-        tool.name === overview.name || tool.name === "read_request_status" ? forumControlScopes.read : forumControlScopes.write)) });
+        isFixtureWrite(tool.name) ? forumControlScopes.write : forumControlScopes.read)) });
     }
     if (body.method !== "tools/call") return error(-32601, "Method not found");
     if (!body.params || typeof body.params !== "object" || Array.isArray(body.params)) {
@@ -135,6 +136,11 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
       if (!matchesInputSchema(requestStatusInputSchema, args)) return error(-32602, "Invalid tool arguments");
       try { return toolResult(await connected.status(request, (args as { requestId: string }).requestId)); }
       catch { return toolError("Request status unavailable"); }
+    }
+    if (connected?.additional?.some(tool => tool.name === name) && typeof name === "string") {
+      if (!scopes.has(forumControlScopes.read)) return toolError("Insufficient scope");
+      try { return toolResult(await connected.call(request, name, args)); }
+      catch { return toolError("Read or preparation transport unavailable"); }
     }
     if (!isFixtureWrite(name)) return error(-32602, "Unknown tool");
     if (!scopes.has(forumControlScopes.write)) return toolError("Insufficient scope");

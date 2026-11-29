@@ -3855,6 +3855,27 @@ export class DrizzleForumRepository {
     };
   }
 
+  /** Narrow, source-free Help preflight projection for an already admitted
+   * administrator. Matches the pending signals and inbound relationship
+   * predicates used by the canonical Help writers. */
+  async readHelpPreparation(topicId: string, originalTopicId?: string) {
+    return this.database.transaction(async tx => {
+      const signals = await tx.select({ id: forumHelpSignals.id, kind: forumHelpSignals.kind,
+        topicId: forumHelpSignals.topicId, targetPostId: forumHelpSignals.targetPostId,
+        proposedOriginalTopicId: forumHelpSignals.proposedOriginalTopicId,
+      }).from(forumHelpSignals).where(and(eq(forumHelpSignals.status, "pending"),
+        or(eq(forumHelpSignals.topicId, topicId), ...(originalTopicId ? [
+          and(eq(forumHelpSignals.kind, "duplicate"), or(eq(forumHelpSignals.topicId, originalTopicId),
+            eq(forumHelpSignals.proposedOriginalTopicId, topicId))),
+        ] : [])))).orderBy(asc(forumHelpSignals.id)).limit(101);
+      const [relationship] = await tx.select({ id: forumHelpDuplicateRelationships.id })
+        .from(forumHelpDuplicateRelationships)
+        .where(and(eq(forumHelpDuplicateRelationships.originalTopicId, topicId),
+          isNull(forumHelpDuplicateRelationships.removedAt))).limit(1);
+      return { signals, hasActiveChildren: relationship !== undefined };
+    }, { accessMode: "read only", isolationLevel: "repeatable read" });
+  }
+
   async readHelpSignal(id: string): Promise<ForumHelpSignal | undefined> {
     const [row] = await this.database
       .select({

@@ -2418,6 +2418,13 @@ export const forumControlRequest = pgTable("forum_control_request", {
   receiptCommentId: text("receipt_comment_id"),
   outcome: text("outcome"),
   result: jsonb("result"),
+  tool: text("tool").notNull().default("read_admin_overview"),
+  input: jsonb("input"),
+  artifactId: uuid("artifact_id").unique("forum_control_request_artifact_id_unique"),
+  artifact: jsonb("artifact"),
+  outcomeCode: text("outcome_code"),
+  artifactExpiresAt: timestamp("artifact_expires_at", { withTimezone: true }),
 }, (table) => [
   index("forum_control_request_expires_at_idx").on(table.expiresAt),
+  index("forum_control_request_artifact_expires_idx").on(table.artifactExpiresAt),
 ]);

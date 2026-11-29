@@ -7,8 +7,8 @@ import { config, databaseName, origin } from "./config";
 import { createGitHubInboxClient, type GitHubInboxBinding } from "../../../app/forum-control/github-transport.server";
 import { createOverviewIngress, isForumControlIngress } from "../../../app/forum-control/overview-ingress.server";
 import { adminOverviewDescriptor } from "../../../app/forum-control/overview-tool-contract";
-import { requestStatusDescriptor } from "../../../app/forum-control/task-tool-contract";
-import { decodeTransportJson, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
+import { connectedReadDescriptors, requestStatusDescriptor } from "../../../app/forum-control/task-tool-contract";
+import { decodeTransportJson, inspectionOperation, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
 
 const inbox: GitHubInboxBinding = {
   repositoryId: "123", repositoryOwnerId: "456", appId: "789", installationId: "234", botUserId: "567",
@@ -34,7 +34,7 @@ export default {
     if (url.origin !== origin || env.BETTER_AUTH_URL !== origin || !env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
       return new Response(null, { status: 404, headers });
     }
-    const { webConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
+    const { webConnectionString, localizationConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
     const db = new Client({ connectionString: webConnectionString });
     await db.connect();
     try {
@@ -54,6 +54,11 @@ export default {
       if (!("privateKey" in pair)) throw new Error("Invalid fixture key pair");
       const ingress = createOverviewIngress({ origin, oauth: config, inbox,
         webhookSecret: secret, clientSecret: secret, connectionString: webConnectionString, auth: runtime,
+        localizationConnectionString, mode: "local", integrationFacts: {
+          webBindingPresent: true, localizationBindingPresent: true,
+          googleParametersPresent: false, bucketBound: false,
+          generationEnabled: false, generationAdmissionWired: false, providerWired: false, enqueuerWired: false, consumerWired: false,
+        },
         github: createGitHubInboxClient(inbox, pair.privateKey, fixtureGitHubFetch) });
       if (isForumControlIngress(url.pathname)) return ingress(request, task => ctx.waitUntil(task));
 
@@ -72,17 +77,19 @@ export default {
         descriptor: adminOverviewDescriptor,
         statusDescriptor: requestStatusDescriptor,
         status,
-        async call(source) {
+        additional: connectedReadDescriptors.filter(tool => tool.name !== adminOverviewDescriptor.name && tool.name !== requestStatusDescriptor.name),
+        async call(source, tool = "read_admin_overview", args = {}) {
           const requestId = crypto.randomUUID();
           const deadline = Date.now() + 8000;
-          let outcome = await transport(source, "request", { version: 1, tool: "read_admin_overview", requestId, arguments: {} });
+          let outcome = await transport(source, "request", { version: 1, tool, requestId, arguments: args });
           // Bounded synchronous tool wait; the separate status tool continues
           // the SAME ID if GitHub delivery does not finish in this window.
           for (let attempt = 0; outcome.status === "pending" && attempt < 6 && Date.now() < deadline; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 200));
             const state = await status(source, requestId);
             outcome = isRecord(state.receipt) ? state.receipt : {
-              requestId, op: "read_admin_overview", status: state.status, code: state.code,
+              requestId, ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
+              status: state.status, code: state.code,
             };
           }
           return outcome;

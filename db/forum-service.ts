@@ -538,7 +538,7 @@ function normalizeOptionalHelpSignalExplanation(value: string | null): string | 
   return normalized;
 }
 
-function normalizeCorrectedSourceLocale(value: string): string {
+export function normalizeCorrectedSourceLocale(value: string): string {
   requireText(value, "source locale");
   const sourceLocale = canonicalizeTranslationLocale(value);
   if (!sourceLocale || sourceLocale === "und") {
