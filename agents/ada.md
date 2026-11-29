@@ -93,4 +93,41 @@ Stable implementation head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`
 - CI/acceptance не запускались и не анализировались Адой. Фактическое прохождение unit Test и остальных checks не проверено.
 - Авторская ошибка: первоначальная source-проверка не охватила связанные lint constraints, node composite file graph и существующий strict route fixture; это привело к трём отдельным correction cycles. Для последующих этапов до handoff сверять новые модули с обоими TS project graphs, изменения inventories с существующими consumers/fixtures, тесты с действующими lint rules и явными инвариантами, а не только с новым runtime.
 
-Следующий агент: Business-Мира запускает применимые CI/checks и повторяет coordinator checkpoint всего U1 на новом exact head. U1 PASS не присвоен; U2 не начинать до PASS; merge не выполнять.
+U1 coordinator checkpoint завершён Business-Мирой: **PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`. CI и acceptance результаты принадлежат coordinator cycle и не используются как основание авторской проверки Ады.
+
+## U2 — активное назначение
+
+Implementation PR: **#406**  
+Branch: `feature/user-ai-u2`  
+Base: `feature/user-ai-u1` at accepted U1 head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`  
+Initial setup head: `ef834af6e7fb488410fcc3e405ffa757d65ed131`
+
+### Требуемый результат U2
+
+1. Один persistent localized Consultant launcher/button в forum layout и один panel/dialog.
+2. Signed-in UI admission; для guest — auth gate без inference/provider вызова.
+3. Session-only in-tab consultation store: закрытие panel сохраняет текущую consultation; явный Finish, logout и account switch очищают её.
+4. Никакой persistent conversation memory: не использовать localStorage/sessionStorage/IndexedDB/cookie/server conversation storage.
+5. Context entries из Search/topic/Help/Editor передают только bounded typed hints; server остаётся authority и перестраивает допустимый context. Raw Editor draft/body, attachments и произвольный DOM не передавать.
+6. Localization EN/RU/HE, RTL, keyboard navigation, focus management и доступный dialog/launcher contract.
+7. Переиспользовать U1 API/navigation foundation; U2 не добавляет semantic retrieval, provider inference или write authority.
+8. Тесты должны покрывать guest/signed-in admission, open/close/Finish lifecycle, logout/account switch cleanup, context-entry boundaries, locale/RTL/accessibility и отсутствие persistent storage/provider coupling.
+
+### Не входит
+
+- semantic index/retrieval, migrations и background lifecycle — U3+;
+- hybrid Search/Consultant retrieval — U4+;
+- Workers AI, embeddings, generation, external provider calls — U5+;
+- production/Stage 6, secrets и paid resources;
+- ChatGPT-control и Admin/Moderation AI;
+- изменение принятого U1 без отдельного correction assignment.
+
+### Обязательный U2 self-check перед handoff
+
+1. Применить обязательную процедуру авторской проверки из начала этого файла ко всему U2 result, а не только новым компонентам.
+2. Проверить прямых и обратных consumers layout/auth/session/context contracts и существующие strict fixtures.
+3. Проверить отсутствие persistent storage и raw Editor payload не только в основном path, но и в close/reopen/logout/account-switch/context-entry paths.
+4. Проверить, что U2 branch остаётся stacked на accepted U1; если lower stage изменится, остановиться до синхронизации основания.
+5. Передать Business-Мире stable exact head и краткий source evidence. CI/acceptance не запускать и не анализировать.
+
+Следующий агент после реализации U2: Business-Мира. U3 не начинать до coordinator PASS U2; merge не выполнять.
