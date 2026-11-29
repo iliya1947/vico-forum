@@ -17,7 +17,7 @@
 3. Актуальные `AGENTS.md`, `PROJECT.md`, `PROJECT_STATE.md`, `ROADMAP.md` и профильные source-of-truth из `main`.
 4. `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и `stages/embedded-ai/SCOPE.md` — superseded для задачи №2.
 
-## Активное назначение — U1 correction 2
+## Активное назначение — U1 correction 3
 
 Technical plan Лёвы принят: **PASS**. [План](../stages/user-ai/PLAN.md) · [Plan review](../stages/user-ai/REVIEW.md)
 
@@ -26,14 +26,16 @@ Delivery mode: stacked U1 → U6. Реализатор — Ада. Первый/
 [Coordinator review](../stages/user-ai/U1-REVIEW.md):
 
 1. Head `f17bd79edb3c2b35aee47ac5669513dbd404bfda` — HOLD по U1-F01 lint.
-2. Ада исправила U1-F01 bounded correction; новый head `d6578d092a62db52606bc5099b9e5d37f82e0b92`.
-3. Повторный CI `46178325584`: Lint **PASS**, значит U1-F01 закрыт.
-4. Тот же CI: Typecheck **FAIL** с U1-F02 / TS6307 — новый `tests/database/owner-authorization.test.ts` импортирует `app/consultant/disclosure.server.ts`, который отсутствует в file graph composite project `tsconfig.node.json`.
-5. Предыдущий head подтвердил PASS всех connected acceptance и database job; на текущем head до HOLD уже повторно PASS SA04-M2, AUTH-05, SA04-L3 и Topic Watch. Других подтверждённых runtime/source blockers нет.
+2. Head `d6578d092a62db52606bc5099b9e5d37f82e0b92` — Lint PASS; HOLD по U1-F02 TS6307.
+3. Ада исправила U1-F02 bounded correction одной include-строкой в `tsconfig.node.json`.
+4. Новый head `52749be1ebd137358093a3b4b3e01645f33e7030`: Lint **PASS**, Typecheck **PASS**, значит U1-F01 и U1-F02 закрыты.
+5. `Test` CI `46205410492` — **FAIL** только на U1-F03: strict route-shape fixture `app/routes/not-found.test.ts` не включает новый `consultant → routes/consultant.ts`. Всего 1 failed / 3369 passed tests.
+6. Все connected acceptance exact head `52749be1...` завершились **PASS**. Подтверждённых runtime/source regressions нет.
+7. `main` остаётся на принятой базе `99b40480cb4d777298aafb1ffae7f28cf0c6085d`; U2 не начат.
 
 Текущий переход:
 
-1. Ада исправляет только U1-F02, сохраняя единый canonical `projectDisclosure` и U1 runtime semantics.
+1. Ада исправляет только U1-F03: добавляет exact Consultant route в ordered strict fixture между Search и Popular, не ослабляя `toEqual` и catch-all invariant.
 2. Ада выполняет source self-check correction diff и передаёт новый stable exact head Business-Мире.
 3. CI/acceptance Ада не запускает и не анализирует.
 4. Business-Мира заново запускает применимые checks и повторяет coordinator checkpoint всего U1.
