@@ -28,7 +28,7 @@ U1 coordinator checkpoint: **PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8
 4. `main` на момент U1 PASS и текущей U2 HOLD-проверки остаётся `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
 5. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
 
-## U2 — coordinator HOLD, checkpoint 3
+## U2 — coordinator HOLD, полный повторный проход checkpoint 3
 
 Implementation PR: **#406**  
 Branch: `feature/user-ai-u2`  
@@ -38,28 +38,34 @@ Reviewed exact head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`
 
 Checkpoint result: **HOLD**.
 
-1. Основной CI `46262593797` полностью PASS: checks + database.
-2. Все generic/regression acceptance на exact head PASS: AUTH-02b, AUTH-05, AP-10, SA01, SA03, SA04-J12/K5, SA05, SA06, SA07, SA08, Topic Watch, Topic Bookmarks, Own topic title, Personal Mute/Block.
-3. **U2-F01 CLOSED:** credential lifecycle isolation сохраняется; AUTH-02b `46262593735` PASS.
-4. **U2-F03 CLOSED:** direct U2 acceptance прошёл прежний post-turn Escape blocker и дошёл через desktop Close/Finish, route/locale continuity, context entries и logout до actor-switch.
-5. **U2-F04 CLOSED:** SA05 `46262593948` PASS целиком после Owner-specific dialog selectors; production Owner behavior/privacy не менялись.
-6. **U2-F02 OPEN до полного direct PASS:** direct U2 run `46262593822` дошёл до actor-switch, но остановился на новом fixture defect U2-F05 до 401/mobile финала.
-7. **U2-F05:** `tests/browser/user-ai-u2/check.py::send` безусловно читает `response.json()` после получения 409/401. Production client на 409/401 использует статус и сразу запускает canonical revalidation; на real 409 Playwright потерял response body после navigation/revalidation. Это test-fixture race; подтверждённого production defect по этому failure нет.
-8. Активных exact-head runs нет.
-9. **Информация не проверена** на этом head: direct U2 сценарии после actor-switch failure — итоговый actor-B UI state, real 401 revocation и mobile/RTL/visualViewport финал; physical mobile OS keyboard и actual desktop browser zoom.
+После замечания владельца предыдущий handoff «исправить только U2-F05» признан неполным и **superseded**. Business-Мира повторно проверила весь U2 result на одном exact head: все 19 U2 files от accepted U1, U2 contract, actor/session lifecycle, dialog/focus consumers, credential isolation, Editor context boundary, persistence boundary, CSS/viewport и весь direct Chromium fixture до фактического конца.
 
-## Активное назначение — U2 correction 3
+Состояние подтверждённых findings:
 
-Ада исправляет только U2-F05 и выполняет полный source-level self-check.
+1. **U2-F01 CLOSED** — credential lifecycle isolation; AUTH-02b `46262593735` PASS.
+2. **U2-F03 CLOSED** — post-turn Escape; direct U2 прошёл прежнюю точку.
+3. **U2-F04 CLOSED** — SA05 `46262593948` PASS.
+4. **U2-F02 OPEN** — direct U2 acceptance существует, но полный PASS ещё не получен.
+5. **U2-F05 OPEN** — connected fixture безусловно читает `response.json()` для 409/401 уже после app-triggered revalidation/navigation; это race fixture, не подтверждённый production defect.
+6. **U2-F06 OPEN** — cross-tab/cross-window logout/account switch не имеет identity-freshness barrier: до canonical revalidation старые turns/draft/consultation actor A могут оставаться renderable; текущий direct actor-switch очищает их только после следующего Consultant POST/409.
+7. **U2-F07 OPEN** — direct U2 acceptance построен одной fail-fast цепочкой; первый assert останавливает независимые поздние группы. Именно поэтому F03 затем F05 последовательно скрывали actor/401/mobile checks вместо полного coordinator прохода.
+8. Основной CI `46262593797` и все generic/regression acceptance на exact head PASS.
+9. Активных exact-head runs нет.
+10. **Информация не проверена**: physical mobile OS keyboard и literal desktop browser zoom; automation использует reduced viewport/reflow + CDP 2x proxy evidence.
 
-1. Убрать race чтения 409/401 response body после app-triggered revalidation/navigation.
-2. Не отключать и не задерживать production revalidation; не добавлять sleep/retry и не мокать response.
-3. Если exact JSON error body сохраняется в connected evidence, захватить реальный Worker body до его инвалидирования; либо UI helper проверяет status/headers/request + observable UI outcome, а exact body остаётся проверен отдельным real Worker/source contract.
-4. Сохранить stale-actor 409, canonical actor-B identity assertions, DB-revoked 401 и весь late direct-U2 scenario.
-5. Не ослаблять F03 real Escape assertion и F04 Owner privacy assertions.
-6. Не добавлять provider/retrieval/U3+ и не затрагивать задачи №1/№3.
-7. Ада не запускает и не анализирует CI/acceptance; после полного self-check передаёт новый stable exact head Business-Мире.
-8. Business-Мира повторяет applicable checks и весь U2 checkpoint на новом exact head.
-9. U3 заблокирован до PASS U2.
+## Активное назначение — единый U2 correction package
+
+Ада получает **один пакет U2-F05 + U2-F06 + U2-F07**. Предыдущий F05-only handoff не исполнять отдельно.
+
+1. F05: устранить race получения evidence 409/401 без отключения/задержки production revalidation, sleep/retry и mocked response; сохранить real stale-actor 409 и real DB-revoked 401.
+2. F06: добавить identity-freshness barrier на возврат/фокус tab/window и поддерживаемые cross-context auth changes. Пока canonical identity refresh не завершён, старые actor-specific turns/draft/result не показывать и не отправлять. Same actor после refresh сохраняет consultation; logout/смена actor очищают её до показа новой identity.
+3. F06 acceptance: shared-cookie cross-tab/window сценарий A consultation → logout или A→B в другом page/window → возврат/фокус исходной страницы → отсутствие A canary **до нового Consultant POST**; отдельно same-actor return сохраняет consultation.
+4. F07: разделить direct Worker/PostgreSQL/native-auth/Chromium acceptance на независимые группы либо jobs, чтобы failure одной группы не блокировал остальные независимые группы. Собрать все group failures и завершать workflow failure после выполнения всех доступных групп.
+5. Не ослаблять assertions; каждая группа получает собственные безопасные preconditions/context либо явно восстанавливает их.
+6. Сохранить F03 real Escape assertion, Owner privacy assertions, credential isolation, context-entry canaries, actor-switch 409, 401 revocation и mobile/RTL/viewport evidence.
+7. Не добавлять persistence, provider/retrieval/U3+ и не затрагивать задачи №1/№3.
+8. Ада проводит **полный author self-check всего U2 результата**, а не только correction lines; CI/acceptance не запускает и не анализирует.
+9. После одного нового stable exact head Business-Мира выполняет новый полный coordinator cycle и не возвращает implementation до завершения всего доступного review.
+10. U3 заблокирован до PASS U2.
 
 External provider, production resources, secrets и Stage 6 не активированы.
