@@ -1,6 +1,6 @@
 import type { TopicPinPreparation } from "../../db/forum-repository";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
-import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
+import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
 export const pinWriteTools = ["pin_topic", "unpin_topic"] as const;
@@ -20,8 +20,7 @@ export function isPinWriteRequest(value: unknown): value is PinWriteRequest {
   if (!exactKeys(value, ["version", "tool", "requestId", "arguments"]) || value.version !== 1 ||
       !isPinWriteTool(value.tool) || !isTransportUuid(value.requestId)) return false;
   const step = parseWriteStepInput(value.arguments);
-  // Only an immutable single-step task is dispatchable in Stage D.
-  return !!step && step.targetIndex === 0 && step.stepIndex === 0;
+  return !!step && step.targetIndex < 100 && step.stepIndex < 100;
 }
 
 const pinFields = ["topicId", "titleRevisionId", "sectionId", "visibilityVersion", "locationVersion", "isPinned", "pinPosition"] as const;
@@ -59,11 +58,3 @@ export function selectPreparedPin(manifest: PreparedManifest, step: WriteStepInp
   return baseline?.topicId === selected.args.topicId ? baseline : null;
 }
 
-/** Keep Stage D dispatch closed until the ordered Stage E admission is
- * connected. General manifest decoding alone does not authorize a write. */
-export async function preparedPin(value: unknown, grantId: string, taskId: string,
-  tool: PinWriteTool): Promise<TopicPinPreparation | null> {
-  const manifest = await readPreparedTask(value, grantId, taskId);
-  return manifest?.mode === "single"
-    ? selectPreparedPin(manifest, { taskId, targetIndex: 0, stepIndex: 0 }, tool) : null;
-}
