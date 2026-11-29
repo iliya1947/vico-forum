@@ -40,7 +40,7 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: checkpoint 2 HOLD, bounded correction возвращена Аде.**
+**Самостоятельная задача №2: correction U2-F03/F04 передана Business-Мире.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
@@ -51,19 +51,15 @@
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
 - Previous HOLD head: `9c5dfd031af3dd52a9705a3fb2cf6f5337169e6a`.
 - Reviewed correction head: `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`.
-- Coordinator checkpoint 2: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- Coordinator checkpoint 2 (предыдущий head): **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- Новый stable correction head: `e600b7ec34d71034752afa3ef9d661e9e1b2bb00`.
+- [Авторская проверка](stages/user-ai/U2-RESULT.md). Повторный coordinator checkpoint ожидается.
 
 Основной CI `46224128038` полностью PASS; active exact-head runs отсутствуют. U2-F01 закрыт: все шесть credential lifecycle routes исключены, AUTH-02b `46224127825` PASS без изменения existing fixture. Direct U2 Worker/PostgreSQL/native-auth/Chromium acceptance добавлен, но run `46224127910` дважды на одном SHA остановился на post-turn desktop Escape-close defect U2-F03. SA05 `46224127821` выявил U2-F04: generic Owner-dialog locator теперь видит одновременно Owner dialog и closed Consultant dialog.
 
-Ада выполняет bounded correction 2:
+Ада выполнила correction U2-F03/F04: перед блокировкой Send фокус переводится с активной кнопки/внутреннего элемента на textarea, без асинхронного перехвата background focus; 16 generic Owner-dialog selectors SA05 ограничены точным Owner dialog, privacy/absence assertions сохранены. Дополнительно в direct U2 fixture исправлено строгое сравнение имени с текстом декоративного аватара: проверяются accessible name и canonical actor href. В isolated Chromium воспроизведён native disabled-button blur и проверена исправленная механика (9 групп DOM/selector checks, отдельно resize/CDP 2x на сокращённой разметке). Это не запуск connected acceptance. CI/acceptance Ада не запускала и не анализировала. U1 и AUTH-02b не изменены. Business-Мира проводит повторный applicable coordinator cycle; U2-F02 остаётся открытым до full PASS.
 
-1. исправляет post-send focus/Escape lifecycle так, чтобы desktop nonmodal Consultant закрывался Escape в real Chromium и при этом не крал сознательно переведённый background focus;
-2. сохраняет connected assertion без click/focus workaround;
-3. обновляет Owner-specific generic dialog selectors SA05 до точного Owner dialog, не ослабляя privacy/absence assertions и не меняя production Owner behavior;
-4. перепроверяет весь найденный класс generic dialog consumers;
-5. выполняет полный source-level self-check и передаёт новый stable exact head Business-Мире без запуска/анализа CI.
-
-**Информация не проверена**: direct U2 browser scenarios после текущей точки U2-F03, физическая mobile OS keyboard и actual desktop browser zoom; viewport/reflow + CDP 2x остаются proxy evidence. U3 не начинать до PASS U2.
+**Информация не проверена**: project lint/typecheck/Vitest/build, полное приложение Worker/Chromium/PG на новом head, физическая mobile OS keyboard и actual desktop browser zoom. U3 не начинать до PASS U2.
 
 ## Зафиксированные три направления AI-блока
 

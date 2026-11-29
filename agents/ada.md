@@ -243,3 +243,7 @@ Correction requirements:
 **Информация не проверена** до нового coordinator cycle: сценарии direct U2 acceptance после прежней точки F03, physical mobile OS keyboard и actual desktop zoom.
 
 U3 не начинать до coordinator PASS U2; merge не выполнять.
+
+## U2 correction 2 handoff (29.11.2026)
+
+PR #406: stable exact head `e600b7ec34d71034752afa3ef9d661e9e1b2bb00` поверх HOLD head `dc2e89a17f6611f4c5caf0a44d83202eb5b374d5`; accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` неизменён. Исправлены F03/F04 и обнаруженный при проверке последующих direct U2 сценариев avatar/name selector. Самостоятельная проверка: native Chromium reduced-DOM repro/fix, isolated strict TS focus block, проверка всех 16 SA05 selectors и всего correction diff, indexed dialog consumer search + полный scan изменённых файлов U1/U2. [Подробности и границы evidence](../stages/user-ai/U2-RESULT.md). CI/acceptance не запускались и не анализировались Адой; U2-F02 требует full coordinator PASS. Следующий агент — Business-Мира; U3 не начат.
