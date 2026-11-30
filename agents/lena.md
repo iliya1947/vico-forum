@@ -140,3 +140,7 @@ F-F01/F-F02/F-F03 закрыты. Database job и все connected/regression ac
 Исправить минимально node project membership для реально используемого canonical structure-actions module. Не менять production behavior, Stage-F semantics или unrelated TypeScript scope.
 
 После correction выполнить полный source-level author self-check всего bounded Stage F и передать Мире один stable exact head #409. CI/acceptance не запускать и не анализировать. Stage G не начинать.
+
+## Correction F-F04 — handed off
+
+Stable exact head #409 `a3d87d1e52f1313048e4e3493987365a0a383132`. One explicit node composite include added; independently inspected imports in all 28 changed TS files and added canonical module, no other uncovered node edges found. All other implementation/fixture files and accepted E base unchanged. [Evidence](../stages/F/IMPLEMENTATION.md). Compilation/CI/acceptance not verified by author. Мира owns next checkpoint; Stage G blocked until PASS.
