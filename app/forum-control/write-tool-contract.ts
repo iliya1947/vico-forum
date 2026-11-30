@@ -95,6 +95,7 @@ const statuses = [
 
 function writeResultSchema(name: WriteToolName) {
   const targetKind = writeOperations[name][1];
+  const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
   return {
     type: "object",
     additionalProperties: false,
@@ -112,13 +113,14 @@ function writeResultSchema(name: WriteToolName) {
       status: { enum: statuses },
       code: { type: "string", minLength: 1 },
       changed: { type: "boolean" },
-      version: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" },
+      ...(localeCorrection ? { revisionId: { type: "string", minLength: 1 } }
+        : { version: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" } }),
       eventId: { type: "string", minLength: 1, maxLength: 2048 },
     },
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed"] },
+      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : [])] },
       else: { not: { required: ["changed"] } },
     }],
   } as const;
