@@ -2,7 +2,7 @@ import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
-import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale } from "../../db/forum-service";
+import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand } from "../../db/forum-service";
 import { validateStructureName } from "../../db/forum-structure";
 import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
@@ -90,10 +90,20 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
       case "hide_topic": case "restore_topic": case "hide_post": case "restore_post": {
         const post = op.endsWith("_post");
         const item = requireTarget(await reads.hidden.inspect(actor, post ? { kind: "post", topicId, postId } : { kind: "topic", topicId }));
-        return capture(post ? "post" : "topic", item.id, { topicId, visibilityVersion: item.visibilityVersion, isHidden: item.isHidden,
-          currentRevisionId: item.currentRevisionId, topicHidden: item.kind === "post" ? item.topicHidden : undefined }, [
-          op.startsWith("restore") ? "Restores public visibility if enclosing content is visible." : "Removes access through public forum surfaces.",
-          "The supplied reason accompanies the canonical History event if the state changes.",
+        const state = requireTarget(await reads.forum.readVisibilityPreparation(topicId, post ? postId : null));
+        if (state.targetVisibilityVersion !== item.visibilityVersion || state.targetRevisionId !== item.currentRevisionId ||
+            state.targetHidden !== item.isHidden || (item.kind === "post" && state.topicHidden !== item.topicHidden))
+          throw stale("visibility-inspection-changed");
+        try {
+          const reason = validateVisibilityCommand({ topicId, actorId: actor, hidden: op.startsWith("hide"),
+            expectedVisibilityVersion: state.targetVisibilityVersion, expectedRevisionId: state.targetRevisionId,
+            reason: String(args.reason), ...(post ? { postId } : {}) });
+          if (!reason) throw new Error("Missing reason");
+        } catch { throw conflict("invalid-visibility-reason"); }
+        return capture(post ? "post" : "topic", item.id, { ...state }, [
+          op.startsWith("restore") ? (post ? "Restores the post's own visibility; a hidden enclosing topic remains inaccessible." :
+            "Restores the topic's public visibility; individually hidden posts remain hidden.") : "Removes access through public forum surfaces.",
+          "The supplied reason accompanies the canonical neutral History event if the state changes.",
         ], ["topic:" + topicId]);
       }
       case "pin_topic": case "unpin_topic": case "close_topic": case "reopen_topic": {
