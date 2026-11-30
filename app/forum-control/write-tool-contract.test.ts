@@ -39,7 +39,10 @@ describe("forum control write-tool contract", () => {
       expect(tool.inputSchema.additionalProperties).toBe(false);
       expect(tool.outputSchema.additionalProperties).toBe(false);
       expect(tool.outputSchema.properties.op.const).toBe(name);
-      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed"]);
+      const locale = name === "correct_topic_title_locale" || name === "correct_post_locale";
+      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : [])]);
+      expect(Object.hasOwn(tool.outputSchema.properties, "revisionId")).toBe(locale);
+      expect(Object.hasOwn(tool.outputSchema.properties, "version")).toBe(!locale);
       expect(tool.annotations.readOnlyHint).toBe(false);
       expect(tool.annotations.openWorldHint).toBe(false);
       expect(tool._meta.securitySchemes).toEqual([
