@@ -42,25 +42,24 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: checkpoint 4 HOLD; F08 + F06 connected proof возвращены Аде одним correction cycle.**
+**Самостоятельная задача №2: Ада передала correction F08 Business-Мире на повторный coordinator checkpoint U2.** HOLD не снят; F06 connected proof и F02 full direct PASS ожидаются.
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer/correction owner: Ада.
+- Implementer: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed exact head: `e02b26a00d668bb0c1561df87b05350e5eace806`.
-- Coordinator checkpoint 4: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- Previous reviewed HOLD head: `e02b26a00d668bb0c1561df87b05350e5eace806`.
+- New stable exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`.
+- Author correction, evidence and limits: [U2-RESULT.md](stages/user-ai/U2-RESULT.md). Previous coordinator finding: [U2-REVIEW.md](stages/user-ai/U2-REVIEW.md).
 
-Main CI `46269407991` и все generic/regression acceptance PASS. Direct U2 `46269407950` выполнил все 15 groups: 10 PASS, 5 FAIL. F05 CLOSED (real 409/401 PASS); F07 CLOSED (aggregation выполняет поздние independent groups). Все пять failures относятся к одной fixture-точке до своих auth/permission transitions: `check.py:533 page.wait_for_function("!document.hasFocus()")`.
+F08 correction: only the five cross-context groups use separate headed Chromium instances under Xvfb, real tab/window topology, original focus established before seeding private state; native blur/focus and all privacy/zero-turn/identity assertions retained. Ten other group bodies and all production files unchanged. Author checks: whole fixture exact-blob Python compilation, exact workflow YAML/bash validation, 10/10 isolated native focus cases, isolated actual group driver failure/cleanup aggregation. Actual connected F06 proof is not asserted.
 
-**F08:** выбранный cross-context focus precondition не воспроизводится в connected headless Chromium; поэтому F06 actual logout/switch/relogin/same-session/downgrade outcomes на этом head не проверены. Production defect этим failure не подтверждён.
+**Следующий переход:** Business-Мира проводит полный coordinator checkpoint всего U2 на `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`: запускает applicable CI/acceptance, проверяет все 15 independent groups и весь U2 scope, не останавливаясь на первом finding. F06/F08/F02 закрывать только при соответствующем фактическом evidence. Ада CI/acceptance не запускала и не анализировала. U3 не начинать до PASS.
 
-Ада выполняет один bounded correction cycle F08 + F06 proof: не меняет production freshness без нового runtime evidence; использует воспроизводимый browser lifecycle/visibility/focus primitive без ручного `dispatchEvent`; сохраняет real shared cookies/native auth, independent groups и все 10 проходящих scenarios. После полного source-level self-check всего U2 передаёт один stable head Business-Мире; CI/acceptance не запускает и не анализирует.
-
-**Информация не проверена:** F06 connected outcomes на текущем head, physical mobile OS keyboard и literal desktop zoom. U3 не начинать до PASS U2.
+**Информация не проверена:** full connected Worker/PostgreSQL/Chromium на exact head (включая пять F06 outcomes), full project checks, реальная mobile OS keyboard и literal desktop zoom. Локальная проверка Chromium 144/Playwright 1.57 не равнозначна runner Chrome/Playwright 1.62; локальная HTTP-навигация заблокирована политикой браузера.
 
 ## Зафиксированные три направления AI-блока
 

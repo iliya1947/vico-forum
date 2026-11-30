@@ -445,3 +445,7 @@ Current driver делает `Emulation.setFocusEmulationEnabled(false)` и `brin
 **Информация не проверена** до следующего coordinator run: actual F06 cross-context outcomes, physical mobile OS keyboard и literal desktop browser zoom.
 
 U3 не начинать до coordinator PASS U2; merge не выполнять.
+
+## U2 correction F08 handoff — 30.11.2026
+
+PR #406 stable exact head `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`; previous HOLD `e02b26a00d668bb0c1561df87b05350e5eace806`; accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` unchanged. Исправлен общий F08 driver: headed Chromium под Xvfb только для пяти cross-context groups, обе страницы создаются до seed приватной консультации, реальный tab/window focus transfer и native gate assertions. Production code, all other groups and canonical auth/DB paths unchanged. Полный exact-blob Python compile и workflow YAML/bash parse PASS; 10/10 native reduced-DOM probes PASS; actual run_group isolated failure/cleanup aggregation PASS. [Полный author evidence и ограничения](../stages/user-ai/U2-RESULT.md). F06/F08/F02 connected closure остаётся за Business-Мирой. Ада CI/acceptance не запускала и не анализировала. U3 не начат.
