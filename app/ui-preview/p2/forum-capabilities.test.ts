@@ -78,6 +78,10 @@ describe("P2 original forum actions over one controller-local state", () => {
     const post = page.posts[0]!;
     if (post.kind === "hidden") throw new Error("published post unexpectedly hidden");
     expect(page.authorId).toBe(actor);
+    expect((await (await f.reader()).readCategory("sample-category"))?.sections.find(row => row.id === sectionId)?.topicCount).toBe(2);
+    expect((await (await f.reader()).readAdminOverviewCounts()).topics).toBe(f.base.topics.length + 1);
+    expect((await (await f.reader()).readUnanswered()).map(row => row.id)).toContain(topicId);
+    expect((await (await f.reader()).search("Preview publication")).map(row => row.id)).toContain(topicId);
     expect(post.attachments).toEqual([{ id: asset, fileName: "notes.txt", byteSize: body.length, detectedType: "text" }]);
     const file = async () => {
       const req = new Request(origin + "/api/attachments/file/" + asset + "?post=" + post.id + "&view=text");
@@ -143,6 +147,7 @@ describe("P2 original forum actions over one controller-local state", () => {
     const notification = f.form("/en/notifications", { intent: "open", notificationId: notice.id });
     expect(location(await notificationAction({ request: notification, context: await f.context(notification), params: { locale: "en" } }))).toContain("#post-preview-review-reply");
     expect(await r.countUnreadNotifications(actor)).toBe(0);
+    expect(await (await f.context()).get(forumWriterContext).markReplyNotificationRead({ userId: actor, notificationId: notice.id })).toEqual({ topicId: "preview-review-topic", postId: "preview-review-reply" });
     expect((await r.readReplyNotifications(actor))[0]?.readAt).not.toBeNull();
     const staleWriter = (await f.context()).get(forumWriterContext);
     expect((await f.auth("sign-out")).status).toBe(200);
@@ -161,9 +166,11 @@ describe("P2 original forum actions over one controller-local state", () => {
     const pending = await (await f.reader()).readHelpAttentionCases("needs-details", visibility);
     const signal = pending.cases.find(row => row.topicId === helpId)!;
     expect(signal).toBeDefined();
+    expect((await (await f.reader()).readHelpSignal(signal.id))?.status).toBe("pending");
     await f.switchTo(moderator);
     expect(await f.topic(helpId, { intent: "acceptHelpSignal", signalId: signal.id, editorActorId: moderator, inlineQuickAction: "1" })).toMatchObject({ data: { ok: true } });
     expect((await (await f.reader()).readTopicPage(helpId))?.needsDetails).toBe(true);
+    expect((await (await f.reader()).readHelpSignal(signal.id))?.status).toBe("accepted");
     expect(await f.topic(helpId, { intent: "closeTopic", expectedClosureVersion: "0", editorActorId: moderator, inlineQuickAction: "1" })).toMatchObject({ data: { ok: true } });
     expect((await (await f.reader()).readTopicPage(helpId))?.isClosed).toBe(true);
     expect(await f.topic(helpId, { intent: "reply", body: "blocked", editorActorId: moderator })).toMatchObject({ init: { status: 409 } });
@@ -226,6 +233,27 @@ describe("P2 original forum actions over one controller-local state", () => {
     expect(await r.readPostLocation(replyId)).toBeUndefined();
     expect(await f.topic(openId, { ...hide, hidden: "false", expectedVisibilityVersion: "1" })).toMatchObject({ data: { ok: true } });
     expect(await r.readPostLocation(replyId)).toEqual({ topicId: openId, authorId: moderator });
+  });
+
+  it("preserves title/body revision ownership, correction history and a withdrawn Help signal", async () => {
+    const f = setup(), actor = f.base.actorIds.member;
+    const topicId = "preview-help-open";
+    const r = await f.reader();
+    const page = (await r.readTopicPage(topicId))!;
+    const first = page.posts[0]!;
+    if (first.kind === "hidden") throw new Error("expected visible post");
+    const writer = (await f.context()).get(forumWriterContext);
+    const title = await writer.editOwnTopicTitle({ topicId, actorId: actor, expectedRevisionId: page.title.id, title: "Changed title" });
+    await writer.correctTopicTitleSourceLocale({ topicId, actorId: actor, expectedRevisionId: title.id, sourceLocale: "ru", scope: "own" });
+    await writer.correctPostBodySourceLocale({ topicId, postId: first.id, actorId: actor, expectedRevisionId: first.body.id, sourceLocale: "ru", scope: "own" });
+    const changed = (await r.readTopicPage(topicId))!;
+    expect(changed.title).toMatchObject({ originalContent: "Changed title", sourceLocale: "ru" });
+    expect((await r.readPostHistory(first.id, topicId)).map(row => row.sourceLocale)).toEqual(["ru", first.body.sourceLocale]);
+    const signal = await writer.createHelpSignal({ topicId, actorId: actor, kind: "needs-details", explanation: "Details please" });
+    await writer.withdrawHelpSignal({ signalId: signal.id, actorId: actor, topicId });
+    expect((await r.readHelpSignal(signal.id))?.status).toBe("withdrawn");
+    await expect(writer.editOwnTopicTitle({ topicId, actorId: f.base.actorIds.moderator, expectedRevisionId: changed.title.id, title: "forged" })).rejects.toBeInstanceOf(AccountMissingError);
+    expect((await r.readTopicPage(topicId))?.title).toEqual(changed.title);
   });
 
   it("records a rejected attachment through the actual validation path", async () => {
