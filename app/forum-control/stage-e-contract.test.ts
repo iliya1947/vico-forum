@@ -176,6 +176,23 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedTopicFlag(changed("moderationPosition", "01"), coordinate, "set_help_solution_moderation")).toBeNull();
   });
 
+  it("binds duplicate and appeal preparation to the exact relationship and terminal effect", async () => {
+    const initial = step("resolve_help_duplicate_appeal", "one", 0);
+    initial.args = { topicId: "one", appealId: "appeal", resolution: "accepted" };
+    initial.target = { kind: "help-duplicate-appeal", id: "appeal" };
+    initial.preconditions.push(...Object.entries({ topicHidden: true, originalTopicId: "original",
+      originalTitleRevisionId: null, originalVisibilityVersion: null, originalLocationVersion: null, relationshipId: "relationship",
+      pendingAppealId: "appeal", duplicatePosition: "7", affectedSignalIds: "[]" }).map(([name,value])=>({name,value})));
+    const parsed = await readPreparedTask(await manifest("single", [{targetIndex:0, steps:[initial]}]), grantId, taskId);
+    if (!parsed) throw new Error("Expected exact appeal manifest");
+    const coordinate = {taskId, targetIndex:0, stepIndex:0};
+    expect(selectPreparedTopicFlag(parsed,coordinate,"resolve_help_duplicate_appeal")).toMatchObject({relationshipId:"relationship",pendingAppealId:"appeal",topicHidden:true});
+    const changed = (patch: Partial<PreparedStep>) => ({...parsed,targets:[{targetIndex:0,steps:[{...initial,...patch}]}]});
+    expect(selectPreparedTopicFlag(changed({target:{kind:"topic",id:"one"}}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({args:{...initial.args,appealId:"other"}}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({preconditions:initial.preconditions.filter(c=>c.name!=="relationshipId")}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
@@ -185,6 +202,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, tool: "close_topic" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "hide_topic" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "set_help_solution_moderation" })).toBe(true);
-    expect(isTopicFlagWriteRequest({ ...request, tool: "confirm_help_duplicate" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "confirm_help_duplicate" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "resolve_help_signal" })).toBe(false);
   });
 });
