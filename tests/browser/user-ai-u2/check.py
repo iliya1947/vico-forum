@@ -193,23 +193,26 @@ try:
     assert select.select([fixture.stdout], [], [], 60)[0], "Consultant fixture startup timeout"
     assert fixture.stdout.readline().strip() == "READY", "Consultant fixture unavailable"
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(
-            headless=True,
-            executable_path=os.environ.get("PLAYWRIGHT_EXECUTABLE") or None,
-            channel=None if os.environ.get("PLAYWRIGHT_EXECUTABLE") else "chrome",
-            args=["--no-sandbox"],
-        )
+        def launch_browser(headless):
+            return pw.chromium.launch(
+                headless=headless,
+                executable_path=os.environ.get("PLAYWRIGHT_EXECUTABLE") or None,
+                channel=None if os.environ.get("PLAYWRIGHT_EXECUTABLE") else "chrome",
+                args=["--no-sandbox"],
+            )
+
+        browser = launch_browser(headless=True)
         contexts = []
         turns = []
         password = "Consultant-test-password-123456"
 
-        def context(mobile=False):
+        def context(mobile=False, browser_instance=None):
             options = {"viewport": {"width": 390, "height": 844} if mobile else {"width": 1280, "height": 900},
                        "service_workers": "block",
                        "extra_http_headers": {"cf-connecting-ip": "192.0.2." + str(80 + len(contexts))}}
             if mobile:
                 options.update(is_mobile=True, has_touch=True, device_scale_factor=1)
-            current = browser.new_context(**options)
+            current = (browser if browser_instance is None else browser_instance).new_context(**options)
             contexts.append(current)
             current.route("**/*", lambda route: route.continue_()
                           if route.request.url.startswith(base + "/")
@@ -222,8 +225,8 @@ try:
             page.on("pageerror", lambda error: page_errors.append(type(error).__name__))
             return page
 
-        def account(label, mobile=False):
-            current = context(mobile)
+        def account(label, mobile=False, browser_instance=None):
+            current = context(mobile, browser_instance)
             email = uuid4().hex + "@consultant.test.invalid"
             response = signup_verified_session(sql, current.request, base, headers={"Origin": base},
                 data={"name": label, "email": email, "password": password})
@@ -512,28 +515,53 @@ try:
             record("DB session revoked, actual 401, consultation cleared")
 
         def real_focus(current, page):
-            # Playwright normally emulates simultaneous focus for all pages.
-            # Disable that emulation; require real Chromium focus transitions.
+            # Playwright enables per-page focus emulation. The headed focus groups
+            # instead exercise Chromium's actual tab/window activation under Xvfb.
             cdp = current.new_cdp_session(page)
             cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": False})
             page.bring_to_front()
-            page.wait_for_function("document.hasFocus()")
+            page.wait_for_function("document.hasFocus()", polling=50)
             return cdp
 
-        def other_page(current, page, popup=False):
-            if popup:
-                with page.expect_popup() as captured:
-                    page.evaluate("void window.open('/en/search', '_blank', 'popup,width=900,height=800')")
-                other = captured.value
-                other.on("pageerror", lambda error: page_errors.append(type(error).__name__))
-            else:
-                other = new_page(current)
-            cdp = real_focus(current, other)
+
+        def prepare_focus_pair(current, popup=False):
+            page = new_page(current)
+            original_cdp = real_focus(current, page)
+            document(page, "/en/search")
+            features = "popup,width=900,height=800" if popup else ""
+            with page.expect_popup() as captured:
+                page.evaluate("features => void window.open('/en/search', '_blank', features)", features)
+            other = captured.value
+            other.on("pageerror", lambda error: page_errors.append(type(error).__name__))
+            other_cdp = real_focus(current, other)
             document(other, "/en/search")
-            page.wait_for_function("!document.hasFocus()")
+            original_window = original_cdp.send("Browser.getWindowForTarget")["windowId"]
+            other_window = other_cdp.send("Browser.getWindowForTarget")["windowId"]
+            assert (original_window != other_window) == popup, "Unexpected Chromium tab/window topology"
+            # Creating the second target can move focus before its emulation is off.
+            # Establish the original as the active target BEFORE seeding private state.
+            page.bring_to_front()
+            page.wait_for_function("document.hasFocus()", polling=50)
+            return page, other, original_cdp, other_cdp
+
+
+        def background_original(page, other):
+            assert page.evaluate("document.hasFocus()"), "Original must be focused before switching"
+            other.bring_to_front()
+            other.wait_for_function("document.hasFocus()", polling=50)
+            page.wait_for_function("!document.hasFocus()", polling=50)
             expect(panel(page).locator("[data-consultant-refreshing]")).to_be_visible()
             expect(question(page)).to_have_count(0)
-            return other, cdp
+
+
+        def return_to_original(page):
+            # No auth notification while the original is in the background may
+            # reopen its private gate before the actual foreground transition.
+            assert not page.evaluate("document.hasFocus()"), "Original regained focus before return"
+            expect(panel(page).locator("[data-consultant-refreshing]")).to_be_visible()
+            expect(question(page)).to_have_count(0)
+            page.bring_to_front()
+            page.wait_for_function("document.hasFocus()", polling=50)
 
         def sign_out_other(other):
             other.get_by_role("button", name="Sign out", exact=True).click()
@@ -549,27 +577,24 @@ try:
             expect(other).to_have_url(base + "/en/search")
             expect(other.locator(".auth-user")).to_have_attribute("href", "/en/users/" + quote(actor, safe=""))
 
-        def cross_context(mode):
-            a, actor_a, email_a = account("Consultant cross-context A")
+        def cross_context(mode, native_browser):
+            a, actor_a, email_a = account("Consultant cross-context A", browser_instance=native_browser)
             actor_b, email_b = actor_a, email_a
             if mode == "switch":
-                _, actor_b, email_b = account("Consultant cross-context B")
-            page = new_page(a)
-            original_cdp = real_focus(a, page)
-            document(page, "/en/search")
+                _, actor_b, email_b = account("Consultant cross-context B", browser_instance=native_browser)
+            page, other, original_cdp, other_cdp = prepare_focus_pair(a, popup=mode == "switch")
             open_panel(page)
             first, _ = send(page, "CROSS-PRIVATE-QUESTION bookmarks", actor_a, {"kind": "none"})
             question(page).fill("CROSS-PRIVATE-DRAFT")
             count = len(turns)
-            other, other_cdp = other_page(a, page, popup=mode == "switch")
+            background_original(page, other)
             no_private_text(page, "CROSS-PRIVATE-")
             if mode != "same-session":
                 sign_out_other(other)
                 if mode in ("switch", "relogin"):
                     sign_in_other(other, email_b, actor_b)
                 no_private_text(page, "CROSS-PRIVATE-")
-            page.bring_to_front()
-            page.wait_for_function("document.hasFocus()")
+            return_to_original(page)
             if mode == "logout":
                 expect(panel(page).get_by_role("link", name="Sign in")).to_be_visible()
                 expect(question(page)).to_have_count(0)
@@ -591,25 +616,22 @@ try:
             other_cdp.detach()
             record("real cross-context focus, no stale text or POST: " + mode)
 
-        def permission_downgrade():
-            a, actor_a, _ = account("Consultant temporary administrator")
+        def permission_downgrade(native_browser):
+            a, actor_a, _ = account("Consultant temporary administrator", browser_instance=native_browser)
             sql("insert into authz_user_permission_overrides(user_id, permission_key, effect) "
                 "values($1,'admin.history.read','allow')", [actor_a])
-            page = new_page(a)
-            original_cdp = real_focus(a, page)
-            document(page, "/en/search")
+            page, other, original_cdp, other_cdp = prepare_focus_pair(a)
             open_panel(page)
             first, data = send(page, "Where is admin history?", actor_a, {"kind": "none"})
             assert any(card["feature"] == "admin-history" for card in data["cards"])
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_be_visible()
             question(page).fill("DOWNGRADE-DRAFT")
             count = len(turns)
-            other, other_cdp = other_page(a, page)
+            background_original(page, other)
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_have_count(0)
             sql("update authz_user_permission_overrides set effect='deny' "
                 "where user_id=$1 and permission_key='admin.history.read'", [actor_a])
-            page.bring_to_front()
-            page.wait_for_function("document.hasFocus()")
+            return_to_original(page)
             expect(question(page)).to_have_value("DOWNGRADE-DRAFT")
             expect(page.locator(".auth-admin-link")).to_have_count(0)
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_have_count(0)
@@ -674,14 +696,21 @@ try:
             expect(panel(m).get_by_role("link", name="סימניות")).to_have_attribute("href", "/he/bookmarks")
             record("RTL native modal, background inert, Tab/Escape/focus, reduced height and real CDP 2x visual viewport")
 
-        def run_group(label, scenario):
+        def run_group(label, scenario, native_focus=False):
             start_contexts = len(contexts)
             start_errors, start_external = len(page_errors), len(external)
             turns.clear()
             errors = []
+            native_browser = None
             print("CONSULTANT_GROUP_START " + label, flush=True)
             try:
-                scenario()
+                # Keep ordinary scenarios on their existing headless browser.
+                # A headed launch/focus failure must not suppress later groups.
+                if native_focus:
+                    native_browser = launch_browser(headless=False)
+                    scenario(native_browser)
+                else:
+                    scenario()
             except Exception as error:
                 # Keep exact failing source locations, not response bodies,
                 # session tokens or browser console/request dumps.
@@ -694,6 +723,11 @@ try:
                         current.close()
                     except Exception as error:
                         errors.append({"kind": "context-cleanup-" + type(error).__name__})
+                if native_browser is not None:
+                    try:
+                        native_browser.close()
+                    except Exception as error:
+                        errors.append({"kind": "browser-cleanup-" + type(error).__name__})
                 if len(page_errors) != start_errors:
                     errors.append({"kind": "page-error", "count": len(page_errors) - start_errors})
                 if len(external) != start_external:
@@ -713,17 +747,17 @@ try:
             ("logout-local", logout_local),
             ("stale-409", stale_409),
             ("revoked-401", revoked_401),
-            ("cross-context-logout", lambda: cross_context("logout")),
-            ("cross-context-switch", lambda: cross_context("switch")),
-            ("cross-context-same-actor-relogin", lambda: cross_context("relogin")),
-            ("cross-context-same-session", lambda: cross_context("same-session")),
-            ("permission-downgrade", permission_downgrade),
+            ("cross-context-logout", lambda native: cross_context("logout", native), True),
+            ("cross-context-switch", lambda native: cross_context("switch", native), True),
+            ("cross-context-same-actor-relogin", lambda native: cross_context("relogin", native), True),
+            ("cross-context-same-session", lambda native: cross_context("same-session", native), True),
+            ("permission-downgrade", permission_downgrade, True),
             ("mobile-rtl-viewport", mobile_rtl),
         ]
-        for label, scenario in scenarios:
-            run_group(label, scenario)
+        for scenario in scenarios:
+            run_group(*scenario)
         browser.close()
-        assert [result["group"] for result in group_results] == [label for label, _ in scenarios]
+        assert [result["group"] for result in group_results] == [scenario[0] for scenario in scenarios]
         failed = [result["group"] for result in group_results if not result["pass"]]
         assert not failed, "Independent Consultant acceptance failures: " + ", ".join(failed)
 finally:

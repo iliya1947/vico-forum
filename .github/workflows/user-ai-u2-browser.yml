@@ -103,7 +103,8 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then echo "Local Worker readiness failed"; exit 1; fi
-          "$RUNNER_TEMP/consultant-playwright/bin/python" tests/browser/user-ai-u2/check.py \
+          # Only the five native focus groups launch a headed Chromium instance.
+          xvfb-run -a "$RUNNER_TEMP/consultant-playwright/bin/python" tests/browser/user-ai-u2/check.py \
             --output "$RUNNER_TEMP/consultant-evidence"
       - name: Preserve connected evidence
         if: always()
