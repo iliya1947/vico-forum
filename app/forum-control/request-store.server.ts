@@ -262,6 +262,29 @@ export class PostgresOverviewRequests {
           receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId || receipt.op !== predecessor.op ||
           !exactKeys(receipt.target, ["kind", "id"]) || typeof receipt.changed !== "boolean")
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+      if (isDuplicateWriteTool(predecessor.op)) {
+        const effect = duplicateReceiptEffect(predecessor.op, receipt);
+        const samePrimary = original.topicId === baseline.topicId;
+        if (!isDuplicatePreparation(original) || !effect ||
+            (samePrimary && !sameTopicState(original, baseline)) ||
+            receipt.target.kind !== topicWriteTargetKind(predecessor.op) ||
+            receipt.target.id !== (predecessor.op === "resolve_help_duplicate_appeal" ? original.pendingAppealId : original.topicId) ||
+            BigInt(effect.version) <= BigInt(original.duplicatePosition) ||
+            (predecessor.op !== "confirm_help_duplicate" && effect.relationshipId !== original.relationshipId) ||
+            effect.appealId !== original.pendingAppealId ||
+            (predecessor.op === "resolve_help_duplicate_appeal" && effect.appealOutcome !== predecessor.args.resolution) ||
+            !sameIds(effect.supersededSignalIds, parseAffectedSignals(original.affectedSignalIds)!.filter(id => !removedSignals.has(id))) ||
+            (samePrimary && topicHidden && predecessor.op !== "resolve_help_duplicate_appeal"))
+          throw new TopicFlagWriteRejected("stale", "causal-duplicate-receipt-inconsistent");
+        // A later relationship/appeal command may have a different terminal
+        // effect or no longer have a target. Never silently re-explain it.
+        if (samePrimary && isDuplicatePreparation(expected))
+          throw new TopicFlagWriteRejected("stale", "causal-duplicate-effect-requires-preparation");
+        effect.supersededSignalIds.forEach(id => removedSignals.add(id));
+        if (isSolutionPreparation(expected) || isModerationPreparation(expected) || isDuplicatePreparation(expected))
+          expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
+        continue;
+      }
       // The original topic is an explicit shared dependency of duplicate
       // confirmation/removal. These snapshots bind only its title, visibility
       // and location. A prior command on that original must not be treated
@@ -290,27 +313,6 @@ export class PostgresOverviewRequests {
       }
       if (!sameTopicState(original, baseline))
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
-      if (isDuplicateWriteTool(predecessor.op)) {
-        const effect = duplicateReceiptEffect(predecessor.op, receipt);
-        if (!isDuplicatePreparation(original) || !effect ||
-            receipt.target.kind !== topicWriteTargetKind(predecessor.op) ||
-            receipt.target.id !== (predecessor.op === "resolve_help_duplicate_appeal" ? original.pendingAppealId : original.topicId) ||
-            BigInt(effect.version) <= BigInt(original.duplicatePosition) ||
-            (predecessor.op !== "confirm_help_duplicate" && effect.relationshipId !== original.relationshipId) ||
-            effect.appealId !== original.pendingAppealId ||
-            (predecessor.op === "resolve_help_duplicate_appeal" && effect.appealOutcome !== predecessor.args.resolution) ||
-            !sameIds(effect.supersededSignalIds, parseAffectedSignals(original.affectedSignalIds)!.filter(id => !removedSignals.has(id))) ||
-            (topicHidden && predecessor.op !== "resolve_help_duplicate_appeal"))
-          throw new TopicFlagWriteRejected("stale", "causal-duplicate-receipt-inconsistent");
-        // A later relationship/appeal command may have a different terminal
-        // effect or no longer have a target. Never silently re-explain it.
-        if (isDuplicatePreparation(expected))
-          throw new TopicFlagWriteRejected("stale", "causal-duplicate-effect-requires-preparation");
-        effect.supersededSignalIds.forEach(id => removedSignals.add(id));
-        if (isSolutionPreparation(expected) || isModerationPreparation(expected))
-          expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
-        continue;
-      }
       if (isVisibilityWriteTool(predecessor.op)) {
         if (!isVisibilityPreparation(original) || receipt.target.kind !== (original.postId === null ? "topic" : "post") ||
             receipt.target.id !== (original.postId ?? original.topicId) || Object.hasOwn(receipt, "revisionId") ||
