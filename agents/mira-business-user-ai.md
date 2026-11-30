@@ -28,40 +28,41 @@ U1 coordinator checkpoint: **PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8
 4. `main` на момент U1 PASS и текущей U2 HOLD-проверки остаётся `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
 5. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
 
-## U2 — coordinator HOLD, checkpoint 5 complete
+## U2 — coordinator HOLD, checkpoint 6 complete
 
 Implementation PR: **#406**  
 Branch: `feature/user-ai-u2`  
 Base: accepted U1 head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`  
-Reviewed exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`  
+Reviewed exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`  
 [Coordinator review](../stages/user-ai/U2-REVIEW.md)
 
 Checkpoint result: **HOLD** after full exact-head cycle.
 
-1. Correction от предыдущего HOLD — один commit, только workflow + direct fixture; production U2/U1 unchanged.
-2. Main CI `46512751814` — full PASS: checks + database.
-3. Generic/regression acceptance имеет same-head PASS evidence по всем обязательным U2 suites. AP-10 duplicate run `#1822` дал transient local Worker `ECONNRESET`, при этом same-head AP-10 `#1820` полностью PASS; U2/AP-10 production files не менялись.
-4. Direct U2 выполнен дважды из-за duplicate label dispatch: `46512749445` (#7) и `46512777514` (#9). Оба выполнили все 15 groups и дали одинаково 10 PASS / 5 FAIL.
-5. **F05 CLOSED** и **F07 CLOSED** остаются подтверждёнными: real 409/401 PASS, aggregation доходит до mobile/RTL.
-6. **F08 OPEN:** оба direct runs повторили тот же timeout в `background_original` на `page.wait_for_function("!document.hasFocus()")`, теперь line 552, после headed `other.bring_to_front()`.
-7. **F06 OPEN:** все пять cross-context scenarios снова не дошли до auth/permission transitions, поэтому production freshness outcome не проверен.
-8. Проверены актуальные primary docs Playwright/CDP: Playwright multiple Pages документированы как focused/active independently; `bring_to_front` не даёт контракт потери `document.hasFocus()` у другой Page. Candidate CDP focus-emulation change на runner этого не исправил.
-9. U2-F02 остаётся open до full direct connected PASS.
-10. **Информация не проверена:** actual F06 outcomes, physical mobile OS keyboard, literal desktop zoom.
+1. Correction от checkpoint 5 — один commit, только workflow + direct fixture + new native-browser helper; production U2/U1 unchanged.
+2. Main CI `46521049739` — full PASS: checks + database.
+3. Все фактически выполнявшиеся generic/regression acceptance на exact head PASS, включая AUTH-02b/05, AP-10, SA01/03/04-J12/K5/L3/M2/N/S, SA05/06/07/08, Watch/Bookmarks, Own topic title, Personal Mute/Block.
+4. Direct U2 `46521048666` выполнил все 15 groups: **13 PASS / 2 FAIL**.
+5. PASS: guest EN/RU/HE, desktop lifecycle, context entries, continuity, logout-local, stale-409, revoked-401, cross-context logout/switch/same-actor-relogin, mobile-rtl-viewport.
+6. **F06 auth subcases proven:** logout, A→B и same-actor new-session relogin PASS через real shared-cookie/native-auth/BroadcastChannel path.
+7. **F09 OPEN:** обе remaining native groups (`cross-context-same-session`, `permission-downgrade`) падают до lifecycle на `check.py:224 assert not current.pages and not current.service_workers`.
+8. Current evidence не разделяет, какая именно половина combined assertion false в момент failure. **Информация не проверена:** конкретный pre-existing Worker URL либо page, появившаяся после initial native-browser assertion.
+9. Primary Playwright docs подтверждают, что security invariant должен запрещать app-origin service worker/controller, а не все browser-internal workers целиком.
+10. U2-F02 остаётся open до full direct connected PASS; U3 blocked.
 
-## Активное назначение — F08 correction 2 + F06 connected proof
+## Активное назначение — U2 correction 7 / F09 + remaining F06 proof
 
-Ада получает один bounded correction cycle.
+Ада выполняет один bounded correction cycle.
 
-1. Production Consultant/session code без нового runtime evidence не менять.
-2. Удалить `document.hasFocus() === false` как обязательный cross-page acceptance contract; `bring_to_front()` не считать доказательством blur/background.
-3. Auth cross-context groups (logout, A→B, same-actor relogin) проверяют собственный real supported path: sibling page/window + shared cookies + native auth + constant BroadcastChannel notification; old private state должен закрыться и canonical identity обновиться без Consultant POST. Focus precondition этим группам не нужен.
-4. Same-session return и permission downgrade требуют реально воспроизводимого browser/OS lifecycle trigger. Допустима только passive instrumentation реальных trusted `blur`/`focus`/`visibilitychange` events; ручной `dispatchEvent`/internal handler запрещены.
-5. Если используется headed Chromium/Xvfb, нужен actual OS/window activation primitive либо иной browser primitive, который фактически создаёт trusted production lifecycle event; Playwright page switching alone недостаточен.
-6. Перед auth/permission assertion production gate должен фактически закрыться: `data-consultant-refreshing` видим, question/private canary скрыты, zero Consultant turn.
-7. После return canonical refresh должен доказать same-session continuity или permission downgrade semantics.
-8. Сохранить 15 independent groups, real Worker/PostgreSQL/native auth, F05/F07 и 10 текущих PASS groups без ослабления.
-9. Полный author self-check всего U2 result; CI/acceptance не запускать и не анализировать.
-10. После одного stable exact head Business-Мира снова выполняет полный coordinator cycle. U3 заблокирован.
+1. Production Consultant/session code не менять без нового runtime evidence.
+2. Разделить native default-context page/service-worker preconditions и получить точную диагностику.
+3. Fresh native profile должен исключать Vico/app-origin HTTP(S) page и Vico/app-origin service worker/controller; browser-internal worker сам по себе не должен валить группу.
+4. Safe internal/blank startup page, если Chrome её создаёт, обрабатывать явно и детерминированно; arbitrary HTTP(S) page не игнорировать.
+5. Проверять existing/new service workers по Vico base origin. Любой Vico-origin worker — hard failure.
+6. После app navigation доказать отсутствие Vico SW control/from-service-worker response и сохранить external-network routing/observation.
+7. Сохранить actual Openbox/Xvfb minimize/restore + passive trusted lifecycle evidence.
+8. Довести same-session return и permission downgrade до фактического connected proof.
+9. Сохранить все 13 PASS groups, F05/F07, credential/context/mobile assertions без ослабления.
+10. Полный author self-check всего U2 result и direct fixture; CI/acceptance не запускать и не анализировать.
+11. После одного stable exact head Business-Мира повторяет полный checkpoint. U3 blocked.
 
 External provider, production resources, secrets и Stage 6 не активированы.
