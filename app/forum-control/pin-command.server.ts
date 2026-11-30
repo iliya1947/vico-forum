@@ -1,9 +1,10 @@
-import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpDuplicatePreparation, HelpDuplicateOperation } from "../../db/forum-repository";
+import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpDuplicatePreparation, HelpDuplicateOperation, HelpSignalPreparation, HelpSignalKind, HelpSignalTerminalOutcome, HelpSignalReviewEffect } from "../../db/forum-repository";
+import { isHelpSignalKind, helpSignalReviewPermission } from "../../db/forum-repository";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
-export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal"] as const;
+export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal", "resolve_help_signal"] as const;
 export type TopicFlagWriteTool = typeof topicFlagWriteTools[number];
 export function isTopicFlagWriteTool(value: unknown): value is TopicFlagWriteTool {
   return topicFlagWriteTools.some(tool => tool === value);
@@ -28,13 +29,24 @@ export function isPostTargetWrite(tool: string): boolean {
 export function isDuplicateWriteTool(tool: string): tool is HelpDuplicateOperation {
   return tool === "confirm_help_duplicate" || tool === "remove_help_duplicate" || tool === "resolve_help_duplicate_appeal";
 }
-export function topicWriteTargetKind(tool: string): "topic" | "post" | "help-duplicate-appeal" {
-  return tool === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : isPostTargetWrite(tool) ? "post" : "topic";
+export function topicWriteTargetKind(tool: string): "topic" | "post" | "help-duplicate-appeal" | "help-signal" {
+  return tool === "resolve_help_signal" ? "help-signal" : tool === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : isPostTargetWrite(tool) ? "post" : "topic";
 }
-export function topicFlagPermission(tool: TopicFlagWriteTool): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" {
+export function topicFlagPermission(tool: TopicFlagWriteTool, kind?: HelpSignalKind): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" | "forum.helpNeedsDetails.manage" {
+  if (tool === "resolve_help_signal") {
+    if (!kind) throw new Error("Missing canonical signal kind");
+    return helpSignalReviewPermission(kind);
+  }
   return isDuplicateWriteTool(tool) ? "forum.helpDuplicate.manage" : tool === "set_help_solution_moderation" ? "forum.solution.manageAny" : isVisibilityWriteTool(tool) ? "forum.content.visibility.manage" : isLocaleWriteTool(tool) ? "forum.sourceLocale.correctAny" : isSolutionWriteTool(tool) ? "forum.solution.manageAny" : isPinWriteTool(tool) ? "forum.topic.pin" : "forum.topic.close";
 }
-export type TopicPreparation = TopicFlagPreparation | TopicSolutionPreparation | SourceLocalePreparation | VisibilityPreparation | HelpModerationPreparation | HelpDuplicatePreparation;
+export type TopicPreparation = TopicFlagPreparation | TopicSolutionPreparation | SourceLocalePreparation | VisibilityPreparation | HelpModerationPreparation | HelpDuplicatePreparation | HelpSignalPreparation;
+export function isSignalPreparation(value: TopicPreparation): value is HelpSignalPreparation {
+  return "signalId" in value;
+}
+export function signalDependencies(state: HelpSignalPreparation): string[] {
+  return [...new Set(["topic:" + state.topicId, ...(state.signalOriginalId ? ["topic:" + state.signalOriginalId] : []),
+    "help-signal:" + state.signalId, ...parseAffectedSignals(state.affectedSignalIds)!.map(id => "help-signal:" + id)])];
+}
 export function isDuplicatePreparation(value: TopicPreparation): value is HelpDuplicatePreparation {
   return "duplicatePosition" in value;
 }
@@ -96,8 +108,21 @@ const visibilityFields = ["postId", "topicHidden", "targetHidden", "targetRevisi
 const moderationFields = ["answerPostId", "answerRevisionId", "answerVisibilityVersion", "moderationStatus", "moderationReason", "moderationReasonKind", "moderationPosition", "affectedSignalIds"] as const;
 const duplicateFields = ["topicHidden", "originalTopicId", "originalTitleRevisionId", "originalVisibilityVersion",
   "originalLocationVersion", "relationshipId", "pendingAppealId", "duplicatePosition", "affectedSignalIds"] as const;
-function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibility: boolean, helpModeration: boolean, duplicate: boolean): TopicPreparation | null {
-  const keys = duplicate ? [...flagFields, ...duplicateFields] : helpModeration ? [...flagFields, ...moderationFields] : visibility ? [...flagFields, ...visibilityFields] : locale ? [...flagFields, ...localeFields] : solution ? [...flagFields, ...solutionFields] : flagFields;
+const signalFields = ["signalId", "signalKind", "signalPostId", "signalPostRevisionId", "signalPostVisibilityVersion",
+  "signalOriginalId", "signalOriginalTitleRevisionId", "signalOriginalVisibilityVersion", "signalOriginalLocationVersion",
+  "signalOriginalDuplicatePosition", "signalDuplicatePosition", "signalNeedsDetails", "signalModerationStatus", "signalModerationReason",
+  "signalModerationReasonKind", "signalModerationPosition", "signalReason", "signalOutcome", "signalEffect", "affectedSignalIds"] as const;
+export function isSignalOutcome(value: unknown): value is HelpSignalTerminalOutcome {
+  return value === "accepted" || value === "rejected" || value === "superseded";
+}
+export function isSignalEffect(value: unknown): value is HelpSignalReviewEffect {
+  return value === "none" || value === "needs-details" || value === "needs-review" || value === "outdated" || value === "duplicate";
+}
+export function validSignalEffect(kind: HelpSignalKind, outcome: HelpSignalTerminalOutcome, effect: HelpSignalReviewEffect): boolean {
+  return outcome !== "accepted" ? effect === "none" : effect === (kind === "solution-outdated" ? "outdated" : kind);
+}
+function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibility: boolean, helpModeration: boolean, duplicate: boolean, signal: boolean): TopicPreparation | null {
+  const keys = signal ? [...flagFields, ...signalFields] : duplicate ? [...flagFields, ...duplicateFields] : helpModeration ? [...flagFields, ...moderationFields] : visibility ? [...flagFields, ...visibilityFields] : locale ? [...flagFields, ...localeFields] : solution ? [...flagFields, ...solutionFields] : flagFields;
   if (!Array.isArray(value) || value.length !== keys.length) return null;
   const fields: Record<string, unknown> = Object.create(null);
   for (const condition of value) {
@@ -117,6 +142,45 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
     isClosed: fields.isClosed, closureVersion: fields.closureVersion,
     isSolved: fields.isSolved, bestAnswerPostId: fields.bestAnswerPostId, solutionVersion: fields.solutionVersion,
   };
+  if (signal) {
+    const ids = parseAffectedSignals(fields.affectedSignalIds);
+    if (!nonblank(fields.signalId) || !isHelpSignalKind(fields.signalKind) ||
+        !nullableId(fields.signalPostId) || !nullableId(fields.signalPostRevisionId) || !nullableVersion(fields.signalPostVisibilityVersion) ||
+        !nullableId(fields.signalOriginalId) || !nullableId(fields.signalOriginalTitleRevisionId) ||
+        !nullableVersion(fields.signalOriginalVisibilityVersion) ||
+        !(fields.signalOriginalLocationVersion === null || decimal(fields.signalOriginalLocationVersion)) ||
+        !(fields.signalOriginalDuplicatePosition === null || decimal(fields.signalOriginalDuplicatePosition)) ||
+        !decimal(fields.signalDuplicatePosition) || typeof fields.signalNeedsDetails !== "boolean" ||
+        !moderation(fields.signalModerationStatus) || !nullableId(fields.signalModerationReason) ||
+        !(fields.signalModerationReasonKind === null || fields.signalModerationReasonKind === "best-answer-replaced") ||
+        !(fields.signalModerationPosition === null || decimal(fields.signalModerationPosition)) || !nullableId(fields.signalReason) ||
+        !isSignalOutcome(fields.signalOutcome) || !isSignalEffect(fields.signalEffect) ||
+        !validSignalEffect(fields.signalKind, fields.signalOutcome, fields.signalEffect) ||
+        typeof fields.affectedSignalIds !== "string" || !ids ||
+        (fields.signalOutcome === "superseded" ? !ids.includes(fields.signalId) : ids.includes(fields.signalId)) ||
+        (fields.signalOutcome === "rejected" && ids.length !== 0) ||
+        (fields.signalEffect === "outdated" ? !fields.signalReason : fields.signalReason !== null)) return null;
+    const solutionSignal = fields.signalKind === "needs-review" || fields.signalKind === "solution-outdated";
+    const duplicateSignal = fields.signalKind === "duplicate";
+    if (solutionSignal ? (!fields.signalPostId || !fields.signalPostRevisionId || fields.signalPostVisibilityVersion === null ||
+        fields.signalModerationPosition === null)
+      : [fields.signalPostId, fields.signalPostRevisionId, fields.signalPostVisibilityVersion, fields.signalModerationStatus,
+        fields.signalModerationReason, fields.signalModerationReasonKind, fields.signalModerationPosition].some(v => v !== null)) return null;
+    if (duplicateSignal ? (!fields.signalOriginalId || fields.signalOriginalId === flags.topicId ||
+        !fields.signalOriginalTitleRevisionId || fields.signalOriginalVisibilityVersion === null ||
+        fields.signalOriginalLocationVersion === null || fields.signalOriginalDuplicatePosition === null)
+      : [fields.signalOriginalId, fields.signalOriginalTitleRevisionId, fields.signalOriginalVisibilityVersion,
+        fields.signalOriginalLocationVersion, fields.signalOriginalDuplicatePosition].some(v => v !== null)) return null;
+    return { ...flags, signalId: fields.signalId, signalKind: fields.signalKind,
+      signalPostId: fields.signalPostId, signalPostRevisionId: fields.signalPostRevisionId, signalPostVisibilityVersion: fields.signalPostVisibilityVersion,
+      signalOriginalId: fields.signalOriginalId, signalOriginalTitleRevisionId: fields.signalOriginalTitleRevisionId,
+      signalOriginalVisibilityVersion: fields.signalOriginalVisibilityVersion, signalOriginalLocationVersion: fields.signalOriginalLocationVersion,
+      signalOriginalDuplicatePosition: fields.signalOriginalDuplicatePosition, signalDuplicatePosition: fields.signalDuplicatePosition,
+      signalNeedsDetails: fields.signalNeedsDetails, signalModerationStatus: fields.signalModerationStatus,
+      signalModerationReason: fields.signalModerationReason, signalModerationReasonKind: fields.signalModerationReasonKind,
+      signalModerationPosition: fields.signalModerationPosition, signalReason: fields.signalReason, signalOutcome: fields.signalOutcome,
+      signalEffect: fields.signalEffect, affectedSignalIds: fields.affectedSignalIds };
+  }
   if (duplicate) {
     if (typeof fields.topicHidden !== "boolean" || !nonblank(fields.originalTopicId) || fields.originalTopicId === flags.topicId ||
         !nullableId(fields.originalTitleRevisionId) || !nullableVersion(fields.originalVisibilityVersion) ||
@@ -190,12 +254,19 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
   if (!selected || selected.op !== tool || !nonblank(selected.args.topicId) ||
       selected.target.kind !== topicWriteTargetKind(tool) ||
-      selected.target.id !== (tool === "resolve_help_duplicate_appeal" ? selected.args.appealId : isPostTargetWrite(tool) ? selected.args.postId : selected.args.topicId)) return null;
-  const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool), tool === "set_help_solution_moderation", isDuplicateWriteTool(tool));
+      selected.target.id !== (tool === "resolve_help_signal" ? selected.args.signalId : tool === "resolve_help_duplicate_appeal" ? selected.args.appealId : isPostTargetWrite(tool) ? selected.args.postId : selected.args.topicId)) return null;
+  const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool), tool === "set_help_solution_moderation", isDuplicateWriteTool(tool), tool === "resolve_help_signal");
   if (!baseline || baseline.topicId !== selected.args.topicId) return null;
   if (isSolutionPreparation(baseline) && baseline.candidatePostId !== (tool === "set_best_answer" ? selected.args.postId : null)) return null;
   if ((isLocalePreparation(baseline) || isVisibilityPreparation(baseline)) &&
       baseline.postId !== (isPostTargetWrite(tool) ? selected.args.postId : null)) return null;
+  if (isSignalPreparation(baseline)) {
+    const deps = signalDependencies(baseline);
+    if (baseline.signalId !== selected.args.signalId ||
+        (selected.args.resolution === "rejected" ? baseline.signalOutcome !== "rejected" :
+          selected.args.resolution !== "accepted" || baseline.signalOutcome === "rejected") ||
+        selected.dependencies.length !== deps.length || deps.some(key => !selected.dependencies.includes(key))) return null;
+  }
   if (isDuplicatePreparation(baseline)) {
     const expectedDependencies = ["topic:" + baseline.topicId, "topic:" + baseline.originalTopicId,
       ...parseAffectedSignals(baseline.affectedSignalIds)!.map(id => "help-signal:" + id)];
