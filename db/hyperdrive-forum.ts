@@ -84,7 +84,7 @@ export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
 ): ForumReader & Pick<DrizzleForumRepository,
-  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicFlagPreparation" | "readTopicSolutionPreparation" | "readSourceLocalePreparation" | "readHelpModerationPreparation"
+  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicFlagPreparation" | "readTopicSolutionPreparation" | "readSourceLocalePreparation" | "readHelpModerationPreparation" | "readHelpDuplicatePreparation"
 > {
   async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
     const client = clientFactory();
@@ -132,6 +132,7 @@ export function createHyperdriveForumReader(
     readTopicFlagPreparation: (topicId) => read((repository) => repository.readTopicFlagPreparation(topicId)),
     readTopicSolutionPreparation: (topicId, postId) => read((repository) => repository.readTopicSolutionPreparation(topicId, postId)),
     readHelpModerationPreparation: (topicId, status) => read((repository) => repository.readHelpModerationPreparation(topicId, status)),
+    readHelpDuplicatePreparation: (op, topicId, originalId, appealId) => read((repository) => repository.readHelpDuplicatePreparation(op, topicId, originalId, appealId)),
     readSourceLocalePreparation: (topicId, postId) => read((repository) => repository.readSourceLocalePreparation(topicId, postId)),
     readHelpSolutionsAll: (filters) => read((repository) => repository.readHelpSolutionsAll(filters)),
     readHelpSolutionsOpen: (filters) => read((repository) => repository.readHelpSolutionsOpen(filters)),
