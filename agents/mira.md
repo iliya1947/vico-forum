@@ -3,11 +3,10 @@
 - Service PR #369; canonical PLAN.md; stacked P0→P5, then P6.
 - P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — PASS.
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — PASS.
-- P2 #385 accepted through B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`; CI `46266552862` checks/database SUCCESS, 282/282 files, 3599/3599 tests.
-- Active: **B10 correction → Лена**. Failing exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`; CI `46492529159` checks FAIL at Typecheck.
-- Fixed remaining P2 delivery map: **B10 Forum → B11 Administration/Structure/Measures → B12 Complaints → B13 Localization → B14 Owner → B15 Auth-mail/Observability/P2 closeout → whole-P2 gate → P3**.
-- Map is PLAN-driven and covers the current 38 Worker + 2 Auth contexts exactly once when combined with accepted Auth/Authorization/Settings foundation. Do not rediscover the next block after PASS.
-- After each Lena handoff: verify bounded diff, run CI, checkpoint; on PASS immediately prepare the next predeclared block before stopping for developer activation.
+- P2 #385 accepted through **B10** exact `103304000196880be6fefb4c73219e171c3fbbba`.
+- B10 coordinator review: 44/44 ForumReader, 30/30 ForumWriter, 10/10 AttachmentStore, 5/5 Bucket. Initial Typecheck findings corrected locally by Lena.
+- B10 CI `46496300846`: checks/database SUCCESS, 284/284 files, 3609/3609 tests; lint/typecheck, Chromium P0/P1, production/UI-preview builds, schema/PG17/Worker/Better Auth smokes PASS. **B10 coordinator PASS.**
+- Active: **B11 Administration / Structure / Measures → Лена**, parent exact B10 above.
+- Fixed delivery map: B11 → B12 Complaints → B13 Localization → B14 Owner → B15 Auth-mail/Observability/P2 closeout → whole-P2 gate → P3. Do not rediscover the next block after PASS.
+- After Lena B11 handoff: verify bounded diff/scope against eight assigned contexts and B10 state, run CI, checkpoint; on PASS immediately prepare predeclared B12 before stopping for developer activation.
 - P3/merge/deploy not started.
-
-- Confirmed B10 correction: attachment test Response.json typing at lines 69/138; notification projection must omit `unavailable:false` for `ForumNotificationSummary`. Database job from the same CI run completed SUCCESS; all PG17/Worker/Better Auth smoke steps passed.
