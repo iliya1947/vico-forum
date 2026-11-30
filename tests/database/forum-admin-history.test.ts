@@ -9,7 +9,7 @@ import {readFile,readdir} from "node:fs/promises";
 import {drizzle} from "drizzle-orm/node-postgres";
 import {Client,Pool} from "pg";
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
-import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus} from "../../db/forum-repository";
+import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus,type HelpDuplicateAppealResolution} from "../../db/forum-repository";
 import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
@@ -20,7 +20,7 @@ import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/t
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
+import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,isDuplicateWriteTool,isDuplicatePreparation,topicWriteTargetKind,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -375,20 +375,21 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   if(!claim)throw new Error("Expected one durable claimant");
   return {request,row,claim};
  }
- async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string;status?:HelpSolutionModerationStatus|null;outdatedReason?:string|null}[])[]){
+ async function multi(actor:ForumControlGrant,mode:"single"|"compound"|"bulk",
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string;status?:HelpSolutionModerationStatus|null;outdatedReason?:string|null;originalTopicId?:string;appealId?:string;resolution?:HelpDuplicateAppealResolution}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
-   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status="needs-review",outdatedReason=null} of group){
-    const baseline=(op==="set_help_solution_moderation"?await repository.readHelpModerationPreparation(topicId,status)
+   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status="needs-review",outdatedReason=null,originalTopicId,appealId,resolution} of group){
+    const baseline=(isDuplicateWriteTool(op)?await repository.readHelpDuplicatePreparation(op,topicId,originalTopicId??null,appealId??null)
+     :op==="set_help_solution_moderation"?await repository.readHelpModerationPreparation(topicId,status)
      :isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(op)?postId:null)
      :isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
      :isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
-    const dependencies=["topic:"+topicId];
+    const dependencies=["topic:"+topicId,...(isDuplicatePreparation(baseline)?["topic:"+baseline.originalTopicId]:[])];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
-     target:{kind:isPostTargetWrite(op)?"post":"topic",id:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{}),...(op==="confirm_help_duplicate"?{originalTopicId}:{}),...(op==="resolve_help_duplicate_appeal"?{appealId,resolution}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
+     target:{kind:topicWriteTargetKind(op),id:op==="resolve_help_duplicate_appeal"?appealId!:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
    targets.push({targetIndex,steps});
@@ -1096,6 +1097,165 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await forum.setPostVisibility({topicId:id,postId:id+"-answer",actorId:"manager",hidden:true,expectedRevisionId:id+"-answer-body",expectedVisibilityVersion:0,reason:"hidden"});
   expect(await repository.readHelpModerationPreparation(id,"needs-review")).toBeUndefined();
   expect(await store.completeTopicFlag(hidden.claim,client)).toMatchObject({outcome:"denied"});
+ });
+
+ async function duplicateClaim(actor:ForumControlGrant,topicId:string,op:"confirm_help_duplicate"|"remove_help_duplicate"|"resolve_help_duplicate_appeal",
+  args:{originalTopicId?:string;appealId?:string;resolution?:HelpDuplicateAppealResolution}={}){
+  const task=await multi(actor,"single",[[{topicId,op,...args}]]);
+  const request=task.request(0,0);
+  return {...await admitStep(actor,request),request};
+ }
+ async function duplicateRelationship(topicId:string,originalId:string,withAppeal=false){
+  await topic(topicId);await topic(originalId);
+  await forum.confirmHelpDuplicate(topicId,originalId,"manager");
+  const relationshipId=(await repository.readTopicPage(topicId))!.duplicateRelationshipId!;
+  if(withAppeal)await forum.appealHelpDuplicate(topicId,"author","PRIVATE duplicate appeal",relationshipId);
+  return {relationshipId,appealId:(await repository.readPendingHelpDuplicateAppeal(topicId))?.id??null};
+ }
+ async function duplicateHistory(id:string){
+  return (await client.query("select id,position::text,action,context,reason from admin_history where target_id=$1 and action like 'help.duplicate%' order by position",[id])).rows;
+ }
+ async function duplicateState(id:string){
+  return (await client.query("select id,original_topic_id,removed_at is not null as removed from forum_help_duplicate_relationships where duplicate_topic_id=$1 order by confirmed_at,id",[id])).rows;
+ }
+ async function appealState(id:string){
+  return (await client.query("select status from forum_help_duplicate_appeals where id=$1",[id])).rows[0]?.status;
+ }
+ async function finishDuplicate(actor:ForumControlGrant,write:Awaited<ReturnType<typeof duplicateClaim>>){
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  const receipt=(await state(write.row.id)).result;
+  expect(receipt.changed).toBe(true);
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  return receipt;
+ }
+ it("confirms and removes exact Help relationships with native web parity and terminal signal/appeal identity",async()=>{
+  const web="stage-f-dup-web",connected="stage-f-dup-connected";
+  const setup=async(id:string)=>{
+   await topic(id);await topic(id+"-original");await topic(id+"-third");
+   return [
+    await forum.createHelpSignal({kind:"duplicate",topicId:id,actorId:"author",proposedOriginalTopicId:id+"-original"}),
+    await forum.createHelpSignal({kind:"duplicate",topicId:id+"-original",actorId:"other",proposedOriginalTopicId:id+"-third"}),
+    await forum.createHelpSignal({kind:"duplicate",topicId:id+"-third",actorId:"author",proposedOriginalTopicId:id}),
+   ];
+  };
+  const webSignals=await setup(web),signals=await setup(connected),actor=await grant();
+  const notifications=async()=>(await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id=any($1::text[]) order by id",
+   [[web,connected,web+"-original",connected+"-original",web+"-third",connected+"-third"]])).rows;
+  const beforeNotifications=await notifications();
+  const confirm=await duplicateClaim(actor,connected,"confirm_help_duplicate",{originalTopicId:connected+"-original"});
+  expect(await route("manager",web,{intent:"confirmHelpDuplicate",originalTopicId:web+"-original"})).toMatchObject({status:302});
+  const first=await finishDuplicate(actor,confirm);
+  const relationship=(await duplicateState(connected))[0],webRelationship=(await duplicateState(web))[0];
+  expect(relationship).toMatchObject({id:first.relationshipId,original_topic_id:connected+"-original",removed:false});
+  expect(webRelationship).toMatchObject({original_topic_id:web+"-original",removed:false});
+  expect(first).toMatchObject({target:{kind:"topic",id:connected},appealId:null,appealOutcome:null,supersededSignalIds:signals.map(s=>s.id).sort()});
+  for(const [i,signal] of signals.entries()){
+   expect((await repository.readHelpSignal(signal.id))?.status).toBe("superseded");
+   expect((await repository.readHelpSignal(webSignals[i].id))?.status).toBe("superseded");
+  }
+  expect((await duplicateHistory(connected))[0]).toMatchObject({id:first.eventId,position:first.version,action:"help.duplicateConfirmed",context:{relationshipId:first.relationshipId,originalTopicId:connected+"-original"}});
+  const stale=await duplicateClaim(actor,connected,"remove_help_duplicate");
+  await forum.appealHelpDuplicate(connected,"author","PRIVATE newly arrived appeal",relationship.id);
+  await forum.appealHelpDuplicate(web,"author","PRIVATE equivalent appeal",webRelationship.id);
+  const appealId=(await repository.readPendingHelpDuplicateAppeal(connected))!.id,webAppealId=(await repository.readPendingHelpDuplicateAppeal(web))!.id;
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"help-duplicate-baseline-changed"});
+  expect(await appealState(appealId)).toBe("pending");
+  expect((await duplicateState(connected))[0].removed).toBe(false);
+  const remove=await duplicateClaim(actor,connected,"remove_help_duplicate");
+  expect(await route("manager",web,{intent:"removeHelpDuplicate",expectedRelationshipId:webRelationship.id})).toMatchObject({status:302});
+  const second=await finishDuplicate(actor,remove);
+  expect(second).toMatchObject({relationshipId:relationship.id,appealId,appealOutcome:"accepted",supersededSignalIds:[],target:{kind:"topic",id:connected}});
+  expect(await appealState(appealId)).toBe("accepted");expect(await appealState(webAppealId)).toBe("accepted");
+  expect((await duplicateState(connected))[0].removed).toBe(true);expect((await duplicateState(web))[0].removed).toBe(true);
+  const actual=await duplicateHistory(connected),expected=await duplicateHistory(web);
+  expect(actual.map(x=>x.action)).toEqual(expected.map(x=>x.action));
+  expect(actual[1]).toMatchObject({id:second.eventId,position:second.version,action:"help.duplicateRemoved",context:{
+   relationshipId:relationship.id,originalTopicId:connected+"-original",resolvedAppeal:{id:appealId,outcome:"accepted"}}});
+  expect(expected[1].context).toEqual({relationshipId:webRelationship.id,originalTopicId:web+"-original",resolvedAppeal:{id:webAppealId,outcome:"accepted"}});
+  expect(JSON.stringify(actual)).not.toContain("PRIVATE");
+  expect(await notifications()).toEqual(beforeNotifications);
+ });
+ it.each(["accepted","rejected"] as const)("shares exact %s appeal lifecycle with the actual web route, including hidden topic",async resolution=>{
+  const web="stage-f-appeal-web-"+resolution,connected="stage-f-appeal-connected-"+resolution;
+  const w=await duplicateRelationship(web,web+"-original",true),c=await duplicateRelationship(connected,connected+"-original",true);
+  for(const id of [web,connected]){
+   await forum.setTopicVisibility({topicId:id,actorId:"manager",hidden:true,reason:"moderation",expectedVisibilityVersion:0,expectedRevisionId:id+"-title"});
+   await forum.setTopicVisibility({topicId:id+"-original",actorId:"manager",hidden:true,reason:"moderation",expectedVisibilityVersion:0,expectedRevisionId:id+"-original-title"});
+   expect(await repository.readHelpDuplicatePreparation("remove_help_duplicate",id,null,null)).toBeUndefined();
+  }
+  const actor=await grant(),write=await duplicateClaim(actor,connected,"resolve_help_duplicate_appeal",{appealId:c.appealId!,resolution});
+  expect(await route("manager",web,{intent:resolution==="accepted"?"acceptHelpDuplicateAppeal":"rejectHelpDuplicateAppeal",expectedAppealId:w.appealId!})).toMatchObject({status:302});
+  const receipt=await finishDuplicate(actor,write);
+  expect(receipt).toMatchObject({target:{kind:"help-duplicate-appeal",id:c.appealId},relationshipId:c.relationshipId,appealId:c.appealId,appealOutcome:resolution,supersededSignalIds:[]});
+  expect(await appealState(c.appealId!)).toBe(resolution);expect(await appealState(w.appealId!)).toBe(resolution);
+  expect((await duplicateState(connected))[0].removed).toBe(resolution==="accepted");
+  expect((await duplicateState(web))[0].removed).toBe(resolution==="accepted");
+  const actual=await duplicateHistory(connected),expected=await duplicateHistory(web);
+  expect(actual.map(x=>x.action)).toEqual(expected.map(x=>x.action));
+  expect(actual[1]).toMatchObject({id:receipt.eventId,position:receipt.version,action:"help.duplicateAppealResolved",
+   context:{relationshipId:c.relationshipId,originalTopicId:connected+"-original",appealId:c.appealId,resolution}});
+  expect(await repository.readTopicPage(connected)).toBeUndefined();
+  expect(await repository.readHelpDuplicatePreparation("resolve_help_duplicate_appeal",connected,null,c.appealId)).toBeUndefined();
+ });
+ it("causally combines original pin, duplicate confirmation and primary closure; rejects an unexplained changed appeal effect",async()=>{
+  const id="stage-f-dup-causal",original=id+"-original";await topic(id);await topic(original);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:original,op:"pin_topic"},
+   {topicId:id,op:"confirm_help_duplicate",originalTopicId:original},{topicId:id,op:"close_topic"}]]);
+  for(let i=0;i<3;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  }
+  const relation=(await duplicateState(id))[0];
+  expect(relation).toMatchObject({original_topic_id:original,removed:false});
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({isClosed:true});
+  await forum.appealHelpDuplicate(id,"author","PRIVATE appeal",relation.id);
+  const appealId=(await repository.readPendingHelpDuplicateAppeal(id))!.id;
+  const task2=await multi(actor,"compound",[[{topicId:id,op:"resolve_help_duplicate_appeal",appealId,resolution:"rejected"},
+   {topicId:id,op:"remove_help_duplicate"}]]);
+  const review=await admitStep(actor,task2.request(0,0));
+  expect(await store.completeTopicFlag(review.claim,client)).toMatchObject({outcome:"committed"});
+  const remove=await admitStep(actor,task2.request(0,1));
+  expect(await store.completeTopicFlag(remove.claim,client)).toMatchObject({outcome:"stale",code:"causal-duplicate-effect-requires-preparation"});
+  expect(await appealState(appealId)).toBe("rejected");
+  expect((await duplicateState(id))[0].removed).toBe(false);
+  const fresh=await duplicateClaim(actor,id,"remove_help_duplicate");
+  expect(await route("manager",original,{intent:"unpinTopic"})).toMatchObject({status:302});
+  const removed=await finishDuplicate(actor,fresh);
+  expect(removed).toMatchObject({appealId:null,appealOutcome:null,relationshipId:relation.id,supersededSignalIds:[]});
+ });
+ it("rejects changed signal scope and duplicate relationship ABA, and preserves all native effects on receipt rollback",async()=>{
+  const id="stage-f-dup-stale",original=id+"-original";await topic(id);await topic(original);
+  const actor=await grant();
+  const stale=await duplicateClaim(actor,id,"confirm_help_duplicate",{originalTopicId:original});
+  const signal=await forum.createHelpSignal({kind:"duplicate",topicId:id,actorId:"other",proposedOriginalTopicId:original});
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"help-duplicate-baseline-changed"});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+  expect(await duplicateState(id)).toEqual([]);
+  const confirm=await duplicateClaim(actor,id,"confirm_help_duplicate",{originalTopicId:original});
+  await forum.confirmHelpDuplicate(id,original,"manager");
+  await forum.removeHelpDuplicate(id,"manager",(await duplicateState(id))[0].id);
+  expect(await store.completeTopicFlag(confirm.claim,client)).toMatchObject({outcome:"stale",code:"help-duplicate-baseline-changed"});
+  const other="stage-f-dup-rollback",otherOriginal=other+"-original";await topic(other);await topic(otherOriginal);
+  const otherSignal=await forum.createHelpSignal({kind:"duplicate",topicId:other,actorId:"author",proposedOriginalTopicId:otherOriginal});
+  const rollbackConfirm=await duplicateClaim(actor,other,"confirm_help_duplicate",{originalTopicId:otherOriginal});
+  const removeId="stage-f-dup-rollback-remove",resolveId="stage-f-dup-rollback-resolve";
+  const removeCase=await duplicateRelationship(removeId,removeId+"-original",true),resolveCase=await duplicateRelationship(resolveId,resolveId+"-original",true);
+  const rollbackRemove=await duplicateClaim(actor,removeId,"remove_help_duplicate");
+  const rollbackResolve=await duplicateClaim(actor,resolveId,"resolve_help_duplicate_appeal",{appealId:resolveCase.appealId!,resolution:"accepted"});
+  await client.query("create function reject_f_duplicate_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_duplicate_receipt before update on forum_control_request for each row execute function reject_f_duplicate_receipt()");
+  try{
+   for(const write of [rollbackConfirm,rollbackRemove,rollbackResolve])
+    expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await duplicateState(other)).toEqual([]);expect(await duplicateHistory(other)).toEqual([]);
+   expect((await repository.readHelpSignal(otherSignal.id))?.status).toBe("pending");
+   expect(await appealState(removeCase.appealId!)).toBe("pending");expect(await appealState(resolveCase.appealId!)).toBe("pending");
+   for(const target of [removeId,resolveId]){
+    expect((await duplicateState(target))[0].removed).toBe(false);
+    expect(await duplicateHistory(target)).toHaveLength(1);
+   }
+  }finally{await client.query("drop trigger reject_f_duplicate_receipt on forum_control_request;drop function reject_f_duplicate_receipt()");}
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
