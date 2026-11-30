@@ -98,6 +98,8 @@ function writeResultSchema(name: WriteToolName) {
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
   const helpModeration = name === "set_help_solution_moderation";
   const signal = name === "resolve_help_signal";
+  const structure = name === "create_category" || name === "rename_category" || name === "reorder_category" ||
+    name === "create_section" || name === "rename_section" || name === "reorder_section" || name === "reparent_section";
   const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
   const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
   return {
@@ -122,6 +124,10 @@ function writeResultSchema(name: WriteToolName) {
       eventId: { type: "string", minLength: 1, maxLength: 2048 },
       ...((helpModeration || duplicate || signal) ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
         items: { type: "string", minLength: 1, maxLength: 2048 } } } : {}),
+      ...(structure ? { sortPosition: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" },
+        parentCategoryId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
+        neighborId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
+        neighborPosition: { anyOf: [{ type: "null" }, { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" }] } } : {}),
       ...(signal ? { signalKind: { enum: ["needs-details", "needs-review", "solution-outdated", "duplicate"] },
         signalOutcome: { enum: ["accepted", "rejected", "superseded"] },
         signalEffect: { enum: ["none", "needs-details", "needs-review", "outdated", "duplicate"] },
@@ -133,7 +139,7 @@ function writeResultSchema(name: WriteToolName) {
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
+      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
     }],
   } as const;
