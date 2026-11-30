@@ -27,6 +27,8 @@ export const blankProfile: ProfileFields = { bio: "", githubUrl: null, websiteUr
 
 /** One transient domain store per controller; no production transactions or infrastructure. */
 export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers: () => readonly AuthUser[] = () => []) {
+  let lastTime = baseline.referenceTime.getTime();
+  const now = () => new Date(lastTime = Math.max(lastTime + 1, Date.now()));
   const topics = new Map<string, Topic>(baseline.topics.map(row => [row.id, {
     ...row, hidden: false, pinnedAt: row.isPinned ? row.createdAt : null, tags: [...row.tags],
   }]));
@@ -118,7 +120,7 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
     return { topicId, state, lastReadPostId, firstUnreadPostId, latestPostId };
   };
   const attachments = createP2AttachmentState(baseline, id => Boolean(visiblePost(id)));
-  return { baseline, topics, posts, revisions, tags, profiles, bookmarks, watches, mutes, blocks, readStates,
+  return { baseline, now, topics, posts, revisions, tags, profiles, bookmarks, watches, mutes, blocks, readStates,
     notifications, duplicates, signals, receipts, visibleTopic, visiblePost, topic, post, allUsers, user, publicUser,
     author, location, discoveryLocation, thread, visibleThread, activity, replyCount, topicTags, readState, attachments };
 }

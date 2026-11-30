@@ -7,6 +7,8 @@ import {
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
+import { createP2ForumWriter } from "./forum-writer";
+import { forumWriterContext } from "../../forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../../forum/attachment-request-context";
 import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
 import { authorizationContext, authorizationOwnerContext } from "../../authorization/request-context";
@@ -624,6 +626,7 @@ export function createP2AuthSessionFlow(
       context.set(registrationSettingsContext, capabilities.registrationSettings);
       context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
       context.set(userPrivacyContext, capabilities.userPrivacy);
+      context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence));
       const attachmentCapabilities = attachments.forRequest(currentActor, assertActive);
       context.set(forumAttachmentStoreContext, attachmentCapabilities.store);
       context.set(privateAttachmentBucketContext, attachmentCapabilities.bucket);

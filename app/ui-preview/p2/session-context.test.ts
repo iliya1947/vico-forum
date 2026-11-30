@@ -185,6 +185,7 @@ describe("P2 actor-selected original AuthRuntime session boundary", () => {
     await expect(runtime.handle(new Request("https://vico.test/api/auth/set-password", {
       method: "POST",
     }))).rejects.toThrow("P2 Auth API not configured: POST /api/auth/set-password");
-    expect(() => context.get(forumWriterContext)).toThrow();
+    expect(context.get(forumWriterContext).createReply).toBeTypeOf("function");
+    expect(() => context.get(forumWriterContext).createHelpSignal).toThrow("P2 forum writer capability not configured: createHelpSignal");
   });
 });

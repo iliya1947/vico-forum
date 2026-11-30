@@ -1,21 +1,18 @@
-import { InvalidForumContentError } from "./forum-errors";
+import { InvalidForumContentError, ConcurrentRevisionError, ForumAuthorizationError,
+  ForumEntityNotFoundError, ForumStateConflictError } from "./forum-errors";
 import { canonicalizeTranslationLocale } from "../app/localization/locale";
-import {
-  ConcurrentRevisionError,
-  ForumAuthorizationError,
-  ForumEntityNotFoundError,
-  ForumStateConflictError,
-  type CreatePostInput,
-  type CreateTopicInput,
-  type CreateTopicWithInitialPostInput,
-  type DrizzleForumRepository,
-  type ForumRevisionContent,
-  type ForumTag,
-  type HelpDuplicateAppealResolution,
-  type HelpSignalKind,
-  type HelpSignalResolution,
-  type HelpSolutionModerationStatus,
-  type SolutionManagementScope,
+import type {
+  CreatePostInput,
+  CreateTopicInput,
+  CreateTopicWithInitialPostInput,
+  DrizzleForumRepository,
+  ForumRevisionContent,
+  ForumTag,
+  HelpDuplicateAppealResolution,
+  HelpSignalKind,
+  HelpSignalResolution,
+  HelpSolutionModerationStatus,
+  SolutionManagementScope,
 } from "./forum-repository";
 
 export { InvalidForumContentError } from "./forum-errors";

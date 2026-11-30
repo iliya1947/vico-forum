@@ -100,7 +100,15 @@ export function createP2SettingsState(baseline: PreviewRawBaseline) {
         }
       },
     };
-    return { registrationSettings, userLocaleWriter, userPrivacy };
+    function recordPresence(id: string) {
+      assertOwnActive(id);
+      if (!showOnline(id)) return;
+      const seenAt = new Date(Math.max(Date.now(), baseline.referenceTime.getTime()));
+      const before = readPresence().find(row => row.userId === id);
+      if (before && seenAt.getTime() - before.seenAt.getTime() < 45000) return;
+      presence = [...readPresence().filter(row => row.userId !== id), { userId: id, seenAt }];
+    }
+    return { registrationSettings, userLocaleWriter, userPrivacy, recordPresence };
   }
   return { readRegistration, projectUser, forRequest, readPresence, showOnline };
 }
