@@ -1424,6 +1424,274 @@ export async function applyHelpSolutionModeration(
   return { changed: changedModeration || supersededSignalIds.length > 0, historyEventId, version, supersededSignalIds };
 }
 
+export type HelpDuplicateOperation = "confirm_help_duplicate" | "remove_help_duplicate" | "resolve_help_duplicate_appeal";
+export interface HelpDuplicatePreparation extends TopicFlagPreparation {
+  topicHidden: boolean;
+  originalTopicId: string;
+  originalTitleRevisionId: string | null;
+  originalVisibilityVersion: number | null;
+  originalLocationVersion: string | null;
+  relationshipId: string | null;
+  pendingAppealId: string | null;
+  duplicatePosition: string;
+  affectedSignalIds: string;
+}
+export type HelpDuplicateResult = {
+  changed: true; historyEventId: string; version?: string; relationshipId: string;
+  appealId: string | null; appealOutcome: HelpDuplicateAppealResolution | null; supersededSignalIds: string[];
+};
+type PreparedDuplicate = { admit: () => Promise<HelpDuplicatePreparation> };
+
+function duplicateSignalScope(topicId: string, originalTopicId: string) {
+  return and(eq(forumHelpSignals.kind, "duplicate"), eq(forumHelpSignals.status, "pending"),
+    or(eq(forumHelpSignals.topicId, topicId), eq(forumHelpSignals.topicId, originalTopicId),
+      eq(forumHelpSignals.proposedOriginalTopicId, topicId)));
+}
+function activeDuplicateScope(topicId: string, originalTopicId: string) {
+  return and(isNull(forumHelpDuplicateRelationships.removedAt),
+    or(eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      eq(forumHelpDuplicateRelationships.duplicateTopicId, originalTopicId),
+      eq(forumHelpDuplicateRelationships.originalTopicId, topicId)));
+}
+function pendingDuplicateAppealScope(relationshipId: string) {
+  return and(eq(forumHelpDuplicateAppeals.relationshipId, relationshipId), eq(forumHelpDuplicateAppeals.status, "pending"));
+}
+async function readDuplicatePosition(tx: SolutionRead, topicId: string): Promise<string> {
+  const [row] = await tx.select({ position: sql<string>`coalesce(max(${adminHistory.position}),0)::text` })
+    .from(adminHistory).where(and(eq(adminHistory.targetType, "topic"), eq(adminHistory.targetId, topicId),
+      sql`(${adminHistory.action} in ('help.duplicateConfirmed','help.duplicateRemoved','help.duplicateAppealResolved')
+        or (${adminHistory.action} = 'help.signalReviewed' and ${adminHistory.context}->'effect'->>'action' = 'help.duplicateConfirmed'))`));
+  return row.position;
+}
+async function readHelpDuplicatePreparation(tx: SolutionRead, op: HelpDuplicateOperation, topicId: string,
+  proposedOriginalId: string | null, expectedAppealId: string | null): Promise<HelpDuplicatePreparation | undefined> {
+  const appeal = op === "resolve_help_duplicate_appeal";
+  const confirm = op === "confirm_help_duplicate";
+  const flags = await readTopicFlagPreparation(tx, topicId, appeal);
+  if (!flags || flags.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) return undefined;
+  const [topic] = await tx.select({ hidden: forumTopics.isHidden }).from(forumTopics).where(eq(forumTopics.id, topicId));
+  if (!topic || (!appeal && topic.hidden)) return undefined;
+  const [relationship] = await tx.select({ id: forumHelpDuplicateRelationships.id, originalId: forumHelpDuplicateRelationships.originalTopicId })
+    .from(forumHelpDuplicateRelationships).where(and(eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      isNull(forumHelpDuplicateRelationships.removedAt)));
+  const originalTopicId = confirm ? proposedOriginalId : relationship?.originalId;
+  if (!originalTopicId || originalTopicId === topicId || (confirm ? Boolean(relationship) : !relationship)) return undefined;
+  // Appeal review deliberately shares the web writer's protected lifecycle:
+  // neither the title/body nor mutable original-topic metadata is needed.
+  const original = appeal ? undefined : await readTopicFlagPreparation(tx, originalTopicId);
+  if (!appeal && !original) return undefined;
+  if (confirm) {
+    if (flags.isSolved || flags.bestAnswerPostId || original?.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) return undefined;
+    const [active] = await tx.select({ id: forumHelpDuplicateRelationships.id }).from(forumHelpDuplicateRelationships)
+      .where(activeDuplicateScope(topicId, originalTopicId)).limit(1);
+    if (active) return undefined;
+  }
+  const [pending] = relationship ? await tx.select({ id: forumHelpDuplicateAppeals.id }).from(forumHelpDuplicateAppeals)
+    .where(pendingDuplicateAppealScope(relationship.id)) : [];
+  if (appeal && (!pending || pending.id !== expectedAppealId)) return undefined;
+  const signals = confirm ? await tx.select({ id: forumHelpSignals.id }).from(forumHelpSignals)
+    .where(duplicateSignalScope(topicId, originalTopicId)).orderBy(asc(forumHelpSignals.id)).limit(101) : [];
+  if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
+  return { ...flags, topicHidden: topic.hidden, originalTopicId,
+    originalTitleRevisionId: original?.titleRevisionId ?? null, originalVisibilityVersion: original?.visibilityVersion ?? null,
+    originalLocationVersion: original?.locationVersion ?? null, relationshipId: relationship?.id ?? null,
+    pendingAppealId: pending?.id ?? null, duplicatePosition: await readDuplicatePosition(tx, topicId),
+    affectedSignalIds: JSON.stringify(signals.map(row => row.id)) };
+}
+async function assertPreparedDuplicate(tx: SolutionRead, prepared: PreparedDuplicate, op: HelpDuplicateOperation,
+  topicId: string, originalId: string | null, appealId: string | null) {
+  const expected = await prepared.admit();
+  const current = await readHelpDuplicatePreparation(tx, op, topicId, originalId, appealId);
+  if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+      (Object.keys(current) as (keyof HelpDuplicatePreparation)[]).some(key => current[key] !== expected[key]))
+    throw new ForumStateConflictError("Help duplicate baseline changed");
+}
+
+export async function applyHelpDuplicateConfirmation(tx: SolutionTransaction, topicId: string, originalTopicId: string,
+  actorId: string, measureAdmission: typeof assertNoActiveUserMeasureRestriction, prepared?: PreparedDuplicate): Promise<HelpDuplicateResult> {
+  if (topicId === originalTopicId) throw new ForumStateConflictError("question cannot duplicate itself");
+  const lockedIds = [topicId, originalTopicId].sort();
+  const topics = await tx
+    .select({
+      id: forumTopics.id,
+      sectionId: forumTopics.sectionId,
+      isSolved: forumTopics.isSolved,
+      bestAnswerPostId: forumTopics.bestAnswerPostId,
+      isHidden: forumTopics.isHidden,
+    })
+    .from(forumTopics)
+    .where(inArray(forumTopics.id, lockedIds))
+    .orderBy(asc(forumTopics.id))
+    .for("no key update");
+  if (topics.length !== 2 || topics.some((topic) => topic.isHidden)) {
+    throw new ForumEntityNotFoundError("duplicate question or original question does not exist");
+  }
+  if (topics.some((topic) => topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID)) {
+    throw new ForumStateConflictError("duplicate relationships are only available between Help & solutions questions");
+  }
+  const duplicateTopic = topics.find((topic) => topic.id === topicId);
+  if (!duplicateTopic) {
+    throw new ForumEntityNotFoundError("duplicate question does not exist");
+  }
+  if (duplicateTopic.isSolved || duplicateTopic.bestAnswerPostId) {
+    throw new ForumStateConflictError("a question with its own solution cannot be confirmed as a duplicate");
+  }
+
+  const active = await tx
+    .select({
+      duplicateTopicId: forumHelpDuplicateRelationships.duplicateTopicId,
+      originalTopicId: forumHelpDuplicateRelationships.originalTopicId,
+    })
+    .from(forumHelpDuplicateRelationships)
+    .where(activeDuplicateScope(topicId, originalTopicId));
+  if (active.some((row) => row.duplicateTopicId === topicId)) {
+    throw new ForumStateConflictError("question is already a confirmed duplicate");
+  }
+  if (active.some((row) => row.duplicateTopicId === originalTopicId)) {
+    throw new ForumStateConflictError("original question must be a canonical root");
+  }
+  if (active.some((row) => row.originalTopicId === topicId)) {
+    throw new ForumStateConflictError("a canonical original cannot become a duplicate while active duplicates point to it");
+  }
+
+  // The exact bulk-supersession set must precede the lifecycle mutex.
+  // Topic mutexes also serialize concurrent pending duplicate-signal inserts.
+  await tx.select({ id: forumHelpSignals.id })
+    .from(forumHelpSignals)
+    .where(duplicateSignalScope(topicId, originalTopicId))
+    .orderBy(asc(forumHelpSignals.id))
+    .for("no key update");
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) await assertPreparedDuplicate(tx, prepared, "confirm_help_duplicate", topicId, originalTopicId, null);
+
+  const relationshipId=crypto.randomUUID();
+  await tx.insert(forumHelpDuplicateRelationships).values({
+    id: relationshipId,
+    duplicateTopicId: topicId,
+    originalTopicId,
+    confirmedByUserId: actorId,
+  });
+  const superseded = await tx.update(forumHelpSignals)
+    .set({
+      status: "superseded",
+      resolvedByUserId: actorId,
+      resolvedAt: sql`statement_timestamp()`,
+    })
+    .where(duplicateSignalScope(topicId, originalTopicId)).returning({ id: forumHelpSignals.id });
+  const historyEventId = await appendForumHistory(tx,actorId,{action:"help.duplicateConfirmed",targetType:"topic",targetId:topicId,context:{relationshipId,originalTopicId}});
+  return { changed: true, historyEventId, version: prepared ? await readDuplicatePosition(tx, topicId) : undefined,
+    relationshipId, appealId: null, appealOutcome: null, supersededSignalIds: superseded.map(row => row.id).sort() };
+}
+
+export async function applyHelpDuplicateRemoval(tx: SolutionTransaction, topicId: string, actorId: string,
+  expectedRelationshipId: string, measureAdmission: typeof assertNoActiveUserMeasureRestriction, prepared?: PreparedDuplicate): Promise<HelpDuplicateResult> {
+  // The relationship's original topic is immutable. Read its identity before
+  // acquiring locks so both topic mutexes can be taken in sorted order.
+  const [identity] = await tx
+    .select({ originalTopicId: forumHelpDuplicateRelationships.originalTopicId })
+    .from(forumHelpDuplicateRelationships)
+    .where(and(
+      eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      isNull(forumHelpDuplicateRelationships.removedAt),
+    ))
+    .limit(1);
+  const lockedIds = [topicId, ...(identity ? [identity.originalTopicId] : [])].sort();
+  const topics = await tx
+    .select({ id: forumTopics.id, sectionId: forumTopics.sectionId, isHidden: forumTopics.isHidden })
+    .from(forumTopics)
+    .where(inArray(forumTopics.id, lockedIds))
+    .orderBy(asc(forumTopics.id))
+    .for("no key update");
+  if (topics.length !== lockedIds.length || topics.some((topic) => topic.isHidden)) {
+    throw new ForumEntityNotFoundError("topic does not exist");
+  }
+  const topic = topics.find((row) => row.id === topicId);
+  if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
+  if (topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
+    throw new ForumStateConflictError("duplicate relationships are only available for Help & solutions questions");
+  }
+  const [relationship] = await tx
+    .select({ id: forumHelpDuplicateRelationships.id, originalTopicId:forumHelpDuplicateRelationships.originalTopicId })
+    .from(forumHelpDuplicateRelationships)
+    .where(and(
+      eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      isNull(forumHelpDuplicateRelationships.removedAt),
+    ))
+    .for("no key update");
+  if (!relationship) throw new ForumStateConflictError("question is not a confirmed duplicate");
+  if (relationship.id !== expectedRelationshipId || relationship.originalTopicId !== identity?.originalTopicId) {
+    throw new ForumStateConflictError("duplicate relationship is no longer the expected relationship");
+  }
+  // Removal may accept the current pending appeal as part of the same effect.
+  await tx.select({ id: forumHelpDuplicateAppeals.id })
+    .from(forumHelpDuplicateAppeals)
+    .where(pendingDuplicateAppealScope(relationship.id))
+    .orderBy(asc(forumHelpDuplicateAppeals.id))
+    .for("no key update");
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) await assertPreparedDuplicate(tx, prepared, "remove_help_duplicate", topicId, null, null);
+
+  const resolvedAt = sql`statement_timestamp()`;
+  const [resolvedAppeal] = await tx.update(forumHelpDuplicateAppeals)
+    .set({ status: "accepted", resolvedByUserId: actorId, resolvedAt })
+    .where(pendingDuplicateAppealScope(relationship.id)).returning({ id: forumHelpDuplicateAppeals.id });
+  await tx.update(forumHelpDuplicateRelationships)
+    .set({ removedByUserId: actorId, removedAt: resolvedAt })
+    .where(eq(forumHelpDuplicateRelationships.id, relationship.id));
+  const historyEventId = await appendForumHistory(tx,actorId,{action:"help.duplicateRemoved",targetType:"topic",targetId:topicId,context:{relationshipId:relationship.id,originalTopicId:relationship.originalTopicId,...(resolvedAppeal?{resolvedAppeal:{id:resolvedAppeal.id,outcome:"accepted" as const}}:{})}});
+  return { changed: true, historyEventId, version: prepared ? await readDuplicatePosition(tx, topicId) : undefined,
+    relationshipId: relationship.id, appealId: resolvedAppeal?.id ?? null, appealOutcome: resolvedAppeal ? "accepted" : null, supersededSignalIds: [] };
+}
+
+export async function applyHelpDuplicateAppealResolution(tx: SolutionTransaction, topicId: string, actorId: string,
+  resolution: HelpDuplicateAppealResolution, expectedAppealId: string, measureAdmission: typeof assertNoActiveUserMeasureRestriction,
+  prepared?: PreparedDuplicate): Promise<HelpDuplicateResult> {
+  const [topic] = await tx
+    .select({ id: forumTopics.id, sectionId: forumTopics.sectionId })
+    .from(forumTopics)
+    .where(eq(forumTopics.id, topicId))
+    .for("no key update");
+  if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
+  if (topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
+    throw new ForumStateConflictError("duplicate appeals are only available for Help & solutions questions");
+  }
+  const [relationship] = await tx
+    .select({ id: forumHelpDuplicateRelationships.id, originalTopicId:forumHelpDuplicateRelationships.originalTopicId })
+    .from(forumHelpDuplicateRelationships)
+    .where(and(
+      eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      isNull(forumHelpDuplicateRelationships.removedAt),
+    ))
+    .for("no key update");
+  if (!relationship) throw new ForumStateConflictError("question is not a confirmed duplicate");
+  const [appeal] = await tx
+    .select({ id: forumHelpDuplicateAppeals.id })
+    .from(forumHelpDuplicateAppeals)
+    .where(pendingDuplicateAppealScope(relationship.id))
+    .for("no key update");
+  if (!appeal || appeal.id !== expectedAppealId) {
+    throw new ForumStateConflictError("duplicate appeal is no longer the expected pending appeal");
+  }
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) await assertPreparedDuplicate(tx, prepared, "resolve_help_duplicate_appeal", topicId, null, expectedAppealId);
+
+  const resolvedAt = sql`statement_timestamp()`;
+  await tx.update(forumHelpDuplicateAppeals)
+    .set({ status: resolution, resolvedByUserId: actorId, resolvedAt })
+    .where(eq(forumHelpDuplicateAppeals.id, appeal.id));
+  if (resolution === "accepted") {
+    await tx.update(forumHelpDuplicateRelationships)
+      .set({ removedByUserId: actorId, removedAt: resolvedAt })
+      .where(eq(forumHelpDuplicateRelationships.id, relationship.id));
+  }
+  const historyEventId = await appendForumHistory(tx,actorId,{action:"help.duplicateAppealResolved",targetType:"topic",targetId:topicId,context:{relationshipId:relationship.id,originalTopicId:relationship.originalTopicId,appealId:appeal.id,resolution}});
+  return { changed: true, historyEventId, version: prepared ? await readDuplicatePosition(tx, topicId) : undefined,
+    relationshipId: relationship.id, appealId: appeal.id, appealOutcome: resolution, supersededSignalIds: [] };
+}
+
 export class DrizzleForumRepository {
   constructor(
     private readonly database: NodePgDatabase,
@@ -3032,6 +3300,11 @@ export class DrizzleForumRepository {
 
   readTopicFlagPreparation(topicId: string): Promise<TopicFlagPreparation | undefined> {
     return readTopicFlagPreparation(this.database, topicId);
+  }
+
+  readHelpDuplicatePreparation(op: HelpDuplicateOperation, topicId: string, originalId: string | null, appealId: string | null): Promise<HelpDuplicatePreparation | undefined> {
+    return this.database.transaction(tx => readHelpDuplicatePreparation(tx, op, topicId, originalId, appealId),
+      { accessMode: "read only", isolationLevel: "repeatable read" });
   }
 
   readHelpModerationPreparation(topicId: string, status: HelpSolutionModerationStatus | null): Promise<HelpModerationPreparation | undefined> {
@@ -5227,167 +5500,14 @@ export class DrizzleForumRepository {
   }
 
   async confirmHelpDuplicate(topicId: string, originalTopicId: string, actorId: string): Promise<void> {
-    if (topicId === originalTopicId) {
-      throw new ForumStateConflictError("question cannot duplicate itself");
-    }
-    await this.database.transaction(async (tx) => {
-      const lockedIds = [topicId, originalTopicId].sort();
-      const topics = await tx
-        .select({
-          id: forumTopics.id,
-          sectionId: forumTopics.sectionId,
-          isSolved: forumTopics.isSolved,
-          bestAnswerPostId: forumTopics.bestAnswerPostId,
-          isHidden: forumTopics.isHidden,
-        })
-        .from(forumTopics)
-        .where(inArray(forumTopics.id, lockedIds))
-        .orderBy(asc(forumTopics.id))
-        .for("no key update");
-      if (topics.length !== 2 || topics.some((topic) => topic.isHidden)) {
-        throw new ForumEntityNotFoundError("duplicate question or original question does not exist");
-      }
-      if (topics.some((topic) => topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID)) {
-        throw new ForumStateConflictError("duplicate relationships are only available between Help & solutions questions");
-      }
-      const duplicateTopic = topics.find((topic) => topic.id === topicId);
-      if (!duplicateTopic) {
-        throw new ForumEntityNotFoundError("duplicate question does not exist");
-      }
-      if (duplicateTopic.isSolved || duplicateTopic.bestAnswerPostId) {
-        throw new ForumStateConflictError("a question with its own solution cannot be confirmed as a duplicate");
-      }
-
-      const active = await tx
-        .select({
-          duplicateTopicId: forumHelpDuplicateRelationships.duplicateTopicId,
-          originalTopicId: forumHelpDuplicateRelationships.originalTopicId,
-        })
-        .from(forumHelpDuplicateRelationships)
-        .where(and(
-          isNull(forumHelpDuplicateRelationships.removedAt),
-          or(
-            eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
-            eq(forumHelpDuplicateRelationships.duplicateTopicId, originalTopicId),
-            eq(forumHelpDuplicateRelationships.originalTopicId, topicId),
-          ),
-        ));
-      if (active.some((row) => row.duplicateTopicId === topicId)) {
-        throw new ForumStateConflictError("question is already a confirmed duplicate");
-      }
-      if (active.some((row) => row.duplicateTopicId === originalTopicId)) {
-        throw new ForumStateConflictError("original question must be a canonical root");
-      }
-      if (active.some((row) => row.originalTopicId === topicId)) {
-        throw new ForumStateConflictError("a canonical original cannot become a duplicate while active duplicates point to it");
-      }
-
-      // The exact bulk-supersession set must precede the lifecycle mutex.
-      // Topic mutexes also serialize concurrent pending duplicate-signal inserts.
-      await tx.select({ id: forumHelpSignals.id })
-        .from(forumHelpSignals)
-        .where(and(
-          eq(forumHelpSignals.kind, "duplicate"),
-          eq(forumHelpSignals.status, "pending"),
-          or(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.topicId, originalTopicId),
-            eq(forumHelpSignals.proposedOriginalTopicId, topicId),
-          ),
-        ))
-        .orderBy(asc(forumHelpSignals.id))
-        .for("no key update");
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      await this.measureAdmission(tx, actorId, "admin.forum");
-
-      const relationshipId=crypto.randomUUID();
-      await tx.insert(forumHelpDuplicateRelationships).values({
-        id: relationshipId,
-        duplicateTopicId: topicId,
-        originalTopicId,
-        confirmedByUserId: actorId,
-      });
-      await tx.update(forumHelpSignals)
-        .set({
-          status: "superseded",
-          resolvedByUserId: actorId,
-          resolvedAt: sql`statement_timestamp()`,
-        })
-        .where(and(
-          eq(forumHelpSignals.kind, "duplicate"),
-          eq(forumHelpSignals.status, "pending"),
-          or(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.topicId, originalTopicId),
-            eq(forumHelpSignals.proposedOriginalTopicId, topicId),
-          ),
-        ));
-      await appendForumHistory(tx,actorId,{action:"help.duplicateConfirmed",targetType:"topic",targetId:topicId,context:{relationshipId,originalTopicId}});
+    await this.database.transaction(async tx => {
+      await applyHelpDuplicateConfirmation(tx, topicId, originalTopicId, actorId, this.measureAdmission);
     });
   }
 
   async removeHelpDuplicate(topicId: string, actorId: string, expectedRelationshipId: string): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      // The relationship's original topic is immutable. Read its identity before
-      // acquiring locks so both topic mutexes can be taken in sorted order.
-      const [identity] = await tx
-        .select({ originalTopicId: forumHelpDuplicateRelationships.originalTopicId })
-        .from(forumHelpDuplicateRelationships)
-        .where(and(
-          eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
-          isNull(forumHelpDuplicateRelationships.removedAt),
-        ))
-        .limit(1);
-      const lockedIds = [topicId, ...(identity ? [identity.originalTopicId] : [])].sort();
-      const topics = await tx
-        .select({ id: forumTopics.id, sectionId: forumTopics.sectionId, isHidden: forumTopics.isHidden })
-        .from(forumTopics)
-        .where(inArray(forumTopics.id, lockedIds))
-        .orderBy(asc(forumTopics.id))
-        .for("no key update");
-      if (topics.length !== lockedIds.length || topics.some((topic) => topic.isHidden)) {
-        throw new ForumEntityNotFoundError("topic does not exist");
-      }
-      const topic = topics.find((row) => row.id === topicId);
-      if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
-      if (topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-        throw new ForumStateConflictError("duplicate relationships are only available for Help & solutions questions");
-      }
-      const [relationship] = await tx
-        .select({ id: forumHelpDuplicateRelationships.id, originalTopicId:forumHelpDuplicateRelationships.originalTopicId })
-        .from(forumHelpDuplicateRelationships)
-        .where(and(
-          eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
-          isNull(forumHelpDuplicateRelationships.removedAt),
-        ))
-        .for("no key update");
-      if (!relationship) throw new ForumStateConflictError("question is not a confirmed duplicate");
-      if (relationship.id !== expectedRelationshipId || relationship.originalTopicId !== identity?.originalTopicId) {
-        throw new ForumStateConflictError("duplicate relationship is no longer the expected relationship");
-      }
-      // Removal may accept the current pending appeal as part of the same effect.
-      await tx.select({ id: forumHelpDuplicateAppeals.id })
-        .from(forumHelpDuplicateAppeals)
-        .where(and(
-          eq(forumHelpDuplicateAppeals.relationshipId, relationship.id),
-          eq(forumHelpDuplicateAppeals.status, "pending"),
-        ))
-        .orderBy(asc(forumHelpDuplicateAppeals.id))
-        .for("no key update");
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      await this.measureAdmission(tx, actorId, "admin.forum");
-
-      const resolvedAt = sql`statement_timestamp()`;
-      const [resolvedAppeal] = await tx.update(forumHelpDuplicateAppeals)
-        .set({ status: "accepted", resolvedByUserId: actorId, resolvedAt })
-        .where(and(
-          eq(forumHelpDuplicateAppeals.relationshipId, relationship.id),
-          eq(forumHelpDuplicateAppeals.status, "pending"),
-        )).returning({ id: forumHelpDuplicateAppeals.id });
-      await tx.update(forumHelpDuplicateRelationships)
-        .set({ removedByUserId: actorId, removedAt: resolvedAt })
-        .where(eq(forumHelpDuplicateRelationships.id, relationship.id));
-      await appendForumHistory(tx,actorId,{action:"help.duplicateRemoved",targetType:"topic",targetId:topicId,context:{relationshipId:relationship.id,originalTopicId:relationship.originalTopicId,...(resolvedAppeal?{resolvedAppeal:{id:resolvedAppeal.id,outcome:"accepted" as const}}:{})}});
+    await this.database.transaction(async tx => {
+      await applyHelpDuplicateRemoval(tx, topicId, actorId, expectedRelationshipId, this.measureAdmission);
     });
   }
 
@@ -5437,55 +5557,9 @@ export class DrizzleForumRepository {
     });
   }
 
-  async resolveHelpDuplicateAppeal(
-    topicId: string,
-    actorId: string,
-    resolution: HelpDuplicateAppealResolution,
-    expectedAppealId: string,
-  ): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      const [topic] = await tx
-        .select({ id: forumTopics.id, sectionId: forumTopics.sectionId })
-        .from(forumTopics)
-        .where(eq(forumTopics.id, topicId))
-        .for("no key update");
-      if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
-      if (topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-        throw new ForumStateConflictError("duplicate appeals are only available for Help & solutions questions");
-      }
-      const [relationship] = await tx
-        .select({ id: forumHelpDuplicateRelationships.id, originalTopicId:forumHelpDuplicateRelationships.originalTopicId })
-        .from(forumHelpDuplicateRelationships)
-        .where(and(
-          eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
-          isNull(forumHelpDuplicateRelationships.removedAt),
-        ))
-        .for("no key update");
-      if (!relationship) throw new ForumStateConflictError("question is not a confirmed duplicate");
-      const [appeal] = await tx
-        .select({ id: forumHelpDuplicateAppeals.id })
-        .from(forumHelpDuplicateAppeals)
-        .where(and(
-          eq(forumHelpDuplicateAppeals.relationshipId, relationship.id),
-          eq(forumHelpDuplicateAppeals.status, "pending"),
-        ))
-        .for("no key update");
-      if (!appeal || appeal.id !== expectedAppealId) {
-        throw new ForumStateConflictError("duplicate appeal is no longer the expected pending appeal");
-      }
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      await this.measureAdmission(tx, actorId, "admin.forum");
-
-      const resolvedAt = sql`statement_timestamp()`;
-      await tx.update(forumHelpDuplicateAppeals)
-        .set({ status: resolution, resolvedByUserId: actorId, resolvedAt })
-        .where(eq(forumHelpDuplicateAppeals.id, appeal.id));
-      if (resolution === "accepted") {
-        await tx.update(forumHelpDuplicateRelationships)
-          .set({ removedByUserId: actorId, removedAt: resolvedAt })
-          .where(eq(forumHelpDuplicateRelationships.id, relationship.id));
-      }
-      await appendForumHistory(tx,actorId,{action:"help.duplicateAppealResolved",targetType:"topic",targetId:topicId,context:{relationshipId:relationship.id,originalTopicId:relationship.originalTopicId,appealId:appeal.id,resolution}});
+  async resolveHelpDuplicateAppeal(topicId: string, actorId: string, resolution: HelpDuplicateAppealResolution, expectedAppealId: string): Promise<void> {
+    await this.database.transaction(async tx => {
+      await applyHelpDuplicateAppealResolution(tx, topicId, actorId, resolution, expectedAppealId, this.measureAdmission);
     });
   }
 
