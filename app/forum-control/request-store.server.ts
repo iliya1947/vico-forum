@@ -1,10 +1,11 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { applyTopicPin, applyTopicClosure, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError, type TopicFlagPreparation } from "../../db/forum-repository";
+import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
 import { effectivePermission } from "../../db/authorization-repository";
-import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, topicFlagPermission, selectPreparedTopicFlag, type TopicFlagWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -26,7 +27,8 @@ export class TopicFlagWriteRejected extends Error {
 function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
   if (error instanceof ForumStateConflictError) return new TopicFlagWriteRejected("stale",
-    tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed" : "topic-closure-baseline-changed");
+    tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed"
+      : tool === "set_topic_solved" || tool === "set_best_answer" ? "topic-solution-baseline-changed" : "topic-closure-baseline-changed");
   if (error instanceof ForumControlDenied || error instanceof ForumAuthorizationError || error instanceof AccountInactiveError ||
       error instanceof AccountMissingError || error instanceof UserMeasureRestrictedError || error instanceof ForumEntityNotFoundError)
     return new TopicFlagWriteRejected("denied", "write-admission-denied");
@@ -113,8 +115,9 @@ function taskStepState(row: OverviewRequestRow | undefined): "pending" | "commit
   return row.expired || row.code === "write-unconfirmed" ? "stopped" : "pending";
 }
 
-function sameBaseline(a: TopicFlagPreparation, b: TopicFlagPreparation): boolean {
-  return (Object.keys(a) as (keyof TopicFlagPreparation)[]).every(key => a[key] === b[key]);
+function sameBaseline(a: TopicPreparation, b: TopicPreparation): boolean {
+  return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
+    Object.hasOwn(b, key) && Reflect.get(b, key) === value);
 }
 
 function validCommentId(id: string): boolean {
@@ -174,7 +177,7 @@ export class PostgresOverviewRequests {
    * this ordered task view cannot admit competing effects in the same task.
    * No topic locks are taken by this query. */
   private async orderedTopicFlagBaseline(manifest: PreparedManifest, request: TopicFlagWriteRequest,
-    grant: ForumControlGrant, currentId?: string): Promise<TopicFlagPreparation> {
+    grant: ForumControlGrant, currentId?: string): Promise<TopicPreparation> {
     const step = request.arguments;
     const baseline = selectPreparedTopicFlag(manifest, step, request.tool);
     if (!baseline) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
@@ -217,7 +220,7 @@ export class PostgresOverviewRequests {
         throw new TopicFlagWriteRejected("conflict", "causal-receipt-unavailable");
       const original = selectPreparedTopicFlag(manifest, { ...step, stepIndex: index }, predecessor.op);
       const receipt = prior.result;
-      if (!original || !sameBaseline(original, baseline) || !isRecord(receipt) ||
+      if (!original || !sameTopicState(original, baseline) || !isRecord(receipt) ||
           receipt.status !== "committed" || receipt.commandId !== prior.commandId ||
           receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId || receipt.op !== predecessor.op ||
           !exactKeys(receipt.target, ["kind", "id"]) || receipt.target.kind !== "topic" ||
@@ -226,18 +229,44 @@ export class PostgresOverviewRequests {
           String(BigInt(receipt.version)) !== receipt.version || BigInt(receipt.version) > 9223372036854775807n)
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
       const pin = isPinWriteTool(predecessor.op);
-      const post = predecessor.op === "pin_topic" || predecessor.op === "close_topic";
-      const before = pin ? expected.isPinned : expected.isClosed;
-      const version = pin ? expected.pinPosition : String(expected.closureVersion);
-      const changed = before !== post;
-      if (receipt.changed !== changed ||
+      const solution = isSolutionWriteTool(predecessor.op);
+      const post = predecessor.op === "pin_topic" || predecessor.op === "close_topic" || predecessor.op === "set_topic_solved";
+      const selectedAnswer = isSolutionPreparation(original) ? original.candidatePostId : null;
+      const changed = solution
+        ? predecessor.op === "set_topic_solved" ? !expected.isSolved : expected.bestAnswerPostId !== selectedAnswer
+        : (pin ? expected.isPinned : expected.isClosed) !== post;
+      const version = pin ? expected.pinPosition : String(solution ? expected.solutionVersion : expected.closureVersion);
+      if (receipt.changed !== changed || (predecessor.op === "set_topic_solved" && !changed) ||
           (changed ? (!isTransportUuid(receipt.eventId) ||
               (pin ? BigInt(receipt.version) <= BigInt(version) : BigInt(receipt.version) !== BigInt(version) + 1n))
             : (Object.hasOwn(receipt, "eventId") || receipt.version !== version)) ||
           (!pin && BigInt(receipt.version) > 2147483647n))
         throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
-      expected = pin ? { ...expected, isPinned: post, pinPosition: receipt.version }
-        : { ...expected, isClosed: post, closureVersion: Number(receipt.version) };
+      if (pin) expected = { ...expected, isPinned: post, pinPosition: receipt.version };
+      else if (!solution) expected = { ...expected, isClosed: post, closureVersion: Number(receipt.version) };
+      else {
+        if (!isSolutionPreparation(original) || (predecessor.op === "set_best_answer" && !selectedAnswer))
+          throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+        if (isSolutionPreparation(expected) && changed) {
+          const beforeSignals = parseAffectedSignals(expected.affectedSignalIds)!;
+          const superseded = new Set(parseAffectedSignals(original.affectedSignalIds)!);
+          expected = { ...expected, affectedSignalIds: JSON.stringify(beforeSignals.filter(id => !superseded.has(id))) };
+          if (predecessor.op === "set_best_answer" && request.tool === "set_best_answer") {
+            // A new Help predecessor can introduce a different outdated
+            // answer/terminal signal effect from the explained operation.
+            // Do not expand that effect implicitly. Ordinary topics have
+            // no Help side effects and can use the exact candidate revision.
+            if (expected.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID)
+              throw new TopicFlagWriteRejected("stale", "causal-help-answer-changed");
+            expected = { ...expected, previousAnswerRevisionId: original.candidateRevisionId,
+              previousAnswerVisibilityVersion: original.candidateVisibilityVersion,
+              previousAnswerModeration: original.candidateModeration };
+          }
+        }
+        expected = predecessor.op === "set_topic_solved"
+          ? { ...expected, isSolved: true, solutionVersion: Number(receipt.version) }
+          : { ...expected, bestAnswerPostId: selectedAnswer, solutionVersion: Number(receipt.version) };
+      }
     }
     return expected;
   }
@@ -521,13 +550,29 @@ export class PostgresOverviewRequests {
         const tx = drizzle(client);
         const actor = { topicId: expected.topicId, actorId: initial.ownerId };
         const measure = withOwnerUserMeasureAdmission(this.binding.ownerUserId);
-        const outcome = pin
-          ? await applyTopicPin(tx, { ...actor, isPinned: request.tool === "pin_topic" }, measure, prepared)
-          : await applyTopicClosure(tx, { ...actor, isClosed: request.tool === "close_topic",
-              expectedClosureVersion: expected.closureVersion }, measure, prepared);
-        const version = "closureVersion" in outcome ? String(outcome.closureVersion) : outcome.version;
-        if (version === undefined) throw new Error("Missing canonical flag version");
-        const code = (pin ? "topic-pin-" : "topic-closure-") + (outcome.changed ? "changed" : "already-set");
+        const solution = isSolutionWriteTool(request.tool);
+        let outcome: { changed: boolean; version?: string; historyEventId: string | null };
+        if (solution) {
+          if (!isSolutionPreparation(expected)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const preparedSolution = { expected, admit: async () => {
+            const baseline = await prepared.admit();
+            if (!isSolutionPreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+            return baseline;
+          } };
+          outcome = request.tool === "set_topic_solved"
+            ? await applyTopicSolved(tx, actor.topicId, actor.actorId, "any", measure, preparedSolution)
+            : await applyBestAnswer(tx, actor.topicId, expected.candidatePostId!, actor.actorId, "any", measure, preparedSolution);
+        } else if (pin) {
+          outcome = await applyTopicPin(tx, { ...actor, isPinned: request.tool === "pin_topic" }, measure, prepared);
+        } else {
+          const closure = await applyTopicClosure(tx, { ...actor, isClosed: request.tool === "close_topic",
+            expectedClosureVersion: expected.closureVersion }, measure, prepared);
+          outcome = { ...closure, version: String(closure.closureVersion) };
+        }
+        const version = outcome.version;
+        if (version === undefined) throw new Error("Missing canonical topic version");
+        const code = (solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
+          (outcome.changed ? "changed" : "already-set");
         const finished = await this.writeReceipt(claimed, "committed", code, {
           target: { kind: "topic", id: expected.topicId }, changed: outcome.changed, version,
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
