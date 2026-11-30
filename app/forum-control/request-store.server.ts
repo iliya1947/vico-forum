@@ -769,6 +769,10 @@ export class PostgresOverviewRequests {
       "select id from forum_control_request where expires_at<=clock_timestamp() and input is not null " +
       "and not (tool='resolve_help_signal' and command_id is not null and finished_at is null) " +
       "order by expires_at limit 64 for update skip locked)");
+    await this.db.query("update forum_control_request set input=jsonb_build_object('signalKind',input->>'signalKind') where id in (" +
+      "select id from forum_control_request where expires_at<=clock_timestamp() and tool='resolve_help_signal' " +
+      "and command_id is not null and finished_at is null and input ? 'manifestDigest' " +
+      "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set artifact=null where id in (" +
       "select id from forum_control_request where artifact_expires_at<=clock_timestamp() and artifact is not null " +
       "order by artifact_expires_at limit 64 for update skip locked)");
@@ -825,8 +829,6 @@ export class PostgresOverviewRequests {
         if (!manifest) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
         const baseline = await this.orderedTopicFlagBaseline(manifest, request, grant);
         const signalKind = isSignalPreparation(baseline) ? baseline.signalKind : undefined;
-        if (signalKind && !await effectivePermission(this.db, grant.userId, topicFlagPermission(request.tool, signalKind), this.binding.ownerUserId))
-          throw new ForumControlDenied();
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
@@ -1299,7 +1301,8 @@ export class PostgresOverviewRequests {
       if (!row.commandId || !row.taskId || row.targetIndex === null || row.stepIndex === null ||
           row.receiptExpired || !row.finishedAt || row.receiptRef !== receiptRef ||
           row.receiptCommentId !== commentId || !isTopicFlagWriteTool(row.tool) ||
-          !await effectivePermission(this.db, current.userId, topicFlagPermission(row.tool, await this.storedSignalKind(row)), this.binding.ownerUserId)) return null;
+          (row.tool !== "resolve_help_signal" &&
+            !await effectivePermission(this.db, current.userId, topicFlagPermission(row.tool), this.binding.ownerUserId))) return null;
       const payload = (await this.db.query<{ result: unknown }>("select result from forum_control_request where id=$1", [row.id])).rows[0]?.result;
       if (!row.outcome || row.outcome === "read-ok" || !row.code || !isRecord(payload) ||
           payload.requestId !== row.id || payload.commandId !== row.commandId || payload.taskId !== row.taskId ||
