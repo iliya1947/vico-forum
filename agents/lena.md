@@ -144,3 +144,28 @@ F-F01/F-F02/F-F03 закрыты. Database job и все connected/regression ac
 ## Correction F-F04 — handed off
 
 Stable exact head #409 `a3d87d1e52f1313048e4e3493987365a0a383132`. One explicit node composite include added; independently inspected imports in all 28 changed TS files and added canonical module, no other uncovered node edges found. All other implementation/fixture files and accepted E base unchanged. [Evidence](../stages/F/IMPLEMENTATION.md). Compilation/CI/acceptance not verified by author. Мира owns next checkpoint; Stage G blocked until PASS.
+
+
+## Coordinator correction 3 — F-F05
+
+Reviewed exact head: `a3d87d1e52f1313048e4e3493987365a0a383132`. Coordinator result: **HOLD**.
+
+F-F01–F-F04 закрыты. Main CI `46528912208` полностью SUCCESS; generic/regression acceptance SUCCESS.
+
+Открыт только **F-F05** — локальный Forum-control acceptance-driver race:
+
+1. Backend webhook contract после accept возвращает 202 до execution и fixture передаёт execution в `ctx.waitUntil`.
+2. `check.py` использует шесть fixed-count tight polling loops (10/12 запросов) без elapsed-time wait.
+3. Forum-control run `46528917848` FAIL; диагностический rerun того же exact head также FAIL, но в другой фазе.
+4. В обеих попытках post-failure DB probe показывает, что все accepted rows уже `finished` и `published`.
+5. Между предыдущим runtime-green head и текущим head production/runtime код не менялся; F-F04 добавил только один `tsconfig.node.json` include.
+
+Исправить **только acceptance driver**:
+- terminal status/receipt polling сделать bounded по elapsed deadline с небольшим ожиданием между status reads;
+- охватить все релевантные fixed-count polling paths, предпочтительно единым корректным helper там, где это не меняет смысл сценариев;
+- timeout остаётся failure;
+- status reads не redispatch-ят writes;
+- terminal assertions, privacy/safe diagnostics и no-log-upload сохраняются;
+- production transport/domain code не менять.
+
+После correction выполнить полный source-level author self-check всего bounded Stage F и передать Мире один stable exact head #409. CI/acceptance не запускать и не анализировать. Stage G не начинать.
