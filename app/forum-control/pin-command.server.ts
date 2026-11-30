@@ -197,6 +197,9 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
   if ((isLocalePreparation(baseline) || isVisibilityPreparation(baseline)) &&
       baseline.postId !== (isPostTargetWrite(tool) ? selected.args.postId : null)) return null;
   if (isDuplicatePreparation(baseline)) {
+    const expectedDependencies = ["topic:" + baseline.topicId, "topic:" + baseline.originalTopicId,
+      ...parseAffectedSignals(baseline.affectedSignalIds)!.map(id => "help-signal:" + id)];
+    if (selected.dependencies.length !== expectedDependencies.length || expectedDependencies.some(key => !selected.dependencies.includes(key))) return null;
     const appeal = tool === "resolve_help_duplicate_appeal";
     if (appeal ? (baseline.originalTitleRevisionId !== null || baseline.originalVisibilityVersion !== null ||
           baseline.originalLocationVersion !== null || baseline.pendingAppealId !== selected.args.appealId ||
