@@ -9,7 +9,8 @@ import {
   isPostgresQueryTimeout,
 } from "./postgres-deadlines";
 import type { ProfileFields } from "../app/forum/profile";
-import type { ForumReader } from "./forum-repository";
+import type { AuthorizationCapability } from "./authorization-service";
+import type { ForumReader, HelpDuplicateOperation } from "./forum-repository";
 import type {
   HelpDuplicateAppealResolution,
   HelpSignalKind,
@@ -79,12 +80,33 @@ export class ForumStorageUnavailableError extends Error {
 
 type ClientFactory = () => Client;
 
+/** Protected command preparation, not a public forum-read capability.
+ * Duplicate appeal review retains its native permission even for hidden topics,
+ * but exposes only the exact lifecycle metadata, never private content. */
+export function createHyperdriveHelpDuplicateReader(connectionString: string, authorization: AuthorizationCapability) {
+  return {
+    async prepare(actorId: string, op: HelpDuplicateOperation, topicId: string, originalId: string | null, appealId: string | null) {
+      if (!await authorization.forUser(actorId).has("forum.helpDuplicate.manage")) return undefined;
+      const client = createWebClient(connectionString);
+      try {
+        await client.connect();
+        return await new DrizzleForumRepository(drizzle(client)).readHelpDuplicatePreparation(op, topicId, originalId, appealId);
+      } catch (error) {
+        if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
+        throw error;
+      } finally {
+        bestEffortDiscardClient(client);
+      }
+    },
+  };
+}
+
 /** Creates the public forum read capability exposed to one Worker request. */
 export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
 ): ForumReader & Pick<DrizzleForumRepository,
-  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicFlagPreparation" | "readTopicSolutionPreparation" | "readSourceLocalePreparation" | "readHelpModerationPreparation" | "readHelpDuplicatePreparation"
+  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicFlagPreparation" | "readTopicSolutionPreparation" | "readSourceLocalePreparation" | "readHelpModerationPreparation"
 > {
   async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
     const client = clientFactory();
@@ -132,7 +154,6 @@ export function createHyperdriveForumReader(
     readTopicFlagPreparation: (topicId) => read((repository) => repository.readTopicFlagPreparation(topicId)),
     readTopicSolutionPreparation: (topicId, postId) => read((repository) => repository.readTopicSolutionPreparation(topicId, postId)),
     readHelpModerationPreparation: (topicId, status) => read((repository) => repository.readHelpModerationPreparation(topicId, status)),
-    readHelpDuplicatePreparation: (op, topicId, originalId, appealId) => read((repository) => repository.readHelpDuplicatePreparation(op, topicId, originalId, appealId)),
     readSourceLocalePreparation: (topicId, postId) => read((repository) => repository.readSourceLocalePreparation(topicId, postId)),
     readHelpSolutionsAll: (filters) => read((repository) => repository.readHelpSolutionsAll(filters)),
     readHelpSolutionsOpen: (filters) => read((repository) => repository.readHelpSolutionsOpen(filters)),
