@@ -672,9 +672,9 @@ async function publicationFingerprint(input: unknown): Promise<string> {
   return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Joint pin/closure state and target identity for causal flag steps. The
- * immutable pin/unpin History position and native closureVersion are the
- * independent ABA-safe revisions, including when there is no pin row. */
+/** Joint pin, closure and solution state for causal topic steps. The
+ * immutable pin/unpin History position, closureVersion and solutionVersion
+ * are independent ABA-safe revisions, including for own solution changes. */
 export interface TopicFlagPreparation {
   topicId: string;
   titleRevisionId: string;
@@ -995,6 +995,8 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
   if (topic.bestAnswerPostId === postId) {
     return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: false, version: String(topic.solutionVersion), historyEventId: null };
   }
+  if (topic.solutionVersion >= 2147483647) throw new ForumStateConflictError("solution version exhausted");
+  const version = topic.solutionVersion + 1;
   if (
     topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID
   ) {
@@ -1044,8 +1046,6 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
         eq(forumHelpSignals.status, "pending"),
       ));
   }
-  if (topic.solutionVersion >= 2147483647) throw new ForumStateConflictError("solution version exhausted");
-  const version = topic.solutionVersion + 1;
   await tx.update(forumTopics).set({ bestAnswerPostId: postId, solutionVersion: version }).where(eq(forumTopics.id, topicId));
   const historyEventId = scope === "any" ? await appendForumHistory(tx,actorId,{action:"topic.bestAnswerChanged",targetType:"topic",targetId:topicId,context:{before:topic.bestAnswerPostId,after:postId}}) : null;
   return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: true, version: String(version), historyEventId };
