@@ -7,6 +7,7 @@ import { validateStructureName } from "../../db/forum-structure";
 import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson, inspectionOperation, isRecord, isTransportUuid, type ReadTransportRequest } from "./transport-wire.server";
+import { parseAffectedSignals } from "./pin-command.server";
 import { isValidInspectionInput } from "./inspection-tool-contract";
 import { writeToolDescriptor, type WriteToolName } from "./write-tool-contract";
 import { classifyReadFailure, ReadRejected, type createCanonicalReads } from "./canonical-reads.server";
@@ -123,7 +124,8 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         if (op === "set_best_answer" && state.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
             state.bestAnswerPostId && state.bestAnswerPostId !== postId)
           consequences.push("The previous best answer becomes outdated; the selected answer's moderation is cleared.");
-        return capture("topic", topicId, { ...state }, consequences, ["topic:" + topicId]);
+        return capture("topic", topicId, { ...state }, consequences, ["topic:" + topicId,
+          ...parseAffectedSignals(state.affectedSignalIds)!.map(id => "help-signal:" + id)]);
       }
       case "correct_topic_title_locale": case "correct_post_locale": {
         const state = requireTarget(await reads.forum.readSourceLocalePreparation(topicId, op === "correct_post_locale" ? postId : null));
@@ -141,10 +143,10 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         return capture("topic", topicId, { ...state }, [
           "Changes moderation only for the prepared selected answer.",
           ...(state.affectedSignalIds !== "[]" ? ["The listed pending Help signals will become terminal superseded; unchanged moderation itself does not emit a new History event."] : []),
-        ], ["topic:" + topicId]);
+        ], ["topic:" + topicId, ...parseAffectedSignals(state.affectedSignalIds)!.map(id => "help-signal:" + id)]);
       }
       case "confirm_help_duplicate": case "remove_help_duplicate": case "resolve_help_duplicate_appeal": {
-        const state = requireTarget(await reads.forum.readHelpDuplicatePreparation(op, topicId,
+        const state = requireTarget(await reads.helpDuplicate.prepare(actor, op, topicId,
           op === "confirm_help_duplicate" ? String(args.originalTopicId) : null,
           op === "resolve_help_duplicate_appeal" ? String(args.appealId) : null).catch(error => {
           if (error instanceof ForumStateConflictError) throw conflict("help-signal-set-too-large");
@@ -163,7 +165,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         }
         return capture(op === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : "topic",
           op === "resolve_help_duplicate_appeal" ? state.pendingAppealId! : topicId, { ...state }, consequences,
-          ["topic:" + topicId, "topic:" + state.originalTopicId]);
+          ["topic:" + topicId, "topic:" + state.originalTopicId, ...parseAffectedSignals(state.affectedSignalIds)!.map(id => "help-signal:" + id)]);
       }
       case "resolve_help_signal": {
         const topic = requireTarget(await reads.forum.readTopicPage(topicId));
