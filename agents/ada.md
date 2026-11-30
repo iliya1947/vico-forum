@@ -449,3 +449,65 @@ U3 не начинать до coordinator PASS U2; merge не выполнять
 ## U2 correction F08 handoff — 30.11.2026
 
 PR #406 stable exact head `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`; previous HOLD `e02b26a00d668bb0c1561df87b05350e5eace806`; accepted U1 `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712` unchanged. Исправлен общий F08 driver: headed Chromium под Xvfb только для пяти cross-context groups, обе страницы создаются до seed приватной консультации, реальный tab/window focus transfer и native gate assertions. Production code, all other groups and canonical auth/DB paths unchanged. Полный exact-blob Python compile и workflow YAML/bash parse PASS; 10/10 native reduced-DOM probes PASS; actual run_group isolated failure/cleanup aggregation PASS. [Полный author evidence и ограничения](../stages/user-ai/U2-RESULT.md). F06/F08/F02 connected closure остаётся за Business-Мирой. Ада CI/acceptance не запускала и не анализировала. U3 не начат.
+
+
+## U2 correction 6 — F08 correction 2 + F06 connected proof
+
+Business-Мира завершила checkpoint 5 на exact head `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Решение: **HOLD**.
+
+### Фактический coordinator evidence
+
+1. Main CI `46512751814` полностью PASS.
+2. Direct U2 выполнен **дважды**: `46512749445` (#7) и `46512777514` (#9).
+3. Каждый run выполнил все 15 groups.
+4. В обоих runs те же 10 groups PASS: guest EN/RU/HE, desktop lifecycle, context entries, continuity, logout-local, stale-409, revoked-401, mobile-rtl-viewport.
+5. В обоих runs те же 5 groups FAIL: cross-context logout/switch/same-actor-relogin/same-session + permission downgrade.
+6. Все 10 failure instances — один timeout в `background_original`, candidate line 552:
+   `page.wait_for_function("!document.hasFocus()", polling=50)`.
+7. Failure происходит до sign-out/switch/relogin/permission mutation. F06 connected outcome поэтому не проверен.
+8. F05/F07 остаются CLOSED.
+9. AP-10 duplicate `#1822` дал local Worker `ECONNRESET`, но same-head AP-10 `#1820` full PASS; production/AP-10 code candidate не менял.
+
+Coordinator CI/acceptance не является author evidence.
+
+### Причина F08 уточнена по primary docs
+
+Актуальные primary sources:
+
+- https://playwright.dev/python/docs/pages
+- https://playwright.dev/python/docs/api/class-page#page-bring-to-front
+- https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setFocusEmulationEnabled
+
+Playwright документирует multiple Pages как independently focused/active; `bring_to_front` activates tab, но не задаёт контракт, что другая Page должна вернуть `document.hasFocus() === false`. Candidate отключил experimental CDP focus emulation, однако actual runner дважды подтвердил, что required cross-page `hasFocus` transition не возникает.
+
+Следовательно прежний подход исправлять ещё одной вариацией `bring_to_front` не использовать.
+
+### Correction requirements
+
+1. Не менять production Consultant/session freshness code без нового runtime evidence.
+2. Полностью убрать cross-page `document.hasFocus() === false` как acceptance precondition/доказательство.
+3. **Auth cases** — logout, A→B, same-actor relogin:
+   - реальные sibling page/window и shared cookies;
+   - native sign-out/sign-in;
+   - реальный constant BroadcastChannel auth notification;
+   - original old canary/private controls должны закрыться и canonical identity обновиться без нового Consultant POST;
+   - не требовать blur/focus для самого auth signal path.
+4. **Same-session return** и **permission downgrade**:
+   - BroadcastChannel auth signal отсутствует, поэтому нужен реальный browser/OS lifecycle trigger;
+   - passive test instrumentation может только слушать реальные `blur`/`focus`/`visibilitychange` и проверять `event.isTrusted`;
+   - до canonical refresh Consultant gate должен фактически стать refreshing/private question скрыта;
+   - manual `window.dispatchEvent`, internal freshness handler и fake auth запрещены.
+5. Если сохраняется headed Chromium/Xvfb, использовать actual OS/window activation primitive либо иной browser primitive, который на доступной среде действительно генерирует trusted lifecycle event. `page.bring_to_front` alone больше не принимать.
+6. Same active session после return: consultation ID/turns/draft сохраняются, старые cards не считаются свежими.
+7. Permission downgrade: privileged card исчезает до следующего turn; next real result не содержит admin feature/href.
+8. Пять cross-context groups остаются независимыми; failure одной не скрывает остальные.
+9. Сохранить все 10 PASS groups, F05 409/401, F07 aggregation, credential/context/mobile strict assertions без ослабления.
+10. Выполнить полный author self-check всего U2 result и direct fixture до конца; искать опровержения собственного решения.
+11. CI/acceptance не запускать и не анализировать.
+12. Передать один stable exact head Business-Мире только после завершённой self-check.
+
+**Информация не проверена** до следующего coordinator run: actual F06 outcomes, physical mobile OS keyboard и literal desktop zoom.
+
+U3 не начинать; merge не выполнять.
