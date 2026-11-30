@@ -99,6 +99,7 @@ export interface PreviewRawDomainFacts {
   readonly uiTranslations: readonly {
     readonly locale: string; readonly namespace: string; readonly key: string;
     readonly translatedContent: string; readonly origin: "persistent_manual" | "machine";
+    readonly sourceFingerprint: string; readonly generationPolicyVersion?: string;
     readonly status: "approved" | "pending";
   }[];
   readonly contentTranslations: readonly StoredContentTranslation[];
@@ -231,7 +232,8 @@ export function createP2DomainFacts(core: Core): PreviewRawDomainFacts {
     })),
     uiTranslations: [
       { locale: "ru", namespace: "common", key: "sa08Unavailable",
-        translatedContent: "Источник недоступен", origin: "persistent_manual", status: "approved" },
+        translatedContent: "Источник недоступен", origin: "persistent_manual", status: "approved",
+        sourceFingerprint: "267a2e6bc5f26f95cd479947c55c64732a387a9518f95dd253f370703f85c244" },
     ],
     contentTranslations: [
       { contentType: "topic-title", contentId: reviewTopicId, revisionId: "review-title-revision",

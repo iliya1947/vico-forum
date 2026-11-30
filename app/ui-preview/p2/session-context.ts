@@ -7,6 +7,11 @@ import {
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
+import { createP2LocalizationState, type P2LocalizationScenario } from "./localization-state";
+import {
+  registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
+  contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext,
+} from "../../localization/request-context";
 import { createP2StructureCapabilities } from "./structure-state";
 import { createP2HiddenQueue } from "./hidden-queue";
 import { adminForumContext } from "../../admin/forum.server";
@@ -611,6 +616,7 @@ export async function createP2SessionReadContext(
 export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
   complaintFault?: P2ComplaintFault,
+  localizationScenario: P2LocalizationScenario = "baseline",
 ) {
   const settings = createP2SettingsState(baseline);
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
@@ -619,6 +625,7 @@ export function createP2AuthSessionFlow(
   const attachments = forum.attachments;
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
   const complaints = createP2ComplaintsState(forum, complaintFault);
+  const localization = createP2LocalizationState(forum, localizationScenario);
   function assertActive(id: string) {
     const account = baseline.users.find(user => user.identity.id === id);
     if (account) {
@@ -631,7 +638,7 @@ export function createP2AuthSessionFlow(
     runtime,
     async createRequestContext(request: Request): Promise<P2SessionReadContext> {
       const authorization = createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(), authorizationState);
-      const context = createP2PublicReadContext(baseline, settings, forum, authorization);
+      const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable");
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
@@ -646,6 +653,14 @@ export function createP2AuthSessionFlow(
         assertActive(id);
         if (restriction) measures.assertRestriction(id, restriction);
       };
+      const localizationCapabilities = localization.forRequest(admit, context.get(registryLoaderContext));
+      context.set(uiTranslationStoreContext, localizationCapabilities.uiStore);
+      context.set(contentTranslationPresentationContext, localizationCapabilities.presentation);
+      context.set(contentGenerationAdmissionContext, localizationCapabilities.admission);
+      context.set(contentGenerationActionContext, localizationCapabilities.generation);
+      // Enabled preview generation makes the otherwise dormant topic-loader
+      // status dependency mandatory; production Worker still leaves generation disabled.
+      context.set(contentGenerationStatusReaderContext, localizationCapabilities.statusReader);
       const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit, currentActor);
       context.set(adminForumContext, structure.adminForum);
       context.set(adminUsersContext, structure.adminUsers);

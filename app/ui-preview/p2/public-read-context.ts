@@ -3,7 +3,7 @@ import type { ForumReader, ForumNotificationSummary, ForumReplyNotificationSumma
 import type { AuthorizationCapability } from "../../../db/authorization-service";
 import { forumReaderContext } from "../../forum/request-context";
 import { registryLoaderContext } from "../../localization/request-context";
-import { createRequestRegistryLoader } from "../../localization/persistent-registry";
+import { createRequestRegistryLoader, RegistryConnectionUnavailableError } from "../../localization/persistent-registry";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
 import type { PreviewRawBaseline } from "./raw-baseline";
 import type { P2SettingsState } from "./settings-state";
@@ -261,15 +261,18 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
 }
 
 export function createP2PublicReadContext(baseline: PreviewRawBaseline, settings?: Settings,
-  state?: P2ForumState, authorization?: AuthorizationCapability): RouterContextProvider {
+  state?: P2ForumState, authorization?: AuthorizationCapability, registryUnavailable = false): RouterContextProvider {
   const context = new RouterContextProvider();
   context.set(forumReaderContext, createP2ForumReader(baseline, settings, state, authorization));
   context.set(registryLoaderContext, createRequestRegistryLoader({
-    readAll: async () => baseline.domains.locales.filter(locale => locale.tag !== "en").map(locale => ({
-      tag: locale.tag, translationStatus: locale.translationStatus, publicationStatus: locale.publicationStatus,
-      direction: locale.direction, fallbackChain: [...locale.fallbackChain], aliases: [...(locale.aliases ?? [])],
-      matchTags: [...(locale.matchTags ?? [])], nativeName: locale.nativeName, presentationMetadata: { ...locale.presentationMetadata },
-    })),
+    readAll: async () => {
+      if (registryUnavailable) throw new RegistryConnectionUnavailableError();
+      return baseline.domains.locales.filter(locale => locale.tag !== "en").map(locale => ({
+        tag: locale.tag, translationStatus: locale.translationStatus, publicationStatus: locale.publicationStatus,
+        direction: locale.direction, fallbackChain: [...locale.fallbackChain], aliases: [...(locale.aliases ?? [])],
+        matchTags: [...(locale.matchTags ?? [])], nativeName: locale.nativeName, presentationMetadata: { ...locale.presentationMetadata },
+      }));
+    },
   }));
   return context;
 }
