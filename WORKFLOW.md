@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage F #409 — coordinator HOLD на exact head `591bd5bdf0305831d0e50872a23382d985a5e0b8`.** Runtime/acceptance Stage F зелёный, но main CI `46520705049` FAILURE: F-F01 lint, F-F02 OAuth DB fixture migration prerequisite, F-F03 structure-upgrade snapshot regression. Correction owner — Лена. [Review](stages/F/REVIEW.md)
+**Stage F #409 — correction F-F01/F-F02/F-F03 завершена, передано Мире.** Stable exact head `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`; accepted E base unchanged. [Author result](stages/F/IMPLEMENTATION.md). Coordinator checkpoint pending.
 
 ## Назначение
 
@@ -31,7 +31,7 @@
 
 ## Следующий переход
 
-Лена исправляет единым bounded correction cycle findings `F-F01`/`F-F02`/`F-F03` из [Stage F review](stages/F/REVIEW.md), затем выполняет полный source-level author self-check всего Stage F и передаёт Мире один stable exact head #409. CI/acceptance не запускать и не анализировать — повторный exact-head coordinator cycle выполняет Мира. Stage G не начинать до coordinator PASS.
+Лена исправила F-F01/F-F02/F-F03, проверила correction diff и сохранила неизменённую реализацию Stage F/C–E. **Следующий владелец — Мира:** провести повторный coordinator cycle на stable exact head `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`, включая prescribed CI и local connected acceptance. [Author correction evidence](stages/F/IMPLEMENTATION.md); прежний HOLD относится к предыдущему head. CI/acceptance/compilation не проверены автором. Stage G не начинать до coordinator PASS.
 
 ## Параллельные AI product-tracks
 
