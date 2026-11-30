@@ -20,7 +20,7 @@ import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/t
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import {isSolutionWriteTool,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
+import {isSolutionWriteTool,isLocaleWriteTool,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -342,12 +342,13 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {deliveryId:crypto.randomUUID(),commentId:"42",envelope:{
    version:1 as const,kind:"request" as const,requestId:row.id,ref:row.requestRef}};
  }
- async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer"){
-  const baseline=(isSolutionWriteTool(tool)?await repository.readTopicSolutionPreparation(topicId,tool==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
+ async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer",sourceLocale="he"){
+  const baseline=(isLocaleWriteTool(tool)?await repository.readSourceLocalePreparation(topicId,tool==="correct_post_locale"?postId:null)
+   :isSolutionWriteTool(tool)?await repository.readTopicSolutionPreparation(topicId,tool==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
   const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
   const targets=[{targetIndex:0,steps:[{
-   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"?{postId}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
-   target:{kind:"topic",id:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||tool==="correct_post_locale"?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
+   target:{kind:tool==="correct_post_locale"?"post":"topic",id:tool==="correct_post_locale"?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
    consequences:[],dependencies:["topic:"+topicId],
   }]}];
   const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode:"single",targets}));
@@ -364,8 +365,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    arguments:{taskId,targetIndex:0,stepIndex:0}};
   return {request,row};
  }
- async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer"){
-  const {request}=await preparation(actor,topicId,tool,true,postId);
+ async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer",sourceLocale="he"){
+  const {request}=await preparation(actor,topicId,tool,true,postId,sourceLocale);
   const row=await store.registerWrite(request,actor);
   expect(await store.accept(delivery(row))).not.toBeNull();
   const claim=await store.claim(row.id);
@@ -373,16 +374,17 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {request,row,claim};
  }
  async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string}[])[]){
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
-   for(const {topicId,op,postId=topicId+"-answer"} of group){
-    const baseline=(isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
+   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he"} of group){
+    const baseline=(isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
+     :isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
     const dependencies=["topic:"+topicId];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"?{postId}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
-     target:{kind:"topic",id:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||op==="correct_post_locale"?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
+     target:{kind:op==="correct_post_locale"?"post":"topic",id:op==="correct_post_locale"?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
    targets.push({targetIndex,steps});
@@ -753,6 +755,100 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await repository.readHelpSignal(signal.id))?.status).toBe("superseded");
   expect(await repository.readPost(id+"-answer")).toMatchObject({solutionModerationStatus:"outdated",solutionOutdatedReasonKind:"best-answer-replaced"});
   expect((await events(id))[0].change).toMatchObject({action:"topic.bestAnswerChanged",context:{before:id+"-answer",after:alternative}});
+ });
+
+ it.each(["correct_topic_title_locale","correct_post_locale"] as const)("shares actual web locale correction, revision CAS and History: %s",async op=>{
+  const web="stage-f-locale-web-"+op,connected="stage-f-locale-connected-"+op;
+  await topic(web);await topic(connected);
+  const actor=await grant(),post=op==="correct_post_locale",webTarget=post?web+"-answer":web,target=post?connected+"-answer":connected;
+  const read=(id:string)=>repository.readSourceLocalePreparation(id,post?id+"-answer":null);
+  const revision=async(id:string)=>post?(await repository.readPost(id+"-answer"))!.body:(await repository.readTopic(id))!.title;
+  const revisions=async(id:string)=>(await client.query(post
+   ?"select id,original_content,source_locale from forum_post_revisions where post_id=$1"
+   :"select id,original_content,source_locale from forum_topic_title_revisions where topic_id=$1",[post?id+"-answer":id])).rows;
+  const historyFor=async(id:string)=>(await client.query("select id,action,actor_id,context from admin_history where target_id=$1 order by position",[id])).rows;
+  const notifications=async()=>(await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id in ($1,$2) order by id",[web,connected])).rows;
+  const beforeNotifications=await notifications();
+  const original=await revision(connected);
+  for(const locale of ["he","he","ru"]){
+   const expected=(await read(web))!,baseline=(await read(connected))!,changed=baseline.sourceLocale!==locale;
+   const write=await claimed(actor,connected,op,connected+"-answer",locale);
+   expect(await route("manager",web,{intent:post?"correctPostSourceLocale":"correctTitleSourceLocale",operationScope:"any",
+    ...(post?{postId:web+"-answer"}:{}),expectedRevisionId:expected.revisionId,sourceLocale:locale})).toMatchObject({status:302});
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const actual=(await read(connected))!,webActual=(await read(web))!,receipt=(await state(write.row.id)).result;
+   expect(actual.sourceLocale).toBe(webActual.sourceLocale);
+   expect(actual.sourceLocale).toBe(locale);
+   expect(actual.revisionId===baseline.revisionId).toBe(!changed);
+   expect(webActual.revisionId===expected.revisionId).toBe(!changed);
+   expect(receipt).toMatchObject({changed,revisionId:actual.revisionId,target:{kind:post?"post":"topic",id:target}});
+   expect(receipt).not.toHaveProperty("version");
+   expect((await revision(connected)).originalContent).toBe(original.originalContent);
+   expect((await revision(web)).originalContent).toBe(post?"PRIVATE answer":"Question "+web);
+   if(changed){
+    const h=(await historyFor(target)).at(-1),w=(await historyFor(webTarget)).at(-1);
+    expect(h).toMatchObject({id:receipt.eventId,action:post?"post.sourceLocaleCorrected":"topic.sourceLocaleCorrected",actor_id:"manager",
+     context:{before:baseline.sourceLocale,after:locale,previousRevisionId:baseline.revisionId,revisionId:actual.revisionId,...(post?{topicId:connected}:{})}});
+    expect(w).toMatchObject({action:h.action,actor_id:h.actor_id,context:{before:expected.sourceLocale,after:locale,
+     previousRevisionId:expected.revisionId,revisionId:webActual.revisionId,...(post?{topicId:web}:{})}});
+   }else expect(receipt).not.toHaveProperty("eventId");
+   expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+   expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  }
+  expect(await historyFor(target)).toHaveLength(2);
+  expect(await historyFor(webTarget)).toHaveLength(2);
+  const all=await revisions(connected);
+  expect(all).toHaveLength(3);
+  expect(all).toContainEqual({id:original.id,original_content:original.originalContent,source_locale:original.sourceLocale});
+  expect(await notifications()).toEqual(beforeNotifications);
+ });
+ it("advances real title/post revisions causally across flag and best-answer steps",async()=>{
+  const id="stage-f-locale-causal";await topic(id);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"correct_topic_title_locale",sourceLocale:"he"},
+   {topicId:id,op:"correct_post_locale",sourceLocale:"ru"},{topicId:id,op:"set_best_answer"},
+   {topicId:id,op:"correct_post_locale",sourceLocale:"he"},{topicId:id,op:"correct_topic_title_locale",sourceLocale:"ru"},
+   {topicId:id,op:"close_topic"}]]);
+  const receiptIds:string[]=[];
+  for(let i=0;i<6;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const receipt=(await state(write.row.id)).result;
+   expect(receipt.changed).toBe(true);
+   if(i===0||i===1||i===3||i===4)expect(receipt.revisionId).toBeTruthy();
+   receiptIds.push(receipt.eventId);
+  }
+  const title=(await repository.readSourceLocalePreparation(id,null))!,post=(await repository.readSourceLocalePreparation(id,id+"-answer"))!;
+  expect(title).toMatchObject({sourceLocale:"ru",isClosed:true,bestAnswerPostId:id+"-answer"});
+  expect(post.sourceLocale).toBe("he");
+  const actual=(await client.query("select id,action from admin_history where target_id in ($1,$2) order by position",[id,id+"-answer"])).rows;
+  expect(actual.map(x=>x.id)).toEqual(receiptIds);
+  expect(actual.map(x=>x.action)).toEqual(["topic.sourceLocaleCorrected","post.sourceLocaleCorrected","topic.bestAnswerChanged",
+   "post.sourceLocaleCorrected","topic.sourceLocaleCorrected","topic.closed"]);
+ });
+ it("rejects stale own revisions, foreign and hidden posts, and rolls back immutable revision with receipt failure",async()=>{
+  const id="stage-f-locale-stale",other=id+"-other";await topic(id);await topic(other);
+  const actor=await grant();
+  expect(await repository.readSourceLocalePreparation(id,other+"-answer")).toBeUndefined();
+  const stale=await claimed(actor,id,"correct_post_locale");
+  await forum.correctPostBodySourceLocale({topicId:id,postId:id+"-answer",expectedRevisionId:id+"-answer-body",sourceLocale:"ru",actorId:"other",scope:"own"});
+  const changed=(await repository.readSourceLocalePreparation(id,id+"-answer"))!;
+  await forum.correctPostBodySourceLocale({topicId:id,postId:id+"-answer",expectedRevisionId:changed.revisionId,sourceLocale:"en",actorId:"other",scope:"own"});
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"source-locale-baseline-changed"});
+  const baseline=(await repository.readSourceLocalePreparation(id,id+"-answer"))!;
+  const before=await client.query("select id from forum_post_revisions where post_id=$1 order by id",[id+"-answer"]);
+  const rollback=await claimed(actor,id,"correct_post_locale");
+  await client.query("create function reject_f_locale_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_locale_receipt before update on forum_control_request for each row execute function reject_f_locale_receipt()");
+  try{
+   expect(await store.completeTopicFlag(rollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readSourceLocalePreparation(id,id+"-answer")).toEqual(baseline);
+   expect((await client.query("select id from forum_post_revisions where post_id=$1 order by id",[id+"-answer"])).rows).toEqual(before.rows);
+  }finally{await client.query("drop trigger reject_f_locale_receipt on forum_control_request;drop function reject_f_locale_receipt()");}
+  const hidden=await claimed(actor,id,"correct_post_locale");
+  await client.query("update forum_posts set is_hidden=true,visibility_version=1,visibility_changed_at=clock_timestamp() where id=$1",[id+"-answer"]);
+  expect(await repository.readSourceLocalePreparation(id,id+"-answer")).toBeUndefined();
+  expect(await store.completeTopicFlag(hidden.claim,client)).toMatchObject({outcome:"denied"});
+  expect((await client.query("select id from admin_history where target_id in ($1,$2)",[id,id+"-answer"])).rows).toEqual([]);
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
