@@ -120,3 +120,19 @@ Checkpoint #409 exact head `bc3732c10ae2d03758ded940685c8dc1160bdae6`, accepted 
 ## F5 — author source self-check complete
 
 #409 exact head `591bd5bdf0305831d0e50872a23382d985a5e0b8`, base accepted E unchanged. Author review and corrections recorded in [stages/F/IMPLEMENTATION.md](../stages/F/IMPLEMENTATION.md). All 25 connected writes remain in scope. Fixed Move callback type, real solution terminal-effect receipts, exact dependencies, original duplicate ABA, browser fixture Owner/overview ordering. No CI/typecheck/runtime/acceptance run or result analysis. Handoff to Mira for coordinator checkpoint. No new implementation until coordinator disposition.
+
+
+## Coordinator HOLD — correction assignment
+
+Reviewed exact head: `591bd5bdf0305831d0e50872a23382d985a5e0b8`.  
+Coordinator result: **HOLD**. Full evidence: [stages/F/REVIEW.md](../stages/F/REVIEW.md).
+
+Исправить одним bounded correction cycle:
+
+1. **F-F01** — Stage-F lint: `app/forum-control/structure-command.server.ts:92:7`, `prefer-const`. Устранить lint error без изменения causal semantics.
+2. **F-F02** — `tests/database/forum-control-oauth.test.ts` применяет `0084_forum_control_solution_version` к урезанной fixture schema без `forum_topics`, поэтому suite setup падает. Восстановить внутренне согласованную fixture schema; production migration не ослаблять.
+3. **F-F03** — `forum-structure-foundation.test.ts` legacy-preservation snapshot не учитывает новый additive `solution_version=0`. Сохранить реальную цель regression (legacy IDs/names/parents/timestamps/content/revisions неизменны), корректно учитывая новый server-owned column.
+
+На reviewed head targeted Forum-control acceptance и все запущенные connected/regression acceptance — SUCCESS; новых production/domain findings source review не установил. Main CI всё равно FAILURE, а Typecheck/Test/Build/UI preview/migration metadata/Drizzle parity в checks job после lint были skipped.
+
+После correction полностью перепроверить bounded Stage F source, включая взаимодействие с accepted C–E, и передать Мире **один stable exact head #409** с кратким evidence. CI/acceptance не запускать и не анализировать. Stage G не начинать.
