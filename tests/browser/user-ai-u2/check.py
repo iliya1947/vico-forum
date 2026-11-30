@@ -20,6 +20,7 @@ from playwright.sync_api import expect, sync_playwright
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verified_fixture import signup_verified_session
 from native_browser import native_chromium
+from native_isolation import NativeContextIsolation
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://127.0.0.1:4242")
@@ -81,6 +82,7 @@ def send_button(page):
 def document(page, path):
     response = page.goto(base + path, wait_until="networkidle")
     assert response and response.status == 200, ("document", path, response.status if response else None)
+    return response
 
 
 def open_panel(page, trigger=None):
@@ -204,6 +206,7 @@ try:
 
         browser = launch_browser(headless=True)
         contexts = []
+        native_guards = {}
         turns = []
         password = "Consultant-test-password-123456"
 
@@ -217,18 +220,18 @@ try:
                 current = browser.new_context(**options)
             else:
                 # CDP no_defaults applies only to the existing default context.
-                # A fresh native profile belongs to one group; fail if a service
-                # worker could bypass the network observation below.
+                # Observe app-origin isolation, not blanket context emptiness.
                 assert not mobile and len(browser_instance.contexts) == 1
                 current = browser_instance.contexts[0]
-                assert not current.pages and not current.service_workers
-                current.set_extra_http_headers(options["extra_http_headers"])
-                current.on("serviceworker", lambda _: page_errors.append("unexpected-service-worker"))
+                native_guards[current] = NativeContextIsolation(current, base)
             contexts.append(current)
             current.route("**/*", lambda route: route.continue_()
                           if route.request.url.startswith(base + "/")
                           else (external.append(urlparse(route.request.url).hostname), route.abort())[-1])
             current.on("request", lambda req: turns.append(req.url) if is_turn(req) else None)
+            if browser_instance is not None:
+                native_guards[current].check_startup()
+                current.set_extra_http_headers(options["extra_http_headers"])
             return current
 
         def new_page(current):
@@ -617,10 +620,13 @@ try:
 
 
         def prepare_native_page(current):
-            page = new_page(current)
+            guard = native_guards[current]
+            page = guard.create_page()
+            page.on("pageerror", lambda error: page_errors.append(type(error).__name__))
             page.set_viewport_size({"width": 1280, "height": 900})
-            document(page, "/en/search")
-            assert not current.service_workers
+            response = document(page, "/en/search")
+            guard.observe_response(response)
+            guard.check_app_page(page)
             cdp = current.new_cdp_session(page)
             window_id = cdp.send("Browser.getWindowForTarget")["windowId"]
             return page, cdp, window_id
@@ -715,6 +721,7 @@ try:
             first, _, binding = send_with_binding(page, "CROSS-PRIVATE-QUESTION bookmarks", actor_a)
             question(page).fill("CROSS-PRIVATE-DRAFT")
             count = len(turns)
+            native_guards[a].check_app_page(page)
             observe_refresh(page)
             background_original(page, cdp, window_id)
             no_private_text(page, "CROSS-PRIVATE-")
@@ -723,6 +730,7 @@ try:
             expect(panel(page).get_by_text(first["question"], exact=True)).to_be_visible()
             expect(panel(page).locator(".consultant-cards")).to_have_count(0)
             assert len(turns) == count, "Lifecycle refresh must not issue a Consultant turn"
+            native_guards[a].check_app_page(page)
             next_turn, _, next_binding = send_with_binding(page, "Where are my bookmarks?", actor_a)
             assert next_turn["consultationId"] == first["consultationId"]
             assert next_binding == binding
@@ -741,6 +749,7 @@ try:
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_be_visible()
             question(page).fill("DOWNGRADE-DRAFT")
             count = len(turns)
+            native_guards[a].check_app_page(page)
             observe_refresh(page)
             background_original(page, cdp, window_id)
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_have_count(0)
@@ -754,6 +763,7 @@ try:
             expect(page.locator(".auth-admin-link")).to_have_count(0)
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_have_count(0)
             assert len(turns) == count
+            native_guards[a].check_app_page(page)
             second, data, next_binding = send_with_binding(page, "Where is admin history?", actor_a)
             assert second["consultationId"] == first["consultationId"]
             assert next_binding == binding
@@ -828,12 +838,15 @@ try:
                     with native_chromium(pw) as native_browser:
                         native_context = native_browser.contexts[0]
                         scenario(native_browser)
+                        guard = native_guards[native_context]
+                        guard.check_app_page(guard.page)
                 else:
                     scenario()
             except Exception as error:
                 # Keep exact failing source locations, not response bodies,
                 # session tokens or browser console/request dumps.
-                sources = {Path(__file__).resolve(), Path(__file__).with_name("native_browser.py").resolve()}
+                sources = {Path(__file__).resolve(), Path(__file__).with_name("native_browser.py").resolve(),
+                           Path(__file__).with_name("native_isolation.py").resolve()}
                 frames = [f for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).resolve() in sources]
                 errors.append({"kind": type(error).__name__, "frames": [
                     {"file": Path(f.filename).name, "function": f.name, "line": f.lineno} for f in frames]})
@@ -846,6 +859,9 @@ try:
                         current.close()
                     except Exception as error:
                         errors.append({"kind": "context-cleanup-" + type(error).__name__})
+                guard = native_guards.pop(native_context, None)
+                if guard is not None and guard.violations:
+                    errors.append({"kind": "native-isolation", "reasons": sorted(guard.violations)})
                 if len(page_errors) != start_errors:
                     errors.append({"kind": "page-error", "count": len(page_errors) - start_errors})
                 if len(external) != start_external:

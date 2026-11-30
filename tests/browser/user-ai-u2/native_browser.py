@@ -100,7 +100,9 @@ def native_chromium(playwright):
     with window_manager(), native_chrome_endpoint() as endpoint:
         browser = playwright.chromium.connect_over_cdp(endpoint, no_defaults=True)
         try:
-            assert len(browser.contexts) == 1 and not browser.contexts[0].pages
+            # The fixture checks the actual startup page/worker inventory
+            # by origin before any app navigation, not blanket emptiness.
+            assert len(browser.contexts) == 1, "Expected one native default context"
             yield browser
         finally:
             browser.close()
