@@ -660,6 +660,97 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await client.query("select is_closed,closure_version from forum_topics where id=$1",[id])).rows[0]).toEqual({is_closed:false,closure_version:2});
   expect((await client.query("select action from admin_history where target_id=$1 order by position",[id])).rows).toEqual([{action:"topic.closed"},{action:"topic.reopened"}]);
  });
+ it("shares administrative solution semantics with the actual web route and preserves own history boundaries",async()=>{
+  const web="stage-f-solution-web",connected="stage-f-solution-connected";
+  await topic(web);await topic(connected);
+  const actor=await grant();
+  for(const [op,intent,changed,version] of [
+   ["set_best_answer","selectBestAnswer",true,"1"],["set_best_answer","selectBestAnswer",false,"1"],
+   ["set_topic_solved","markSolved",true,"2"],
+  ] as const){
+   const write=await claimed(actor,connected,op);
+   expect(await route("manager",web,{intent,operationScope:"any",postId:web+"-answer"})).toMatchObject({status:302});
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const actual=(await repository.readTopicFlagPreparation(connected))!,expected=(await repository.readTopicFlagPreparation(web))!;
+   expect([actual.isSolved,actual.solutionVersion,actual.bestAnswerPostId===connected+"-answer"])
+    .toEqual([expected.isSolved,expected.solutionVersion,expected.bestAnswerPostId===web+"-answer"]);
+   const receipt=(await state(write.row.id)).result;
+   expect(receipt).toMatchObject({changed,version,target:{kind:"topic",id:connected}});
+   if(changed)expect((await client.query("select action,target_id from admin_history where id=$1",[receipt.eventId])).rows)
+    .toEqual([{action:op==="set_topic_solved"?"topic.solved":"topic.bestAnswerChanged",target_id:connected}]);
+   else expect(receipt).not.toHaveProperty("eventId");
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  }
+  expect((await events(connected)).map(e=>e.change.action)).toEqual((await events(web)).map(e=>e.change.action));
+  expect((await events(connected)).map(e=>e.change.action)).toEqual(["topic.solved","topic.bestAnswerChanged"]);
+  const already=await claimed(actor,connected,"set_topic_solved");
+  expect(await store.completeTopicFlag(already.claim,client)).toMatchObject({outcome:"stale"});
+  expect(await events(connected)).toHaveLength(2);
+ });
+ it("executes best answer, solved and flags causally without superseding an unprepared signal",async()=>{
+  const id="stage-f-solution-causal",original=id+"-original";await topic(id);await topic(original);
+  const actor=await grant();
+  const signal=await forum.createHelpSignal({kind:"duplicate",topicId:id,actorId:"other",proposedOriginalTopicId:original});
+  const task=await multi(actor,"compound",[[{topicId:id,op:"set_best_answer"},{topicId:id,op:"set_topic_solved"},{topicId:id,op:"close_topic"}]]);
+  const versions=[];
+  for(let index=0;index<3;index++){
+   const write=await admitStep(actor,task.request(0,index));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   versions.push((await state(write.row.id)).result.version);
+  }
+  expect(versions).toEqual(["1","2","1"]);
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({isSolved:true,bestAnswerPostId:id+"-answer",isClosed:true,solutionVersion:2});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("superseded");
+  expect((await events(id)).map(e=>e.change.action)).toEqual(["topic.closed","topic.solved","topic.bestAnswerChanged"]);
+ });
+ it("rejects an author-owned best-answer ABA without fabricating administrative History",async()=>{
+  const id="stage-f-solution-own-aba";await topic(id);
+  const other=id+"-other-answer";
+  await forum.createPost({id:other,topicId:id,authorId:"other",bodyRevision:{id:other+"-revision",originalContent:"second answer",sourceLocale:"en"}});
+  await forum.selectBestAnswer(id,id+"-answer","author","own");
+  const actor=await grant(),write=await claimed(actor,id,"set_topic_solved");
+  await forum.selectBestAnswer(id,other,"author","own");
+  await forum.selectBestAnswer(id,id+"-answer","author","own");
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({bestAnswerPostId:id+"-answer",solutionVersion:3,isSolved:false});
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"stale",code:"topic-solution-baseline-changed"});
+  expect(await events(id)).toEqual([]);
+ });
+ it("refuses a newly arrived Help terminal effect and admits it only in a new preparation",async()=>{
+  const id="stage-f-solution-signal-stale",original=id+"-original";await topic(id);await topic(original);
+  const actor=await grant(),first=await claimed(actor,id,"set_best_answer");
+  const signal=await forum.createHelpSignal({kind:"duplicate",topicId:id,actorId:"other",proposedOriginalTopicId:original});
+  expect(await store.completeTopicFlag(first.claim,client)).toMatchObject({outcome:"stale"});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({bestAnswerPostId:null,solutionVersion:0});
+  expect(await events(id)).toEqual([]);
+  const fresh=await claimed(actor,id,"set_best_answer");
+  expect(await store.completeTopicFlag(fresh.claim,client)).toMatchObject({outcome:"committed"});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("superseded");
+  expect(await events(id)).toHaveLength(1);
+ });
+ it("preserves the exact replaced Help answer and rolls back signal, solution version and History with receipt failure",async()=>{
+  const id="stage-f-solution-replacement";await topic(id);
+  const alternative=id+"-alternative";
+  await forum.createPost({id:alternative,topicId:id,authorId:"other",bodyRevision:{id:alternative+"-revision",originalContent:"alternative",sourceLocale:"en"}});
+  await forum.selectBestAnswer(id,id+"-answer","author","own");
+  await forum.markTopicSolved(id,"author","own");
+  const signal=await forum.createHelpSignal({kind:"solution-outdated",topicId:id,actorId:"author",explanation:"stale solution"});
+  const actor=await grant(),write=await claimed(actor,id,"set_best_answer",alternative);
+  await client.query("create function reject_f_solution_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_solution_receipt before update on forum_control_request for each row execute function reject_f_solution_receipt()");
+  try{
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readTopicFlagPreparation(id)).toMatchObject({bestAnswerPostId:id+"-answer",solutionVersion:2});
+   expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+   expect((await repository.readPost(id+"-answer"))?.solutionModerationStatus).toBeNull();
+   expect(await events(id)).toEqual([]);
+  }finally{await client.query("drop trigger reject_f_solution_receipt on forum_control_request;drop function reject_f_solution_receipt()");}
+  const fresh=await claimed(actor,id,"set_best_answer",alternative);
+  expect(await store.completeTopicFlag(fresh.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({bestAnswerPostId:alternative,solutionVersion:3});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("superseded");
+  expect(await repository.readPost(id+"-answer")).toMatchObject({solutionModerationStatus:"outdated",solutionOutdatedReasonKind:"best-answer-replaced"});
+  expect((await events(id))[0].change).toMatchObject({action:"topic.bestAnswerChanged",context:{before:id+"-answer",after:alternative}});
+ });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
   const actor=await grant();const stale=await claimed(actor,id);
