@@ -116,7 +116,11 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           consequences.push("The previous best answer becomes outdated; the selected answer's moderation is cleared.");
         return capture("topic", topicId, { ...state }, consequences, ["topic:" + topicId]);
       }
-      case "correct_topic_title_locale": case "correct_post_locale":
+      case "correct_topic_title_locale": case "correct_post_locale": {
+        const state = requireTarget(await reads.forum.readSourceLocalePreparation(topicId, op === "correct_post_locale" ? postId : null));
+        return capture(state.postId === null ? "topic" : "post", state.postId ?? topicId, { ...state },
+          ["Corrects source-language metadata only; a changed locale creates a new revision and earlier translations remain historical."], ["topic:" + topicId]);
+      }
       case "set_help_solution_moderation": case "confirm_help_duplicate": case "remove_help_duplicate":
       case "resolve_help_signal": case "resolve_help_duplicate_appeal": {
         const topic = requireTarget(await reads.forum.readTopicPage(topicId));
@@ -171,7 +175,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
               (item.kind === "needs-review" || (args.status === "outdated" && item.kind === "solution-outdated"));
           }).map(item => item.id);
         }
-        const target = op === "correct_post_locale" ? { kind: "post", id: postId } : { kind: "topic", id: topicId };
+        const target = { kind: "topic", id: topicId };
         const consequences = [];
         if (affectedSignalIds.length && op !== "resolve_help_signal")
           consequences.push("The canonical operation can supersede the listed pending Help signals.");
