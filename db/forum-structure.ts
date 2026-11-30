@@ -373,6 +373,7 @@ export async function readStructurePreparation(client: StructureConnection, acto
     protected override lockRows = false;
     protected async run<T extends CategoryStructure | SectionStructure>(_actor: string, _expected: string, prepare: (client: StructureConnection) => Promise<Prepared<T>>) {
       const prepared = await prepare(client);
+      if (prepared.apply) nextCounter(BigInt(version), "version-exhausted");
       captured = snapshot(prepared, version);
       return { value: prepared.value, structureVersion: version, changed: !!prepared.apply };
     }
