@@ -1,8 +1,8 @@
 import type { PermissionKey } from "../authorization/catalog";
-import { ForumStateConflictError } from "../../db/forum-repository";
+import { ForumStateConflictError, type HelpSolutionModerationStatus } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
-import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand } from "../../db/forum-service";
+import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 import { validateStructureName } from "../../db/forum-structure";
 import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
@@ -130,7 +130,20 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         return capture(state.postId === null ? "topic" : "post", state.postId ?? topicId, { ...state },
           ["Corrects source-language metadata only; a changed locale creates a new revision and earlier translations remain historical."], ["topic:" + topicId]);
       }
-      case "set_help_solution_moderation": case "confirm_help_duplicate": case "remove_help_duplicate":
+      case "set_help_solution_moderation": {
+        const status = args.status as HelpSolutionModerationStatus | null;
+        try { normalizeHelpModerationReason(status, args.outdatedReason as string | null); }
+        catch { throw conflict("invalid-outdated-reason"); }
+        const state = requireTarget(await reads.forum.readHelpModerationPreparation(topicId, status).catch(error => {
+          if (error instanceof ForumStateConflictError) throw conflict("help-signal-set-too-large");
+          throw error;
+        }));
+        return capture("topic", topicId, { ...state }, [
+          "Changes moderation only for the prepared selected answer.",
+          ...(state.affectedSignalIds !== "[]" ? ["The listed pending Help signals will become terminal superseded; unchanged moderation itself does not emit a new History event."] : []),
+        ], ["topic:" + topicId]);
+      }
+      case "confirm_help_duplicate": case "remove_help_duplicate":
       case "resolve_help_signal": case "resolve_help_duplicate_appeal": {
         const topic = requireTarget(await reads.forum.readTopicPage(topicId));
         const post = postId ? topic.posts.find(value => value.id === postId) : undefined;
@@ -138,7 +151,6 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         const help = op.includes("help_");
         if (help && topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) throw denied("not-a-help-topic");
         const answer = topic.posts.find(item => item.id === topic.bestAnswerPostId && item.kind !== "hidden");
-        if (op === "set_help_solution_moderation" && (!topic.isSolved || !answer)) throw denied("best-answer-unavailable");
         let pendingAppeal: string | undefined;
         let signalStatus: string | undefined;
         let signalKind: string | undefined;
@@ -171,7 +183,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           op === "resolve_help_signal" && args.resolution === "accepted" && signalKind === "duplicate" ? signalOriginal ?? undefined : undefined;
         if (original && op === "resolve_help_signal") originalRevision = (await reads.forum.readTopicPage(original))?.title.id;
         if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
-            (original || ["set_help_solution_moderation", "resolve_help_signal"].includes(op))) {
+            (original || op === "resolve_help_signal")) {
           const pending = await reads.forum.readHelpPreparation(topicId, original);
           if (pending.signals.length > 100) throw conflict("help-signal-set-too-large");
           if (op === "confirm_help_duplicate" && pending.hasActiveChildren) throw denied("canonical-help-root");
