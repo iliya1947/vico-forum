@@ -65,7 +65,8 @@ export function structureReceipt(op: StructureOperation, value: Record<string, u
       (op.startsWith("create_") && (!value.changed || !isTransportUuid(value.target.id))) ||
       (op.startsWith("reorder_") ? value.changed !== (value.neighborId !== null) : value.neighborId !== null) ||
       (value.changed ? !isTransportUuid(value.eventId) : Object.hasOwn(value, "eventId")) ||
-      ["revisionId","signalKind","signalOutcome","signalEffect","relationshipId","appealId","appealOutcome","supersededSignalIds"].some(key => Object.hasOwn(value, key))) return null;
+      ["revisionId","signalKind","signalOutcome","signalEffect","relationshipId","appealId","appealOutcome","supersededSignalIds",
+        "structureVersion","oldSectionId","currentSectionId","oldCategoryId","targetCategoryId","visibilityVersion","isHidden","moveVisibility"].some(key => Object.hasOwn(value, key))) return null;
   return { target: { kind: value.target.kind, id: value.target.id }, changed: value.changed, version: value.version,
     sortPosition: value.sortPosition, parentCategoryId: value.parentCategoryId, neighborId: value.neighborId,
     neighborPosition: value.neighborPosition, ...(value.changed ? { eventId: value.eventId as string } : {}) };
