@@ -1,12 +1,12 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, applyHelpDuplicateConfirmation, applyHelpDuplicateRemoval, applyHelpDuplicateAppealResolution, type HelpSolutionModerationStatus, type HelpDuplicateAppealResolution, type HelpDuplicateResult, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, applyHelpDuplicateConfirmation, applyHelpDuplicateRemoval, applyHelpDuplicateAppealResolution, applyHelpSignalReview, isHelpSignalKind, type HelpSignalKind, type HelpSignalResolution, type HelpSignalReviewResult, type HelpSignalTerminalOutcome, type HelpSignalReviewEffect, type HelpSolutionModerationStatus, type HelpDuplicateAppealResolution, type HelpDuplicateResult, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
 import { normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
 import { effectivePermission } from "../../db/authorization-repository";
-import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isModerationPreparation, isDuplicatePreparation, isDuplicateWriteTool, preparedTopicHidden, topicWriteTargetKind, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isModerationPreparation, isDuplicatePreparation, isDuplicateWriteTool, isSignalPreparation, isSignalOutcome, isSignalEffect, validSignalEffect, preparedTopicHidden, topicWriteTargetKind, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -29,6 +29,7 @@ function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
   if (error instanceof ForumStateConflictError) return new TopicFlagWriteRejected("stale",
     tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed"
+      : tool === "resolve_help_signal" ? "help-signal-baseline-changed"
       : isDuplicateWriteTool(tool) ? "help-duplicate-baseline-changed"
       : tool === "set_help_solution_moderation" ? "help-moderation-baseline-changed"
       : isVisibilityWriteTool(tool) ? "visibility-baseline-changed"
@@ -150,6 +151,20 @@ function duplicateReceiptEffect(tool: string, payload: Record<string, unknown>) 
   return { changed: true, version: payload.version, eventId: payload.eventId, relationshipId: payload.relationshipId,
     appealId: payload.appealId as string | null, appealOutcome: payload.appealOutcome as HelpDuplicateAppealResolution | null, supersededSignalIds: ids } as const;
 }
+function signalReceiptEffect(payload: Record<string, unknown>) {
+  const ids = readSupersededIds(payload.supersededSignalIds);
+  if (!ids || payload.changed !== true || !isTransportUuid(payload.eventId) ||
+      typeof payload.version !== "string" || !/^[1-9][0-9]{0,18}$/.test(payload.version) ||
+      BigInt(payload.version) > 9223372036854775807n || Object.hasOwn(payload, "revisionId") ||
+      !isHelpSignalKind(payload.signalKind) || !isSignalOutcome(payload.signalOutcome) || !isSignalEffect(payload.signalEffect) ||
+      !validSignalEffect(payload.signalKind, payload.signalOutcome, payload.signalEffect) ||
+      (payload.signalEffect === "duplicate" ? !isTransportUuid(payload.relationshipId) : payload.relationshipId !== null) ||
+      (payload.signalOutcome === "rejected" && ids.length !== 0) ||
+      Object.hasOwn(payload, "appealId") || Object.hasOwn(payload, "appealOutcome")) return null;
+  return { changed: true, version: payload.version, eventId: payload.eventId, signalKind: payload.signalKind,
+    signalOutcome: payload.signalOutcome, signalEffect: payload.signalEffect, relationshipId: payload.relationshipId as string | null,
+    supersededSignalIds: ids } as const;
+}
 function validCommentId(id: string): boolean {
   return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && String(Number(id)) === id;
 }
@@ -178,6 +193,23 @@ export class PostgresOverviewRequests {
     const result = await this.db.query<OverviewRequestRow>(
       "select " + projection + " from forum_control_request where id=$1" + (lock ? " for update" : ""), [id]);
     return result.rows[0] ?? null;
+  }
+
+  /** Retain only server-derived kind metadata, never a signal's explanation
+   * or model-supplied permission, for pending and retained receipt admission. */
+  private async storedSignalKind(row: OverviewRequestRow): Promise<HelpSignalKind | undefined> {
+    if (row.tool !== "resolve_help_signal") return undefined;
+    const value = (await this.db.query<{ kind: unknown }>(
+      "select case when finished_at is null then input->>'signalKind' else result->>'signalKind' end as kind from forum_control_request where id=$1",
+      [row.id])).rows[0]?.kind;
+    if (!isHelpSignalKind(value)) throw new ForumControlDenied();
+    return value;
+  }
+
+  private async admitSignalStatus(row: OverviewRequestRow, grant: ForumControlGrant) {
+    if (row.tool === "resolve_help_signal" && !await effectivePermission(this.db, grant.userId,
+      topicFlagPermission("resolve_help_signal", await this.storedSignalKind(row)), this.binding.ownerUserId))
+      throw new ForumControlDenied();
   }
 
   // Do not take a request-row lock before the account/session/grant locks.
@@ -609,6 +641,7 @@ export class PostgresOverviewRequests {
           row.ownerId !== existing.ownerId || row.sessionId !== existing.sessionId ||
           row.commandId !== existing.commandId || row.taskId !== existing.taskId ||
           row.targetIndex !== existing.targetIndex || row.stepIndex !== existing.stepIndex) return null;
+      await this.admitSignalStatus(row, grant);
       return work(row, grant);
     });
   }
@@ -621,6 +654,7 @@ export class PostgresOverviewRequests {
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set input=null where id in (" +
       "select id from forum_control_request where expires_at<=clock_timestamp() and input is not null " +
+      "and not (tool='resolve_help_signal' and command_id is not null and finished_at is null) " +
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set artifact=null where id in (" +
       "select id from forum_control_request where artifact_expires_at<=clock_timestamp() and artifact is not null " +
@@ -667,6 +701,7 @@ export class PostgresOverviewRequests {
         const canonical = previous.replayOf ? await this.row(previous.replayOf, true) : previous;
         if (!canonical || !sameGrant(canonical, grant) ||
             !sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
+        await this.admitSignalStatus(canonical, grant);
         return canonical;
       }
       let canonical = await this.command(step);
@@ -675,17 +710,21 @@ export class PostgresOverviewRequests {
         if (!saved || saved.tool !== "prepare_task") throw new TopicFlagWriteRejected("denied", "prepared-task-unavailable");
         const manifest = await readPreparedTask(saved.artifact, grant.id, step.taskId);
         if (!manifest) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
-        await this.orderedTopicFlagBaseline(manifest, request, grant);
+        const baseline = await this.orderedTopicFlagBaseline(manifest, request, grant);
+        const signalKind = isSignalPreparation(baseline) ? baseline.signalKind : undefined;
+        if (signalKind && !await effectivePermission(this.db, grant.userId, topicFlagPermission(request.tool, signalKind), this.binding.ownerUserId))
+          throw new ForumControlDenied();
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
-          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest }),
+          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, ...(signalKind ? { signalKind } : {}) }),
           commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode]);
         canonical = await this.command(step);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
       if (!sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
+      await this.admitSignalStatus(canonical, grant);
       if (canonical.id !== request.requestId) {
         // Store the alias even though no second GitHub message is registered.
         // A changed digest with the same transport ID remains a conflict.
@@ -784,9 +823,10 @@ export class PostgresOverviewRequests {
       row.startedAt.getTime() === claimed.startedAt?.getTime() && !row.finishedAt;
   }
 
-  private async writeInput(row: OverviewRequestRow): Promise<{ request: TopicFlagWriteRequest; manifestDigest: string }> {
+  private async writeInput(row: OverviewRequestRow): Promise<{ request: TopicFlagWriteRequest; manifestDigest: string; signalKind?: HelpSignalKind }> {
     const input = (await this.db.query<{ input: unknown }>("select input from forum_control_request where id=$1", [row.id])).rows[0]?.input;
-    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest"]) ||
+    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest", ...(row.tool === "resolve_help_signal" ? ["signalKind"] : [])]) ||
+        (row.tool === "resolve_help_signal" && !isHelpSignalKind(input.signalKind)) ||
         typeof input.manifestDigest !== "string" || input.manifestDigest.length !== 64 || !/^[0-9a-f]{64}$/.test(input.manifestDigest))
       throw new TopicFlagWriteRejected("stale", "saved-command-unavailable");
     const request = { version: 1, tool: row.tool, requestId: row.id,
@@ -794,14 +834,16 @@ export class PostgresOverviewRequests {
     if (!isTopicFlagWriteRequest(request) || !sameStep(row, request.arguments) ||
         (row.manifestDigest !== null && row.manifestDigest !== input.manifestDigest) ||
         row.digest !== await readRequestDigest(request)) throw new TopicFlagWriteRejected("stale", "saved-command-unavailable");
-    return { request, manifestDigest: input.manifestDigest };
+    return { request, manifestDigest: input.manifestDigest, ...(isHelpSignalKind(input.signalKind) ? { signalKind: input.signalKind } : {}) };
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null } = {}): Promise<OverviewRequestRow | null> {
+    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
+    const signalKind = await this.storedSignalKind(claimed);
+    if (fields.signalKind !== undefined && fields.signalKind !== signalKind) throw new Error("Canonical signal kind changed");
     const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
-      op: claimed.tool, status, code, ...fields };
+      op: claimed.tool, status, code, ...fields, ...(signalKind ? { signalKind } : {}) };
     return (await this.db.query<OverviewRequestRow>(
       "update forum_control_request set finished_at=clock_timestamp(),outcome=$2,outcome_code=$3,result=$4::jsonb,input=null " +
       "where id=$1 and command_id=$5 and replay_of is null and accepted_at is not null and started_at is not null " +
@@ -825,7 +867,7 @@ export class PostgresOverviewRequests {
         const initial = await this.row(claimed.id);
         if (!this.sameClaim(initial, claimed)) return null;
         if (initial.expired) throw new TopicFlagWriteRejected("stale", "delivery-expired");
-        const { request, manifestDigest } = await this.writeInput(initial);
+        const { request, manifestDigest, signalKind } = await this.writeInput(initial);
         // A non-locking lookup only locates the native topic lock. The
         // immutable preparation and live delegation are checked again below.
         const artifact = (await this.db.query<{ artifact: unknown }>(
@@ -835,7 +877,8 @@ export class PostgresOverviewRequests {
         const manifest = isRecord(artifact) && artifact.digest === manifestDigest
           ? await readPreparedTask(artifact, initial.grantId, request.arguments.taskId) : null;
         const expected = manifest ? selectPreparedTopicFlag(manifest, request.arguments, request.tool) : null;
-        if (!expected) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+        if (!expected || (isSignalPreparation(expected) ? expected.signalKind !== signalKind : signalKind !== undefined))
+          throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
         const prepared = {
           expected,
           admit: async () => {
@@ -844,12 +887,12 @@ export class PostgresOverviewRequests {
             if (!this.sameClaim(locked, claimed)) throw new TopicFlagWriteRejected("conflict", "claim-closed");
             if (locked.expired) throw new TopicFlagWriteRejected("stale", "delivery-expired");
             if (locked.code === "write-unconfirmed") throw new TopicFlagWriteRejected("not-committed", "uncertain-attempt-closed");
-            if (!await effectivePermission(this.db, grant.userId, topicFlagPermission(request.tool), this.binding.ownerUserId))
+            if (!await effectivePermission(this.db, grant.userId, topicFlagPermission(request.tool, signalKind), this.binding.ownerUserId))
               throw new ForumControlDenied();
             const current = await this.writeInput(locked);
             const saved = await this.readArtifact(request.arguments.taskId, grant);
             const fresh = saved?.tool === "prepare_task" && current.manifestDigest === manifestDigest &&
-                saved.artifact.digest === manifestDigest
+                saved.artifact.digest === manifestDigest && current.signalKind === signalKind
               ? await readPreparedTask(saved.artifact, grant.id, current.request.arguments.taskId) : null;
             const baseline = fresh ? selectPreparedTopicFlag(fresh, current.request.arguments, current.request.tool) : null;
             if (!fresh || !baseline || !sameBaseline(baseline, expected))
@@ -866,9 +909,21 @@ export class PostgresOverviewRequests {
         const visibility = isVisibilityWriteTool(request.tool);
         const moderation = request.tool === "set_help_solution_moderation";
         const duplicate = isDuplicateWriteTool(request.tool);
+        const signalReview = request.tool === "resolve_help_signal";
+        let signalOutcome: HelpSignalReviewResult | undefined;
         let duplicateOutcome: HelpDuplicateResult | undefined;
         let outcome: { changed: boolean; version?: string; revisionId?: string; historyEventId: string | null; supersededSignalIds?: string[] };
-        if (duplicate) {
+        if (signalReview) {
+          if (!isSignalPreparation(expected) || !manifest || signalKind !== expected.signalKind) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
+          signalOutcome = await applyHelpSignalReview(tx, expected.signalId, actor.actorId, selected.args.resolution as HelpSignalResolution, measure,
+            { topicId: actor.topicId, kind: expected.signalKind, admit: async () => {
+              const baseline = await prepared.admit();
+              if (!isSignalPreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+              return baseline;
+            } });
+          outcome = signalOutcome;
+        } else if (duplicate) {
           if (!isDuplicatePreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
           const preparedDuplicate = { admit: async () => {
@@ -937,20 +992,25 @@ export class PostgresOverviewRequests {
         }
         const version = outcome.version;
         if (locale ? !outcome.revisionId : version === undefined) throw new Error("Missing canonical write version");
+        if (signalOutcome && !signalReceiptEffect({ ...signalOutcome, eventId: signalOutcome.historyEventId }))
+          throw new Error("Missing canonical signal effect");
         if (duplicateOutcome && !duplicateReceiptEffect(request.tool, { ...duplicateOutcome, eventId: duplicateOutcome.historyEventId }))
           throw new Error("Missing canonical duplicate effect");
         if (moderation && (!readSupersededIds(outcome.supersededSignalIds) ||
             outcome.changed !== (outcome.historyEventId !== null || outcome.supersededSignalIds!.length > 0)))
           throw new Error("Missing canonical moderation effect");
-        const code = (duplicate ? "help-duplicate-" : moderation ? "help-moderation-" : visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
+        const code = (signalReview ? "help-signal-" : duplicate ? "help-duplicate-" : moderation ? "help-moderation-" : visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
           (outcome.changed ? "changed" : "already-set");
         const finished = await this.writeReceipt(claimed, "committed", code, {
           target: { kind: topicWriteTargetKind(request.tool),
-            id: request.tool === "resolve_help_duplicate_appeal" && isDuplicatePreparation(expected) ? expected.pendingAppealId! :
+            id: signalReview && isSignalPreparation(expected) ? expected.signalId : request.tool === "resolve_help_duplicate_appeal" && isDuplicatePreparation(expected) ? expected.pendingAppealId! :
               (isLocalePreparation(expected) || isVisibilityPreparation(expected)) ? expected.postId ?? expected.topicId : expected.topicId },
           changed: outcome.changed, ...(locale ? { revisionId: outcome.revisionId } : { version }),
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
           ...(moderation ? { supersededSignalIds: outcome.supersededSignalIds } : {}),
+          ...(signalOutcome ? { signalKind: signalOutcome.signalKind, signalOutcome: signalOutcome.signalOutcome,
+            signalEffect: signalOutcome.signalEffect, relationshipId: signalOutcome.relationshipId,
+            supersededSignalIds: signalOutcome.supersededSignalIds } : {}),
           ...(duplicateOutcome ? { relationshipId: duplicateOutcome.relationshipId, appealId: duplicateOutcome.appealId,
             appealOutcome: duplicateOutcome.appealOutcome, supersededSignalIds: duplicateOutcome.supersededSignalIds } : {}),
         });
@@ -1046,7 +1106,7 @@ export class PostgresOverviewRequests {
             row.stepIndex === null || !Number.isInteger(row.targetIndex) || row.targetIndex < 0 || row.targetIndex >= 100 ||
             !Number.isInteger(row.stepIndex) || row.stepIndex < 0 || row.stepIndex >= 100 || !isTopicFlagWriteTool(row.tool))
           throw new TopicFlagWriteRejected("conflict", "task-manifest-changed");
-        const permission = topicFlagPermission(row.tool);
+        const permission = topicFlagPermission(row.tool, await this.storedSignalKind(row));
         if (!checkedPermissions.has(permission)) {
           if (!await effectivePermission(this.db, grant.userId, permission, this.binding.ownerUserId))
             throw new ForumControlDenied();
@@ -1126,7 +1186,7 @@ export class PostgresOverviewRequests {
       if (!row.commandId || !row.taskId || row.targetIndex === null || row.stepIndex === null ||
           row.receiptExpired || !row.finishedAt || row.receiptRef !== receiptRef ||
           row.receiptCommentId !== commentId || !isTopicFlagWriteTool(row.tool) ||
-          !await effectivePermission(this.db, current.userId, topicFlagPermission(row.tool), this.binding.ownerUserId)) return null;
+          !await effectivePermission(this.db, current.userId, topicFlagPermission(row.tool, await this.storedSignalKind(row)), this.binding.ownerUserId)) return null;
       const payload = (await this.db.query<{ result: unknown }>("select result from forum_control_request where id=$1", [row.id])).rows[0]?.result;
       if (!row.outcome || row.outcome === "read-ok" || !row.code || !isRecord(payload) ||
           payload.requestId !== row.id || payload.commandId !== row.commandId || payload.taskId !== row.taskId ||
@@ -1137,6 +1197,12 @@ export class PostgresOverviewRequests {
       if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== topicWriteTargetKind(row.tool) ||
           typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
           (Object.hasOwn(payload, "eventId") && (!payload.changed || !isTransportUuid(payload.eventId)))) return null;
+      if (row.tool === "resolve_help_signal") {
+        const effect = signalReceiptEffect(payload);
+        if (!effect || (effect.signalOutcome === "superseded" ? !effect.supersededSignalIds.includes(payload.target.id) : effect.supersededSignalIds.includes(payload.target.id))) return null;
+        return { ...receipt, target: { kind: "help-signal", id: payload.target.id }, ...effect };
+      }
+      if (Object.hasOwn(payload, "signalKind") || Object.hasOwn(payload, "signalOutcome") || Object.hasOwn(payload, "signalEffect")) return null;
       if (isDuplicateWriteTool(row.tool)) {
         const effect = duplicateReceiptEffect(row.tool, payload);
         if (!effect || (row.tool === "resolve_help_duplicate_appeal" && payload.target.id !== effect.appealId)) return null;
