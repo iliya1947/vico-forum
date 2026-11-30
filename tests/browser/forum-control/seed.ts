@@ -4,6 +4,7 @@ import { migrate } from "drizzle-orm/node-postgres/migrator";
 import { hashPassword, symmetricEncrypt } from "better-auth/crypto";
 import { config, databaseName, scopes } from "./config";
 import { DrizzleForumRepository } from "../../../db/forum-repository";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
 import { ForumService } from "../../../db/forum-service";
 
 const url = new URL(process.env.DATABASE_URL ?? "invalid:");
@@ -46,6 +47,19 @@ try {
     id: "stage-e-topic-a-answer", topicId: "stage-e-topic-a", authorId: config.ownerUserId,
     bodyRevision: { id: "stage-e-topic-a-answer-revision", originalContent: "stage-f-private-answer", sourceLocale: "en" },
   });
+  const help = "stage-f-help-moderation";
+  await forum.createTopicWithInitialPost({
+    id: help, sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID, authorId: "fixture-nonowner",
+    titleRevision: { id: help + "-title", originalContent: "Help moderation fixture", sourceLocale: "en" },
+    initialPost: { id: help + "-first", topicId: help, authorId: "fixture-nonowner",
+      bodyRevision: { id: help + "-body", originalContent: "Help question", sourceLocale: "en" } },
+  });
+  await forum.createPost({ id: help + "-answer", topicId: help, authorId: config.ownerUserId,
+    bodyRevision: { id: help + "-answer-revision", originalContent: "Help solution fixture", sourceLocale: "en" } });
+  await forum.selectBestAnswer(help, help + "-answer", "fixture-nonowner", "own");
+  await forum.markTopicSolved(help, "fixture-nonowner", "own");
+  await forum.createHelpSignal({ kind: "needs-review", topicId: help, actorId: "fixture-nonowner", explanation: "stage-f-private-help-signal" });
+  await forum.createHelpSignal({ kind: "solution-outdated", topicId: help, actorId: config.ownerUserId, explanation: "stage-f-private-outdated-signal" });
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
