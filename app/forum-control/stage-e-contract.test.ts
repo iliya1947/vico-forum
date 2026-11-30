@@ -109,6 +109,28 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedTopicFlag(changed("affectedSignalIds", '["signal","signal"]'), coordinate, "set_best_answer")).toBeNull();
   });
 
+  it("binds source-locale preparation to the exact visible revision and post identity", async () => {
+    const initial = step("correct_post_locale", "one", 0);
+    initial.args = { topicId: "one", postId: "answer", sourceLocale: "he" };
+    initial.target = { kind: "post", id: "answer" };
+    initial.preconditions.push(...Object.entries({
+      postId: "answer", revisionId: "answer-revision", sourceLocale: "en", postVisibilityVersion: 0,
+    }).map(([name, value]) => ({ name, value })));
+    const value = await manifest("single", [{ targetIndex: 0, steps: [initial] }]);
+    const parsed = await readPreparedTask(value, grantId, taskId);
+    if (!parsed) throw new Error("Expected closed locale manifest");
+    const coordinate = { taskId, targetIndex: 0, stepIndex: 0 };
+    expect(selectPreparedTopicFlag(parsed, coordinate, "correct_post_locale")).toMatchObject({
+      postId: "answer", revisionId: "answer-revision", sourceLocale: "en", postVisibilityVersion: 0,
+    });
+    const changed = (patch: Partial<PreparedStep>) => ({ ...parsed, targets: [{ targetIndex: 0, steps: [{ ...initial, ...patch }] }] });
+    expect(selectPreparedTopicFlag(changed({ target: { kind: "topic", id: "one" } }), coordinate, "correct_post_locale")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({ args: { ...initial.args, postId: "other" } }), coordinate, "correct_post_locale")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({ preconditions: initial.preconditions.filter(c => c.name !== "revisionId") }), coordinate, "correct_post_locale")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({ preconditions: initial.preconditions.map(c =>
+      c.name === "postVisibilityVersion" ? { ...c, value: null } : c) }), coordinate, "correct_post_locale")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
