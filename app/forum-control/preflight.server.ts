@@ -143,63 +143,56 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           ...(state.affectedSignalIds !== "[]" ? ["The listed pending Help signals will become terminal superseded; unchanged moderation itself does not emit a new History event."] : []),
         ], ["topic:" + topicId]);
       }
-      case "confirm_help_duplicate": case "remove_help_duplicate":
-      case "resolve_help_signal": case "resolve_help_duplicate_appeal": {
+      case "confirm_help_duplicate": case "remove_help_duplicate": case "resolve_help_duplicate_appeal": {
+        const state = requireTarget(await reads.forum.readHelpDuplicatePreparation(op, topicId,
+          op === "confirm_help_duplicate" ? String(args.originalTopicId) : null,
+          op === "resolve_help_duplicate_appeal" ? String(args.appealId) : null).catch(error => {
+          if (error instanceof ForumStateConflictError) throw conflict("help-signal-set-too-large");
+          throw error;
+        }));
+        const consequences: string[] = [];
+        if (op === "confirm_help_duplicate") {
+          consequences.push("Creates a direct relationship to the prepared canonical original; it does not merge or delete content.");
+          if (state.affectedSignalIds !== "[]") consequences.push("The listed pending duplicate signals will become terminal superseded.");
+        } else if (op === "remove_help_duplicate") {
+          consequences.push("Removes the prepared relationship without deleting either topic.");
+          if (state.pendingAppealId) consequences.push("Accepts pending appeal " + state.pendingAppealId + " in the same transaction.");
+        } else {
+          consequences.push(args.resolution === "accepted" ? "Accepts the exact pending appeal and removes its relationship."
+            : "Rejects the exact pending appeal and retains its relationship.");
+        }
+        return capture(op === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : "topic",
+          op === "resolve_help_duplicate_appeal" ? state.pendingAppealId! : topicId, { ...state }, consequences,
+          ["topic:" + topicId, "topic:" + state.originalTopicId]);
+      }
+      case "resolve_help_signal": {
         const topic = requireTarget(await reads.forum.readTopicPage(topicId));
         const post = postId ? topic.posts.find(value => value.id === postId) : undefined;
         if (postId && (!post || post.kind === "hidden")) throw denied("target-not-visible");
         const help = op.includes("help_");
         if (help && topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) throw denied("not-a-help-topic");
         const answer = topic.posts.find(item => item.id === topic.bestAnswerPostId && item.kind !== "hidden");
-        let pendingAppeal: string | undefined;
-        let signalStatus: string | undefined;
-        let signalKind: string | undefined;
-        let signalTargetPostId: string | null | undefined;
-        let signalOriginal: string | null | undefined;
+        const signal = requireTarget(await reads.forum.readHelpSignal(String(args.signalId)));
+        if (signal.topicId !== topicId || signal.status !== "pending") throw stale("help-signal-not-pending");
+        await ability(grant, signal.kind === "duplicate" ? "forum.helpDuplicate.manage" :
+          signal.kind === "needs-details" ? "forum.helpNeedsDetails.manage" : "forum.solution.manageAny");
+        const signalStatus = signal.status, signalKind = signal.kind, signalTargetPostId = signal.targetPostId, signalOriginal = signal.proposedOriginalTopicId;
         let originalRevision: string | undefined;
-        if (op === "resolve_help_signal") {
-          const signal = requireTarget(await reads.forum.readHelpSignal(String(args.signalId)));
-          if (signal.topicId !== topicId || signal.status !== "pending") throw stale("help-signal-not-pending");
-          await ability(grant, signal.kind === "duplicate" ? "forum.helpDuplicate.manage" :
-            signal.kind === "needs-details" ? "forum.helpNeedsDetails.manage" : "forum.solution.manageAny");
-          signalStatus = signal.status;
-          signalKind = signal.kind;
-          signalTargetPostId = signal.targetPostId;
-          signalOriginal = signal.proposedOriginalTopicId;
-        }
-        if (op === "confirm_help_duplicate") {
-          const original = requireTarget(await reads.forum.readTopicPage(String(args.originalTopicId)));
-          if (original.id === topic.id || original.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID || original.duplicateOf || topic.isSolved || topic.bestAnswerPostId || topic.duplicateOf)
-            throw denied("invalid-help-original");
-          originalRevision = original.title.id;
-        }
-        if (op === "remove_help_duplicate" || op === "resolve_help_duplicate_appeal") {
-          if (!topic.duplicateRelationshipId) throw stale("duplicate-relationship-unavailable");
-          pendingAppeal = (await reads.forum.readPendingHelpDuplicateAppeal(topicId))?.id;
-          if (op === "resolve_help_duplicate_appeal" && args.appealId !== pendingAppeal) throw stale("appeal-not-pending");
-        }
         let affectedSignalIds: string[] = [];
-        const original = op === "confirm_help_duplicate" ? String(args.originalTopicId) :
-          op === "resolve_help_signal" && args.resolution === "accepted" && signalKind === "duplicate" ? signalOriginal ?? undefined : undefined;
-        if (original && op === "resolve_help_signal") originalRevision = (await reads.forum.readTopicPage(original))?.title.id;
-        if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
-            (original || op === "resolve_help_signal")) {
+        const original = args.resolution === "accepted" && signalKind === "duplicate" ? signalOriginal ?? undefined : undefined;
+        if (original) originalRevision = (await reads.forum.readTopicPage(original))?.title.id;
+        if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
           const pending = await reads.forum.readHelpPreparation(topicId, original);
           if (pending.signals.length > 100) throw conflict("help-signal-set-too-large");
-          if (op === "confirm_help_duplicate" && pending.hasActiveChildren) throw denied("canonical-help-root");
           affectedSignalIds = pending.signals.filter(item => {
             if (original) return item.kind === "duplicate";
-            return op === "resolve_help_signal" && (item.id === args.signalId || (args.resolution === "accepted" &&
+            return (item.id === args.signalId || (args.resolution === "accepted" &&
               (signalKind === "needs-details" ? item.kind === signalKind :
                 item.targetPostId === signalTargetPostId && (item.kind === "needs-review" || item.kind === "solution-outdated"))));
           }).map(item => item.id);
         }
         const target = { kind: "topic", id: topicId };
-        const consequences = [];
-        if (affectedSignalIds.length && op !== "resolve_help_signal")
-          consequences.push("The canonical operation can supersede the listed pending Help signals.");
-        if (pendingAppeal && op === "remove_help_duplicate") consequences.push("Removing this relationship will resolve pending appeal " + pendingAppeal + ".");
-        if (op === "resolve_help_signal" || op === "resolve_help_duplicate_appeal") consequences.push("This records a terminal Help review outcome.");
+        const consequences = ["This records a terminal Help review outcome."];
         return capture(target.kind, target.id, { topicId, titleRevisionId: topic.title.id, closureVersion: topic.closureVersion,
           visibilityVersion: topic.visibilityVersion, isClosed: topic.isClosed, isPinned: topic.isPinned, isSolved: topic.isSolved,
           needsDetails: topic.needsDetails,
@@ -207,7 +200,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           bestAnswerModeration: answer && answer.kind !== "hidden" ? answer.solutionModerationStatus : undefined,
           postRevisionId: post && post.kind !== "hidden" ? post.body.id : undefined,
           postVisibilityVersion: post && post.kind !== "hidden" ? post.visibilityVersion : undefined,
-          duplicateRelationshipId: topic.duplicateRelationshipId, pendingAppealId: pendingAppeal ?? null,
+          duplicateRelationshipId: topic.duplicateRelationshipId, pendingAppealId: null,
           signalStatus, signalKind, signalTargetPostId, signalOriginal, originalRevision,
           affectedSignalIds: affectedSignalIds.length ? JSON.stringify(affectedSignalIds) : null,
         }, consequences, [...new Set(["topic:" + topicId, ...(original ? ["topic:" + original] : [])])]);
