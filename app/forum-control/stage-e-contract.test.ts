@@ -89,6 +89,26 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     await expect(taskProgressPage("secret", grantId, progress, JSON.stringify(["0".repeat(64), 10]))).rejects.toThrow();
   });
 
+  it("requires exact candidate identity and a bounded, unique affected Help signal set", async () => {
+    const initial = step("set_best_answer", "one", 0);
+    initial.args = { topicId: "one", postId: "answer" };
+    initial.preconditions.push(...Object.entries({
+      candidatePostId: "answer", candidateRevisionId: "revision-answer", candidateVisibilityVersion: 0,
+      candidateModeration: null, previousAnswerRevisionId: null, previousAnswerVisibilityVersion: null,
+      previousAnswerModeration: null, affectedSignalIds: '["signal"]',
+    }).map(([name, value]) => ({ name, value })));
+    const value = await manifest("single", [{ targetIndex: 0, steps: [initial] }]);
+    const parsed = await readPreparedTask(value, grantId, taskId);
+    if (!parsed) throw new Error("Expected closed solution manifest");
+    const coordinate = { taskId, targetIndex: 0, stepIndex: 0 };
+    expect(selectPreparedTopicFlag(parsed, coordinate, "set_best_answer")).toMatchObject({ candidatePostId: "answer", affectedSignalIds: '["signal"]' });
+    const changed = (name: string, value: string) => ({ ...parsed, targets: [{ targetIndex: 0, steps: [
+      { ...initial, preconditions: initial.preconditions.map(condition => condition.name === name ? { ...condition, value } : condition) },
+    ] }] });
+    expect(selectPreparedTopicFlag(changed("candidatePostId", "other"), coordinate, "set_best_answer")).toBeNull();
+    expect(selectPreparedTopicFlag(changed("affectedSignalIds", '["signal","signal"]'), coordinate, "set_best_answer")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
