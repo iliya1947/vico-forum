@@ -31,7 +31,7 @@
 
 ## Следующий переход
 
-Лена реализует bounded Stage F в #409 по принятому `PLAN.md`: полное семейство Forum/Help/structure/Move writes подключается к принятому C–E preflight/task/execution framework с сохранением canonical web/domain semantics, History/notifications, real versions/CAS, high-impact preflight, hidden/reserved/Help cases и inherited replay/partial-result boundaries. Stage G/H/I и production Stage 6 не начинать. После полного source-level author self-check передать Мире stable exact head #409; CI/acceptance не запускать и не анализировать.
+Лена завершила Stage F implementation и source-level author self-check. #409 stable exact head `591bd5bdf0305831d0e50872a23382d985a5e0b8`, accepted E base unchanged. Все 25 connected writes реализованы; [авторский результат](stages/F/IMPLEMENTATION.md). **Следующий владелец — Мира:** выполнить prescribed exact-head CI и local connected acceptance, провести coordinator checkpoint по PLAN; подтверждённые дефекты вернуть Лене либо зафиксировать PASS. Compilation/CI/runtime/acceptance information not verified by author. Stage G/H/I и production Stage 6 не начинать до соответствующих переходов.
 
 ## Параллельные AI product-tracks
 
