@@ -20,7 +20,7 @@ import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/t
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import {isSolutionWriteTool,isLocaleWriteTool,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
+import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -342,13 +342,14 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {deliveryId:crypto.randomUUID(),commentId:"42",envelope:{
    version:1 as const,kind:"request" as const,requestId:row.id,ref:row.requestRef}};
  }
- async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer",sourceLocale="he"){
-  const baseline=(isLocaleWriteTool(tool)?await repository.readSourceLocalePreparation(topicId,tool==="correct_post_locale"?postId:null)
+ async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason"){
+  const baseline=(isVisibilityWriteTool(tool)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(tool)?postId:null)
+   :isLocaleWriteTool(tool)?await repository.readSourceLocalePreparation(topicId,tool==="correct_post_locale"?postId:null)
    :isSolutionWriteTool(tool)?await repository.readTopicSolutionPreparation(topicId,tool==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
   const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
   const targets=[{targetIndex:0,steps:[{
-   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||tool==="correct_post_locale"?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
-   target:{kind:tool==="correct_post_locale"?"post":"topic",id:tool==="correct_post_locale"?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||isPostTargetWrite(tool)?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{}),...(isVisibilityWriteTool(tool)?{reason}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
+   target:{kind:isPostTargetWrite(tool)?"post":"topic",id:isPostTargetWrite(tool)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
    consequences:[],dependencies:["topic:"+topicId],
   }]}];
   const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode:"single",targets}));
@@ -365,8 +366,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    arguments:{taskId,targetIndex:0,stepIndex:0}};
   return {request,row};
  }
- async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer",sourceLocale="he"){
-  const {request}=await preparation(actor,topicId,tool,true,postId,sourceLocale);
+ async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer",sourceLocale="he",reason="moderation reason"){
+  const {request}=await preparation(actor,topicId,tool,true,postId,sourceLocale,reason);
   const row=await store.registerWrite(request,actor);
   expect(await store.accept(delivery(row))).not.toBeNull();
   const claim=await store.claim(row.id);
@@ -374,17 +375,18 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {request,row,claim};
  }
  async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string}[])[]){
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
-   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he"} of group){
-    const baseline=(isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
+   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason"} of group){
+    const baseline=(isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(op)?postId:null)
+     :isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
      :isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
     const dependencies=["topic:"+topicId];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||op==="correct_post_locale"?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
-     target:{kind:op==="correct_post_locale"?"post":"topic",id:op==="correct_post_locale"?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
+     target:{kind:isPostTargetWrite(op)?"post":"topic",id:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
    targets.push({targetIndex,steps});
@@ -866,6 +868,114 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await repository.readSourceLocalePreparation(other,null)).toBeUndefined();
   expect(await store.completeTopicFlag(titleHidden.claim,client)).toMatchObject({outcome:"denied"});
   expect((await client.query("select id from admin_history where target_id=$1",[other])).rows).toEqual([]);
+ });
+
+ it.each([false,true])("matches canonical web visibility, neutral History, and exact no-op versions (post=%s)",async post=>{
+  const web="stage-f-visibility-web-"+post,connected="stage-f-visibility-connected-"+post;
+  await topic(web);await topic(connected);
+  const actor=await grant(),target=post?connected+"-answer":connected,webTarget=post?web+"-answer":web;
+  const read=(id:string)=>repository.readVisibilityPreparation(id,post?id+"-answer":null);
+  const historyFor=async(id:string)=>(await client.query("select id,action,actor_id,target_type,target_id,target_label,reason,context from admin_history where target_id=$1 order by position",[id])).rows;
+  const preserved=async(id:string)=>(await client.query("select current_title_revision_id,is_solved,best_answer_post_id,solution_version from forum_topics where id=$1",[id])).rows;
+  const notifications=async()=>(await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id in ($1,$2) order by id",[web,connected])).rows;
+  const beforeNotifications=await notifications(),before=await preserved(connected);
+  for(const hidden of [true,true,false,false]){
+   const baseline=(await read(connected))!,webBase=(await read(web))!;
+   const changed=baseline.targetHidden!==hidden;
+   const op=post?(hidden?"hide_post":"restore_post"):(hidden?"hide_topic":"restore_topic");
+   const reason=hidden?" moderation hide ":" moderation restore ";
+   const write=await claimed(actor,connected,op,connected+"-answer","he",reason);
+   const response=await route("manager",web,{intent:post?"setPostVisibility":"setTopicVisibility",editorActorId:"manager",
+    hidden:String(hidden),expectedVisibilityVersion:String(webBase.targetVisibilityVersion),expectedRevisionId:webBase.targetRevisionId,
+    reason,...(post?{postId:web+"-answer"}:{})});
+   expect(response).toMatchObject({data:{operation:"contentVisibility",ok:true,hidden,changed}});
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const actual=(await read(connected))!,webActual=(await read(web))!,receipt=(await state(write.row.id)).result;
+   expect(actual.targetHidden).toBe(hidden);expect(actual.targetHidden).toBe(webActual.targetHidden);
+   expect(actual.targetRevisionId).toBe(baseline.targetRevisionId);
+   expect(actual.targetVisibilityVersion).toBe(baseline.targetVisibilityVersion+(changed?1:0));
+   expect(actual.targetVisibilityVersion).toBe(webActual.targetVisibilityVersion);
+   expect(receipt).toMatchObject({changed,version:String(actual.targetVisibilityVersion),target:{kind:post?"post":"topic",id:target}});
+   if(changed){
+    const h=(await historyFor(target)).at(-1),w=(await historyFor(webTarget)).at(-1);
+    const action=(post?"post":"topic")+(hidden?".hidden":".restored");
+    expect(h).toMatchObject({id:receipt.eventId,action,actor_id:"manager",target_type:post?"post":"topic",target_id:target,reason:reason.trim(),
+     context:{topicId:connected,...(post?{postId:target}:{}),before:!hidden,after:hidden,previousVersion:baseline.targetVisibilityVersion,
+      version:actual.targetVisibilityVersion,observedRevisionId:baseline.targetRevisionId}});
+    expect(w).toMatchObject({action,reason:reason.trim(),context:{topicId:web,...(post?{postId:webTarget}:{}),before:!hidden,after:hidden,
+     previousVersion:webBase.targetVisibilityVersion,version:webActual.targetVisibilityVersion,observedRevisionId:webBase.targetRevisionId}});
+    expect(h.target_label).not.toContain("Question");expect(h.target_label).not.toContain("PRIVATE");
+   }else expect(receipt).not.toHaveProperty("eventId");
+   expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+   expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  }
+  expect(await historyFor(target)).toHaveLength(2);expect(await historyFor(webTarget)).toHaveLength(2);
+  expect(await preserved(connected)).toEqual(before);
+  expect(await notifications()).toEqual(beforeNotifications);
+ });
+ it("causally advances exact revision and visibility versions without restoring individually hidden posts with the topic",async()=>{
+  const id="stage-f-visibility-causal";await topic(id);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"correct_topic_title_locale"},
+   {topicId:id,op:"correct_post_locale"},{topicId:id,op:"hide_post"},{topicId:id,op:"hide_topic"},
+   {topicId:id,op:"restore_topic"},{topicId:id,op:"restore_post"},{topicId:id,op:"set_best_answer"},
+   {topicId:id,op:"close_topic"}]]);
+  const versionReceipts:string[]=[];
+  for(let i=0;i<8;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const receipt=(await state(write.row.id)).result;
+   expect(receipt.changed).toBe(true);
+   if(i>=2)versionReceipts.push(receipt.version);
+   if(i===3)expect(await repository.readTopicPage(id)).toBeUndefined();
+   if(i===4){
+    const restored=(await repository.readVisibilityPreparation(id,id+"-answer"))!;
+    expect(restored).toMatchObject({topicHidden:false,targetHidden:true,targetVisibilityVersion:1,visibilityVersion:2});
+    expect((await repository.readTopicPage(id))?.posts.find(p=>p.id===id+"-answer")).toMatchObject({kind:"hidden"});
+   }
+  }
+  expect(versionReceipts).toEqual(["1","1","2","2","1","1"]);
+  expect(await repository.readVisibilityPreparation(id,id+"-answer")).toMatchObject({topicHidden:false,targetHidden:false,
+   targetVisibilityVersion:2,visibilityVersion:2,bestAnswerPostId:id+"-answer",isClosed:true});
+  expect(await repository.readSourceLocalePreparation(id,id+"-answer")).toMatchObject({sourceLocale:"he"});
+ });
+ it("permits restoring a post while its topic remains hidden, and denies ordinary writes on still-hidden targets",async()=>{
+  const id="stage-f-visibility-hidden";await topic(id);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"hide_topic"},
+   {topicId:id,op:"hide_post"},{topicId:id,op:"restore_post"},{topicId:id,op:"close_topic"}]]);
+  for(let i=0;i<3;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  }
+  expect(await repository.readVisibilityPreparation(id,id+"-answer")).toMatchObject({topicHidden:true,targetHidden:false,targetVisibilityVersion:2});
+  expect(await repository.readTopicPage(id)).toBeUndefined();
+  const blocked=await admitStep(actor,task.request(0,3));
+  expect(await store.completeTopicFlag(blocked.claim,client)).toMatchObject({outcome:"denied"});
+  expect(await repository.readVisibilityPreparation(id,null)).toMatchObject({isClosed:false,topicHidden:true});
+ });
+ it("rejects visibility ABA, stale revision, foreign post and rolls back neutral History with the receipt",async()=>{
+  const id="stage-f-visibility-stale",other=id+"-other";await topic(id);await topic(other);
+  const actor=await grant();
+  expect(await repository.readVisibilityPreparation(id,other+"-answer")).toBeUndefined();
+  const stale=await claimed(actor,id,"hide_post");
+  for(const hidden of [true,false]){
+   const before=(await repository.readVisibilityPreparation(id,id+"-answer"))!;
+   await forum.setPostVisibility({topicId:id,postId:id+"-answer",actorId:"manager",hidden,reason:"external",
+    expectedVisibilityVersion:before.targetVisibilityVersion,expectedRevisionId:before.targetRevisionId});
+  }
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"visibility-baseline-changed"});
+  const revisionStale=await claimed(actor,other,"hide_topic");
+  await forum.correctTopicTitleSourceLocale({topicId:other,actorId:"author",scope:"own",expectedRevisionId:other+"-title",sourceLocale:"he"});
+  expect(await store.completeTopicFlag(revisionStale.claim,client)).toMatchObject({outcome:"stale",code:"visibility-baseline-changed"});
+  const before=(await repository.readVisibilityPreparation(id,id+"-answer"))!;
+  const historyBefore=(await client.query("select id from admin_history where target_id=$1 order by position",[id+"-answer"])).rows;
+  const rollback=await claimed(actor,id,"hide_post");
+  await client.query("create function reject_f_visibility_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_visibility_receipt before update on forum_control_request for each row execute function reject_f_visibility_receipt()");
+  try{
+   expect(await store.completeTopicFlag(rollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readVisibilityPreparation(id,id+"-answer")).toEqual(before);
+   expect((await client.query("select id from admin_history where target_id=$1 order by position",[id+"-answer"])).rows).toEqual(historyBefore);
+  }finally{await client.query("drop trigger reject_f_visibility_receipt on forum_control_request;drop function reject_f_visibility_receipt()");}
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
