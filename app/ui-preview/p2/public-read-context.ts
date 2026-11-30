@@ -235,11 +235,16 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
     async readNotifications(userId, page) {
       if (!Number.isSafeInteger(page) || page < 0 || page > 10000) throw new RangeError("invalid page");
       const rows = notices(userId);
-      const items: ForumNotificationSummary[] = rows.slice(page * 50, (page + 1) * 50).map(row =>
-        ordinary(row.kind) ? { ...replyNotice(row), caseId: null, appealId: null } : {
+      const items = rows.slice(page * 50, (page + 1) * 50).map((row): ForumNotificationSummary => {
+        if (ordinary(row.kind)) {
+          const { unavailable, ...reply } = replyNotice(row);
+          return { ...reply, ...(unavailable === true ? { unavailable: true as const } : {}), caseId: null, appealId: null };
+        }
+        return {
           id: row.id, kind: row.kind, actorName: null, topicId: null, topicTitle: null, postId: null,
           caseId: row.caseId, appealId: row.appealId ?? null, createdAt: row.createdAt, readAt: row.readAt,
-        });
+        };
+      });
       return { items, total: rows.length, page, hasMore: rows.length > (page + 1) * 50 };
     },
     async countUnreadNotifications(userId) { return notices(userId).filter(row => row.readAt === null).length; },

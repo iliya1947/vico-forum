@@ -7,6 +7,7 @@ import { P0_ATTACHMENT_ID } from "../p0/attachment-fixture";
 import { P0_POST_BODY, P0_TOPIC_ID } from "../p0/fixture";
 import { createP2RawBaseline, previewActorId } from "./raw-baseline";
 import { createP2ForumReader, createP2PublicReadContext } from "./public-read-context";
+import { createP2ForumState } from "./forum-state";
 
 const reference = new Date("2026-11-24T10:00:00.000Z");
 const baseline = () => createP2RawBaseline(reference);
@@ -137,6 +138,30 @@ describe("P2 first production ForumReader and registry contexts", () => {
       if (!post || post.kind === "hidden") throw new Error("Expected visible fixture post");
       expect(post.authorId).toBe("sample-author");
     }
+  });
+
+  it("projects available and unavailable reply notifications into the canonical notification shape", async () => {
+    const data = baseline();
+    const state = createP2ForumState(data);
+    const reader = createP2ForumReader(data, undefined, state);
+    const readNotice = async () => (await reader.readNotifications(data.actorIds.member, 0)).items
+      .find(item => item.id === "preview-notification-reply");
+    const available = await readNotice();
+    expect(available).toMatchObject({
+      kind: "reply", actorName: "Preview moderator", topicId: "preview-review-topic",
+      postId: "preview-review-reply", caseId: null, appealId: null,
+    });
+    expect(available).not.toHaveProperty("unavailable");
+    const post = state.posts.get("preview-review-reply");
+    if (!post) throw new Error("Expected notification target");
+    state.posts.set(post.id, { ...post, hidden: true });
+    const unavailable = await readNotice();
+    expect(unavailable).toMatchObject({
+      kind: "reply", unavailable: true, actorName: null, topicId: null, topicTitle: null,
+      postId: null, caseId: null, appealId: null,
+    });
+    state.posts.set(post.id, post);
+    expect(await readNotice()).toEqual(available);
   });
 
   it("keeps the reader contract and context capabilities fail-closed", () => {

@@ -35,6 +35,20 @@ function request(method = "POST", id = asset, op = operation, body = "hello prev
   });
 }
 
+async function listedAttachmentIds(response: Response): Promise<string[]> {
+  expect(response.status).toBe(200);
+  const payload: unknown = await response.json();
+  if (!payload || typeof payload !== "object" || !("attachments" in payload) || !Array.isArray(payload.attachments)) {
+    throw new Error("Expected attachment list response");
+  }
+  return payload.attachments.map((item: unknown) => {
+    if (!item || typeof item !== "object" || !("id" in item) || typeof item.id !== "string") {
+      throw new Error("Expected attachment with string ID");
+    }
+    return item.id;
+  });
+}
+
 it("shares original upload, list and download handlers with publication refs and reset-isolated bytes", async () => {
   const baseline = seed();
   const before = JSON.stringify(baseline);
@@ -66,7 +80,7 @@ it("shares original upload, list and download handlers with publication refs and
   expect(await replay.json()).toEqual(await first.json());
   expect((await upload(await args("member", request("POST", other)))).status).toBe(201);
   const pool = await list(await args("member", request("GET")));
-  expect((await pool.json()).attachments.map((item: { id: string }) => item.id).sort()).toEqual([asset, other]);
+  expect((await listedAttachmentIds(pool)).sort()).toEqual([asset, other]);
   const privateQuery = "operation=" + operation + "&context=" + encodeURIComponent(contextKey);
   expect(await (await read("member", asset, privateQuery + "&view=text")).text()).toBe("hello preview");
   expect((await read("moderator", asset, privateQuery)).status).toBe(404);
@@ -135,7 +149,7 @@ it("binds both attachment capabilities to the actual controller session flow", a
   const first = await upload(await args(request()));
   expect(first.status).toBe(201);
   const pool = await list(await args(request("GET")));
-  expect((await pool.json()).attachments.map((row: { id: string }) => row.id)).toEqual([asset]);
+  expect(await listedAttachmentIds(pool)).toEqual([asset]);
   const privateUrl = origin + "/api/attachments/file/" + asset + "?operation=" + operation + "&context=" + encodeURIComponent(contextKey);
   const result = await download({ ...await args(new Request(privateUrl)), params: { attachmentId: asset } });
   expect(result.status).toBe(200);
