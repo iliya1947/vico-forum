@@ -1,8 +1,7 @@
 import type { ForumWriter } from "../../../db/hyperdrive-forum";
-import type { ForumHelpSignal, HelpSignalKind, HelpSignalStatus, HelpSolutionModerationStatus } from "../../../db/forum-repository";
+import type { ForumHelpSignal, HelpSignalStatus, HelpSolutionModerationStatus } from "../../../db/forum-repository";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
 import type { AuthorizationCapability } from "../../../db/authorization-service";
-import type { PermissionKey } from "../../authorization/catalog";
 import { ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError, ForumVisibilityReasonError,
   InvalidForumContentError } from "../../../db/forum-errors";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";

@@ -139,7 +139,7 @@ describe("P2 first production ForumReader and registry contexts", () => {
     }
   });
 
-  it("keeps unconfigured methods and context capabilities fail-closed", () => {
+  it("keeps the reader contract and context capabilities fail-closed", () => {
     const context = createP2PublicReadContext(baseline());
     const reader = forumReaderForRequest(context);
     expect(reader.readPopular).toBeTypeOf("function");

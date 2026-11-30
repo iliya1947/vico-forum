@@ -91,12 +91,12 @@ export function createP2HelpReader(state: P2ForumState): HelpReader {
     async readHelpSolutionsActive(filters) { return page(filters, row => state.replyCount(row.id) > 0, 100); },
     async readHelpSolutionsSolved(filters) { return page(filters, row => row.isSolved); },
     async readHelpSolutionsMine(id, filters) { return page(filters, row => row.authorId === id, 100); },
-    async readHelpSolutionsWantToHelp(id, filters) { return page(filters, row => row.authorId !== id && !row.isSolved && !state.duplicates.has(row.id), 100); },
+    async readHelpSolutionsWantToHelp(id, filters) { return page(filters, row => row.authorId !== id && !row.isSolved, 100); },
     async readHelpSolutionsForMe(id, filters) {
-      const interests = new Set(help().filter(row => row.authorId === id || state.visibleThread(row.id).some(post => post.authorId === id))
-        .flatMap(row => [...row.tags]).sort().slice(0, 100));
+      const interests = new Set([...new Set(help().filter(row => row.authorId === id || state.visibleThread(row.id).some(post => post.authorId === id))
+        .flatMap(row => [...row.tags]))].sort().slice(0, 100));
       const rank = (row: Topic) => row.tags.filter(key => interests.has(key)).length;
-      return page(filters, row => row.authorId !== id && rank(row) > 0, 100, undefined, rank);
+      return page(filters, row => row.authorId !== id && !row.isSolved && rank(row) > 0, 100, undefined, rank);
     },
     async readHelpSolutionsNeedsAttention(filters, visibility) { return page(filters, undefined, 100, visibility); },
     async readHelpAttentionCounts(visibility) {

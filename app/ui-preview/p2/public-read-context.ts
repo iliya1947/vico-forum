@@ -146,8 +146,9 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
     },
     async readTag(key) {
       const tag = state.tags.get(key);
-      if (!tag) return undefined;
-      return { tag: { ...tag }, topics: topics().filter(row => row.tags.includes(key)).sort(desc)
+      const related = topics().filter(row => row.tags.includes(key));
+      if (!tag || !related.length) return undefined;
+      return { tag: { ...tag }, topics: related.sort(desc)
         .map(row => ({ ...publicFields(row), createdAt: row.createdAt })) };
     },
     async search(query, limit = 50) {

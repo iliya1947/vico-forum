@@ -134,7 +134,8 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
     function uploadAllowed(id: string) {
       if (id === baseline.ownerUserId) return;
       if (baseline.domains.measures.some(row => row.targetUserId === id
-        && row.liftedAt === null && (row.expiresAt === null || row.expiresAt > baseline.referenceTime)
+        && row.liftedAt === null && row.createdAt <= baseline.referenceTime
+        && (row.expiresAt === null || row.expiresAt > baseline.referenceTime)
         && row.restrictions.includes("attachments.upload"))) {
         throw new UserMeasureRestrictedError("attachments.upload");
       }
