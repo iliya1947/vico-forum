@@ -665,6 +665,20 @@ def run():
 
         both = mint(page, [read, write, "offline_access"])
         token = both["access_token"]
+        for inspection_name, inspection_args, expected in [
+            ("inspect_correct_topic_title_locale", {"topicId": a, "sourceLocale": "und"}, "conflict"),
+            ("inspect_correct_post_locale", {"topicId": b, "postId": a + "-answer", "sourceLocale": "ru"}, "denied"),
+        ]:
+            rejected = mcp(token, "tools/call", {"name": inspection_name,
+                "arguments": inspection_args}).json()["result"]["structuredContent"]
+            for _ in range(10):
+                if rejected["status"] != "pending":
+                    break
+                polled = mcp(token, "tools/call", {"name": "read_request_status",
+                    "arguments": {"requestId": rejected["requestId"]}}).json()["result"]["structuredContent"]
+                rejected = polled.get("receipt", polled)
+            assert rejected["status"] == expected and "inspection" not in rejected
+        reset_introspection_budget()
         title_args = {"topicId": a, "sourceLocale": "he"}
         post_args = {"topicId": a, "postId": a + "-answer", "sourceLocale": "ru"}
         locale_task = prepare_group("compound", [[("correct_topic_title_locale", title_args), ("correct_post_locale", post_args)]])
