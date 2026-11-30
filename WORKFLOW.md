@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 repeat CI `46510432262`: **checks SUCCESS, database SUCCESS**, 285/285 test files, 3615/3615 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B12 notification integration correction → Лена**. Exact `62dd2c65569429e9ef08405ab6a142d315c80526`; accepted B11 parent unchanged. Coordinator CI `46527601083`: `database` SUCCESS; `checks` FAIL only at `pnpm test` after Typecheck/P0/P1 proofs SUCCESS. P3/B13 не начинать до PASS.
+- Активно: **P2-B12 coordinator checkpoint → Мира**. Corrected exact `fabc32bcb3e2f544ef3c2ccc789130de0fbfd243`; accepted B11 parent unchanged. P3/B13 не начинать до PASS.
 
 Внутренние B12–B15 — delivery labels внутри уже спланированного P2. После PASS направление не определяется заново.
 
@@ -85,6 +85,14 @@ B12 readiness:
 - Rechecked entire B11→B12 diff: seven paths; only this one-line change relative to accepted architecture correction. 4/4 bindings and 22/22 current methods retained, service application body unchanged, preview nullable projection retained, prohibited receipt/CAS/rate-budget/fanout machinery remains absent.
 - Author source-only check completed. Typecheck/runtime/CI not run by Lena; Mira owns repeat full checkpoint. B13 only after PASS.
 
+### B12 notification integration correction completed (Лена → Мира)
+
+- Corrected #385 exact `fabc32bcb3e2f544ef3c2ccc789130de0fbfd243`. Previous head `62dd2c65569429e9ef08405ab6a142d315c80526`. Mira confirmed the earlier nullable type correction; the lifecycle regression had exposed a stale-baseline membership read in Forum notification opening.
+- Root cause corrected: the single controller-local Complaints state exports isParticipant(caseId, actor), reusing the same author/reporter membership projection as participant result reads. Session context supplies that predicate to the Forum writer; no duplicate membership store, baseline-only lookup, forced redirect or weakened checks.
+- Verified source path: real Notifications action → current active session → own recipient → current Case membership → readAt mutation → original decision/appeal result redirect. Both initial fixture Cases and transient Cases are included. Ordinary reply/mention behavior is unchanged.
+- Route regressions now assert decision and appeal-result redirects (including appeal anchor), actual read timestamp, rejection of another participant's notification, acceptance of a baseline reporter's own notification, rejection of a nonparticipant's synthetic own-recipient notice without changing readAt, and existing reset boundary.
+- Rechecked B11→B12 eight-path diff, exact correction four preview paths only, 4/4 bindings and 22/22 methods; previous production type correction unchanged, original ComplaintsService body unchanged, prohibited backend parity absent. No tests/typecheck/build/browser/CI run by Lena; runtime remains unverified. Mira owns renewed full checkpoint; B13 only after PASS.
+
 ## 5. Следующие группы
 
 ### B13 — Localization
@@ -102,14 +110,3 @@ B12 readiness:
 ## 6. Правило движения
 
 После B12–B15: Лена делает весь назначенный блок и source self-check → Мира проверяет bounded diff, запускает применимый CI и делает checkpoint → при PASS сразу оформляется следующая строка карты. При PLAN defect — эскалация Лёве. После B15 whole-P2 PASS следующий этап по PLAN — **P3 interaction matrix**.
-
-
-### B12 coordinator checkpoint attempt on `62dd2c...` — FAIL / consolidated notification correction
-
-- Source correction for the prior TS2322 is accepted: one commit / one file / one-line `decisions.rows.at(0) ?? null`; Typecheck now SUCCESS and no architecture boundary reopened.
-- Coordinator CI `46527601083`: `database` **SUCCESS** through PostgreSQL 17, Worker, Better Auth Complaints and AccountState/Owner smokes. `checks` passed migration guards, lint, Typecheck, P0/P1 browser proofs, then `pnpm test` finished with **285 passed files + 1 failed file; 3620 passed tests + 1 failed test**. Build/UI-preview build/schema steps were skipped after the test failure.
-- Failing test: `app/ui-preview/p2/complaint-capabilities.test.ts` lifecycle, line 156, `notification redirect missing`.
-- Root cause confirmed in source: B12 creates a transient Case/report and a representative complaint notification in controller state, but shared `createP2ForumWriter.notification()` still revalidates complaint-notification membership only against immutable `baseline.domains.complaintCases` / `complaintReports`. A Case created during this preview controller therefore cannot be opened from the real Notifications action: `markNotificationRead` produces not-found instead of the production redirect. The same stale-baseline path applies to transient `complaint-decision` and `complaint-appeal-result` notifications.
-- Required result: make the shared preview notification writer resolve complaint participant membership from the controller's current B12 complaint facts while preserving recipient ownership, baseline notifications, real route redirect semantics and PLAN's no-backend-parity boundary. Do not weaken the participant check or fake the route result.
-- Full test log was reviewed; no second failing test exists on this exact head. No other occurrence of this complaint stale-baseline membership path was found in `forum-writer.ts`.
-- Lena: correct this root cause, re-review the complete B11→B12 bounded diff/cross-domain notification path, source self-check only, no PR CI. Mira reruns full CI on the new exact head.
