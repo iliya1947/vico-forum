@@ -3,6 +3,7 @@ import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
 import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTool } from "./pin-command.server";
+import { selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
 import { taskProgressPage } from "./task-progress.server";
 import type { TaskProgress } from "./request-store.server";
 
@@ -219,6 +220,31 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedTopicFlag(changed({dependencies:["topic:one","help-signal:signal"]}),coordinate,"resolve_help_signal")).toBeNull();
   });
 
+  it("binds exact adjacent structure resource, version, and actual receipt", async () => {
+    const initial = step("reorder_category", "one", 0);
+    initial.args = { categoryId: "one", direction: "up" };
+    initial.target = { kind: "category", id: "one" };
+    initial.dependencies = ["forum-structure"];
+    initial.preconditions = Object.entries({structureVersion:"9007199254740993",resourceId:"one",beforeName:"One",beforePosition:"3",
+      parentCategoryId:null,targetCategoryId:null,neighborId:"two",neighborPosition:"1",appendPosition:null,plannedChanged:true}).map(([name,value])=>({name,value}));
+    const parsed = await readPreparedTask(await manifest("single",[{targetIndex:0,steps:[initial]}]),grantId,taskId);
+    if(!parsed)throw new Error("Expected exact structure manifest");
+    const coordinate={taskId,targetIndex:0,stepIndex:0};
+    const baseline=selectPreparedStructure(parsed,coordinate,"reorder_category");
+    if(!baseline)throw new Error("Expected exact structure baseline");
+    const effect=structureReceipt("reorder_category",{target:{kind:"category",id:"one"},changed:true,version:"9007199254740994",
+      eventId:ids[0],sortPosition:"1",parentCategoryId:null,neighborId:"two",neighborPosition:"3"});
+    if(!effect)throw new Error("Expected canonical structure receipt");
+    expect(verifyStructureReceipt("reorder_category",baseline,effect)).toBe(true);
+    expect(verifyStructureReceipt("reorder_category",baseline,{...effect,neighborId:"other"})).toBe(false);
+    expect(advanceStructurePreparation("rename_category",{...baseline,neighborId:null,neighborPosition:null},[
+      {op:"reorder_category",before:baseline,args:initial.args,receipt:effect}])).toMatchObject({structureVersion:effect.version,beforePosition:"1"});
+    const changed=(patch:Partial<PreparedStep>)=>({...parsed,targets:[{targetIndex:0,steps:[{...initial,...patch}]}]});
+    expect(selectPreparedStructure(changed({target:{kind:"category",id:"other"}}),coordinate,"reorder_category")).toBeNull();
+    expect(selectPreparedStructure(changed({dependencies:["topic:one"]}),coordinate,"reorder_category")).toBeNull();
+    expect(selectPreparedStructure(changed({preconditions:initial.preconditions.map(c=>c.name==="neighborPosition"?{...c,value:"4"}:c)}),coordinate,"reorder_category")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
@@ -230,6 +256,8 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, tool: "set_help_solution_moderation" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "confirm_help_duplicate" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "resolve_help_signal" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "create_category" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "reparent_section" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "move_topic" })).toBe(false);
   });
 });
