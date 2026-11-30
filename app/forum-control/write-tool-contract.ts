@@ -97,6 +97,7 @@ function writeResultSchema(name: WriteToolName) {
   const targetKind = writeOperations[name][1];
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
   const helpModeration = name === "set_help_solution_moderation";
+  const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
   const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
   return {
     type: "object",
@@ -118,13 +119,16 @@ function writeResultSchema(name: WriteToolName) {
       ...(localeCorrection ? { revisionId: { type: "string", minLength: 1 } }
         : { version: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" } }),
       eventId: { type: "string", minLength: 1, maxLength: 2048 },
-      ...(helpModeration ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
+      ...((helpModeration || duplicate) ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
         items: { type: "string", minLength: 1, maxLength: 2048 } } } : {}),
+      ...(duplicate ? { relationshipId: { type: "string", minLength: 1, maxLength: 2048 },
+        appealId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
+        appealOutcome: { enum: ["accepted", "rejected", null] } } : {}),
     },
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
+      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
     }],
   } as const;
