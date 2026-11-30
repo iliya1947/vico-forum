@@ -4,6 +4,7 @@ import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
 import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTool } from "./pin-command.server";
 import { selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
+import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
 import { taskProgressPage } from "./task-progress.server";
 import type { TaskProgress } from "./request-store.server";
 
@@ -245,6 +246,31 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedStructure(changed({preconditions:initial.preconditions.map(c=>c.name==="neighborPosition"?{...c,value:"4"}:c)}),coordinate,"reorder_category")).toBeNull();
   });
 
+  it("binds source-free Move facts and exact independent versions", async () => {
+    const initial=step("move_topic","one",0);
+    initial.args={topicId:"one",targetSectionId:"destination"};
+    initial.dependencies=["topic:one","forum-structure"];
+    initial.preconditions=Object.entries({topicId:"one",oldSectionId:"source",targetSectionId:"destination",
+      oldCategoryId:"a",targetCategoryId:"b",structureVersion:"9007199254740993",locationVersion:"9007199254740994",
+      visibilityVersion:7,isHidden:true}).map(([name,value])=>({name,value}));
+    const parsed=await readPreparedTask(await manifest("single",[{targetIndex:0,steps:[initial]}]),grantId,taskId);
+    if(!parsed)throw new Error("Expected Move manifest");
+    const coordinate={taskId,targetIndex:0,stepIndex:0},baseline=selectPreparedMove(parsed,coordinate);
+    if(!baseline)throw new Error("Expected Move baseline");
+    expect(moveRequiresVisibility(parsed,coordinate,baseline)).toBe(true);
+    const receipt=moveReceipt({target:{kind:"topic",id:"one"},changed:true,eventId:ids[0],
+      version:"9007199254740995",structureVersion:baseline.structureVersion,oldSectionId:"source",currentSectionId:"destination",
+      oldCategoryId:"a",targetCategoryId:"b",visibilityVersion:7,isHidden:true});
+    if(!receipt)throw new Error("Expected Move receipt");
+    expect(verifyMoveReceipt(baseline,receipt)).toBe(true);
+    expect(verifyMoveReceipt(baseline,{...receipt,version:baseline.locationVersion})).toBe(false);
+    expect(verifyMoveReceipt(baseline,{...receipt,structureVersion:"0"})).toBe(false);
+    const changed=(patch:Partial<PreparedStep>)=>({...parsed,targets:[{targetIndex:0,steps:[{...initial,...patch}]}]});
+    expect(selectPreparedMove(changed({dependencies:["topic:one"]}),coordinate)).toBeNull();
+    expect(selectPreparedMove(changed({args:{...initial.args,targetSectionId:"other"}}),coordinate)).toBeNull();
+    expect(selectPreparedMove(changed({preconditions:initial.preconditions.map(c=>c.name==="targetCategoryId"?{...c,value:"help-solutions"}:c)}),coordinate)).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
@@ -258,6 +284,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, tool: "resolve_help_signal" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "create_category" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "reparent_section" })).toBe(true);
-    expect(isTopicFlagWriteRequest({ ...request, tool: "move_topic" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "move_topic" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "create_custom_role" })).toBe(false);
   });
 });
