@@ -85,7 +85,9 @@ describe("P2 B11 production administrative routes over shared state", () => {
     expect(await sec("reorderSection",6,{direction:"down"})).toMatchObject({data:{ok:true,structureVersion:"7"}});
     expect(await sec("moveSection",7,{expectedCategoryId:categoryId,targetCategoryId:"projects-category"})).toMatchObject({data:{ok:true,structureVersion:"8"}});
     expect(await sec("renameSection",7,{name:"Stale"})).toMatchObject({init:{status:409}});
-    expect((await destinations(await f.get("/en/admin/destinations?kind=sections&parent=projects-category"))).data.items)
+    const destinationPage = (await destinations(await f.get("/en/admin/destinations?kind=sections&parent=projects-category"))).data;
+    if (!("items" in destinationPage)) throw new Error("destination read failed: " + destinationPage.error);
+    expect(destinationPage.items)
       .toContainEqual({id:sectionId,name:"Renamed section",category:{id:"projects-category",name:"Projects"}});
     const move = (await moveContext({...await f.get(),params:{topicId:P0_TOPIC_ID}})).data;
     expect(move).toMatchObject({locationVersion:"0",structureVersion:"8",currentSection:{id:"sample-section"}});
