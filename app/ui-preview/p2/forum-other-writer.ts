@@ -1,3 +1,4 @@
+import type { ForumHistoryChange, HelpSignalHistoryEffect } from "../../../db/admin-history";
 import type { ForumWriter } from "../../../db/hyperdrive-forum";
 import type { ForumHelpSignal, HelpSignalStatus, HelpSolutionModerationStatus } from "../../../db/forum-repository";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
@@ -30,6 +31,10 @@ const scopeCheck = (author: string, actor: string, scope: "own" | "any") => {
 };
 
 export function createP2OtherForumWriter(state: P2ForumState, own: Own, authorization?: AuthorizationCapability): OtherWriter {
+  type HistoryInput<C = ForumHistoryChange> = C extends ForumHistoryChange ? Omit<C, "targetLabel"> : never;
+  function history(actorId: string, topic: Topic, change: HistoryInput) {
+    state.recordHistory(actorId, { ...change, targetLabel: Array.from(topic.title).slice(0, 200).join("") });
+  }
   const isHelp = (topic: Topic) => topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID;
   function help(id: string, includeHidden = false) {
     const row = includeHidden ? state.topics.get(id) : state.visibleTopic(id);
@@ -58,10 +63,13 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
   }
   function confirm(topicId: string, originalId: string, actorId: string, except?: string) {
     const topic = duplicateCandidate(topicId, originalId);
-    state.duplicates.set(topicId, { id: crypto.randomUUID(), topicId, originalId, appeal: null });
+    const relationshipId = crypto.randomUUID();
+    state.duplicates.set(topicId, { id: relationshipId, topicId, originalId, appeal: null });
     state.topics.set(topicId, { ...topic, duplicateOf: originalId, duplicateDisputed: false });
     supersede(actorId, row => row.kind === "duplicate" && (row.topicId === topicId || row.topicId === originalId
       || row.proposedOriginalTopicId === topicId), except);
+    if (!except) history(actorId, topic, { action: "help.duplicateConfirmed", targetType: "topic", targetId: topicId, context: { relationshipId, originalTopicId: originalId } });
+    return relationshipId;
   }
   function remove(topic: Topic) {
     state.duplicates.delete(topic.id);
@@ -72,6 +80,8 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
     state.posts.set(post.id, { ...post, solutionModerationStatus: status, solutionOutdatedReason: reason, solutionOutdatedReasonKind: null });
     if (status) supersede(actorId, row => row.topicId === topic.id && row.targetPostId === post.id
       && (row.kind === "needs-review" || (status === "outdated" && row.kind === "solution-outdated")), except);
+    if (!except && (post.solutionModerationStatus !== status || post.solutionOutdatedReason !== reason))
+      history(actorId, topic, { action: "help.solutionModerationChanged", targetType: "topic", targetId: topic.id, context: { postId: post.id, before: post.solutionModerationStatus, after: status } });
   }
   function currentAnswer(topic: Topic, expected?: string) {
     if (!topic.isSolved || !topic.bestAnswerPostId || (expected !== undefined && expected !== topic.bestAnswerPostId))
@@ -105,16 +115,19 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
   }
   return {
     async pinTopic({ actorId, topicId }) { own(actorId, "admin.forum"); const row = state.topic(topicId);
-      if (!row.isPinned) state.topics.set(topicId, { ...row, isPinned: true, pinnedAt: state.now() }); },
+      if (!row.isPinned) { state.topics.set(topicId, { ...row, isPinned: true, pinnedAt: state.now() });
+        history(actorId, row, { action: "topic.pinned", targetType: "topic", targetId: topicId, context: { before: false, after: true } }); } },
     async unpinTopic({ actorId, topicId }) { own(actorId, "admin.forum"); const row = state.topic(topicId);
-      if (row.isPinned) state.topics.set(topicId, { ...row, isPinned: false, pinnedAt: null }); },
+      if (row.isPinned) { state.topics.set(topicId, { ...row, isPinned: false, pinnedAt: null });
+        history(actorId, row, { action: "topic.unpinned", targetType: "topic", targetId: topicId, context: { before: true, after: false } }); } },
     async setTopicClosed({ actorId, topicId, isClosed, expectedClosureVersion }) {
       own(actorId, "admin.forum");
       if (typeof isClosed !== "boolean") return invalid("invalid closure state");
       const row = state.topic(topicId); version(row.closureVersion, expectedClosureVersion);
       const changed = row.isClosed !== isClosed;
       const closureVersion = changed ? nextVersion(row.closureVersion) : row.closureVersion;
-      if (changed) state.topics.set(topicId, { ...row, isClosed, closureVersion });
+      if (changed) { state.topics.set(topicId, { ...row, isClosed, closureVersion });
+        history(actorId, row, { action: isClosed ? "topic.closed" : "topic.reopened", targetType: "topic", targetId: topicId, context: { before: row.isClosed, after: isClosed, previousVersion: row.closureVersion, version: closureVersion } }); }
       return { isClosed, closureVersion, changed };
     },
     async setTopicVisibility(input) {
@@ -155,6 +168,7 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       state.revisions.set(id, { id, kind: "topic-title", contentId: row.id, authorId: actorId,
         originalContent: row.title, sourceLocale: locale, createdAt: state.now() });
       state.topics.set(row.id, { ...row, sourceLocale: locale, titleRevisionId: id });
+      history(actorId, row, { action: "topic.sourceLocaleCorrected", targetType: "topic", targetId: row.id, context: { before: row.sourceLocale, after: locale, previousRevisionId: expectedRevisionId, revisionId: id } });
     },
     async correctPostBodySourceLocale({ actorId, topicId, postId, expectedRevisionId, scope, sourceLocale }) {
       own(actorId, scope === "any" ? "admin.forum" : undefined);
@@ -166,12 +180,14 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       state.revisions.set(id, { id, kind: "post-body", contentId: row.id, authorId: actorId,
         originalContent: row.body, sourceLocale: locale, createdAt: state.now() });
       state.posts.set(row.id, { ...row, sourceLocale: locale, bodyRevisionId: id });
+      history(actorId, state.topic(topicId), { action: "post.sourceLocaleCorrected", targetType: "post", targetId: row.id, context: { topicId, before: row.sourceLocale, after: locale, previousRevisionId: expectedRevisionId, revisionId: id } });
     },
     async markTopicSolved({ actorId, topicId, scope }) {
       own(actorId, scope === "any" ? "admin.forum" : undefined);
       const row = state.topic(topicId); scopeCheck(row.authorId, actorId, scope);
       if (row.isSolved || state.duplicates.has(topicId)) return conflict("topic cannot be marked solved");
       state.topics.set(topicId, { ...row, isSolved: true });
+      if (scope === "any") history(actorId, row, { action: "topic.solved", targetType: "topic", targetId: topicId, context: { before: false, after: true } });
       if (isHelp(row)) supersede(actorId, signal => signal.topicId === topicId && signal.kind === "duplicate");
     },
     async selectBestAnswer({ actorId, topicId, postId, scope }) {
@@ -191,6 +207,7 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
             || (signal.targetPostId === previous?.id && (signal.kind === "needs-review" || signal.kind === "solution-outdated"))));
         }
         state.topics.set(topicId, { ...row, bestAnswerPostId: postId });
+        if (scope === "any") history(actorId, row, { action: "topic.bestAnswerChanged", targetType: "topic", targetId: topicId, context: { before: row.bestAnswerPostId, after: postId } });
       }
       return { topicAuthorId: row.authorId, isSolved: row.isSolved };
     },
@@ -208,6 +225,7 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       help(row.originalId);
       if (row.id !== expectedRelationshipId) return conflict("relationship changed");
       remove(topic);
+      history(actorId, topic, { action: "help.duplicateRemoved", targetType: "topic", targetId: topicId, context: { relationshipId: row.id, originalTopicId: row.originalId, ...(row.appeal ? { resolvedAppeal: { id: row.appeal.id, outcome: "accepted" as const } } : {}) } });
     },
     async appealHelpDuplicate({ actorId, topicId, explanation: value, expectedRelationshipId }) {
       own(actorId);
@@ -226,6 +244,7 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       if (row.appeal?.id !== expectedAppealId) return conflict("appeal changed");
       if (resolution === "accepted") remove(topic);
       else { state.duplicates.set(topicId, { ...row, appeal: null }); state.topics.set(topicId, { ...topic, duplicateDisputed: false }); }
+      history(actorId, topic, { action: "help.duplicateAppealResolved", targetType: "topic", targetId: topicId, context: { relationshipId: row.id, originalTopicId: row.originalId, appealId: expectedAppealId, resolution } });
     },
     async createHelpSignal({ actorId, topicId, kind, explanation: value, proposedOriginalTopicId = null }) {
       own(actorId, "helpSignals.submit");
@@ -271,16 +290,20 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       const topic = help(row.topicId);
       if (row.targetPostId) state.post(row.targetPostId, topic.id);
       if (row.proposedOriginalTopicId) help(row.proposedOriginalTopicId);
-      if (resolution === "rejected") { finishSignal(row, actorId, "rejected"); return "rejected"; }
-      let status: HelpSignalStatus = "accepted";
+      const recordReview = (resolution: "accepted" | "rejected" | "superseded", effect?: HelpSignalHistoryEffect) => history(actorId, topic, { action: "help.signalReviewed", targetType: "topic", targetId: topic.id, context: { signalId, kind: row.kind, resolution, ...(effect ? { effect } : {}) } });
+      if (resolution === "rejected") { finishSignal(row, actorId, "rejected"); recordReview("rejected"); return "rejected"; }
+      let status: "accepted" | "superseded" = "accepted";
+      let effect: HelpSignalHistoryEffect | undefined;
       if (row.kind === "needs-details") {
         if (topic.needsDetails) status = "superseded";
         else { state.topics.set(topic.id, { ...topic, needsDetails: true });
-          supersede(actorId, signal => signal.topicId === topic.id && signal.kind === row.kind, row.id); }
+          supersede(actorId, signal => signal.topicId === topic.id && signal.kind === row.kind, row.id);
+          effect = { action: "help.needsDetailsChanged", context: { before: false, after: true } }; }
       } else if (row.kind === "duplicate") {
         if (!row.proposedOriginalTopicId) status = "superseded";
         else {
-          try { confirm(topic.id, row.proposedOriginalTopicId, actorId, row.id); }
+          try { const relationshipId = confirm(topic.id, row.proposedOriginalTopicId, actorId, row.id);
+            effect = { action: "help.duplicateConfirmed", context: { relationshipId, originalTopicId: row.proposedOriginalTopicId } }; }
           catch (error) { if (!(error instanceof ForumStateConflictError)) throw error; status = "superseded"; }
         }
       } else {
@@ -288,10 +311,12 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
         if (!topic.isSolved || !answer || topic.bestAnswerPostId !== answer.id
           || answer.solutionModerationStatus === "outdated" || (row.kind === "needs-review" && answer.solutionModerationStatus === "needs-review"))
           status = "superseded";
-        else moderation(topic, answer, row.kind === "needs-review" ? "needs-review" : "outdated",
-          row.kind === "solution-outdated" ? row.explanation : null, actorId, row.id);
+        else { const after = row.kind === "needs-review" ? "needs-review" : "outdated";
+          moderation(topic, answer, after, row.kind === "solution-outdated" ? row.explanation : null, actorId, row.id);
+          effect = { action: "help.solutionModerationChanged", context: { postId: answer.id, before: answer.solutionModerationStatus, after } }; }
       }
       finishSignal(row, actorId, status);
+      recordReview(status, effect);
       return status;
     },
   };
