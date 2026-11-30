@@ -97,6 +97,7 @@ function writeResultSchema(name: WriteToolName) {
   const targetKind = writeOperations[name][1];
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
   const helpModeration = name === "set_help_solution_moderation";
+  const solution = name === "set_best_answer" || name === "set_topic_solved";
   const signal = name === "resolve_help_signal";
   const move = name === "move_topic";
   const structure = name === "create_category" || name === "rename_category" || name === "reorder_category" ||
@@ -123,7 +124,7 @@ function writeResultSchema(name: WriteToolName) {
       ...(localeCorrection ? { revisionId: { type: "string", minLength: 1 } }
         : { version: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" } }),
       eventId: { type: "string", minLength: 1, maxLength: 2048 },
-      ...((helpModeration || duplicate || signal) ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
+      ...((helpModeration || duplicate || signal || solution) ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
         items: { type: "string", minLength: 1, maxLength: 2048 } } } : {}),
       ...(move ? { structureVersion: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" },
         oldSectionId: { type: "string", minLength: 1, maxLength: 2048 },
@@ -147,7 +148,7 @@ function writeResultSchema(name: WriteToolName) {
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
+      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
     }],
   } as const;
