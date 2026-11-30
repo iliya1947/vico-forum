@@ -5,7 +5,7 @@ import { PostgresForumStructureReader, type ForumStructureReader } from "./forum
 import { readStructurePreparation, STRUCTURE_PERMISSION, StructureForbiddenError, type StructureOperation } from "./forum-structure";
 export class StructureReadUnavailableError extends Error {}
 export function createHyperdriveForumStructureReader(connectionString:string,authorization:AuthorizationCapability,ownerUserId?:string):ForumStructureReader & Pick<PostgresForumStructureReader,"prepareMove"> {
-  async function read<T>(operation:(reader:ForumStructureReader)=>Promise<T>) {
+  async function read<T>(operation:(reader:PostgresForumStructureReader)=>Promise<T>) {
     const pool=createWebPool(connectionString);
     try { return await operation(new PostgresForumStructureReader(pool,authorization,ownerUserId)); }
     catch(error) {
