@@ -465,21 +465,7 @@ export class ForumService {
     requireText(topicId, "topic id");
     requireText(actorId, "actor id");
     requireText(expectedBestAnswerPostId, "expected best answer post id");
-    if (status !== null && status !== "needs-review" && status !== "outdated") {
-      throw new InvalidForumContentError("help solution moderation status is invalid");
-    }
-    let normalizedReason: string | null = null;
-    if (status === "outdated") {
-      if (typeof outdatedReason !== "string") {
-        throw new InvalidForumContentError("outdated solution reason is required");
-      }
-      normalizedReason = outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ");
-      if (!normalizedReason || normalizedReason.length > HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) {
-        throw new InvalidForumContentError(
-          `outdated solution reason must be between 1 and ${HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH} characters`,
-        );
-      }
-    }
+    const normalizedReason = normalizeHelpModerationReason(status, outdatedReason);
     return this.repository.setHelpSolutionModeration(
       topicId,
       status,
@@ -488,6 +474,25 @@ export class ForumService {
       expectedBestAnswerPostId,
     );
   }
+}
+
+export function normalizeHelpModerationReason(status: HelpSolutionModerationStatus | null, outdatedReason: string | null): string | null {
+  if (status !== null && status !== "needs-review" && status !== "outdated") {
+    throw new InvalidForumContentError("help solution moderation status is invalid");
+  }
+  let normalizedReason: string | null = null;
+  if (status === "outdated") {
+    if (typeof outdatedReason !== "string") {
+      throw new InvalidForumContentError("outdated solution reason is required");
+    }
+    normalizedReason = outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ");
+    if (!normalizedReason || normalizedReason.length > HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) {
+      throw new InvalidForumContentError(
+        `outdated solution reason must be between 1 and ${HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH} characters`,
+      );
+    }
+  }
+  return normalizedReason;
 }
 
 export const FORUM_TOPIC_TAG_MAX_COUNT = 10;
