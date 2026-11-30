@@ -969,12 +969,17 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.completeTopicFlag(revisionStale.claim,client)).toMatchObject({outcome:"stale",code:"visibility-baseline-changed"});
   const before=(await repository.readVisibilityPreparation(id,id+"-answer"))!;
   const historyBefore=(await client.query("select id from admin_history where target_id=$1 order by position",[id+"-answer"])).rows;
-  const rollback=await claimed(actor,id,"hide_post");
+  const rollback=await claimed(actor,id,"hide_post"),topicRollback=await claimed(actor,other,"hide_topic");
+  const topicBefore=(await repository.readVisibilityPreparation(other,null))!;
+  const topicHistoryBefore=(await client.query("select id from admin_history where target_id=$1 order by position",[other])).rows;
   await client.query("create function reject_f_visibility_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_visibility_receipt before update on forum_control_request for each row execute function reject_f_visibility_receipt()");
   try{
    expect(await store.completeTopicFlag(rollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
    expect(await repository.readVisibilityPreparation(id,id+"-answer")).toEqual(before);
    expect((await client.query("select id from admin_history where target_id=$1 order by position",[id+"-answer"])).rows).toEqual(historyBefore);
+   expect(await store.completeTopicFlag(topicRollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readVisibilityPreparation(other,null)).toEqual(topicBefore);
+   expect((await client.query("select id from admin_history where target_id=$1 order by position",[other])).rows).toEqual(topicHistoryBefore);
   }finally{await client.query("drop trigger reject_f_visibility_receipt on forum_control_request;drop function reject_f_visibility_receipt()");}
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
