@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 repeat CI `46510432262`: **checks SUCCESS, database SUCCESS**, 285/285 test files, 3615/3615 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B12 coordinator checkpoint → Мира**. Exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d`; parent — accepted B11 exact выше. P3/B13 не начинать до PASS.
+- Активно: **P2-B12 architecture correction → Лена**. Failing exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d`; parent — accepted B11 exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`. P3/B13 не начинать.
 
 Внутренние B12–B15 — delivery labels внутри уже спланированного P2. После PASS направление не определяется заново.
 
@@ -20,7 +20,7 @@
 | PASS | B1–B9 foundation | Auth / Authorization / Settings | P1 |
 | PASS | B10 Forum | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
 | PASS | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
-| **REVIEW** | **B12 Complaints** | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
+| **CORRECTION** | **B12 Complaints** | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
 | queued | B14 Owner | Owner monitoring/profile/account-lifecycle contexts | B13 |
 | queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
@@ -75,6 +75,31 @@ B12 readiness:
 - Authored original-route regressions for lifecycle with actual attachment upload, publication/edit/removal and retained-only download; grouping/duplicate/successor and three appeals; independent appeal-only access, identity/pagination, owner/manager/member/guest/inactive, forged/stale actor, current Measures, notifications and reset. Source checked route parameter shapes, loader result contracts, fixture IDs and read/write relationships.
 - Exact bounded diff: six paths, five commits. Source-only verification; no CI/typecheck/build/browser/tests run by Lena. Runtime results unverified; no PASS claimed.
 - Mira owns B12 coordinator checkpoint. B13 only on PASS. Lena STOP.
+
+### B12 architecture correction (Мира → Лена)
+
+Coordinator source review on exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d` found a **current B12 PLAN violation**, so CI was intentionally not started.
+
+What is accepted and should be preserved where useful:
+- 4/4 production complaint contexts are bound and current contract inventory is 22/22 methods;
+- reuse of production `ComplaintsService`, `deriveAppealPolicy`, typed contracts, shared Forum/evidence/attachment facts and controller reset boundary is directionally correct;
+- the narrow browser-safe type seam in `db/complaints-service.ts` is allowed if production behavior remains unchanged;
+- fixture lookup/filter/page projections and only the minimal transient state required for a real route redirect/revalidation/follow-up screen are allowed.
+
+Confirmed defect:
+- `app/ui-preview/p2/complaints-state.ts` recreates backend persistence/transaction semantics that PLAN §§4/11/17 explicitly prohibit inside preview: operation receipt/replay fingerprinting, DB-like version/CAS engine, submission rate-budget calculation, mutation event/receipt machinery and participant notification fanout.
+- `app/ui-preview/p2/complaint-capabilities.test.ts` then validates that copied backend behavior (replays/conflicts, successor/grouping semantics, repeated appeal quota/receipt behavior and fanout) as if P2 were a Complaints backend acceptance suite. Production repository/local-CI already owns those guarantees; preview must not claim or duplicate them.
+
+Required result:
+1. Keep real production routes/application validation and the four typed contexts, but reduce the preview storage side to **representative typed outcomes + minimal transient UI continuity** per PLAN simulated-save contract.
+2. Do **not** reproduce production transaction, lock, receipt/fingerprint/idempotency, rate-limit budget, notification-recipient fanout or exact CAS semantics. If a real UI path needs a conflict/rate-limit/error state, expose it as a bounded fixture/scenario/typed outcome rather than an in-memory backend algorithm.
+3. Keep only transient case/report/decision/appeal/evidence changes that are strictly necessary for the selected real route to revalidate/navigate/read its result. Do not claim production durability, concurrency or backend parity.
+4. Reduce B12 regressions to representative cross-boundary proof through real routes/resources and typed capabilities. Do not mirror the existing production Complaints integration suite inside preview. Contract inventory and meaningful route flow remain required.
+5. Do not widen into B13/P3, schema, SQL, production contracts or provider/storage work. No new architecture decision is needed: the canonical PLAN already specifies this boundary.
+6. Re-review the complete corrected B11→B12 diff against PLAN §§4/10/11/17 and hand off the new exact #385 head. **Do not run CI**; Mira owns CI after source review.
+
+This is an implementation correction, not a PLAN defect; no escalation to Лёва is required unless the corrected implementation cannot satisfy the existing PLAN without changing it.
+
 
 ## 5. Следующие группы
 
