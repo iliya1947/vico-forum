@@ -4,7 +4,7 @@ import { createWebPool, bestEffortDiscardClient, isPostgresConnectionTimeout, is
 import { PostgresForumStructureReader, type ForumStructureReader } from "./forum-structure-reader";
 import { readStructurePreparation, STRUCTURE_PERMISSION, StructureForbiddenError, type StructureOperation } from "./forum-structure";
 export class StructureReadUnavailableError extends Error {}
-export function createHyperdriveForumStructureReader(connectionString:string,authorization:AuthorizationCapability,ownerUserId?:string):ForumStructureReader {
+export function createHyperdriveForumStructureReader(connectionString:string,authorization:AuthorizationCapability,ownerUserId?:string):ForumStructureReader & Pick<PostgresForumStructureReader,"prepareMove"> {
   async function read<T>(operation:(reader:ForumStructureReader)=>Promise<T>) {
     const pool=createWebPool(connectionString);
     try { return await operation(new PostgresForumStructureReader(pool,authorization,ownerUserId)); }
@@ -14,7 +14,7 @@ export function createHyperdriveForumStructureReader(connectionString:string,aut
       throw error;
     } finally { bestEffortDiscardClient(pool); }
   }
-  return {readMoveContext:(actor,id)=>read(r=>r.readMoveContext(actor,id)),listDestinations:(actor,query)=>read(r=>r.listDestinations(actor,query))};
+  return {readMoveContext:(actor,id)=>read(r=>r.readMoveContext(actor,id)),prepareMove:(actor,id,target)=>read(r=>r.prepareMove(actor,id,target)),listDestinations:(actor,query)=>read(r=>r.listDestinations(actor,query))};
 }
 
 /** Separate exact structure-write preflight, not the Move-only reader. */
