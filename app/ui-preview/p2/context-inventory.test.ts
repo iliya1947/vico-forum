@@ -1,3 +1,7 @@
+import { adminForumContext } from "../../admin/forum.server";
+import { adminUsersContext } from "../../admin/users.server";
+import { adminHistoryContext } from "../../admin/history.server";
+import { userMeasureContext } from "../../measures/request-context";
 import { authMailRuntimeContext } from "../../auth/auth-mail.server";
 import { forumStructureReaderContext } from "../../admin/structure.server";
 import { forumStructureWriterContext } from "../../admin/structure-actions.server";
@@ -47,9 +51,19 @@ describe("P2 production context contract inventory", () => {
     const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date("2026-11-24T10:00:00Z")), "owner");
     const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
     expect(() => context.get(authMailRuntimeContext)).toThrow();
-    expect(context.get(forumStructureReaderContext).readMoveContext).toBeTypeOf("function");
-    expect(context.get(forumStructureWriterContext).createCategory).toBeTypeOf("function");
-    expect(context.get(topicMoveWriterContext).moveTopic).toBeTypeOf("function");
-    expect(context.get(hiddenQueueContext).list).toBeTypeOf("function");
+    const capabilities = [
+      [context.get(adminForumContext), ["listCategories", "readCategory", "readSection", "readSectionTopics"]],
+      [context.get(adminUsersContext), ["listUsers"]],
+      [context.get(adminHistoryContext), ["read"]],
+      [context.get(forumStructureReaderContext), ["readMoveContext", "listDestinations"]],
+      [context.get(forumStructureWriterContext), ["createCategory", "renameCategory", "reorderCategory", "createSection", "renameSection", "reorderSection", "moveSection"]],
+      [context.get(topicMoveWriterContext), ["moveTopic"]],
+      [context.get(hiddenQueueContext), ["list", "inspect", "revisions", "attachment"]],
+      [context.get(userMeasureContext), ["ownList", "activeRestrictions", "ownDetail", "adminTarget", "adminPendingAppeals", "adminDetail", "create", "change", "lift", "submitAppeal", "resolveAppeal"]],
+    ] as const;
+    for (const [capability, methods] of capabilities) {
+      expect(Object.keys(capability).sort()).toEqual([...methods].sort());
+      for (const method of methods) expect(Reflect.get(capability, method)).toBeTypeOf("function");
+    }
   });
 });

@@ -639,7 +639,7 @@ export function createP2AuthSessionFlow(
         assertActive(id);
         if (restriction) measures.assertRestriction(id, restriction);
       };
-      const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit);
+      const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit, currentActor);
       context.set(adminForumContext, structure.adminForum);
       context.set(adminUsersContext, structure.adminUsers);
       context.set(adminHistoryContext, structure.adminHistory);

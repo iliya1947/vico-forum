@@ -10,6 +10,7 @@ import { HELP_SOLUTIONS_CATEGORY_ID as HELP, HELP_SOLUTIONS_SERVICE_SECTION_ID a
 import { BIGINT_MAX, parseStructureCounter, validateStructureName, StructureForbiddenError, StructureNotFoundError,
   StructureConflictError, StructureValidationError } from "../../../db/forum-structure-contract";
 import { decodeStructureCursor, encodeStructureCursor, structureIdentity, type StructureBrowseScope } from "../../../db/structure-browse";
+import { adminAccess } from "../../admin/access";
 import type { P2ForumState } from "./forum-state";
 
 export type PreviewAdmission = (id: string, restriction?: UserMeasureRestrictionId) => void;
@@ -49,7 +50,7 @@ function idPage<T extends {id: string}>(rows: T[], after?: string): AdminBrowseP
 const categoryState = ({ name, sortPosition }: CategoryStructure) => ({ name, sortPosition });
 const sectionState = (row: SectionStructure) => ({ ...categoryState(row), categoryId: row.categoryId });
 
-export function createP2StructureCapabilities(state: P2ForumState, authorization: AuthorizationCapability, admit: PreviewAdmission) {
+export function createP2StructureCapabilities(state: P2ForumState, authorization: AuthorizationCapability, admit: PreviewAdmission, currentActor: () => string | null) {
   const { categories, sections, structure } = state;
   const category = (id: string) => categories.find(row => row.id === id);
   const section = (id: string) => sections.find(row => row.id === id);
@@ -74,13 +75,22 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   };
   const projectSection = (row: SectionStructure) => ({ ...named(row), category: named(category(row.categoryId)!),
     ...counts([row.id]), service: row.id === SERVICE });
+  async function readAdmission(kind: "canReadForum" | "canReadUsers" | "canReadHistory") {
+    const actor = currentActor();
+    if (!actor) throw new Response("Unauthorized", { status: 401, headers: { "Cache-Control": "private, no-store" } });
+    const access = adminAccess(new Set((await authorization.forUser(actor).resolve()).effectivePermissions));
+    if (!access[kind]) throw new Response("Forbidden", { status: 403, headers: { "Cache-Control": "private, no-store" } });
+    admit(actor);
+  }
   const adminForum: AdminForumReader = {
     async listCategories(query) {
+      await readAdmission("canReadForum");
       const scope: StructureBrowseScope = {kind: "admin-categories", parent: null, search: query.search};
       return { ...cursorPage(categories.filter(row => matches(query.search,row.name,row.id)),scope,query.after,
         row => [row.id === HELP ? "0" : "1",row.sortPosition,row.id],projectCategory), structureVersion: structure.version };
     },
     async readCategory(id, query) {
+      await readAdmission("canReadForum");
       const root = category(id);
       const scope: StructureBrowseScope = { kind: "admin-sections", parent: id, search: query.search };
       const children = cursorPage(sections.filter(row => row.categoryId === id && matches(query.search,row.name,row.id)),scope,query.after,
@@ -88,10 +98,12 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
       return root ? { category: projectCategory(root), sections: children, structureVersion: structure.version } : undefined;
     },
     async readSection(id) {
+      await readAdmission("canReadForum");
       const row = section(id);
       return row ? { ...projectSection(row), structureVersion: structure.version } : undefined;
     },
     async readSectionTopics(id,query) {
+      await readAdmission("canReadForum");
       const row = section(id);
       if (!row) return undefined;
       const topics = visibleTopics(id).filter(t => matches(query.search,t.title,t.id)).map(t => ({
@@ -102,6 +114,7 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   };
   const adminUsers: AdminUsersReader = {
     async listUsers(query) {
+      await readAdmission("canReadUsers");
       const users = state.allUsers().map(({ identity }) => {
         const publicUser = state.publicUser(identity.id);
         return { id: identity.id, name: publicUser.name, image: publicUser.image, joinedAt: identity.createdAt.toISOString(),
@@ -112,11 +125,12 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   };
   const adminHistory: AdminHistoryReader = {
     async read(cursor,limit=25) {
+      await readAdmission("canReadHistory");
       if (!Number.isInteger(limit)||limit<1||limit>50) throw new Error("Invalid history page size");
       const before = cursor ? parseStructureCounter(cursor.position) : null;
       const rows = [...state.history].reverse().filter(row=>before===null||BigInt(row.position)<before);
       const page = rows.slice(0,limit);
-      return {events:page.map(({position: _position,...event})=>event),next:rows.length>limit?{position:page.at(-1)!.position}:null};
+      return {events:page.map(({id,at,actorId,actorLabel,change,reason})=>({id,at,actorId,actorLabel,change,reason})),next:rows.length>limit?{position:page.at(-1)!.position}:null};
     },
   };
   async function admission(actorId: string, moveOnly: boolean, writeStructure = false) {
