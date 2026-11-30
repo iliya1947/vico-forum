@@ -5,7 +5,7 @@ import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
-export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal", "resolve_help_signal", ...structureOperations] as const;
+export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal", "resolve_help_signal", ...structureOperations, "move_topic"] as const;
 export type TopicFlagWriteTool = typeof topicFlagWriteTools[number];
 export function isTopicFlagWriteTool(value: unknown): value is TopicFlagWriteTool {
   return topicFlagWriteTools.some(tool => tool === value);
@@ -34,7 +34,8 @@ export function topicWriteTargetKind(tool: string): "topic" | "post" | "help-dup
   if (isStructureOperation(tool)) return tool.endsWith("category") ? "category" : "section";
   return tool === "resolve_help_signal" ? "help-signal" : tool === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : isPostTargetWrite(tool) ? "post" : "topic";
 }
-export function topicFlagPermission(tool: TopicFlagWriteTool, kind?: HelpSignalKind): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" | "forum.helpNeedsDetails.manage" | "forum.structure.manage" {
+export function topicFlagPermission(tool: TopicFlagWriteTool, kind?: HelpSignalKind): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" | "forum.helpNeedsDetails.manage" | "forum.structure.manage" | "forum.topic.move" {
+  if (tool === "move_topic") return "forum.topic.move";
   if (isStructureOperation(tool)) return "forum.structure.manage";
   if (tool === "resolve_help_signal") {
     if (!isHelpSignalKind(kind)) throw new Error("Missing canonical signal kind");
@@ -258,7 +259,7 @@ export function sameTopicState(a: TopicPreparation, b: TopicPreparation): boolea
 /** Select only a declared supported topic step and its exact canonical baseline.
  * No request can supply a replacement target or expected state. */
 export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteStepInput, tool: TopicFlagWriteTool): TopicPreparation | null {
-  if (manifest.taskId !== step.taskId || isStructureOperation(tool)) return null;
+  if (manifest.taskId !== step.taskId || isStructureOperation(tool) || tool === "move_topic") return null;
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
   if (!selected || selected.op !== tool || !nonblank(selected.args.topicId) ||
       selected.target.kind !== topicWriteTargetKind(tool) ||
