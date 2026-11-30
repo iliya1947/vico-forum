@@ -1,9 +1,9 @@
-import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation } from "../../db/forum-repository";
+import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpDuplicatePreparation, HelpDuplicateOperation } from "../../db/forum-repository";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
-export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation"] as const;
+export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal"] as const;
 export type TopicFlagWriteTool = typeof topicFlagWriteTools[number];
 export function isTopicFlagWriteTool(value: unknown): value is TopicFlagWriteTool {
   return topicFlagWriteTools.some(tool => tool === value);
@@ -25,10 +25,22 @@ export function isVisibilityWriteTool(tool: string): boolean {
 export function isPostTargetWrite(tool: string): boolean {
   return tool === "correct_post_locale" || tool === "hide_post" || tool === "restore_post";
 }
-export function topicFlagPermission(tool: TopicFlagWriteTool): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" {
-  return tool === "set_help_solution_moderation" ? "forum.solution.manageAny" : isVisibilityWriteTool(tool) ? "forum.content.visibility.manage" : isLocaleWriteTool(tool) ? "forum.sourceLocale.correctAny" : isSolutionWriteTool(tool) ? "forum.solution.manageAny" : isPinWriteTool(tool) ? "forum.topic.pin" : "forum.topic.close";
+export function isDuplicateWriteTool(tool: string): tool is HelpDuplicateOperation {
+  return tool === "confirm_help_duplicate" || tool === "remove_help_duplicate" || tool === "resolve_help_duplicate_appeal";
 }
-export type TopicPreparation = TopicFlagPreparation | TopicSolutionPreparation | SourceLocalePreparation | VisibilityPreparation | HelpModerationPreparation;
+export function topicWriteTargetKind(tool: string): "topic" | "post" | "help-duplicate-appeal" {
+  return tool === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : isPostTargetWrite(tool) ? "post" : "topic";
+}
+export function topicFlagPermission(tool: TopicFlagWriteTool): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" {
+  return isDuplicateWriteTool(tool) ? "forum.helpDuplicate.manage" : tool === "set_help_solution_moderation" ? "forum.solution.manageAny" : isVisibilityWriteTool(tool) ? "forum.content.visibility.manage" : isLocaleWriteTool(tool) ? "forum.sourceLocale.correctAny" : isSolutionWriteTool(tool) ? "forum.solution.manageAny" : isPinWriteTool(tool) ? "forum.topic.pin" : "forum.topic.close";
+}
+export type TopicPreparation = TopicFlagPreparation | TopicSolutionPreparation | SourceLocalePreparation | VisibilityPreparation | HelpModerationPreparation | HelpDuplicatePreparation;
+export function isDuplicatePreparation(value: TopicPreparation): value is HelpDuplicatePreparation {
+  return "duplicatePosition" in value;
+}
+export function preparedTopicHidden(value: TopicPreparation): boolean {
+  return (isVisibilityPreparation(value) || isDuplicatePreparation(value)) && value.topicHidden;
+}
 export function isModerationPreparation(value: TopicPreparation): value is HelpModerationPreparation {
   return "moderationPosition" in value;
 }
@@ -82,8 +94,10 @@ export function parseAffectedSignals(value: unknown): string[] | null {
 const localeFields = ["postId", "revisionId", "sourceLocale", "postVisibilityVersion"] as const;
 const visibilityFields = ["postId", "topicHidden", "targetHidden", "targetRevisionId", "targetVisibilityVersion"] as const;
 const moderationFields = ["answerPostId", "answerRevisionId", "answerVisibilityVersion", "moderationStatus", "moderationReason", "moderationReasonKind", "moderationPosition", "affectedSignalIds"] as const;
-function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibility: boolean, helpModeration: boolean): TopicPreparation | null {
-  const keys = helpModeration ? [...flagFields, ...moderationFields] : visibility ? [...flagFields, ...visibilityFields] : locale ? [...flagFields, ...localeFields] : solution ? [...flagFields, ...solutionFields] : flagFields;
+const duplicateFields = ["topicHidden", "originalTopicId", "originalTitleRevisionId", "originalVisibilityVersion",
+  "originalLocationVersion", "relationshipId", "pendingAppealId", "duplicatePosition", "affectedSignalIds"] as const;
+function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibility: boolean, helpModeration: boolean, duplicate: boolean): TopicPreparation | null {
+  const keys = duplicate ? [...flagFields, ...duplicateFields] : helpModeration ? [...flagFields, ...moderationFields] : visibility ? [...flagFields, ...visibilityFields] : locale ? [...flagFields, ...localeFields] : solution ? [...flagFields, ...solutionFields] : flagFields;
   if (!Array.isArray(value) || value.length !== keys.length) return null;
   const fields: Record<string, unknown> = Object.create(null);
   for (const condition of value) {
@@ -103,6 +117,17 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
     isClosed: fields.isClosed, closureVersion: fields.closureVersion,
     isSolved: fields.isSolved, bestAnswerPostId: fields.bestAnswerPostId, solutionVersion: fields.solutionVersion,
   };
+  if (duplicate) {
+    if (typeof fields.topicHidden !== "boolean" || !nonblank(fields.originalTopicId) || fields.originalTopicId === flags.topicId ||
+        !nullableId(fields.originalTitleRevisionId) || !nullableVersion(fields.originalVisibilityVersion) ||
+        !(fields.originalLocationVersion === null || decimal(fields.originalLocationVersion)) ||
+        !nullableId(fields.relationshipId) || !nullableId(fields.pendingAppealId) || !decimal(fields.duplicatePosition) ||
+        typeof fields.affectedSignalIds !== "string" || !parseAffectedSignals(fields.affectedSignalIds)) return null;
+    return { ...flags, topicHidden: fields.topicHidden, originalTopicId: fields.originalTopicId,
+      originalTitleRevisionId: fields.originalTitleRevisionId, originalVisibilityVersion: fields.originalVisibilityVersion,
+      originalLocationVersion: fields.originalLocationVersion, relationshipId: fields.relationshipId, pendingAppealId: fields.pendingAppealId,
+      duplicatePosition: fields.duplicatePosition, affectedSignalIds: fields.affectedSignalIds };
+  }
   if (helpModeration) {
     if (!flags.isSolved || !nonblank(fields.answerPostId) || fields.answerPostId !== flags.bestAnswerPostId ||
         !nonblank(fields.answerRevisionId) || !intVersion(fields.answerVisibilityVersion) ||
@@ -155,7 +180,7 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
 
 export function sameTopicState(a: TopicPreparation, b: TopicPreparation): boolean {
   return flagFields.every(key => a[key] === b[key]) &&
-    (isVisibilityPreparation(a) ? a.topicHidden : false) === (isVisibilityPreparation(b) ? b.topicHidden : false);
+    preparedTopicHidden(a) === preparedTopicHidden(b);
 }
 
 /** Select only a declared supported topic step and its exact canonical baseline.
@@ -164,13 +189,25 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
   if (manifest.taskId !== step.taskId) return null;
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
   if (!selected || selected.op !== tool || !nonblank(selected.args.topicId) ||
-      selected.target.kind !== (isPostTargetWrite(tool) ? "post" : "topic") ||
-      selected.target.id !== (isPostTargetWrite(tool) ? selected.args.postId : selected.args.topicId)) return null;
-  const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool), tool === "set_help_solution_moderation");
+      selected.target.kind !== topicWriteTargetKind(tool) ||
+      selected.target.id !== (tool === "resolve_help_duplicate_appeal" ? selected.args.appealId : isPostTargetWrite(tool) ? selected.args.postId : selected.args.topicId)) return null;
+  const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool), tool === "set_help_solution_moderation", isDuplicateWriteTool(tool));
   if (!baseline || baseline.topicId !== selected.args.topicId) return null;
   if (isSolutionPreparation(baseline) && baseline.candidatePostId !== (tool === "set_best_answer" ? selected.args.postId : null)) return null;
   if ((isLocalePreparation(baseline) || isVisibilityPreparation(baseline)) &&
       baseline.postId !== (isPostTargetWrite(tool) ? selected.args.postId : null)) return null;
+  if (isDuplicatePreparation(baseline)) {
+    const appeal = tool === "resolve_help_duplicate_appeal";
+    if (appeal ? (baseline.originalTitleRevisionId !== null || baseline.originalVisibilityVersion !== null ||
+          baseline.originalLocationVersion !== null || baseline.pendingAppealId !== selected.args.appealId ||
+          !baseline.pendingAppealId || !baseline.relationshipId || baseline.affectedSignalIds !== "[]" ||
+          (selected.args.resolution !== "accepted" && selected.args.resolution !== "rejected"))
+        : (baseline.topicHidden || baseline.originalTitleRevisionId === null || baseline.originalVisibilityVersion === null ||
+          baseline.originalLocationVersion === null || (tool === "confirm_help_duplicate"
+            ? baseline.originalTopicId !== selected.args.originalTopicId || baseline.relationshipId !== null ||
+              baseline.pendingAppealId !== null || baseline.isSolved || baseline.bestAnswerPostId !== null
+            : baseline.relationshipId === null || baseline.affectedSignalIds !== "[]"))) return null;
+  }
   if (isModerationPreparation(baseline) && (!moderation(selected.args.status) ||
       (selected.args.status === "outdated" ? !nonblank(selected.args.outdatedReason) : selected.args.outdatedReason !== null))) return null;
   if (isVisibilityPreparation(baseline) && (!nonblank(selected.args.reason) || selected.args.reason.includes("\0") ||
