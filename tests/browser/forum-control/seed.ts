@@ -36,7 +36,7 @@ try {
     cooldownMs: 5000, now: () => new Date(seedTime += 5001),
   });
   const forum = new ForumService(repository);
-  for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c"]) {
+  for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c", "stage-f-move-visible", "stage-f-move-hidden"]) {
     await forum.createTopicWithInitialPost({
       id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
       titleRevision: { id: id + "-title", originalContent: id + "-private-title", sourceLocale: "en" },
@@ -107,6 +107,8 @@ try {
   // superseded branch; normal submission deliberately cannot create it.
   await client.query("update forum_topics set needs_details=true where id='stage-f-signal-retained'");
   await client.query("insert into forum_help_signals(id,kind,topic_id,submitted_by_user_id,explanation) values($1,'needs-details','stage-f-signal-retained','fixture-nonowner','stage-f-private-retained-signal')", [crypto.randomUUID()]);
+  await forum.setTopicVisibility({topicId:"stage-f-move-hidden",actorId:config.ownerUserId,hidden:true,
+    reason:"stage-f-private-move-reason",expectedVisibilityVersion:0,expectedRevisionId:"stage-f-move-hidden-title"});
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
