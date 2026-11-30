@@ -9,6 +9,7 @@ import {
 import type {
   AuthorizationManagementCapability, PermissionResolver,
 } from "../../../db/authorization-service";
+import { USER_MEASURE_ADMIN_RESTRICTIONS, USER_MEASURE_ADMIN_PERMISSION_FAMILIES, type UserMeasureAdminRestrictionId } from "../../admin/user-measure-restrictions";
 import { BLOCK_MANAGE_PRIVILEGED_PERMISSION, rawUserMeasurePermissions } from "../../../db/user-measure-authority";
 import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
 import type {
@@ -96,6 +97,7 @@ export function createP2AuthorizationReadCapability(
   transientUsers: () => readonly P2AuthorizationIdentity[] = () => [],
   state: AuthorizationState = createP2AuthorizationState(baseline),
   currentRequestActor?: () => string | null,
+  restricted?: (id: string, family: UserMeasureAdminRestrictionId) => boolean,
 ): AuthorizationManagementCapability {
   function readUsers(): P2AuthorizationIdentity[] {
     const users = [...baseline.users.map(({ identity }) => identity), ...transientUsers()]
@@ -148,6 +150,12 @@ export function createP2AuthorizationReadCapability(
     };
   }
 
+  function allowed(userId: string, permission: PermissionKey): boolean {
+    const family = USER_MEASURE_ADMIN_RESTRICTIONS.find(key =>
+      (USER_MEASURE_ADMIN_PERMISSION_FAMILIES[key] as readonly PermissionKey[]).includes(permission));
+    return family === undefined || !restricted?.(userId, family);
+  }
+
   const read: Pick<AuthorizationManagementCapability, "forUser" | "readManagementState" | "readUserManagementState"> = {
     async readManagementState(): Promise<AuthorizationManagementState> {
       const users = readUsers();
@@ -182,7 +190,10 @@ export function createP2AuthorizationReadCapability(
       let cached: Promise<UserAuthorization> | undefined;
       return {
         resolve() {
-          cached ??= Promise.resolve().then(() => resolveUser(userId));
+          cached ??= Promise.resolve().then(() => {
+            const raw = resolveUser(userId);
+            return { ...raw, effectivePermissions: raw.effectivePermissions.filter(permission => allowed(userId, permission)) };
+          });
           return cached;
         },
         async has(permission: PermissionKey) {
@@ -191,7 +202,7 @@ export function createP2AuthorizationReadCapability(
           }
           const users = readUsers();
           if (!users.some(user => user.id === userId)) return false;
-          return resolveUser(userId, users).effectivePermissions.includes(permission);
+          return resolveUser(userId, users).effectivePermissions.includes(permission) && allowed(userId, permission);
         },
       };
     },

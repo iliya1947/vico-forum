@@ -633,7 +633,7 @@ export function createP2AuthSessionFlow(
       const currentActor = () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null;
       context.set(authorizationContext,
         createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
-          authorizationState, currentActor));
+          authorizationState, currentActor, measures.isRestricted));
       const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
         if (currentActor() !== id) throw new AccountMissingError();
         assertActive(id);

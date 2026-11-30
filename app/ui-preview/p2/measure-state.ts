@@ -32,7 +32,7 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
   const clock = () => new Date(baseline.referenceTime.getTime() + Math.max(0, Date.now() - started));
   const level = (id: string) => rawUserMeasureAuthorityLevel(id, rawPermissions(id), ownerId);
   const measures = new Map<string, Measure>(baseline.domains.measures.map(row => [row.id, {
-    id: row.id, targetUserId: row.targetUserId, issuerId: row.issuerId, floor: level(row.issuerId),
+    id: row.id, targetUserId: row.targetUserId, issuerId: row.issuerId, floor: row.issuerAuthorityFloor,
     createdAt: new Date(row.createdAt), expiresAt: row.expiresAt?.toISOString() ?? null,
     liftedAt: row.liftedAt?.toISOString() ?? null, version: row.version, reason: row.reason,
     latestChangeReason: null, restrictions: [...row.restrictions].sort(),
@@ -50,10 +50,12 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
     return [...new Set([...measures.values()].filter(row => row.targetUserId === id && active(row))
       .flatMap(row => row.restrictions))].sort();
   }
+  function isRestricted(id: string, restriction: UserMeasureRestrictionId): boolean {
+    return id !== ownerId && [...measures.values()].some(row => row.targetUserId === id && active(row) && row.restrictions.includes(restriction)
+      && (!administrative.has(restriction) || row.floor > level(id)));
+  }
   function assertRestriction(id: string, restriction: UserMeasureRestrictionId) {
-    if (id === ownerId) return;
-    if ([...measures.values()].some(row => row.targetUserId === id && active(row) && row.restrictions.includes(restriction)
-      && (!administrative.has(restriction) || row.floor > level(id)))) throw new UserMeasureRestrictedError(restriction);
+    if (isRestricted(id, restriction)) throw new UserMeasureRestrictedError(restriction);
   }
   const rowFor = (id: string) => measures.get(id) ?? notFound("measure does not exist");
   const appealsFor = (id: string) => [...appeals.values()].filter(row => row.measureId === id).sort((a,b)=>a.ordinal-b.ordinal);
@@ -227,5 +229,5 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
       submitAppeal:input=>service.submitAppeal(input),resolveAppeal:input=>service.resolveAppeal(input),
     };
   }
-  return {forRequest,assertRestriction,restrictions};
+  return {forRequest,assertRestriction,isRestricted,restrictions};
 }

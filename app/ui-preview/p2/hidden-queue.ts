@@ -18,7 +18,7 @@ export function createP2HiddenQueue(state:P2ForumState,authorization:Authorizati
       change.targetId===row.id&&change.targetType===kind&&(change.action===kind+".hidden"||change.action===kind+".restored"));
     if(!event||!event.reason)throw new HiddenQueueUnavailableError();
     const action=kind==="topic"?(row.hidden?"topic.hidden":"topic.restored"):(row.hidden?"post.hidden":"post.restored");
-    if(event.change.action!==action)throw new HiddenQueueUnavailableError();
+    if(event.change.action!==action || !("version" in event.change.context) || event.change.context.version !== row.visibilityVersion)throw new HiddenQueueUnavailableError();
     return {action,at:event.at,reason:event.reason};
   }
   function postFields(post:Post) {
@@ -60,7 +60,7 @@ export function createP2HiddenQueue(state:P2ForumState,authorization:Authorizati
       const post=state.posts.get(target.postId);
       if(!post||post.topicId!==target.topicId)return {items:[],next:null};
       const rows=[...state.revisions.values()].filter(row=>row.kind==="post-body"&&row.contentId===post.id)
-        .map(row=>({id:row.id,createdAt:row.createdAt.toISOString(),sourceLocale:row.sourceLocale,originalContent:row.originalContent}))
+        .map(row=>({id:row.id,createdAt:row.createdAt.toISOString().replace(/Z$/, "000Z"),sourceLocale:row.sourceLocale,originalContent:row.originalContent}))
         .sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||b.id.localeCompare(a.id))
         .filter(row=>!before||row.createdAt<before.createdAt||(row.createdAt===before.createdAt&&row.id<before.id));
       const items=rows.slice(0,25),last=items.at(-1);

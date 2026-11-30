@@ -60,6 +60,7 @@ export interface PreviewRawDomainFacts {
   readonly registrationSettings: RegistrationSettings;
   readonly measures: readonly {
     readonly id: string; readonly targetUserId: string; readonly issuerId: string;
+    readonly issuerAuthorityFloor: 1 | 2 | 3;
     readonly restrictions: readonly UserMeasureRestrictionId[]; readonly version: number;
     readonly createdAt: Date; readonly expiresAt: Date | null; readonly liftedAt: Date | null; readonly reason: string;
   }[];
@@ -172,7 +173,7 @@ export function createP2DomainFacts(core: Core): PreviewRawDomainFacts {
       version: 1, updatedAt: at(-day).toISOString(),
     },
     measures: [
-      { id: measureId, targetUserId: inactiveId, issuerId: adminId,
+      { id: measureId, targetUserId: inactiveId, issuerId: ownerBinding, issuerAuthorityFloor: 3,
         restrictions: ["topics.create", "replies.create"], version: 1,
         createdAt: at(-5 * day), expiresAt: at(2 * day), liftedAt: null, reason: "Synthetic temporary restriction" },
     ],
@@ -333,7 +334,7 @@ export function assertP2DomainFactsIntegrity(core: Core, facts: PreviewRawDomain
   for (const measure of facts.measures) {
     requireRef(users, measure.targetUserId, "measure target");
     requireRef(users, measure.issuerId, "measure issuer");
-    if (!measure.restrictions.length || new Set(measure.restrictions).size !== measure.restrictions.length
+    if (![1, 2, 3].includes(measure.issuerAuthorityFloor) || !measure.restrictions.length || new Set(measure.restrictions).size !== measure.restrictions.length
       || measure.createdAt >= core.referenceTime
       || (measure.expiresAt !== null && measure.expiresAt <= core.referenceTime)) {
       throw new Error("P2 domain invalid active measure");
