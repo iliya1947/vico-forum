@@ -155,7 +155,7 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const opened=await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:notice.id}));
     if(!(opened instanceof Response))throw new Error("notification redirect missing");
     expect(opened.headers.get("Location")).toBe(resultPath);
-    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id===notice.id)?.readAt).not.toBeNull();
+    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id===notice.id)).toMatchObject({readAt:expect.any(String)});
     const appealFields={intent:"appeal",decisionId:own.decisionId,operationId:crypto.randomUUID(),argument:"Participant argument"};
     expect(await appeal(await f.post(resultPath,appealFields,params))).toMatchObject({ok:true});
     const appealId=(await result(await f.get(resultPath,params))).result.appeals[0]!.id;
@@ -187,7 +187,7 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const openedAppeal=await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:appealNotice.id}));
     if(!(openedAppeal instanceof Response))throw new Error("appeal notification redirect missing");
     expect(openedAppeal.headers.get("Location")).toBe(resultPath+"#appeal-"+appealId);
-    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id===appealNotice.id)?.readAt).not.toBeNull();
+    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id===appealNotice.id)).toMatchObject({readAt:expect.any(String)});
     expect(JSON.stringify(f.base)).toBe(before);
     const reset=setup("moderator",f.base);
     expect((await reset.queue("group1")).complaintQueue?.cases.some(item=>item.id===caseId)).toBe(false);
