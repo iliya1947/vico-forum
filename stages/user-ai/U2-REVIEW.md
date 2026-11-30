@@ -827,3 +827,136 @@ Primary sources:
 11. U3 остаётся заблокирован.
 
 **Информация не проверена**: actual same-session/permission-downgrade F06 outcomes на native lifecycle после точки F09; physical mobile OS keyboard и literal desktop browser zoom. Mobile proxy evidence (reduced viewport/reflow + real CDP 2x) PASS.
+
+
+## Checkpoint 7 — head 54d40d5
+
+Reviewed exact head: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.  
+Previous HOLD head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`.  
+Accepted U1 base: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+
+Итог: **PASS**.
+
+Business-Мира завершила полный U2 coordinator checkpoint до конца: correction diff, весь U2 source contract относительно accepted U1, direct/reverse consumers, основной CI, database job, все triggered regression acceptance и все 15 direct-U2 browser groups. Проверка не остановлена после первого finding.
+
+### Source review
+
+1. Correction `8eb76fe…54d40d5` — один commit и только verification infrastructure:
+   - `tests/browser/user-ai-u2/check.py`;
+   - `tests/browser/user-ai-u2/native_browser.py`;
+   - новый `tests/browser/user-ai-u2/native_isolation.py`.
+2. Production U2, accepted U1, routes/auth/session/DB/migrations не изменены.
+3. F09 guard проверен по всему native lifecycle: startup → app navigation → pre-hide → trusted hide/restore → canonical refresh → final turn.
+4. Fresh default context допускает только явно безопасные blank/internal startup pages; Vico/app-origin или arbitrary external HTTP(S) startup page закрывает группу.
+5. Existing/new Vico-origin service worker, controller, registration и app response `from_service_worker` закрывают группу; browser-internal/non-Vico worker сам по себе не трактуется как перехват Vico traffic.
+6. Existing external-network/turn observation сохранён.
+7. U2 response/client DTO boundary повторно проверена. `feature` на клиенте остаётся bounded opaque server-selected token намеренно: полный privileged feature registry не экспортируется в client bundle, клиент не использует token как authority, а continuation на следующем POST заново проходит server-side `isConsultantFeature` и current permission/canonical resource checks. Это не blocker closed-DTO contract.
+8. Остальные ранее проверенные U2 production blobs неизменны; новых подтверждённых source defects не найдено.
+
+### Основной CI
+
+Run `46530422211` / CI #10061 — **SUCCESS** полностью.
+
+`checks` PASS:
+
+1. accepted migration history;
+2. Lint;
+3. Typecheck;
+4. Test;
+5. Build;
+6. Build UI preview;
+7. migration metadata;
+8. Drizzle schema parity.
+
+`database` PASS:
+
+1. clean PostgreSQL 17 migrations and constraints;
+2. production schema manifest parity;
+3. runtime privilege probes;
+4. split-authority web relation provisioning;
+5. web credential diagnostics/recovery/bootstrap compensation;
+6. Worker build;
+7. split-Hyperdrive Worker smoke;
+8. Better Auth Complaints HTTP smoke;
+9. AccountState late-deactivation smoke;
+10. protected Owner resource/alias smoke.
+
+### Direct U2 connected acceptance
+
+Run `46530421977` / run #12 — **SUCCESS**.
+
+Все 15 independent groups PASS:
+
+1. `guest-en`;
+2. `guest-ru`;
+3. `guest-he`;
+4. `desktop-lifecycle`;
+5. `context-entries`;
+6. `continuity-chain`;
+7. `logout-local`;
+8. `stale-409`;
+9. `revoked-401`;
+10. `cross-context-logout`;
+11. `cross-context-switch`;
+12. `cross-context-same-actor-relogin`;
+13. `cross-context-same-session`;
+14. `permission-downgrade`;
+15. `mobile-rtl-viewport`.
+
+Connected evidence подтверждает:
+
+- credential route isolation и guest gates EN/RU/HE;
+- desktop Close/Finish, route/locale continuity и in-tab-only consultation;
+- все пять context entries без raw Editor payload/publication;
+- real logout, stale actor 409 и DB-revoked 401;
+- cross-context logout/switch/same-actor new-session relogin;
+- native OS hide/restore with same binding/consultation preservation;
+- permission downgrade removes stale privileged cards before next turn;
+- RTL native modal, keyboard/focus, reduced-height and real CDP 2x visual viewport proxy;
+- F09 startup/service-worker isolation guard не зафиксировал violations.
+
+### Общие regression acceptance
+
+Все фактически исполнявшиеся exact-head regression checks — **SUCCESS**; failures и active runs отсутствуют.
+
+PASS в том числе:
+
+- AUTH-02b;
+- AUTH-05;
+- AP-10;
+- SA-01;
+- SA-03;
+- SA04-J12/K5/L3/M2/N/S;
+- SA05;
+- SA06;
+- SA07;
+- SA08;
+- Topic Watch;
+- Topic Bookmarks;
+- Own topic title;
+- Personal Mute/Block;
+- Manual PR controls.
+
+### Закрытие findings
+
+1. U2-F01 — CLOSED.
+2. U2-F02 — CLOSED: direct connected acceptance существует и full PASS.
+3. U2-F03 — CLOSED.
+4. U2-F04 — CLOSED.
+5. U2-F05 — CLOSED.
+6. U2-F06 — CLOSED: auth notifications + same-session native return + permission downgrade connected proof PASS.
+7. U2-F07 — CLOSED.
+8. U2-F08 — CLOSED.
+9. U2-F09 — CLOSED.
+
+### Решение
+
+**U2 coordinator checkpoint: PASS** на exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.
+
+1. #406 не merge: это промежуточная stacked ступень.
+2. U2 head становится accepted lower stage для U3.
+3. U3 может быть активирован отдельным stacked draft PR поверх exact U2 head.
+4. U4 остаётся заблокирован до PASS U3, поскольку зависит от U2 + U3.
+5. External provider/Workers AI, production resources, secrets и U5/U6 не активированы.
+
+Ограничение evidence: физическая mobile OS keyboard и буквальный desktop browser zoom автоматизацией не воспроизводятся; U2 имеет passing reduced viewport/reflow и real CDP 2x visual-viewport proxy. Это не блокирует принятый U2 checkpoint.
