@@ -1605,10 +1605,26 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const ordered=await connected("reorder_section",{sectionId:sId,direction:"down"});
   expect(await runWeb("reorder_section",{sectionId:wId,direction:"down"})).toMatchObject({value:{sortPosition:ordered.sortPosition},changed:true});
   const dest=await createFixtureCategory("Destination"),webDest=await createFixtureCategory("Web destination");
+  for(const [sectionId,topicId] of [[sId,"stage-f-structure-content"],[wId,"stage-f-structure-web-content"]]){
+   await forum.createTopicWithInitialPost({id:topicId,sectionId,authorId:"author",
+    titleRevision:{id:topicId+"-title",originalContent:"Structure retained question",sourceLocale:"en"},
+    initialPost:{id:topicId+"-first",topicId,authorId:"author",bodyRevision:{id:topicId+"-body",originalContent:"Structure retained body",sourceLocale:"en"}}});
+   await forum.createPost({id:topicId+"-answer",topicId,authorId:"other",bodyRevision:{id:topicId+"-answer-body",originalContent:"Retained answer",sourceLocale:"en"}});
+  }
+  const contentIds=["stage-f-structure-content","stage-f-structure-web-content"];
+  const retained=async()=>({
+   topics:(await client.query("select to_jsonb(t) value from forum_topics t where id=any($1::text[]) order by id",[contentIds])).rows,
+   posts:(await client.query("select to_jsonb(p) value from forum_posts p where topic_id=any($1::text[]) order by id",[contentIds])).rows,
+   notifications:(await client.query("select to_jsonb(n) value from forum_reply_notifications n where topic_id=any($1::text[]) order by id",[contentIds])).rows,
+   moves:(await client.query("select id from admin_history where action='topic.moved' and target_id=any($1::text[])",[contentIds])).rows,
+  });
+  const beforeMove=await retained();
   const moved=await connected("reparent_section",{sectionId:sId,targetCategoryId:dest.id});
   expect(await runWeb("reparent_section",{sectionId:wId,targetCategoryId:webDest.id})).toMatchObject({value:{categoryId:webDest.id,sortPosition:moved.sortPosition},changed:true});
   expect(moved).toMatchObject({target:{id:sId},parentCategoryId:dest.id,changed:true});
+  expect(await retained()).toEqual(beforeMove);
   const version=await structureVersion();
+  const beforeNoop=(await client.query("select count(*)::text count from admin_history")).rows[0].count;
   for(const [op,args] of [
    ["rename_category",{categoryId:id,name:"Renamed"}],["reorder_category",{categoryId:webDest.id,direction:"down"}],
    ["rename_section",{sectionId:sId,name:"Section renamed"}],["reorder_section",{sectionId:sId,direction:"up"}],
@@ -1617,6 +1633,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    expect(await connected(op,args)).toMatchObject({changed:false,version});
   }
   expect(await structureVersion()).toBe(version);
+  expect((await client.query("select count(*)::text count from admin_history")).rows[0].count).toBe(beforeNoop);
  });
  it("uses actual structure receipts to advance independent facts and append positions within a compound goal",async()=>{
   const category=await createFixtureCategory("Compound"),section=await createFixtureSection(category.id,"First");
@@ -1652,6 +1669,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await expect(readStructurePreparation(client,"manager","rename_section",{sectionId:HELP_SOLUTIONS_SERVICE_SECTION_ID,name:"Forbidden"})).rejects.toBeInstanceOf(StructureNotFoundError);
   await expect(readStructurePreparation(client,"manager","reparent_section",{sectionId:s.id,targetCategoryId:HELP_SOLUTIONS_CATEGORY_ID})).rejects.toBeInstanceOf(StructureConflictError);
   expect((await structureWeb("rename_category",{categoryId:a.id,name:"Denied"},"other")).data).toMatchObject({error:"forbidden"});
+  await client.query(`insert into "user"(id,name,email) values('structure-move-only','Move only','move-only@test.invalid'); insert into authz_roles(id,slug,display_name) values('structure-move-only','structure-move-only','Move only'); insert into authz_role_permissions(role_id,permission_key) values('structure-move-only','forum.topic.move'); insert into authz_user_roles(user_id,role_id) values('structure-move-only','structure-move-only')`);
+  expect((await structureWeb("rename_section",{sectionId:s.id,name:"Denied"},"structure-move-only")).data).toMatchObject({error:"forbidden"});
  });
  it("rolls back structure mutation, native version and History together with a failed durable receipt",async()=>{
   const category=await createFixtureCategory("Rollback"),actor=await grant(),write=await structureCommand(actor,"create_section",{categoryId:category.id,name:"Never created"});
