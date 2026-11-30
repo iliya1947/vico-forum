@@ -233,10 +233,12 @@ export class PostgresOverviewRequests {
 
   private async storedMoveVisibility(row: OverviewRequestRow): Promise<boolean | undefined> {
     if (row.tool !== "move_topic") return undefined;
-    const value = (await this.db.query<{ visibility: unknown }>(
-      "select case when finished_at is null then input->\'moveVisibility\' else result->\'moveVisibility\' end as visibility from forum_control_request where id=$1", [row.id])).rows[0]?.visibility;
-    if (typeof value !== "boolean") throw new ForumControlDenied();
-    return value;
+    const saved = (await this.db.query<{ visibility: unknown; hidden: unknown }>(
+      "select case when finished_at is null then input->'moveVisibility' else result->'moveVisibility' end as visibility, " +
+      "result->'isHidden' as hidden from forum_control_request where id=$1", [row.id])).rows[0];
+    if (typeof saved?.visibility !== "boolean" || (saved.hidden === true && !saved.visibility))
+      throw new ForumControlDenied();
+    return saved.visibility;
   }
 
   private async admitCommandStatus(row: OverviewRequestRow, grant: ForumControlGrant) {
@@ -1096,10 +1098,11 @@ export class PostgresOverviewRequests {
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null; structureVersion?: string; oldSectionId?: string; currentSectionId?: string; oldCategoryId?: string; targetCategoryId?: string; visibilityVersion?: number; isHidden?: boolean } = {}): Promise<OverviewRequestRow | null> {
+    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string | null; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null; structureVersion?: string; oldSectionId?: string; currentSectionId?: string; oldCategoryId?: string; targetCategoryId?: string; visibilityVersion?: number; isHidden?: boolean } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
     const signalKind = await this.storedSignalKind(claimed);
     const moveVisibility = await this.storedMoveVisibility(claimed);
+    if (fields.isHidden === true && moveVisibility !== true) throw new Error("Missing hidden Move admission");
     if (fields.signalKind !== undefined && fields.signalKind !== signalKind) throw new Error("Canonical signal kind changed");
     const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
       op: claimed.tool, status, code, ...fields, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) };
@@ -1514,7 +1517,8 @@ export class PostgresOverviewRequests {
         const effect = structureReceipt(row.tool, payload);
         return effect ? { ...receipt, ...effect } : null;
       }
-      if (["sortPosition", "parentCategoryId", "neighborId", "neighborPosition"].some(key => Object.hasOwn(payload, key))) return null;
+      if (["sortPosition", "parentCategoryId", "neighborId", "neighborPosition", "structureVersion", "oldSectionId", "currentSectionId",
+        "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden", "moveVisibility"].some(key => Object.hasOwn(payload, key))) return null;
       if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== topicWriteTargetKind(row.tool) ||
           typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
           (Object.hasOwn(payload, "eventId") && (!payload.changed || !isTransportUuid(payload.eventId)))) return null;
