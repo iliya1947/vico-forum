@@ -1,12 +1,12 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
-import { normalizeCorrectedSourceLocale, validateVisibilityCommand } from "../../db/forum-service";
+import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, type HelpSolutionModerationStatus, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
 import { effectivePermission } from "../../db/authorization-repository";
-import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isPostTargetWrite, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isPostTargetWrite, isModerationPreparation, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -29,6 +29,7 @@ function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
   if (error instanceof ForumStateConflictError) return new TopicFlagWriteRejected("stale",
     tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed"
+      : tool === "set_help_solution_moderation" ? "help-moderation-baseline-changed"
       : isVisibilityWriteTool(tool) ? "visibility-baseline-changed"
       : isLocaleWriteTool(tool) ? "source-locale-baseline-changed"
       : tool === "set_topic_solved" || tool === "set_best_answer" ? "topic-solution-baseline-changed" : "topic-closure-baseline-changed");
@@ -123,6 +124,14 @@ function sameBaseline(a: TopicPreparation, b: TopicPreparation): boolean {
     Object.hasOwn(b, key) && Reflect.get(b, key) === value);
 }
 
+function readSupersededIds(value: unknown): string[] | null {
+  if (!Array.isArray(value) || value.length > 100 || !value.every(id => typeof id === "string" && id.trim().length > 0 && id.length <= 2048) ||
+      new Set(value).size !== value.length) return null;
+  return value;
+}
+function sameIds(a: string[], b: string[]): boolean {
+  return a.length === b.length && a.every(id => b.includes(id));
+}
 function validCommentId(id: string): boolean {
   return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && String(Number(id)) === id;
 }
@@ -217,6 +226,9 @@ export class PostgresOverviewRequests {
     const revisions = new Map<string | null, { initialRevisionId: string; initialLocale: string; revisionId: string; sourceLocale: string }>();
     const postVisibility = new Map<string, { initialVersion: number; initialHidden: boolean; initialRevisionId: string; version: number; hidden: boolean }>();
     let topicHidden = isVisibilityPreparation(baseline) ? baseline.topicHidden : false;
+    const removedSignals = new Set<string>();
+    let moderationEffect: { answerId: string; initialStatus: string | null; initialReason: string | null; initialKind: string | null;
+      initialPosition: string; status: string | null; reason: string | null; kind: string | null; position: string } | undefined;
     // Only an explicitly declared dependency can supply a new flag version.
     // Other prepared fields remain exactly as inspected; no live rebase.
     for (const index of selected.after ?? []) {
@@ -267,6 +279,12 @@ export class PostgresOverviewRequests {
                 (postVisibility.get(original.postId) === undefined && previous.hidden))
               throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
             expected = { ...expected, postVisibilityVersion: version };
+          }
+          if (isModerationPreparation(expected) && expected.answerPostId === original.postId) {
+            if (expected.answerVisibilityVersion !== previous.version || expected.answerRevisionId !== actualRevision ||
+                (postVisibility.get(original.postId) === undefined && previous.hidden))
+              throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+            expected = { ...expected, answerVisibilityVersion: version };
           }
           if (isSolutionPreparation(expected)) {
             if (expected.candidatePostId === original.postId) {
@@ -324,6 +342,10 @@ export class PostgresOverviewRequests {
             throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
           expected = { ...expected, targetRevisionId: receipt.revisionId };
         }
+        if (isModerationPreparation(expected) && expected.answerPostId === original.postId) {
+          if (expected.answerRevisionId !== previous.revisionId) throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+          expected = { ...expected, answerRevisionId: receipt.revisionId };
+        }
         if (isSolutionPreparation(expected) && original.postId !== null) {
           if (expected.candidatePostId === original.postId) {
             if (expected.candidateRevisionId !== previous.revisionId) throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
@@ -337,8 +359,60 @@ export class PostgresOverviewRequests {
         revisions.set(original.postId, { ...previous, revisionId: receipt.revisionId, sourceLocale });
         continue;
       }
+      if (predecessor.op === "set_help_solution_moderation") {
+        const ids = readSupersededIds(receipt.supersededSignalIds);
+        if (!isModerationPreparation(original) || !ids || receipt.target.kind !== "topic" || receipt.target.id !== baseline.topicId ||
+            Object.hasOwn(receipt, "revisionId") || typeof receipt.version !== "string" ||
+            !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) || BigInt(receipt.version) > 9223372036854775807n ||
+            expected.bestAnswerPostId !== original.answerPostId || !expected.isSolved ||
+            expected.solutionVersion !== original.solutionVersion)
+          throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+        const visible = postVisibility.get(original.answerPostId), revised = revisions.get(original.answerPostId);
+        if ((visible && (visible.initialHidden || visible.hidden || visible.initialVersion !== original.answerVisibilityVersion ||
+              visible.initialRevisionId !== original.answerRevisionId)) ||
+            (revised && revised.initialRevisionId !== original.answerRevisionId))
+          throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+        const previous = moderationEffect ?? { answerId: original.answerPostId, initialStatus: original.moderationStatus,
+          initialReason: original.moderationReason, initialKind: original.moderationReasonKind, initialPosition: original.moderationPosition,
+          status: original.moderationStatus, reason: original.moderationReason, kind: original.moderationReasonKind, position: original.moderationPosition };
+        if (previous.answerId !== original.answerPostId || previous.initialStatus !== original.moderationStatus ||
+            previous.initialReason !== original.moderationReason || previous.initialKind !== original.moderationReasonKind ||
+            previous.initialPosition !== original.moderationPosition ||
+            !sameIds(ids, parseAffectedSignals(original.affectedSignalIds)!.filter(id => !removedSignals.has(id))))
+          throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+        const status = predecessor.args.status as HelpSolutionModerationStatus | null;
+        const reason = normalizeHelpModerationReason(status, predecessor.args.outdatedReason as string | null);
+        const changed = previous.status !== status || previous.reason !== reason || previous.kind !== null;
+        if (receipt.changed !== (changed || ids.length > 0) ||
+            (changed ? !isTransportUuid(receipt.eventId) || BigInt(receipt.version) <= BigInt(previous.position)
+              : Object.hasOwn(receipt, "eventId") || receipt.version !== previous.position))
+          throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
+        if (isModerationPreparation(expected)) {
+          if (expected.answerPostId !== original.answerPostId || expected.moderationStatus !== previous.status ||
+              expected.moderationReason !== previous.reason || expected.moderationReasonKind !== previous.kind ||
+              expected.moderationPosition !== previous.position || expected.answerRevisionId !== (revised?.revisionId ?? original.answerRevisionId) ||
+              expected.answerVisibilityVersion !== (visible?.version ?? original.answerVisibilityVersion))
+            throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+          expected = { ...expected, moderationStatus: status, moderationReason: reason, moderationReasonKind: null, moderationPosition: receipt.version,
+            affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !ids.includes(id))) };
+        }
+        if (isSolutionPreparation(expected)) {
+          if (expected.candidatePostId === original.answerPostId) {
+            if (expected.candidateModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+            expected = { ...expected, candidateModeration: status };
+          }
+          if (expected.bestAnswerPostId === original.answerPostId && expected.previousAnswerRevisionId !== null) {
+            if (expected.previousAnswerModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+            expected = { ...expected, previousAnswerModeration: status };
+          }
+          expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !ids.includes(id))) };
+        }
+        ids.forEach(id => removedSignals.add(id));
+        moderationEffect = { ...previous, status, reason, kind: null, position: receipt.version };
+        continue;
+      }
       if (receipt.target.kind !== "topic" || receipt.target.id !== baseline.topicId || Object.hasOwn(receipt, "revisionId") ||
-          typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) ||
+          Object.hasOwn(receipt, "supersededSignalIds") || typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) ||
           String(BigInt(receipt.version)) !== receipt.version || BigInt(receipt.version) > 9223372036854775807n)
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
       const pin = isPinWriteTool(predecessor.op);
@@ -360,6 +434,14 @@ export class PostgresOverviewRequests {
       else {
         if (!isSolutionPreparation(original) || (predecessor.op === "set_best_answer" && !selectedAnswer))
           throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+        if (changed) {
+          if (isModerationPreparation(expected) && predecessor.op === "set_best_answer")
+            throw new TopicFlagWriteRejected("stale", "causal-help-answer-changed");
+          const superseded = parseAffectedSignals(original.affectedSignalIds)!;
+          superseded.forEach(id => removedSignals.add(id));
+          if (isModerationPreparation(expected)) expected = { ...expected,
+            affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
+        }
         if (isSolutionPreparation(expected) && changed) {
           const beforeSignals = parseAffectedSignals(expected.affectedSignalIds)!;
           const superseded = new Set(parseAffectedSignals(original.affectedSignalIds)!);
@@ -607,7 +689,7 @@ export class PostgresOverviewRequests {
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { target?: { kind: "topic" | "post"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string } = {}): Promise<OverviewRequestRow | null> {
+    fields: { target?: { kind: "topic" | "post"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[] } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
     const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
       op: claimed.tool, status, code, ...fields };
@@ -673,8 +755,20 @@ export class PostgresOverviewRequests {
         const solution = isSolutionWriteTool(request.tool);
         const locale = isLocaleWriteTool(request.tool);
         const visibility = isVisibilityWriteTool(request.tool);
-        let outcome: { changed: boolean; version?: string; revisionId?: string; historyEventId: string | null };
-        if (visibility) {
+        const moderation = request.tool === "set_help_solution_moderation";
+        let outcome: { changed: boolean; version?: string; revisionId?: string; historyEventId: string | null; supersededSignalIds?: string[] };
+        if (moderation) {
+          if (!isModerationPreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
+          const status = selected.args.status as HelpSolutionModerationStatus | null;
+          outcome = await applyHelpSolutionModeration(tx, actor.topicId, status,
+            normalizeHelpModerationReason(status, selected.args.outdatedReason as string | null), actor.actorId,
+            expected.answerPostId, measure, { admit: async () => {
+              const baseline = await prepared.admit();
+              if (!isModerationPreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+              return baseline;
+            } });
+        } else if (visibility) {
           if (!isVisibilityPreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
           const input = { ...actor, hidden: request.tool.startsWith("hide"), expectedVisibilityVersion: expected.targetVisibilityVersion,
@@ -717,12 +811,13 @@ export class PostgresOverviewRequests {
         }
         const version = outcome.version;
         if (locale ? !outcome.revisionId : version === undefined) throw new Error("Missing canonical write version");
-        const code = (visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
+        const code = (moderation ? "help-moderation-" : visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
           (outcome.changed ? "changed" : "already-set");
         const finished = await this.writeReceipt(claimed, "committed", code, {
           target: { kind: isPostTargetWrite(request.tool) ? "post" : "topic", id: (isLocalePreparation(expected) || isVisibilityPreparation(expected)) ? expected.postId ?? expected.topicId : expected.topicId },
           changed: outcome.changed, ...(locale ? { revisionId: outcome.revisionId } : { version }),
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
+          ...(moderation ? { supersededSignalIds: outcome.supersededSignalIds } : {}),
         });
         if (!finished) throw new TopicFlagWriteRejected("stale", "delivery-expired");
         return finished;
@@ -906,7 +1001,16 @@ export class PostgresOverviewRequests {
       if (row.outcome !== "committed") return receipt;
       if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== (isPostTargetWrite(row.tool) ? "post" : "topic") ||
           typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
-          (payload.changed ? !isTransportUuid(payload.eventId) : Object.hasOwn(payload, "eventId"))) return null;
+          (Object.hasOwn(payload, "eventId") && (!payload.changed || !isTransportUuid(payload.eventId)))) return null;
+      if (row.tool === "set_help_solution_moderation") {
+        const ids = readSupersededIds(payload.supersededSignalIds);
+        if (!ids || Object.hasOwn(payload, "revisionId") || typeof payload.version !== "string" ||
+            !/^(0|[1-9][0-9]{0,18})$/.test(payload.version) || BigInt(payload.version) > 9223372036854775807n ||
+            payload.changed !== (Object.hasOwn(payload, "eventId") || ids.length > 0)) return null;
+        return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
+          version: payload.version, supersededSignalIds: ids, ...(payload.eventId ? { eventId: payload.eventId } : {}) };
+      }
+      if (Object.hasOwn(payload, "supersededSignalIds") || (payload.changed && !isTransportUuid(payload.eventId))) return null;
       if (isLocaleWriteTool(row.tool)) {
         if (Object.hasOwn(payload, "version") || typeof payload.revisionId !== "string" || !payload.revisionId ||
             (payload.changed && !isTransportUuid(payload.revisionId))) return null;
