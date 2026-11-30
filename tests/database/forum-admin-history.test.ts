@@ -358,7 +358,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const targets=[{targetIndex:0,steps:[{
    inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||isPostTargetWrite(tool)?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{}),...(isVisibilityWriteTool(tool)?{reason}:{}),...(tool==="set_help_solution_moderation"?{status,outdatedReason}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
    target:{kind:isPostTargetWrite(tool)?"post":"topic",id:isPostTargetWrite(tool)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
-   consequences:[],dependencies:["topic:"+topicId],
+   consequences:[],dependencies:["topic:"+topicId,...("affectedSignalIds" in baseline?parseAffectedSignals(baseline.affectedSignalIds)!.map(id=>"help-signal:"+id):[])],
   }]}];
   const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode:"single",targets}));
   const manifest={taskId,digest,mode:"single",targets};
@@ -1276,6 +1276,13 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await forum.confirmHelpDuplicate(id,original,"manager");
   await forum.removeHelpDuplicate(id,"manager",(await duplicateState(id))[0].id);
   expect(await store.completeTopicFlag(confirm.claim,client)).toMatchObject({outcome:"stale",code:"help-duplicate-baseline-changed"});
+  const rootAba="stage-f-dup-root-aba",rootOriginal=rootAba+"-original",rootOther=rootAba+"-other";
+  for(const target of [rootAba,rootOriginal,rootOther])await topic(target);
+  const rootClaim=await duplicateClaim(actor,rootAba,"confirm_help_duplicate",{originalTopicId:rootOriginal});
+  await forum.confirmHelpDuplicate(rootOriginal,rootOther,"manager");
+  await forum.removeHelpDuplicate(rootOriginal,"manager",(await duplicateState(rootOriginal))[0].id);
+  expect(await store.completeTopicFlag(rootClaim.claim,client)).toMatchObject({outcome:"stale",code:"help-duplicate-baseline-changed"});
+  expect(await duplicateState(rootAba)).toEqual([]);
   const other="stage-f-dup-rollback",otherOriginal=other+"-original";await topic(other);await topic(otherOriginal);
   const otherSignal=await forum.createHelpSignal({kind:"duplicate",topicId:other,actorId:"author",proposedOriginalTopicId:otherOriginal});
   const rollbackConfirm=await duplicateClaim(actor,other,"confirm_help_duplicate",{originalTopicId:otherOriginal});
