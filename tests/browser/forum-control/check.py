@@ -378,7 +378,7 @@ def run():
         names = [x["name"] for x in mcp(both["access_token"], "tools/list", {}).json()["result"]["tools"]]
         assert len(names) == len(set(names))
         assert {"pin_topic", "unpin_topic"} <= set(names)
-        assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer"} <= set(names)
+        assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale"} <= set(names)
         assert "create_custom_role" not in names and "deactivate_account" not in names and "hide_topic" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
@@ -661,6 +661,43 @@ def run():
         assert all("stage-f-private-answer" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-solution-causal", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        title_args = {"topicId": a, "sourceLocale": "he"}
+        post_args = {"topicId": a, "postId": a + "-answer", "sourceLocale": "ru"}
+        locale_task = prepare_group("compound", [[("correct_topic_title_locale", title_args), ("correct_post_locale", post_args)]])
+        assert locale_task["targets"][0]["steps"][1]["after"] == [0]
+        title_receipt = call_write("correct_topic_title_locale", coords(locale_task, 0, 0))
+        post_receipt = call_write("correct_post_locale", coords(locale_task, 0, 1))
+        assert title_receipt["status"] == post_receipt["status"] == "committed"
+        assert title_receipt["changed"] and post_receipt["changed"]
+        assert title_receipt["target"] == {"kind": "topic", "id": a}
+        assert post_receipt["target"] == {"kind": "post", "id": a + "-answer"}
+        assert "version" not in title_receipt and "version" not in post_receipt
+        assert call_write("correct_post_locale", coords(locale_task, 0, 1)) == post_receipt
+        reset_introspection_budget()
+        projection = completed_tool("read_topic", {"topicId": a})["result"]["projection"]
+        assert projection["title"]["id"] == title_receipt["revisionId"]
+        assert projection["title"]["sourceLocale"] == "he"
+        assert projection["title"]["originalContent"] == a + "-private-title"
+        corrected = next(p for p in projection["posts"] if p["id"] == a + "-answer")
+        assert corrected["body"]["id"] == post_receipt["revisionId"]
+        assert corrected["body"]["sourceLocale"] == "ru"
+        assert corrected["body"]["originalContent"] == "stage-f-private-answer"
+        assert states(progress(locale_task)) == [["committed", "committed"]]
+        noop_task = prepare_group("single", [[("correct_post_locale", post_args)]])
+        noop = call_write("correct_post_locale", coords(noop_task, 0, 0))
+        assert noop["status"] == "committed" and noop["changed"] is False
+        assert noop["revisionId"] == post_receipt["revisionId"] and "eventId" not in noop
+        reset_introspection_budget()
+        actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+            if e["eventId"] in {title_receipt["eventId"], post_receipt["eventId"]}]
+        assert [e["action"] for e in actual] == ["post.sourceLocaleCorrected", "topic.sourceLocaleCorrected"]
+        assert all("stage-f-private-answer" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-source-locale", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
