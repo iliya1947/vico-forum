@@ -3,9 +3,11 @@ import type { AuthorizationCapability } from "./authorization-service";
 import { effectivePermission } from "./authorization-repository";
 import { assertActiveAccount } from "./account-state";
 import { assertNoActiveUserMeasureRestrictionPg } from "./user-measure-policy";
-import { StructureForbiddenError, StructureInvariantError, StructureValidationError } from "./forum-structure";
+import { StructureForbiddenError, StructureInvariantError, StructureValidationError, StructureConflictError } from "./forum-structure";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "./forum-identifiers";
 import { decodeStructureCursor, encodeStructureCursor, literalPattern, structureIdentity, type StructureBrowseScope } from "./structure-browse";
+
+import type { TopicMovePreparation } from "./topic-move";
 
 export interface TopicMoveContext {
   actorId:string; topicId:string; currentSection:{id:string;name:string;category:{id:string;name:string}};
@@ -53,6 +55,29 @@ export class PostgresForumStructureReader implements ForumStructureReader {
       if(structureVersion===null)throw new StructureInvariantError("Structure singleton missing");
       if (!topic || (topic.isHidden && !await effectivePermission(client,actorId,"forum.content.visibility.manage",this.ownerUserId))) return undefined;
       return {actorId,...topic,structureVersion};
+    });
+  }
+  /** Exact source-free preparation, using the same protected snapshot admission. */
+  async prepareMove(actorId: string, topicId: string, targetSectionId: string): Promise<TopicMovePreparation | undefined> {
+    structureIdentity(topicId); structureIdentity(targetSectionId);
+    return this.snapshot(actorId, true, async client => {
+      const result = await client.query<Omit<TopicMovePreparation, "structureVersion" | "targetSectionId" | "targetCategoryId"> & { structureVersion: string | null }>(
+        `select t.id as "topicId",t.section_id as "oldSectionId",s.category_id as "oldCategoryId",
+          t.location_version::text as "locationVersion",t.visibility_version as "visibilityVersion",t.is_hidden as "isHidden",
+          (select version::text from forum_structure_state where id=1) as "structureVersion"
+          from forum_topics t join forum_sections s on s.id=t.section_id join forum_categories c on c.id=s.category_id
+          where t.id=$1 and s.id<>$2 and c.id<>$3`, [topicId, HELP_SOLUTIONS_SERVICE_SECTION_ID, HELP_SOLUTIONS_CATEGORY_ID]);
+      const source = result.rows[0];
+      if (!source || (source.isHidden && !await effectivePermission(client,actorId,"forum.content.visibility.manage",this.ownerUserId))) return undefined;
+      if (source.structureVersion === null) throw new StructureInvariantError("Structure singleton missing");
+      const destination = (await client.query<{category_id:string}>(
+        "select s.category_id from forum_sections s join forum_categories c on c.id=s.category_id where s.id=$1", [targetSectionId])).rows[0];
+      if (!destination) return undefined;
+      if (targetSectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID || destination.category_id === HELP_SOLUTIONS_CATEGORY_ID)
+        throw new StructureConflictError("reserved-destination");
+      if (source.oldSectionId !== targetSectionId && source.locationVersion === "9223372036854775807")
+        throw new StructureConflictError("version-exhausted");
+      return { ...source, structureVersion: source.structureVersion, targetSectionId, targetCategoryId: destination.category_id };
     });
   }
   async listDestinations(actorId:string,query:DestinationQuery) {
