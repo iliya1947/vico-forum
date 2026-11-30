@@ -693,7 +693,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    expect([actual.isSolved,actual.solutionVersion,actual.bestAnswerPostId===connected+"-answer"])
     .toEqual([expected.isSolved,expected.solutionVersion,expected.bestAnswerPostId===web+"-answer"]);
    const receipt=(await state(write.row.id)).result;
-   expect(receipt).toMatchObject({changed,version,target:{kind:"topic",id:connected}});
+   expect(receipt).toMatchObject({changed,version,target:{kind:"topic",id:connected},supersededSignalIds:[]});
    if(changed)expect((await client.query("select action,target_id from admin_history where id=$1",[receipt.eventId])).rows)
     .toEqual([{action:op==="set_topic_solved"?"topic.solved":"topic.bestAnswerChanged",target_id:connected}]);
    else expect(receipt).not.toHaveProperty("eventId");
@@ -715,7 +715,9 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   for(let index=0;index<3;index++){
    const write=await admitStep(actor,task.request(0,index));
    expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
-   versions.push((await state(write.row.id)).result.version);
+   const receipt=(await state(write.row.id)).result;
+   if(index<2)expect(receipt.supersededSignalIds).toEqual(index===0?[signal.id]:[]);
+   versions.push(receipt.version);
   }
   expect(versions).toEqual(["1","2","1"]);
   expect(await repository.readTopicFlagPreparation(id)).toMatchObject({isSolved:true,bestAnswerPostId:id+"-answer",isClosed:true,solutionVersion:2});
