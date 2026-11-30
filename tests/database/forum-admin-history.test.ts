@@ -1226,6 +1226,22 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const removed=await finishDuplicate(actor,fresh);
   expect(removed).toMatchObject({appealId:null,appealOutcome:null,relationshipId:relation.id,supersededSignalIds:[]});
  });
+ it("serializes overlapping third-topic terminal signal effects in a compound goal",async()=>{
+  const a="stage-f-dup-overlap-a",b=a+"-root",c="stage-f-dup-overlap-c",d=c+"-root";
+  for(const id of [a,b,c,d])await topic(id);
+  const signal=await forum.createHelpSignal({kind:"duplicate",topicId:c,actorId:"other",proposedOriginalTopicId:a});
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:a,op:"confirm_help_duplicate",originalTopicId:b},
+   {topicId:c,op:"confirm_help_duplicate",originalTopicId:d}]]);
+  expect(task.manifest.targets[0].steps[1].after).toEqual([0]);
+  for(let i=0;i<2;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   expect((await state(write.row.id)).result.supersededSignalIds).toEqual(i===0?[signal.id]:[]);
+  }
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("superseded");
+  expect((await duplicateState(a))[0]).toMatchObject({original_topic_id:b,removed:false});
+  expect((await duplicateState(c))[0]).toMatchObject({original_topic_id:d,removed:false});
+ });
  it("rejects changed signal scope and duplicate relationship ABA, and preserves all native effects on receipt rollback",async()=>{
   const id="stage-f-dup-stale",original=id+"-original";await topic(id);await topic(original);
   const actor=await grant();
