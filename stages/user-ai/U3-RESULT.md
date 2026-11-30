@@ -1,0 +1,16 @@
+# U3 author implementation — WIP (01.12.2026)
+
+**Status: incomplete; no coordinator handoff.** #410 draft, exact WIP head `1be1c400f80679c522211f67a7c863ddcd29f4b9`, accepted U2 base `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`. Ada retains U3.
+
+## Implemented
+- `db/forum-retrieval-source.ts`: one bounded SQL snapshot per <=16 topic IDs, owner-matched current revisions, visible topic and visible post excerpts only, question / selected visible answer / up to four deterministic additional replies; normalized tag-key inventory, exact Help corpus, current metadata, no author/profile/attachment/draft/history/private moderation reason projection.
+- `db/forum-retrieval-document.ts`: bounded UTF-8 fixture input, distinct source signature and input digest, conservative obvious credential/contact exclusion (not a complete detector or real egress authorization), fixture-only model-ID convention, finite normalized 256-dimensional vector validation.
+- `db/forum-retrieval.ts`: delegates whole-forum/Help lexical fallback unchanged to canonical existing readers. No new route, worker, scheduler, real AI or external provider.
+- `db/forum-retrieval-document.test.ts` and `tests/database/forum-retrieval-source.test.ts`: authored unit/PG17 projection cases. They are not yet run in project dependencies / PostgreSQL.
+
+## Author evidence and limitations
+- All 3 module bytes independently matched Git blob IDs; isolated TypeScript 5.8.3 strict compilation against narrow dependency contract stubs, Node 22.16.0 isolated assertions on actual module code **55 PASS**. This is not full project typecheck or real SQL execution. Checked sparse arrays, ID/vector limits, Unicode budget, revision/input distinction, metadata reuse, obvious credential rejection, fallback delegation and mock SQL output mapping.
+- Actual PostgreSQL 17/pgvector server and complete checkout/dependencies not available locally. Official package installation attempt failed due to DNS. Do not claim actual migration/catalog hashes or full DB behavior. No CI/acceptance launched/analyzed.
+- Verified source-level reverse consumers: canonical create/reply, current title/post revision and locale change, hide/restore, best-answer, topic-tag paths; topic move/closure/solved metadata should rehydrate current without unnecessary embedding. Need complete lifecycle design and verification before handoff.
+- pgvector extension: database-wide namespace and parallel isolated-schema fixtures matter; existing plain postgres:17 disposable images lack pgvector. Plan a real PG17 fixture environment, coordinate extension installation/schema reset without deleting concurrently used extension types, keep accepted migrations unchanged, generate and verify actual Drizzle snapshot/manifest/grants; no guessed catalog hashes.
+- Remaining: derived schema/migration, generation invalidation in canonical transactions, claim/lease/CAS/retry/reconcile/backfill/cleanup, same-snapshot current source revalidation, semantic read guard, fixture drain, lifecycle/concurrency PG tests, reverse-consumer checks, full author verification. Need composite ordering index to bound per-topic source selection work; reader currently bounds results, not necessarily rows scanned. Existing UI/production behavior unchanged; U4 prohibited before U3 PASS.

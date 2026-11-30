@@ -53,6 +53,7 @@
 - U2 PR: `#406`, branch `feature/user-ai-u2`; accepted exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; coordinator checkpoint **PASS**. Review: `stages/user-ai/U2-REVIEW.md`.
 - U3 draft PR: `#410`, branch `feature/user-ai-u3`, base `feature/user-ai-u2` exactly at accepted U2 head.
 - U3 setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`.
+- U3 WIP head: `1be1c400f80679c522211f67a7c863ddcd29f4b9`. Ада продолжает implementation; **не handoff**. Bounded retrieval reader, fixture input/vector contract, lexical foundation and tests committed; migration/lifecycle/lease/backfill remain. [WIP evidence and limitations](stages/user-ai/U3-RESULT.md).
 
 U2 final evidence: main CI `46530422211` PASS, direct U2 `46530421977` PASS all 15 groups, all exact-head generic/regression acceptance PASS; F01–F09 CLOSED. #406 remains intermediate draft and is not merged.
 
