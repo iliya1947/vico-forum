@@ -17,6 +17,7 @@ import { loader as adminUsers } from "../../routes/admin-users";
 import { loader as hiddenQueue } from "../../routes/admin-forum-content";
 import { loader as inspect } from "../../routes/admin-forum-inspect";
 import { loader as hiddenAttachment } from "../../routes/admin-forum-hidden-attachment";
+import { action as upload } from "../../routes/attachment-upload";
 import { loader as publicAttachment } from "../../routes/attachment-download";
 import { loader as managerMeasures, action as measureCreate } from "../../routes/admin-measures";
 import { loader as managerMeasure, action as measureAction } from "../../routes/admin-measure";
@@ -169,6 +170,31 @@ describe("P2 B11 production administrative routes over shared state", () => {
     await f.switchTo(member);
     expect((await ownMeasure({params:{locale,measureId},context:await f.context()})).data.measure).toMatchObject({status:"lifted",version:4});
     expect(await (await f.context()).get(userMeasureContext).activeRestrictions(member)).toEqual([]);
+  });
+
+  it("rejects guest and inactive administrative requests without changing baseline", async () => {
+    for (const actor of ["guest", "inactive"] as const) {
+      const f = setup(actor);
+      const before = JSON.stringify(f.base);
+      await expect(adminForum(await f.get())).rejects.toMatchObject({status:401});
+      await expect(ownMeasures({params:{locale},context:await f.context()})).rejects.toMatchObject({status:401});
+      expect(await createCategory(await f.args({intent:"createCategory",editorActorId:f.base.ownerUserId,expectedStructureVersion:"0",name:"Forbidden"}))).toMatchObject({init:{status:401}});
+      expect(JSON.stringify(f.base)).toBe(before);
+    }
+  });
+
+  it("enforces a newly issued upload restriction through the real attachment action", async () => {
+    const f = setup("owner"), member = f.base.actorIds.member;
+    expect(await measureCreate({...await f.args({intent:"create",measureId:crypto.randomUUID(),targetId:member,reason:"Limit uploads",expiresAt:"",restriction:"attachments.upload"}),params:{locale}})).toMatchObject({status:302});
+    await f.switchTo(member);
+    const body = "preview attachment";
+    const request = new Request(origin + "/api/attachments", { method:"POST", headers:{
+      Origin:origin, "Content-Type":"text/plain",
+      "X-Vico-Editor-Context":encodeURIComponent("section:sample-section:new"),
+      "X-Vico-Operation-Id":crypto.randomUUID(), "X-Vico-Attachment-Id":crypto.randomUUID(),
+      "X-Vico-Attachment-Name":"notes.txt", "X-Vico-Attachment-Size":String(new TextEncoder().encode(body).length),
+    }, body });
+    expect((await upload({request,context:await f.context(request)})).status).toBe(403);
   });
 
   it("filters only effective administrative permissions, retaining raw authority and Owner immunity", async () => {

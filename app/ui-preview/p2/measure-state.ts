@@ -67,11 +67,11 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
       restrictions:[...row.restrictions],usedAppeals:list.length,pendingAppeal:active(row)&&list.some(a=>a.status==="pending") };
   }
   function record(actorId: string, row: Measure, action: UserMeasureHistoryChange["action"], reason: string,
-    before: UserMeasureHistoryState | null, options: Partial<Pick<UserMeasureHistoryChange["context"],"operationId"|"fingerprint"|"appealId"|"outcome"|"remedy">> = {}, at = clock()) {
+    before: UserMeasureHistoryState | null, options: Partial<Pick<UserMeasureHistoryChange["context"],"operationId"|"fingerprint"|"appealId"|"outcome"|"remedy">> = {}, at = clock(), eventId?: string) {
     forum.recordHistory(actorId, { action,targetType:"user-measure",targetId:row.id,targetLabel:target(row.targetUserId).identity.name,
-      reason,context:{targetUserId:row.targetUserId,before,after:copyState(row),...options} },at);
+      reason,context:{targetUserId:row.targetUserId,before,after:copyState(row),...options} },at,eventId);
   }
-  for (const row of measures.values()) record(row.issuerId,row,"measure.created",row.reason,null,{},row.createdAt);
+  for (const row of measures.values()) record(row.issuerId,row,"measure.created",row.reason,null,{},row.createdAt,row.id);
   function detail(row: Measure): UserMeasureDetail {
     const timeline: UserMeasureTimelineEvent[] = forum.history.flatMap(event => {
       const change=event.change;
