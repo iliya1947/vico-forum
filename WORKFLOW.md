@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 repeat CI `46510432262`: **checks SUCCESS, database SUCCESS**, 285/285 test files, 3615/3615 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B12 extended coordinator diagnosis → Мира**. Exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged. Source architecture review PASS; CI `46521471416`: `database` SUCCESS, `checks` FAILURE at Typecheck. Первый TS2322 finding подтверждён, но handoff исполнителю отложен: Мира завершает полный доступный B12 diagnostic pass и собирает единый corrective package. P3/B13 не начинать.
+- Активно: **P2-B12 consolidated correction → Лена**. Exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged. Мира завершила полный доступный B12 source/contract/anti-drift pass: архитектурная граница PLAN PASS, current main complaint route/context inventory не дрейфовал, подтверждён один defect — Typecheck `TS2322` в `complaints-state.ts:336`. CI `46521471416`: `database` SUCCESS; `checks` остановлен на Typecheck, поэтому Test/Build/UI-preview build на этом exact head не проверены. P3/B13 не начинать до нового PASS.
 
 Внутренние B12–B15 — delivery labels внутри уже спланированного P2. После PASS направление не определяется заново.
 
@@ -76,13 +76,15 @@ B12 readiness:
 - Confirmed error recorded in existing local AGENT_ERRORS.md by Mira; corresponding global journal addition staged in existing docs PR #374, not merged.
 - No tests/typecheck/build/browser/CI run by Lena before handoff.
 
-### B12 coordinator checkpoint attempt — FAIL / extended diagnosis
+### B12 coordinator checkpoint attempt — FAIL / consolidated correction to Lena
 
 - Coordinator source review of corrected B11→B12 diff on exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`: **PASS**. Current main contracts rechecked: 4/4 complaint contexts and 22/22 methods; forbidden receipt/replay, CAS/version engine, rate-budget and recipient fanout emulation are absent. Production change remains the narrow type-only `ComplaintsRepositoryPort` seam.
 - CI `46521471416`: `database` **SUCCESS** including PostgreSQL 17 migrations/schema/privilege/recovery, Workers smoke, Complaints HTTP smoke and AccountState/Owner smokes.
 - `checks` **FAILURE** at Typecheck before tests/builds. Exact compiler error: `app/ui-preview/p2/complaints-state.ts(336,13) TS2322` — preview repository `readCase` can return `decision: null`, while current structural `ComplaintsRepositoryPort.readCase` requires a non-null decision object.
-- Confirmed finding #1: make the B12 preview implementation satisfy the current production repository contract without widening scope or reintroducing backend-parity machinery. `readCase().decision` currently violates the structural port type.
-- **Do not start correction yet.** Mira is continuing the full available B12 diagnostic pass after the blocking Typecheck failure and will issue one consolidated corrective package rather than serial one-finding handoffs.
+- **Consolidated finding — one confirmed defect after full available pass:** `app/ui-preview/p2/complaints-state.ts:336` does not satisfy the new structural `ComplaintsRepositoryPort`: preview `readCase().decision` is correctly nullable for open Cases, while the port inherited from the concrete repository's inferred method type is non-null. Production runtime `DrizzleComplaintsRepository.readCase` itself returns `null` when a Case has no Decision; do not "fix" this by fabricating a Decision, broad cast/any, or by reintroducing backend semantics.
+- Required result: make the B12 application-service seam and preview implementation type-correct while preserving the actual open/resolved Case semantics, the unchanged `ComplaintsService` application behavior, and PLAN §§4/11/17 boundary. Keep the correction local to what is necessary for B12.
+- Full available coordinator diagnosis also rechecked current `main`: all 4 complaint contexts/22 methods and all complaint routes are unchanged relative to #385; Worker/Auth inventory remains 38+2. No second current-B12 source/contract/anti-drift defect was confirmed.
+- **Информация не проверена:** unit tests, production build and UI-preview build on exact `29288c7a...` because CI stopped at Typecheck and the repository has no separate test-only workflow. After Lena's correction/self-check, Mira reruns the complete coordinator CI on the new exact head.
 - B13 remains blocked until B12 PASS.
 
 ## 5. Следующие группы
