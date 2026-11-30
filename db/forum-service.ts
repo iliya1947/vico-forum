@@ -28,7 +28,7 @@ type VisibilityCommandInput = {
   topicId: string; actorId: string; hidden: boolean;
   expectedVisibilityVersion: number; expectedRevisionId: string; reason: string;
 };
-function validateVisibilityCommand(input: VisibilityCommandInput & { postId?: string }): string {
+export function validateVisibilityCommand(input: VisibilityCommandInput & { postId?: string }): string {
   validateEntity(input.topicId, input.actorId);
   if ("postId" in input) requireText(input.postId ?? "", "post id");
   requireText(input.expectedRevisionId, "expected revision id");
