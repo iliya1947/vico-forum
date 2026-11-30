@@ -40,25 +40,43 @@
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U2 implementation
+## User AI — U2 accepted / U3 implementation
 
-**Самостоятельная задача №2: correction 7 (F09) передана Business-Мире для полного coordinator checkpoint 7.**
+**Самостоятельная задача №2: U2 PASS; активирован stacked U3.**
 
 - Coordinator: Business-Мира.
-- Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
+- Accepted plan: `stages/user-ai/PLAN.md`; plan review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
 - Implementer: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
-- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; checkpoint **PASS**.
-- U2 draft PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Previous reviewed head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`; checkpoint 6 **HOLD**, 13/15 groups PASS, two native lifecycle groups blocked by F09.
-- New stable exact head: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`. [Author evidence and limits](stages/user-ai/U2-RESULT.md).
+- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; **PASS**.
+- U2 PR: `#406`, branch `feature/user-ai-u2`; accepted exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; coordinator checkpoint **PASS**. Review: `stages/user-ai/U2-REVIEW.md`.
+- U3 draft PR: `#410`, branch `feature/user-ai-u3`, base `feature/user-ai-u2` exactly at accepted U2 head.
+- U3 setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`.
 
-F09: explicit startup page allowlist, separate origin-based worker guard and sanitized reasons; no blanket empty context/worker invariant. Vico workers/controllers/registrations and service-worker app responses are prohibited throughout native scenario; non-app workers are not automatically errors. External-network/zero-turn guards, all 15 groups and actual Openbox/CDP lifecycle unchanged. Exact full Python compile (all three files), 39 isolated guard assertions, real native default-context startup normalization (two cycles), isolated actual context/run_group cleanup and failure propagation PASS. No production/U1/workflow change.
+U2 final evidence: main CI `46530422211` PASS, direct U2 `46530421977` PASS all 15 groups, all exact-head generic/regression acceptance PASS; F01–F09 CLOSED. #406 remains intermediate draft and is not merged.
 
-**Next:** Business-Мира runs applicable checks and complete U2 checkpoint on `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`, all 15 groups and relevant regressions, aggregates all findings. F06 auth-path already proved on prior head; F09/F08 native lifecycle, remaining F06 and F02 stay OPEN until connected proof. Ада не запускала/не анализировала CI/acceptance. U3 не начинать до PASS.
+### Active U3 scope
 
-**Информация не проверена:** actual previous runner page/worker subcondition, exact Playwright 1.62/Chrome runner native lifecycle and Worker/PostgreSQL same-session/downgrade outcomes, full project checks on new head, physical mobile keyboard and literal desktop zoom.
+1. bounded canonical forum projections/readers for retrieval;
+2. derived source/index schema + migrations in existing PostgreSQL web DB;
+3. lexical Search/Help fallback foundation;
+4. fake/mock provider boundary only; no real external inference;
+5. source generation/version, leases, cleanup and bounded backfill;
+6. create/edit/hide/restore/best-answer lifecycle integration;
+7. current visibility/revision/permission semantics and fail-closed stale/hidden source behavior.
+
+### U3 boundaries
+
+- No U4 hybrid Search/Consultant discovery wiring.
+- No U5 Workers AI/embeddings/generation/external provider.
+- No U6 rollout/production resources/secrets/paid activation.
+- No persistent consultation transcript.
+- Do not touch ChatGPT-control or Admin/Moderation AI.
+
+### Next
+
+Ада реализует U3 в #410, выполняет полный source-level author self-check всего result, включая migration/schema/grants, readers/writers, lifecycle, backfill/lease/cleanup и reverse consumers, затем передаёт один stable exact head Business-Мире. Ада не запускает и не анализирует CI/acceptance. Business-Мира после handoff выполняет полный exact-head coordinator checkpoint. U4 не начинать до PASS U3.
 
 ## Зафиксированные три направления AI-блока
 
