@@ -1,9 +1,9 @@
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
-import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
-import { validateStructureName } from "../../db/forum-structure";
+
 import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson, inspectionOperation, isRecord, isTransportUuid, type ReadTransportRequest } from "./transport-wire.server";
@@ -81,8 +81,6 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     if (typeof args.outdatedReason === "string" && args.outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ").length >
         HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) throw conflict("invalid-outdated-reason");
     const topicId = String(args.topicId ?? "");
-    const categoryId = String(args.categoryId ?? "");
-    const sectionId = String(args.sectionId ?? "");
     const userId = String(args.userId ?? "");
     const roleId = String(args.roleId ?? "");
     const targetMeasure = String(args.measureId ?? "");
@@ -192,20 +190,13 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
       }
       case "create_category": case "rename_category": case "reorder_category": case "create_section":
       case "rename_section": case "reorder_section": case "reparent_section": {
-        if (args.name !== undefined) validateStructureName(args.name);
-        const targetCategory = String(args.targetCategoryId ?? categoryId);
-        const category = targetCategory ? requireTarget(await reads.admin.readCategory(targetCategory, { search: "" })) : null;
-        const section = sectionId ? requireTarget(await reads.admin.readSection(sectionId)) : null;
-        if (category?.category.reserved || section?.service || targetCategory === HELP_SOLUTIONS_CATEGORY_ID)
-          throw denied("reserved-forum-structure");
-        if (category && section && category.structureVersion !== section.structureVersion) throw stale("structure-version-changed");
-        const version = category?.structureVersion ?? section?.structureVersion ??
-          (await reads.admin.listCategories({ search: "" })).structureVersion;
-        return capture(op.endsWith("category") ? "category" : "section", sectionId || targetCategory || "ordinary-categories",
-          { structureVersion: version, parentCategoryId: section?.category.id, targetCategoryId: targetCategory || undefined,
-            name: section?.name ?? category?.category.name },
-          op.startsWith("create_") ? ["The created resource has no supported delete operation."] :
-            op === "reparent_section" ? ["Moves the section and the topics belonging to it."] : [], ["forum-structure"]);
+        const state = await reads.structurePreparation(actor, op, args);
+        const consequences: string[] = [];
+        if (op.startsWith("create_")) consequences.push("Appends the new ordinary resource at the prepared position. The resource has no supported delete operation.");
+        if (op === "reparent_section") consequences.push("Moves the existing section and all topics belonging to it; section/topic IDs and content are retained. No individual topic Move events.");
+        if (op.startsWith("reorder_")) consequences.push(state.neighborId ? "Swaps positions with the exact prepared adjacent sibling." : "Already at the requested boundary; no change.");
+        if (!state.plannedChanged && !op.startsWith("reorder_")) consequences.push("Already in the requested state; no change.");
+        return capture(op.endsWith("category") ? "category" : "section", state.resourceId, { ...state }, consequences, ["forum-structure"]);
       }
       case "create_custom_role": case "rename_custom_role": case "delete_custom_role":
       case "replace_role_grants": case "assign_user_role": case "set_user_permission_override": {
