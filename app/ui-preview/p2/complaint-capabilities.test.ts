@@ -32,15 +32,16 @@ import { P0_TOPIC_ID } from "../p0/fixture";
 
 const origin = "https://vico.test";
 const locale = "en";
+type TestParams = { locale?: string; topicId?: string; sectionId?: string; postId?: string; caseId?: string; appealId?: string; attachmentId?: string };
 const seed = () => createP2RawBaseline(new Date("2026-11-24T10:00:00Z"));
 function setup(actor: PreviewActor, base = seed()) {
   const flow = createP2AuthSessionFlow(base,actor);
   const context = async (request = new Request(origin + "/en")) => (await flow.createRequestContext(request)).context;
-  async function get(path: string, params: Record<string,string> = {}) {
+  async function get(path: string, params: TestParams = {}) {
     const request = new Request(origin + path);
     return {request,url:new URL(request.url),params:{locale,...params},context:await context(request)};
   }
-  async function post(path: string, fields: Record<string,string>, params: Record<string,string> = {}, from = origin) {
+  async function post(path: string, fields: Record<string,string>, params: TestParams = {}, from = origin) {
     const request = new Request(origin + path,{method:"POST",headers:{Origin:from},body:new URLSearchParams(fields)});
     return {request,params:{locale,...params},context:await context(request)};
   }
@@ -128,13 +129,13 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const changed=await readReview();
     expect(changed.reported.originalContent).toBe("Original complaint source");
     expect(changed.current.originalContent).toBe("Edited current source");
-    expect((await reviewContext(await f.get(casePath+"/context",{...params,postId}))).data.source.originalContent).toBe("Edited current source");
-    await expect(reviewContext(await f.get(casePath+"/context",{...params,postId:"p0-first-post"}))).rejects.toMatchObject({status:404});
-    const file=await reviewEvidence(await f.get(casePath+"/evidence",{...params,attachmentId:asset}));
+    expect((await reviewContext(await f.get(casePath+"/context/"+postId,{...params,postId}))).data.source.originalContent).toBe("Edited current source");
+    await expect(reviewContext(await f.get(casePath+"/context/p0-first-post",{...params,postId:"p0-first-post"}))).rejects.toMatchObject({status:404});
+    const file=await reviewEvidence(await f.get(casePath+"/evidence/"+asset,{...params,attachmentId:asset}));
     expect(file.status).toBe(200);
     expect(file.headers.get("Content-Type")).toBe("application/octet-stream");
     expect(await file.text()).toBe(payload);
-    await expect(reviewEvidence(await f.get(casePath+"/evidence",{...params,attachmentId:f.base.attachments[0]!.id}))).rejects.toMatchObject({status:404});
+    await expect(reviewEvidence(await f.get(casePath+"/evidence/"+f.base.attachments[0]!.id,{...params,attachmentId:f.base.attachments[0]!.id}))).rejects.toMatchObject({status:404});
     const noteFields={intent:"note",operationId:crypto.randomUUID(),body:"Private reviewer note"};
     expect(await reviewAction(await f.post(casePath+"/review",noteFields,params))).toMatchObject({data:{ok:true}});
     expect(await reviewAction(await f.post(casePath+"/review",noteFields,params))).toMatchObject({data:{ok:true}});
@@ -174,9 +175,9 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const appealPage=(await appealReview(await f.get(appealPath,appealParams))).data.result;
     expect(appealPage.appeal).toMatchObject({argument:"Participant argument",status:"pending"});
     expect(appealPage.appeal).not.toHaveProperty("appellant");
-    expect((await appealContext(await f.get(appealPath+"/context",{...appealParams,postId}))).data.source.originalContent).toBe("Edited current source");
-    expect(await (await appealEvidence(await f.get(appealPath+"/evidence",{...appealParams,attachmentId:asset}))).text()).toBe(payload);
-    await expect(appealContext(await f.get(appealPath+"/context",{...appealParams,appealId:"foreign-appeal",postId}))).rejects.toMatchObject({status:404});
+    expect((await appealContext(await f.get(appealPath+"/context/"+postId,{...appealParams,postId}))).data.source.originalContent).toBe("Edited current source");
+    expect(await (await appealEvidence(await f.get(appealPath+"/evidence/"+asset,{...appealParams,attachmentId:asset}))).text()).toBe(payload);
+    await expect(appealContext(await f.get(casePath+"/appeals/foreign-appeal/context/"+postId,{...appealParams,appealId:"foreign-appeal",postId}))).rejects.toMatchObject({status:404});
     const resolveFields={intent:"resolve",operationId:crypto.randomUUID(),outcome:"overturned",reasoning:"Appeal accepted"};
     expect(await resolveAppeal(await f.post(appealPath,resolveFields,appealParams))).toMatchObject({data:{ok:true}});
     expect(await resolveAppeal(await f.post(appealPath,resolveFields,appealParams))).toMatchObject({data:{ok:true}});
@@ -230,7 +231,7 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     await f.switchTo(moderator);
     await expect(f.queue("group1")).rejects.toMatchObject({status:403});
     await expect(f.queue("group2")).rejects.toMatchObject({status:403});
-    await expect(review(await f.get("/en/review",{caseId:"preview-case-open"}))).rejects.toMatchObject({status:403});
+    await expect(review(await f.get("/en/attention/complaints/preview-case-open/review",{caseId:"preview-case-open"}))).rejects.toMatchObject({status:403});
   });
 
   it("rejects unauthenticated and forged actors on all four capabilities",async()=>{
@@ -239,7 +240,7 @@ describe("P2 B12 original Complaint routes over one controller", () => {
       expect(await submitComplaint(await f.post("/en/topics/"+P0_TOPIC_ID+"/complaints",{kind:"topic-title",
         revisionId:"p0-topic-title-revision",reason:"spam",operationId:crypto.randomUUID()},{topicId:P0_TOPIC_ID}))).toMatchObject({init:{status:401}});
       await expect(f.queue("group1")).rejects.toMatchObject({status:401});
-      await expect(result(await f.get("/en/result",{caseId:"preview-case-resolved"}))).rejects.toMatchObject({status:401});
+      await expect(result(await f.get("/en/complaints/preview-case-resolved/result",{caseId:"preview-case-resolved"}))).rejects.toMatchObject({status:401});
       await expect(ctx.get(complaintSubmissionContext).submit(forged,{target:{kind:"topic-title",topicId:P0_TOPIC_ID,revisionId:"p0-topic-title-revision"},
         reason:"spam",explanation:null,operationId:crypto.randomUUID()})).rejects.toBeInstanceOf(AccountMissingError);
       await expect(ctx.get(complaintQueueContext).readQueue(forged,0)).rejects.toBeInstanceOf(AccountMissingError);
