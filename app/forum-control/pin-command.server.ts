@@ -111,7 +111,7 @@ const localeFields = ["postId", "revisionId", "sourceLocale", "postVisibilityVer
 const visibilityFields = ["postId", "topicHidden", "targetHidden", "targetRevisionId", "targetVisibilityVersion"] as const;
 const moderationFields = ["answerPostId", "answerRevisionId", "answerVisibilityVersion", "moderationStatus", "moderationReason", "moderationReasonKind", "moderationPosition", "affectedSignalIds"] as const;
 const duplicateFields = ["topicHidden", "originalTopicId", "originalTitleRevisionId", "originalVisibilityVersion",
-  "originalLocationVersion", "relationshipId", "pendingAppealId", "duplicatePosition", "affectedSignalIds"] as const;
+  "originalLocationVersion", "originalDuplicatePosition", "relationshipId", "pendingAppealId", "duplicatePosition", "affectedSignalIds"] as const;
 const signalFields = ["signalId", "signalKind", "signalPostId", "signalPostRevisionId", "signalPostVisibilityVersion",
   "signalOriginalId", "signalOriginalTitleRevisionId", "signalOriginalVisibilityVersion", "signalOriginalLocationVersion",
   "signalOriginalDuplicatePosition", "signalDuplicatePosition", "signalNeedsDetails", "signalModerationStatus", "signalModerationReason",
@@ -194,11 +194,12 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
     if (typeof fields.topicHidden !== "boolean" || !nonblank(fields.originalTopicId) || fields.originalTopicId === flags.topicId ||
         !nullableId(fields.originalTitleRevisionId) || !nullableVersion(fields.originalVisibilityVersion) ||
         !(fields.originalLocationVersion === null || decimal(fields.originalLocationVersion)) ||
+        !(fields.originalDuplicatePosition === null || decimal(fields.originalDuplicatePosition)) ||
         !nullableId(fields.relationshipId) || !nullableId(fields.pendingAppealId) || !decimal(fields.duplicatePosition) ||
         typeof fields.affectedSignalIds !== "string" || !parseAffectedSignals(fields.affectedSignalIds)) return null;
     return { ...flags, topicHidden: fields.topicHidden, originalTopicId: fields.originalTopicId,
       originalTitleRevisionId: fields.originalTitleRevisionId, originalVisibilityVersion: fields.originalVisibilityVersion,
-      originalLocationVersion: fields.originalLocationVersion, relationshipId: fields.relationshipId, pendingAppealId: fields.pendingAppealId,
+      originalLocationVersion: fields.originalLocationVersion, originalDuplicatePosition: fields.originalDuplicatePosition, relationshipId: fields.relationshipId, pendingAppealId: fields.pendingAppealId,
       duplicatePosition: fields.duplicatePosition, affectedSignalIds: fields.affectedSignalIds };
   }
   if (helpModeration) {
@@ -282,14 +283,19 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
     if (selected.dependencies.length !== expectedDependencies.length || expectedDependencies.some(key => !selected.dependencies.includes(key))) return null;
     const appeal = tool === "resolve_help_duplicate_appeal";
     if (appeal ? (baseline.originalTitleRevisionId !== null || baseline.originalVisibilityVersion !== null ||
-          baseline.originalLocationVersion !== null || baseline.pendingAppealId !== selected.args.appealId ||
+          baseline.originalLocationVersion !== null || baseline.originalDuplicatePosition !== null || baseline.pendingAppealId !== selected.args.appealId ||
           !baseline.pendingAppealId || !baseline.relationshipId || baseline.affectedSignalIds !== "[]" ||
           (selected.args.resolution !== "accepted" && selected.args.resolution !== "rejected"))
         : (baseline.topicHidden || baseline.originalTitleRevisionId === null || baseline.originalVisibilityVersion === null ||
-          baseline.originalLocationVersion === null || (tool === "confirm_help_duplicate"
+          baseline.originalLocationVersion === null || baseline.originalDuplicatePosition === null || (tool === "confirm_help_duplicate"
             ? baseline.originalTopicId !== selected.args.originalTopicId || baseline.relationshipId !== null ||
               baseline.pendingAppealId !== null || baseline.isSolved || baseline.bestAnswerPostId !== null
             : baseline.relationshipId === null || baseline.affectedSignalIds !== "[]"))) return null;
+  }
+  if (!isSignalPreparation(baseline) && !isDuplicatePreparation(baseline)) {
+    const deps = ["topic:" + baseline.topicId, ...((isSolutionPreparation(baseline) || isModerationPreparation(baseline))
+      ? parseAffectedSignals(baseline.affectedSignalIds)!.map(id => "help-signal:" + id) : [])];
+    if (selected.dependencies.length !== deps.length || deps.some(key => !selected.dependencies.includes(key))) return null;
   }
   if (isModerationPreparation(baseline) && (!moderation(selected.args.status) ||
       (selected.args.status === "outdated" ? !nonblank(selected.args.outdatedReason) : selected.args.outdatedReason !== null))) return null;
