@@ -189,11 +189,9 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           if (op === "confirm_help_duplicate" && pending.hasActiveChildren) throw denied("canonical-help-root");
           affectedSignalIds = pending.signals.filter(item => {
             if (original) return item.kind === "duplicate";
-            if (op === "resolve_help_signal") return item.id === args.signalId || (args.resolution === "accepted" &&
+            return op === "resolve_help_signal" && (item.id === args.signalId || (args.resolution === "accepted" &&
               (signalKind === "needs-details" ? item.kind === signalKind :
-                item.targetPostId === signalTargetPostId && (item.kind === "needs-review" || item.kind === "solution-outdated")));
-            return args.status !== null && item.targetPostId === topic.bestAnswerPostId &&
-              (item.kind === "needs-review" || (args.status === "outdated" && item.kind === "solution-outdated"));
+                item.targetPostId === signalTargetPostId && (item.kind === "needs-review" || item.kind === "solution-outdated"))));
           }).map(item => item.id);
         }
         const target = { kind: "topic", id: topicId };
