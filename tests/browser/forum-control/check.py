@@ -384,7 +384,8 @@ def run():
         assert {"confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal"} <= set(names)
         assert "resolve_help_signal" in names
         assert {"create_category", "rename_category", "reorder_category", "create_section", "rename_section", "reorder_section", "reparent_section"} <= set(names)
-        assert "create_custom_role" not in names and "deactivate_account" not in names and "move_topic" not in names
+        assert "move_topic" in names
+        assert "create_custom_role" not in names and "deactivate_account" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -462,7 +463,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "move_topic", pin).status == 400
+        assert direct_write(token, "create_custom_role", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -1047,6 +1048,70 @@ def run():
         assert all("Stage F structure" not in item["body"] and "Stage F renamed" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-structure", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        visible_topic = "stage-f-move-visible"
+        hidden_topic = "stage-f-move-hidden"
+        destination = sb["target"]["id"]
+        original = completed_tool("read_topic", {"topicId": visible_topic})["result"]["projection"]
+        move_task = prepare_group("compound", [[("reparent_section", {"sectionId": destination, "targetCategoryId": bid}),
+            ("move_topic", {"topicId": visible_topic, "targetSectionId": destination}),
+            ("close_topic", visible_topic)]])
+        assert move_task["targets"][0]["steps"][1]["after"] == [0]
+        assert move_task["targets"][0]["steps"][2]["after"] == [1]
+        reset_introspection_budget()
+        reparented = call_write("reparent_section", coords(move_task, 0, 0))
+        assert reparented["status"] == "committed" and reparented["parentCategoryId"] == bid
+        reset_introspection_budget()
+        moved = call_write("move_topic", coords(move_task, 0, 1))
+        assert moved["status"] == "committed" and moved["target"] == {"kind":"topic","id":visible_topic}
+        assert moved["changed"] and moved["version"] == "1" and moved["structureVersion"] == reparented["version"]
+        assert moved["oldSectionId"] == "stage-b-section" and moved["currentSectionId"] == destination
+        assert moved["targetCategoryId"] == bid and moved["isHidden"] is False
+        assert call_write("move_topic", coords(move_task, 0, 1)) == moved
+        reset_introspection_budget()
+        assert call_write("close_topic", coords(move_task, 0, 2))["status"] == "committed"
+        assert states(progress(move_task)) == [["committed","committed","committed"]]
+        current = completed_tool("read_topic", {"topicId":visible_topic})["result"]["projection"]
+        assert current["sectionId"] == destination and current["isClosed"] is True
+        assert current["title"] == original["title"] and current["posts"] == original["posts"]
+        reset_introspection_budget()
+        noop_task = prepare_group("single", [[("move_topic", {"topicId":visible_topic,"targetSectionId":destination})]])
+        noop = call_write("move_topic", coords(noop_task,0,0))
+        assert noop["status"] == "committed" and noop["changed"] is False and noop["version"] == moved["version"]
+        assert noop["structureVersion"] == moved["structureVersion"] and "eventId" not in noop
+        reset_introspection_budget()
+        context = completed_tool("read_topic_move_context", {"topicId":hidden_topic})["result"]["projection"]
+        assert context["isHidden"] is True and context["currentSection"]["id"] == "stage-b-section"
+        assert "title" not in context and "posts" not in context and "authorName" not in context
+        hidden_task = prepare_group("compound", [[("move_topic", {"topicId":hidden_topic,"targetSectionId":sid}),
+            ("restore_topic", {"topicId":hidden_topic,"reason":"Stage F restore after Move"})]])
+        prepared = {p["name"]:p["value"] for p in hidden_task["targets"][0]["steps"][0]["preconditions"]}
+        assert prepared["isHidden"] is True and prepared["visibilityVersion"] == 1
+        assert not ({"title","titleRevisionId","authorName","body"} & set(prepared))
+        reset_introspection_budget()
+        hidden_moved = call_write("move_topic", coords(hidden_task,0,0))
+        assert hidden_moved["status"] == "committed" and hidden_moved["isHidden"] is True
+        assert hidden_moved["currentSectionId"] == sid and hidden_moved["version"] == "1"
+        assert "moveVisibility" not in hidden_moved and "title" not in hidden_moved
+        reset_introspection_budget()
+        context = completed_tool("read_topic_move_context", {"topicId":hidden_topic})["result"]["projection"]
+        assert context["isHidden"] is True and context["currentSection"]["id"] == sid
+        restored = call_write("restore_topic",coords(hidden_task,0,1))
+        assert restored["status"] == "committed"
+        reset_introspection_budget()
+        current = completed_tool("read_topic", {"topicId":hidden_topic})["result"]["projection"]
+        assert current["sectionId"] == sid and current["visibilityVersion"] == 2
+        history = completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+        ids = {moved["eventId"],hidden_moved["eventId"]}
+        actual = [e for e in history if e["eventId"] in ids]
+        assert {e["eventId"] for e in actual} == ids and all(e["action"] == "topic.moved" for e in actual)
+        assert all(e["targetLabel"] == "topic:" + e["targetId"] for e in actual)
+        assert all("stage-f-private-move-reason" not in c["body"] and "stage-f-move-hidden-private-title" not in c["body"] for c in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-topic-move", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
