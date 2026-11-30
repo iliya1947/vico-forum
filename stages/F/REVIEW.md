@@ -229,3 +229,47 @@ Failure point различается, поэтому deterministic Stage-F domai
 **HOLD.**
 
 F-F01–F-F04 закрыты. Открыт только **F-F05**. Stage G не начинать.
+
+
+## Final correction checkpoint — exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`
+
+Correction F-F05 меняет только `tests/browser/forum-control/check.py`. Все шесть прежних count-only polling paths используют общий monotonic elapsed-time deadline; polling вызывает только `read_request_status`, не повторяет dispatch, terminal assertions и timeout failure сохранены. Production/Worker/domain implementation не менялся.
+
+### F-F05 — CLOSED
+
+Main CI `46534556190` — **SUCCESS**:
+- checks — SUCCESS: Lint, Typecheck, Test, Build, UI preview, migration metadata, Drizzle parity;
+- database — SUCCESS: clean PostgreSQL 17 migrations/constraints, production schema manifest parity, privilege probes и Worker/Auth smokes.
+
+Forum-control local OAuth Chromium acceptance `46534562595` — **SUCCESS**. Прошли все ожидаемые markers:
+- `exact-owner-and-consent`;
+- `canonical-overview-through-github-receipt`;
+- `closed-read-preflight-immutable-task`;
+- `stage-d-canonical-pin-unpin-durable-receipts`;
+- `stage-e-causal-compound`;
+- `stage-e-bulk-partial-skipped-independent`;
+- `scoped-tools-refresh-revoke`;
+- `stage-e-rebound-minimal-receipts`;
+- `stage-f-mixed-topic-flags`;
+- `stage-f-native-solution-causal`;
+- `stage-f-native-source-locale`;
+- `stage-f-native-visibility`;
+- `stage-f-native-help-moderation`;
+- `stage-f-native-help-duplicate`;
+- `stage-f-native-help-signal-review`;
+- `stage-f-native-structure`;
+- `stage-f-native-topic-move`;
+- `original-session-termination`.
+
+`terminal-status-timeout` и acceptance-failure marker отсутствуют.
+
+Из-за штатной `run:acceptance` label были также запущены соседние regression suites. На exact head завершены **20/20 non-skipped workflow runs SUCCESS**, failures и active runs отсутствуют.
+
+## Final Stage F result
+
+**PASS.**
+
+Accepted Stage F exact head:
+`e0a022f7acd07aeefc3d632a135e530fa32b4b11`
+
+F-F01–F-F05 закрыты. Stage G разрешён в stacked chain.
