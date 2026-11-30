@@ -760,6 +760,27 @@ def run():
         assert all("stage-f-private-answer" not in str(e) for e in actual)
         assert all("stage-f-private-answer" not in item["body"] for item in comments)
         assert not fixture_errors
+        reset_introspection_budget()
+        standalone_hide = prepare_group("single", [[("hide_post", post_hide)]])
+        standalone_hidden = call_write("hide_post", coords(standalone_hide, 0, 0))
+        assert standalone_hidden["status"] == "committed" and standalone_hidden["version"] == "3"
+        reset_introspection_budget()
+        standalone_restore = prepare_group("single", [[("restore_post", post_restore)]])
+        baseline = {p["name"]: p["value"] for p in standalone_restore["targets"][0]["steps"][0]["preconditions"]}
+        assert baseline["targetHidden"] is True and baseline["targetVisibilityVersion"] == 3
+        standalone_restored = call_write("restore_post", coords(standalone_restore, 0, 0))
+        assert standalone_restored["status"] == "committed" and standalone_restored["version"] == "4"
+        reset_introspection_budget()
+        rejected = mcp(token, "tools/call", {"name": "inspect_hide_post",
+            "arguments": {"topicId": a, "postId": a + "-answer", "reason": " "}}).json()["result"]["structuredContent"]
+        for _ in range(10):
+            if rejected["status"] != "pending":
+                break
+            polled = mcp(token, "tools/call", {"name": "read_request_status",
+                "arguments": {"requestId": rejected["requestId"]}}).json()["result"]["structuredContent"]
+            rejected = polled.get("receipt", polled)
+        assert rejected["status"] == "conflict" and "inspection" not in rejected
+        assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-visibility", flush=True)
         reset_introspection_budget()
 
