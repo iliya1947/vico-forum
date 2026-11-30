@@ -1,6 +1,8 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, applyHelpDuplicateConfirmation, applyHelpDuplicateRemoval, applyHelpDuplicateAppealResolution, applyHelpSignalReview, isHelpSignalKind, type HelpSignalKind, type HelpSignalResolution, type HelpSignalReviewResult, type HelpSignalTerminalOutcome, type HelpSignalReviewEffect, type HelpSolutionModerationStatus, type HelpDuplicateAppealResolution, type HelpDuplicateResult, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { applyPreparedStructure, isStructureOperation, StructureConflictError, StructureNotFoundError, StructureForbiddenError, StructureValidationError, type StructurePreparation } from "../../db/forum-structure";
+import { selectPreparedStructure, structureReceipt, verifyStructureReceipt, advanceStructurePreparation, type StructureCausalEffect } from "./structure-command.server";
 import { normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
@@ -27,6 +29,9 @@ export class TopicFlagWriteRejected extends Error {
 }
 function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
+  if (error instanceof StructureConflictError) return new TopicFlagWriteRejected(error.reason === "stale" || error.reason === "parent-changed" ? "stale" : "conflict", "structure-" + error.reason);
+  if (error instanceof StructureValidationError) return new TopicFlagWriteRejected("conflict", "invalid-structure-command");
+  if (error instanceof StructureNotFoundError || error instanceof StructureForbiddenError) return new TopicFlagWriteRejected("denied", "write-admission-denied");
   if (error instanceof ForumStateConflictError) return new TopicFlagWriteRejected("stale",
     tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed"
       : tool === "resolve_help_signal" ? "help-signal-baseline-changed"
@@ -133,7 +138,12 @@ function advanceOriginal(value: TopicPreparation, revision: string | null, visib
   if (isSignalPreparation(value)) return { ...value, signalOriginalTitleRevisionId: revision, signalOriginalVisibilityVersion: visibility };
   throw new TopicFlagWriteRejected("stale", "causal-original-baseline-unavailable");
 }
-function sameBaseline(a: TopicPreparation, b: TopicPreparation): boolean {
+type CommandPreparation = TopicPreparation | StructurePreparation;
+const isStructurePreparation = (value: CommandPreparation): value is StructurePreparation => "structureVersion" in value;
+function selectPreparedCommand(manifest: PreparedManifest, step: WriteStepInput, tool: TopicFlagWriteRequest["tool"]): CommandPreparation | null {
+  return isStructureOperation(tool) ? selectPreparedStructure(manifest, step, tool) : selectPreparedTopicFlag(manifest, step, tool);
+}
+function sameBaseline(a: CommandPreparation, b: CommandPreparation): boolean {
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
     Object.hasOwn(b, key) && Reflect.get(b, key) === value);
 }
@@ -251,9 +261,9 @@ export class PostgresOverviewRequests {
    * this ordered task view cannot admit competing effects in the same task.
    * No topic locks are taken by this query. */
   private async orderedTopicFlagBaseline(manifest: PreparedManifest, request: TopicFlagWriteRequest,
-    grant: ForumControlGrant, currentId?: string): Promise<TopicPreparation> {
+    grant: ForumControlGrant, currentId?: string): Promise<CommandPreparation> {
     const step = request.arguments;
-    const baseline = selectPreparedTopicFlag(manifest, step, request.tool);
+    const baseline = selectPreparedCommand(manifest, step, request.tool);
     if (!baseline) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
     const rows = (await this.db.query<TaskCommandRow>(
       "select " + projection + ",result from forum_control_request where task_id=$1 and command_id is not null and replay_of is null",
@@ -284,6 +294,26 @@ export class PostgresOverviewRequests {
 
     if (!currentId) return baseline;
     const selected = manifest.targets[step.targetIndex].steps[step.stepIndex];
+    if (isStructurePreparation(baseline)) {
+      if (!isStructureOperation(request.tool)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+      const effects: StructureCausalEffect[] = [];
+      for (const index of selected.after ?? []) {
+        const predecessor = manifest.targets[step.targetIndex].steps[index], prior = byStep.get(step.targetIndex + ":" + index);
+        if (!prior || taskStepState(prior) !== "committed" || !isStructureOperation(predecessor.op) || !isRecord(prior.result) ||
+            prior.result.status !== "committed" || prior.result.op !== predecessor.op ||
+            prior.result.commandId !== prior.commandId || prior.result.requestId !== prior.id || prior.result.taskId !== manifest.taskId)
+          throw new TopicFlagWriteRejected("stale", "causal-structure-receipt-unavailable");
+        const initial = selectPreparedStructure(manifest, { ...step, stepIndex: index }, predecessor.op);
+        const before = initial && advanceStructurePreparation(predecessor.op, initial, effects);
+        const receipt = structureReceipt(predecessor.op, prior.result);
+        if (!before || !receipt || !verifyStructureReceipt(predecessor.op, before, receipt))
+          throw new TopicFlagWriteRejected("stale", "causal-structure-receipt-inconsistent");
+        effects.push({ op: predecessor.op, before, args: predecessor.args, receipt });
+      }
+      const expected = advanceStructurePreparation(request.tool, baseline, effects);
+      if (!expected) throw new TopicFlagWriteRejected("stale", "causal-structure-effect-requires-preparation");
+      return expected;
+    }
     let expected = baseline;
     const revisions = new Map<string | null, { initialRevisionId: string; initialLocale: string; revisionId: string; sourceLocale: string }>();
     const postVisibility = new Map<string, { initialVersion: number; initialHidden: boolean; initialRevisionId: string; version: number; hidden: boolean }>();
@@ -828,7 +858,7 @@ export class PostgresOverviewRequests {
         const manifest = await readPreparedTask(saved.artifact, grant.id, step.taskId);
         if (!manifest) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
         const baseline = await this.orderedTopicFlagBaseline(manifest, request, grant);
-        const signalKind = isSignalPreparation(baseline) ? baseline.signalKind : undefined;
+        const signalKind = !isStructurePreparation(baseline) && isSignalPreparation(baseline) ? baseline.signalKind : undefined;
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
@@ -953,7 +983,7 @@ export class PostgresOverviewRequests {
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect } = {}): Promise<OverviewRequestRow | null> {
+    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
     const signalKind = await this.storedSignalKind(claimed);
     if (fields.signalKind !== undefined && fields.signalKind !== signalKind) throw new Error("Canonical signal kind changed");
@@ -991,12 +1021,10 @@ export class PostgresOverviewRequests {
           [request.arguments.taskId, initial.grantId, initial.ownerId, initial.sessionId])).rows[0]?.artifact;
         const manifest = isRecord(artifact) && artifact.digest === manifestDigest
           ? await readPreparedTask(artifact, initial.grantId, request.arguments.taskId) : null;
-        const expected = manifest ? selectPreparedTopicFlag(manifest, request.arguments, request.tool) : null;
-        if (!expected || (isSignalPreparation(expected) ? expected.signalKind !== signalKind : signalKind !== undefined))
+        const expected = manifest ? selectPreparedCommand(manifest, request.arguments, request.tool) : null;
+        if (!expected || (!isStructurePreparation(expected) && isSignalPreparation(expected) ? expected.signalKind !== signalKind : signalKind !== undefined))
           throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
-        const prepared = {
-          expected,
-          admit: async () => {
+        const admitCommand = async () => {
             const grant = await this.lockedGrant(initial.grantId, initial.ownerId, initial.sessionId, writeScope);
             const locked = await this.row(initial.id, true);
             if (!this.sameClaim(locked, claimed)) throw new TopicFlagWriteRejected("conflict", "claim-closed");
@@ -1009,12 +1037,40 @@ export class PostgresOverviewRequests {
             const fresh = saved?.tool === "prepare_task" && current.manifestDigest === manifestDigest &&
                 saved.artifact.digest === manifestDigest && current.signalKind === signalKind
               ? await readPreparedTask(saved.artifact, grant.id, current.request.arguments.taskId) : null;
-            const baseline = fresh ? selectPreparedTopicFlag(fresh, current.request.arguments, current.request.tool) : null;
+            const baseline = fresh ? selectPreparedCommand(fresh, current.request.arguments, current.request.tool) : null;
             if (!fresh || !baseline || !sameBaseline(baseline, expected))
               throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
             return this.orderedTopicFlagBaseline(fresh, current.request, grant, locked.id);
-          },
         };
+        if (isStructurePreparation(expected)) {
+          if (!manifest || !isStructureOperation(request.tool)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
+          let admitted: StructurePreparation | undefined;
+          const applied = await applyPreparedStructure(client, initial.ownerId, request.tool, selected.args, expected,
+            this.binding.ownerUserId, async () => {
+              const baseline = await admitCommand();
+              if (!isStructurePreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+              admitted = baseline;
+              return baseline;
+            });
+          const fields = {
+            target: { kind: request.tool.endsWith("category") ? "category" as const : "section" as const, id: applied.value.id },
+            changed: applied.changed, version: applied.structureVersion, sortPosition: applied.value.sortPosition,
+            parentCategoryId: "categoryId" in applied.value ? applied.value.categoryId : null,
+            neighborId: applied.neighborId, neighborPosition: applied.neighborPosition,
+            ...(applied.historyEventId ? { eventId: applied.historyEventId } : {}),
+          };
+          const receipt = structureReceipt(request.tool, fields);
+          if (!admitted || !receipt || !verifyStructureReceipt(request.tool, admitted, receipt)) throw new Error("Missing canonical structure effect");
+          const finished = await this.writeReceipt(claimed, "committed", applied.changed ? "structure-changed" : "structure-already-set", fields);
+          if (!finished) throw new TopicFlagWriteRejected("stale", "delivery-expired");
+          return finished;
+        }
+        const prepared = { expected, admit: async () => {
+          const baseline = await admitCommand();
+          if (isStructurePreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          return baseline;
+        } };
         const pin = isPinWriteTool(request.tool);
         const tx = drizzle(client);
         const actor = { topicId: expected.topicId, actorId: initial.ownerId };
@@ -1310,6 +1366,11 @@ export class PostgresOverviewRequests {
       const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
       if (row.outcome !== "committed") return receipt;
+      if (isStructureOperation(row.tool)) {
+        const effect = structureReceipt(row.tool, payload);
+        return effect ? { ...receipt, ...effect } : null;
+      }
+      if (["sortPosition", "parentCategoryId", "neighborId", "neighborPosition"].some(key => Object.hasOwn(payload, key))) return null;
       if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== topicWriteTargetKind(row.tool) ||
           typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
           (Object.hasOwn(payload, "eventId") && (!payload.changed || !isTransportUuid(payload.eventId)))) return null;
