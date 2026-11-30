@@ -7,11 +7,11 @@
 - Delivery mode: stacked `P0 → P1 → P2 → P3 → P4 → P5`, затем P6 после merge.
 - P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — coordinator PASS.
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
-- P2 Draft #385: принятая основа после B9 — exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
-- B9 CI `46266552862`: **checks SUCCESS, database SUCCESS**, 282/282 test files, 3599/3599 tests, P0/P1 Chromium, production/UI-preview builds, schema/Worker smokes PASS.
-- Активно: **P2-B10 coordinator checkpoint → Мира**. Corrected exact `103304000196880be6fefb4c73219e171c3fbbba`; parent B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. P3/B11 не начинать до PASS.
+- P2 #385 принят через **B10** exact `103304000196880be6fefb4c73219e171c3fbbba`.
+- B10 CI `46496300846`: **checks SUCCESS, database SUCCESS**, 284/284 test files, 3609/3609 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
+- Активно: **P2-B11 / Administration / Structure / Measures → Лена**. Parent — accepted B10 exact выше. P3/B12 не начинать.
 
-Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 ниже — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
+Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
 
 ## 2. Зафиксированная карта оставшегося P2
 
@@ -20,54 +20,67 @@
 | Статус | Блок | Группа PLAN / текущие contexts | Зависимость |
 |---|---|---|---|
 | PASS | B1–B9 foundation | `authRuntimeContext`, `authSessionContext`, `authorizationOwnerContext`, `authorizationContext`, `registrationSettingsContext`, `userLocaleWriterContext`, `userPrivacyContext` | P1 |
-| **REVIEW** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
-| queued | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
+| PASS | B10 Forum | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
+| **IMPLEMENTATION** | **B11 Administration / Structure / Measures** | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
 | queued | B12 Complaints | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
 | queued | B14 Owner | `ownerSystemMonitoringContext`, `ownerSa02MonitoringContext`, `ownerNativeMonitoringContext`, `ownerDataMonitoringContext`, `ownerFilesMonitoringContext`, `ownerLocalizationMonitoringContext`, `ownerIntegrationsMonitoringContext`, `ownerOverviewMonitoringContext`, `ownerProfileContext`, `ownerAccountLifecycleContext` | B13 |
 | queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + оставшиеся PLAN P2 scenario/fault/delay profiles + completeness/gate checks | B14 |
 
-Особые случаи уже учтены в карте:
-- `forumReaderContext` имеет раннюю частичную B1-реализацию; **финальное владение полнотой — B10**.
-- `registryLoaderContext` уже имеет раннюю минимальную реализацию; **финальное владение Localization-группой — B13**.
+Особые случаи:
+- `forumReaderContext` финально закрыт B10.
+- `registryLoaderContext` имеет раннюю минимальную реализацию; финальное владение Localization-группой — B13.
 - Четыре generic authorization reads (`listRoles/readRole/listUsers/resolveUser`) не образуют отдельный блок. Пока у них нет текущего production-route consumer, они остаются fail-closed. Если к B11 на актуальном main появится реальный consumer, его контракт закрывается в B11.
-- Новая обязательная context/capability из main должна ломать inventory/check явно; она относится к соответствующей группе выше, а не создаёт автоматически новый микроблок.
+- Новая обязательная context/capability из main должна ломать inventory/check явно; она относится к соответствующей группе карты, а не создаёт автоматически новый микроблок.
 
-**Переходы фиксированы:** B10 → B11 → B12 → B13 → B14 → B15 → whole-P2 coordinator gate → P3. Этот порядок не переопределяется после каждого PASS. Изменить его можно только при фактическом изменении PLAN/main dependency или подтверждённом техническом blocker, требующем пересмотра плана.
+**Переходы фиксированы:** B11 → B12 → B13 → B14 → B15 → whole-P2 coordinator gate → P3. Изменить порядок можно только при фактическом изменении PLAN/main dependency или подтверждённом техническом blocker.
 
-## 3. Активный B10 — Forum capabilities vertical
+## 3. B10 — coordinator PASS
 
-Цель — завершить одну PLAN Forum-группу поверх accepted B9 state:
+- Exact `103304000196880be6fefb4c73219e171c3fbbba`, parent B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
+- Coordinator source review подтвердил полное текущее покрытие: 44/44 ForumReader, 30/30 ForumWriter, 10/10 ForumAttachmentStore, 5/5 PrivateAttachmentBucket; B10 scope не расширен.
+- Первый CI выявил локальные TypeScript-дефекты; Лена исправила их одним correction commit без изменения production contracts.
+- Повторный CI `46496300846` на exact head: **checks SUCCESS, database SUCCESS**, 284/284 files, 3609/3609 tests; все предусмотренные gates зелёные.
+- **B10 coordinator PASS.**
 
-1. Довести текущий production `ForumReader` до полного preview contract над raw fixture + controller-local overlay. Все public/private projections должны соглашаться по ID, ownership, lifecycle masking и текущему transient state.
-2. Подключить весь текущий production `ForumWriter` method-specific реализацией. Настоящие routes/helpers сохраняют parsing, validation, Origin, auth/RBAC и error mapping. Preview не создаёт вторую policy-систему.
-3. Подключить `ForumAttachmentStore` + `PrivateAttachmentBucket` как единый test-storage lifecycle: draft ownership/context/operation, metadata, publication references и bytes согласованы. Это не R2 emulator и не внешний storage.
-4. Переиспользовать accepted Auth/Authorization/Settings state, включая privacy/presence. Существующие raw measure restrictions учитываются там, где production Forum/attachment boundary их применяет, но `userMeasureContext` до B11 не объявляется настроенным.
-5. Использовать PLAN simulated-save contract: сохранять только transient state, необходимый реальному redirect/revalidation/follow-up reader. Никакого generic success/Proxy, копий route/action, SQL/R2 emulation или baseline mutation.
+## 4. Активный B11 — Administration / Structure / Measures
 
-B10 acceptance как одной единицы:
-- representative real production routes/actions по personal/forum/editor/help/visibility/attachments;
-- current ForumReader/ForumWriter/ForumAttachmentStore/PrivateAttachmentBucket contracts покрыты типизированно;
-- Guest/active/inactive/stale/forged/cross-account boundaries;
-- coherent read-after-write и controller/reset isolation;
-- author self-check Лены; CI запускает только Мира.
+Цель — закрыть одну заранее заданную PLAN-группу поверх accepted B10:
 
-Не входят в B10: Structure/Move/hidden queue, полный Measures, Complaints, Admin readers/history, Localization generation/stores, Owner, auth-mail/observability и P3+.
+1. Подключить текущие production capabilities:
+   - `adminForumContext`;
+   - `adminUsersContext`;
+   - `adminHistoryContext`;
+   - `forumStructureReaderContext`;
+   - `forumStructureWriterContext`;
+   - `topicMoveWriterContext`;
+   - `hiddenQueueContext`;
+   - `userMeasureContext`.
+2. Использовать уже принятую controller-local Auth/Authorization/Settings/Forum state; admin/structure/measure изменения должны быть видимы последующим реальным loaders/actions в том же preview flow и сбрасываться новым controller без mutation raw baseline.
+3. Сохранять production admission и presentation boundaries: session/account state, свежие RBAC checks, exact Owner binding, AP-10/privileged-user restrictions, same-origin/validation/version/conflict/error mapping остаются в настоящих routes/helpers, а preview capabilities дают только типизированное тестовое состояние/результат.
+4. Structure/move/hidden/admin projections должны соглашаться с уже принятым B10 forum state; Measures должны влиять на текущие production boundaries там, где production consumer их реально применяет. Не создавать вторую policy-систему и не копировать SQL.
+5. Admin History в preview отражает только детерминированные fixture/transient facts, необходимые текущим production readers; не заявлять production transaction/audit durability parity.
 
-Если B10 обнаруживает обязательную зависимость, которую нельзя корректно оставить B11+ без нарушения PLAN, Лена **не дробит B10 сама и не расширяет scope**: фиксирует blocker и передаёт Мире/Лёве.
+B11 readiness как одной единицы:
+- source-driven inventory всех текущих методов восьми capability contracts без generic success/Proxy;
+- representative реальные production loaders/actions для Admin Forum/Users/History, structure read/write, topic move, hidden queue и measures;
+- coherent read-after-write между B10 Forum и B11 Admin/Structure/Measures;
+- Guest/active/inactive, Owner/manager/ordinary, forged/stale/cross-account/version/conflict boundaries;
+- raw baseline immutable, новый controller reset;
+- author source self-check Лены; CI запускает только Мира.
 
-### B10 corrected handoff (Лена → Мира)
+Не входят в B11: Complaints (B12), Localization (B13), Owner monitoring/profile/lifecycle (B14), auth-mail/observability/closeout (B15), P3+.
 
-- Draft #385 corrected exact `103304000196880be6fefb4c73219e171c3fbbba`, previous review head `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, accepted B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
-- All three TypeScript diagnostic sites from Mira's two confirmed findings corrected locally: runtime narrowing of attachment-list JSON at both assertions; explicit canonical notification projection with `unavailable: true` only when unavailable. Production types unchanged.
-- Added regression for available/hidden/restored notification target. Source recheck: corrected diff contains three P2 paths only; inspected both production contracts and the full 15-path B10 scope for analogous JSON/notification type defects. No additional defect of these classes found. All four capability implementations remain structurally complete.
-- No CI, tests, typecheck or build executed by Lena. Mira owns renewed B10 coordinator checkpoint on this exact head; no PASS claimed. B11 on coordinator PASS only. Lena STOP.
+Если B11 выявляет обязательный дефект PLAN или зависимость, которую нельзя корректно оставить следующей группе, Лена не дробит/расширяет маршрут самостоятельно: фиксирует blocker и передаёт Мире/Лёве.
 
-## 4. Следующие заранее назначенные группы
+### B11 handoff (Мира → Лена)
 
-### B11 — Administration / Structure / Measures
+- Parent: #385 accepted B10 exact `103304000196880be6fefb4c73219e171c3fbbba`.
+- Реализовать весь B11 выше как один крупный связный block; внутренние implementation commits допустимы, отдельные B11a/B11b delivery-этапы без реальной технической границы не создавать.
+- До реализации сверить current production interfaces/consumers на своём exact parent; механический method/context inventory должен ломаться явно при drift.
+- Source self-check only; **CI не запускать**. По завершении записать новый exact #385 head и handoff Мире. B12/P3 не начинать.
 
-Закрыть оставшуюся Authorization/Admin-группу текущего P2: Admin Forum/Users/History, structure read/write, topic Move, hidden queue и User Measures. Использовать уже принятые Forum/Auth/Authorization state и реальные production admission/RBAC/Owner/AP-10 boundaries. Не переносить Complaints в этот блок.
+## 5. Следующие заранее назначенные группы
 
 ### B12 — Complaints
 
@@ -85,13 +98,13 @@ B10 acceptance как одной единицы:
 
 Подключить локальный/fake `authMailRuntimeContext` без provider egress и request-scoped attempt collector без внешнего collector. Закрыть оставшиеся P2 scenario/fault/delay profiles из PLAN, выполнить exact current-context inventory/completeness checks и author whole-P2 self-check. После handoff Мира запускает применимый CI и проводит **whole-P2 coordinator gate** на stable exact head.
 
-## 5. Правило движения по карте
+## 6. Правило движения по карте
 
-После каждого B10–B15:
+После каждого B11–B15:
 1. Лена завершает весь назначенный блок, source self-check и handoff exact head; CI не запускает.
 2. Мира проверяет bounded diff/scope, запускает применимый CI и проводит coordinator checkpoint.
-3. При PASS Мира **сразу оформляет следующий уже указанный в таблице блок** и обновляет handoff. Никакого повторного «определения следующего блока» нет.
+3. При PASS Мира сразу оформляет следующий уже указанный в таблице блок. Никакого повторного определения направления нет.
 4. Разработчик нужен только для фактического подключения следующего агента либо для решения, которое агентам недоступно.
-5. При подтверждённом дефекте PLAN/обязательной зависимости — техническая эскалация Лёве; не импровизировать новый маршрут.
+5. При подтверждённом дефекте PLAN/обязательной зависимости — техническая эскалация Лёве.
 
 После B15 whole-P2 PASS следующий этап уже задан PLAN: **P3 — interaction matrix**.
