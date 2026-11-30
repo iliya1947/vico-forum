@@ -11,7 +11,9 @@ import {Client,Pool} from "pg";
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
 import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus,type HelpDuplicateAppealResolution,type HelpSignalKind,type HelpSignalResolution} from "../../db/forum-repository";
 import {ForumService} from "../../db/forum-service";
-import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
+import {HELP_SOLUTIONS_CATEGORY_ID,HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
+import {PostgresStructureWriter,readStructurePreparation,StructureNotFoundError,StructureConflictError,type StructureOperation} from "../../db/forum-structure";
+import {createCategoryAction,adminCategoryAction,adminSectionAction,forumStructureWriterContext} from "../../app/admin/structure-actions.server";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
 import {PostgresAuthorizationRepository} from "../../db/authorization-repository";
 import {PostgresOverviewRequests,RequestIdConflict,TopicFlagWriteRejected} from "../../app/forum-control/request-store.server";
@@ -1507,6 +1509,160 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    for(const signal of [current,sibling])expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
    expect(await signalHistory(id)).toEqual([]);
   }finally{await client.query("drop trigger reject_f_signal_receipt on forum_control_request;drop function reject_f_signal_receipt()");}
+ });
+
+ const structureAuthorization=createHyperdriveAuthorization(url,()=>new Pool({connectionString:url,options:`-c search_path=${schema}`}));
+ const structureWriter=new PostgresStructureWriter(pool,structureAuthorization);
+ async function structureVersion():Promise<string>{
+  return (await client.query("select version::text from forum_structure_state where id=1")).rows[0].version;
+ }
+ async function structureWeb(op:StructureOperation,args:Record<string,string>,actorId="manager"){
+  const context=new RouterContextProvider(),now=new Date();
+  context.set(authSessionContext,{user:{id:actorId,name:actorId,email:actorId+"@test.invalid",emailVerified:true,createdAt:now,updatedAt:now},session:{id:"test",token:"test",userId:actorId,expiresAt:new Date(now.getTime()+60000),createdAt:now,updatedAt:now}});
+  context.set(authorizationContext,structureAuthorization);context.set(forumStructureWriterContext,structureWriter);
+  const intents={create_category:"createCategory",rename_category:"renameCategory",reorder_category:"reorderCategory",create_section:"createSection",rename_section:"renameSection",reorder_section:"reorderSection",reparent_section:"moveSection"} as const;
+  const body=new FormData();body.set("intent",intents[op]);body.set("editorActorId",actorId);body.set("expectedStructureVersion",await structureVersion());
+  for(const key of ["name","direction","targetCategoryId"])if(args[key]!==undefined)body.set(key,args[key]);
+  if(op==="reparent_section")body.set("expectedCategoryId",(await readStructurePreparation(client,actorId,op,args)).parentCategoryId!);
+  const request=new Request("https://forum.test/en/admin/forum",{method:"POST",headers:{Origin:"https://forum.test"},body});
+  const response=op==="create_category"?await createCategoryAction({request,context}):
+   args.categoryId?await adminCategoryAction({request,context,params:{categoryId:args.categoryId}}):
+    await adminSectionAction({request,context,params:{sectionId:args.sectionId}});
+  return response;
+ }
+ async function structureTask(actor:ForumControlGrant,ops:{op:StructureOperation;args:Record<string,string>}[]){
+  const taskId=crypto.randomUUID(),steps:PreparedStep[]=[];
+  for(const [index,{op,args}] of ops.entries()){
+   const baseline=await readStructurePreparation(client,actor.userId,op,args);
+   steps.push({inspectionId:crypto.randomUUID(),op,args,summary:op,observedAt:new Date().toISOString(),
+    target:{kind:op.endsWith("category")?"category":"section",id:baseline.resourceId},
+    preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),consequences:[],dependencies:["forum-structure"],
+    ...(index?{after:Array.from({length:index},(_,i)=>i)}:{})});
+  }
+  const mode=ops.length===1?"single":"compound",targets=[{targetIndex:0,steps}];
+  const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode,targets})),manifest={taskId,mode,targets,digest};
+  const row=await store.register({version:1,tool:"prepare_task",requestId:crypto.randomUUID(),arguments:{mode,targets:[{steps:steps.map(s=>s.inspectionId)}]}},actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();expect(await store.claim(row.id)).not.toBeNull();
+  expect(await store.completeOverview(row.id,async()=>({status:"read-ok",result:manifest,artifact:{id:taskId,data:manifest}}))).not.toBeNull();
+  expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
+  return {row,manifest,request:(i=0):TopicFlagWriteRequest=>({version:1,tool:ops[i].op,requestId:crypto.randomUUID(),arguments:{taskId,targetIndex:0,stepIndex:i}})};
+ }
+ async function structureCommand(actor:ForumControlGrant,op:StructureOperation,args:Record<string,string>){
+  const task=await structureTask(actor,[{op,args}]),request=task.request(),write=await admitStep(actor,request);
+  return {...write,task,request};
+ }
+ async function finishStructure(actor:ForumControlGrant,write:Awaited<ReturnType<typeof admitStep>>){
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  const receipt=(await state(write.row.id)).result;
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  if(receipt.changed){
+   const event=(await client.query("select id,action,target_id,context from admin_history where id=$1",[receipt.eventId])).rows[0];
+   expect(event).toMatchObject({id:receipt.eventId,target_id:receipt.target.id,context:{version:receipt.version,after:{sortPosition:receipt.sortPosition}}});
+   if(receipt.neighborId)expect(event.context).toMatchObject({neighborId:receipt.neighborId,neighborAfterPosition:receipt.neighborPosition});
+  }else expect(receipt).not.toHaveProperty("eventId");
+  return receipt;
+ }
+ async function createFixtureCategory(name:string){
+  return (await structureWriter.createCategory("manager",{name,expectedStructureVersion:await structureVersion()})).value;
+ }
+ async function createFixtureSection(categoryId:string,name:string){
+  return (await structureWriter.createSection("manager",categoryId,{name,expectedStructureVersion:await structureVersion()})).value;
+ }
+ it("connects all seven ordinary structure operations with native web parity, exact IDs, positions, versions and History",async()=>{
+  const actor=await grant();
+  const connected=async(op:StructureOperation,args:Record<string,string>)=>{
+   const write=await structureCommand(actor,op,args),receipt=await finishStructure(actor,write);
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+   return receipt;
+  };
+  const runWeb=async(op:StructureOperation,args:Record<string,string>)=>{
+   const response=await structureWeb(op,args);
+   expect(response.data).toMatchObject({ok:true});
+   if(!("ok" in response.data)||!response.data.ok)throw new Error("Web structure command denied");
+   return {value:"category" in response.data?response.data.category:response.data.value,
+    version:response.data.structureVersion,changed:response.data.changed};
+  };
+  const a=await connected("create_category",{name:"  Stage F connected  "}),b=await runWeb("create_category",{name:"  Stage F web  "});
+  expect(a).toMatchObject({target:{kind:"category"},changed:true,parentCategoryId:null});
+  expect(b.value.name).toBe("Stage F web");expect(BigInt(b.version)).toBe(BigInt(a.version)+1n);
+  const id=a.target.id,web=b.value.id;
+  const row=(await client.query("select name,sort_position::text from forum_categories where id=$1",[id])).rows[0];
+  expect(row).toEqual({name:"Stage F connected",sort_position:a.sortPosition});
+  const renamed=await connected("rename_category",{categoryId:id,name:"Renamed"});
+  expect(await runWeb("rename_category",{categoryId:web,name:"Renamed"})).toMatchObject({value:{name:"Renamed"},changed:true});
+  expect(renamed.changed).toBe(true);
+  const reorder=await connected("reorder_category",{categoryId:id,direction:"down"});
+  expect(reorder).toMatchObject({changed:true,neighborId:web,sortPosition:b.value.sortPosition,neighborPosition:a.sortPosition});
+  const webReorder=await runWeb("reorder_category",{categoryId:web,direction:"down"});
+  expect(webReorder.value.sortPosition).toBe(reorder.sortPosition);
+  const s=await connected("create_section",{categoryId:id,name:"Section"}),w=await runWeb("create_section",{categoryId:web,name:"Section"});
+  expect(s).toMatchObject({target:{kind:"section"},parentCategoryId:id,sortPosition:w.value.sortPosition});
+  const sId=s.target.id,wId=w.value.id;
+  await createFixtureSection(id,"Sibling");await createFixtureSection(web,"Sibling");
+  const sr=await connected("rename_section",{sectionId:sId,name:"Section renamed"});
+  expect(sr.changed).toBe(true);expect(await runWeb("rename_section",{sectionId:wId,name:"Section renamed"})).toMatchObject({value:{name:"Section renamed"}});
+  const ordered=await connected("reorder_section",{sectionId:sId,direction:"down"});
+  expect(await runWeb("reorder_section",{sectionId:wId,direction:"down"})).toMatchObject({value:{sortPosition:ordered.sortPosition},changed:true});
+  const dest=await createFixtureCategory("Destination"),webDest=await createFixtureCategory("Web destination");
+  const moved=await connected("reparent_section",{sectionId:sId,targetCategoryId:dest.id});
+  expect(await runWeb("reparent_section",{sectionId:wId,targetCategoryId:webDest.id})).toMatchObject({value:{categoryId:webDest.id,sortPosition:moved.sortPosition},changed:true});
+  expect(moved).toMatchObject({target:{id:sId},parentCategoryId:dest.id,changed:true});
+  const version=await structureVersion();
+  for(const [op,args] of [
+   ["rename_category",{categoryId:id,name:"Renamed"}],["reorder_category",{categoryId:webDest.id,direction:"down"}],
+   ["rename_section",{sectionId:sId,name:"Section renamed"}],["reorder_section",{sectionId:sId,direction:"up"}],
+   ["reparent_section",{sectionId:sId,targetCategoryId:dest.id}],
+  ] as {0:StructureOperation;1:Record<string,string>}[]){
+   expect(await connected(op,args)).toMatchObject({changed:false,version});
+  }
+  expect(await structureVersion()).toBe(version);
+ });
+ it("uses actual structure receipts to advance independent facts and append positions within a compound goal",async()=>{
+  const category=await createFixtureCategory("Compound"),section=await createFixtureSection(category.id,"First");
+  const actor=await grant(),task=await structureTask(actor,[
+   {op:"rename_category",args:{categoryId:category.id,name:"Compound renamed"}},
+   {op:"create_section",args:{categoryId:category.id,name:"Second"}},
+   {op:"create_section",args:{categoryId:category.id,name:"Third"}},
+   {op:"rename_section",args:{sectionId:section.id,name:"First renamed"}},
+  ]);
+  let version=BigInt(await structureVersion());
+  for(let i=0;i<4;i++){
+   const receipt=await finishStructure(actor,await admitStep(actor,task.request(i)));
+   expect(BigInt(receipt.version)).toBe(++version);
+   if(i===1||i===2)expect(receipt.sortPosition).toBe(String(i));
+  }
+  expect((await client.query("select name,sort_position::text from forum_sections where category_id=$1 order by sort_position",[category.id])).rows)
+   .toEqual([{name:"First renamed",sort_position:"0"},{name:"Second",sort_position:"1"},{name:"Third",sort_position:"2"}]);
+ });
+ it("refuses unapproved neighbor changes, global structure ABA, reserved containers and stale reparent",async()=>{
+  const a=await createFixtureCategory("ABA"),b=await createFixtureCategory("Other"),actor=await grant();
+  const stale=await structureCommand(actor,"rename_category",{categoryId:a.id,name:"Never"});
+  await structureWriter.renameCategory("manager",b.id,{name:"Changed",expectedStructureVersion:await structureVersion()});
+  await structureWriter.renameCategory("manager",b.id,{name:"Other",expectedStructureVersion:await structureVersion()});
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"structure-stale"});
+  expect((await client.query("select name from forum_categories where id=$1",[a.id])).rows[0].name).toBe("ABA");
+  const task=await structureTask(actor,[{op:"create_category",args:{name:"New neighbor"}},{op:"reorder_category",args:{categoryId:b.id,direction:"down"}}]);
+  expect(await finishStructure(actor,await admitStep(actor,task.request(0)))).toMatchObject({changed:true});
+  expect(await store.completeTopicFlag((await admitStep(actor,task.request(1))).claim,client)).toMatchObject({outcome:"stale"});
+  const s=await createFixtureSection(a.id,"Existing"),move=await structureCommand(actor,"reparent_section",{sectionId:s.id,targetCategoryId:b.id});
+  await structureWriter.moveSection("manager",s.id,{expectedCategoryId:a.id,targetCategoryId:b.id,expectedStructureVersion:await structureVersion()});
+  expect(await store.completeTopicFlag(move.claim,client)).toMatchObject({outcome:"stale"});
+  await expect(readStructurePreparation(client,"manager","rename_category",{categoryId:HELP_SOLUTIONS_CATEGORY_ID,name:"Forbidden"})).rejects.toBeInstanceOf(StructureNotFoundError);
+  await expect(readStructurePreparation(client,"manager","rename_section",{sectionId:HELP_SOLUTIONS_SERVICE_SECTION_ID,name:"Forbidden"})).rejects.toBeInstanceOf(StructureNotFoundError);
+  await expect(readStructurePreparation(client,"manager","reparent_section",{sectionId:s.id,targetCategoryId:HELP_SOLUTIONS_CATEGORY_ID})).rejects.toBeInstanceOf(StructureConflictError);
+  expect((await structureWeb("rename_category",{categoryId:a.id,name:"Denied"},"other")).data).toMatchObject({error:"forbidden"});
+ });
+ it("rolls back structure mutation, native version and History together with a failed durable receipt",async()=>{
+  const category=await createFixtureCategory("Rollback"),actor=await grant(),write=await structureCommand(actor,"create_section",{categoryId:category.id,name:"Never created"});
+  const version=await structureVersion();
+  await client.query("create function reject_f_structure_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_structure_receipt before update on forum_control_request for each row execute function reject_f_structure_receipt()");
+  try{
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await structureVersion()).toBe(version);
+   expect((await client.query("select id from forum_sections where category_id=$1",[category.id])).rows).toEqual([]);
+   expect((await client.query("select id from admin_history where action='section.created' and context->'after'->>'categoryId'=$1",[category.id])).rows).toEqual([]);
+  }finally{await client.query("drop trigger reject_f_structure_receipt on forum_control_request;drop function reject_f_structure_receipt()");}
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
