@@ -227,8 +227,9 @@ export class PostgresOverviewRequests {
     const postVisibility = new Map<string, { initialVersion: number; initialHidden: boolean; initialRevisionId: string; version: number; hidden: boolean }>();
     let topicHidden = isVisibilityPreparation(baseline) ? baseline.topicHidden : false;
     const removedSignals = new Set<string>();
-    let moderationEffect: { answerId: string; initialStatus: string | null; initialReason: string | null; initialKind: string | null;
-      initialPosition: string; status: string | null; reason: string | null; kind: string | null; position: string } | undefined;
+    type ModerationCausalState = { answerId: string; initialStatus: string | null; initialReason: string | null; initialKind: string | null;
+      initialPosition: string; status: string | null; reason: string | null; kind: string | null; position: string };
+    let moderationEffect: ModerationCausalState | undefined;
     // Only an explicitly declared dependency can supply a new flag version.
     // Other prepared fields remain exactly as inspected; no live rebase.
     for (const index of selected.after ?? []) {
@@ -363,7 +364,8 @@ export class PostgresOverviewRequests {
         const ids = readSupersededIds(receipt.supersededSignalIds);
         if (!isModerationPreparation(original) || !ids || receipt.target.kind !== "topic" || receipt.target.id !== baseline.topicId ||
             Object.hasOwn(receipt, "revisionId") || typeof receipt.version !== "string" ||
-            !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) || BigInt(receipt.version) > 9223372036854775807n ||
+            !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) || String(BigInt(receipt.version)) !== receipt.version ||
+            BigInt(receipt.version) > 9223372036854775807n ||
             expected.bestAnswerPostId !== original.answerPostId || !expected.isSolved ||
             expected.solutionVersion !== original.solutionVersion)
           throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
@@ -372,7 +374,7 @@ export class PostgresOverviewRequests {
               visible.initialRevisionId !== original.answerRevisionId)) ||
             (revised && revised.initialRevisionId !== original.answerRevisionId))
           throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
-        const previous = moderationEffect ?? { answerId: original.answerPostId, initialStatus: original.moderationStatus,
+        const previous: ModerationCausalState = moderationEffect ?? { answerId: original.answerPostId, initialStatus: original.moderationStatus,
           initialReason: original.moderationReason, initialKind: original.moderationReasonKind, initialPosition: original.moderationPosition,
           status: original.moderationStatus, reason: original.moderationReason, kind: original.moderationReasonKind, position: original.moderationPosition };
         if (previous.answerId !== original.answerPostId || previous.initialStatus !== original.moderationStatus ||
@@ -811,6 +813,9 @@ export class PostgresOverviewRequests {
         }
         const version = outcome.version;
         if (locale ? !outcome.revisionId : version === undefined) throw new Error("Missing canonical write version");
+        if (moderation && (!readSupersededIds(outcome.supersededSignalIds) ||
+            outcome.changed !== (outcome.historyEventId !== null || outcome.supersededSignalIds!.length > 0)))
+          throw new Error("Missing canonical moderation effect");
         const code = (moderation ? "help-moderation-" : visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
           (outcome.changed ? "changed" : "already-set");
         const finished = await this.writeReceipt(claimed, "committed", code, {
@@ -1005,7 +1010,8 @@ export class PostgresOverviewRequests {
       if (row.tool === "set_help_solution_moderation") {
         const ids = readSupersededIds(payload.supersededSignalIds);
         if (!ids || Object.hasOwn(payload, "revisionId") || typeof payload.version !== "string" ||
-            !/^(0|[1-9][0-9]{0,18})$/.test(payload.version) || BigInt(payload.version) > 9223372036854775807n ||
+            !/^(0|[1-9][0-9]{0,18})$/.test(payload.version) || String(BigInt(payload.version)) !== payload.version ||
+            BigInt(payload.version) > 9223372036854775807n ||
             payload.changed !== (Object.hasOwn(payload, "eventId") || ids.length > 0)) return null;
         return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
           version: payload.version, supersededSignalIds: ids, ...(payload.eventId ? { eventId: payload.eventId } : {}) };
