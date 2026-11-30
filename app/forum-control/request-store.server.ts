@@ -1,12 +1,12 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, type HelpSolutionModerationStatus, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, applyHelpDuplicateConfirmation, applyHelpDuplicateRemoval, applyHelpDuplicateAppealResolution, type HelpSolutionModerationStatus, type HelpDuplicateAppealResolution, type HelpDuplicateResult, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
 import { normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
 import { effectivePermission } from "../../db/authorization-repository";
-import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isPostTargetWrite, isModerationPreparation, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isPostTargetWrite, isModerationPreparation, isDuplicatePreparation, isDuplicateWriteTool, preparedTopicHidden, topicWriteTargetKind, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -29,6 +29,7 @@ function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
   if (error instanceof ForumStateConflictError) return new TopicFlagWriteRejected("stale",
     tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed"
+      : isDuplicateWriteTool(tool) ? "help-duplicate-baseline-changed"
       : tool === "set_help_solution_moderation" ? "help-moderation-baseline-changed"
       : isVisibilityWriteTool(tool) ? "visibility-baseline-changed"
       : isLocaleWriteTool(tool) ? "source-locale-baseline-changed"
@@ -132,6 +133,23 @@ function readSupersededIds(value: unknown): string[] | null {
 function sameIds(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every(id => b.includes(id));
 }
+function duplicateReceiptEffect(tool: string, payload: Record<string, unknown>) {
+  const ids = readSupersededIds(payload.supersededSignalIds);
+  if (!ids || payload.changed !== true || !isTransportUuid(payload.eventId) ||
+      typeof payload.version !== "string" || !/^[1-9][0-9]{0,18}$/.test(payload.version) ||
+      BigInt(payload.version) > 9223372036854775807n || Object.hasOwn(payload, "revisionId") ||
+      typeof payload.relationshipId !== "string" || !payload.relationshipId.trim() || payload.relationshipId.length > 2048 ||
+      !(payload.appealId === null || (typeof payload.appealId === "string" && payload.appealId.trim() && payload.appealId.length <= 2048))) return null;
+  if (tool === "confirm_help_duplicate") {
+    if (!isTransportUuid(payload.relationshipId) || payload.appealId !== null || payload.appealOutcome !== null) return null;
+  } else if (tool === "remove_help_duplicate") {
+    if (ids.length || payload.appealOutcome !== (payload.appealId === null ? null : "accepted")) return null;
+  } else if (tool === "resolve_help_duplicate_appeal") {
+    if (ids.length || payload.appealId === null || (payload.appealOutcome !== "accepted" && payload.appealOutcome !== "rejected")) return null;
+  } else return null;
+  return { changed: true, version: payload.version, eventId: payload.eventId, relationshipId: payload.relationshipId,
+    appealId: payload.appealId as string | null, appealOutcome: payload.appealOutcome as HelpDuplicateAppealResolution | null, supersededSignalIds: ids } as const;
+}
 function validCommentId(id: string): boolean {
   return /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id)) && String(Number(id)) === id;
 }
@@ -225,7 +243,7 @@ export class PostgresOverviewRequests {
     let expected = baseline;
     const revisions = new Map<string | null, { initialRevisionId: string; initialLocale: string; revisionId: string; sourceLocale: string }>();
     const postVisibility = new Map<string, { initialVersion: number; initialHidden: boolean; initialRevisionId: string; version: number; hidden: boolean }>();
-    let topicHidden = isVisibilityPreparation(baseline) ? baseline.topicHidden : false;
+    let topicHidden = preparedTopicHidden(baseline);
     const removedSignals = new Set<string>();
     type ModerationCausalState = { answerId: string; initialStatus: string | null; initialReason: string | null; initialKind: string | null;
       initialPosition: string; status: string | null; reason: string | null; kind: string | null; position: string };
@@ -239,11 +257,60 @@ export class PostgresOverviewRequests {
         throw new TopicFlagWriteRejected("conflict", "causal-receipt-unavailable");
       const original = selectPreparedTopicFlag(manifest, { ...step, stepIndex: index }, predecessor.op);
       const receipt = prior.result;
-      if (!original || !sameTopicState(original, baseline) || !isRecord(receipt) ||
+      if (!original || !isRecord(receipt) ||
           receipt.status !== "committed" || receipt.commandId !== prior.commandId ||
           receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId || receipt.op !== predecessor.op ||
           !exactKeys(receipt.target, ["kind", "id"]) || typeof receipt.changed !== "boolean")
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+      // The original topic is an explicit shared dependency of duplicate
+      // confirmation/removal. These snapshots bind only its title, visibility
+      // and location. A prior command on that original must not be treated
+      // as a change of the primary topic's versions.
+      if (original.topicId !== baseline.topicId) {
+        if (isDuplicatePreparation(expected) && original.topicId === expected.originalTopicId &&
+            expected.originalTitleRevisionId !== null) {
+          if (!isDuplicatePreparation(baseline) || original.titleRevisionId !== baseline.originalTitleRevisionId ||
+              original.visibilityVersion !== baseline.originalVisibilityVersion ||
+              original.locationVersion !== baseline.originalLocationVersion || preparedTopicHidden(original))
+            throw new TopicFlagWriteRejected("stale", "causal-original-baseline-unavailable");
+          // Only effects unrelated to the original's bound fields are
+          // admissible here. Other original changes require a new explanation.
+          if (isPinWriteTool(predecessor.op) || predecessor.op === "close_topic" || predecessor.op === "reopen_topic") {
+            if (receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
+                typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) ||
+                (receipt.changed ? !isTransportUuid(receipt.eventId) : Object.hasOwn(receipt, "eventId")))
+              throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
+            const oldVersion = isPinWriteTool(predecessor.op) ? original.pinPosition : String(original.closureVersion);
+            if (receipt.changed ? BigInt(receipt.version) <= BigInt(oldVersion) : receipt.version !== oldVersion)
+              throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
+            continue;
+          }
+        }
+        throw new TopicFlagWriteRejected("stale", "causal-cross-topic-effect-requires-preparation");
+      }
+      if (!sameTopicState(original, baseline))
+        throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+      if (isDuplicateWriteTool(predecessor.op)) {
+        const effect = duplicateReceiptEffect(predecessor.op, receipt);
+        if (!isDuplicatePreparation(original) || !effect ||
+            receipt.target.kind !== topicWriteTargetKind(predecessor.op) ||
+            receipt.target.id !== (predecessor.op === "resolve_help_duplicate_appeal" ? original.pendingAppealId : original.topicId) ||
+            BigInt(effect.version) <= BigInt(original.duplicatePosition) ||
+            (predecessor.op !== "confirm_help_duplicate" && effect.relationshipId !== original.relationshipId) ||
+            effect.appealId !== original.pendingAppealId ||
+            (predecessor.op === "resolve_help_duplicate_appeal" && effect.appealOutcome !== predecessor.args.resolution) ||
+            !sameIds(effect.supersededSignalIds, parseAffectedSignals(original.affectedSignalIds)!.filter(id => !removedSignals.has(id))) ||
+            (topicHidden && predecessor.op !== "resolve_help_duplicate_appeal"))
+          throw new TopicFlagWriteRejected("stale", "causal-duplicate-receipt-inconsistent");
+        // A later relationship/appeal command may have a different terminal
+        // effect or no longer have a target. Never silently re-explain it.
+        if (isDuplicatePreparation(expected))
+          throw new TopicFlagWriteRejected("stale", "causal-duplicate-effect-requires-preparation");
+        effect.supersededSignalIds.forEach(id => removedSignals.add(id));
+        if (isSolutionPreparation(expected) || isModerationPreparation(expected))
+          expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
+        continue;
+      }
       if (isVisibilityWriteTool(predecessor.op)) {
         if (!isVisibilityPreparation(original) || receipt.target.kind !== (original.postId === null ? "topic" : "post") ||
             receipt.target.id !== (original.postId ?? original.topicId) || Object.hasOwn(receipt, "revisionId") ||
@@ -273,7 +340,7 @@ export class PostgresOverviewRequests {
           if (expected.titleRevisionId !== actualRevision) throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
           topicHidden = hidden;
           expected = { ...expected, visibilityVersion: version };
-          if (isVisibilityPreparation(expected)) expected = { ...expected, topicHidden: hidden };
+          if (isVisibilityPreparation(expected) || isDuplicatePreparation(expected)) expected = { ...expected, topicHidden: hidden };
         } else {
           if (isLocalePreparation(expected) && expected.postId === original.postId) {
             if (expected.postVisibilityVersion !== previous.version || expected.revisionId !== actualRevision ||
@@ -441,7 +508,7 @@ export class PostgresOverviewRequests {
             throw new TopicFlagWriteRejected("stale", "causal-help-answer-changed");
           const superseded = parseAffectedSignals(original.affectedSignalIds)!;
           superseded.forEach(id => removedSignals.add(id));
-          if (isModerationPreparation(expected)) expected = { ...expected,
+          if (isModerationPreparation(expected) || isDuplicatePreparation(expected)) expected = { ...expected,
             affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
         }
         if (isSolutionPreparation(expected) && changed) {
@@ -691,7 +758,7 @@ export class PostgresOverviewRequests {
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { target?: { kind: "topic" | "post"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[] } = {}): Promise<OverviewRequestRow | null> {
+    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
     const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
       op: claimed.tool, status, code, ...fields };
@@ -758,8 +825,25 @@ export class PostgresOverviewRequests {
         const locale = isLocaleWriteTool(request.tool);
         const visibility = isVisibilityWriteTool(request.tool);
         const moderation = request.tool === "set_help_solution_moderation";
+        const duplicate = isDuplicateWriteTool(request.tool);
+        let duplicateOutcome: HelpDuplicateResult | undefined;
         let outcome: { changed: boolean; version?: string; revisionId?: string; historyEventId: string | null; supersededSignalIds?: string[] };
-        if (moderation) {
+        if (duplicate) {
+          if (!isDuplicatePreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
+          const preparedDuplicate = { admit: async () => {
+            const baseline = await prepared.admit();
+            if (!isDuplicatePreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+            return baseline;
+          } };
+          duplicateOutcome = request.tool === "confirm_help_duplicate"
+            ? await applyHelpDuplicateConfirmation(tx, actor.topicId, expected.originalTopicId, actor.actorId, measure, preparedDuplicate)
+            : request.tool === "remove_help_duplicate"
+              ? await applyHelpDuplicateRemoval(tx, actor.topicId, actor.actorId, expected.relationshipId!, measure, preparedDuplicate)
+              : await applyHelpDuplicateAppealResolution(tx, actor.topicId, actor.actorId, selected.args.resolution as HelpDuplicateAppealResolution,
+                  expected.pendingAppealId!, measure, preparedDuplicate);
+          outcome = duplicateOutcome;
+        } else if (moderation) {
           if (!isModerationPreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
           const status = selected.args.status as HelpSolutionModerationStatus | null;
@@ -816,13 +900,17 @@ export class PostgresOverviewRequests {
         if (moderation && (!readSupersededIds(outcome.supersededSignalIds) ||
             outcome.changed !== (outcome.historyEventId !== null || outcome.supersededSignalIds!.length > 0)))
           throw new Error("Missing canonical moderation effect");
-        const code = (moderation ? "help-moderation-" : visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
+        const code = (duplicate ? "help-duplicate-" : moderation ? "help-moderation-" : visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
           (outcome.changed ? "changed" : "already-set");
         const finished = await this.writeReceipt(claimed, "committed", code, {
-          target: { kind: isPostTargetWrite(request.tool) ? "post" : "topic", id: (isLocalePreparation(expected) || isVisibilityPreparation(expected)) ? expected.postId ?? expected.topicId : expected.topicId },
+          target: { kind: topicWriteTargetKind(request.tool),
+            id: request.tool === "resolve_help_duplicate_appeal" && isDuplicatePreparation(expected) ? expected.pendingAppealId! :
+              (isLocalePreparation(expected) || isVisibilityPreparation(expected)) ? expected.postId ?? expected.topicId : expected.topicId },
           changed: outcome.changed, ...(locale ? { revisionId: outcome.revisionId } : { version }),
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
           ...(moderation ? { supersededSignalIds: outcome.supersededSignalIds } : {}),
+          ...(duplicateOutcome ? { relationshipId: duplicateOutcome.relationshipId, appealId: duplicateOutcome.appealId,
+            appealOutcome: duplicateOutcome.appealOutcome, supersededSignalIds: duplicateOutcome.supersededSignalIds } : {}),
         });
         if (!finished) throw new TopicFlagWriteRejected("stale", "delivery-expired");
         return finished;
@@ -1004,9 +1092,15 @@ export class PostgresOverviewRequests {
       const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
       if (row.outcome !== "committed") return receipt;
-      if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== (isPostTargetWrite(row.tool) ? "post" : "topic") ||
+      if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== topicWriteTargetKind(row.tool) ||
           typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
           (Object.hasOwn(payload, "eventId") && (!payload.changed || !isTransportUuid(payload.eventId)))) return null;
+      if (isDuplicateWriteTool(row.tool)) {
+        const effect = duplicateReceiptEffect(row.tool, payload);
+        if (!effect || (row.tool === "resolve_help_duplicate_appeal" && payload.target.id !== effect.appealId)) return null;
+        return { ...receipt, target: { kind: payload.target.kind, id: payload.target.id }, ...effect };
+      }
+      if (Object.hasOwn(payload, "relationshipId") || Object.hasOwn(payload, "appealId") || Object.hasOwn(payload, "appealOutcome")) return null;
       if (row.tool === "set_help_solution_moderation") {
         const ids = readSupersededIds(payload.supersededSignalIds);
         if (!ids || Object.hasOwn(payload, "revisionId") || typeof payload.version !== "string" ||
