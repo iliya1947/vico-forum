@@ -83,6 +83,14 @@ jobs:
           '
           python3 -m venv "$RUNNER_TEMP/consultant-playwright"
           "$RUNNER_TEMP/consultant-playwright/bin/pip" install playwright==1.62.0
+      - name: Prepare native window manager
+        # Missing packages fail the two native groups, not the other thirteen.
+        continue-on-error: true
+        run: |
+          if ! command -v openbox >/dev/null || ! command -v wmctrl >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends openbox wmctrl
+          fi
       - name: Build and verify the actual Worker
         run: |
           umask 077
@@ -103,8 +111,8 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then echo "Local Worker readiness failed"; exit 1; fi
-          # Only the five native focus groups launch a headed Chromium instance.
-          xvfb-run -a "$RUNNER_TEMP/consultant-playwright/bin/python" tests/browser/user-ai-u2/check.py \
+          # Only the two OS lifecycle groups start native Chrome under Openbox.
+          VICO_U2_XVFB=1 xvfb-run -a "$RUNNER_TEMP/consultant-playwright/bin/python" tests/browser/user-ai-u2/check.py \
             --output "$RUNNER_TEMP/consultant-evidence"
       - name: Preserve connected evidence
         if: always()

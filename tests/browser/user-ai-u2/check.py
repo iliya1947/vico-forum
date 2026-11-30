@@ -19,6 +19,7 @@ from playwright.sync_api import expect, sync_playwright
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from verified_fixture import signup_verified_session
+from native_browser import native_chromium
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--url", default="http://127.0.0.1:4242")
@@ -212,7 +213,17 @@ try:
                        "extra_http_headers": {"cf-connecting-ip": "192.0.2." + str(80 + len(contexts))}}
             if mobile:
                 options.update(is_mobile=True, has_touch=True, device_scale_factor=1)
-            current = (browser if browser_instance is None else browser_instance).new_context(**options)
+            if browser_instance is None:
+                current = browser.new_context(**options)
+            else:
+                # CDP no_defaults applies only to the existing default context.
+                # A fresh native profile belongs to one group; fail if a service
+                # worker could bypass the network observation below.
+                assert not mobile and len(browser_instance.contexts) == 1
+                current = browser_instance.contexts[0]
+                assert not current.pages and not current.service_workers
+                current.set_extra_http_headers(options["extra_http_headers"])
+                current.on("serviceworker", lambda _: page_errors.append("unexpected-service-worker"))
             contexts.append(current)
             current.route("**/*", lambda route: route.continue_()
                           if route.request.url.startswith(base + "/")
@@ -514,54 +525,135 @@ try:
             page.close()
             record("DB session revoked, actual 401, consultation cleared")
 
-        def real_focus(current, page):
-            # Playwright enables per-page focus emulation. The headed focus groups
-            # instead exercise Chromium's actual tab/window activation under Xvfb.
-            cdp = current.new_cdp_session(page)
-            cdp.send("Emulation.setFocusEmulationEnabled", {"enabled": False})
-            page.bring_to_front()
-            page.wait_for_function("document.hasFocus()", polling=50)
-            return cdp
-
-
-        def prepare_focus_pair(current, popup=False):
+        def prepare_auth_pair(current, popup=False):
+            # Auth notification coverage uses Playwright's independently active
+            # pages; no focus or visibility precondition is imposed on either page.
             page = new_page(current)
-            original_cdp = real_focus(current, page)
             document(page, "/en/search")
             features = "popup,width=900,height=800" if popup else ""
             with page.expect_popup() as captured:
                 page.evaluate("features => void window.open('/en/search', '_blank', features)", features)
             other = captured.value
             other.on("pageerror", lambda error: page_errors.append(type(error).__name__))
-            other_cdp = real_focus(current, other)
             document(other, "/en/search")
-            original_window = original_cdp.send("Browser.getWindowForTarget")["windowId"]
-            other_window = other_cdp.send("Browser.getWindowForTarget")["windowId"]
-            assert (original_window != other_window) == popup, "Unexpected Chromium tab/window topology"
-            # Creating the second target can move focus before its emulation is off.
-            # Establish the original as the active target BEFORE seeding private state.
-            page.bring_to_front()
-            page.wait_for_function("document.hasFocus()", polling=50)
-            return page, other, original_cdp, other_cdp
+            original_cdp, other_cdp = current.new_cdp_session(page), current.new_cdp_session(other)
+            try:
+                original_window = original_cdp.send("Browser.getWindowForTarget")["windowId"]
+                other_window = other_cdp.send("Browser.getWindowForTarget")["windowId"]
+                assert (original_window != other_window) == popup, "Unexpected Chromium tab/window topology"
+            finally:
+                original_cdp.detach()
+                other_cdp.detach()
+            return page, other
 
 
-        def background_original(page, other):
-            assert page.evaluate("document.hasFocus()"), "Original must be focused before switching"
-            other.bring_to_front()
-            other.wait_for_function("document.hasFocus()", polling=50)
-            page.wait_for_function("!document.hasFocus()", polling=50)
+        def observe_refresh(page):
+            # Passive evidence only. The probe receives the real production channel
+            # message, listens for trusted browser lifecycle events, and observes DOM
+            # gate transitions. It never sends a message or alters any app state.
+            page.evaluate("""() => {
+              const probe = {auth: 0, badAuth: 0, blur: 0, focus: 0, hidden: 0,
+                visible: 0, untrusted: 0, gates: 0, unsafe: 0};
+              window.__u2RefreshProbe = probe;
+              const channel = new BroadcastChannel('vico-auth-session-changed-v1');
+              channel.addEventListener('message', event => {
+                if (event.isTrusted && event.data === 'changed') probe.auth++;
+                else probe.badAuth++;
+              });
+              for (const type of ['blur', 'focus']) window.addEventListener(type, event => {
+                if (event.isTrusted) probe[type]++;
+                else probe.untrusted++;
+              });
+              document.addEventListener('visibilitychange', event => {
+                if (event.isTrusted) probe[document.visibilityState === 'hidden' ? 'hidden' : 'visible']++;
+                else probe.untrusted++;
+              });
+              const dialog = document.querySelector('dialog.consultant-panel');
+              let previous = false;
+              const observer = new MutationObserver(() => {
+                const closed = !!dialog.querySelector('[data-consultant-refreshing]');
+                if (closed && !previous) probe.gates++;
+                if (closed && (dialog.querySelector('textarea, .consultant-question-form button[type=submit], .consultant-turns li, .consultant-cards') ||
+                    dialog.textContent.includes('CROSS-PRIVATE-'))) probe.unsafe++;
+                previous = closed;
+              });
+              observer.observe(dialog, {childList: true, subtree: true, attributes: true, characterData: true});
+              window.addEventListener('pagehide', () => { channel.close(); observer.disconnect(); }, {once: true});
+            }""")
+
+
+        def refresh_probe(page):
+            result = page.evaluate("window.__u2RefreshProbe")
+            assert result["badAuth"] == 0 and result["untrusted"] == 0 and result["unsafe"] == 0
+            return result
+
+
+        def expect_auth_signal(page, messages, previous_gates):
+            page.wait_for_function("count => window.__u2RefreshProbe.auth >= count", arg=messages)
+            page.wait_for_function("count => window.__u2RefreshProbe.gates > count", arg=previous_gates)
+            result = refresh_probe(page)
+            assert result["auth"] == messages, "Unexpected number of native auth notifications"
+            return result["gates"]
+
+
+        def search_refresh(response):
+            return (response.request.method == "GET" and response.url.startswith(base + "/")
+                    and urlparse(response.url).path == "/en/search.data")
+
+
+        def check_refresh(response, authenticated):
+            assert response.status == 200, "Canonical search loader revalidation failed"
+            if authenticated:
+                cache = {value.strip() for value in response.headers.get("cache-control", "").split(",")}
+                assert {"private", "no-store"} <= cache
+
+
+        def send_with_binding(page, text, actor):
+            with page.expect_request(is_turn) as captured:
+                payload, data = send(page, text, actor, {"kind": "none"})
+            binding = captured.value.headers["x-vico-consultant-session"]
+            assert len(binding) == 64
+            return payload, data, binding
+
+
+        def prepare_native_page(current):
+            page = new_page(current)
+            page.set_viewport_size({"width": 1280, "height": 900})
+            document(page, "/en/search")
+            assert not current.service_workers
+            cdp = current.new_cdp_session(page)
+            window_id = cdp.send("Browser.getWindowForTarget")["windowId"]
+            return page, cdp, window_id
+
+
+        def private_gate(page):
             expect(panel(page).locator("[data-consultant-refreshing]")).to_be_visible()
             expect(question(page)).to_have_count(0)
+            expect(send_button(page)).to_have_count(0)
+            expect(panel(page).locator(".consultant-turns li, .consultant-cards")).to_have_count(0)
 
 
-        def return_to_original(page):
-            # No auth notification while the original is in the background may
-            # reopen its private gate before the actual foreground transition.
-            assert not page.evaluate("document.hasFocus()"), "Original regained focus before return"
-            expect(panel(page).locator("[data-consultant-refreshing]")).to_be_visible()
-            expect(question(page)).to_have_count(0)
-            page.bring_to_front()
-            page.wait_for_function("document.hasFocus()", polling=50)
+        def background_original(page, cdp, window_id):
+            # Real native minimization under Openbox, not tab activation or a DOM shim.
+            # Hidden documents can throttle animation frames; use interval polling.
+            cdp.send("Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "minimized"}})
+            page.wait_for_function("window.__u2RefreshProbe.hidden > 0 && document.visibilityState === 'hidden'", polling=50)
+            private_gate(page)
+            result = refresh_probe(page)
+            assert result["auth"] == 0 and result["gates"] > 0
+
+
+        def return_to_original(page, cdp, window_id):
+            assert page.evaluate("document.visibilityState === 'hidden'")
+            private_gate(page)
+            before = refresh_probe(page)
+            assert before["auth"] == 0
+            with page.expect_response(search_refresh) as captured:
+                cdp.send("Browser.setWindowBounds", {"windowId": window_id, "bounds": {"windowState": "normal"}})
+                page.wait_for_function("count => window.__u2RefreshProbe.visible > count && document.visibilityState === 'visible'",
+                                       arg=before["visible"], polling=50)
+            check_refresh(captured.value, authenticated=True)
+            assert refresh_probe(page)["auth"] == 0
 
         def sign_out_other(other):
             other.get_by_role("button", name="Sign out", exact=True).click()
@@ -577,72 +669,98 @@ try:
             expect(other).to_have_url(base + "/en/search")
             expect(other.locator(".auth-user")).to_have_attribute("href", "/en/users/" + quote(actor, safe=""))
 
-        def cross_context(mode, native_browser):
-            a, actor_a, email_a = account("Consultant cross-context A", browser_instance=native_browser)
+        def cross_context(mode):
+            a, actor_a, email_a = account("Consultant cross-context A")
             actor_b, email_b = actor_a, email_a
             if mode == "switch":
-                _, actor_b, email_b = account("Consultant cross-context B", browser_instance=native_browser)
-            page, other, original_cdp, other_cdp = prepare_focus_pair(a, popup=mode == "switch")
+                _, actor_b, email_b = account("Consultant cross-context B")
+            page, other = prepare_auth_pair(a, popup=mode == "switch")
             open_panel(page)
-            first, _ = send(page, "CROSS-PRIVATE-QUESTION bookmarks", actor_a, {"kind": "none"})
+            first, _, binding_a = send_with_binding(page, "CROSS-PRIVATE-QUESTION bookmarks", actor_a)
             question(page).fill("CROSS-PRIVATE-DRAFT")
             count = len(turns)
-            background_original(page, other)
-            no_private_text(page, "CROSS-PRIVATE-")
-            if mode != "same-session":
+            observe_refresh(page)
+            with page.expect_response(search_refresh) as captured:
                 sign_out_other(other)
-                if mode in ("switch", "relogin"):
-                    sign_in_other(other, email_b, actor_b)
-                no_private_text(page, "CROSS-PRIVATE-")
-            return_to_original(page)
-            if mode == "logout":
+                gates = expect_auth_signal(page, 1, 0)
+                expect(page.locator(".auth-user")).to_have_count(0)
                 expect(panel(page).get_by_role("link", name="Sign in")).to_be_visible()
                 expect(question(page)).to_have_count(0)
+                expect(send_button(page)).to_have_count(0)
                 no_private_text(page, "CROSS-PRIVATE-")
-            elif mode == "same-session":
-                expect(question(page)).to_have_value("CROSS-PRIVATE-DRAFT")
-                expect(panel(page).get_by_text(first["question"], exact=True)).to_be_visible()
-                expect(panel(page).locator(".consultant-cards")).to_have_count(0)
-            else:
-                expect(page.locator(".auth-user")).to_have_attribute("href", "/en/users/" + quote(actor_b, safe=""))
-                expect(question(page)).to_have_value("")
-                no_private_text(page, "CROSS-PRIVATE-")
-            assert len(turns) == count, "Refresh must not issue a Consultant turn"
+            check_refresh(captured.value, authenticated=False)
+            assert len(turns) == count, "Auth refresh must not issue a Consultant turn"
             if mode != "logout":
-                next_turn, _ = send(page, "Where are my bookmarks?", actor_b, {"kind": "none"})
-                assert (next_turn["consultationId"] == first["consultationId"]) == (mode == "same-session")
-            # Keep CDP sessions attached until the focus assertions have run.
-            original_cdp.detach()
-            other_cdp.detach()
-            record("real cross-context focus, no stale text or POST: " + mode)
+                # Observe the actual second notification and canonical session, not
+                # merely the guest gate produced by the first notification.
+                with page.expect_response(search_refresh) as captured:
+                    sign_in_other(other, email_b, actor_b)
+                    expect_auth_signal(page, 2, gates)
+                    expect(page.locator(".auth-user")).to_have_attribute("href", "/en/users/" + quote(actor_b, safe=""))
+                    expect(question(page)).to_have_value("")
+                    expect(panel(page).locator(".consultant-turns li, .consultant-cards")).to_have_count(0)
+                    no_private_text(page, "CROSS-PRIVATE-")
+                check_refresh(captured.value, authenticated=True)
+                assert len(turns) == count, "Auth refresh must not issue a Consultant turn"
+                next_turn, _, binding_b = send_with_binding(page, "Where are my bookmarks?", actor_b)
+                assert next_turn["consultationId"] != first["consultationId"]
+                assert binding_b != binding_a, "New native session must have a different binding"
+            record("real shared-cookie auth notification, canonical refresh and no stale text or POST: " + mode)
+
+
+        def same_session_return(native_browser):
+            a, actor_a, _ = account("Consultant same active session", browser_instance=native_browser)
+            page, cdp, window_id = prepare_native_page(a)
+            open_panel(page)
+            first, _, binding = send_with_binding(page, "CROSS-PRIVATE-QUESTION bookmarks", actor_a)
+            question(page).fill("CROSS-PRIVATE-DRAFT")
+            count = len(turns)
+            observe_refresh(page)
+            background_original(page, cdp, window_id)
+            no_private_text(page, "CROSS-PRIVATE-")
+            return_to_original(page, cdp, window_id)
+            expect(question(page)).to_have_value("CROSS-PRIVATE-DRAFT")
+            expect(panel(page).get_by_text(first["question"], exact=True)).to_be_visible()
+            expect(panel(page).locator(".consultant-cards")).to_have_count(0)
+            assert len(turns) == count, "Lifecycle refresh must not issue a Consultant turn"
+            next_turn, _, next_binding = send_with_binding(page, "Where are my bookmarks?", actor_a)
+            assert next_turn["consultationId"] == first["consultationId"]
+            assert next_binding == binding
+            cdp.detach()
+            record("native OS hide/restore, same canonical binding and preserved consultation")
+
 
         def permission_downgrade(native_browser):
             a, actor_a, _ = account("Consultant temporary administrator", browser_instance=native_browser)
             sql("insert into authz_user_permission_overrides(user_id, permission_key, effect) "
                 "values($1,'admin.history.read','allow')", [actor_a])
-            page, other, original_cdp, other_cdp = prepare_focus_pair(a)
+            page, cdp, window_id = prepare_native_page(a)
             open_panel(page)
-            first, data = send(page, "Where is admin history?", actor_a, {"kind": "none"})
+            first, data, binding = send_with_binding(page, "Where is admin history?", actor_a)
             assert any(card["feature"] == "admin-history" for card in data["cards"])
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_be_visible()
             question(page).fill("DOWNGRADE-DRAFT")
             count = len(turns)
-            background_original(page, other)
+            observe_refresh(page)
+            background_original(page, cdp, window_id)
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_have_count(0)
-            sql("update authz_user_permission_overrides set effect='deny' "
-                "where user_id=$1 and permission_key='admin.history.read'", [actor_a])
-            return_to_original(page)
+            changed = sql("update authz_user_permission_overrides set effect='deny' "
+                          "where user_id=$1 and permission_key='admin.history.read' returning effect", [actor_a])
+            assert changed == [{"effect": "deny"}]
+            private_gate(page)
+            return_to_original(page, cdp, window_id)
             expect(question(page)).to_have_value("DOWNGRADE-DRAFT")
+            expect(panel(page).get_by_text(first["question"], exact=True)).to_be_visible()
             expect(page.locator(".auth-admin-link")).to_have_count(0)
             expect(panel(page).locator('a[href="/en/admin/history"]')).to_have_count(0)
             assert len(turns) == count
-            second, data = send(page, "Where is admin history?", actor_a, {"kind": "none"})
+            second, data, next_binding = send_with_binding(page, "Where is admin history?", actor_a)
             assert second["consultationId"] == first["consultationId"]
+            assert next_binding == binding
             assert all(card["feature"] != "admin-history" and not card["href"].startswith("/en/admin")
                        for card in data["cards"])
-            original_cdp.detach()
-            other_cdp.detach()
-            record("same-session permission downgrade removes old cards before next turn")
+            cdp.detach()
+            record("native OS hide/restore, same-session permission downgrade removes old cards before next turn")
 
         def mobile_rtl():
             mobile, mobile_actor, _ = account("Consultant mobile", mobile=True)
@@ -701,33 +819,33 @@ try:
             start_errors, start_external = len(page_errors), len(external)
             turns.clear()
             errors = []
-            native_browser = None
+            native_context = None
             print("CONSULTANT_GROUP_START " + label, flush=True)
             try:
                 # Keep ordinary scenarios on their existing headless browser.
-                # A headed launch/focus failure must not suppress later groups.
+                # Native Chrome startup/lifecycle failures remain group-local.
                 if native_focus:
-                    native_browser = launch_browser(headless=False)
-                    scenario(native_browser)
+                    with native_chromium(pw) as native_browser:
+                        native_context = native_browser.contexts[0]
+                        scenario(native_browser)
                 else:
                     scenario()
             except Exception as error:
                 # Keep exact failing source locations, not response bodies,
                 # session tokens or browser console/request dumps.
-                frames = [f for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).resolve() == Path(__file__).resolve()]
+                sources = {Path(__file__).resolve(), Path(__file__).with_name("native_browser.py").resolve()}
+                frames = [f for f in traceback.extract_tb(error.__traceback__) if Path(f.filename).resolve() in sources]
                 errors.append({"kind": type(error).__name__, "frames": [
-                    {"function": f.name, "line": f.lineno} for f in frames]})
+                    {"file": Path(f.filename).name, "function": f.name, "line": f.lineno} for f in frames]})
             finally:
                 for current in contexts[start_contexts:]:
+                    # The native helper owns the default context and process.
+                    if current is native_context:
+                        continue
                     try:
                         current.close()
                     except Exception as error:
                         errors.append({"kind": "context-cleanup-" + type(error).__name__})
-                if native_browser is not None:
-                    try:
-                        native_browser.close()
-                    except Exception as error:
-                        errors.append({"kind": "browser-cleanup-" + type(error).__name__})
                 if len(page_errors) != start_errors:
                     errors.append({"kind": "page-error", "count": len(page_errors) - start_errors})
                 if len(external) != start_external:
@@ -747,10 +865,10 @@ try:
             ("logout-local", logout_local),
             ("stale-409", stale_409),
             ("revoked-401", revoked_401),
-            ("cross-context-logout", lambda native: cross_context("logout", native), True),
-            ("cross-context-switch", lambda native: cross_context("switch", native), True),
-            ("cross-context-same-actor-relogin", lambda native: cross_context("relogin", native), True),
-            ("cross-context-same-session", lambda native: cross_context("same-session", native), True),
+            ("cross-context-logout", lambda: cross_context("logout")),
+            ("cross-context-switch", lambda: cross_context("switch")),
+            ("cross-context-same-actor-relogin", lambda: cross_context("relogin")),
+            ("cross-context-same-session", same_session_return, True),
             ("permission-downgrade", permission_downgrade, True),
             ("mobile-rtl-viewport", mobile_rtl),
         ]
