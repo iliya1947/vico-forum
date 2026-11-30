@@ -1,7 +1,9 @@
+import { drizzle } from "drizzle-orm/node-postgres";
+import { DrizzleForumRepository, type VisibilityPreparation } from "./forum-repository";
 import type { AuthorizationCapability } from "./authorization-service";
 import {
   HiddenQueueForbiddenError, HiddenQueueUnavailableError,
-  PostgresHiddenQueueReader, type HiddenQueueReader,
+  PostgresHiddenQueueReader, type HiddenQueueReader, type HiddenInspection, type HiddenInspectionTarget,
 } from "./private-visibility-queue";
 import { createWebPool, bestEffortDiscardClient } from "./postgres-deadlines";
 
@@ -12,7 +14,9 @@ import { createWebPool, bestEffortDiscardClient } from "./postgres-deadlines";
  */
 export function createHyperdriveHiddenQueue(
   connectionString: string, authorization: AuthorizationCapability,
-): HiddenQueueReader {
+): HiddenQueueReader & {
+  prepareVisibility(actorId: string, target: HiddenInspectionTarget): Promise<{ item: HiddenInspection; state: VisibilityPreparation } | undefined>;
+} {
   return {
     async list(actorId, query) {
       const pool = createWebPool(connectionString);
@@ -29,6 +33,24 @@ export function createHyperdriveHiddenQueue(
       const pool = createWebPool(connectionString);
       try {
         return await new PostgresHiddenQueueReader(pool, authorization).inspect(actorId, target);
+      } catch (error) {
+        if (error instanceof HiddenQueueForbiddenError) throw error;
+        throw new HiddenQueueUnavailableError();
+      } finally {
+        bestEffortDiscardClient(pool);
+      }
+    },
+    // Private preparation uses the existing admission and audit invariant,
+    // then a native repeatable-read metadata snapshot. The caller compares
+    // both observations before publishing an immutable step.
+    async prepareVisibility(actorId, target) {
+      const pool = createWebPool(connectionString);
+      try {
+        const item = await new PostgresHiddenQueueReader(pool, authorization).inspect(actorId, target);
+        if (!item) return undefined;
+        const state = await new DrizzleForumRepository(drizzle(pool)).readVisibilityPreparation(
+          target.topicId, target.kind === "post" ? target.postId : null);
+        return state ? { item, state } : undefined;
       } catch (error) {
         if (error instanceof HiddenQueueForbiddenError) throw error;
         throw new HiddenQueueUnavailableError();
