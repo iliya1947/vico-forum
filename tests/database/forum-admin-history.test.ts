@@ -664,6 +664,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const web="stage-f-solution-web",connected="stage-f-solution-connected";
   await topic(web);await topic(connected);
   const actor=await grant();
+  const notifications=async()=> (await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id in ($1,$2) order by id",[web,connected])).rows;
+  const beforeNotifications=await notifications();
   for(const [op,intent,changed,version] of [
    ["set_best_answer","selectBestAnswer",true,"1"],["set_best_answer","selectBestAnswer",false,"1"],
    ["set_topic_solved","markSolved",true,"2"],
@@ -686,6 +688,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const already=await claimed(actor,connected,"set_topic_solved");
   expect(await store.completeTopicFlag(already.claim,client)).toMatchObject({outcome:"stale"});
   expect(await events(connected)).toHaveLength(2);
+  expect(await notifications()).toEqual(beforeNotifications);
  });
  it("executes best answer, solved and flags causally without superseding an unprepared signal",async()=>{
   const id="stage-f-solution-causal",original=id+"-original";await topic(id);await topic(original);
