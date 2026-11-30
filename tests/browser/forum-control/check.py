@@ -382,7 +382,8 @@ def run():
         assert {"hide_topic", "restore_topic", "hide_post", "restore_post"} <= set(names)
         assert "set_help_solution_moderation" in names
         assert {"confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal"} <= set(names)
-        assert "create_custom_role" not in names and "deactivate_account" not in names and "resolve_help_signal" not in names
+        assert "resolve_help_signal" in names
+        assert "create_custom_role" not in names and "deactivate_account" not in names and "move_topic" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -460,7 +461,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "resolve_help_signal", pin).status == 400
+        assert direct_write(token, "move_topic", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -893,6 +894,84 @@ def run():
         assert all("stage-f-private-duplicate-appeal" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-help-duplicate", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        def pending_signals(group, target):
+            projection = completed_tool("read_attention_signals", {"group": group})["result"]["projection"]
+            return [item["id"] for item in projection["cases"] if item["topicId"] == target and item.get("kind") == group]
+        details_id = "stage-f-signal-details"
+        details = pending_signals("needs-details", details_id)
+        assert len(details) == 2
+        details_task = prepare_group("compound", [[("resolve_help_signal", {"topicId": details_id, "signalId": details[0], "resolution": "accepted"}),
+            ("close_topic", details_id)]])
+        details_receipt = call_write("resolve_help_signal", coords(details_task, 0, 0))
+        assert details_receipt["status"] == "committed" and details_receipt["changed"]
+        assert details_receipt["target"] == {"kind": "help-signal", "id": details[0]}
+        assert details_receipt["signalKind"] == details_receipt["signalEffect"] == "needs-details"
+        assert details_receipt["signalOutcome"] == "accepted" and details_receipt["supersededSignalIds"] == [details[1]]
+        reset_introspection_budget()
+        assert call_write("close_topic", coords(details_task, 0, 1))["status"] == "committed"
+        assert states(progress(details_task)) == [["committed", "committed"]]
+        assert completed_tool("read_topic", {"topicId": details_id})["result"]["projection"]["needsDetails"] is True
+        assert pending_signals("needs-details", details_id) == []
+        reset_introspection_budget()
+        solution_id = "stage-f-signal-solution"
+        needs = pending_signals("needs-review", solution_id)
+        outdated = pending_signals("solution-outdated", solution_id)
+        assert len(needs) == len(outdated) == 1
+        solution_task = prepare_group("compound", [[("resolve_help_signal", {"topicId": solution_id, "signalId": needs[0], "resolution": "accepted"}),
+            ("resolve_help_signal", {"topicId": solution_id, "signalId": outdated[0], "resolution": "accepted"})]])
+        review_receipts = [details_receipt]
+        reset_introspection_budget()
+        for index, effect in enumerate(["needs-review", "outdated"]):
+            reviewed = call_write("resolve_help_signal", coords(solution_task, 0, index))
+            assert reviewed["status"] == "committed" and reviewed["signalOutcome"] == "accepted"
+            assert reviewed["signalEffect"] == effect and reviewed["supersededSignalIds"] == []
+            assert reviewed["relationshipId"] is None
+            review_receipts.append(reviewed)
+            projection = completed_tool("read_topic", {"topicId": solution_id})["result"]["projection"]
+            answer = next(p for p in projection["posts"] if p["id"] == solution_id + "-answer")
+            assert answer["solutionModerationStatus"] == effect
+            if effect == "outdated":
+                assert answer["solutionOutdatedReason"] == "stage-f-private-signal-review"
+            reset_introspection_budget()
+        assert int(review_receipts[-1]["version"]) > int(review_receipts[-2]["version"])
+        assert states(progress(solution_task)) == [["committed", "committed"]]
+        reset_introspection_budget()
+        for target, group, requested, outcome, effect in [
+            ("stage-f-signal-duplicate", "duplicate", "accepted", "accepted", "duplicate"),
+            ("stage-f-signal-reject", "needs-details", "rejected", "rejected", "none"),
+            ("stage-f-signal-retained", "needs-details", "accepted", "superseded", "none"),
+        ]:
+            ids = pending_signals(group, target)
+            assert len(ids) == 1
+            signal_task = prepare_group("single", [[("resolve_help_signal", {"topicId": target, "signalId": ids[0], "resolution": requested})]])
+            baseline = {p["name"]: p["value"] for p in signal_task["targets"][0]["steps"][0]["preconditions"]}
+            assert baseline["signalOutcome"] == outcome and baseline["signalEffect"] == effect
+            reviewed = call_write("resolve_help_signal", coords(signal_task, 0, 0))
+            assert reviewed["status"] == "committed" and reviewed["signalOutcome"] == outcome and reviewed["signalEffect"] == effect
+            assert reviewed["target"] == {"kind": "help-signal", "id": ids[0]}
+            assert reviewed["supersededSignalIds"] == (ids if outcome == "superseded" else [])
+            assert call_write("resolve_help_signal", coords(signal_task, 0, 0)) == reviewed
+            review_receipts.append(reviewed)
+            reset_introspection_budget()
+            projection = completed_tool("read_topic", {"topicId": target})["result"]["projection"]
+            if effect == "duplicate":
+                assert projection["duplicateOf"]["id"] == "stage-f-signal-original"
+                assert projection["duplicateRelationshipId"] == reviewed["relationshipId"]
+            else:
+                assert reviewed["relationshipId"] is None and projection["needsDetails"] == (outcome == "superseded")
+            assert pending_signals(group, target) == []
+            reset_introspection_budget()
+        ids = {receipt["eventId"] for receipt in review_receipts}
+        actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"] if e["eventId"] in ids]
+        assert {e["eventId"] for e in actual} == ids and all(e["action"] == "help.signalReviewed" for e in actual)
+        assert all("stage-f-private-signal-review" not in str(e) and "stage-f-private-retained-signal" not in str(e) for e in actual)
+        assert all("stage-f-private-signal-review" not in item["body"] and "stage-f-private-retained-signal" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-help-signal-review", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
