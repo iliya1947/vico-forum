@@ -770,6 +770,11 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const notifications=async()=>(await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id in ($1,$2) order by id",[web,connected])).rows;
   const beforeNotifications=await notifications();
   const original=await revision(connected);
+  const translationTable=post?"forum_post_body_translations":"forum_topic_title_translations",key=post?"post_id":"topic_id";
+  // Both identifiers are chosen from the fixed schema names above.
+  await client.query("insert into "+translationTable+"("+key+",revision_id,target_locale,source_locale,translated_content,origin) values($1,$2,'de','en','historical translation','persistent_manual')",[target,original.id]);
+  const translations=async()=>(await client.query("select revision_id,target_locale,source_locale,translated_content from "+translationTable+" where "+key+"=$1",[target])).rows;
+  const retained=await translations();
   for(const locale of ["he","he","ru"]){
    const expected=(await read(web))!,baseline=(await read(connected))!,changed=baseline.sourceLocale!==locale;
    const write=await claimed(actor,connected,op,connected+"-answer",locale);
@@ -801,6 +806,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const all=await revisions(connected);
   expect(all).toHaveLength(3);
   expect(all).toContainEqual({id:original.id,original_content:original.originalContent,source_locale:original.sourceLocale});
+  expect(await translations()).toEqual(retained);
+  expect(retained).toEqual([{revision_id:original.id,target_locale:"de",source_locale:"en",translated_content:"historical translation"}]);
   expect(await notifications()).toEqual(beforeNotifications);
  });
  it("advances real title/post revisions causally across flag and best-answer steps",async()=>{
@@ -849,6 +856,16 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await repository.readSourceLocalePreparation(id,id+"-answer")).toBeUndefined();
   expect(await store.completeTopicFlag(hidden.claim,client)).toMatchObject({outcome:"denied"});
   expect((await client.query("select id from admin_history where target_id in ($1,$2)",[id,id+"-answer"])).rows).toEqual([]);
+  const titleStale=await claimed(actor,other,"correct_topic_title_locale");
+  await forum.correctTopicTitleSourceLocale({topicId:other,expectedRevisionId:other+"-title",sourceLocale:"ru",actorId:"author",scope:"own"});
+  const title=(await repository.readSourceLocalePreparation(other,null))!;
+  await forum.correctTopicTitleSourceLocale({topicId:other,expectedRevisionId:title.revisionId,sourceLocale:"en",actorId:"author",scope:"own"});
+  expect(await store.completeTopicFlag(titleStale.claim,client)).toMatchObject({outcome:"stale",code:"source-locale-baseline-changed"});
+  const titleHidden=await claimed(actor,other,"correct_topic_title_locale");
+  await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=clock_timestamp() where id=$1",[other]);
+  expect(await repository.readSourceLocalePreparation(other,null)).toBeUndefined();
+  expect(await store.completeTopicFlag(titleHidden.claim,client)).toMatchObject({outcome:"denied"});
+  expect((await client.query("select id from admin_history where target_id=$1",[other])).rows).toEqual([]);
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
