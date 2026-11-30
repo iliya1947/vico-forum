@@ -20,7 +20,7 @@ import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/t
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import type {TopicFlagWriteRequest,TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
+import {isSolutionWriteTool,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -342,11 +342,11 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {deliveryId:crypto.randomUUID(),commentId:"42",envelope:{
    version:1 as const,kind:"request" as const,requestId:row.id,ref:row.requestRef}};
  }
- async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true){
-  const baseline=(await repository.readTopicFlagPreparation(topicId))!;
+ async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer"){
+  const baseline=(isSolutionWriteTool(tool)?await repository.readTopicSolutionPreparation(topicId,tool==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
   const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
   const targets=[{targetIndex:0,steps:[{
-   inspectionId,op:tool,args:{topicId},summary:"Prepared pin",observedAt:new Date().toISOString(),
+   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"?{postId}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
    target:{kind:"topic",id:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
    consequences:[],dependencies:["topic:"+topicId],
   }]}];
@@ -364,8 +364,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    arguments:{taskId,targetIndex:0,stepIndex:0}};
   return {request,row};
  }
- async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic"){
-  const {request}=await preparation(actor,topicId,tool);
+ async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer"){
+  const {request}=await preparation(actor,topicId,tool,true,postId);
   const row=await store.registerWrite(request,actor);
   expect(await store.accept(delivery(row))).not.toBeNull();
   const claim=await store.claim(row.id);
@@ -373,15 +373,15 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {request,row,claim};
  }
  async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool}[])[]){
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
-   for(const {topicId,op} of group){
-    const baseline=(await repository.readTopicFlagPreparation(topicId))!;
+   for(const {topicId,op,postId=topicId+"-answer"} of group){
+    const baseline=(isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
     const dependencies=["topic:"+topicId];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId},summary:"Prepared operation",observedAt:new Date().toISOString(),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"?{postId}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
      target:{kind:"topic",id:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
@@ -649,7 +649,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"stale",code:"topic-closure-baseline-changed"});
   const before=(await repository.readTopicFlagPreparation(id))!;
   const rollback=await claimed(actor,id,"close_topic");
-  await client.query("create function reject_f_closure_receipt() returns trigger language plpgsql as $begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end$; create trigger reject_f_closure_receipt before update on forum_control_request for each row execute function reject_f_closure_receipt()");
+  await client.query("create function reject_f_closure_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_closure_receipt before update on forum_control_request for each row execute function reject_f_closure_receipt()");
   try{
    expect(await store.completeTopicFlag(rollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
    expect(await repository.readTopicFlagPreparation(id)).toEqual(before);
