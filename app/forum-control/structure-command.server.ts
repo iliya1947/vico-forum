@@ -89,7 +89,7 @@ export function verifyStructureReceipt(op: StructureOperation, before: Structure
  * unexplained destination, or unknown append after removal is never chosen
  * from live state. The native writer compares the resulting facts again. */
 export function advanceStructurePreparation(op: StructureOperation, initial: StructurePreparation, effects: StructureCausalEffect[]): StructurePreparation | null {
-  let current = { ...initial };
+  const current = { ...initial };
   for (const effect of effects) {
     const { receipt, before, args } = effect;
     if (current.structureVersion !== before.structureVersion) return null;
