@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 repeat CI `46510432262`: **checks SUCCESS, database SUCCESS**, 285/285 test files, 3615/3615 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B12 Typecheck correction → Лена**. Failing exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged. Coordinator source review PASS, но CI `46521471416`: `database` SUCCESS, `checks` FAILURE на Typecheck `TS2322` в `app/ui-preview/p2/complaints-state.ts:336` (`readCase().decision` nullable, production `ComplaintsRepositoryPort.readCase` требует non-null decision). P3/B13 не начинать до нового PASS.
+- Активно: **P2-B12 extended coordinator diagnosis → Мира**. Exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged. Source architecture review PASS; CI `46521471416`: `database` SUCCESS, `checks` FAILURE at Typecheck. Первый TS2322 finding подтверждён, но handoff исполнителю отложен: Мира завершает полный доступный B12 diagnostic pass и собирает единый corrective package. P3/B13 не начинать.
 
 Внутренние B12–B15 — delivery labels внутри уже спланированного P2. После PASS направление не определяется заново.
 
@@ -76,12 +76,13 @@ B12 readiness:
 - Confirmed error recorded in existing local AGENT_ERRORS.md by Mira; corresponding global journal addition staged in existing docs PR #374, not merged.
 - No tests/typecheck/build/browser/CI run by Lena before handoff.
 
-### B12 coordinator checkpoint attempt — FAIL / correction to Lena
+### B12 coordinator checkpoint attempt — FAIL / extended diagnosis
 
 - Coordinator source review of corrected B11→B12 diff on exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`: **PASS**. Current main contracts rechecked: 4/4 complaint contexts and 22/22 methods; forbidden receipt/replay, CAS/version engine, rate-budget and recipient fanout emulation are absent. Production change remains the narrow type-only `ComplaintsRepositoryPort` seam.
 - CI `46521471416`: `database` **SUCCESS** including PostgreSQL 17 migrations/schema/privilege/recovery, Workers smoke, Complaints HTTP smoke and AccountState/Owner smokes.
 - `checks` **FAILURE** at Typecheck before tests/builds. Exact compiler error: `app/ui-preview/p2/complaints-state.ts(336,13) TS2322` — preview repository `readCase` can return `decision: null`, while current structural `ComplaintsRepositoryPort.readCase` requires a non-null decision object.
-- Required correction: make the B12 preview implementation satisfy the current production repository contract without widening scope or reintroducing backend-parity machinery. Recheck the complete B12 source after the fix; **do not run CI**. Mira reruns the coordinator cycle on the new exact head.
+- Confirmed finding #1: make the B12 preview implementation satisfy the current production repository contract without widening scope or reintroducing backend-parity machinery. `readCase().decision` currently violates the structural port type.
+- **Do not start correction yet.** Mira is continuing the full available B12 diagnostic pass after the blocking Typecheck failure and will issue one consolidated corrective package rather than serial one-finding handoffs.
 - B13 remains blocked until B12 PASS.
 
 ## 5. Следующие группы
