@@ -19,7 +19,7 @@ import type {
   HelpSolutionModerationStatus,
   SolutionManagementScope,
 } from "./forum-repository";
-import { DrizzleForumRepository } from "./forum-repository";
+import { DrizzleForumRepository, helpSignalReviewPermission } from "./forum-repository";
 import { ForumService, type SourceLocaleCorrectionScope } from "./forum-service";
 import { forumWritePolicy, type ForumWritePolicy } from "./forum-write-policy";
 import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
@@ -91,6 +91,29 @@ export function createHyperdriveHelpDuplicateReader(connectionString: string, au
       try {
         await client.connect();
         return await new DrizzleForumRepository(drizzle(client)).readHelpDuplicatePreparation(op, topicId, originalId, appealId);
+      } catch (error) {
+        if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
+        throw error;
+      } finally {
+        bestEffortDiscardClient(client);
+      }
+    },
+  };
+}
+
+/** Protected inspection uses the immutable canonical signal kind for permission,
+ * before reading any explanation or review metadata. */
+export function createHyperdriveHelpSignalReader(connectionString: string, authorization: AuthorizationCapability) {
+  return {
+    async prepare(actorId: string, topicId: string, signalId: string, resolution: HelpSignalResolution) {
+      const client = createWebClient(connectionString);
+      try {
+        await client.connect();
+        const repository = new DrizzleForumRepository(drizzle(client));
+        const kind = await repository.readHelpSignalKind(topicId, signalId);
+        if (!kind || !await authorization.forUser(actorId).has(helpSignalReviewPermission(kind))) return undefined;
+        const state = await repository.readHelpSignalPreparation(topicId, signalId, resolution);
+        return state?.signalKind === kind ? state : undefined;
       } catch (error) {
         if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
         throw error;
