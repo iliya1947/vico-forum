@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B10** exact `103304000196880be6fefb4c73219e171c3fbbba`.
 - B10 CI `46496300846`: **checks SUCCESS, database SUCCESS**, 284/284 test files, 3609/3609 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B11 correction → Лена**. Failing exact `5fb3e86be0bb994574f8ffa04622a6a90f76d6ac`; parent — accepted B10 exact `103304000196880be6fefb4c73219e171c3fbbba`. P3/B12 не начинать.
+- Активно: **P2-B11 coordinator checkpoint → Мира**. Corrected exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`; parent — accepted B10 exact выше. P3/B12 не начинать до PASS.
 
 Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
 
@@ -21,7 +21,7 @@
 |---|---|---|---|
 | PASS | B1–B9 foundation | `authRuntimeContext`, `authSessionContext`, `authorizationOwnerContext`, `authorizationContext`, `registrationSettingsContext`, `userLocaleWriterContext`, `userPrivacyContext` | P1 |
 | PASS | B10 Forum | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
-| **CORRECTION** | **B11 Administration / Structure / Measures** | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
+| **REVIEW** | **B11 Administration / Structure / Measures** | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
 | queued | B12 Complaints | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
 | queued | B14 Owner | `ownerSystemMonitoringContext`, `ownerSa02MonitoringContext`, `ownerNativeMonitoringContext`, `ownerDataMonitoringContext`, `ownerFilesMonitoringContext`, `ownerLocalizationMonitoringContext`, `ownerIntegrationsMonitoringContext`, `ownerOverviewMonitoringContext`, `ownerProfileContext`, `ownerAccountLifecycleContext` | B13 |
@@ -83,15 +83,13 @@ B11 readiness как одной единицы:
 - Source self-check: compared exact B10→B11 changes (17 paths, nine commits), mechanically matched production method names and verified eight bindings. Tests, typecheck, build, browser and CI were **not executed** by Lena. Runtime results unverified; no PASS claimed.
 - Mira owns B11 coordinator checkpoint on this exact head and B12 assignment only on PASS. Lena STOP.
 
-### B11 correction handoff (Мира → Лена)
+### B11 correction completed (Лена → Мира)
 
-- Coordinator review target: #385 exact `5fb3e86be0bb994574f8ffa04622a6a90f76d6ac`; accepted parent B10 `103304000196880be6fefb4c73219e171c3fbbba`.
-- Source review: B11 remains bounded to 17 paths; eight assigned contexts are wired and the production-contract inventory is 31/31 methods. The `db/user-measure-service.ts` extraction is a browser-safe seam of the existing validation/fingerprint service; no SQL/repository behavior change was established.
-- Mira CI `46504963583`: `database` **SUCCESS**; `checks` **FAIL** at Typecheck. Lint passed; later checks/tests/builds were skipped because Typecheck stopped the job. All database/schema/PG17/Worker/Better Auth smoke steps completed SUCCESS.
-- Confirmed B11 defect: `app/ui-preview/p2/admin-capabilities.test.ts:88` accesses `.data.items` from the real `admin-forum-destinations` loader without narrowing its union return type, which also includes `StructureInlineError`. Correct the regression so it soundly proves the successful destination-page branch before reading `items`; do not weaken production route types and do not use broad `any`.
-- Re-check the directly affected route/result contract and the full B11 source diff for analogous unsafe union access. Keep correction local to B11; do not start B12/P3 or alter PLAN/public contracts.
-- Source self-check only; **do not run CI**. Handoff the new exact #385 head to Mira.
-
+- Corrected #385 exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`, previous head `5fb3e86be0bb994574f8ffa04622a6a90f76d6ac`.
+- In `admin-capabilities.test.ts`, explicitly narrow the real destinations loader result using its success-only `items` property; fail with the returned error on the alternative branch. Original destination assertion retained; no type assertion, production change or weaker test.
+- Source self-check: reviewed all route-result accesses added across the 17-path B11 diff against their original loader/action contracts. The other inline union (move context) is checked by whole-object matching, and category creation already narrows the category branch. No analogous unsafe access found.
+- Exact correction diff verified: one test file, three added lines and one removed line. CI/typecheck/tests not run by Lena; runtime results unverified.
+- Mira owns the renewed B11 coordinator checkpoint; B12 only after PASS. Lena STOP.
 
 ## 5. Следующие заранее назначенные группы
 

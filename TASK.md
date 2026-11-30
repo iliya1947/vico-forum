@@ -14,7 +14,7 @@
 - P1: #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - Принятая P2-основа через B10: exact `103304000196880be6fefb4c73219e171c3fbbba`; B10 coordinator PASS.
-- Активно: **P2-B11 coordinator checkpoint → Мира**, exact `5fb3e86be0bb994574f8ffa04622a6a90f76d6ac`.
+- Активно: **P2-B11 coordinator checkpoint → Мира**, corrected exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - Полная оставшаяся последовательность P2 заранее зафиксирована в [WORKFLOW.md](WORKFLOW.md); после каждого PASS следующий блок не определяется заново.
 - P3 не начат. Production/deploy/Stage 6 в эту задачу не входят.
 
