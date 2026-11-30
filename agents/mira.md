@@ -10,4 +10,4 @@
 - After each Lena handoff: verify bounded diff, run CI, checkpoint; on PASS immediately prepare the next predeclared block before stopping for developer activation.
 - P3/merge/deploy not started.
 
-- Confirmed B10 correction: attachment test Response.json typing at lines 69/138; notification projection must omit `unavailable:false` for `ForumNotificationSummary`. Database job from the same CI run was still running when handoff was written.
+- Confirmed B10 correction: attachment test Response.json typing at lines 69/138; notification projection must omit `unavailable:false` for `ForumNotificationSummary`. Database job from the same CI run completed SUCCESS; all PG17/Worker/Better Auth smoke steps passed.
