@@ -755,6 +755,7 @@ export const forumTopics = pgTable(
     // Drizzle 0.45.2's PostgreSQL foreign-key builder has no deferrability API.
     currentTitleRevisionId: text("current_title_revision_id").notNull(),
     isSolved: boolean("is_solved").notNull().default(false),
+    solutionVersion: integer("solution_version").notNull().default(0),
     isClosed: boolean("is_closed").notNull().default(false),
     closureVersion: integer("closure_version").notNull().default(0),
     locationVersion: bigint("location_version", { mode: "bigint" }).notNull().default(sql`0`),
@@ -772,6 +773,7 @@ export const forumTopics = pgTable(
       .where(sql`${table.isHidden}`),
     check("forum_topics_location_version_check", sql`${table.locationVersion} >= 0`),
     check("forum_topics_closure_version_check", sql`${table.closureVersion} >= 0`),
+    check("forum_topics_solution_version_check", sql`${table.solutionVersion} >= 0`),
     check("forum_topics_visibility_state_check", sql`${table.visibilityVersion} >= 0 and (
       (${table.visibilityVersion} = 0 and ${table.isHidden} = false and ${table.visibilityChangedAt} is null)
       or (${table.visibilityVersion} > 0 and ${table.visibilityChangedAt} is not null)
