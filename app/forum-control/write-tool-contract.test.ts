@@ -42,12 +42,13 @@ describe("forum control write-tool contract", () => {
       const locale = name === "correct_topic_title_locale" || name === "correct_post_locale";
       const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
       const moderation = name === "set_help_solution_moderation";
+      const solution = name === "set_best_answer" || name === "set_topic_solved";
       const signal = name === "resolve_help_signal";
       const move = name === "move_topic";
       const structure = ["create_category","rename_category","reorder_category","create_section","rename_section","reorder_section","reparent_section"].includes(name);
       const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
-      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : moderation ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
-      expect(Object.hasOwn(tool.outputSchema.properties, "supersededSignalIds")).toBe(moderation || duplicate || signal);
+      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (moderation || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
+      expect(Object.hasOwn(tool.outputSchema.properties, "supersededSignalIds")).toBe(moderation || duplicate || signal || solution);
       expect(Object.hasOwn(tool.outputSchema.properties, "relationshipId")).toBe(duplicate || signal);
       expect(Object.hasOwn(tool.outputSchema.properties, "signalOutcome")).toBe(signal);
       expect(Object.hasOwn(tool.outputSchema.properties, "sortPosition")).toBe(structure);
