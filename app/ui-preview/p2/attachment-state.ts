@@ -126,12 +126,14 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
     }
   }
 
-  function forRequest(currentActor: () => string | null, assertActive: (id: string) => void) {
+  function forRequest(currentActor: () => string | null, assertActive: (id: string) => void,
+    assertRestriction?: (id: string, restriction: "attachments.upload") => void) {
     function own(id: string) {
       if (currentActor() !== id) throw new AccountMissingError();
       assertActive(id);
     }
     function uploadAllowed(id: string) {
+      if (assertRestriction) { assertRestriction(id, "attachments.upload"); return; }
       if (id === baseline.ownerUserId) return;
       if (baseline.domains.measures.some(row => row.targetUserId === id
         && row.liftedAt === null && row.createdAt <= baseline.referenceTime

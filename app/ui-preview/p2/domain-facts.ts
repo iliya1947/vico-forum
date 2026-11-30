@@ -66,6 +66,7 @@ export interface PreviewRawDomainFacts {
   readonly measureAppeals: readonly {
     readonly id: string; readonly measureId: string; readonly appellantId: string;
     readonly status: "pending" | "rejected" | "accepted" | "moot"; readonly ordinal: number;
+    readonly body: string;
     readonly createdAt: Date;
   }[];
   readonly complaintCases: readonly PreviewRawComplaintCase[];
@@ -177,7 +178,7 @@ export function createP2DomainFacts(core: Core): PreviewRawDomainFacts {
     ],
     measureAppeals: [
       { id: "7c7ad00b-3d59-4942-a3f8-0c856b065d04", measureId, appellantId: inactiveId,
-        status: "pending", ordinal: 1, createdAt: at(-2 * day) },
+        status: "pending", ordinal: 1, body: "Please reconsider the temporary restriction.", createdAt: at(-2 * day) },
     ],
     complaintCases: [
       { id: resolvedCaseId,

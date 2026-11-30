@@ -88,10 +88,10 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
       ...(profiles.get(id) ?? blankProfile),
     }, row.state);
   };
-  function recordHistory(actorId: string, change: AdminHistoryChange) {
+  function recordHistory(actorId: string, change: AdminHistoryChange, at = now()) {
     const actor = user(actorId);
     if (!actor) throw new Error("preview history actor missing");
-    history.push({ id: crypto.randomUUID(), position: String(history.length + 1), at: now().toISOString(),
+    history.push({ id: crypto.randomUUID(), position: String(history.length + 1), at: at.toISOString(),
       actorId, actorLabel: Array.from(actor.identity.name).slice(0, 200).join(""), change,
       reason: "reason" in change ? change.reason ?? null : null });
   }

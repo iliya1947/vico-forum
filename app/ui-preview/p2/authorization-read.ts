@@ -9,7 +9,7 @@ import {
 import type {
   AuthorizationManagementCapability, PermissionResolver,
 } from "../../../db/authorization-service";
-import { BLOCK_MANAGE_PRIVILEGED_PERMISSION } from "../../../db/user-measure-authority";
+import { BLOCK_MANAGE_PRIVILEGED_PERMISSION, rawUserMeasurePermissions } from "../../../db/user-measure-authority";
 import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
 import type {
   AuthorizationManagementState, AuthorizationRoleDetails, AuthorizationUserManagementState,
@@ -49,6 +49,17 @@ export function createP2AuthorizationState(baseline: PreviewRawBaseline) {
   };
   return {
     read,
+    rawPermissions(userId: string): Set<PermissionKey> {
+      const facts = read();
+      const assignment = facts.assignments.find(row => row.userId === userId);
+      const role = facts.roles.find(row => row.id === (assignment?.roleId ?? builtInRoles.user.id));
+      if (!role) throw new Error("P2 raw role missing");
+      const overrides: UserAuthorization["overrides"] = {};
+      for (const row of facts.overrides) {
+        if (row.userId === userId && row.effect !== "inherit") overrides[row.permission] = row.effect;
+      }
+      return rawUserMeasurePermissions({ grants: role.grants, overrides });
+    },
     change(operation: (draft: AuthorizationFacts) => void) {
       const current = read();
       const draft: AuthorizationFacts = {

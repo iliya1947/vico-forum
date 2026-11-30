@@ -31,11 +31,13 @@ function attachmentSignature(ids: readonly string[] = []) { return [...ids].sort
 /** The real route retains its validation, same-origin and permission checks.
  * This adapter supplies minimal local storage results and resource conditions. */
 export function createP2ForumWriter(state: P2ForumState, currentActor: () => string | null,
-  assertActive: (id: string) => void, recordPresence: (id: string) => void, authorization?: AuthorizationCapability): ForumWriter {
+  assertActive: (id: string) => void, recordPresence: (id: string) => void, authorization?: AuthorizationCapability,
+  assertRestriction?: (id: string, restriction: UserMeasureRestrictionId) => void): ForumWriter {
   const { baseline } = state;
   function own(id: string, restriction?: UserMeasureRestrictionId) {
     if (currentActor() !== id) throw new AccountMissingError();
     assertActive(id);
+    if (restriction && assertRestriction) { assertRestriction(id, restriction); return; }
     if (restriction && id !== baseline.ownerUserId && baseline.domains.measures.some(row =>
       row.targetUserId === id && row.liftedAt === null && row.createdAt <= baseline.referenceTime
       && (row.expiresAt === null || row.expiresAt > baseline.referenceTime) && row.restrictions.includes(restriction))) {
