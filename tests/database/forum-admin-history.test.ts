@@ -1454,6 +1454,30 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await repository.readHelpSignal(first.id))?.status).toBe("pending");
   expect(await signalHistory(id)).toEqual([]);
  });
+ it("uses the old selected-answer superseded branch and denies hidden answer/original dependencies",async()=>{
+  const id="stage-f-signal-old-answer";await solvedHelp(id);
+  await forum.createPost({id:id+"-replacement",topicId:id,authorId:"other",bodyRevision:{id:id+"-replacement-body",originalContent:"replacement",sourceLocale:"en"}});
+  await forum.selectBestAnswer(id,id+"-replacement","author","own");
+  const old=await retainedSignal(id+"-old","needs-review",id,"author",null,id+"-answer");
+  const sibling=await retainedSignal(id+"-sibling","solution-outdated",id,"other",null,id+"-answer");
+  const current=await nativeSignal("needs-review",id,"other"),actor=await grant();
+  const write=await signalClaim(actor,id,old,"accepted"),receipt=await finishSignal(actor,write);
+  expect(receipt).toMatchObject({signalOutcome:"superseded",signalEffect:"none",supersededSignalIds:[old,sibling].sort()});
+  expect((await repository.readHelpSignal(current.id))?.status).toBe("pending");
+  const hiddenAnswer=await signalClaim(actor,id,current.id,"accepted");
+  await forum.setPostVisibility({topicId:id,postId:id+"-replacement",actorId:"manager",hidden:true,
+   expectedRevisionId:id+"-replacement-body",expectedVisibilityVersion:0,reason:"hidden answer"});
+  expect(await repository.readHelpSignalPreparation(id,current.id,"accepted")).toBeUndefined();
+  expect(await store.completeTopicFlag(hiddenAnswer.claim,client)).toMatchObject({outcome:"denied"});
+  const duplicate=id+"-duplicate",original=id+"-original";await topic(duplicate);await topic(original);
+  const signal=await nativeSignal("duplicate",duplicate,"author",original);
+  const hiddenOriginal=await signalClaim(actor,duplicate,signal.id,"rejected");
+  await forum.setTopicVisibility({topicId:original,actorId:"manager",hidden:true,expectedRevisionId:original+"-title",expectedVisibilityVersion:0,reason:"hidden original"});
+  expect(await repository.readHelpSignalPreparation(duplicate,signal.id,"rejected")).toBeUndefined();
+  expect(await store.completeTopicFlag(hiddenOriginal.claim,client)).toMatchObject({outcome:"denied"});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+  expect(await signalHistory(duplicate)).toEqual([]);
+ });
  it("retains only the canonical kind when an unresolved signal command expires, and reconciles without dispatch",async()=>{
   const id="stage-f-signal-expired";await topic(id);
   const signal=await nativeSignal("needs-details",id,"author"),actor=await grant();
