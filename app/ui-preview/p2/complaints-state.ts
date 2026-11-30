@@ -74,10 +74,8 @@ export function createP2ComplaintsState(forum: P2ForumState) {
   for (const note of notes) events.push({ id: "preview-note-event:" + note.id, caseId: note.caseId, actorId: note.authorId,
     kind: "noted", createdAt: note.createdAt, entityId: note.id, priorityOverride: null });
   const activity = new Map(raw.complaintActivity.map(row => [JSON.stringify([row.caseId,row.reviewerId]), { ...row }]));
-  const started = Date.now();
-  const clock = () => new Date(forum.baseline.referenceTime.getTime() + Math.max(0, Date.now() - started));
-  let lastTime = forum.baseline.referenceTime.getTime();
-  const now = () => new Date(lastTime = Math.max(lastTime + 1, clock().getTime()));
+  // Complaint events and the revisions they reference use one controller clock.
+  const { clock, now } = forum;
   let settings: ComplaintPrioritySettings = { version: 1, weights: { ...DEFAULT_COMPLAINT_REASON_PRIORITY } };
   const receipts = new Map<string, { signature: string; entityId: string; caseId: string }>();
   const findCase = (id: string) => cases.find(row => row.id === id) ?? missing("case not found");
@@ -241,9 +239,9 @@ export function createP2ComplaintsState(forum: P2ForumState) {
       },
       async activity(actor,id,active){guard();
         admit(actor,"admin.complaints");const c=findCase(id);if(c.state!=="open")return missing("open case not found");
-        const key=JSON.stringify([id,actor]),previous=activity.get(key),at=now();
+        const key=JSON.stringify([id,actor]),previous=activity.get(key),at=clock();
         activity.set(key,{caseId:id,reviewerId:actor,expiresAt:new Date(at.getTime()+(active?COMPLAINT_ACTIVITY_SECONDS*1000:0))});
-        if(active&&(!previous||previous.expiresAt<=at))event(actor,c,"review-started",null,at);
+        if(active&&(!previous||previous.expiresAt<=at))event(actor,c,"review-started",null,now());
       },
       async submit(actor,input){guard();
         const current=content(input.target),r=replay(actor,"submit",input);

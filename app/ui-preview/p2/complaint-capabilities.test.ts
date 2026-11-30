@@ -97,6 +97,7 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const readReview=async()=> (await review(await f.get(casePath+"/review",params))).data.item;
     const initial=await readReview();
     expect(initial.reported.revisionId).toBe(revisionId);
+    expect(Date.parse(initial.reports.items[0]!.createdAt)).toBeGreaterThanOrEqual(Date.parse(initial.reported.createdAt));
     expect(initial.reports.items[0]).not.toHaveProperty("reporter");
     expect(initial.evidence.items).toEqual([{id:asset,fileName:"evidence.txt",byteSize:payload.length,detectedType:"text"}]);
     expect((await triage(await f.get(casePath,params))).item.version).toBe(1);
@@ -194,6 +195,57 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const reset=setup("moderator",f.base);
     expect((await reset.queue("group1")).complaintQueue?.cases.some(item=>item.id===caseId)).toBe(false);
     await expect(review(await reset.get(casePath+"/review",params))).rejects.toMatchObject({status:404});
+  });
+
+  it("groups independent reporters and links a same-revision successor without moving prior receipts",async()=>{
+    const f=setup("moderator"),member=f.base.actorIds.member,moderator=f.base.actorIds.moderator;
+    const topicId="preview-review-topic",caseId="preview-case-open";
+    const fields={kind:"topic-title",revisionId:"review-title-revision",reason:"spam",explanation:"Additional report",operationId:crypto.randomUUID()};
+    const submit=(input:Record<string,string>)=>f.post("/en/topics/"+topicId+"/complaints",input,{topicId}).then(submitComplaint);
+    expect(await submit(fields)).toMatchObject({data:{ok:true}});
+    const casePath="/en/attention/complaints/"+caseId;
+    const initial=(await review(await f.get(casePath+"/review",{caseId}))).data.item;
+    expect(initial).toMatchObject({id:caseId,version:2,independentReporterCount:2});
+    expect(await reviewAction(await f.post(casePath+"/review",{intent:"decision",operationId:crypto.randomUUID(),
+      expectedVersion:"2",outcome:"not-confirmed",reasoning:"Initial review complete"},{caseId}))).toMatchObject({data:{ok:true}});
+    await f.switchTo(member);
+    expect(await submit({...fields,operationId:crypto.randomUUID()})).toMatchObject({data:{ok:true}});
+    await f.switchTo(moderator);
+    const successor=(await f.queue("group1")).complaintQueue?.cases.find(row=>row.topicId===topicId);
+    if(!successor)throw new Error("successor case missing");
+    expect(successor.id).not.toBe(caseId);
+    const successorPath="/en/attention/complaints/"+successor.id+"/review";
+    expect((await review(await f.get(successorPath,{caseId:successor.id}))).data.item).toMatchObject({
+      previousCaseId:caseId,targetId:initial.targetId,version:1,independentReporterCount:1});
+    expect(await submit({...fields,operationId:crypto.randomUUID()})).toMatchObject({data:{ok:true}});
+    expect((await review(await f.get(successorPath,{caseId:successor.id}))).data.item.reports.total).toBe(1);
+    const resultPath="/en/complaints/"+caseId+"/result",own=(await result(await f.get(resultPath,{caseId}))).result;
+    expect(own).toMatchObject({reporter:true,eligibleSide:"reporter",canAppeal:true});
+    for(let ordinal=1;ordinal<=3;ordinal++){
+      const submitted=await appeal(await f.post(resultPath,{intent:"appeal",decisionId:own.decisionId,
+        operationId:crypto.randomUUID(),argument:"Appeal "+ordinal},{caseId}));
+      expect(submitted).toMatchObject({ok:true});
+      const a=(await result(await f.get(resultPath,{caseId}))).result.appeals.at(-1)!;
+      expect(a.ordinal).toBe(ordinal);
+      expect(await resolveAppeal(await f.post(casePath+"/appeals/"+a.id,{intent:"resolve",operationId:crypto.randomUUID(),
+        outcome:"upheld",reasoning:"Original decision upheld"},{caseId,appealId:a.id}))).toMatchObject({data:{ok:true}});
+    }
+    expect((await result(await f.get(resultPath,{caseId}))).result).toMatchObject({used:3,remaining:0,pending:false,canAppeal:false});
+    expect(await appeal(await f.post(resultPath,{intent:"appeal",decisionId:own.decisionId,
+      operationId:crypto.randomUUID(),argument:"Fourth attempt"},{caseId}))).toMatchObject({init:{status:409}});
+  });
+
+  it("allows appeal-only reviewers without granting ordinary Case review",async()=>{
+    const base=seed(),member=base.actorIds.member;
+    const f=setup("member",{...base,overrides:[...base.overrides,
+      {userId:member,permission:"forum.complaint.appeal.review",effect:"allow"}]});
+    const caseId="preview-case-resolved",appealId="preview-case-appeal",casePath="/en/attention/complaints/"+caseId;
+    expect((await f.queue("group2")).complaintAppeals?.appeals.map(row=>row.id)).toContain(appealId);
+    await expect(f.queue("group1")).rejects.toMatchObject({status:403});
+    await expect(review(await f.get(casePath+"/review",{caseId}))).rejects.toMatchObject({status:403});
+    const path=casePath+"/appeals/"+appealId;
+    expect((await appealReview(await f.get(path,{caseId,appealId}))).data.result.appeal).not.toHaveProperty("appellant");
+    expect((await appealEvidence(await f.get(path+"/evidence/"+base.attachments[0]!.id,{caseId,appealId,attachmentId:base.attachments[0]!.id}))).status).toBe(200);
   });
 
   it("uses independent reviewer identity, membership and pagination boundaries",async()=>{
