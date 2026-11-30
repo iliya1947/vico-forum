@@ -1845,7 +1845,7 @@ async function readHelpSignalPreparation(tx: SolutionRead, topicId: string, sign
 }
 
 async function lockVisibleHelpSignalDependencies(
-  tx: Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0],
+  tx: SolutionRead,
   identity: { topicId: string; proposedOriginalTopicId: string | null; targetPostId: string | null },
   message: string,
   requireVisible = true,
