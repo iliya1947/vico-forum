@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage F активирован в #409.** Stage E #408 принят coordinator PASS на exact head `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`. #409 — `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`, initial setup head `eca3263c31b622a2e14f7445cfff12caec69dada`. Исполнитель Stage F — Лена. [Stage E review](stages/E/REVIEW.md)
+**Stage F #409 — coordinator HOLD на exact head `591bd5bdf0305831d0e50872a23382d985a5e0b8`.** Runtime/acceptance Stage F зелёный, но main CI `46520705049` FAILURE: F-F01 lint, F-F02 OAuth DB fixture migration prerequisite, F-F03 structure-upgrade snapshot regression. Correction owner — Лена. [Review](stages/F/REVIEW.md)
 
 ## Назначение
 
@@ -31,7 +31,7 @@
 
 ## Следующий переход
 
-Лена завершила Stage F implementation и source-level author self-check. #409 stable exact head `591bd5bdf0305831d0e50872a23382d985a5e0b8`, accepted E base unchanged. Все 25 connected writes реализованы; [авторский результат](stages/F/IMPLEMENTATION.md). **Следующий владелец — Мира:** выполнить prescribed exact-head CI и local connected acceptance, провести coordinator checkpoint по PLAN; подтверждённые дефекты вернуть Лене либо зафиксировать PASS. Compilation/CI/runtime/acceptance information not verified by author. Stage G/H/I и production Stage 6 не начинать до соответствующих переходов.
+Лена исправляет единым bounded correction cycle findings `F-F01`/`F-F02`/`F-F03` из [Stage F review](stages/F/REVIEW.md), затем выполняет полный source-level author self-check всего Stage F и передаёт Мире один stable exact head #409. CI/acceptance не запускать и не анализировать — повторный exact-head coordinator cycle выполняет Мира. Stage G не начинать до coordinator PASS.
 
 ## Параллельные AI product-tracks
 
