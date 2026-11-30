@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import threading
+from time import monotonic, sleep
 import uuid
 from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -294,13 +295,45 @@ def run():
             assert data["token_type"] == "Bearer"
             return data
 
-        def mcp(token, method, params):
+        def mcp(token, method, params, timeout=30000):
             reply = client.post(resource, headers={"Authorization": "Bearer " + token,
                 "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25"},
-                data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, max_redirects=0)
+                data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, max_redirects=0,
+                timeout=timeout)
             if diagnose:
                 describe_mcp(reply)
             return reply
+
+        def await_terminal(token, output, *, write=False, stage_b=False):
+            # HTTP 202 acknowledges delivery, not execution. Allow the
+            # deferred Worker task to finish and publish its receipt.
+            # This is a local acceptance deadline, not a production SLA.
+            deadline = monotonic() + 20
+            while output["status"] == "pending":
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    diagnostic("terminal-status-timeout")
+                    raise AssertionError("Terminal status deadline exceeded")
+                sleep(min(1.0, remaining))
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    diagnostic("terminal-status-timeout")
+                    raise AssertionError("Terminal status deadline exceeded")
+                if stage_b:
+                    diagnostic("stage-b-poll-status")
+                status = mcp(token, "tools/call", {"name": "read_request_status",
+                    "arguments": {"requestId": output["requestId"]}},
+                    timeout=max(1, int(remaining * 1000))).json()["result"]["structuredContent"]
+                if monotonic() >= deadline:
+                    diagnostic("terminal-status-timeout")
+                    raise AssertionError("Terminal status deadline exceeded")
+                if not write:
+                    output = status.get("receipt", status)
+                elif "receipt" in status:
+                    output = status["receipt"]
+                elif status["status"] != "pending":
+                    output = {**output, "status": status["status"], "code": status["code"]}
+            return output
 
         owner = context()
         page = owner.new_page()
@@ -333,13 +366,7 @@ def run():
         diagnostic("stage-b-overview-call")
         overview = mcp(both["access_token"], "tools/call", {"name": "read_admin_overview"}).json()["result"]["structuredContent"]
         request_id = overview["requestId"]
-        for _ in range(10):
-            if overview["status"] != "pending":
-                break
-            diagnostic("stage-b-poll-status")
-            state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
-                "arguments": {"requestId": request_id}}).json()["result"]["structuredContent"]
-            overview = state.get("receipt", state)
+        overview = await_terminal(both["access_token"], overview, stage_b=True)
         diagnostic("stage-b-receipt-status")
         assert overview["status"] == "read-ok", "Canonical overview receipt missing"
         diagnostic("stage-b-receipt-projection")
@@ -391,12 +418,7 @@ def run():
         def completed_tool(name, tool_args):
             token = both["access_token"]
             output = mcp(token, "tools/call", {"name": name, "arguments": tool_args}).json()["result"]["structuredContent"]
-            for _ in range(10):
-                if output["status"] != "pending":
-                    break
-                polled = mcp(token, "tools/call", {"name": "read_request_status",
-                    "arguments": {"requestId": output["requestId"]}}).json()["result"]["structuredContent"]
-                output = polled.get("receipt", polled)
+            output = await_terminal(token, output)
             assert output["status"] == "read-ok", "Stage C did not return a verified receipt"
             return output
 
@@ -441,16 +463,7 @@ def run():
         def call_write(op, args):
             output = mcp(token, "tools/call", {"name": op, "arguments": args}).json()["result"]["structuredContent"]
             assert output["taskId"] == args["taskId"] and output["op"] == op
-            for _ in range(12):
-                if output["status"] != "pending":
-                    break
-                status = mcp(token, "tools/call", {"name": "read_request_status",
-                    "arguments": {"requestId": output["requestId"]}}).json()["result"]["structuredContent"]
-                if "receipt" in status:
-                    output = status["receipt"]
-                elif status["status"] != "pending":
-                    output = {**output, "status": status["status"], "code": status["code"]}
-            return output
+            return await_terminal(token, output, write=True)
         def pin_events():
             return [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
                 if e["targetId"] == topic["topicId"] and e["action"] in ("topic.pinned", "topic.unpinned")]
@@ -678,12 +691,7 @@ def run():
         ]:
             rejected = mcp(token, "tools/call", {"name": inspection_name,
                 "arguments": inspection_args}).json()["result"]["structuredContent"]
-            for _ in range(10):
-                if rejected["status"] != "pending":
-                    break
-                polled = mcp(token, "tools/call", {"name": "read_request_status",
-                    "arguments": {"requestId": rejected["requestId"]}}).json()["result"]["structuredContent"]
-                rejected = polled.get("receipt", polled)
+            rejected = await_terminal(token, rejected)
             assert rejected["status"] == expected and "inspection" not in rejected
         reset_introspection_budget()
         title_args = {"topicId": a, "sourceLocale": "he"}
@@ -779,12 +787,7 @@ def run():
         reset_introspection_budget()
         rejected = mcp(token, "tools/call", {"name": "inspect_hide_post",
             "arguments": {"topicId": a, "postId": a + "-answer", "reason": " "}}).json()["result"]["structuredContent"]
-        for _ in range(10):
-            if rejected["status"] != "pending":
-                break
-            polled = mcp(token, "tools/call", {"name": "read_request_status",
-                "arguments": {"requestId": rejected["requestId"]}}).json()["result"]["structuredContent"]
-            rejected = polled.get("receipt", polled)
+        rejected = await_terminal(token, rejected)
         assert rejected["status"] == "conflict" and "inspection" not in rejected
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-visibility", flush=True)
@@ -1033,11 +1036,7 @@ def run():
         boundary = structure_write("reorder_section", {"sectionId": sid, "direction": "up"})
         assert boundary["changed"] is False and boundary["neighborId"] is None and "eventId" not in boundary
         reserved = mcp(token, "tools/call", {"name": "inspect_rename_category", "arguments": {"categoryId": "help-solutions", "name": "Forbidden"}}).json()["result"]["structuredContent"]
-        for _ in range(10):
-            if reserved["status"] != "pending":
-                break
-            polled = mcp(token, "tools/call", {"name": "read_request_status", "arguments": {"requestId": reserved["requestId"]}}).json()["result"]["structuredContent"]
-            reserved = polled.get("receipt", polled)
+        reserved = await_terminal(token, reserved)
         assert reserved["status"] == "denied"
         reset_introspection_budget()
         receipts = [category_a, category_b, cat_rename, cat_reorder, sa, sb, section_rename, section_reorder, moved_section]
