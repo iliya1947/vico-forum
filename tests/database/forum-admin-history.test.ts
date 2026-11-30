@@ -1226,6 +1226,18 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const removed=await finishDuplicate(actor,fresh);
   expect(removed).toMatchObject({appealId:null,appealOutcome:null,relationshipId:relation.id,supersededSignalIds:[]});
  });
+ it("advances a duplicate original's own committed title revision and visibility ABA without a live rebase",async()=>{
+  const id="stage-f-dup-original-causal",original=id+"-original";await topic(id);await topic(original);
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:original,op:"correct_topic_title_locale"},
+   {topicId:original,op:"hide_topic"},{topicId:original,op:"restore_topic"},
+   {topicId:id,op:"confirm_help_duplicate",originalTopicId:original}]]);
+  for(let i=0;i<4;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  }
+  expect(await repository.readSourceLocalePreparation(original,null)).toMatchObject({sourceLocale:"he",visibilityVersion:2});
+  expect((await duplicateState(id))[0]).toMatchObject({original_topic_id:original,removed:false});
+ });
  it("serializes overlapping third-topic terminal signal effects in a compound goal",async()=>{
   const a="stage-f-dup-overlap-a",b=a+"-root",c="stage-f-dup-overlap-c",d=c+"-root";
   for(const id of [a,b,c,d])await topic(id);
