@@ -1,3 +1,7 @@
+import { complaintSubmissionContext } from "../../complaints/request-context";
+import { complaintQueueContext } from "../../complaints/queue-context";
+import { complaintReviewContext } from "../../complaints/review-context";
+import { complaintAppealContext } from "../../complaints/appeal-context";
 import { adminForumContext } from "../../admin/forum.server";
 import { adminUsersContext } from "../../admin/users.server";
 import { adminHistoryContext } from "../../admin/history.server";
@@ -66,6 +70,10 @@ describe("P2 production context contract inventory", () => {
     const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
     expect(() => context.get(authMailRuntimeContext)).toThrow();
     const capabilities = [
+      [context.get(complaintSubmissionContext), "app/complaints/request-context.ts", ["ComplaintSubmission"]],
+      [context.get(complaintQueueContext), "app/complaints/queue-context.ts", ["ComplaintQueue"]],
+      [context.get(complaintReviewContext), "app/complaints/review-context.ts", ["ComplaintReview"]],
+      [context.get(complaintAppealContext), "app/complaints/appeal-context.ts", ["ComplaintAppeal"]],
       [context.get(adminForumContext), "db/admin-forum.ts", ["AdminForumReader"]],
       [context.get(adminUsersContext), "db/admin-users.ts", ["AdminUsersReader"]],
       [context.get(adminHistoryContext), "db/admin-history.ts", ["AdminHistoryReader"]],

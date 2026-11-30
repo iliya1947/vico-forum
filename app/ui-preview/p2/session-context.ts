@@ -18,6 +18,11 @@ import { topicMoveWriterContext } from "../../forum/topic-move.server";
 import { hiddenQueueContext } from "../../admin/visibility-queue.server";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
 import { createP2MeasureState } from "./measure-state";
+import { createP2ComplaintsState } from "./complaints-state";
+import { complaintSubmissionContext } from "../../complaints/request-context";
+import { complaintQueueContext } from "../../complaints/queue-context";
+import { complaintReviewContext } from "../../complaints/review-context";
+import { complaintAppealContext } from "../../complaints/appeal-context";
 import { userMeasureContext } from "../../measures/request-context";
 import { createP2ForumWriter } from "./forum-writer";
 import { forumWriterContext } from "../../forum/request-context";
@@ -612,6 +617,7 @@ export function createP2AuthSessionFlow(
   const forum = createP2ForumState(baseline, () => runtime.transientForumUsers());
   const attachments = forum.attachments;
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
+  const complaints = createP2ComplaintsState(forum);
   function assertActive(id: string) {
     const account = baseline.users.find(user => user.identity.id === id);
     if (account) {
@@ -648,6 +654,11 @@ export function createP2AuthSessionFlow(
       context.set(topicMoveWriterContext, structure.move);
       context.set(hiddenQueueContext, createP2HiddenQueue(forum, context.get(authorizationContext), admit));
       context.set(userMeasureContext, measures.forRequest(admit));
+      const complaintCapabilities = complaints.forRequest(context.get(authorizationContext), admit);
+      context.set(complaintSubmissionContext, complaintCapabilities.submission);
+      context.set(complaintQueueContext, complaintCapabilities.queue);
+      context.set(complaintReviewContext, complaintCapabilities.review);
+      context.set(complaintAppealContext, complaintCapabilities.appeal);
       const capabilities = settings.forRequest(currentActor,
         id => runtime.transientAuthorizationUsers().some(user => user.id === id), forum.recordHistory);
       context.set(registrationSettingsContext, capabilities.registrationSettings);
