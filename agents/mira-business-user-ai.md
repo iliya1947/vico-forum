@@ -28,41 +28,52 @@ U1 coordinator checkpoint: **PASS** на exact head `fb1495a26ad6acfcf6e3da87fe8
 4. `main` на момент U1 PASS и текущей U2 HOLD-проверки остаётся `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
 5. U1 отдельно в `main` не merge: это нижняя ступень stacked delivery.
 
-## U2 — coordinator HOLD, checkpoint 6 complete
+## Принятый U2
 
-Implementation PR: **#406**  
-Branch: `feature/user-ai-u2`  
-Base: accepted U1 head `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`  
-Reviewed exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`  
-[Coordinator review](../stages/user-ai/U2-REVIEW.md)
+U2 coordinator checkpoint: **PASS** на exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`. [U2 review](../stages/user-ai/U2-REVIEW.md)
 
-Checkpoint result: **HOLD** after full exact-head cycle.
+1. #406 остаётся open draft и не merge: это промежуточная stacked ступень.
+2. Main CI `46530422211` — full PASS: checks + database.
+3. Direct U2 `46530421977` — full PASS: все 15 independent groups.
+4. Все фактически исполнявшиеся exact-head generic/regression acceptance — PASS; failures/active runs отсутствуют.
+5. U2-F01–U2-F09 закрыты на одном final head.
+6. Принятый U2 становится lower stage для U3.
+7. `main` независимо сдвинулся до `b02a6ca2443285201e5890cef4794e60b6a46420`; это не изменяет accepted stacked base U1→U2 и не является основанием ребейзить промежуточный U3.
+8. Физическая mobile OS keyboard и literal desktop zoom не воспроизводятся automation; passing evidence использует reduced viewport/reflow + real CDP 2x proxy.
 
-1. Correction от checkpoint 5 — один commit, только workflow + direct fixture + new native-browser helper; production U2/U1 unchanged.
-2. Main CI `46521049739` — full PASS: checks + database.
-3. Все фактически выполнявшиеся generic/regression acceptance на exact head PASS, включая AUTH-02b/05, AP-10, SA01/03/04-J12/K5/L3/M2/N/S, SA05/06/07/08, Watch/Bookmarks, Own topic title, Personal Mute/Block.
-4. Direct U2 `46521048666` выполнил все 15 groups: **13 PASS / 2 FAIL**.
-5. PASS: guest EN/RU/HE, desktop lifecycle, context entries, continuity, logout-local, stale-409, revoked-401, cross-context logout/switch/same-actor-relogin, mobile-rtl-viewport.
-6. **F06 auth subcases proven:** logout, A→B и same-actor new-session relogin PASS через real shared-cookie/native-auth/BroadcastChannel path.
-7. **F09 OPEN:** обе remaining native groups (`cross-context-same-session`, `permission-downgrade`) падают до lifecycle на `check.py:224 assert not current.pages and not current.service_workers`.
-8. Current evidence не разделяет, какая именно половина combined assertion false в момент failure. **Информация не проверена:** конкретный pre-existing Worker URL либо page, появившаяся после initial native-browser assertion.
-9. Primary Playwright docs подтверждают, что security invariant должен запрещать app-origin service worker/controller, а не все browser-internal workers целиком.
-10. U2-F02 остаётся open до full direct connected PASS; U3 blocked.
+## Активное назначение — U3
 
-## Активное назначение — U2 correction 7 / F09 + remaining F06 proof
+Implementation PR: **#410**  
+Branch: `feature/user-ai-u3`  
+Base: accepted U2 exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`  
+Setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`  
+Implementer: **Ада**
 
-Ада выполняет один bounded correction cycle.
+U3 scope по принятому `PLAN.md`:
 
-1. Production Consultant/session code не менять без нового runtime evidence.
-2. Разделить native default-context page/service-worker preconditions и получить точную диагностику.
-3. Fresh native profile должен исключать Vico/app-origin HTTP(S) page и Vico/app-origin service worker/controller; browser-internal worker сам по себе не должен валить группу.
-4. Safe internal/blank startup page, если Chrome её создаёт, обрабатывать явно и детерминированно; arbitrary HTTP(S) page не игнорировать.
-5. Проверять existing/new service workers по Vico base origin. Любой Vico-origin worker — hard failure.
-6. После app navigation доказать отсутствие Vico SW control/from-service-worker response и сохранить external-network routing/observation.
-7. Сохранить actual Openbox/Xvfb minimize/restore + passive trusted lifecycle evidence.
-8. Довести same-session return и permission downgrade до фактического connected proof.
-9. Сохранить все 13 PASS groups, F05/F07, credential/context/mobile assertions без ослабления.
-10. Полный author self-check всего U2 result и direct fixture; CI/acceptance не запускать и не анализировать.
-11. После одного stable exact head Business-Мира повторяет полный checkpoint. U3 blocked.
+1. bounded canonical forum projections/readers для общего retrieval;
+2. derived source/index schema и миграции в существующей PostgreSQL web-БД;
+3. lexical fallback Search/Help foundation;
+4. fake/mock provider boundary только для тестов/архитектуры, без external inference;
+5. source versions/generations, lease, cleanup и bounded backfill;
+6. create/edit/hide/restore/best-answer source lifecycle;
+7. current visibility/revision/permission semantics и fail-closed stale/hidden sources.
+
+Не входит в U3:
+
+1. U4 hybrid Search + Consultant discovery wiring;
+2. U5 Workers AI/embeddings/generation/external provider;
+3. U6 rollout, production resources, secrets, paid activation;
+4. persistent consultation transcript;
+5. задачи №1 ChatGPT-control и №3 Admin/Moderation AI.
+
+Порядок:
+
+1. Ада реализует весь bounded U3 scope в #410.
+2. Перед handoff выполняет полный source-level author self-check всего U3 result, включая migrations/schema/grants, lifecycle writers/readers, backfill/lease/cleanup и reverse consumers.
+3. Ада не запускает и не анализирует CI/acceptance.
+4. Передаёт Business-Мире один stable exact head #410 и author evidence.
+5. Business-Мира делает полный exact-head coordinator checkpoint U3.
+6. U4 заблокирован до PASS U3.
 
 External provider, production resources, secrets и Stage 6 не активированы.
