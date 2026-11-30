@@ -1,13 +1,12 @@
 # Лена — UI progress preview
 
-## P2-B10 — implementation handoff to Mira / STOP
+## Current assignment — P2-B10 correction
 
-- Draft #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, stacked on accepted #375 `2d6224010eed6dd55026ee91c061447245ea4909`; B9 boundary `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. B10 implementation is one checkpoint, not sub-stages. No B11/P3/rebase/merge/deploy.
-- Completed controller-local Forum vertical: 44 ForumReader, 30 ForumWriter, 10 ForumAttachmentStore, 5 PrivateAttachmentBucket methods. Mechanical source inventory compared names against production interfaces: 89/89, no missing/duplicate methods; readers/writers are typed concrete implementations, no generic success or partial Proxy. This is structural completeness, not executed behavior proof.
-- Session flow owns one forum/attachment state with current identity, transient accounts, existing RBAC and Settings state. Public and personal readers, editor publication/edit/reply, operation receipts, public attachment references and private bytes, lifecycle/visibility/closure, Help signals/duplicate/appeal, pin/solution state, profile/locale correction/revisions/notifications, privacy-aware presence. Reset creates new state; raw baseline remains unchanged. Existing raw measure admission considered where relevant. No production transaction/rate-limit/fanout parity claim; scope is PLAN simulated preview.
-- Raw fixtures include canonical reserved Help category and section, open and solved questions and their revisions. The only non-P2 path is `db/forum-service.ts`: runtime error imports made neutral and repository imports type-only to reuse production tag normalization without DB runtime imports; no production handler rewrite. All other changes are under `app/ui-preview/p2/`.
-- Author source inspection checked production interfaces, route fields/admission, visible/hidden projections, revision and operation references, baseline/seed consistency, personal/Help filtering, attachment ownership and shared composition. Fixed hidden-only tag exposure, Want-to-help/For-me filter discrepancies, future-start measure admission and unused imports. Existing focused tests updated for new fixtures/full binding.
-- Authored regressions: `attachment-state.test.ts` (original upload/list/download, reservation/cancel/stale/forged ownership/reset), `forum-capabilities.test.ts` (original section publication including attachment-only body and replay, edit/removal/history, personal actions/profile/privacy/presence/notification/read-state, Help signals/duplicates/appeals/solution, closure/visibility, source revision correction and rejected attachment), plus public reader/session contract tests. Source inspection and method inventory done; no Vitest, CI, typecheck, build or Chromium execution by Lena. Mira must evaluate all B10 criteria and run applicable CI on this exact head; no PASS claimed.
-- Remaining P2 capabilities are B11–B15 exactly as WORKFLOW; unrelated production infrastructure is not configured by this block.
-
-**Next agent:** Mira, B10 coordinator checkpoint on exact head above. If PASS, assign B11 to Lena per WORKFLOW; otherwise concrete findings. Lena STOP.
+- Correct #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`; accepted parent remains B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
+- Mira independently confirmed B10 structural completeness: 44/44 ForumReader, 30/30 ForumWriter, 10/10 ForumAttachmentStore, 5/5 PrivateAttachmentBucket. No separate PLAN/architecture defect is currently established.
+- CI `46492529159`: `checks` FAIL at Typecheck; lint PASS. Later checks/tests/builds were skipped. Database result remains Mira-owned.
+- Fix only the confirmed B10 TypeScript defects:
+  1. `attachment-state.test.ts:69,138` — `Response.json()` is `unknown`; narrow/type the expected attachment-list payload soundly, no broad `any`.
+  2. `public-read-context.ts:238` — convert reply/mention summaries to the canonical `ForumNotificationSummary` shape: unavailable targets retain `unavailable: true`; available targets omit `unavailable`. Do not modify production notification types merely for preview.
+- Re-check the directly affected contracts and the whole B10 source diff for related type issues. Do not start B11/P3, widen scope, or alter PLAN/public contracts.
+- Source self-check only; **do not run CI**. Handoff the new exact #385 head to Mira.
