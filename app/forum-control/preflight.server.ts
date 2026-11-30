@@ -181,12 +181,11 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         return capture("help-signal", state.signalId, { ...state }, consequences, signalDependencies(state));
       }
       case "move_topic": {
-        const current = requireTarget(await reads.structure.readMoveContext(actor, topicId));
-        const section = requireTarget(await reads.admin.readSection(String(args.targetSectionId)));
-        if (section.service || section.structureVersion !== current.structureVersion) throw stale("destination-unavailable");
-        return capture("topic", topicId, { oldSectionId: current.currentSection.id, targetSectionId: section.id,
-          structureVersion: current.structureVersion, locationVersion: current.locationVersion, isHidden: current.isHidden },
-        [], ["topic:" + topicId, "forum-structure"]);
+        const current = requireTarget(await reads.structure.prepareMove(actor, topicId, String(args.targetSectionId)));
+        return capture("topic", topicId, { ...current },
+          [current.oldSectionId === current.targetSectionId ? "Already in the selected section; no change." :
+            "Moves the same topic to the exact selected ordinary section. Content, IDs, visibility, revisions and notifications are retained."],
+          ["topic:" + topicId, "forum-structure"]);
       }
       case "create_category": case "rename_category": case "reorder_category": case "create_section":
       case "rename_section": case "reorder_section": case "reparent_section": {
