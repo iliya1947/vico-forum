@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage F #409 — correction checkpoint 1 HOLD на exact head `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`.** F-F01/F-F02/F-F03 закрыты. Новый единственный blocker F-F04: node TypeScript project graph не включает canonical `app/admin/structure-actions.server.ts`, импортированный Stage-F database parity test. Database job и все acceptance SUCCESS. [Review](stages/F/REVIEW.md)
+**Stage F #409 — F-F04 correction handed off to Мира.** Stable exact head `a3d87d1e52f1313048e4e3493987365a0a383132`; accepted E base unchanged. [Author evidence](stages/F/IMPLEMENTATION.md). Coordinator checkpoint pending.
 
 ## Назначение
 
@@ -31,7 +31,7 @@
 
 ## Следующий переход
 
-Лена выполняет один bounded correction F-F04: минимально включает `app/admin/structure-actions.server.ts` в node composite TypeScript project, не расширяя graph без необходимости. После полного source-level self-check всего Stage F передаёт Мире один stable exact head #409. CI/acceptance не запускать и не анализировать. Stage G не начинать до coordinator PASS.
+Лена исправила F-F04: добавлен только canonical structure-actions module в node composite include; проверены изменённые TS import edges и unchanged Stage F source boundary. **Следующий владелец — Мира:** повторный coordinator cycle на stable exact head `a3d87d1e52f1313048e4e3493987365a0a383132`, включая prescribed CI и local connected acceptance. [Author evidence](stages/F/IMPLEMENTATION.md). Compilation/CI/acceptance не проверены автором. Stage G не начинать до coordinator PASS.
 
 ## Параллельные AI product-tracks
 
