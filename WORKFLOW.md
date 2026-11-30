@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage F #409 — F-F05 correction handed off to Мира.** Stable exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`; accepted E base unchanged. [Author evidence](stages/F/IMPLEMENTATION.md). Coordinator checkpoint pending.
+**Stage G #411 — active implementation.** Stage F #409 coordinator PASS на exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`. #411: branch `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f` exact accepted F; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`, 0 changed files. Исполнитель — Лена.
 
 ## Назначение
 
@@ -17,8 +17,9 @@
 - Stage C implementation PR — #405, ветка `feature/chatgpt-forum-control-stage-c`, base `feature/chatgpt-forum-control-stage-b`.
 - Stage D implementation PR — #407, ветка `feature/chatgpt-forum-control-stage-d`, base `feature/chatgpt-forum-control-stage-c`; coordinator PASS на `28aba9411c47839258048fad5cec0ec25027ceed`.
 - Stage E implementation PR — #408, ветка `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`; coordinator PASS на `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`.
-- Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`.
-- Исполнитель Stage F — Лена.
+- Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
+- Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
+- Исполнитель Stage G — Лена.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -31,7 +32,7 @@
 
 ## Следующий переход
 
-Лена исправила F-F05: все шесть polling paths используют bounded elapsed-time read-only status observation; terminal assertions и production неизменны. **Следующий владелец — Мира:** повторный coordinator checkpoint на stable exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`, включая prescribed CI и local connected acceptance. [Author evidence](stages/F/IMPLEMENTATION.md). Runtime/CI/acceptance не проверены автором. Stage G не начинать до coordinator PASS.
+Лена реализует bounded Stage G в #411: существующие canonical Authorization / Registration Settings / Administrative Measures / Account lifecycle writes поверх принятого C–F framework. После полного source-level author self-check передаёт Мире один stable exact head #411. Лена не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS Stage G.
 
 ## Параллельные AI product-tracks
 
