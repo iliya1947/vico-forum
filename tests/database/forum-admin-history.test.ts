@@ -20,7 +20,7 @@ import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/t
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,isDuplicateWriteTool,isDuplicatePreparation,topicWriteTargetKind,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
+import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,isDuplicateWriteTool,isDuplicatePreparation,topicWriteTargetKind,parseAffectedSignals,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -386,7 +386,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
      :isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(op)?postId:null)
      :isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
      :isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
-    const dependencies=["topic:"+topicId,...(isDuplicatePreparation(baseline)?["topic:"+baseline.originalTopicId]:[])];
+    const dependencies=["topic:"+topicId,...(isDuplicatePreparation(baseline)?["topic:"+baseline.originalTopicId]:[]),
+     ...("affectedSignalIds" in baseline?parseAffectedSignals(baseline.affectedSignalIds)!.map(id=>"help-signal:"+id):[])];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
     steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{}),...(op==="confirm_help_duplicate"?{originalTopicId}:{}),...(op==="resolve_help_duplicate_appeal"?{appealId,resolution}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
      target:{kind:topicWriteTargetKind(op),id:op==="resolve_help_duplicate_appeal"?appealId!:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
