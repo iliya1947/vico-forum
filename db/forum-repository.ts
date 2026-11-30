@@ -1297,6 +1297,133 @@ export async function applyContentVisibility(
   return { hidden: input.hidden, visibilityVersion: version, changed: true, historyEventId };
 }
 
+export interface HelpModerationPreparation extends TopicFlagPreparation {
+  answerPostId: string;
+  answerRevisionId: string;
+  answerVisibilityVersion: number;
+  moderationStatus: string | null;
+  moderationReason: string | null;
+  moderationReasonKind: string | null;
+  moderationPosition: string;
+  affectedSignalIds: string;
+}
+
+function moderationSignalScope(topicId: string, answerId: string, status: HelpSolutionModerationStatus | null) {
+  if (status === null) return undefined;
+  const kinds: HelpSignalKind[] = status === "outdated" ? ["needs-review", "solution-outdated"] : ["needs-review"];
+  return and(eq(forumHelpSignals.topicId, topicId), eq(forumHelpSignals.targetPostId, answerId),
+    eq(forumHelpSignals.status, "pending"), inArray(forumHelpSignals.kind, kinds));
+}
+
+async function readHelpModerationPosition(tx: Pick<ForumTransaction, "select">, topicId: string, answerId: string): Promise<string> {
+  const [row] = await tx.select({ position: sql<string>`coalesce(max(${adminHistory.position}),0)::text` })
+    .from(adminHistory).where(and(eq(adminHistory.targetType, "topic"), eq(adminHistory.targetId, topicId),
+      sql`((${adminHistory.action} = 'help.solutionModerationChanged' and ${adminHistory.context}->>'postId' = ${answerId})
+        or (${adminHistory.action} = 'help.signalReviewed' and ${adminHistory.context}->'effect'->>'action' = 'help.solutionModerationChanged'
+          and ${adminHistory.context}->'effect'->'context'->>'postId' = ${answerId}))`));
+  return row.position;
+}
+
+async function readHelpModerationPreparation(tx: SolutionRead, topicId: string, status: HelpSolutionModerationStatus | null): Promise<HelpModerationPreparation | undefined> {
+  const flags = await readTopicFlagPreparation(tx, topicId);
+  if (!flags || flags.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID || !flags.isSolved || !flags.bestAnswerPostId) return undefined;
+  const [answer] = await tx.select({ answerPostId: forumPosts.id, answerRevisionId: forumPosts.currentRevisionId,
+    answerVisibilityVersion: forumPosts.visibilityVersion, moderationStatus: forumPosts.solutionModerationStatus,
+    moderationReason: forumPosts.solutionOutdatedReason, moderationReasonKind: forumPosts.solutionOutdatedReasonKind,
+  }).from(forumPosts).where(and(eq(forumPosts.topicId, topicId), eq(forumPosts.id, flags.bestAnswerPostId), eq(forumPosts.isHidden, false)));
+  if (!answer) return undefined;
+  const scope = moderationSignalScope(topicId, answer.answerPostId, status);
+  const signals = scope ? await tx.select({ id: forumHelpSignals.id }).from(forumHelpSignals)
+    .where(scope).orderBy(asc(forumHelpSignals.id)).limit(101) : [];
+  if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
+  return { ...flags, ...answer, moderationPosition: await readHelpModerationPosition(tx, topicId, answer.answerPostId),
+    affectedSignalIds: JSON.stringify(signals.map(row => row.id)) };
+}
+
+/** Share the original moderation and terminal-signal update with web.
+ * A receipt records actual superseded IDs even when the canonical writer
+ * emits no moderation History event (unchanged label/reason). */
+export async function applyHelpSolutionModeration(
+  tx: SolutionTransaction, topicId: string, status: HelpSolutionModerationStatus | null, outdatedReason: string | null,
+  actorId: string, expectedBestAnswerPostId: string, measureAdmission: typeof assertNoActiveUserMeasureRestriction,
+  prepared?: { admit: () => Promise<HelpModerationPreparation> },
+): Promise<{ changed: boolean; historyEventId: string | null; version?: string; supersededSignalIds: string[] }> {
+  const [topic] = await tx
+    .select({
+      sectionId: forumTopics.sectionId,
+      isSolved: forumTopics.isSolved,
+      bestAnswerPostId: forumTopics.bestAnswerPostId,
+      isHidden: forumTopics.isHidden,
+    })
+    .from(forumTopics)
+    .where(eq(forumTopics.id, topicId))
+    .for("no key update");
+  if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
+  if (topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
+    throw new ForumStateConflictError("solution moderation is only available for Help & solutions questions");
+  }
+  if (!topic.isSolved) {
+    throw new ForumStateConflictError("solution moderation requires a solved Help & solutions question");
+  }
+  if (!topic.bestAnswerPostId) {
+    throw new ForumStateConflictError("solution moderation requires a selected best answer");
+  }
+  if (topic.bestAnswerPostId !== expectedBestAnswerPostId) {
+    throw new ForumStateConflictError("best answer is no longer the expected moderation target");
+  }
+  // J10: acquire every mutable content dependency before the actor mutex.
+  // Non-key locks remain compatible with the Complaint target FK KEY SHARE.
+  const [previous] = await tx
+    .select({
+      status: forumPosts.solutionModerationStatus,
+      reason: forumPosts.solutionOutdatedReason,
+      kind: forumPosts.solutionOutdatedReasonKind,
+      isHidden: forumPosts.isHidden,
+    })
+    .from(forumPosts)
+    .where(and(
+      eq(forumPosts.topicId, topicId),
+      eq(forumPosts.id, topic.bestAnswerPostId),
+    ))
+    .for("no key update");
+  if (!previous || previous.isHidden)
+    throw new ForumEntityNotFoundError("selected solution does not exist");
+  const scope = moderationSignalScope(topicId, topic.bestAnswerPostId, status);
+  if (scope) await tx.select({ id: forumHelpSignals.id }).from(forumHelpSignals).where(scope)
+    .orderBy(asc(forumHelpSignals.id)).for("no key update");
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) {
+    const expected = await prepared.admit();
+    const current = await readHelpModerationPreparation(tx, topicId, status);
+    if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+        (Object.keys(current) as (keyof HelpModerationPreparation)[]).some(key => current[key] !== expected[key]))
+      throw new ForumStateConflictError("Help moderation baseline changed");
+  }
+  await tx.update(forumPosts)
+    .set({
+      solutionModerationStatus: status,
+      solutionOutdatedReason: status === "outdated" ? outdatedReason : null,
+      solutionOutdatedReasonKind: null,
+    })
+    .where(and(
+      eq(forumPosts.topicId, topicId),
+      eq(forumPosts.id, topic.bestAnswerPostId),
+    ));
+
+  const superseded = scope ? await tx.update(forumHelpSignals)
+    .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt: sql`statement_timestamp()` })
+    .where(scope).returning({ id: forumHelpSignals.id }) : [];
+  const supersededSignalIds = superseded.map(row => row.id).sort();
+  const changedModeration = previous.status !== status || previous.reason !== (status === "outdated" ? outdatedReason : null) || previous.kind !== null;
+  const historyEventId = changedModeration ? await appendForumHistory(tx, actorId, {
+    action: "help.solutionModerationChanged", targetType: "topic", targetId: topicId,
+    context: { postId: topic.bestAnswerPostId, before: previous.status, after: status }, reason: status === "outdated" ? outdatedReason : null,
+  }) : null;
+  const version = prepared ? await readHelpModerationPosition(tx, topicId, topic.bestAnswerPostId) : undefined;
+  return { changed: changedModeration || supersededSignalIds.length > 0, historyEventId, version, supersededSignalIds };
+}
+
 export class DrizzleForumRepository {
   constructor(
     private readonly database: NodePgDatabase,
@@ -2905,6 +3032,11 @@ export class DrizzleForumRepository {
 
   readTopicFlagPreparation(topicId: string): Promise<TopicFlagPreparation | undefined> {
     return readTopicFlagPreparation(this.database, topicId);
+  }
+
+  readHelpModerationPreparation(topicId: string, status: HelpSolutionModerationStatus | null): Promise<HelpModerationPreparation | undefined> {
+    return this.database.transaction(tx => readHelpModerationPreparation(tx, topicId, status),
+      { accessMode: "read only", isolationLevel: "repeatable read" });
   }
 
   readTopicSolutionPreparation(topicId: string, postId: string | null): Promise<TopicSolutionPreparation | undefined> {
@@ -5086,101 +5218,11 @@ export class DrizzleForumRepository {
   }
 
   async setHelpSolutionModeration(
-    topicId: string,
-    status: HelpSolutionModerationStatus | null,
-    outdatedReason: string | null,
-    actorId: string,
-    expectedBestAnswerPostId: string,
+    topicId: string, status: HelpSolutionModerationStatus | null, outdatedReason: string | null,
+    actorId: string, expectedBestAnswerPostId: string,
   ): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      const [topic] = await tx
-        .select({
-          sectionId: forumTopics.sectionId,
-          isSolved: forumTopics.isSolved,
-          bestAnswerPostId: forumTopics.bestAnswerPostId,
-          isHidden: forumTopics.isHidden,
-        })
-        .from(forumTopics)
-        .where(eq(forumTopics.id, topicId))
-        .for("no key update");
-      if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
-      if (topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-        throw new ForumStateConflictError("solution moderation is only available for Help & solutions questions");
-      }
-      if (!topic.isSolved) {
-        throw new ForumStateConflictError("solution moderation requires a solved Help & solutions question");
-      }
-      if (!topic.bestAnswerPostId) {
-        throw new ForumStateConflictError("solution moderation requires a selected best answer");
-      }
-      if (topic.bestAnswerPostId !== expectedBestAnswerPostId) {
-        throw new ForumStateConflictError("best answer is no longer the expected moderation target");
-      }
-      // J10: acquire every mutable content dependency before the actor mutex.
-      // Non-key locks remain compatible with the Complaint target FK KEY SHARE.
-      const [previous] = await tx
-        .select({
-          status: forumPosts.solutionModerationStatus,
-          reason: forumPosts.solutionOutdatedReason,
-          kind: forumPosts.solutionOutdatedReasonKind,
-          isHidden: forumPosts.isHidden,
-        })
-        .from(forumPosts)
-        .where(and(
-          eq(forumPosts.topicId, topicId),
-          eq(forumPosts.id, topic.bestAnswerPostId),
-        ))
-        .for("no key update");
-      if (!previous || previous.isHidden)
-        throw new ForumEntityNotFoundError("selected solution does not exist");
-      if (status !== null) {
-        const staleKinds: HelpSignalKind[] = status === "outdated"
-          ? ["needs-review", "solution-outdated"]
-          : ["needs-review"];
-        await tx.select({ id: forumHelpSignals.id })
-          .from(forumHelpSignals)
-          .where(and(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
-            eq(forumHelpSignals.status, "pending"),
-            inArray(forumHelpSignals.kind, staleKinds),
-          ))
-          .orderBy(asc(forumHelpSignals.id))
-          .for("no key update");
-      }
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      await this.measureAdmission(tx, actorId, "admin.forum");
-      await tx.update(forumPosts)
-        .set({
-          solutionModerationStatus: status,
-          solutionOutdatedReason: status === "outdated" ? outdatedReason : null,
-          solutionOutdatedReasonKind: null,
-        })
-        .where(and(
-          eq(forumPosts.topicId, topicId),
-          eq(forumPosts.id, topic.bestAnswerPostId),
-        ));
-
-      if (status !== null) {
-        const staleKinds: HelpSignalKind[] = status === "outdated"
-          ? ["needs-review", "solution-outdated"]
-          : ["needs-review"];
-        await tx.update(forumHelpSignals)
-          .set({
-            status: "superseded",
-            resolvedByUserId: actorId,
-            resolvedAt: sql`statement_timestamp()`,
-          })
-          .where(and(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
-            eq(forumHelpSignals.status, "pending"),
-            inArray(forumHelpSignals.kind, staleKinds),
-          ));
-      }
-      if(previous && (previous.status!==status || previous.reason!==(status==="outdated"?outdatedReason:null) || previous.kind!==null))
-        await appendForumHistory(tx,actorId,{action:"help.solutionModerationChanged",targetType:"topic",targetId:topicId,
-          context:{postId:topic.bestAnswerPostId,before:previous.status,after:status},reason:status==="outdated"?outdatedReason:null});
+    await this.database.transaction(async tx => {
+      await applyHelpSolutionModeration(tx, topicId, status, outdatedReason, actorId, expectedBestAnswerPostId, this.measureAdmission);
     });
   }
 
