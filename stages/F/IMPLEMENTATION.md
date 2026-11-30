@@ -1,10 +1,10 @@
 # Stage F — implementation and author source self-check
 
-Author: Лена. Implementation PR #409. Stable exact head `591bd5bdf0305831d0e50872a23382d985a5e0b8`, accepted Stage E base `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f` (confirmed from PR metadata). Status: **author implementation and source review complete; coordinator checkpoint pending**.
+Author: Лена. Implementation PR #409. Initial author-reviewed head `591bd5bdf0305831d0e50872a23382d985a5e0b8`; corrected stable exact head `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`, accepted Stage E base `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f` (confirmed from PR metadata). Status: **author implementation and source review complete; coordinator checkpoint pending**.
 
 ## Scope and evidence
 
-The closed connected registry contains 25 Forum/Help/structure/Move writes. The Stage E accepted pin/unpin path is preserved and extended. No Stage G/H/I writes or production activation. The actual diff contains 32 files, including one local schema migration 0084 and its matching snapshot/journal/schema manifest. Snapshot semantic comparison against 0083 shows only the new nonnegative solution_version field and constraint, plus snapshot linkage metadata.
+The closed connected registry contains 25 Forum/Help/structure/Move writes. The Stage E accepted pin/unpin path is preserved and extended. No Stage G/H/I writes or production activation. The initial diff contained 32 files; correction adds the existing structure-upgrade fixture to the diff (33 files total), including one local schema migration 0084 and its matching snapshot/journal/schema manifest. Snapshot semantic comparison against 0083 shows only the new nonnegative solution_version field and constraint, plus snapshot linkage metadata.
 
 | Family | Connected commands | Source-level verification and prepared acceptance |
 | --- | --- | --- |
@@ -29,6 +29,16 @@ Reviewed implementation paths in native repository/service/History/structure/Mov
 5. Connected browser seed uses native bound Owner for visibility and places the Stage B marker last so it is within the existing five-event overview. Added solution receipt assertions.
 
 Source reinspection after corrections found no further confirmed Stage F blocker. The direct shared-resource dependency graph was checked: a committed Move carries the actual structure/location effects needed by following topic steps; no synthetic transitive dependency is added. All changes remain in #409. No production operation.
+
+## Correction F-F01/F-F02/F-F03
+
+Reviewed head `591bd5bdf0305831d0e50872a23382d985a5e0b8` was returned by Мира for the three confirmed findings in [REVIEW.md](REVIEW.md). All three corrected at `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`.
+
+1. F-F01: structure causal accumulator is const; the same cloned object is mutated, no change to semantics.
+2. F-F02: restored the accepted E OAuth-only migration list (0079–0083). This deliberately minimal fixture never invokes domain writes and does not create forum_topics. Full native forum/connected fixtures retain the full migration chain including 0084. No production migration change or test assertion removed.
+3. F-F03: legacy upgrade snapshot excludes only the newly introduced solution_version on forum_topics in addition to the existing exclusions; verifies its zero value explicitly alongside the unchanged location_version assertion. All legacy data/History assertions preserved.
+
+Self-check: compared exact head with the previous author-reviewed head, confirmed exactly three changed files and unchanged accepted E base; read all three changed source paths and relevant fixture prerequisites, checked migration count derived from SQL inventory, latest migration in SA07 fixture, full migration setup in native/connected scenarios and affected legacy snapshot consumers. The remaining Stage F source paths are identical to the prior reviewed head; native execution, all 25 registrations, permission/CAS/receipt, C–E lifecycle, and 0084 DDL/metadata are unchanged. No runtime, CI, typecheck or acceptance executed or analyzed. Earlier review's conclusions for unchanged code carry forward; coordinator verification is still required.
 
 ## Verification boundary / next owner
 
