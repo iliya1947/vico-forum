@@ -654,7 +654,7 @@ export function createP2AuthSessionFlow(
       context.set(topicMoveWriterContext, structure.move);
       context.set(hiddenQueueContext, createP2HiddenQueue(forum, context.get(authorizationContext), admit));
       context.set(userMeasureContext, measures.forRequest(admit));
-      const complaintCapabilities = complaints.forRequest(context.get(authorizationContext), admit);
+      const complaintCapabilities = complaints.forRequest(context.get(authorizationContext), admit, currentActor());
       context.set(complaintSubmissionContext, complaintCapabilities.submission);
       context.set(complaintQueueContext, complaintCapabilities.queue);
       context.set(complaintReviewContext, complaintCapabilities.review);
