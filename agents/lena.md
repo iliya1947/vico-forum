@@ -125,3 +125,18 @@ Checkpoint #409 exact head `bc3732c10ae2d03758ded940685c8dc1160bdae6`, accepted 
 ## Correction F-F01/F-F02/F-F03 — handed off
 
 Stable exact head #409 `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`, accepted E base unchanged. Previous HOLD findings addressed: const accumulator, OAuth-only migration fixture, legacy preservation projection with explicit zero solution_version. Exact-head diff from prior author review limited to three files; no production schema/behavior change. Reviewed all changed sources and relevant migration consumers. Full unchanged Stage F source carries prior review. [Evidence](../stages/F/IMPLEMENTATION.md). CI/typecheck/runtime/acceptance not run or analyzed. Мира owns next coordinator checkpoint; no further implementation until disposition.
+
+
+## Coordinator correction 2 — F-F04
+
+Reviewed exact head: `6fd12023cb5b8241b7c42cdfe35356771c4e08fc`. Coordinator result: **HOLD**.
+
+F-F01/F-F02/F-F03 закрыты. Database job и все connected/regression acceptance SUCCESS.
+
+Открыт один finding:
+
+- **F-F04** — `tests/database/forum-admin-history.test.ts` импортирует canonical `app/admin/structure-actions.server.ts`, но `tsconfig.node.json` не включает этот файл; Typecheck CI даёт TS6307. Coordinator source-pass по всем изменённым Stage-F TS-файлам не обнаружил других uncovered import edges; транзитивные импорты этого модуля уже покрыты текущим project graph.
+
+Исправить минимально node project membership для реально используемого canonical structure-actions module. Не менять production behavior, Stage-F semantics или unrelated TypeScript scope.
+
+После correction выполнить полный source-level author self-check всего bounded Stage F и передать Мире один stable exact head #409. CI/acceptance не запускать и не анализировать. Stage G не начинать.
