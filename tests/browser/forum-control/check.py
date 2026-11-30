@@ -379,7 +379,8 @@ def run():
         assert len(names) == len(set(names))
         assert {"pin_topic", "unpin_topic"} <= set(names)
         assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale"} <= set(names)
-        assert "create_custom_role" not in names and "deactivate_account" not in names and "hide_topic" not in names
+        assert {"hide_topic", "restore_topic", "hide_post", "restore_post"} <= set(names)
+        assert "create_custom_role" not in names and "deactivate_account" not in names and "set_help_solution_moderation" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -457,7 +458,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "hide_topic", pin).status == 400
+        assert direct_write(token, "set_help_solution_moderation", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -712,6 +713,54 @@ def run():
         assert all("stage-f-private-answer" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-source-locale", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        topic_hide = {"topicId": a, "reason": "Temporary moderation"}
+        post_hide = {"topicId": a, "postId": a + "-answer", "reason": "Individual moderation"}
+        topic_restore = {"topicId": a, "reason": "Topic review complete"}
+        post_restore = {"topicId": a, "postId": a + "-answer", "reason": "Post review complete"}
+        visibility_task = prepare_group("compound", [[("hide_post", post_hide), ("hide_topic", topic_hide),
+            ("restore_topic", topic_restore), ("restore_post", post_restore)]])
+        assert visibility_task["targets"][0]["steps"][3]["after"] == [0, 1, 2]
+        receipts = []
+        for index, op in enumerate(("hide_post", "hide_topic", "restore_topic", "restore_post")):
+            receipt = call_write(op, coords(visibility_task, 0, index))
+            assert receipt["status"] == "committed" and receipt["changed"]
+            assert receipt["target"] == {"kind": "post" if op.endswith("_post") else "topic",
+                "id": a + "-answer" if op.endswith("_post") else a}
+            receipts.append(receipt)
+            if index == 1:
+                reset_introspection_budget()
+                hidden = completed_tool("inspect_hidden_post", {"topicId": a, "postId": a + "-answer"})["result"]["projection"]
+                assert hidden["isHidden"] and hidden["topicHidden"]
+                assert hidden["lastEvent"]["reason"] == post_hide["reason"]
+                assert "originalContent" not in hidden and "body" not in hidden
+            if index == 2:
+                reset_introspection_budget()
+                projection = completed_tool("read_topic", {"topicId": a})["result"]["projection"]
+                tombstone = next(p for p in projection["posts"] if p["id"] == a + "-answer")
+                assert tombstone["kind"] == "hidden" and "body" not in tombstone
+        assert [r["version"] for r in receipts] == ["1", "1", "2", "2"]
+        assert call_write("restore_post", coords(visibility_task, 0, 3)) == receipts[3]
+        reset_introspection_budget()
+        projection = completed_tool("read_topic", {"topicId": a})["result"]["projection"]
+        restored = next(p for p in projection["posts"] if p["id"] == a + "-answer")
+        assert restored["body"]["originalContent"] == "stage-f-private-answer"
+        assert restored["body"]["id"] == post_receipt["revisionId"]
+        assert states(progress(visibility_task)) == [["committed"] * 4]
+        noop_task = prepare_group("single", [[("restore_post", post_restore)]])
+        noop = call_write("restore_post", coords(noop_task, 0, 0))
+        assert noop["status"] == "committed" and noop["changed"] is False and noop["version"] == "2" and "eventId" not in noop
+        reset_introspection_budget()
+        actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+            if e["eventId"] in {r["eventId"] for r in receipts}]
+        assert [e["action"] for e in actual] == ["post.restored", "topic.restored", "topic.hidden", "post.hidden"]
+        assert all("stage-f-private-answer" not in str(e) for e in actual)
+        assert all("stage-f-private-answer" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-visibility", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
