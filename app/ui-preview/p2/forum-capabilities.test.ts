@@ -3,6 +3,8 @@ import { forumReaderForRequest, forumWriterContext } from "../../forum/request-c
 import { sectionAction, topicAction, helpSolutionsCategoryAction } from "../../forum/actions.server";
 import { action as upload } from "../../routes/attachment-upload";
 import { loader as download } from "../../routes/attachment-download";
+import { action as notificationAction } from "../../routes/notifications";
+import { forumAttachmentStoreContext } from "../../forum/attachment-request-context";
 import { action as profileAction } from "../../routes/profile";
 import { action as presenceAction } from "../../routes/presence";
 import { action as privacyAction } from "../../routes/settings-privacy";
@@ -127,6 +129,21 @@ describe("P2 original forum actions over one controller-local state", () => {
     expect((await (await f.reader()).readOnlinePresence()).members.map(row => row.id)).toContain(actor);
     await privacy("false");
     expect((await (await f.reader()).readOnlinePresence()).members.map(row => row.id)).not.toContain(actor);
+    expect((await r.readTopicBookmarks(actor)).items.map(row => row.id)).toContain(topicId);
+    expect((await r.readMutedTopics(actor)).items.map(row => row.id)).toContain(topicId);
+    expect((await r.readBlockedUsers(actor)).items.map(row => row.id)).toContain(f.base.actorIds.moderator);
+    expect(await r.readTopicBlockedAuthors(actor, "preview-review-topic")).toContain(f.base.actorIds.moderator);
+    const firstPost = f.base.posts.find(row => row.topicId === topicId)!;
+    expect(await f.topic(topicId, { intent: "markTopicRead", postId: firstPost.id, editorActorId: actor })).toMatchObject({ data: { ok: true } });
+    expect((await r.readTopicReadState(actor, topicId))?.state).toBe("read");
+    expect((await r.readUnreadForUser(actor)).map(row => row.id)).not.toContain(topicId);
+    const notice = (await r.readNotifications(actor, 0)).items.find(row => row.id === "preview-notification-reply")!;
+    expect(notice.readAt).toBeNull();
+    expect(await r.countUnreadReplyNotifications(actor)).toBe(1);
+    const notification = f.form("/en/notifications", { intent: "open", notificationId: notice.id });
+    expect(location(await notificationAction({ request: notification, context: await f.context(notification), params: { locale: "en" } }))).toContain("#post-preview-review-reply");
+    expect(await r.countUnreadNotifications(actor)).toBe(0);
+    expect((await r.readReplyNotifications(actor))[0]?.readAt).not.toBeNull();
     const staleWriter = (await f.context()).get(forumWriterContext);
     expect((await f.auth("sign-out")).status).toBe(200);
     await expect(staleWriter.setTopicWatch({ actorId: actor, topicId, watching: false })).rejects.toBeInstanceOf(AccountMissingError);
@@ -157,5 +174,71 @@ describe("P2 original forum actions over one controller-local state", () => {
     expect(await (await f.reader()).readTag("preview")).toBeUndefined();
     expect(await f.topic(helpId, { ...hide, hidden: "false", expectedVisibilityVersion: "1" })).toMatchObject({ data: { ok: true } });
     expect((await (await f.reader()).readTopicPage(helpId))?.title.id).toBe(page.title.id);
+  });
+  it("keeps Help duplicate, appeal, solution and post visibility workflows on the same state", async () => {
+    const f = setup("moderator");
+    const member = f.base.actorIds.member, moderator = f.base.actorIds.moderator;
+    const openId = "preview-help-open", solvedId = "preview-help-solved";
+    const r = await f.reader();
+    const quick = (intent: string, fields: Record<string, string> = {}, id = openId, actor = moderator) =>
+      f.topic(id, { intent, editorActorId: actor, inlineQuickAction: "1", ...fields });
+    expect((await r.readHelpSolutionsAll())?.questions).toHaveLength(2);
+    expect((await r.readHelpSolutionsOpen())?.questions.map(row => row.id)).toEqual([openId]);
+    expect((await r.readHelpSolutionsSolved())?.questions.map(row => row.id)).toEqual([solvedId]);
+    expect((await r.readHelpSolutionsActive())?.questions.map(row => row.id)).toContain(solvedId);
+    expect((await r.readHelpSolutionsWantToHelp(moderator))?.questions.map(row => row.id)).toContain(openId);
+    expect((await r.readHelpSolutionsForMe(moderator))?.questions.map(row => row.id)).toContain(openId);
+    expect((await r.searchHelpSolutionsSimilar({ title: "failed request", body: "", tags: ["TypeScript"] })).length).toBeGreaterThan(0);
+    expect(await quick("confirmHelpDuplicate", { originalTopicId: solvedId })).toMatchObject({ data: { ok: true } });
+    const relationship = (await r.readTopicPage(openId))!.duplicateRelationshipId!;
+    expect(relationship).toBeTruthy();
+    await f.switchTo(member);
+    expect(await quick("appealHelpDuplicate", { expectedRelationshipId: relationship, explanation: "Different case" }, openId, member)).toMatchObject({ data: { ok: true } });
+    const appeal = (await r.readPendingHelpDuplicateAppeal(openId))!;
+    const visibility = { signalKinds: ["needs-review" as const], appeals: true };
+    expect((await r.readHelpAttentionCounts(visibility)).appeals).toBe(1);
+    expect((await r.readHelpSolutionsNeedsAttention({}, visibility))?.questions.map(row => row.id)).toContain(openId);
+    await f.switchTo(moderator);
+    expect(await quick("acceptHelpDuplicateAppeal", { expectedAppealId: appeal.id })).toMatchObject({ data: { ok: true } });
+    expect((await r.readTopicPage(openId))?.duplicateOf).toBeNull();
+    expect(await quick("confirmHelpDuplicate", { originalTopicId: solvedId })).toMatchObject({ data: { ok: true } });
+    expect(await quick("removeHelpDuplicate", { expectedRelationshipId: (await r.readTopicPage(openId))!.duplicateRelationshipId! })).toMatchObject({ data: { ok: true } });
+    expect(await quick("pinTopic")).toMatchObject({ data: { ok: true } });
+    expect(await r.readTopicPinState(openId)).toBe(true);
+    expect(await quick("unpinTopic")).toMatchObject({ data: { ok: true } });
+    expect(await r.readTopicPinState(openId)).toBe(false);
+    const reply = await f.topic(openId, { intent: "reply", body: "An answer", editorActorId: moderator });
+    const replyId = decodeURIComponent(new URL(location(reply), origin).hash.slice("#post-".length));
+    await f.switchTo(member);
+    expect(await quick("selectBestAnswer", { postId: replyId, operationScope: "own" }, openId, member)).toMatchObject({ data: { ok: true } });
+    expect(await quick("markSolved", { operationScope: "own" }, openId, member)).toMatchObject({ data: { ok: true } });
+    expect((await r.readTopicPage(openId))?.bestAnswerPostId).toBe(replyId);
+    await f.switchTo(moderator);
+    expect(await quick("markSolutionNeedsReview", { expectedBestAnswerPostId: replyId })).toMatchObject({ data: { ok: true } });
+    expect((await r.readHelpAttentionCounts(visibility))["needs-review"]).toBe(1);
+    expect(await quick("clearSolutionModeration", { expectedBestAnswerPostId: replyId })).toMatchObject({ data: { ok: true } });
+    const post = (await r.readTopicPage(openId))!.posts.find(row => row.id === replyId)!;
+    if (post.kind === "hidden") throw new Error("unexpected hidden reply");
+    const hide = { intent: "setPostVisibility", editorActorId: moderator, postId: replyId,
+      hidden: "true", expectedVisibilityVersion: "0", expectedRevisionId: post.body.id, reason: "preview hide" };
+    expect(await f.topic(openId, hide)).toMatchObject({ data: { ok: true } });
+    expect((await r.readTopicPage(openId))?.posts.find(row => row.id === replyId)?.kind).toBe("hidden");
+    expect(await r.readPostLocation(replyId)).toBeUndefined();
+    expect(await f.topic(openId, { ...hide, hidden: "false", expectedVisibilityVersion: "1" })).toMatchObject({ data: { ok: true } });
+    expect(await r.readPostLocation(replyId)).toEqual({ topicId: openId, authorId: moderator });
+  });
+
+  it("records a rejected attachment through the actual validation path", async () => {
+    const f = setup();
+    const body = "invalid png";
+    const request = new Request(origin + "/api/attachments", { method: "POST", headers: {
+      Origin: origin, "Content-Type": "image/png", "X-Vico-Editor-Context": encodeURIComponent("section:" + sectionId + ":new"),
+      "X-Vico-Operation-Id": operation, "X-Vico-Attachment-Id": asset,
+      "X-Vico-Attachment-Name": "invalid.png", "X-Vico-Attachment-Size": String(body.length),
+    }, body });
+    expect((await upload({ request, context: await f.context(request) })).status).toBe(422);
+    await f.switchTo(f.base.actorIds.moderator);
+    const events = await (await f.context()).get(forumAttachmentStoreContext).readSecurityAttachmentEvents(0);
+    expect(events.events).toHaveLength(1);
   });
 });
