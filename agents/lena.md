@@ -169,3 +169,7 @@ F-F01–F-F04 закрыты. Main CI `46528912208` полностью SUCCESS; 
 - production transport/domain code не менять.
 
 После correction выполнить полный source-level author self-check всего bounded Stage F и передать Мире один stable exact head #409. CI/acceptance не запускать и не анализировать. Stage G не начинать.
+
+## Correction F-F05 — handed off
+
+Stable exact head #409 `e0a022f7acd07aeefc3d632a135e530fa32b4b11`. Replaced six immediate count-only Python status loops with shared monotonic 20s deadline, 1s delay and bounded per-poll timeout. Read-only status polling; no redispatch; original terminal assertions, 330 assert lines, phase markers and reset calls preserved. Only check.py changed, accepted E unchanged. [Evidence](../stages/F/IMPLEMENTATION.md). Runtime/CI/acceptance not verified. Мира owns next checkpoint; Stage G blocked until PASS.
