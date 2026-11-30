@@ -96,6 +96,7 @@ const statuses = [
 function writeResultSchema(name: WriteToolName) {
   const targetKind = writeOperations[name][1];
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
+  const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
   return {
     type: "object",
     additionalProperties: false,
@@ -120,7 +121,7 @@ function writeResultSchema(name: WriteToolName) {
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : [])] },
+      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
     }],
   } as const;
