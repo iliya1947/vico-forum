@@ -31,10 +31,11 @@ try {
   await client.query("insert into forum_sections(id,category_id,name,sort_position) values('stage-b-section','stage-b-category','Stage B section',100)");
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
     [crypto.randomUUID(), config.ownerUserId, JSON.stringify({ previousVersion: "0", version: "1", after: { name: "stage-b-private-marker", sortPosition: "100" } })]);
-  let seedTime = Date.now() - 60000;
-  const forum = new ForumService(new DrizzleForumRepository(drizzle(client), {
+  let seedTime = Date.now() - 180000;
+  const repository = new DrizzleForumRepository(drizzle(client), {
     cooldownMs: 5000, now: () => new Date(seedTime += 5001),
-  }));
+  });
+  const forum = new ForumService(repository);
   for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c"]) {
     await forum.createTopicWithInitialPost({
       id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
@@ -60,6 +61,21 @@ try {
   await forum.markTopicSolved(help, "fixture-nonowner", "own");
   await forum.createHelpSignal({ kind: "needs-review", topicId: help, actorId: "fixture-nonowner", explanation: "stage-f-private-help-signal" });
   await forum.createHelpSignal({ kind: "solution-outdated", topicId: help, actorId: config.ownerUserId, explanation: "stage-f-private-outdated-signal" });
+  for (const id of ["stage-f-help-duplicate", "stage-f-help-appeal-accepted", "stage-f-help-appeal-rejected", "stage-f-help-remove-appeal"]) {
+    await forum.createTopicWithInitialPost({
+      id, sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID, authorId: "fixture-nonowner",
+      titleRevision: { id: id + "-title", originalContent: "Help duplicate fixture", sourceLocale: "en" },
+      initialPost: { id: id + "-first", topicId: id, authorId: "fixture-nonowner",
+        bodyRevision: { id: id + "-body", originalContent: "Help duplicate question", sourceLocale: "en" } },
+    });
+    if (id === "stage-f-help-duplicate") {
+      await forum.createHelpSignal({ kind: "duplicate", topicId: id, actorId: "fixture-nonowner", proposedOriginalTopicId: help });
+    } else {
+      await forum.confirmHelpDuplicate(id, help, config.ownerUserId);
+      const relationshipId = (await repository.readTopicPage(id))!.duplicateRelationshipId!;
+      await forum.appealHelpDuplicate(id, "fixture-nonowner", "stage-f-private-duplicate-appeal", relationshipId);
+    }
+  }
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
