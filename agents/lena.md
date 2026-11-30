@@ -1,14 +1,9 @@
 # Лена — UI progress preview
 
-## Current assignment — P2-B12 architecture correction
+## P2-B12 corrected implementation handoff / STOP
 
-- Correct #385 exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d`; accepted parent remains B11 `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
-- Coordinator source review confirmed 4/4 complaint contexts and 22/22 current contract methods, but B12 is **not PASS** and CI was not started.
-- Main defect: preview currently recreates prohibited backend semantics in `complaints-state.ts`: receipt/replay fingerprinting, DB-like CAS/version behavior, submission rate-budget logic, mutation receipt/event machinery and notification fanout. PLAN §§4/11/17 require representative typed outcomes/minimal transient continuity instead of a second backend.
-- `complaint-capabilities.test.ts` also over-tests copied backend semantics (replay/conflict/successor/quota/fanout) and must be reduced to representative cross-boundary proof through real production routes/resources.
-- Preserve the useful parts: production `ComplaintsService`/typed contexts, 22-method inventory, shared Forum/evidence facts, fixture projections, reset isolation and only transient state needed for actual route navigation/revalidation/result.
-- Error/conflict/rate-limit states needed for UI review should be bounded fixture/scenario/typed outcomes, not an in-memory clone of DB transaction policy.
-- Keep correction inside B12; no B13/P3/schema/SQL/provider work and no production-contract weakening. If satisfying the existing PLAN genuinely requires a plan change, STOP and escalate to Mira/Лёва.
-- Source self-check only; **do not run CI**. Hand off the new exact #385 head to Mira.
-
-Full correction criteria are in `WORKFLOW.md`.
+- Corrected #385 exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged.
+- Removed backend parity machinery; 4/4 contexts and 22/22 methods retained, original ComplaintsService body unchanged. Fixed typed fault outcomes, minimal transient UI continuity, one representative inbox entry, read-only history projection. No receipt/CAS/rate-budget engine, write-side event journal or recipient fanout.
+- Route regression scope reduced to representative original handlers/resources and admission/reset. Corrected six-path diff source-reviewed; tests/typecheck/build/browser/CI not run by Lena. No PASS asserted.
+- Error recorded in task journal and global journal pending docs PR #374.
+- Mira owns renewed B12 coordinator checkpoint; B13 only after PASS. No P3/merge/deploy. Details: WORKFLOW.md.
