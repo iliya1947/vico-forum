@@ -20,6 +20,8 @@ export interface RetrievalIndexDocument {
 
 // No real provider is wired in U3. The only implemented adapter is a local
 // fixture in the database tests. Actual provider admission belongs to U5.
+export class RetrievalFixtureRetryableError extends Error {}
+
 export interface RetrievalFixtureProvider {
   readonly modelId: string;
   embed(parts: readonly RetrievalInputPart[]): Promise<readonly number[]>;

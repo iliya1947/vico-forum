@@ -248,6 +248,38 @@ export async function readProductionSchemaSnapshot(client) {
     definitionSha256: definitionHash(row.definition),
   }));
 
+  if (tables.forum_retrieval_index) {
+    // This one owner-rights trigger is intentionally usable by old canonical
+    // writers without granting the runtime direct authority over the function.
+    const security = await client.query(`
+      SELECT p.prosecdef AS owner_rights,
+        p.proowner = c.relowner AS same_owner,
+        NOT EXISTS (
+          SELECT 1 FROM pg_catalog.aclexplode(COALESCE(p.proacl, pg_catalog.acldefault('f', p.proowner))) acl
+          WHERE acl.grantee <> p.proowner
+        ) AS owner_only,
+        EXISTS (
+          SELECT 1 FROM pg_catalog.pg_attribute a
+          JOIN pg_catalog.pg_type typ ON typ.oid = a.atttypid
+          JOIN pg_catalog.pg_depend d ON d.objid = typ.oid
+          JOIN pg_catalog.pg_extension e ON e.oid = d.refobjid
+          WHERE a.attrelid = c.oid AND a.attname = 'embedding' AND NOT a.attisdropped
+            AND typ.typname = 'vector' AND typ.typnamespace = n.oid
+            AND e.extname = 'vector' AND e.extnamespace = n.oid
+            AND d.classid = 'pg_catalog.pg_type'::regclass
+            AND d.refclassid = 'pg_catalog.pg_extension'::regclass AND d.deptype = 'e'
+        ) AS extension_type
+      FROM pg_catalog.pg_namespace n
+      JOIN pg_catalog.pg_class c ON c.relnamespace = n.oid AND c.relname = 'forum_retrieval_index'
+      JOIN pg_catalog.pg_proc p ON p.pronamespace = n.oid
+        AND p.proname = 'invalidate_forum_retrieval_source' AND p.pronargs = 0
+      WHERE n.nspname = 'public'
+    `);
+    assert.deepEqual(security.rows, [{
+      owner_rights: true, same_owner: true, owner_only: true, extension_type: true,
+    }], "Retrieval index extension or invalidation authority does not match its security contract");
+  }
+
   return { tables, triggerFunctions, triggers };
 }
 

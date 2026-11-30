@@ -29,9 +29,13 @@ export interface PublicRetrievalSource {
   readonly bestAnswerPostId: string | null;
 }
 
+export function isRetrievalId(id: unknown): id is string {
+  return typeof id === "string" && !!id.trim() && id.length <= 256 && !id.includes("\0");
+}
+
 export function validateRetrievalIds(ids: readonly string[]): string[] {
   if (!Array.isArray(ids) || ids.length > RETRIEVAL_SOURCE_LIMIT ||
-    Array.from(ids).some((id) => typeof id !== "string" || !id.trim() || id.length > 256 || id.includes("\0"))) {
+    Array.from(ids).some((id) => !isRetrievalId(id))) {
     throw new RangeError("invalid retrieval topic batch");
   }
   return [...new Set(ids)];

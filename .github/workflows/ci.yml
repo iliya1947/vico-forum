@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17-trixie
         env:
           POSTGRES_DB: vico_forum_test
           POSTGRES_PASSWORD: postgres

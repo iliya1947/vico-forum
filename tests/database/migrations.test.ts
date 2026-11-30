@@ -60,8 +60,6 @@ async function waitForDatabaseLock(applicationName: string): Promise<void> {
 
 beforeAll(async () => {
   await client.connect();
-  await client.query("drop schema if exists drizzle cascade; drop schema public cascade; create schema public");
-  await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
 });
 
 afterAll(async () => {
@@ -81,7 +79,7 @@ describe("PostgreSQL 17 locale migrations", () => {
     const applied = await client.query<{ count: string }>(
       'select count(*)::text as count from drizzle."__drizzle_migrations"',
     );
-    expect(applied.rows[0]?.count).toBe("79");
+    expect(applied.rows[0]?.count).toBe("80");
     // The AP-08 manifest hashes are computed from PostgreSQL 17 catalog expressions,
     // rather than assumed from SQL formatting or hand-entered normalized forms.
     const definitions = await client.query<{ key: string; definition: string }>(`

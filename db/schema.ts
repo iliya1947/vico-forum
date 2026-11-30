@@ -16,6 +16,7 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  vector,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
@@ -808,6 +809,42 @@ export const forumTopicTags = pgTable(
   ],
 );
 
+// Derived public retrieval work only: no copied source text or private query data.
+export const forumRetrievalIndex = pgTable(
+  "forum_retrieval_index",
+  {
+    topicId: text("topic_id").primaryKey().references(() => forumTopics.id, { onDelete: "cascade" }),
+    sourceGeneration: bigint("source_generation", { mode: "bigint" }).notNull().default(sql`1`),
+    status: text("status").notNull().default("dirty"),
+    attempts: integer("attempts").notNull().default(0),
+    nextEligibleAt: timestamp("next_eligible_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseToken: uuid("lease_token"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    workModelId: text("work_model_id"),
+    workProjectionVersion: integer("work_projection_version"),
+    indexedGeneration: bigint("indexed_generation", { mode: "bigint" }),
+    modelId: text("model_id"),
+    projectionVersion: integer("projection_version"),
+    sourceSignature: text("source_signature"),
+    inputDigest: text("input_digest"),
+    embedding: vector("embedding", { dimensions: 256 }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("forum_retrieval_index_due_idx").on(table.status, table.nextEligibleAt, table.topicId),
+    index("forum_retrieval_index_cleanup_idx").on(table.status, table.updatedAt, table.topicId),
+    check("forum_retrieval_index_generation_check", sql`(${table.sourceGeneration} > 0)`),
+    check("forum_retrieval_index_status_check", sql`((${table.status} = 'dirty') OR (${table.status} = 'ready') OR (${table.status} = 'terminal'))`),
+    check("forum_retrieval_index_attempts_check", sql`((${table.attempts} >= 0) AND (${table.attempts} <= 3))`),
+    check("forum_retrieval_index_work_identity_check", sql`(((${table.workModelId} IS NULL) AND (${table.workProjectionVersion} IS NULL)) OR ((${table.workModelId} IS NOT NULL) AND (length(${table.workModelId}) >= 1) AND (length(${table.workModelId}) <= 256) AND (${table.workProjectionVersion} IS NOT NULL) AND (${table.workProjectionVersion} > 0)))`),
+    check("forum_retrieval_index_lease_check", sql`(((${table.leaseToken} IS NULL) AND (${table.leaseExpiresAt} IS NULL)) OR ((${table.leaseToken} IS NOT NULL) AND (${table.leaseExpiresAt} IS NOT NULL) AND (${table.status} = 'dirty') AND (${table.workModelId} IS NOT NULL) AND (${table.attempts} > 0) AND (${table.nextEligibleAt} = ${table.leaseExpiresAt})))`),
+    check("forum_retrieval_index_embedding_metadata_check", sql`((num_nonnulls(${table.indexedGeneration}, ${table.modelId}, ${table.projectionVersion}, ${table.sourceSignature}, ${table.inputDigest}, ${table.embedding}) = 0) OR (num_nonnulls(${table.indexedGeneration}, ${table.modelId}, ${table.projectionVersion}, ${table.sourceSignature}, ${table.inputDigest}, ${table.embedding}) = 6))`),
+    check("forum_retrieval_index_embedding_identity_check", sql`((${table.indexedGeneration} IS NULL) OR ((${table.indexedGeneration} > 0) AND (${table.indexedGeneration} <= ${table.sourceGeneration}) AND (length(${table.modelId}) >= 1) AND (length(${table.modelId}) <= 256) AND (${table.projectionVersion} > 0) AND (length(${table.sourceSignature}) = 64) AND (length(${table.inputDigest}) = 64)))`),
+    check("forum_retrieval_index_ready_check", sql`((${table.status} <> 'ready') OR ((${table.embedding} IS NOT NULL) AND (${table.indexedGeneration} = ${table.sourceGeneration}) AND (${table.workModelId} IS NOT NULL) AND (${table.workProjectionVersion} IS NOT NULL) AND (${table.modelId} = ${table.workModelId}) AND (${table.projectionVersion} = ${table.workProjectionVersion})))`),
+    check("forum_retrieval_index_terminal_check", sql`((${table.status} <> 'terminal') OR (${table.embedding} IS NULL))`),
+  ],
+);
+
 export const forumTopicPins = pgTable(
   "forum_topic_pins",
   {
@@ -951,6 +988,8 @@ export const forumPosts = pgTable(
   },
   (table) => [
     index("forum_posts_topic_id_idx").on(table.topicId),
+    index("forum_posts_retrieval_order_idx").on(table.topicId, table.createdAt, table.id),
+    index("forum_posts_retrieval_visible_order_idx").on(table.topicId, table.createdAt, table.id).where(sql`not ${table.isHidden}`),
     index("forum_posts_author_id_idx").on(table.authorId),
     index("forum_posts_parent_post_id_idx").on(table.parentPostId),
     index("forum_posts_hidden_queue_idx").on(table.visibilityChangedAt.desc().nullsLast(), table.id.desc().nullsLast())

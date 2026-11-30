@@ -1,0 +1,290 @@
+import { randomUUID } from "node:crypto";
+import { readFile, readdir } from "node:fs/promises";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { Client, Pool } from "pg";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { DrizzleForumRepository } from "../../db/forum-repository";
+import { ForumService } from "../../db/forum-service";
+import { ForumRetrievalIndex, RETRIEVAL_MAX_ATTEMPTS } from "../../db/forum-retrieval-index";
+import { RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
+
+const url = process.env.DATABASE_URL;
+if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test"))
+  throw new Error("Disposable loopback *_test PostgreSQL is required");
+const schema = "forum_retrieval_index_test";
+const options = "-c search_path=" + schema;
+const client = new Client({ connectionString: url, options });
+const pool = new Pool({ connectionString: url, options, max: 4 });
+const database = drizzle(pool);
+let tick = Date.now();
+const repository = new DrizzleForumRepository(database, { cooldownMs: 0, now: () => new Date(++tick) });
+const service = new ForumService(repository);
+const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
+const model = (modelId = "fixture:index", embed = async (_parts: readonly RetrievalInputPart[]) => vector) =>
+  new ForumRetrievalIndex(database, { modelId, embed });
+
+async function seed(topicId = randomUUID(), title = "retrieval topic " + topicId) {
+  const postId = randomUUID(), titleRevisionId = randomUUID(), bodyRevisionId = randomUUID();
+  await repository.createTopicWithInitialPost({
+    id: topicId, sectionId: "index-section", authorId: "index-author",
+    titleRevision: { id: titleRevisionId, originalContent: title, sourceLocale: "en" },
+    initialPost: { id: postId, topicId, authorId: "index-author",
+      bodyRevision: { id: bodyRevisionId, originalContent: "question body", sourceLocale: "en" } },
+  });
+  return { topicId, postId, titleRevisionId, bodyRevisionId, title };
+}
+type Topic = Awaited<ReturnType<typeof seed>>;
+async function row(topicId: string) {
+  return (await client.query("select * from forum_retrieval_index where topic_id=$1", [topicId])).rows[0];
+}
+async function due(topicId: string) {
+  await client.query("update forum_retrieval_index set next_eligible_at=statement_timestamp()-interval '1 second',lease_expires_at=case when lease_token is null then null else statement_timestamp()-interval '1 second' end where topic_id=$1", [topicId]);
+}
+async function expire(topicId: string) {
+  await client.query("update forum_retrieval_index set next_eligible_at=statement_timestamp()-interval '1 second',lease_expires_at=statement_timestamp()-interval '1 second' where topic_id=$1", [topicId]);
+}
+function topicVisibility(f: Topic, hidden: boolean, version: number) {
+  return service.setTopicVisibility({ topicId: f.topicId, actorId: "index-moderator", hidden,
+    expectedVisibilityVersion: version, expectedRevisionId: f.titleRevisionId, reason: "Review" });
+}
+function postVisibility(f: Topic, hidden: boolean, version: number) {
+  return service.setPostVisibility({ topicId: f.topicId, postId: f.postId, actorId: "index-moderator", hidden,
+    expectedVisibilityVersion: version, expectedRevisionId: f.bodyRevisionId, reason: "Review" });
+}
+
+let oldVisible: Topic, oldHidden: Topic;
+beforeAll(async () => {
+  await client.connect();
+  await client.query("drop schema if exists " + schema + " cascade; create schema " + schema);
+  const migrations = (await readdir("drizzle")).filter(name => /^\d{4}_.+\.sql$/u.test(name)).sort();
+  for (const file of migrations.filter(name => name !== "0079_forum_retrieval_index.sql"))
+    await client.query((await readFile("drizzle/" + file, "utf8")).replaceAll('"public".', '"' + schema + '".'));
+  await client.query("insert into \"user\"(id,name,email) values ('index-author','Author','author@index.test'),('index-moderator','Moderator','moderator@index.test'); insert into authz_user_roles(user_id,role_id) values ('index-moderator','builtin-moderator')");
+  await repository.createCategory({ id: "index-category", name: "Retrieval" });
+  await repository.createSection({ id: "index-section", categoryId: "index-category", name: "Retrieval" });
+  oldVisible = await seed("backfill-a");
+  oldHidden = await seed("backfill-b");
+  await topicVisibility(oldHidden, true, 0);
+  await client.query((await readFile("drizzle/0079_forum_retrieval_index.sql", "utf8")).replaceAll('"public".', '"' + schema + '".'));
+});
+afterEach(async () => { await client.query("delete from forum_retrieval_index"); });
+afterAll(async () => {
+  await pool.end();
+  await client.query("drop schema if exists " + schema + " cascade");
+  await client.end();
+});
+
+describe("U3 transactional retrieval index", () => {
+  it("backfills old public rows by bounded keyset, skips hidden rows, never overwrites a new generation", async () => {
+    const index = model();
+    expect(await row(oldVisible.topicId)).toBeUndefined();
+    expect(await index.backfill(null, 1)).toEqual({ scanned: 1, inserted: 1, next: oldVisible.topicId });
+    expect(await index.backfill(oldVisible.topicId, 1)).toEqual({ scanned: 1, inserted: 0, next: oldHidden.topicId });
+    expect(await index.backfill(oldHidden.topicId, 1)).toEqual({ scanned: 0, inserted: 0, next: null });
+    expect(await row(oldHidden.topicId)).toBeUndefined();
+    const generation = (await row(oldVisible.topicId)).source_generation;
+    await repository.reviseTopicTitle(oldVisible.topicId, oldVisible.titleRevisionId,
+      { id: randomUUID(), originalContent: "edited", sourceLocale: "en" }, "index-author");
+    expect(await index.backfill(null, 1)).toMatchObject({ inserted: 0 });
+    expect(BigInt((await row(oldVisible.topicId)).source_generation)).toBe(BigInt(generation) + 1n);
+    await expect(index.backfill(null, 17)).rejects.toBeInstanceOf(RangeError);
+  });
+
+  it("invalidates actual canonical title, body, tags and selected answer mutations; reuses identical bounded input", async () => {
+    const f = await seed();
+    let calls = 0;
+    const index = model("fixture:index", async () => { calls++; return vector; });
+    expect(await index.drainOne()).toBe("ready");
+    const initial = await row(f.topicId);
+    expect(await index.readCurrent([f.topicId])).toHaveLength(1);
+    const newTitleId = randomUUID();
+    await repository.reviseTopicTitle(f.topicId, f.titleRevisionId,
+      { id: newTitleId, originalContent: f.title, sourceLocale: "en" }, "index-author");
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.drainOne()).toBe("reused");
+    expect(calls).toBe(1);
+    expect((await row(f.topicId)).input_digest).toBe(initial.input_digest);
+    expect((await row(f.topicId)).source_signature).not.toBe(initial.source_signature);
+
+    await repository.revisePostBody(f.postId, f.bodyRevisionId,
+      { id: randomUUID(), originalContent: "edited question", sourceLocale: "de" }, "index-author");
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.drainOne()).toBe("ready");
+    const answerId = randomUUID();
+    await repository.createPost({ id: answerId, topicId: f.topicId, authorId: "index-author",
+      bodyRevision: { id: randomUUID(), originalContent: "answer", sourceLocale: "en" } });
+    expect(await index.drainOne()).toBe("ready");
+    await repository.selectBestAnswer(f.topicId, answerId, "index-author");
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.drainOne()).toBe("ready");
+    expect((await index.readCurrent([f.topicId]))[0].source.bestAnswerPostId).toBe(answerId);
+    // Canonical tag membership writes (currently inserted during creation).
+    await client.query("insert into forum_tags(key,name) values ('index-tag','Index tag') on conflict do nothing");
+    await client.query("insert into forum_topic_tags(topic_id,tag_key) values ($1,'index-tag')", [f.topicId]);
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.drainOne()).toBe("ready");
+    expect((await index.readCurrent([f.topicId]))[0].source.tags).toContain("index-tag");
+    await client.query("delete from forum_topic_tags where topic_id=$1 and tag_key='index-tag'", [f.topicId]);
+    expect((await row(f.topicId)).embedding).toBeNull();
+    expect(await index.drainOne()).toBe("ready");
+    const stable = (await row(f.topicId)).source_generation;
+    await repository.editOwnTopicTitle({ topicId: f.topicId, actorId: "index-author", expectedRevisionId: newTitleId, title: f.title });
+    expect((await row(f.topicId)).source_generation).toBe(stable);
+    await repository.setTopicClosed({ topicId: f.topicId, actorId: "index-moderator", isClosed: true, expectedClosureVersion: 0 });
+    expect((await row(f.topicId)).source_generation).toBe(stable);
+    expect(await index.readCurrent([f.topicId])).toHaveLength(1);
+  });
+
+  it("clears embeddings immediately on Hide, restores lexical data first and rejects late completion", async () => {
+    const f = await seed(), index = model();
+    expect(await index.drainOne()).toBe("ready");
+    await postVisibility(f, true, 0);
+    expect((await row(f.topicId)).embedding).toBeNull();
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.drainOne()).toBe("ready");
+    expect((await index.readCurrent([f.topicId]))[0].source.posts).toEqual([]);
+    await postVisibility(f, false, 1);
+    const claim = (await index.claim())!;
+    const prepared = (await index.prepare(claim))!;
+    await topicVisibility(f, true, 0);
+    expect(await row(f.topicId)).toMatchObject({ status: "terminal", embedding: null, lease_token: null });
+    expect(await index.complete(claim, prepared.document, vector)).toBe(false);
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await repository.readTopicPage(f.topicId)).toBeUndefined();
+    await topicVisibility(f, false, 1);
+    expect(await repository.readTopicPage(f.topicId)).toBeDefined();
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.complete(claim, prepared.document, vector)).toBe(false);
+    expect(await index.drainOne()).toBe("ready");
+    expect(await index.readCurrent([f.topicId])).toHaveLength(1);
+  });
+
+  it("gives concurrent workers one lease and fences expiry, exhaustion and cleanup", async () => {
+    const f = await seed(), index = model();
+    const claims = (await Promise.all([index.claim(), index.claim()])).filter(c => c !== null);
+    expect(claims).toHaveLength(1);
+    const first = claims[0], prepared = (await index.prepare(first))!;
+    expect(await index.cleanup()).toEqual({ terminal: 0, cleared: 0 });
+    await expire(f.topicId);
+    expect(await index.complete(first, prepared.document, vector)).toBe(false);
+    const second = (await index.claim())!;
+    expect(second.token).not.toBe(first.token);
+    expect(await index.fail(first, true)).toBe("lost");
+    await expire(f.topicId);
+    const third = (await index.claim())!;
+    expect((await row(f.topicId)).attempts).toBe(RETRIEVAL_MAX_ATTEMPTS);
+    expect(await index.claim()).toBeNull();
+    expect(await index.cleanup()).toEqual({ terminal: 0, cleared: 0 });
+    await expire(f.topicId);
+    expect(await index.cleanup(1)).toEqual({ terminal: 1, cleared: 0 });
+    expect(await index.fail(third, true)).toBe("lost");
+    expect(await row(f.topicId)).toMatchObject({ status: "terminal", lease_token: null, embedding: null });
+  });
+
+  it("backs off explicit retryable fixture failures and reindexes only the chosen model", async () => {
+    const f = await seed();
+    let calls = 0;
+    const index = model("fixture:old", async () => { calls++; if (calls === 1) throw new RetrievalFixtureRetryableError(); return vector; });
+    expect(await index.drainOne()).toBe("retry");
+    expect(await index.drainOne()).toBe("idle");
+    await due(f.topicId);
+    expect(await index.drainOne()).toBe("ready");
+    const replacement = model("fixture:new");
+    expect(await replacement.readCurrent([f.topicId])).toEqual([]);
+    expect(await replacement.reconcile()).toMatchObject({ reset: 1 });
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await replacement.drainOne()).toBe("ready");
+    expect(await replacement.readCurrent([f.topicId])).toHaveLength(1);
+    expect(await index.claim()).toBeNull();
+  });
+
+  it("drops stale retained embeddings in bounded cleanup and fails closed on canonical drift", async () => {
+    const f = await seed(), index = model();
+    expect(await index.drainOne()).toBe("ready");
+    const revision = randomUUID();
+    await repository.reviseTopicTitle(f.topicId, f.titleRevisionId,
+      { id: revision, originalContent: "changed title", sourceLocale: "en" }, "index-author");
+    expect((await row(f.topicId)).embedding).not.toBeNull();
+    await client.query("update forum_retrieval_index set updated_at=now()-interval '2 days' where topic_id=$1", [f.topicId]);
+    expect(await index.cleanup(1)).toEqual({ terminal: 0, cleared: 1 });
+    expect((await row(f.topicId)).embedding).toBeNull();
+    expect(await index.drainOne()).toBe("ready");
+    // Simulate a missed canonical invalidation only in this disposable schema;
+    // restore the trigger even if the fixture writer fails.
+    await client.query("alter table forum_topics disable trigger forum_topics_retrieval_invalidate");
+    try {
+      await repository.reviseTopicTitle(f.topicId, revision,
+        { id: randomUUID(), originalContent: "unfenced revision", sourceLocale: "en" }, "index-author");
+    } finally {
+      await client.query("alter table forum_topics enable trigger forum_topics_retrieval_invalidate");
+    }
+    expect((await row(f.topicId)).status).toBe("ready");
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await index.reconcile()).toMatchObject({ reset: 1 });
+    expect(await index.drainOne()).toBe("ready");
+    expect((await index.readCurrent([f.topicId]))[0].source.title).toBe("unfenced revision");
+  });
+
+  it("terminalizes unsuitable source or malformed fixture vectors without a retry loop", async () => {
+    const f = await seed(), index = model("fixture:invalid", async () => [NaN]);
+    expect(await index.drainOne()).toBe("terminal");
+    expect(await index.drainOne()).toBe("idle");
+    expect(await row(f.topicId)).toMatchObject({ status: "terminal", embedding: null });
+    const sensitive = await seed(randomUUID(), "password=example");
+    let calls = 0;
+    const invalid = model("fixture:invalid", async () => { calls++; return vector; });
+    expect(await invalid.drainOne()).toBe("invalid");
+    expect(calls).toBe(0);
+    expect(await row(sensitive.topicId)).toMatchObject({ status: "terminal", embedding: null });
+    expect(await invalid.reconcile()).toMatchObject({ reset: 0 });
+  });
+
+  it("does not run a provider call inside an open index transaction; CAS rejects an intervening writer", async () => {
+    const f = await seed();
+    const index = model("fixture:write", async () => {
+      await repository.reviseTopicTitle(f.topicId, f.titleRevisionId,
+        { id: randomUUID(), originalContent: "updated during fixture inference", sourceLocale: "en" }, "index-author");
+      return vector;
+    });
+    expect(await index.drainOne()).toBe("lost");
+    expect(await row(f.topicId)).toMatchObject({ status: "dirty", embedding: null, lease_token: null });
+    expect(await index.readCurrent([f.topicId])).toEqual([]);
+    expect(await model("fixture:write").drainOne()).toBe("ready");
+  });
+
+  it("keeps schema-first old writers working without index grants or direct trigger authority", async () => {
+    const f = await seed(), index = model();
+    expect(await index.drainOne()).toBe("ready");
+    const before = BigInt((await row(f.topicId)).source_generation);
+    const role = "retrieval_old_writer_" + randomUUID().replaceAll("-", "");
+    await client.query('create role "' + role + '" nologin');
+    try {
+      await client.query('grant usage on schema ' + schema + ' to "' + role + '"; grant select,update on forum_topics to "' + role + '"');
+      await client.query('set role "' + role + '"');
+      try {
+        const rights = await client.query("select has_table_privilege(current_user,$1,'UPDATE') as derived,has_function_privilege(current_user,$2,'EXECUTE') as direct", [schema + ".forum_retrieval_index", schema + ".invalidate_forum_retrieval_source()"]);
+        expect(rights.rows[0]).toEqual({ derived: false, direct: false });
+        await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=now() where id=$1", [f.topicId]);
+        await expect(client.query("update forum_retrieval_index set status='dirty' where topic_id=$1", [f.topicId])).rejects.toMatchObject({ code: "42501" });
+      } finally { await client.query("reset role"); }
+      expect(await row(f.topicId)).toMatchObject({ status: "terminal", embedding: null });
+      expect(BigInt((await row(f.topicId)).source_generation)).toBe(before + 1n);
+    } finally {
+      await client.query('drop owned by "' + role + '"; drop role "' + role + '"');
+    }
+  });
+
+  it("rejects a mismatched ready generation and rolls back trigger effects with its canonical transaction", async () => {
+    const f = await seed(), index = model();
+    expect(await index.drainOne()).toBe("ready");
+    const before = await row(f.topicId);
+    await expect(client.query("update forum_retrieval_index set source_generation=source_generation+1 where topic_id=$1", [f.topicId])).rejects.toMatchObject({ code: "23514" });
+    await client.query("begin");
+    try {
+      await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=now() where id=$1", [f.topicId]);
+      expect((await row(f.topicId)).status).toBe("terminal");
+    } finally { await client.query("rollback"); }
+    expect(await row(f.topicId)).toEqual(before);
+    expect(await index.readCurrent([f.topicId])).toHaveLength(1);
+  });
+});
