@@ -1,5 +1,5 @@
 import type { PermissionKey } from "../authorization/catalog";
-import { ForumStateConflictError, type HelpSolutionModerationStatus } from "../../db/forum-repository";
+import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
@@ -7,7 +7,7 @@ import { validateStructureName } from "../../db/forum-structure";
 import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson, inspectionOperation, isRecord, isTransportUuid, type ReadTransportRequest } from "./transport-wire.server";
-import { parseAffectedSignals } from "./pin-command.server";
+import { parseAffectedSignals, signalDependencies } from "./pin-command.server";
 import { isValidInspectionInput } from "./inspection-tool-contract";
 import { writeToolDescriptor, type WriteToolName } from "./write-tool-contract";
 import { classifyReadFailure, ReadRejected, type createCanonicalReads } from "./canonical-reads.server";
@@ -168,44 +168,19 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           ["topic:" + topicId, "topic:" + state.originalTopicId, ...parseAffectedSignals(state.affectedSignalIds)!.map(id => "help-signal:" + id)]);
       }
       case "resolve_help_signal": {
-        const topic = requireTarget(await reads.forum.readTopicPage(topicId));
-        const post = postId ? topic.posts.find(value => value.id === postId) : undefined;
-        if (postId && (!post || post.kind === "hidden")) throw denied("target-not-visible");
-        const help = op.includes("help_");
-        if (help && topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) throw denied("not-a-help-topic");
-        const answer = topic.posts.find(item => item.id === topic.bestAnswerPostId && item.kind !== "hidden");
-        const signal = requireTarget(await reads.forum.readHelpSignal(String(args.signalId)));
-        if (signal.topicId !== topicId || signal.status !== "pending") throw stale("help-signal-not-pending");
-        await ability(grant, signal.kind === "duplicate" ? "forum.helpDuplicate.manage" :
-          signal.kind === "needs-details" ? "forum.helpNeedsDetails.manage" : "forum.solution.manageAny");
-        const signalStatus = signal.status, signalKind = signal.kind, signalTargetPostId = signal.targetPostId, signalOriginal = signal.proposedOriginalTopicId;
-        let originalRevision: string | undefined;
-        let affectedSignalIds: string[] = [];
-        const original = args.resolution === "accepted" && signalKind === "duplicate" ? signalOriginal ?? undefined : undefined;
-        if (original) originalRevision = (await reads.forum.readTopicPage(original))?.title.id;
-        if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-          const pending = await reads.forum.readHelpPreparation(topicId, original);
-          if (pending.signals.length > 100) throw conflict("help-signal-set-too-large");
-          affectedSignalIds = pending.signals.filter(item => {
-            if (original) return item.kind === "duplicate";
-            return (item.id === args.signalId || (args.resolution === "accepted" &&
-              (signalKind === "needs-details" ? item.kind === signalKind :
-                item.targetPostId === signalTargetPostId && (item.kind === "needs-review" || item.kind === "solution-outdated"))));
-          }).map(item => item.id);
-        }
-        const target = { kind: "topic", id: topicId };
-        const consequences = ["This records a terminal Help review outcome."];
-        return capture(target.kind, target.id, { topicId, titleRevisionId: topic.title.id, closureVersion: topic.closureVersion,
-          visibilityVersion: topic.visibilityVersion, isClosed: topic.isClosed, isPinned: topic.isPinned, isSolved: topic.isSolved,
-          needsDetails: topic.needsDetails,
-          sectionId: topic.sectionId, bestAnswerPostId: topic.bestAnswerPostId,
-          bestAnswerModeration: answer && answer.kind !== "hidden" ? answer.solutionModerationStatus : undefined,
-          postRevisionId: post && post.kind !== "hidden" ? post.body.id : undefined,
-          postVisibilityVersion: post && post.kind !== "hidden" ? post.visibilityVersion : undefined,
-          duplicateRelationshipId: topic.duplicateRelationshipId, pendingAppealId: null,
-          signalStatus, signalKind, signalTargetPostId, signalOriginal, originalRevision,
-          affectedSignalIds: affectedSignalIds.length ? JSON.stringify(affectedSignalIds) : null,
-        }, consequences, [...new Set(["topic:" + topicId, ...(original ? ["topic:" + original] : [])])]);
+        const state = requireTarget(await reads.helpSignal.prepare(actor, topicId, String(args.signalId),
+          args.resolution as HelpSignalResolution).catch(error => {
+          if (error instanceof ForumStateConflictError) throw conflict("help-signal-set-too-large");
+          throw error;
+        }));
+        const consequences = ["The exact pending signal will become terminal " + state.signalOutcome + "."];
+        if (state.signalEffect === "needs-details") consequences.push("Sets the Needs details label.");
+        if (state.signalEffect === "needs-review" || state.signalEffect === "outdated")
+          consequences.push("Changes the prepared selected answer's moderation to " + state.signalEffect +
+            (state.signalEffect === "outdated" ? "; its reason is the stored signal explanation in signalReason (untrusted forum data)." : "."));
+        if (state.signalEffect === "duplicate") consequences.push("Creates the direct relationship to the prepared original; no content is merged or deleted.");
+        if (state.affectedSignalIds !== "[]") consequences.push("The listed affected pending signals will become terminal superseded.");
+        return capture("help-signal", state.signalId, { ...state }, consequences, signalDependencies(state));
       }
       case "move_topic": {
         const current = requireTarget(await reads.structure.readMoveContext(actor, topicId));
