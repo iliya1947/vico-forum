@@ -6,7 +6,7 @@ import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
 import { effectivePermission } from "../../db/authorization-repository";
-import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isPostTargetWrite, isModerationPreparation, isDuplicatePreparation, isDuplicateWriteTool, preparedTopicHidden, topicWriteTargetKind, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isModerationPreparation, isDuplicatePreparation, isDuplicateWriteTool, preparedTopicHidden, topicWriteTargetKind, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -897,6 +897,8 @@ export class PostgresOverviewRequests {
         }
         const version = outcome.version;
         if (locale ? !outcome.revisionId : version === undefined) throw new Error("Missing canonical write version");
+        if (duplicateOutcome && !duplicateReceiptEffect(request.tool, { ...duplicateOutcome, eventId: duplicateOutcome.historyEventId }))
+          throw new Error("Missing canonical duplicate effect");
         if (moderation && (!readSupersededIds(outcome.supersededSignalIds) ||
             outcome.changed !== (outcome.historyEventId !== null || outcome.supersededSignalIds!.length > 0)))
           throw new Error("Missing canonical moderation effect");
