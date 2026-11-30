@@ -1613,7 +1613,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    ["rename_category",{categoryId:id,name:"Renamed"}],["reorder_category",{categoryId:webDest.id,direction:"down"}],
    ["rename_section",{sectionId:sId,name:"Section renamed"}],["reorder_section",{sectionId:sId,direction:"up"}],
    ["reparent_section",{sectionId:sId,targetCategoryId:dest.id}],
-  ] as {0:StructureOperation;1:Record<string,string>}[]){
+  ] as [StructureOperation,Record<string,string>][]) {
    expect(await connected(op,args)).toMatchObject({changed:false,version});
   }
   expect(await structureVersion()).toBe(version);
