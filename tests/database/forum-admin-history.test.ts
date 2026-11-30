@@ -1,15 +1,15 @@
 import {RouterContextProvider} from "react-router";
 import {authSessionContext} from "../../app/auth/request-context";
 import {authorizationContext} from "../../app/authorization/request-context";
-import {forumWriterContext} from "../../app/forum/request-context";
+import {forumReaderContext,forumWriterContext} from "../../app/forum/request-context";
 import {topicAction} from "../../app/forum/actions.server";
-import {createHyperdriveForumWriter} from "../../db/hyperdrive-forum";
+import {createHyperdriveForumReader,createHyperdriveForumWriter} from "../../db/hyperdrive-forum";
 import {createHyperdriveAuthorization} from "../../db/hyperdrive-authorization";
 import {readFile,readdir} from "node:fs/promises";
 import {drizzle} from "drizzle-orm/node-postgres";
 import {Client,Pool} from "pg";
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
-import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus,type HelpDuplicateAppealResolution} from "../../db/forum-repository";
+import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus,type HelpDuplicateAppealResolution,type HelpSignalKind,type HelpSignalResolution} from "../../db/forum-repository";
 import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
@@ -20,7 +20,7 @@ import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/t
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
-import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,isDuplicateWriteTool,isDuplicatePreparation,topicWriteTargetKind,parseAffectedSignals,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
+import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,isDuplicateWriteTool,isDuplicatePreparation,isSignalPreparation,signalDependencies,topicWriteTargetKind,parseAffectedSignals,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
 import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
@@ -44,6 +44,7 @@ async function route(actorId:string,topicId:string,fields:Record<string,string>)
  const context=new RouterContextProvider();const now=new Date();
  context.set(authSessionContext,{user:{id:actorId,name:actorId,email:`${actorId}@test.invalid`,emailVerified:true,createdAt:now,updatedAt:now},session:{id:"test",token:"test",userId:actorId,expiresAt:new Date(now.getTime()+60000),createdAt:now,updatedAt:now}});
  context.set(authorizationContext,createHyperdriveAuthorization(url,()=>new Pool({connectionString:url,options:`-c search_path=${schema}`})));
+ context.set(forumReaderContext,createHyperdriveForumReader(url,()=>new Client({connectionString:url,options:`-c search_path=${schema}`})));
  context.set(forumWriterContext,createHyperdriveForumWriter(url,()=>new Client({connectionString:url,options:`-c search_path=${schema}`})));
  const body=new FormData();for(const [key,value] of Object.entries(fields))body.set(key,value);
  return topicAction({request:new Request(`https://forum.test/en/topics/${topicId}`,{method:"POST",headers:{Origin:"https://forum.test"},body}),params:{locale:"en",topicId},context});
@@ -376,21 +377,22 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {request,row,claim};
  }
  async function multi(actor:ForumControlGrant,mode:"single"|"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string;status?:HelpSolutionModerationStatus|null;outdatedReason?:string|null;originalTopicId?:string;appealId?:string;resolution?:HelpDuplicateAppealResolution}[])[]){
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string;status?:HelpSolutionModerationStatus|null;outdatedReason?:string|null;originalTopicId?:string;appealId?:string;signalId?:string;resolution?:HelpDuplicateAppealResolution}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
-   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status="needs-review",outdatedReason=null,originalTopicId,appealId,resolution} of group){
-    const baseline=(isDuplicateWriteTool(op)?await repository.readHelpDuplicatePreparation(op,topicId,originalTopicId??null,appealId??null)
+   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status="needs-review",outdatedReason=null,originalTopicId,appealId,signalId,resolution} of group){
+    const baseline=(op==="resolve_help_signal"?await repository.readHelpSignalPreparation(topicId,signalId!,resolution!)
+     :isDuplicateWriteTool(op)?await repository.readHelpDuplicatePreparation(op,topicId,originalTopicId??null,appealId??null)
      :op==="set_help_solution_moderation"?await repository.readHelpModerationPreparation(topicId,status)
      :isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(op)?postId:null)
      :isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
      :isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
-    const dependencies=["topic:"+topicId,...(isDuplicatePreparation(baseline)?["topic:"+baseline.originalTopicId]:[]),
+    const dependencies=isSignalPreparation(baseline)?signalDependencies(baseline):["topic:"+topicId,...(isDuplicatePreparation(baseline)?["topic:"+baseline.originalTopicId]:[]),
      ...("affectedSignalIds" in baseline?parseAffectedSignals(baseline.affectedSignalIds)!.map(id=>"help-signal:"+id):[])];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{}),...(op==="confirm_help_duplicate"?{originalTopicId}:{}),...(op==="resolve_help_duplicate_appeal"?{appealId,resolution}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
-     target:{kind:topicWriteTargetKind(op),id:op==="resolve_help_duplicate_appeal"?appealId!:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{}),...(op==="confirm_help_duplicate"?{originalTopicId}:{}),...(op==="resolve_help_duplicate_appeal"?{appealId,resolution}:{}),...(op==="resolve_help_signal"?{signalId,resolution}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
+     target:{kind:topicWriteTargetKind(op),id:op==="resolve_help_signal"?signalId!:op==="resolve_help_duplicate_appeal"?appealId!:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
    targets.push({targetIndex,steps});
@@ -1285,6 +1287,185 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
     expect(await duplicateHistory(target)).toHaveLength(1);
    }
   }finally{await client.query("drop trigger reject_f_duplicate_receipt on forum_control_request;drop function reject_f_duplicate_receipt()");}
+ });
+
+ async function signalClaim(actor:ForumControlGrant,topicId:string,signalId:string,resolution:HelpSignalResolution){
+  const task=await multi(actor,"single",[[{topicId,op:"resolve_help_signal",signalId,resolution}]]);
+  const request=task.request(0,0);
+  return {...await admitStep(actor,request),request,task};
+ }
+ async function signalHistory(topicId:string){
+  return (await client.query("select id,position::text,action,context,reason from admin_history where target_id=$1 and action='help.signalReviewed' order by position",[topicId])).rows;
+ }
+ async function nativeSignal(kind:HelpSignalKind,topicId:string,actorId:string,original?:string){
+  clock=Math.max(clock,Date.now()+6000);
+  return forum.createHelpSignal({kind,topicId,actorId,explanation:"PRIVATE signal explanation",...(original?{proposedOriginalTopicId:original}:{})});
+ }
+ async function retainedSignal(id:string,kind:HelpSignalKind,topicId:string,actorId:string,original:string|null=null,post:string|null=null){
+  await client.query("insert into forum_help_signals(id,kind,topic_id,target_post_id,proposed_original_topic_id,submitted_by_user_id,explanation) values($1,$2,$3,$4,$5,$6,'PRIVATE retained signal')",
+   [id,kind,topicId,post,original,actorId]);
+  return id;
+ }
+ async function finishSignal(actor:ForumControlGrant,write:Awaited<ReturnType<typeof signalClaim>>){
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  const receipt=(await state(write.row.id)).result;
+  expect(receipt.changed).toBe(true);
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  return receipt;
+ }
+ it.each((["needs-details","needs-review","solution-outdated","duplicate"] as const).flatMap(kind=>
+  (["accepted","rejected"] as const).map(resolution=>({kind,resolution}))))("matches the web route for $kind/$resolution, exact signal sets and actual History",async({kind,resolution})=>{
+  const setup=async(id:string)=>{
+   if(kind==="needs-review"||kind==="solution-outdated")await solvedHelp(id);else await topic(id);
+   if(kind==="duplicate"){await topic(id+"-original");await topic(id+"-third");}
+   const current=await nativeSignal(kind,id,"author",kind==="duplicate"?id+"-original":undefined);
+   const sibling=await nativeSignal(kind,id,"other",kind==="duplicate"?id+"-original":undefined);
+   const extra=kind==="needs-review"||kind==="solution-outdated"
+    ?await nativeSignal(kind==="needs-review"?"solution-outdated":"needs-review",id,"other")
+    :kind==="duplicate"?await nativeSignal("duplicate",id+"-third","other",id):undefined;
+   return {current,others:[sibling,...(extra?[extra]:[])]};
+  };
+  const id="stage-f-signal-"+kind+"-"+resolution,web=id+"-web";
+  const connected=await setup(id),expected=await setup(web),actor=await grant();
+  const notifications=async()=>(await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id=any($1::text[]) order by id",[[id,web,id+"-original",web+"-original",id+"-third",web+"-third"]])).rows;
+  const before=await notifications();
+  const baseline=(await repository.readHelpSignalPreparation(id,connected.current.id,resolution))!;
+  const affected=resolution==="rejected"?[]:connected.others.filter(s=>kind!=="needs-review"||s.kind==="needs-review").map(s=>s.id).sort();
+  expect(JSON.parse(baseline.affectedSignalIds)).toEqual(affected);
+  const write=await signalClaim(actor,id,connected.current.id,resolution);
+  expect(await route("manager",web,{intent:resolution==="accepted"?"acceptHelpSignal":"rejectHelpSignal",signalId:expected.current.id})).toMatchObject({status:302});
+  const receipt=await finishSignal(actor,write);
+  const effect=resolution==="rejected"?"none":kind==="solution-outdated"?"outdated":kind;
+  expect(receipt).toMatchObject({target:{kind:"help-signal",id:connected.current.id},signalKind:kind,signalOutcome:resolution,signalEffect:effect,supersededSignalIds:affected});
+  expect(await repository.readHelpSignal(connected.current.id)).toMatchObject({status:resolution});
+  for(const [i,sibling] of connected.others.entries()){
+   const status=affected.includes(sibling.id)?"superseded":"pending";
+   expect(await repository.readHelpSignal(sibling.id)).toMatchObject({status});
+   expect(await repository.readHelpSignal(expected.others[i].id)).toMatchObject({status});
+  }
+  const actualTopic=(await repository.readTopicPage(id))!,webTopic=(await repository.readTopicPage(web))!;
+  expect(actualTopic.needsDetails).toBe(webTopic.needsDetails);
+  expect(actualTopic.needsDetails).toBe(effect==="needs-details");
+  const answer=actualTopic.posts.find(p=>p.id===id+"-answer"),webAnswer=webTopic.posts.find(p=>p.id===web+"-answer");
+  if(!answer||answer.kind==="hidden"||!webAnswer||webAnswer.kind==="hidden")throw new Error("Expected visible answers");
+  expect(answer.solutionModerationStatus).toBe(webAnswer.solutionModerationStatus);
+  expect(answer.solutionOutdatedReason).toBe(webAnswer.solutionOutdatedReason);
+  expect(answer.solutionModerationStatus).toBe(effect==="needs-review"||effect==="outdated"?effect:null);
+  expect(answer.solutionOutdatedReason).toBe(effect==="outdated"?"PRIVATE signal explanation":null);
+  expect(actualTopic.duplicateOf?.id??null).toBe(effect==="duplicate"?id+"-original":null);
+  expect(webTopic.duplicateOf?.id??null).toBe(effect==="duplicate"?web+"-original":null);
+  expect(receipt.relationshipId).toBe(actualTopic.duplicateRelationshipId??null);
+  const actualHistory=await signalHistory(id),webHistory=await signalHistory(web);
+  expect(actualHistory).toHaveLength(1);expect(webHistory).toHaveLength(1);
+  expect(actualHistory[0]).toMatchObject({id:receipt.eventId,position:receipt.version,action:"help.signalReviewed",context:{signalId:connected.current.id,kind,resolution}});
+  expect(webHistory[0].context.resolution).toBe(resolution);
+  expect(actualHistory[0].context.effect?.action??null).toBe(webHistory[0].context.effect?.action??null);
+  if(effect==="duplicate")expect(actualHistory[0].context.effect.context).toEqual({relationshipId:receipt.relationshipId,originalTopicId:id+"-original"});
+  if(effect==="outdated"||effect==="needs-review")expect(actualHistory[0].context.effect.context).toEqual({postId:id+"-answer",before:null,after:effect});
+  if(effect==="needs-details")expect(actualHistory[0].context.effect.context).toEqual({before:false,after:true});
+  expect(JSON.stringify(actualHistory)).not.toContain("PRIVATE");
+  expect(JSON.stringify(receipt)).not.toContain("PRIVATE");
+  expect(await notifications()).toEqual(before);
+  expect(await repository.readHelpSignalPreparation(id,connected.current.id,resolution)).toBeUndefined();
+  // The retained minimal receipt re-admits its canonical kind after the private task expires.
+  await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.task.row.id]);
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  expect(await store.inspectTaskProgress(write.task.manifest.taskId,actor)).toMatchObject({coverage:"receipts-only"});
+ });
+ it("preserves the canonical superseded outcome and exact narrower duplicate scope when the proposed original is already a duplicate",async()=>{
+  const setup=async(id:string)=>{
+   for(const target of [id,id+"-original",id+"-root",id+"-other"])await topic(target);
+   await forum.confirmHelpDuplicate(id+"-original",id+"-root","manager");
+   const selected=await retainedSignal(id+"-signal","duplicate",id,"author",id+"-original");
+   const sibling=await retainedSignal(id+"-sibling","duplicate",id,"other",id+"-original");
+   const unaffected=await retainedSignal(id+"-unaffected","duplicate",id,"author",id+"-other");
+   return {selected,sibling,unaffected};
+  };
+  const id="stage-f-signal-superseded",web=id+"-web",a=await setup(id),w=await setup(web),actor=await grant();
+  const baseline=(await repository.readHelpSignalPreparation(id,a.selected,"accepted"))!;
+  expect(baseline).toMatchObject({signalOutcome:"superseded",signalEffect:"none",affectedSignalIds:JSON.stringify([a.selected,a.sibling].sort())});
+  const write=await signalClaim(actor,id,a.selected,"accepted");
+  expect(await route("manager",web,{intent:"acceptHelpSignal",signalId:w.selected})).toMatchObject({status:302});
+  const receipt=await finishSignal(actor,write);
+  expect(receipt).toMatchObject({signalOutcome:"superseded",signalEffect:"none",relationshipId:null,supersededSignalIds:[a.selected,a.sibling].sort()});
+  for(const [actual,expected,status] of [[a.selected,w.selected,"superseded"],[a.sibling,w.sibling,"superseded"],[a.unaffected,w.unaffected,"pending"]]){
+   expect(await repository.readHelpSignal(actual)).toMatchObject({status});expect(await repository.readHelpSignal(expected)).toMatchObject({status});
+  }
+  expect(await duplicateState(id)).toEqual([]);
+  expect((await signalHistory(id))[0]).toMatchObject({id:receipt.eventId,context:{resolution:"superseded"}});
+  expect((await signalHistory(id))[0].context).not.toHaveProperty("effect");
+ });
+ it.each(["needs-details","needs-review","solution-outdated"] as const)("keeps the native already-applied %s superseded branch",async kind=>{
+  const id="stage-f-signal-stale-label-"+kind,web=id+"-web";
+  const setup=async(topicId:string)=>{
+   if(kind==="needs-details"){
+    await topic(topicId);
+    const first=await nativeSignal(kind,topicId,"author");await forum.resolveHelpSignal(first.id,"manager","accepted");
+   }else{
+    await solvedHelp(topicId);
+    await forum.setHelpSolutionModeration(topicId,kind==="needs-review"?"needs-review":"outdated",kind==="solution-outdated"?"Old reason":null,"manager",topicId+"-answer");
+   }
+   const selected=await retainedSignal(topicId+"-selected",kind,topicId,"other",null,kind==="needs-details"?null:topicId+"-answer");
+   const sibling=await retainedSignal(topicId+"-sibling",kind,topicId,"author",null,kind==="needs-details"?null:topicId+"-answer");
+   return {selected,sibling};
+  };
+  const a=await setup(id),w=await setup(web),actor=await grant(),write=await signalClaim(actor,id,a.selected,"accepted");
+  expect(await route("manager",web,{intent:"acceptHelpSignal",signalId:w.selected})).toMatchObject({status:302});
+  const receipt=await finishSignal(actor,write);
+  expect(receipt).toMatchObject({signalOutcome:"superseded",signalEffect:"none",supersededSignalIds:kind==="needs-details"?[a.selected]:[a.selected,a.sibling].sort()});
+  expect((await repository.readHelpSignal(a.sibling))?.status).toBe((await repository.readHelpSignal(w.sibling))?.status);
+ });
+ it("causally combines exact locale, two solution signal reviews, explicit moderation clear and closure",async()=>{
+  const id="stage-f-signal-causal";await solvedHelp(id);
+  const needs=await nativeSignal("needs-review",id,"author"),outdated=await nativeSignal("solution-outdated",id,"other");
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"correct_post_locale"},
+   {topicId:id,op:"resolve_help_signal",signalId:needs.id,resolution:"accepted"},
+   {topicId:id,op:"resolve_help_signal",signalId:outdated.id,resolution:"accepted"},
+   {topicId:id,op:"set_help_solution_moderation",status:null},{topicId:id,op:"close_topic"}]]);
+  for(let i=0;i<5;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const result=(await state(write.row.id)).result;
+   if(i===1||i===2)expect(result).toMatchObject({signalOutcome:"accepted",signalEffect:i===1?"needs-review":"outdated",supersededSignalIds:[]});
+  }
+  expect(await repository.readHelpModerationPreparation(id,null)).toMatchObject({moderationStatus:null,moderationReason:null,isClosed:true});
+  expect(await repository.readSourceLocalePreparation(id,id+"-answer")).toMatchObject({sourceLocale:"he"});
+ });
+ it("fails stale before changed terminal scope, refuses hidden and foreign dependencies, and retains negative receipt kind",async()=>{
+  const id="stage-f-signal-changed",foreign=id+"-foreign";await topic(id);await topic(foreign);
+  const first=await nativeSignal("needs-details",id,"author"),actor=await grant();
+  expect(await repository.readHelpSignalPreparation(foreign,first.id,"accepted")).toBeUndefined();
+  const stale=await signalClaim(actor,id,first.id,"accepted");
+  const second=await nativeSignal("needs-details",id,"other");
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"help-signal-baseline-changed"});
+  expect((await state(stale.row.id)).result).toMatchObject({signalKind:"needs-details",status:"stale"});
+  expect(await store.recordReceiptPublication(stale.row.id,actor,stale.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(stale.row.id,actor,stale.row.receiptRef,"44")).toMatchObject({status:"stale"});
+  expect(await store.readPublishedWrite(stale.row.id,actor,stale.row.receiptRef,"44")).not.toHaveProperty("signalKind");
+  expect(await repository.readTopicPage(id)).toMatchObject({needsDetails:false});
+  expect((await repository.readHelpSignal(first.id))?.status).toBe("pending");
+  expect((await repository.readHelpSignal(second.id))?.status).toBe("pending");
+  const hidden=await signalClaim(actor,id,first.id,"rejected");
+  await forum.setTopicVisibility({topicId:id,actorId:"manager",hidden:true,reason:"hidden",expectedVisibilityVersion:0,expectedRevisionId:id+"-title"});
+  expect(await repository.readHelpSignalPreparation(id,first.id,"rejected")).toBeUndefined();
+  expect(await store.completeTopicFlag(hidden.claim,client)).toMatchObject({outcome:"denied"});
+  expect((await repository.readHelpSignal(first.id))?.status).toBe("pending");
+  expect(await signalHistory(id)).toEqual([]);
+ });
+ it("rolls back accepted Help signal effects, all terminal siblings and History when receipt persistence fails",async()=>{
+  const id="stage-f-signal-rollback";await solvedHelp(id);
+  const current=await nativeSignal("solution-outdated",id,"author"),sibling=await nativeSignal("needs-review",id,"other");
+  const actor=await grant(),write=await signalClaim(actor,id,current.id,"accepted");
+  const before=await repository.readHelpSignalPreparation(id,current.id,"accepted");
+  await client.query("create function reject_f_signal_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_signal_receipt before update on forum_control_request for each row execute function reject_f_signal_receipt()");
+  try{
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readHelpSignalPreparation(id,current.id,"accepted")).toEqual(before);
+   for(const signal of [current,sibling])expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+   expect(await signalHistory(id)).toEqual([]);
+  }finally{await client.query("drop trigger reject_f_signal_receipt on forum_control_request;drop function reject_f_signal_receipt()");}
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
