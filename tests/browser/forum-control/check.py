@@ -381,7 +381,8 @@ def run():
         assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale"} <= set(names)
         assert {"hide_topic", "restore_topic", "hide_post", "restore_post"} <= set(names)
         assert "set_help_solution_moderation" in names
-        assert "create_custom_role" not in names and "deactivate_account" not in names and "confirm_help_duplicate" not in names
+        assert {"confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal"} <= set(names)
+        assert "create_custom_role" not in names and "deactivate_account" not in names and "resolve_help_signal" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -459,7 +460,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "confirm_help_duplicate", pin).status == 400
+        assert direct_write(token, "resolve_help_signal", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -824,6 +825,74 @@ def run():
         assert all("stage-f-private-help-signal" not in item["body"] and "stage-f-private-outdated-signal" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-help-moderation", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        duplicate_id = "stage-f-help-duplicate"
+        duplicate_task = prepare_group("compound", [[("confirm_help_duplicate", {"topicId": duplicate_id, "originalTopicId": help_id}),
+            ("close_topic", duplicate_id)]])
+        duplicate_baseline = {p["name"]: p["value"] for p in duplicate_task["targets"][0]["steps"][0]["preconditions"]}
+        assert duplicate_baseline["relationshipId"] is None
+        affected = json.loads(duplicate_baseline["affectedSignalIds"])
+        assert len(affected) == 1
+        confirmed = call_write("confirm_help_duplicate", coords(duplicate_task, 0, 0))
+        assert confirmed["status"] == "committed" and confirmed["changed"]
+        assert confirmed["target"] == {"kind": "topic", "id": duplicate_id}
+        assert confirmed["supersededSignalIds"] == affected and confirmed["appealId"] is None and confirmed["appealOutcome"] is None
+        reset_introspection_budget()
+        closed = call_write("close_topic", coords(duplicate_task, 0, 1))
+        assert closed["status"] == "committed"
+        projection = completed_tool("read_topic", {"topicId": duplicate_id})["result"]["projection"]
+        assert projection["duplicateRelationshipId"] == confirmed["relationshipId"] and projection["duplicateOf"]["id"] == help_id
+        assert projection["isClosed"] is True
+        assert states(progress(duplicate_task)) == [["committed", "committed"]]
+        reset_introspection_budget()
+        removal_task = prepare_group("single", [[("remove_help_duplicate", duplicate_id)]])
+        removed = call_write("remove_help_duplicate", coords(removal_task, 0, 0))
+        assert removed["status"] == "committed" and removed["relationshipId"] == confirmed["relationshipId"]
+        assert removed["appealId"] is None and removed["appealOutcome"] is None and removed["supersededSignalIds"] == []
+        assert int(removed["version"]) > int(confirmed["version"])
+        reset_introspection_budget()
+        projection = completed_tool("read_topic", {"topicId": duplicate_id})["result"]["projection"]
+        assert projection.get("duplicateRelationshipId") is None and projection["isClosed"] is True
+        review_receipts = []
+        for resolution in ("accepted", "rejected"):
+            reset_introspection_budget()
+            review_topic = "stage-f-help-appeal-" + resolution
+            inspected = completed_tool("inspect_remove_help_duplicate", {"topicId": review_topic})["inspection"]
+            baseline = {p["name"]: p["value"] for p in inspected["preconditions"]}
+            appeal_id, relationship_id = baseline["pendingAppealId"], baseline["relationshipId"]
+            assert appeal_id and relationship_id
+            review_task = prepare_group("single", [[("resolve_help_duplicate_appeal", {"topicId": review_topic,
+                "appealId": appeal_id, "resolution": resolution})]])
+            reviewed = call_write("resolve_help_duplicate_appeal", coords(review_task, 0, 0))
+            assert reviewed["status"] == "committed" and reviewed["target"] == {"kind": "help-duplicate-appeal", "id": appeal_id}
+            assert reviewed["appealId"] == appeal_id and reviewed["appealOutcome"] == resolution
+            assert reviewed["relationshipId"] == relationship_id and reviewed["supersededSignalIds"] == []
+            assert call_write("resolve_help_duplicate_appeal", coords(review_task, 0, 0)) == reviewed
+            review_receipts.append(reviewed)
+            reset_introspection_budget()
+            projection = completed_tool("read_topic", {"topicId": review_topic})["result"]["projection"]
+            assert projection.get("duplicateRelationshipId") == (None if resolution == "accepted" else relationship_id)
+            assert projection["duplicateDisputed"] is False
+        reset_introspection_budget()
+        appeal_removal_topic = "stage-f-help-remove-appeal"
+        appeal_removal_task = prepare_group("single", [[("remove_help_duplicate", appeal_removal_topic)]])
+        baseline = {p["name"]: p["value"] for p in appeal_removal_task["targets"][0]["steps"][0]["preconditions"]}
+        appeal_removed = call_write("remove_help_duplicate", coords(appeal_removal_task, 0, 0))
+        assert appeal_removed["status"] == "committed" and appeal_removed["appealId"] == baseline["pendingAppealId"]
+        assert appeal_removed["relationshipId"] == baseline["relationshipId"] and appeal_removed["appealOutcome"] == "accepted"
+        reset_introspection_budget()
+        all_ids = {receipt["eventId"] for receipt in [confirmed, removed, *review_receipts, appeal_removed]}
+        history = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"] if e["eventId"] in all_ids]
+        assert {e["eventId"] for e in history} == all_ids
+        assert [e["action"] for e in history] == ["help.duplicateRemoved", "help.duplicateAppealResolved",
+            "help.duplicateAppealResolved", "help.duplicateRemoved", "help.duplicateConfirmed"]
+        assert all("stage-f-private-duplicate-appeal" not in str(e) for e in history)
+        assert all("stage-f-private-duplicate-appeal" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-help-duplicate", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
