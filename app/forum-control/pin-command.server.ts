@@ -105,7 +105,7 @@ export function sameTopicState(a: TopicPreparation, b: TopicPreparation): boolea
   return flagFields.every(key => a[key] === b[key]);
 }
 
-/** Select only a declared pin/closure step and its exact canonical baseline.
+/** Select only a declared supported topic step and its exact canonical baseline.
  * No request can supply a replacement target or expected state. */
 export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteStepInput, tool: TopicFlagWriteTool): TopicPreparation | null {
   if (manifest.taskId !== step.taskId) return null;
