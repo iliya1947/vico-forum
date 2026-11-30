@@ -152,6 +152,30 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedTopicFlag(changed({ preconditions: initial.preconditions.filter(c => c.name !== "topicHidden") }), coordinate, "hide_post")).toBeNull();
   });
 
+  it("decodes exact Help moderation answer, state and terminal signal set", async () => {
+    const initial = step("set_help_solution_moderation", "one", 0);
+    initial.args = { topicId: "one", status: "outdated", outdatedReason: "reason" };
+    initial.preconditions = initial.preconditions.map(c => c.name === "isSolved" ? { ...c, value: true }
+      : c.name === "bestAnswerPostId" ? { ...c, value: "answer" } : c);
+    initial.preconditions.push(...Object.entries({
+      answerPostId: "answer", answerRevisionId: "answer-revision", answerVisibilityVersion: 0,
+      moderationStatus: null, moderationReason: null, moderationReasonKind: null, moderationPosition: "0", affectedSignalIds: '["signal"]',
+    }).map(([name, value]) => ({ name, value })));
+    const value = await manifest("single", [{ targetIndex: 0, steps: [initial] }]);
+    const parsed = await readPreparedTask(value, grantId, taskId);
+    if (!parsed) throw new Error("Expected closed moderation manifest");
+    const coordinate = { taskId, targetIndex: 0, stepIndex: 0 };
+    expect(selectPreparedTopicFlag(parsed, coordinate, "set_help_solution_moderation")).toMatchObject({
+      answerPostId: "answer", moderationPosition: "0", affectedSignalIds: '["signal"]',
+    });
+    const changed = (name: string, value: string) => ({ ...parsed, targets: [{ targetIndex: 0, steps: [
+      { ...initial, preconditions: initial.preconditions.map(c => c.name === name ? { ...c, value } : c) },
+    ] }] });
+    expect(selectPreparedTopicFlag(changed("answerPostId", "other"), coordinate, "set_help_solution_moderation")).toBeNull();
+    expect(selectPreparedTopicFlag(changed("affectedSignalIds", '["signal","signal"]'), coordinate, "set_help_solution_moderation")).toBeNull();
+    expect(selectPreparedTopicFlag(changed("moderationPosition", "01"), coordinate, "set_help_solution_moderation")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
@@ -160,6 +184,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, arguments: { ...request.arguments, topicId: "forged" } })).toBe(false);
     expect(isTopicFlagWriteRequest({ ...request, tool: "close_topic" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "hide_topic" })).toBe(true);
-    expect(isTopicFlagWriteRequest({ ...request, tool: "set_help_solution_moderation" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "set_help_solution_moderation" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "confirm_help_duplicate" })).toBe(false);
   });
 });
