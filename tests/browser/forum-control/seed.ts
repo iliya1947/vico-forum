@@ -78,6 +78,35 @@ try {
   // the canonical writer still records its actual database statement time.
   seedTime = Date.now() + 6000;
   await forum.createHelpSignal({ kind: "duplicate", topicId: "stage-f-help-duplicate", actorId: "fixture-nonowner", proposedOriginalTopicId: help });
+  // Separate fixtures avoid altering the exact effect sets of F3b1/F3b2.
+  for (const id of ["stage-f-signal-details", "stage-f-signal-solution", "stage-f-signal-duplicate", "stage-f-signal-original", "stage-f-signal-reject", "stage-f-signal-retained"]) {
+    await forum.createTopicWithInitialPost({
+      id, sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID, authorId: "fixture-nonowner",
+      titleRevision: { id: id + "-title", originalContent: "Help signal fixture", sourceLocale: "en" },
+      initialPost: { id: id + "-first", topicId: id, authorId: "fixture-nonowner",
+        bodyRevision: { id: id + "-body", originalContent: "Help review question", sourceLocale: "en" } },
+    });
+  }
+  const solution = "stage-f-signal-solution";
+  await forum.createPost({ id: solution + "-answer", topicId: solution, authorId: config.ownerUserId,
+    bodyRevision: { id: solution + "-answer-revision", originalContent: "Help review answer", sourceLocale: "en" } });
+  await forum.selectBestAnswer(solution, solution + "-answer", "fixture-nonowner", "own");
+  await forum.markTopicSolved(solution, "fixture-nonowner", "own");
+  for (const [kind, topicId, actorId, original] of [
+    ["needs-details", "stage-f-signal-details", "fixture-nonowner", null],
+    ["needs-details", "stage-f-signal-details", config.ownerUserId, null],
+    ["needs-review", solution, "fixture-nonowner", null],
+    ["solution-outdated", solution, config.ownerUserId, null],
+    ["duplicate", "stage-f-signal-duplicate", "fixture-nonowner", "stage-f-signal-original"],
+    ["needs-details", "stage-f-signal-reject", config.ownerUserId, null],
+  ] as const) {
+    seedTime = Math.max(seedTime, Date.now() + 6000);
+    await forum.createHelpSignal({ kind, topicId, actorId, explanation: "stage-f-private-signal-review", proposedOriginalTopicId: original });
+  }
+  // A retained pending row at an already-applied label exercises the native
+  // superseded branch; normal submission deliberately cannot create it.
+  await client.query("update forum_topics set needs_details=true where id='stage-f-signal-retained'");
+  await client.query("insert into forum_help_signals(id,kind,topic_id,submitted_by_user_id,explanation) values($1,'needs-details','stage-f-signal-retained','fixture-nonowner','stage-f-private-retained-signal')", [crypto.randomUUID()]);
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
