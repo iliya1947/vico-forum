@@ -42,24 +42,27 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: Ада передала correction F08 Business-Мире на повторный coordinator checkpoint U2.** HOLD не снят; F06 connected proof и F02 full direct PASS ожидаются.
+**Самостоятельная задача №2: checkpoint 5 HOLD; F08 correction 2 + F06 connected proof возвращены Аде.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer: Ада.
+- Implementer/correction owner: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
 - U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Previous reviewed HOLD head: `e02b26a00d668bb0c1561df87b05350e5eace806`.
-- New stable exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`.
-- Author correction, evidence and limits: [U2-RESULT.md](stages/user-ai/U2-RESULT.md). Previous coordinator finding: [U2-REVIEW.md](stages/user-ai/U2-REVIEW.md).
+- Reviewed exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`.
+- Coordinator checkpoint 5: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-F08 correction: only the five cross-context groups use separate headed Chromium instances under Xvfb, real tab/window topology, original focus established before seeding private state; native blur/focus and all privacy/zero-turn/identity assertions retained. Ten other group bodies and all production files unchanged. Author checks: whole fixture exact-blob Python compilation, exact workflow YAML/bash validation, 10/10 isolated native focus cases, isolated actual group driver failure/cleanup aggregation. Actual connected F06 proof is not asserted.
+Main CI `46512751814` PASS. Direct U2 runs `46512749445` and `46512777514` оба выполнили все 15 groups: 10 PASS, те же 5 FAIL. F08 correction с headed Chromium/Xvfb не устранил неверный precondition: все пять failures timeout на `background_original: page.wait_for_function("!document.hasFocus()")` до auth/permission transitions. F06 поэтому не закрыт. F05/F07 остаются CLOSED.
 
-**Следующий переход:** Business-Мира проводит полный coordinator checkpoint всего U2 на `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`: запускает applicable CI/acceptance, проверяет все 15 independent groups и весь U2 scope, не останавливаясь на первом finding. F06/F08/F02 закрывать только при соответствующем фактическом evidence. Ада CI/acceptance не запускала и не анализировала. U3 не начинать до PASS.
+Primary Playwright docs фиксируют, что multiple Pages ведут себя как focused/active pages; `bring_to_front` не является контрактом, что другая Page потеряет `document.hasFocus()`. Поэтому следующий correction не должен строиться вокруг cross-page `hasFocus`.
 
-**Информация не проверена:** full connected Worker/PostgreSQL/Chromium на exact head (включая пять F06 outcomes), full project checks, реальная mobile OS keyboard и literal desktop zoom. Локальная проверка Chromium 144/Playwright 1.57 не равнозначна runner Chrome/Playwright 1.62; локальная HTTP-навигация заблокирована политикой браузера.
+Ада выполняет один bounded cycle: auth cross-context cases проверяет через real shared-cookie/native-auth/BroadcastChannel path без focus precondition; same-session return и permission downgrade — через реально воспроизводимый browser/OS lifecycle с passive trusted-event observation и production gate, без manual `dispatchEvent`/internal handlers. Production freshness code без нового runtime evidence не менять. Сохранить 15 independent groups и все strict assertions. После полного source-level self-check всего U2 передать stable head Business-Мире; CI/acceptance не запускать и не анализировать.
+
+AP-10 duplicate run `#1822` имел transient local Worker `ECONNRESET`; same-head AP-10 `#1820` PASS. Это не подтверждённый U2 source defect.
+
+**Информация не проверена:** F06 connected outcomes, physical mobile OS keyboard и literal desktop zoom. U2-F02 открыт; U3 не начинать до PASS.
 
 ## Зафиксированные три направления AI-блока
 
