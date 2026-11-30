@@ -557,3 +557,133 @@ Correction requirements:
 10. U3 остаётся заблокирован.
 
 **Информация не проверена**: фактические F06 cross-context outcomes на этом head из-за F08; physical mobile OS keyboard и literal desktop browser zoom. Текущая mobile automation подтверждает reduced viewport/reflow + real CDP 2x proxy evidence.
+
+
+## Checkpoint 5 — head 1d7e41dc
+
+Reviewed exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`.  
+Previous HOLD head: `e02b26a00d668bb0c1561df87b05350e5eace806`.  
+Accepted U1 base: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.  
+`main` remains `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+
+Итог: **HOLD**.
+
+Business-Мира завершила весь доступный coordinator cycle на exact head: correction diff, весь U2 scope с переносом предыдущего production review на неизменные blobs, основной CI, все triggered regression acceptance и два полных независимых direct-U2 runs. Проверка не остановлена после первого failure.
+
+### Correction diff
+
+`e02b26a…1d7e41dc` — ровно один commit и два verification-файла:
+
+1. `.github/workflows/user-ai-u2-browser.yml` — direct fixture запускается под `xvfb-run -a`.
+2. `tests/browser/user-ai-u2/check.py` — пять cross-context groups переведены на отдельные headed Chromium instances и новый focus driver.
+
+Production U2, accepted U1, migrations, routes, auth implementation и DB code не изменены. #406 остаётся stacked прямо на accepted U1.
+
+### Основной CI
+
+Run `46512751814` — **SUCCESS** полностью.
+
+`checks` PASS: migration history, Lint, Typecheck, Test, Build, UI preview, migration metadata, Drizzle parity.
+
+`database` PASS: PostgreSQL 17 migrations/constraints, schema/runtime privilege probes, split-authority provisioning, credential diagnostics/recovery/bootstrap compensation, Worker build/smoke, Better Auth Complaints smoke, AccountState late-deactivation и protected Owner resource/alias smoke.
+
+### Общие regression acceptance
+
+Все обязательные U2-related generic/regression suites получили same-head PASS evidence, включая AUTH-02b/05, SA-01/03, SA04-J12/K5/L3/M2/N/S, SA05/06/07/08, Topic Watch, Topic Bookmarks, Own topic title и Personal Mute/Block.
+
+AP-10 имеет один same-head success `#1820` и один duplicate-dispatch failure `#1822`. Failure `#1822` — transport `ECONNRESET` на локальный Worker POST `/en/admin/measures`; три остальные AP-10 jobs в том же run PASS. U2 correction не меняет AP-10/production code. При наличии same-head полного AP-10 PASS это классифицировано как transient runner/local-Worker failure, а не подтверждённый U2 source defect.
+
+### Direct U2 — два независимых полного run
+
+Из-за повторного coordinator label dispatch были получены два independent runs:
+
+1. `46512749445` / run #7;
+2. `46512777514` / run #9.
+
+Оба выполнили **все 15 groups** и дали одинаковый результат.
+
+PASS — 10 groups:
+
+1. `guest-en`;
+2. `guest-ru`;
+3. `guest-he`;
+4. `desktop-lifecycle`;
+5. `context-entries`;
+6. `continuity-chain`;
+7. `logout-local`;
+8. `stale-409`;
+9. `revoked-401`;
+10. `mobile-rtl-viewport`.
+
+FAIL — те же 5 groups в обоих runs:
+
+1. `cross-context-logout`;
+2. `cross-context-switch`;
+3. `cross-context-same-actor-relogin`;
+4. `cross-context-same-session`;
+5. `permission-downgrade`.
+
+Во всех 10 failure instances точка одна и та же:
+
+`tests/browser/user-ai-u2/check.py:552`
+
+```python
+page.wait_for_function("!document.hasFocus()", polling=50)
+```
+
+Она находится в `background_original` после `other.bring_to_front()`. До sign-out/switch/relogin/permission mutation сценарии не доходят.
+
+Следовательно:
+
+1. **F08 correction не сработал на runner.**
+2. **F06 по-прежнему не имеет connected proof и не опровергнут production failure evidence.**
+3. Повторяемость в двух independent runs исключает одиночный runner flake именно для F08.
+
+### Установленная причина F08
+
+Проверена актуальная первичная документация Playwright 1.62 API/model и Chrome DevTools Protocol:
+
+- https://playwright.dev/python/docs/pages
+- https://playwright.dev/python/docs/api/class-page#page-bring-to-front
+- https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setFocusEmulationEnabled
+
+Playwright прямо документирует, что **каждая Page в BrowserContext ведёт себя как focused, active page**; `bring_to_front()` лишь activates tab и не является контрактом, что другая Playwright Page начнёт возвращать `document.hasFocus() === false`. CDP `Emulation.setFocusEmulationEnabled` — experimental emulation control; отключение его на candidate не создало требуемой runner semantics.
+
+Поэтому `document.hasFocus()` соседней Playwright Page нельзя использовать как обязательное доказательство production blur/background transition.
+
+### U2-F08 — OPEN, correction 2 requirements
+
+1. Не менять production Consultant/session freshness code без нового runtime evidence.
+2. Удалить `document.hasFocus() === false` как cross-page acceptance contract.
+3. Не считать `page.bring_to_front()` само по себе доказательством реального blur/visibility lifecycle.
+4. Для cross-context **auth** cases (logout, A→B, same-actor relogin) отдельно проверить реальный supported notification path:
+   - реальные sibling page/window, shared cookies;
+   - native sign-out/sign-in;
+   - constant BroadcastChannel notification без private payload;
+   - original old canary/gate закрывается и canonical identity обновляется без нового Consultant POST;
+   - focus precondition для этих auth events не требуется.
+5. Для **same-session return** и **permission downgrade** нужен реально воспроизводимый browser/OS lifecycle trigger, потому что BroadcastChannel auth signal отсутствует:
+   - passive instrumentation может только наблюдать реальные `blur`/`focus`/`visibilitychange`;
+   - требовать trusted browser event (`event.isTrusted`) и observable production gate (`data-consultant-refreshing`, question hidden), а не искусственный state;
+   - не использовать ручной `dispatchEvent`, прямой internal-handler call или fake auth.
+6. Если остаётся headed Chromium/Xvfb, нужен actual OS/window activation primitive либо другой browser primitive, который на runner фактически создаёт trusted production lifecycle event. Playwright `bring_to_front` alone недостаточен.
+7. После foreground/return подтвердить canonical revalidation:
+   - same active session сохраняет consultation ID, turns/draft, но старые cards не возвращаются до нового turn;
+   - permission downgrade убирает protected card и следующий result не содержит admin feature/href.
+8. Сохранить real Worker/PostgreSQL/native auth, 15 independent groups и aggregate failure; 10 уже проходящих groups и F05/F07 strict assertions не ослаблять.
+9. Авторская проверка должна охватить весь direct fixture и весь U2 result; CI/acceptance Ада не запускает и не анализирует.
+
+### Решение checkpoint 5
+
+1. U2-F01 — CLOSED.
+2. U2-F03 — CLOSED.
+3. U2-F04 — CLOSED.
+4. U2-F05 — CLOSED.
+5. U2-F07 — CLOSED.
+6. U2-F06 — OPEN до connected proof.
+7. U2-F08 — OPEN; first correction ineffective, требуется correction 2 по verified Playwright semantics.
+8. U2-F02 — OPEN до полного direct connected PASS.
+9. Новых production defects на неизменном production U2 коде этим checkpoint не подтверждено.
+10. U3 остаётся заблокирован.
+
+**Информация не проверена**: фактические F06 cross-context outcomes; physical mobile OS keyboard и literal desktop browser zoom. Mobile proxy evidence (reduced viewport/reflow + real CDP 2x) продолжает PASS.
