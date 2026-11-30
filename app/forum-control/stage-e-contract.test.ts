@@ -17,6 +17,7 @@ function step(op: TopicFlagWriteTool, topicId: string, index: number, after?: nu
     consequences: [], preconditions: Object.entries({
       topicId, titleRevisionId: "revision-" + topicId, sectionId: "section",
       visibilityVersion: 0, locationVersion: "0", isPinned: false, pinPosition: "0", isClosed: false, closureVersion: 0,
+      isSolved: false, bestAnswerPostId: null, solutionVersion: 0,
     }).map(([name, value]) => ({ name, value })), ...(after ? { after } : {}),
   };
 }
