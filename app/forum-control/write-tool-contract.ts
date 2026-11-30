@@ -98,6 +98,7 @@ function writeResultSchema(name: WriteToolName) {
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
   const helpModeration = name === "set_help_solution_moderation";
   const signal = name === "resolve_help_signal";
+  const move = name === "move_topic";
   const structure = name === "create_category" || name === "rename_category" || name === "reorder_category" ||
     name === "create_section" || name === "rename_section" || name === "reorder_section" || name === "reparent_section";
   const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
@@ -124,6 +125,13 @@ function writeResultSchema(name: WriteToolName) {
       eventId: { type: "string", minLength: 1, maxLength: 2048 },
       ...((helpModeration || duplicate || signal) ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
         items: { type: "string", minLength: 1, maxLength: 2048 } } } : {}),
+      ...(move ? { structureVersion: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" },
+        oldSectionId: { type: "string", minLength: 1, maxLength: 2048 },
+        currentSectionId: { type: "string", minLength: 1, maxLength: 2048 },
+        oldCategoryId: { type: "string", minLength: 1, maxLength: 2048 },
+        targetCategoryId: { type: "string", minLength: 1, maxLength: 2048 },
+        visibilityVersion: { type: "integer", minimum: 0, maximum: 2147483647 },
+        isHidden: { type: "boolean" } } : {}),
       ...(structure ? { sortPosition: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" },
         parentCategoryId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
         neighborId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
@@ -139,7 +147,7 @@ function writeResultSchema(name: WriteToolName) {
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
+      then: { required: ["commandId", "target", "changed", ...(localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : helpModeration ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
     }],
   } as const;
