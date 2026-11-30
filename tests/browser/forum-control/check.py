@@ -380,7 +380,8 @@ def run():
         assert {"pin_topic", "unpin_topic"} <= set(names)
         assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale"} <= set(names)
         assert {"hide_topic", "restore_topic", "hide_post", "restore_post"} <= set(names)
-        assert "create_custom_role" not in names and "deactivate_account" not in names and "set_help_solution_moderation" not in names
+        assert "set_help_solution_moderation" in names
+        assert "create_custom_role" not in names and "deactivate_account" not in names and "confirm_help_duplicate" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -458,7 +459,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "set_help_solution_moderation", pin).status == 400
+        assert direct_write(token, "confirm_help_duplicate", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -782,6 +783,47 @@ def run():
         assert rejected["status"] == "conflict" and "inspection" not in rejected
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-visibility", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        help_id = "stage-f-help-moderation"
+        moderation_args = [{"topicId": help_id, "status": status, "outdatedReason": reason}
+            for status, reason in [("needs-review", None), ("outdated", "  Unsupported   release  "), (None, None)]]
+        moderation_task = prepare_group("compound", [[("set_help_solution_moderation", args) for args in moderation_args]])
+        baselines = [{p["name"]: p["value"] for p in step["preconditions"]} for step in moderation_task["targets"][0]["steps"]]
+        needs = set(json.loads(baselines[0]["affectedSignalIds"]))
+        both_signals = set(json.loads(baselines[1]["affectedSignalIds"]))
+        assert len(needs) == 1 and len(both_signals) == 2 and needs < both_signals
+        moderation_receipts = []
+        reset_introspection_budget()
+        for index in range(3):
+            receipt = call_write("set_help_solution_moderation", coords(moderation_task, 0, index))
+            assert receipt["status"] == "committed" and receipt["changed"] and receipt["target"] == {"kind": "topic", "id": help_id}
+            assert set(receipt["supersededSignalIds"]) == [needs, both_signals - needs, set()][index]
+            assert "eventId" in receipt
+            moderation_receipts.append(receipt)
+            reset_introspection_budget()
+            projection = completed_tool("read_topic", {"topicId": help_id})["result"]["projection"]
+            answer = next(p for p in projection["posts"] if p["id"] == help_id + "-answer")
+            assert answer.get("solutionModerationStatus") == moderation_args[index]["status"]
+            if index == 1:
+                assert answer["solutionOutdatedReason"] == "Unsupported release"
+        assert int(moderation_receipts[0]["version"]) < int(moderation_receipts[1]["version"]) < int(moderation_receipts[2]["version"])
+        assert call_write("set_help_solution_moderation", coords(moderation_task, 0, 2)) == moderation_receipts[2]
+        assert states(progress(moderation_task)) == [["committed"] * 3]
+        reset_introspection_budget()
+        noop_task = prepare_group("single", [[("set_help_solution_moderation", moderation_args[2])]])
+        noop = call_write("set_help_solution_moderation", coords(noop_task, 0, 0))
+        assert noop["status"] == "committed" and noop["changed"] is False and noop["supersededSignalIds"] == []
+        assert noop["version"] == moderation_receipts[2]["version"] and "eventId" not in noop
+        reset_introspection_budget()
+        actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+            if e["eventId"] in {r["eventId"] for r in moderation_receipts}]
+        assert len(actual) == 3 and all(e["action"] == "help.solutionModerationChanged" for e in actual)
+        assert all("stage-f-private-help-signal" not in item["body"] and "stage-f-private-outdated-signal" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-help-moderation", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
