@@ -186,6 +186,6 @@ describe("P2 actor-selected original AuthRuntime session boundary", () => {
       method: "POST",
     }))).rejects.toThrow("P2 Auth API not configured: POST /api/auth/set-password");
     expect(context.get(forumWriterContext).createReply).toBeTypeOf("function");
-    expect(() => context.get(forumWriterContext).createHelpSignal).toThrow("P2 forum writer capability not configured: createHelpSignal");
+    expect(context.get(forumWriterContext).createHelpSignal).toBeTypeOf("function");
   });
 });

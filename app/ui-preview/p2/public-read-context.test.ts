@@ -16,16 +16,18 @@ describe("P2 first production ForumReader and registry contexts", () => {
     const data = baseline();
     const reader = forumReaderForRequest(createP2PublicReadContext(data));
     expect(await reader.listCategories()).toEqual([
+      { id: "help-solutions", name: "Help & solutions", sectionCount: 0 },
       { id: "sample-category", name: "Example category", sectionCount: 1 },
       { id: "projects-category", name: "Projects", sectionCount: 1 },
     ]);
     const homepage = await reader.readHomepage();
     expect(homepage.map(({ id, sectionCount, topicCount, messageCount }) =>
       ({ id, sectionCount, topicCount, messageCount }))).toEqual([
+      { id: "help-solutions", sectionCount: 0, topicCount: 2, messageCount: 3 },
       { id: "sample-category", sectionCount: 1, topicCount: 1, messageCount: 1 },
       { id: "projects-category", sectionCount: 1, topicCount: 1, messageCount: 2 },
     ]);
-    expect(homepage[1]?.sections[0]).toMatchObject({
+    expect(homepage[2]?.sections[0]).toMatchObject({
       id: "review-section", topicCount: 1, messageCount: 2,
     });
     expect(await reader.readSection("nonexistent")).toBeUndefined();
@@ -62,9 +64,9 @@ describe("P2 first production ForumReader and registry contexts", () => {
 
   it("resolves public topic/tag/mention data without private User or Owner columns", async () => {
     const reader = createP2ForumReader(baseline());
-    expect(await reader.readTags()).toEqual([{ key: "typescript", name: "TypeScript", topicCount: 2 }]);
+    expect(await reader.readTags()).toEqual([{ key: "typescript", name: "TypeScript", topicCount: 4 }]);
     expect((await reader.readTag("typescript"))?.topics.map((topic) => topic.id)).toEqual([
-      "preview-review-topic", P0_TOPIC_ID,
+      "preview-help-solved", "preview-help-open", "preview-review-topic", P0_TOPIC_ID,
     ]);
     expect(await reader.readTag("invalid")).toBeUndefined();
     expect(await reader.searchMentionableUsers("PREVIEW")).toEqual([
@@ -142,8 +144,7 @@ describe("P2 first production ForumReader and registry contexts", () => {
     const reader = forumReaderForRequest(context);
     expect(reader.readPopular).toBeTypeOf("function");
     expect(reader.readNotifications).toBeTypeOf("function");
-    expect(() => reader.readHelpSolutionsAll).toThrow(
-      "P2 forum reader capability not configured: readHelpSolutionsAll");
+    expect(reader.readHelpSolutionsAll).toBeTypeOf("function");
     expect(() => context.get(forumWriterContext)).toThrow();
     expect(authSessionForRequest(context)).toBeNull();
   });

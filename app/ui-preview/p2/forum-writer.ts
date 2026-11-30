@@ -1,4 +1,6 @@
 import type { ForumWriter } from "../../../db/hyperdrive-forum";
+import type { AuthorizationCapability } from "../../../db/authorization-service";
+import { createP2OtherForumWriter } from "./forum-other-writer";
 import type { ForumNotificationTarget } from "../../../db/forum-repository";
 import {
   ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError,
@@ -11,11 +13,6 @@ import { normalizeForumTags } from "../../../db/forum-service";
 import { validateProfileFields } from "../../forum/profile";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
 import { asc, titleRevision, type P2ForumState, type Post, type Topic } from "./forum-state";
-
-type OrdinaryWriter = Pick<ForumWriter,
-  "setTopicWatch" | "setTopicMute" | "setUserBlock" | "setTopicBookmark" | "editOwnTopicTitle"
-  | "updateProfile" | "recordOnlinePresence" | "createTopic" | "editPublishedPost" | "createReply"
-  | "advanceTopicReadState" | "markReplyNotificationRead" | "markNotificationRead">;
 
 const requireText = (value: string) => {
   if (typeof value !== "string" || !value.trim()) throw new InvalidForumContentError("missing preview forum content");
@@ -33,8 +30,8 @@ function attachmentSignature(ids: readonly string[] = []) { return [...ids].sort
 
 /** The real route retains its validation, same-origin and permission checks.
  * This adapter supplies minimal local storage results and resource conditions. */
-export function createP2OrdinaryForumWriter(state: P2ForumState, currentActor: () => string | null,
-  assertActive: (id: string) => void, recordPresence: (id: string) => void): OrdinaryWriter {
+export function createP2ForumWriter(state: P2ForumState, currentActor: () => string | null,
+  assertActive: (id: string) => void, recordPresence: (id: string) => void, authorization?: AuthorizationCapability): ForumWriter {
   const { baseline } = state;
   function own(id: string, restriction?: UserMeasureRestrictionId) {
     if (currentActor() !== id) throw new AccountMissingError();
@@ -99,6 +96,7 @@ export function createP2OrdinaryForumWriter(state: P2ForumState, currentActor: (
     return result;
   }
   return {
+    ...createP2OtherForumWriter(state, own, authorization),
     async setTopicWatch({ actorId, topicId, watching }) {
       own(actorId); requireBoolean(watching);
       if (watching) state.topic(topicId);
@@ -229,13 +227,4 @@ export function createP2OrdinaryForumWriter(state: P2ForumState, currentActor: (
       return { topicId: result.topicId, postId: result.postId };
     },
   };
-}
-
-/** Temporary fail-explicit composition while the remaining B10 methods are implemented. */
-export function createP2ForumWriter(...args: Parameters<typeof createP2OrdinaryForumWriter>): ForumWriter {
-  const configured = createP2OrdinaryForumWriter(...args);
-  return new Proxy(configured, { get(target, property, receiver) {
-    if (Reflect.has(target, property)) return Reflect.get(target, property, receiver);
-    throw new Error("P2 forum writer capability not configured: " + String(property));
-  } }) as ForumWriter;
 }

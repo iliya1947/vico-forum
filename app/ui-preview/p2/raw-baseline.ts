@@ -1,4 +1,5 @@
 import type { AuthUser } from "../../auth/request-context";
+import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
 import type { AccountState } from "../../../db/account-state";
 import { INITIAL_ROLE_GRANTS, type PermissionKey } from "../../authorization/catalog";
 import { P0_ACTOR_ID, P0_TOPIC_ID, P0_TOPIC_TITLE, P0_POST_BODY } from "../p0/fixture";
@@ -149,10 +150,12 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
     categories: [
       { id: "sample-category", name: "Example category" },
       { id: "projects-category", name: "Projects" },
+      { id: HELP_SOLUTIONS_CATEGORY_ID, name: "Help & solutions" },
     ],
     sections: [
       { id: "sample-section", categoryId: "sample-category", name: "Example section" },
       { id: "review-section", categoryId: "projects-category", name: "Project reviews" },
+      { id: HELP_SOLUTIONS_SERVICE_SECTION_ID, categoryId: HELP_SOLUTIONS_CATEGORY_ID, name: "Questions" },
     ],
     topics: [
       {
@@ -171,6 +174,12 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
         duplicateOf: null, duplicateDisputed: false, isPinned: false,
         bestAnswerPostId: "preview-review-reply", tags: ["typescript"],
       },
+      ...[
+        { id: "preview-help-open", authorId: memberId, title: "How to handle a failed request?", isSolved: false, bestAnswerPostId: null },
+        { id: "preview-help-solved", authorId, title: "How to retry a failed request?", isSolved: true, bestAnswerPostId: "preview-help-answer" },
+      ].map(row => ({ ...row, sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID, titleRevisionId: row.id + "-title",
+        sourceLocale: "en", createdAt: at(-2 * day), isClosed: false, closureVersion: 0, visibilityVersion: 0,
+        needsDetails: false, duplicateOf: null, duplicateDisputed: false, isPinned: false, tags: ["typescript"] })),
     ],
     posts: [
       {
@@ -193,6 +202,12 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
         createdAt: at(-3 * day + 2 * hour),
         solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null,
       },
+      ...[
+        { id: "preview-help-open-post", topicId: "preview-help-open", authorId: memberId, parentPostId: null, body: "My request failed. How should I handle errors?", createdAt: at(-2 * day + hour) },
+        { id: "preview-help-solved-post", topicId: "preview-help-solved", authorId, parentPostId: null, body: "I need a retry pattern for transient errors.", createdAt: at(-2 * day + hour) },
+        { id: "preview-help-answer", topicId: "preview-help-solved", authorId: moderatorId, parentPostId: "preview-help-solved-post", body: "Use a bounded retry and preserve the form.", createdAt: at(-2 * day + 2 * hour) },
+      ].map(row => ({ ...row, visibilityVersion: 0, bodyRevisionId: row.id + "-body", sourceLocale: "en",
+        solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null })),
     ],
     attachments: [{
       id: P0_ATTACHMENT_ID, postId: "p0-first-post",

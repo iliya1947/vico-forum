@@ -9,11 +9,10 @@ import type { PreviewRawBaseline } from "./raw-baseline";
 import type { P2SettingsState } from "./settings-state";
 import { asc, desc, titleRevision, bodyRevision, createP2ForumState, type P2ForumState, type Topic } from "./forum-state";
 
+import { createP2HelpReader, type HelpReader } from "./help-reader";
+
 type Settings = Pick<P2SettingsState, "readPresence" | "showOnline">;
-type OrdinaryReader = Omit<ForumReader, "readHelpSolutionsAll" | "readHelpSolutionsOpen" | "readHelpSolutionsActive"
-  | "readHelpSolutionsNeedsAttention" | "readHelpAttentionCases" | "readHelpAttentionCounts" | "readHelpSolutionsSolved"
-  | "readHelpSolutionsMine" | "readHelpSolutionsWantToHelp" | "readHelpSolutionsForMe"
-  | "searchHelpSolutionsSimilar" | "readPendingHelpDuplicateAppeal" | "readHelpSignal">;
+type OrdinaryReader = Omit<ForumReader, keyof HelpReader>;
 
 function keyset<T extends { id: string }>(rows: T[], date: (item: T) => Date,
   before?: { createdAt: Date; targetId: string }) {
@@ -102,7 +101,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
       const original = originalId && state.visibleTopic(originalId);
       return { id, sectionId: topic.sectionId, authorId: topic.authorId, title: titleRevision(topic),
         isSolved: topic.isSolved, isClosed: topic.isClosed, closureVersion: topic.closureVersion,
-        visibilityVersion: topic.visibilityVersion, bestAnswerPostId: topic.bestAnswerPostId && state.visiblePost(topic.bestAnswerPostId) ? topic.bestAnswerPostId : null,
+        visibilityVersion: topic.visibilityVersion, bestAnswerPostId: topic.bestAnswerPostId,
         createdAt: topic.createdAt, needsDetails: topic.needsDetails,
         duplicateOf: original ? { id: original.id, title: original.title } : originalId ? { id: "", title: "", unavailable: true } : null,
         ...(duplicate ? { duplicateRelationshipId: duplicate.id } : {}),
@@ -249,12 +248,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
     },
     async countUnreadReplyNotifications(userId) { return notices(userId).filter(row => ordinary(row.kind) && row.readAt === null).length; },
   };
-  // Transitional during B10 only: the Help group will replace this strict
-  // missing-method diagnostic with the remaining typed methods.
-  return new Proxy(configured, { get(target, property, receiver) {
-    if (Reflect.has(target, property)) return Reflect.get(target, property, receiver);
-    throw new Error("P2 forum reader capability not configured: " + String(property));
-  } }) as ForumReader;
+  return { ...configured, ...createP2HelpReader(state) };
 }
 
 export function createP2PublicReadContext(baseline: PreviewRawBaseline, settings?: Settings,

@@ -147,6 +147,10 @@ export function createP2DomainFacts(core: Core): PreviewRawDomainFacts {
         originalContent: core.posts[1]!.body, sourceLocale: "en", createdAt: at(-3 * day + 60 * 60 * 1000) },
       { id: "preview-review-reply-revision", kind: "post-body", contentId: reviewReplyId,
         originalContent: core.posts[2]!.body, sourceLocale: "en", createdAt: at(-3 * day + 2 * 60 * 60 * 1000) },
+      ...core.topics.filter(row => row.id.startsWith("preview-help-")).map(row => ({ id: row.titleRevisionId,
+        kind: "topic-title" as const, contentId: row.id, originalContent: row.title, sourceLocale: row.sourceLocale, createdAt: row.createdAt })),
+      ...core.posts.filter(row => row.id.startsWith("preview-help-")).map(row => ({ id: row.bodyRevisionId,
+        kind: "post-body" as const, contentId: row.id, originalContent: row.body, sourceLocale: row.sourceLocale, createdAt: row.createdAt })),
     ],
     tags: [{ key: "typescript", name: "TypeScript" }],
     notifications: [
