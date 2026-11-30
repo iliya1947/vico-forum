@@ -1051,6 +1051,140 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
   return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: true, version: String(version), historyEventId };
 }
 
+
+/** Resolve the post's topic first, then lock the topic before the post and actor. */
+async function lockVisibleSourceLocalePost(
+  tx: Pick<ForumTransaction, "select">, postId: string, expectedTopicId?: string,
+): Promise<{ topicId: string; authorId: string; revisionId: string }> {
+  const [location] = await tx.select({ topicId: forumPosts.topicId })
+    .from(forumPosts).where(eq(forumPosts.id, postId));
+  if (!location || (expectedTopicId !== undefined && location.topicId !== expectedTopicId)) throw new ForumEntityNotFoundError("source locale content does not exist");
+  const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
+    .from(forumTopics).where(eq(forumTopics.id, location.topicId)).for("no key update");
+  if (!topic || topic.isHidden)
+    throw new ForumEntityNotFoundError("source locale content does not exist");
+  const [post] = await tx.select({
+    topicId: forumPosts.topicId, isHidden: forumPosts.isHidden,
+    authorId: forumPosts.authorId, revisionId: forumPosts.currentRevisionId,
+  }).from(forumPosts).where(eq(forumPosts.id, postId)).for("no key update");
+  if (!post || post.isHidden || post.topicId !== location.topicId)
+    throw new ForumEntityNotFoundError("source locale content does not exist");
+  return post;
+}
+
+type SourceLocaleTransaction = Pick<ForumTransaction, "select" | "update" | "insert" | "execute">;
+type RevisionWriteResult = { revision: ForumRevisionContent; historyEventId: string | null };
+
+/** The caller holds the native content and actor locks. The immutable revision,
+ * current-revision CAS and original History producer are shared with web writes. */
+async function writeTopicTitleRevision(
+  tx: SourceLocaleTransaction, topicId: string, expectedRevisionId: string,
+  revision: ForumRevisionContent, authorId: string, correctionScope?: "own" | "any",
+): Promise<RevisionWriteResult> {
+  const [previous] = correctionScope === "any" ? await tx.select({ sourceLocale: forumTopicTitleRevisions.sourceLocale })
+    .from(forumTopicTitleRevisions).where(eq(forumTopicTitleRevisions.id, expectedRevisionId)) : [];
+  await tx.insert(forumTopicTitleRevisions).values({ ...revision, topicId, authorId });
+  const updated = await tx.update(forumTopics).set({ currentTitleRevisionId: revision.id })
+    .where(and(eq(forumTopics.id, topicId), eq(forumTopics.currentTitleRevisionId, expectedRevisionId)))
+    .returning({ id: forumTopics.id });
+  if (updated.length === 0) throw new ConcurrentRevisionError("topic title current revision changed");
+  const historyEventId = previous && previous.sourceLocale !== revision.sourceLocale
+    ? await appendForumHistory(tx, authorId, { action: "topic.sourceLocaleCorrected", targetType: "topic", targetId: topicId,
+        context: { before: previous.sourceLocale, after: revision.sourceLocale, previousRevisionId: expectedRevisionId, revisionId: revision.id } })
+    : null;
+  return { revision, historyEventId };
+}
+
+async function writePostBodyRevision(
+  tx: SourceLocaleTransaction, postId: string, expectedRevisionId: string,
+  revision: ForumRevisionContent, authorId: string, correctionScope?: "own" | "any",
+): Promise<RevisionWriteResult> {
+  const [previous] = correctionScope === "any" ? await tx.select({ sourceLocale: forumPostRevisions.sourceLocale })
+    .from(forumPostRevisions).where(eq(forumPostRevisions.id, expectedRevisionId)) : [];
+  await tx.insert(forumPostRevisions).values({ ...revision, postId, authorId });
+  const updated = await tx.update(forumPosts).set({ currentRevisionId: revision.id })
+    .where(and(eq(forumPosts.id, postId), eq(forumPosts.currentRevisionId, expectedRevisionId)))
+    .returning({ id: forumPosts.id });
+  if (updated.length === 0) throw new ConcurrentRevisionError("post body current revision changed");
+  let historyEventId: string | null = null;
+  if (previous && previous.sourceLocale !== revision.sourceLocale) {
+    const [post] = await tx.select({ topicId: forumPosts.topicId }).from(forumPosts).where(eq(forumPosts.id, postId));
+    historyEventId = await appendForumHistory(tx, authorId, { action: "post.sourceLocaleCorrected", targetType: "post", targetId: postId,
+      context: { topicId: post.topicId, before: previous.sourceLocale, after: revision.sourceLocale,
+        previousRevisionId: expectedRevisionId, revisionId: revision.id } });
+  }
+  return { revision, historyEventId };
+}
+
+export interface SourceLocalePreparation extends TopicFlagPreparation {
+  postId: string | null;
+  revisionId: string;
+  sourceLocale: string;
+  postVisibilityVersion: number | null;
+}
+
+async function readSourceLocalePreparation(
+  database: Pick<ForumTransaction, "select">, topicId: string, postId: string | null,
+): Promise<SourceLocalePreparation | undefined> {
+  const flags = await readTopicFlagPreparation(database, topicId);
+  if (!flags) return undefined;
+  if (postId === null) {
+    const [title] = await database.select({ sourceLocale: forumTopicTitleRevisions.sourceLocale })
+      .from(forumTopicTitleRevisions).where(and(eq(forumTopicTitleRevisions.topicId, topicId),
+        eq(forumTopicTitleRevisions.id, flags.titleRevisionId)));
+    return title && { ...flags, postId, revisionId: flags.titleRevisionId, sourceLocale: title.sourceLocale, postVisibilityVersion: null };
+  }
+  const [post] = await database.select({ revisionId: forumPostRevisions.id, sourceLocale: forumPostRevisions.sourceLocale,
+    postVisibilityVersion: forumPosts.visibilityVersion }).from(forumPosts)
+    .innerJoin(forumPostRevisions, and(eq(forumPostRevisions.postId, forumPosts.id),
+      eq(forumPostRevisions.id, forumPosts.currentRevisionId)))
+    .where(and(eq(forumPosts.id, postId), eq(forumPosts.topicId, topicId), eq(forumPosts.isHidden, false)));
+  return post && { ...flags, postId, ...post };
+}
+
+/** Prepared administrative correction. The caller normalizes sourceLocale with
+ * the existing service validator, owns the transaction and persists its receipt
+ * on the same connection. Native topic → post → actor ordering is unchanged. */
+export async function applySourceLocaleCorrection(
+  tx: SourceLocaleTransaction,
+  input: { topicId: string; postId: string | null; sourceLocale: string; actorId: string },
+  measureAdmission: typeof assertNoActiveUserMeasureRestriction,
+  prepared: { admit: () => Promise<SourceLocalePreparation> },
+): Promise<{ changed: boolean; revisionId: string; historyEventId: string | null }> {
+  if (input.postId === null) {
+    const [topic] = await tx.select({ isHidden: forumTopics.isHidden }).from(forumTopics)
+      .where(eq(forumTopics.id, input.topicId)).for("no key update");
+    if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
+  } else {
+    await lockVisibleSourceLocalePost(tx, input.postId, input.topicId);
+  }
+  await assertActiveAccountForDrizzleMutation(tx, input.actorId);
+  await measureAdmission(tx, input.actorId, "admin.forum");
+  const expected = await prepared.admit();
+  const current = await readSourceLocalePreparation(tx, input.topicId, input.postId);
+  if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+      (Object.keys(current) as (keyof SourceLocalePreparation)[]).some(key => current[key] !== expected[key]))
+    throw new ForumStateConflictError("source locale baseline changed");
+  if (current.sourceLocale === input.sourceLocale)
+    return { changed: false, revisionId: current.revisionId, historyEventId: null };
+  const [source] = input.postId === null
+    ? await tx.select({ originalContent: forumTopicTitleRevisions.originalContent }).from(forumTopicTitleRevisions)
+        .where(and(eq(forumTopicTitleRevisions.topicId, input.topicId), eq(forumTopicTitleRevisions.id, current.revisionId)))
+    : await tx.select({ originalContent: forumPostRevisions.originalContent }).from(forumPostRevisions)
+        .where(and(eq(forumPostRevisions.postId, input.postId), eq(forumPostRevisions.id, current.revisionId)));
+  if (!source) throw new ForumEntityNotFoundError("current source revision does not exist");
+  const revision = { id: crypto.randomUUID(), originalContent: source.originalContent, sourceLocale: input.sourceLocale };
+  try {
+    const result = input.postId === null
+      ? await writeTopicTitleRevision(tx, input.topicId, current.revisionId, revision, input.actorId, "any")
+      : await writePostBodyRevision(tx, input.postId, current.revisionId, revision, input.actorId, "any");
+    return { changed: true, revisionId: result.revision.id, historyEventId: result.historyEventId };
+  } catch (error) {
+    if (error instanceof ConcurrentRevisionError) throw new ForumStateConflictError("source locale current revision changed");
+    throw error;
+  }
+}
+
 export class DrizzleForumRepository {
   constructor(
     private readonly database: NodePgDatabase,
@@ -2750,6 +2884,11 @@ export class DrizzleForumRepository {
 
   readTopicSolutionPreparation(topicId: string, postId: string | null): Promise<TopicSolutionPreparation | undefined> {
     return this.database.transaction(tx => readTopicSolutionPreparation(tx, topicId, postId),
+      { accessMode: "read only", isolationLevel: "repeatable read" });
+  }
+
+  readSourceLocalePreparation(topicId: string, postId: string | null): Promise<SourceLocalePreparation | undefined> {
+    return this.database.transaction(tx => readSourceLocalePreparation(tx, topicId, postId),
       { accessMode: "read only", isolationLevel: "repeatable read" });
   }
 
@@ -5323,26 +5462,6 @@ export class DrizzleForumRepository {
     };
   }
 
-  /** Resolve the post's topic first, then lock the topic before the post and actor. */
-  private async lockVisibleSourceLocalePost(
-    tx: Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0], postId: string,
-  ): Promise<{ authorId: string; revisionId: string }> {
-    const [location] = await tx.select({ topicId: forumPosts.topicId })
-      .from(forumPosts).where(eq(forumPosts.id, postId));
-    if (!location) throw new ForumEntityNotFoundError("source locale content does not exist");
-    const [topic] = await tx.select({ isHidden: forumTopics.isHidden })
-      .from(forumTopics).where(eq(forumTopics.id, location.topicId)).for("no key update");
-    if (!topic || topic.isHidden)
-      throw new ForumEntityNotFoundError("source locale content does not exist");
-    const [post] = await tx.select({
-      topicId: forumPosts.topicId, isHidden: forumPosts.isHidden,
-      authorId: forumPosts.authorId, revisionId: forumPosts.currentRevisionId,
-    }).from(forumPosts).where(eq(forumPosts.id, postId)).for("no key update");
-    if (!post || post.isHidden || post.topicId !== location.topicId)
-      throw new ForumEntityNotFoundError("source locale content does not exist");
-    return post;
-  }
-
   /** Same-locale source correction is a success boundary even without a new revision. */
   async admitSourceLocaleNoop(input: {
     kind: "topic" | "post"; contentId: string; expectedRevisionId: string;
@@ -5359,7 +5478,7 @@ export class DrizzleForumRepository {
           throw new ForumEntityNotFoundError("source locale content does not exist");
         content = topic;
       } else {
-        content = await this.lockVisibleSourceLocalePost(tx, input.contentId);
+        content = await lockVisibleSourceLocalePost(tx, input.contentId);
       }
       if (content.revisionId !== input.expectedRevisionId)
         throw new ForumStateConflictError("source locale current revision changed");
@@ -5410,35 +5529,16 @@ export class DrizzleForumRepository {
       if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
       await assertActiveAccountForDrizzleMutation(tx, authorId);
       if (correctionScope === "any") await this.measureAdmission(tx, authorId, "admin.forum");
-      const [previous]=correctionScope==="any"?await tx.select({sourceLocale:forumTopicTitleRevisions.sourceLocale}).from(forumTopicTitleRevisions).where(eq(forumTopicTitleRevisions.id,expectedRevisionId)):[];
-      await tx.insert(forumTopicTitleRevisions).values({ ...revision, topicId, authorId });
-      const updated = await tx.update(forumTopics)
-        .set({ currentTitleRevisionId: revision.id })
-        .where(and(eq(forumTopics.id, topicId), eq(forumTopics.currentTitleRevisionId, expectedRevisionId)))
-        .returning({ id: forumTopics.id });
-      if (updated.length === 0) throw new ConcurrentRevisionError("topic title current revision changed");
-      if(previous && previous.sourceLocale!==revision.sourceLocale)await appendForumHistory(tx,authorId,{action:"topic.sourceLocaleCorrected",targetType:"topic",targetId:topicId,context:{before:previous.sourceLocale,after:revision.sourceLocale,previousRevisionId:expectedRevisionId,revisionId:revision.id}});
-      return revision;
+      return (await writeTopicTitleRevision(tx, topicId, expectedRevisionId, revision, authorId, correctionScope)).revision;
     });
   }
 
   async revisePostBody(postId: string, expectedRevisionId: string, revision: ForumRevisionContent, authorId: string, correctionScope?: "own" | "any") {
     return this.database.transaction(async (tx) => {
-      await this.lockVisibleSourceLocalePost(tx, postId);
+      await lockVisibleSourceLocalePost(tx, postId);
       await assertActiveAccountForDrizzleMutation(tx, authorId);
       if (correctionScope === "any") await this.measureAdmission(tx, authorId, "admin.forum");
-      const [previous]=correctionScope==="any"?await tx.select({sourceLocale:forumPostRevisions.sourceLocale}).from(forumPostRevisions).where(eq(forumPostRevisions.id,expectedRevisionId)):[];
-      await tx.insert(forumPostRevisions).values({ ...revision, postId, authorId });
-      const updated = await tx.update(forumPosts)
-        .set({ currentRevisionId: revision.id })
-        .where(and(eq(forumPosts.id, postId), eq(forumPosts.currentRevisionId, expectedRevisionId)))
-        .returning({ id: forumPosts.id });
-      if (updated.length === 0) throw new ConcurrentRevisionError("post body current revision changed");
-      if(previous && previous.sourceLocale!==revision.sourceLocale){
-        const [post]=await tx.select({topicId:forumPosts.topicId}).from(forumPosts).where(eq(forumPosts.id,postId));
-        await appendForumHistory(tx,authorId,{action:"post.sourceLocaleCorrected",targetType:"post",targetId:postId,context:{topicId:post.topicId,before:previous.sourceLocale,after:revision.sourceLocale,previousRevisionId:expectedRevisionId,revisionId:revision.id}});
-      }
-      return revision;
+      return (await writePostBodyRevision(tx, postId, expectedRevisionId, revision, authorId, correctionScope)).revision;
     });
   }
 
