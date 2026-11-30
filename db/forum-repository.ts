@@ -815,7 +815,7 @@ export interface TopicSolutionPreparation extends TopicFlagPreparation {
 type SolutionRead = Pick<ForumTransaction, "select">;
 type SolutionTransaction = Pick<ForumTransaction, "select" | "update" | "insert" | "execute">;
 type PreparedSolution = { expected: TopicSolutionPreparation; admit: () => Promise<TopicSolutionPreparation> };
-type SolutionResult = { changed: boolean; version: string; historyEventId: string | null };
+type SolutionResult = { changed: boolean; version: string; historyEventId: string | null; supersededSignalIds: string[] };
 
 /** The exact affected pending set is determined by the same native predicates
  * as the writers. Topic locking serializes creation/review/withdrawal of
@@ -908,8 +908,9 @@ export async function applyTopicSolved(tx: SolutionTransaction, topicId: string,
   if (topic.solutionVersion >= 2147483647) throw new ForumStateConflictError("solution version exhausted");
   const version = topic.solutionVersion + 1;
   await tx.update(forumTopics).set({ isSolved: true, solutionVersion: version }).where(eq(forumTopics.id, topicId));
+  const supersededSignalIds: string[] = [];
   if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-    await tx.update(forumHelpSignals)
+    const superseded = await tx.update(forumHelpSignals)
       .set({
         status: "superseded",
         resolvedByUserId: actorId,
@@ -919,10 +920,11 @@ export async function applyTopicSolved(tx: SolutionTransaction, topicId: string,
         eq(forumHelpSignals.topicId, topicId),
         eq(forumHelpSignals.kind, "duplicate"),
         eq(forumHelpSignals.status, "pending"),
-      ));
+      )).returning({ id: forumHelpSignals.id });
+    supersededSignalIds.push(...superseded.map(row => row.id));
   }
   const historyEventId = scope === "any" ? await appendForumHistory(tx,actorId,{action:"topic.solved",targetType:"topic",targetId:topicId,context:{before:false,after:true}}) : null;
-  return { changed: true, version: String(version), historyEventId };
+  return { changed: true, version: String(version), historyEventId, supersededSignalIds: supersededSignalIds.sort() };
 }
 
 export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, postId: string, actorId: string,
@@ -993,10 +995,11 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
   // Active same-answer selection is a genuine no-op; inactive/missing
   // actors are still denied before this success boundary.
   if (topic.bestAnswerPostId === postId) {
-    return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: false, version: String(topic.solutionVersion), historyEventId: null };
+    return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: false, version: String(topic.solutionVersion), historyEventId: null, supersededSignalIds: [] };
   }
   if (topic.solutionVersion >= 2147483647) throw new ForumStateConflictError("solution version exhausted");
   const version = topic.solutionVersion + 1;
+  const supersededSignalIds: string[] = [];
   if (
     topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID
   ) {
@@ -1011,7 +1014,7 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
           eq(forumPosts.topicId, topicId),
           eq(forumPosts.id, topic.bestAnswerPostId),
         ));
-      await tx.update(forumHelpSignals)
+      const superseded = await tx.update(forumHelpSignals)
         .set({
           status: "superseded",
           resolvedByUserId: actorId,
@@ -1022,7 +1025,8 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
           eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
           eq(forumHelpSignals.status, "pending"),
           inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
-        ));
+        )).returning({ id: forumHelpSignals.id });
+      supersededSignalIds.push(...superseded.map(row => row.id));
     }
     await tx.update(forumPosts)
       .set({
@@ -1034,7 +1038,7 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
         eq(forumPosts.topicId, topicId),
         eq(forumPosts.id, postId),
       ));
-    await tx.update(forumHelpSignals)
+    const superseded = await tx.update(forumHelpSignals)
       .set({
         status: "superseded",
         resolvedByUserId: actorId,
@@ -1044,11 +1048,12 @@ export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, 
         eq(forumHelpSignals.topicId, topicId),
         eq(forumHelpSignals.kind, "duplicate"),
         eq(forumHelpSignals.status, "pending"),
-      ));
+      )).returning({ id: forumHelpSignals.id });
+    supersededSignalIds.push(...superseded.map(row => row.id));
   }
   await tx.update(forumTopics).set({ bestAnswerPostId: postId, solutionVersion: version }).where(eq(forumTopics.id, topicId));
   const historyEventId = scope === "any" ? await appendForumHistory(tx,actorId,{action:"topic.bestAnswerChanged",targetType:"topic",targetId:topicId,context:{before:topic.bestAnswerPostId,after:postId}}) : null;
-  return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: true, version: String(version), historyEventId };
+  return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: true, version: String(version), historyEventId, supersededSignalIds: supersededSignalIds.sort() };
 }
 
 
