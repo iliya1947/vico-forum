@@ -138,7 +138,7 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
       const receipt = replay(key, signature);
       if (receipt) return { topicId: receipt.topicId };
       own(authorId, "topics.create");
-      if (!baseline.sections.some(row => row.id === sectionId)) throw new ForumEntityNotFoundError("section does not exist");
+      if (!state.sections.some(row => row.id === sectionId)) throw new ForumEntityNotFoundError("section does not exist");
       const topicId = crypto.randomUUID(), postId = crypto.randomUUID(), createdAt = state.now();
       const topic: Topic = { id: topicId, sectionId, authorId, title, titleRevisionId: crypto.randomUUID(), sourceLocale: "und",
         createdAt, hidden: false, isClosed: false, closureVersion: 0, visibilityVersion: 0,

@@ -1,4 +1,6 @@
 import type { AuthUser } from "../../auth/request-context";
+import type { AdminHistoryChange, AdminHistoryEvent } from "../../../db/admin-history";
+import type { CategoryStructure, SectionStructure } from "../../../db/forum-structure";
 import type { PreviewRawBaseline, PreviewRawTopic, PreviewRawPost } from "./raw-baseline";
 import type { PreviewRawRevision } from "./domain-facts";
 import type { ForumHelpSignal, ForumHelpDuplicateAppeal, ForumRevisionContent } from "../../../db/forum-repository";
@@ -29,6 +31,10 @@ export const blankProfile: ProfileFields = { bio: "", githubUrl: null, websiteUr
 export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers: () => readonly AuthUser[] = () => []) {
   let lastTime = baseline.referenceTime.getTime();
   const now = () => new Date(lastTime = Math.max(lastTime + 1, Date.now()));
+  const categories: CategoryStructure[] = baseline.categories.map((row, index) => ({ ...row, sortPosition: String(index) }));
+  const sections: SectionStructure[] = baseline.sections.map((row, index) => ({ ...row, sortPosition: String(index) }));
+  const structure = { version: "0", locationVersions: new Map<string, string>() };
+  const history: (AdminHistoryEvent & { position: string })[] = [];
   const topics = new Map<string, Topic>(baseline.topics.map(row => [row.id, {
     ...row, hidden: false, pinnedAt: row.isPinned ? row.createdAt : null, tags: [...row.tags],
   }]));
@@ -82,13 +88,20 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
       ...(profiles.get(id) ?? blankProfile),
     }, row.state);
   };
+  function recordHistory(actorId: string, change: AdminHistoryChange) {
+    const actor = user(actorId);
+    if (!actor) throw new Error("preview history actor missing");
+    history.push({ id: crypto.randomUUID(), position: String(history.length + 1), at: now().toISOString(),
+      actorId, actorLabel: Array.from(actor.identity.name).slice(0, 200).join(""), change,
+      reason: "reason" in change ? change.reason ?? null : null });
+  }
   const author = (id: string) => {
     const row = publicUser(id);
     return { authorName: row.name, ...(row.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}) };
   };
   const location = (row: Topic) => {
-    const section = baseline.sections.find(item => item.id === row.sectionId);
-    const category = baseline.categories.find(item => item.id === section?.categoryId);
+    const section = sections.find(item => item.id === row.sectionId);
+    const category = categories.find(item => item.id === section?.categoryId);
     if (!section || !category) throw new Error("preview topic has no location");
     return { section: { id: section.id, name: section.name }, category: { id: category.id, name: category.name } };
   };
@@ -120,7 +133,7 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
     return { topicId, state, lastReadPostId, firstUnreadPostId, latestPostId };
   };
   const attachments = createP2AttachmentState(baseline, id => Boolean(visiblePost(id)));
-  return { baseline, now, topics, posts, revisions, tags, profiles, bookmarks, watches, mutes, blocks, readStates,
+  return { baseline, now, categories, sections, structure, history, recordHistory, topics, posts, revisions, tags, profiles, bookmarks, watches, mutes, blocks, readStates,
     notifications, duplicates, signals, receipts, visibleTopic, visiblePost, topic, post, allUsers, user, publicUser,
     author, location, discoveryLocation, thread, visibleThread, activity, replyCount, topicTags, readState, attachments };
 }

@@ -42,7 +42,7 @@ export function createP2HelpReader(state: P2ForumState): HelpReader {
   };
   function page(filters: ForumHelpSolutionsFilters = {}, filter: (topic: Topic) => boolean = () => true,
     limit?: number, visibility?: ForumHelpAttentionVisibility, rank?: (topic: Topic) => number) {
-    const category = state.baseline.categories.find(row => row.id === HELP_SOLUTIONS_CATEGORY_ID);
+    const category = state.categories.find(row => row.id === HELP_SOLUTIONS_CATEGORY_ID);
     if (!category) return undefined;
     const questions = help().filter(filter).sort((a, b) => (rank ? rank(b) - rank(a) : 0) || order(a, b))
       .map(topic => ({ ...question(topic), ...(visibility ? { attention: attention(topic, visibility) } : {}) }))
@@ -51,7 +51,7 @@ export function createP2HelpReader(state: P2ForumState): HelpReader {
         && (!filters.quality || row.needsDetails === (filters.quality === "needs-details"))
         && (!filters.relation || Boolean(row.duplicateOf) === (filters.relation === "duplicate"))
         && (!visibility || row.attention?.totalSignals || row.attention?.appeal || row.attention?.reviewRequired));
-    return { ...category, questions: limit === undefined ? questions : questions.slice(0, limit) };
+    return { id: category.id, name: category.name, questions: limit === undefined ? questions : questions.slice(0, limit) };
   }
   const cases = (visibility: ForumHelpAttentionVisibility) => {
     const signals: ForumAttentionQueueCase[] = pendingSignals(visibility).map(row => ({

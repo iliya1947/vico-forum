@@ -7,6 +7,17 @@ import {
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
+import { createP2StructureCapabilities } from "./structure-state";
+import { createP2HiddenQueue } from "./hidden-queue";
+import { adminForumContext } from "../../admin/forum.server";
+import { adminUsersContext } from "../../admin/users.server";
+import { adminHistoryContext } from "../../admin/history.server";
+import { forumStructureReaderContext } from "../../admin/structure.server";
+import { forumStructureWriterContext } from "../../admin/structure-actions.server";
+import { topicMoveWriterContext } from "../../forum/topic-move.server";
+import { hiddenQueueContext } from "../../admin/visibility-queue.server";
+import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
+import { UserMeasureRestrictedError } from "../../../db/user-measures-error";
 import { createP2ForumWriter } from "./forum-writer";
 import { forumWriterContext } from "../../forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../../forum/attachment-request-context";
@@ -621,6 +632,23 @@ export function createP2AuthSessionFlow(
       context.set(authorizationContext,
         createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
           authorizationState, currentActor));
+      const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
+        if (currentActor() !== id) throw new AccountMissingError();
+        assertActive(id);
+        if (restriction && id !== baseline.ownerUserId && baseline.domains.measures.some(row =>
+          row.targetUserId === id && row.liftedAt === null && row.createdAt <= baseline.referenceTime
+          && (row.expiresAt === null || row.expiresAt > baseline.referenceTime) && row.restrictions.includes(restriction))) {
+          throw new UserMeasureRestrictedError(restriction);
+        }
+      };
+      const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit);
+      context.set(adminForumContext, structure.adminForum);
+      context.set(adminUsersContext, structure.adminUsers);
+      context.set(adminHistoryContext, structure.adminHistory);
+      context.set(forumStructureReaderContext, structure.reader);
+      context.set(forumStructureWriterContext, structure.writer);
+      context.set(topicMoveWriterContext, structure.move);
+      context.set(hiddenQueueContext, createP2HiddenQueue(forum, context.get(authorizationContext), admit));
       const capabilities = settings.forRequest(currentActor,
         id => runtime.transientAuthorizationUsers().some(user => user.id === id));
       context.set(registrationSettingsContext, capabilities.registrationSettings);

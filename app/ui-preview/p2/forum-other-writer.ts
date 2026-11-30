@@ -122,7 +122,13 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       const row = state.topics.get(input.topicId);
       if (!row) return missing("topic does not exist");
       const result = visibilityChange(row, row.titleRevisionId, input);
-      if (result.changed) state.topics.set(row.id, { ...row, hidden: result.hidden, visibilityVersion: result.visibilityVersion });
+      if (result.changed) {
+        state.topics.set(row.id, { ...row, hidden: result.hidden, visibilityVersion: result.visibilityVersion });
+        state.recordHistory(input.actorId, { action: result.hidden ? "topic.hidden" : "topic.restored",
+          targetType: "topic", targetId: row.id, targetLabel: "topic:" + row.id, reason: input.reason.trim(),
+          context: { topicId: row.id, before: row.hidden, after: result.hidden, previousVersion: row.visibilityVersion,
+            version: result.visibilityVersion, observedRevisionId: input.expectedRevisionId } });
+      }
       return result;
     },
     async setPostVisibility(input) {
@@ -130,7 +136,13 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       const row = state.posts.get(input.postId);
       if (!row || row.topicId !== input.topicId) return missing("post does not exist in topic");
       const result = visibilityChange(row, row.bodyRevisionId, input);
-      if (result.changed) state.posts.set(row.id, { ...row, hidden: result.hidden, visibilityVersion: result.visibilityVersion });
+      if (result.changed) {
+        state.posts.set(row.id, { ...row, hidden: result.hidden, visibilityVersion: result.visibilityVersion });
+        state.recordHistory(input.actorId, { action: result.hidden ? "post.hidden" : "post.restored",
+          targetType: "post", targetId: row.id, targetLabel: "post:" + row.id, reason: input.reason.trim(),
+          context: { topicId: row.topicId, postId: row.id, before: row.hidden, after: result.hidden,
+            previousVersion: row.visibilityVersion, version: result.visibilityVersion, observedRevisionId: input.expectedRevisionId } });
+      }
       return result;
     },
     async correctTopicTitleSourceLocale({ actorId, topicId, expectedRevisionId, scope, sourceLocale }) {

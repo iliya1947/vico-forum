@@ -27,15 +27,18 @@ function keyset<T extends { id: string }>(rows: T[], date: (item: T) => Date,
 export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Settings,
   state: P2ForumState = createP2ForumState(baseline), authorization?: AuthorizationCapability): ForumReader {
   const topics = () => [...state.topics.values()].filter(row => !row.hidden);
-  const ordinarySections = () => baseline.sections.filter(row => row.id !== HELP_SOLUTIONS_SERVICE_SECTION_ID);
+  const order = (a: { sortPosition: string }, b: { sortPosition: string }) => BigInt(a.sortPosition) < BigInt(b.sortPosition) ? -1 : BigInt(a.sortPosition) > BigInt(b.sortPosition) ? 1 : 0;
+  const ordinarySections = () => state.sections.filter(row => row.id !== HELP_SOLUTIONS_SERVICE_SECTION_ID)
+    .sort(order).map(({ id, name, categoryId }) => ({ id, name, categoryId }));
   const inSection = (id: string) => topics().filter(row => row.sectionId === id);
   const activityOrder = (a: Topic, b: Topic) => state.activity(b).getTime() - state.activity(a).getTime() || b.id.localeCompare(a.id);
   const basic = (row: Topic) => ({ id: row.id, title: row.title, ...state.author(row.authorId) });
   const summary = (row: Topic) => ({ ...basic(row), ...state.discoveryLocation(row) });
   const publicFields = (row: Topic) => ({ ...summary(row), postCount: state.visibleThread(row.id).length, tags: state.topicTags(row) });
   const sectionSummary = (row: Topic) => ({ ...basic(row), activityAt: state.activity(row) });
-  const categoryOrder = [...baseline.categories].sort((a, b) =>
-    Number(b.id === HELP_SOLUTIONS_CATEGORY_ID) - Number(a.id === HELP_SOLUTIONS_CATEGORY_ID));
+  const categoryOrder = () => [...state.categories].sort((a, b) =>
+    Number(b.id === HELP_SOLUTIONS_CATEGORY_ID) - Number(a.id === HELP_SOLUTIONS_CATEGORY_ID) || order(a, b))
+    .map(({ id, name }) => ({ id, name }));
   const ordinary = (kind: string) => kind === "reply" || kind === "mention";
   const notices = (id: string) => [...state.notifications.values()].filter(row => row.recipientId === id)
     .sort((a, b) => Number(a.readAt !== null) - Number(b.readAt !== null) || desc(a, b));
@@ -53,13 +56,13 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
   }
   const configured: OrdinaryReader = {
     async listCategories() {
-      return categoryOrder.map(row => ({ ...row, sectionCount: ordinarySections().filter(section => section.categoryId === row.id).length }));
+      return categoryOrder().map(row => ({ ...row, sectionCount: ordinarySections().filter(section => section.categoryId === row.id).length }));
     },
     async readAdminOverviewCounts() {
-      return { categories: baseline.categories.length, sections: ordinarySections().length, topics: state.topics.size, posts: state.posts.size };
+      return { categories: state.categories.length, sections: ordinarySections().length, topics: state.topics.size, posts: state.posts.size };
     },
     async readHomepage() {
-      return categoryOrder.map(row => {
+      return categoryOrder().map(row => {
         const sections = ordinarySections().filter(section => section.categoryId === row.id).map(section => ({
           id: section.id, name: section.name, topicCount: inSection(section.id).length,
           messageCount: inSection(section.id).reduce((sum, topic) => sum + state.visibleThread(topic.id).length, 0),
@@ -71,9 +74,9 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
     },
     async readCategory(id, pinnedTopicsPerSection = 10) {
       if (!Number.isInteger(pinnedTopicsPerSection) || pinnedTopicsPerSection < 1 || pinnedTopicsPerSection > 10) throw new RangeError("invalid pin limit");
-      const category = baseline.categories.find(row => row.id === id);
+      const category = state.categories.find(row => row.id === id);
       if (!category) return undefined;
-      return { ...category, sections: ordinarySections().filter(row => row.categoryId === id).map(row => {
+      return { id: category.id, name: category.name, sections: ordinarySections().filter(row => row.categoryId === id).map(row => {
         const related = inSection(row.id);
         return { id: row.id, name: row.name, topicCount: related.length,
           postCount: related.reduce((sum, topic) => sum + state.visibleThread(topic.id).length, 0),
@@ -86,9 +89,9 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
     async readSection(id) {
       const section = ordinarySections().find(row => row.id === id);
       if (!section) return undefined;
-      const category = baseline.categories.find(row => row.id === section.categoryId);
+      const category = state.categories.find(row => row.id === section.categoryId);
       if (!category) throw new Error("preview section has no category");
-      return { id, name: section.name, category: { ...category },
+      return { id, name: section.name, category: { id: category.id, name: category.name },
         topics: inSection(id).sort(asc).map(row => ({ id: row.id, title: titleRevision(row), ...state.author(row.authorId),
           postCount: state.visibleThread(row.id).length, createdAt: row.createdAt, isPinned: row.isPinned, tags: state.topicTags(row) })) };
     },

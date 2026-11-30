@@ -47,9 +47,9 @@ describe("P2 production context contract inventory", () => {
     const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date("2026-11-24T10:00:00Z")), "owner");
     const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
     expect(() => context.get(authMailRuntimeContext)).toThrow();
-    expect(() => context.get(forumStructureReaderContext)).toThrow();
-    expect(() => context.get(forumStructureWriterContext)).toThrow();
-    expect(() => context.get(topicMoveWriterContext)).toThrow();
-    expect(() => context.get(hiddenQueueContext)).toThrow();
+    expect(context.get(forumStructureReaderContext).readMoveContext).toBeTypeOf("function");
+    expect(context.get(forumStructureWriterContext).createCategory).toBeTypeOf("function");
+    expect(context.get(topicMoveWriterContext).moveTopic).toBeTypeOf("function");
+    expect(context.get(hiddenQueueContext).list).toBeTypeOf("function");
   });
 });
