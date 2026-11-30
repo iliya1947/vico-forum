@@ -29,12 +29,10 @@ try {
   // Distinct private fixture marker, never included in GitHub transport.
   await client.query("insert into forum_categories(id,name,sort_position) values('stage-b-category','stage-b-private-marker',100)");
   await client.query("insert into forum_sections(id,category_id,name,sort_position) values('stage-b-section','stage-b-category','Stage B section',100)");
-  await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
-    [crypto.randomUUID(), config.ownerUserId, JSON.stringify({ previousVersion: "0", version: "1", after: { name: "stage-b-private-marker", sortPosition: "100" } })]);
   let seedTime = Date.now() - 180000;
   const repository = new DrizzleForumRepository(drizzle(client), {
     cooldownMs: 5000, now: () => new Date(seedTime += 5001),
-  });
+  }, undefined, undefined, config.ownerUserId);
   const forum = new ForumService(repository);
   for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c", "stage-f-move-visible", "stage-f-move-hidden"]) {
     await forum.createTopicWithInitialPost({
@@ -109,6 +107,10 @@ try {
   await client.query("insert into forum_help_signals(id,kind,topic_id,submitted_by_user_id,explanation) values($1,'needs-details','stage-f-signal-retained','fixture-nonowner','stage-f-private-retained-signal')", [crypto.randomUUID()]);
   await forum.setTopicVisibility({topicId:"stage-f-move-hidden",actorId:config.ownerUserId,hidden:true,
     reason:"stage-f-private-move-reason",expectedVisibilityVersion:0,expectedRevisionId:"stage-f-move-hidden-title"});
+  // The Stage B overview shows the five newest events, not the full History.
+  // Keep its independent marker newest after all Stage F seed mutations.
+  await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
+    [crypto.randomUUID(), config.ownerUserId, JSON.stringify({ previousVersion: "0", version: "1", after: { name: "stage-b-private-marker", sortPosition: "100" } })]);
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
