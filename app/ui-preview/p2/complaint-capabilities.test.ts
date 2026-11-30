@@ -155,10 +155,14 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const opened=await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:notice.id}));
     if(!(opened instanceof Response))throw new Error("notification redirect missing");
     expect(opened.headers.get("Location")).toBe(resultPath);
+    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id===notice.id)?.readAt).not.toBeNull();
     const appealFields={intent:"appeal",decisionId:own.decisionId,operationId:crypto.randomUUID(),argument:"Participant argument"};
     expect(await appeal(await f.post(resultPath,appealFields,params))).toMatchObject({ok:true});
     const appealId=(await result(await f.get(resultPath,params))).result.appeals[0]!.id;
     await f.switchTo(moderator);
+    // The reporter is a Case participant but does not own the author's notice.
+    expect(await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:notice.id})))
+      .toMatchObject({data:{error:"notFound"},init:{status:404}});
     expect((await f.queue("group2")).complaintAppeals?.appeals.find(item=>item.id===appealId)).toMatchObject({caseId,ownInitialDecision:true});
     const appealParams={caseId,appealId},appealPath=casePath+"/appeals/"+appealId;
     const appealPage=(await appealReview(await f.get(appealPath,appealParams))).data.result;
@@ -176,12 +180,35 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     const final=(await result(await f.get(resultPath,params))).result;
     expect(final).toMatchObject({initialOutcome:"confirmed",effectiveOutcome:"not-confirmed",canAppeal:false,
       appeals:[{id:appealId,ownArgument:"Participant argument",outcome:"overturned"}]});
-    expect((await notifications(await f.get("/en/notifications"))).notifications)
-      .toContainEqual(expect.objectContaining({kind:"complaint-appeal-result",caseId,appealId,actorName:null,topicId:null,postId:null}));
+    const appealNotice=(await notifications(await f.get("/en/notifications"))).notifications.find(
+      item=>item.kind==="complaint-appeal-result"&&item.caseId===caseId);
+    expect(appealNotice).toMatchObject({appealId,actorName:null,topicId:null,postId:null,readAt:null});
+    if(!appealNotice)throw new Error("preview appeal notification missing");
+    const openedAppeal=await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:appealNotice.id}));
+    if(!(openedAppeal instanceof Response))throw new Error("appeal notification redirect missing");
+    expect(openedAppeal.headers.get("Location")).toBe(resultPath+"#appeal-"+appealId);
+    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id===appealNotice.id)?.readAt).not.toBeNull();
     expect(JSON.stringify(f.base)).toBe(before);
     const reset=setup("moderator",f.base);
     expect((await reset.queue("group1")).complaintQueue?.cases.some(item=>item.id===caseId)).toBe(false);
     await expect(review(await reset.get(casePath+"/review",params))).rejects.toMatchObject({status:404});
+  });
+
+  it("opens a baseline reporter notification only for a Case participant",async()=>{
+    const base=seed(),caseId="preview-case-resolved",member=base.actorIds.member,moderator=base.actorIds.moderator;
+    const source=base.domains.notifications.find(row=>row.kind==="complaint-decision"&&row.caseId===caseId)!;
+    const f=setup("member",{...base,domains:{...base.domains,notifications:[
+      ...base.domains.notifications,
+      {...source,id:"preview-reporter-notice",recipientId:member,readAt:null},
+      {...source,id:"preview-unrelated-notice",recipientId:moderator,readAt:null},
+    ]}});
+    const opened=await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:"preview-reporter-notice"}));
+    if(!(opened instanceof Response))throw new Error("baseline reporter notification redirect missing");
+    expect(opened.headers.get("Location")).toBe("/en/complaints/"+caseId+"/result");
+    await f.switchTo(moderator);
+    expect(await openNotification(await f.post("/en/notifications",{intent:"open",notificationId:"preview-unrelated-notice"})))
+      .toMatchObject({data:{error:"notFound"},init:{status:404}});
+    expect((await notifications(await f.get("/en/notifications"))).notifications.find(item=>item.id==="preview-unrelated-notice")?.readAt).toBeNull();
   });
 
   it("renders representative storage failures through original route response contracts",async()=>{

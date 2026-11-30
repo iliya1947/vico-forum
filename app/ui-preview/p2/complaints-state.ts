@@ -182,8 +182,20 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
     }),index,50);
     return {caseId:c.id,outcome:d.outcome,resolvedAt:new Date(d.createdAt),events:result.items,page:index,total:result.total,hasMore:result.hasMore};
   }
+  function participantMembership(c: Case, actor: string) {
+    return {
+      affectedAuthor: content(c.target).authorId === actor,
+      reporter: ownReports(c).some(row => row.reporterId === actor),
+    };
+  }
+  function isParticipant(caseId: string, actor: string): boolean {
+    const c = cases.find(row => row.id === caseId);
+    if (!c) return false;
+    const { affectedAuthor, reporter } = participantMembership(c, actor);
+    return affectedAuthor || reporter;
+  }
   function participant(c: Case, actor: string): ParticipantAppealResult {
-    const affectedAuthor=content(c.target).authorId===actor,reporter=ownReports(c).some(row=>row.reporterId===actor);
+    const { affectedAuthor, reporter } = participantMembership(c, actor);
     if(!affectedAuthor&&!reporter)return missing("result not found");
     const d=resolved(c),list=ownAppeals(c),policy=deriveAppealPolicy(d.outcome,list);
     return {caseId:c.id,decisionId:d.id,outcome:d.outcome,reasoning:d.reasoning,decidedAt:new Date(d.createdAt),
@@ -384,5 +396,5 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
     };
     return {submission,queue,review:reviewCapability,appeal:appealCapability};
   }
-  return {forRequest};
+  return {forRequest, isParticipant};
 }

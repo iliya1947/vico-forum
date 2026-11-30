@@ -31,7 +31,8 @@ function attachmentSignature(ids: readonly string[] = []) { return [...ids].sort
 /** The real route retains its validation, same-origin and permission checks.
  * This adapter supplies minimal local storage results and resource conditions. */
 export function createP2ForumWriter(state: P2ForumState, currentActor: () => string | null,
-  assertActive: (id: string) => void, recordPresence: (id: string) => void, authorization?: AuthorizationCapability,
+  assertActive: (id: string) => void, recordPresence: (id: string) => void,
+  isComplaintParticipant: (caseId: string, userId: string) => boolean, authorization?: AuthorizationCapability,
   assertRestriction?: (id: string, restriction: UserMeasureRestrictionId) => void): ForumWriter {
   const { baseline } = state;
   function own(id: string, restriction?: UserMeasureRestrictionId) {
@@ -84,12 +85,7 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
       result = target && row.topicId === target.topicId ? { kind: row.kind, topicId: target.topicId, postId: target.id } : { kind: "unavailable" };
     } else {
       if (!row.caseId) throw new ForumEntityNotFoundError("notification target missing");
-      const complaint = baseline.domains.complaintCases.find(item => item.id === row.caseId);
-      const target = complaint?.target;
-      const affected = target?.kind === "post" ? state.posts.get(target.postId)?.authorId
-        : target ? state.topics.get(target.topicId)?.authorId : undefined;
-      if (!complaint || (affected !== userId && !baseline.domains.complaintReports.some(report =>
-        report.caseId === complaint.id && report.reporterId === userId))) throw new ForumEntityNotFoundError("notification not found");
+      if (!isComplaintParticipant(row.caseId, userId)) throw new ForumEntityNotFoundError("notification not found");
       result = row.kind === "complaint-appeal-result" && row.appealId
         ? { kind: row.kind, caseId: row.caseId, appealId: row.appealId }
         : { kind: "complaint-decision", caseId: row.caseId };
