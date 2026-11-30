@@ -100,15 +100,22 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         return capture("topic", topicId, { ...state },
           op === "close_topic" ? ["New replies will be blocked. Existing content stays visible."] : [], ["topic:" + topicId]);
       }
-      case "set_topic_solved": case "set_best_answer": case "correct_topic_title_locale": case "correct_post_locale":
+      case "set_topic_solved": case "set_best_answer": {
+        const state = requireTarget(await reads.forum.readTopicSolutionPreparation(topicId, op === "set_best_answer" ? postId : null));
+        if (op === "set_topic_solved" && state.isSolved) throw conflict("topic-already-solved");
+        const consequences = [];
+        if (state.affectedSignalIds !== "[]") consequences.push("The listed pending Help signals will become superseded.");
+        if (op === "set_best_answer" && state.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
+            state.bestAnswerPostId && state.bestAnswerPostId !== postId)
+          consequences.push("The previous best answer becomes outdated; the selected answer's moderation is cleared.");
+        return capture("topic", topicId, { ...state }, consequences, ["topic:" + topicId]);
+      }
+      case "correct_topic_title_locale": case "correct_post_locale":
       case "set_help_solution_moderation": case "confirm_help_duplicate": case "remove_help_duplicate":
       case "resolve_help_signal": case "resolve_help_duplicate_appeal": {
         const topic = requireTarget(await reads.forum.readTopicPage(topicId));
         const post = postId ? topic.posts.find(value => value.id === postId) : undefined;
         if (postId && (!post || post.kind === "hidden")) throw denied("target-not-visible");
-        if (op === "set_best_answer" && (topic.posts[0]?.id === postId || topic.duplicateOf))
-          throw denied("invalid-best-answer-target");
-        if (op === "set_topic_solved" && topic.duplicateOf) throw denied("confirmed-duplicate");
         const help = op.includes("help_");
         if (help && topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) throw denied("not-a-help-topic");
         const answer = topic.posts.find(item => item.id === topic.bestAnswerPostId && item.kind !== "hidden");
@@ -145,17 +152,15 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           op === "resolve_help_signal" && args.resolution === "accepted" && signalKind === "duplicate" ? signalOriginal ?? undefined : undefined;
         if (original && op === "resolve_help_signal") originalRevision = (await reads.forum.readTopicPage(original))?.title.id;
         if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
-            (original || ["set_topic_solved", "set_best_answer", "set_help_solution_moderation", "resolve_help_signal"].includes(op))) {
+            (original || ["set_help_solution_moderation", "resolve_help_signal"].includes(op))) {
           const pending = await reads.forum.readHelpPreparation(topicId, original);
           if (pending.signals.length > 100) throw conflict("help-signal-set-too-large");
           if (op === "confirm_help_duplicate" && pending.hasActiveChildren) throw denied("canonical-help-root");
           affectedSignalIds = pending.signals.filter(item => {
-            if (original || op === "set_topic_solved") return item.kind === "duplicate";
+            if (original) return item.kind === "duplicate";
             if (op === "resolve_help_signal") return item.id === args.signalId || (args.resolution === "accepted" &&
               (signalKind === "needs-details" ? item.kind === signalKind :
                 item.targetPostId === signalTargetPostId && (item.kind === "needs-review" || item.kind === "solution-outdated")));
-            if (op === "set_best_answer") return item.kind === "duplicate" ||
-              (item.targetPostId === topic.bestAnswerPostId && (item.kind === "needs-review" || item.kind === "solution-outdated"));
             return args.status !== null && item.targetPostId === topic.bestAnswerPostId &&
               (item.kind === "needs-review" || (args.status === "outdated" && item.kind === "solution-outdated"));
           }).map(item => item.id);
