@@ -163,3 +163,69 @@ Stage F добавил в database test прямой импорт canonical Admi
 **HOLD.**
 
 Открыт только **F-F04**. Correction owner — Лена. Stage G не начинать.
+
+
+## Correction checkpoint 2 — exact head `a3d87d1e52f1313048e4e3493987365a0a383132`
+
+Correction F-F04 от предыдущего head меняет только `tsconfig.node.json`: в node composite project явно включён canonical `app/admin/structure-actions.server.ts`. Production/runtime Stage F не изменён.
+
+### F-F04 — CLOSED
+
+Main CI `46528912208` — **SUCCESS** полностью.
+
+`checks` впервые прошёл весь ранее short-circuited путь:
+- Lint — SUCCESS;
+- Typecheck — SUCCESS;
+- Test — SUCCESS;
+- Build — SUCCESS;
+- Build UI preview — SUCCESS;
+- Validate migration metadata — SUCCESS;
+- Verify Drizzle schema parity — SUCCESS.
+
+`database` — SUCCESS полностью, включая clean PostgreSQL 17 migrations/constraints, production schema manifest parity, privilege probes и Worker/Auth smokes.
+
+Все generic/regression acceptance на exact head — SUCCESS.
+
+### F-F05 — Forum-control acceptance driver ждёт deferred execution только количеством мгновенных polls
+
+Forum-control local OAuth Chromium acceptance `46528917848`:
+
+- первая попытка — **FAIL** после `stage-f-native-visibility`, до `stage-f-native-help-moderation`;
+- один диагностический rerun того же exact head — **FAIL** уже после `stage-e-rebound-minimal-receipts`, до `stage-f-mixed-topic-flags`.
+
+Failure point различается, поэтому deterministic Stage-F domain regression не подтверждается.
+
+Фактическая причинная цепочка:
+
+1. `overview-ingress.server.ts` после принятия webhook request специально возвращает HTTP 202 до завершения работы: комментарий прямо фиксирует, что 202 не является утверждением об execution.
+2. В Worker fixture accepted task передаётся в `ctx.waitUntil(task)`, то есть выполнение законно продолжается асинхронно после webhook response.
+3. `tests/browser/forum-control/check.py` в шести местах ожидает terminal status только фиксированным количеством **немедленных** polls без временного ожидания:
+   - Stage-B overview — 10;
+   - shared `completed_tool` — 10;
+   - shared `call_write` — 12;
+   - rejected locale inspection — 10;
+   - rejected visibility inspection — 10;
+   - reserved structure inspection — 10.
+4. На первой failed attempt диагностический DB probe после падения показал `registered=118 accepted=112 started=112 finished=112 published=112`.
+5. На diagnostic rerun — `registered=58 accepted=56 started=56 finished=56 published=56`.
+6. То есть во всех принятых запросах backend к моменту post-failure probe уже завершил execution и публикацию; browser-driver успел исчерпать tight-poll budget раньше background completion.
+7. Runtime implementation между предыдущим head `6fd12023…`, где Forum-control acceptance был SUCCESS, и `a3d87d1e…` не менялась: единственный diff — TypeScript project include.
+
+**Вывод:** подтверждён current-stage acceptance-driver race, а не production/domain defect.
+
+**Correction criterion:** исправить только локальный Forum-control acceptance driver. Ожидание terminal receipt/status должно быть bounded по реальному elapsed deadline и допускать async completion после webhook 202, при этом:
+- не ослаблять terminal assertions;
+- не превращать timeout в success;
+- не повторять write dispatch;
+- status polling остаётся read-only;
+- применить корректное ожидание ко всем релевантным fixed-count polling paths, а не только месту одной попытки;
+- сохранить safe diagnostics и запрет private payload/log upload;
+- production transport/domain implementation не менять.
+
+После source-level self-check передать Мире новый stable exact head #409. CI/acceptance запускает и анализирует только Мира.
+
+## Correction checkpoint 2 итог
+
+**HOLD.**
+
+F-F01–F-F04 закрыты. Открыт только **F-F05**. Stage G не начинать.
