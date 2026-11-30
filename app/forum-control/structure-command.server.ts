@@ -1,4 +1,4 @@
-import { isStructureOperation, parseStructureCounter, validateStructureName, type StructureOperation, type StructurePreparation } from "../../db/forum-structure";
+import { parseStructureCounter, validateStructureName, type StructureOperation, type StructurePreparation } from "../../db/forum-structure";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import { isValidInspectionInput } from "./inspection-tool-contract";
@@ -47,8 +47,10 @@ export function selectPreparedStructure(manifest: PreparedManifest, step: WriteS
     (selected.args.direction === "up" ? BigInt(f.neighborPosition) >= BigInt(f.beforePosition!) : BigInt(f.neighborPosition) <= BigInt(f.beforePosition!))))) return null;
   if (op === "reparent_section" && (f.targetCategoryId !== selected.args.targetCategoryId || f.targetCategoryId === null ||
       f.plannedChanged !== (f.parentCategoryId !== f.targetCategoryId) || f.plannedChanged !== (f.appendPosition !== null))) return null;
-  if (op.startsWith("rename_") && f.plannedChanged !== (f.beforeName !== validateStructureName(selected.args.name))) return null;
-  if (create) validateStructureName(selected.args.name);
+  try {
+    if (op.startsWith("rename_") && f.plannedChanged !== (f.beforeName !== validateStructureName(selected.args.name))) return null;
+    if (create) validateStructureName(selected.args.name);
+  } catch { return null; }
   return { structureVersion: f.structureVersion, resourceId: f.resourceId, beforeName: f.beforeName,
     beforePosition: f.beforePosition, parentCategoryId: f.parentCategoryId, targetCategoryId: f.targetCategoryId,
     neighborId: f.neighborId, neighborPosition: f.neighborPosition, appendPosition: f.appendPosition, plannedChanged: f.plannedChanged };
