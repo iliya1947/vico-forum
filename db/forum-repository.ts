@@ -1692,6 +1692,262 @@ export async function applyHelpDuplicateAppealResolution(tx: SolutionTransaction
     relationshipId: relationship.id, appealId: appeal.id, appealOutcome: resolution, supersededSignalIds: [] };
 }
 
+export function isHelpSignalKind(kind: unknown): kind is HelpSignalKind {
+  return kind === "needs-details" || kind === "needs-review" || kind === "solution-outdated" || kind === "duplicate";
+}
+export function helpSignalReviewPermission(kind: HelpSignalKind) {
+  return kind === "needs-details" ? "forum.helpNeedsDetails.manage" as const
+    : kind === "duplicate" ? "forum.helpDuplicate.manage" as const : "forum.solution.manageAny" as const;
+}
+const signalReviewFields = {
+  id: forumHelpSignals.id, kind: forumHelpSignals.kind, topicId: forumHelpSignals.topicId,
+  targetPostId: forumHelpSignals.targetPostId, proposedOriginalTopicId: forumHelpSignals.proposedOriginalTopicId,
+  explanation: forumHelpSignals.explanation, status: forumHelpSignals.status,
+};
+type SignalReviewRow = Pick<typeof forumHelpSignals.$inferSelect,
+  "id" | "kind" | "topicId" | "targetPostId" | "proposedOriginalTopicId" | "explanation" | "status">;
+const reviewTopicFields = {
+  id: forumTopics.id, sectionId: forumTopics.sectionId, isSolved: forumTopics.isSolved,
+  bestAnswerPostId: forumTopics.bestAnswerPostId, needsDetails: forumTopics.needsDetails, isHidden: forumTopics.isHidden,
+};
+type ReviewTopic = Pick<typeof forumTopics.$inferSelect, "id" | "sectionId" | "isSolved" | "bestAnswerPostId" | "needsDetails" | "isHidden">;
+const reviewPostFields = {
+  id: forumPosts.id, isHidden: forumPosts.isHidden, revisionId: forumPosts.currentRevisionId,
+  visibilityVersion: forumPosts.visibilityVersion, status: forumPosts.solutionModerationStatus,
+  reason: forumPosts.solutionOutdatedReason, reasonKind: forumPosts.solutionOutdatedReasonKind,
+};
+type ReviewPost = { id: string; isHidden: boolean; revisionId: string; visibilityVersion: number;
+  status: string | null; reason: string | null; reasonKind: string | null };
+export type HelpSignalTerminalOutcome = "accepted" | "rejected" | "superseded";
+export type HelpSignalReviewEffect = "none" | "needs-details" | "needs-review" | "outdated" | "duplicate";
+type SignalDecision = { outcome: HelpSignalTerminalOutcome; effect: HelpSignalReviewEffect; scope?: ReturnType<typeof and> };
+function signalTopicIds(signal: Pick<SignalReviewRow, "topicId" | "proposedOriginalTopicId">) {
+  return [...new Set([signal.topicId, ...(signal.proposedOriginalTopicId ? [signal.proposedOriginalTopicId] : [])])].sort();
+}
+function signalSolutionScope(signal: SignalReviewRow, kinds: HelpSignalKind[] = ["needs-review", "solution-outdated"]) {
+  return and(eq(forumHelpSignals.topicId, signal.topicId), eq(forumHelpSignals.targetPostId, signal.targetPostId ?? ""),
+    eq(forumHelpSignals.status, "pending"), inArray(forumHelpSignals.kind, kinds));
+}
+function signalDetailsScope(signal: SignalReviewRow) {
+  return and(eq(forumHelpSignals.topicId, signal.topicId), eq(forumHelpSignals.kind, "needs-details"),
+    eq(forumHelpSignals.status, "pending"));
+}
+function signalDuplicateTopicScope(signal: SignalReviewRow, specific = false) {
+  return and(eq(forumHelpSignals.topicId, signal.topicId), eq(forumHelpSignals.kind, "duplicate"),
+    eq(forumHelpSignals.status, "pending"),
+    specific ? eq(forumHelpSignals.proposedOriginalTopicId, signal.proposedOriginalTopicId ?? "") : undefined);
+}
+function signalReviewLockScope(signal: SignalReviewRow) {
+  return signal.kind === "needs-details" ? signalDetailsScope(signal)
+    : signal.kind === "needs-review" || signal.kind === "solution-outdated" ? signalSolutionScope(signal)
+    : duplicateSignalScope(signal.topicId, signal.proposedOriginalTopicId ?? "");
+}
+
+/** The canonical decision and exact terminal set are shared by read-only
+ * inspection and the writer. The latter makes this decision with the native
+ * topic/post/signal locks held. No speculative writes during inspection. */
+async function decideHelpSignalReview(tx: SolutionRead, signal: SignalReviewRow, resolution: HelpSignalResolution,
+  topics: ReviewTopic[], answer: ReviewPost | undefined): Promise<SignalDecision> {
+  if (resolution === "rejected") return { outcome: "rejected", effect: "none" };
+  const supersede = (scope = and(eq(forumHelpSignals.id, signal.id), eq(forumHelpSignals.status, "pending"))): SignalDecision =>
+    ({ outcome: "superseded", effect: "none", scope });
+  const accept = (effect: HelpSignalReviewEffect, scope: ReturnType<typeof and>): SignalDecision =>
+    ({ outcome: "accepted", effect, scope: and(scope, ne(forumHelpSignals.id, signal.id)) });
+  const topic = topics.find(row => row.id === signal.topicId);
+  if (!topic || topic.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID ||
+      (signal.kind === "duplicate" && (topics.length !== 2 || topics.some(row => row.sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID))))
+    return supersede();
+  if (signal.kind === "needs-details") {
+    return topic.needsDetails ? supersede() : accept("needs-details", signalDetailsScope(signal));
+  }
+  if (signal.kind === "needs-review" || signal.kind === "solution-outdated") {
+    if (!topic.isSolved || !topic.bestAnswerPostId || topic.bestAnswerPostId !== signal.targetPostId)
+      return supersede(signalSolutionScope(signal));
+    if (!answer) return supersede();
+    if ((signal.kind === "needs-review" && answer.status !== null) ||
+        (signal.kind === "solution-outdated" && answer.status === "outdated"))
+      return supersede(signalSolutionScope(signal, answer.status === "outdated" ? ["needs-review", "solution-outdated"] : ["needs-review"]));
+    return accept(signal.kind === "needs-review" ? "needs-review" : "outdated",
+      signalSolutionScope(signal, signal.kind === "solution-outdated" ? ["needs-review", "solution-outdated"] : ["needs-review"]));
+  }
+  const originalId = signal.proposedOriginalTopicId;
+  if (!originalId || signal.topicId === originalId || !topics.some(row => row.id === originalId)) return supersede();
+  if (topic.isSolved || topic.bestAnswerPostId) return supersede(signalDuplicateTopicScope(signal));
+  const active = await tx.select({
+    duplicateTopicId: forumHelpDuplicateRelationships.duplicateTopicId, originalTopicId: forumHelpDuplicateRelationships.originalTopicId,
+  }).from(forumHelpDuplicateRelationships).where(activeDuplicateScope(signal.topicId, originalId));
+  if (active.some(row => row.duplicateTopicId === signal.topicId || row.originalTopicId === signal.topicId))
+    return supersede(signalDuplicateTopicScope(signal));
+  if (active.some(row => row.duplicateTopicId === originalId)) return supersede(signalDuplicateTopicScope(signal, true));
+  return accept("duplicate", duplicateSignalScope(signal.topicId, originalId));
+}
+
+export interface HelpSignalPreparation extends TopicFlagPreparation {
+  signalId: string;
+  signalKind: HelpSignalKind;
+  signalPostId: string | null;
+  signalPostRevisionId: string | null;
+  signalPostVisibilityVersion: number | null;
+  signalOriginalId: string | null;
+  signalOriginalTitleRevisionId: string | null;
+  signalOriginalVisibilityVersion: number | null;
+  signalOriginalLocationVersion: string | null;
+  signalOriginalDuplicatePosition: string | null;
+  signalDuplicatePosition: string;
+  signalNeedsDetails: boolean;
+  signalModerationStatus: string | null;
+  signalModerationReason: string | null;
+  signalModerationReasonKind: string | null;
+  signalModerationPosition: string | null;
+  signalReason: string | null;
+  signalOutcome: HelpSignalTerminalOutcome;
+  signalEffect: HelpSignalReviewEffect;
+  affectedSignalIds: string;
+}
+export type HelpSignalReviewResult = {
+  changed: true; historyEventId: string; version?: string; signalKind: HelpSignalKind;
+  signalOutcome: HelpSignalTerminalOutcome; signalEffect: HelpSignalReviewEffect;
+  relationshipId: string | null; supersededSignalIds: string[];
+};
+type PreparedHelpSignal = { topicId: string; kind: HelpSignalKind; admit: () => Promise<HelpSignalPreparation> };
+
+async function signalReviewPreparation(tx: SolutionRead, signal: SignalReviewRow, topics: ReviewTopic[],
+  answer: ReviewPost | undefined, decision: SignalDecision): Promise<HelpSignalPreparation | undefined> {
+  const primary = topics.find(row => row.id === signal.topicId);
+  if (!primary || topics.length !== signalTopicIds(signal).length || topics.some(row => row.isHidden) ||
+      (signal.targetPostId && (!answer || answer.isHidden)) || signal.status !== "pending" || !isHelpSignalKind(signal.kind)) return undefined;
+  const flags = await readTopicFlagPreparation(tx, signal.topicId);
+  if (!flags) return undefined;
+  const original = signal.proposedOriginalTopicId ? await readTopicFlagPreparation(tx, signal.proposedOriginalTopicId) : undefined;
+  if (signal.proposedOriginalTopicId && !original) return undefined;
+  const signals = decision.scope ? await tx.select({ id: forumHelpSignals.id }).from(forumHelpSignals)
+    .where(decision.scope).orderBy(asc(forumHelpSignals.id)).limit(101) : [];
+  if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
+  return { ...flags, signalId: signal.id, signalKind: signal.kind, signalPostId: signal.targetPostId,
+    signalPostRevisionId: answer?.revisionId ?? null, signalPostVisibilityVersion: answer?.visibilityVersion ?? null,
+    signalOriginalId: signal.proposedOriginalTopicId, signalOriginalTitleRevisionId: original?.titleRevisionId ?? null,
+    signalOriginalVisibilityVersion: original?.visibilityVersion ?? null, signalOriginalLocationVersion: original?.locationVersion ?? null,
+    signalOriginalDuplicatePosition: original ? await readDuplicatePosition(tx, original.topicId) : null,
+    signalDuplicatePosition: await readDuplicatePosition(tx, signal.topicId), signalNeedsDetails: primary.needsDetails,
+    signalModerationStatus: answer?.status ?? null, signalModerationReason: answer?.reason ?? null, signalModerationReasonKind: answer?.reasonKind ?? null,
+    signalModerationPosition: answer ? await readHelpModerationPosition(tx, signal.topicId, answer.id) : null,
+    signalReason: decision.effect === "outdated" ? signal.explanation : null,
+    signalOutcome: decision.outcome, signalEffect: decision.effect, affectedSignalIds: JSON.stringify(signals.map(row => row.id)) };
+}
+async function readHelpSignalPreparation(tx: SolutionRead, topicId: string, signalId: string, resolution: HelpSignalResolution) {
+  const [signal] = await tx.select(signalReviewFields).from(forumHelpSignals).where(eq(forumHelpSignals.id, signalId));
+  if (!signal || signal.topicId !== topicId || signal.status !== "pending") return undefined;
+  const topics = await tx.select(reviewTopicFields).from(forumTopics).where(inArray(forumTopics.id, signalTopicIds(signal)));
+  const [answer] = signal.targetPostId ? await tx.select(reviewPostFields).from(forumPosts)
+    .where(and(eq(forumPosts.id, signal.targetPostId), eq(forumPosts.topicId, signal.topicId))) : [];
+  const decision = await decideHelpSignalReview(tx, signal, resolution, topics, answer);
+  return signalReviewPreparation(tx, signal, topics, answer, decision);
+}
+
+async function lockVisibleHelpSignalDependencies(
+  tx: Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0],
+  identity: { topicId: string; proposedOriginalTopicId: string | null; targetPostId: string | null },
+  message: string,
+  requireVisible = true,
+): Promise<void> {
+  const topicIds = [...new Set([
+    identity.topicId,
+    ...(identity.proposedOriginalTopicId ? [identity.proposedOriginalTopicId] : []),
+  ])].sort();
+  const topics = await tx.select({ id: forumTopics.id, isHidden: forumTopics.isHidden })
+    .from(forumTopics).where(inArray(forumTopics.id, topicIds))
+    .orderBy(asc(forumTopics.id)).for("no key update");
+  if (topics.length !== topicIds.length || (requireVisible && topics.some(row => row.isHidden)))
+    throw new ForumEntityNotFoundError(message);
+  if (identity.targetPostId) {
+    const [post] = await tx.select({ id: forumPosts.id, isHidden: forumPosts.isHidden })
+      .from(forumPosts)
+      .where(and(
+        eq(forumPosts.id, identity.targetPostId),
+        eq(forumPosts.topicId, identity.topicId),
+      ))
+      .for("no key update");
+    if (!post || (requireVisible && post.isHidden)) throw new ForumEntityNotFoundError(message);
+  }
+}
+
+
+export async function applyHelpSignalReview(tx: SolutionTransaction, signalId: string, actorId: string,
+  resolution: HelpSignalResolution, measureAdmission: typeof assertNoActiveUserMeasureRestriction,
+  prepared?: PreparedHelpSignal): Promise<HelpSignalReviewResult> {
+  const [identity] = await tx.select(signalReviewFields).from(forumHelpSignals).where(eq(forumHelpSignals.id, signalId));
+  if (!identity || !isHelpSignalKind(identity.kind) ||
+      (prepared && (identity.topicId !== prepared.topicId || identity.kind !== prepared.kind)))
+    throw new ForumEntityNotFoundError("Help signal does not exist");
+  let topics: ReviewTopic[];
+  let answer: ReviewPost | undefined;
+  if (resolution === "rejected") {
+    await lockVisibleHelpSignalDependencies(tx, identity, "Help signal does not exist");
+    // Rejection locks just the target signal, as in the original web writer.
+    await tx.select({ id: forumHelpSignals.id }).from(forumHelpSignals).where(eq(forumHelpSignals.id, signalId)).for("update");
+    topics = prepared ? await tx.select(reviewTopicFields).from(forumTopics)
+      .where(inArray(forumTopics.id, signalTopicIds(identity))) : [];
+    if (prepared && identity.targetPostId) [answer] = await tx.select(reviewPostFields).from(forumPosts)
+      .where(and(eq(forumPosts.id, identity.targetPostId), eq(forumPosts.topicId, identity.topicId)));
+  } else {
+    topics = await tx.select(reviewTopicFields).from(forumTopics).where(inArray(forumTopics.id, signalTopicIds(identity)))
+      .orderBy(asc(forumTopics.id)).for("no key update");
+    if (topics.some(row => row.isHidden)) throw new ForumEntityNotFoundError("Help signal topic does not exist");
+    if (identity.targetPostId) {
+      [answer] = await tx.select(reviewPostFields).from(forumPosts)
+        .where(and(eq(forumPosts.id, identity.targetPostId), eq(forumPosts.topicId, identity.topicId))).for("no key update");
+      if (answer?.isHidden) throw new ForumEntityNotFoundError("Help signal solution does not exist");
+    }
+    await tx.select({ id: forumHelpSignals.id }).from(forumHelpSignals)
+      .where(or(eq(forumHelpSignals.id, signalId), signalReviewLockScope(identity)))
+      .orderBy(asc(forumHelpSignals.id)).for("no key update");
+  }
+  const [signal] = await tx.select(signalReviewFields).from(forumHelpSignals).where(eq(forumHelpSignals.id, signalId));
+  if (!signal || !isHelpSignalKind(signal.kind) || signal.topicId !== identity.topicId || signal.kind !== identity.kind ||
+      signal.targetPostId !== identity.targetPostId || signal.proposedOriginalTopicId !== identity.proposedOriginalTopicId)
+    throw new ForumEntityNotFoundError("Help signal does not exist");
+  if (signal.status !== "pending") throw new ForumStateConflictError("Help signal is no longer pending");
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  await measureAdmission(tx, actorId, "admin.forum");
+  const expected = prepared ? await prepared.admit() : undefined;
+  const decision = await decideHelpSignalReview(tx, signal, resolution, topics, answer);
+  if (expected) {
+    const current = await signalReviewPreparation(tx, signal, topics, answer, decision);
+    if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+        (Object.keys(current) as (keyof HelpSignalPreparation)[]).some(key => current[key] !== expected[key]))
+      throw new ForumStateConflictError("Help signal baseline changed");
+  }
+
+  let effect: HelpSignalHistoryEffect | undefined;
+  let relationshipId: string | null = null;
+  if (decision.effect === "needs-details") {
+    await tx.update(forumTopics).set({ needsDetails: true }).where(eq(forumTopics.id, signal.topicId));
+    effect = { action: "help.needsDetailsChanged", context: { before: false, after: true } };
+  } else if (decision.effect === "needs-review" || decision.effect === "outdated") {
+    await tx.update(forumPosts).set({ solutionModerationStatus: decision.effect,
+      solutionOutdatedReason: decision.effect === "outdated" ? signal.explanation : null, solutionOutdatedReasonKind: null })
+      .where(and(eq(forumPosts.topicId, signal.topicId), eq(forumPosts.id, signal.targetPostId!)));
+    effect = { action: "help.solutionModerationChanged", context: { postId: signal.targetPostId!, before: answer!.status, after: decision.effect } };
+  } else if (decision.effect === "duplicate") {
+    relationshipId = crypto.randomUUID();
+    await tx.insert(forumHelpDuplicateRelationships).values({ id: relationshipId,
+      duplicateTopicId: signal.topicId, originalTopicId: signal.proposedOriginalTopicId!, confirmedByUserId: actorId });
+    effect = { action: "help.duplicateConfirmed", context: { relationshipId, originalTopicId: signal.proposedOriginalTopicId! } };
+  }
+  const resolvedAt = sql`statement_timestamp()`;
+  const superseded = decision.scope ? await tx.update(forumHelpSignals)
+    .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt }).where(decision.scope)
+    .returning({ id: forumHelpSignals.id }) : [];
+  if (decision.outcome !== "superseded") await tx.update(forumHelpSignals)
+    .set({ status: decision.outcome, resolvedByUserId: actorId, resolvedAt }).where(eq(forumHelpSignals.id, signal.id));
+  const historyEventId = await appendForumHistory(tx, actorId, { action: "help.signalReviewed",
+    targetType: "topic", targetId: signal.topicId, context: { signalId, kind: signal.kind, resolution: decision.outcome, ...(effect ? { effect } : {}) } });
+  const [history] = prepared ? await tx.select({ version: sql<string>`${adminHistory.position}::text` })
+    .from(adminHistory).where(eq(adminHistory.id, historyEventId)) : [];
+  return { changed: true, historyEventId, version: history?.version, signalKind: signal.kind,
+    signalOutcome: decision.outcome, signalEffect: decision.effect, relationshipId, supersededSignalIds: superseded.map(row => row.id).sort() };
+}
+
 export class DrizzleForumRepository {
   constructor(
     private readonly database: NodePgDatabase,
@@ -3300,6 +3556,17 @@ export class DrizzleForumRepository {
 
   readTopicFlagPreparation(topicId: string): Promise<TopicFlagPreparation | undefined> {
     return readTopicFlagPreparation(this.database, topicId);
+  }
+
+  async readHelpSignalKind(topicId: string, signalId: string): Promise<HelpSignalKind | undefined> {
+    const [row] = await this.database.select({ kind: forumHelpSignals.kind }).from(forumHelpSignals)
+      .where(and(eq(forumHelpSignals.topicId, topicId), eq(forumHelpSignals.id, signalId)));
+    return isHelpSignalKind(row?.kind) ? row.kind : undefined;
+  }
+
+  readHelpSignalPreparation(topicId: string, signalId: string, resolution: HelpSignalResolution): Promise<HelpSignalPreparation | undefined> {
+    return this.database.transaction(tx => readHelpSignalPreparation(tx, topicId, signalId, resolution),
+      { accessMode: "read only", isolationLevel: "repeatable read" });
   }
 
   readHelpDuplicatePreparation(op: HelpDuplicateOperation, topicId: string, originalId: string | null, appealId: string | null): Promise<HelpDuplicatePreparation | undefined> {
@@ -5056,33 +5323,6 @@ export class DrizzleForumRepository {
   }
 
   /** Lock both signal topic dependencies and the optional answer before signal/actor. */
-  private async lockVisibleHelpSignalDependencies(
-    tx: Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0],
-    identity: { topicId: string; proposedOriginalTopicId: string | null; targetPostId: string | null },
-    message: string,
-    requireVisible = true,
-  ): Promise<void> {
-    const topicIds = [...new Set([
-      identity.topicId,
-      ...(identity.proposedOriginalTopicId ? [identity.proposedOriginalTopicId] : []),
-    ])].sort();
-    const topics = await tx.select({ id: forumTopics.id, isHidden: forumTopics.isHidden })
-      .from(forumTopics).where(inArray(forumTopics.id, topicIds))
-      .orderBy(asc(forumTopics.id)).for("no key update");
-    if (topics.length !== topicIds.length || (requireVisible && topics.some(row => row.isHidden)))
-      throw new ForumEntityNotFoundError(message);
-    if (identity.targetPostId) {
-      const [post] = await tx.select({ id: forumPosts.id, isHidden: forumPosts.isHidden })
-        .from(forumPosts)
-        .where(and(
-          eq(forumPosts.id, identity.targetPostId),
-          eq(forumPosts.topicId, identity.topicId),
-        ))
-        .for("no key update");
-      if (!post || (requireVisible && post.isHidden)) throw new ForumEntityNotFoundError(message);
-    }
-  }
-
   async withdrawHelpSignal(signalId: string, topicId: string, actorId: string): Promise<void> {
     await this.database.transaction(async (tx) => {
       // Resolve immutable signal→topic membership before taking any write lock.
@@ -5095,7 +5335,7 @@ export class DrizzleForumRepository {
         throw new ForumEntityNotFoundError("Help signal does not belong to topic");
       // Own pending withdrawal is a protected lifecycle operation: retain the
       // dependency locks/membership, but never require public visibility.
-      await this.lockVisibleHelpSignalDependencies(tx, identity, "Help signal does not belong to topic", false);
+      await lockVisibleHelpSignalDependencies(tx, identity, "Help signal does not belong to topic", false);
       const [signal] = await tx
         .select({
           id: forumHelpSignals.id,
@@ -5127,367 +5367,8 @@ export class DrizzleForumRepository {
     });
   }
 
-  async resolveHelpSignal(
-    signalId: string,
-    actorId: string,
-    resolution: HelpSignalResolution,
-  ): Promise<HelpSignalStatus> {
-    if (resolution === "rejected") {
-      return this.database.transaction(async (tx) => {
-        const [identity] = await tx.select({
-          topicId: forumHelpSignals.topicId,
-          proposedOriginalTopicId: forumHelpSignals.proposedOriginalTopicId,
-          targetPostId: forumHelpSignals.targetPostId,
-        }).from(forumHelpSignals).where(eq(forumHelpSignals.id, signalId));
-        if (!identity) throw new ForumEntityNotFoundError("Help signal does not exist");
-        await this.lockVisibleHelpSignalDependencies(tx, identity, "Help signal does not exist");
-        const [signal] = await tx
-          .select({
-            id: forumHelpSignals.id,
-            status: forumHelpSignals.status,
-            topicId: forumHelpSignals.topicId, kind: forumHelpSignals.kind,
-          })
-          .from(forumHelpSignals)
-          .where(eq(forumHelpSignals.id, signalId))
-          .for("update");
-        if (!signal) throw new ForumEntityNotFoundError("Help signal does not exist");
-        if (signal.status !== "pending") {
-          throw new ForumStateConflictError("Help signal is no longer pending");
-        }
-        await assertActiveAccountForDrizzleMutation(tx, actorId);
-        await this.measureAdmission(tx, actorId, "admin.forum");
-        await tx
-          .update(forumHelpSignals)
-          .set({
-            status: "rejected",
-            resolvedByUserId: actorId,
-            resolvedAt: sql`statement_timestamp()`,
-          })
-          .where(eq(forumHelpSignals.id, signalId));
-        await appendForumHistory(tx,actorId,{action:"help.signalReviewed",targetType:"topic",targetId:signal.topicId,context:{signalId,kind:signal.kind,resolution:"rejected"}});
-        return "rejected" as const;
-      });
-    }
-
-    return this.database.transaction(async (tx) => {
-      let effect: HelpSignalHistoryEffect | undefined;
-      const [snapshot] = await tx
-        .select({
-          id: forumHelpSignals.id,
-          kind: forumHelpSignals.kind,
-          topicId: forumHelpSignals.topicId,
-          targetPostId: forumHelpSignals.targetPostId,
-          proposedOriginalTopicId: forumHelpSignals.proposedOriginalTopicId,
-        })
-        .from(forumHelpSignals)
-        .where(eq(forumHelpSignals.id, signalId));
-      if (!snapshot) throw new ForumEntityNotFoundError("Help signal does not exist");
-
-      const kind = snapshot.kind as HelpSignalKind;
-      const topicIds = kind === "duplicate" && snapshot.proposedOriginalTopicId
-        ? [snapshot.topicId, snapshot.proposedOriginalTopicId].sort()
-        : [snapshot.topicId];
-      const topics = await tx
-        .select({
-          id: forumTopics.id,
-          sectionId: forumTopics.sectionId,
-          isSolved: forumTopics.isSolved,
-          bestAnswerPostId: forumTopics.bestAnswerPostId,
-          needsDetails: forumTopics.needsDetails,
-          isHidden: forumTopics.isHidden,
-        })
-        .from(forumTopics)
-        .where(inArray(forumTopics.id, topicIds))
-        .orderBy(asc(forumTopics.id))
-        .for("no key update");
-      if (topics.some(row => row.isHidden))
-        throw new ForumEntityNotFoundError("Help signal topic does not exist");
-
-      // Accepted reviews may update solution moderation and multiple signals.
-      // Lock any existing post dependency before signals, then the entire
-      // potentially affected pending signal set by stable ID, including the
-      // third-topic proposed-original rows in duplicate review.
-      if (
-        (kind === "needs-review" || kind === "solution-outdated")
-        && snapshot.targetPostId
-      ) {
-        const [answer] = await tx.select({
-          id: forumPosts.id, isHidden: forumPosts.isHidden,
-        }).from(forumPosts)
-          .where(and(
-            eq(forumPosts.topicId, snapshot.topicId),
-            eq(forumPosts.id, snapshot.targetPostId),
-          ))
-          .for("no key update");
-        if (answer?.isHidden)
-          throw new ForumEntityNotFoundError("Help signal solution does not exist");
-      }
-      const pendingSignalScope = kind === "needs-details"
-        ? and(
-            eq(forumHelpSignals.topicId, snapshot.topicId),
-            eq(forumHelpSignals.kind, "needs-details"),
-          )
-        : kind === "needs-review" || kind === "solution-outdated"
-          ? and(
-              eq(forumHelpSignals.topicId, snapshot.topicId),
-              eq(forumHelpSignals.targetPostId, snapshot.targetPostId ?? ""),
-              inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
-            )
-          : and(
-              eq(forumHelpSignals.kind, "duplicate"),
-              or(
-                eq(forumHelpSignals.topicId, snapshot.topicId),
-                ...(snapshot.proposedOriginalTopicId
-                  ? [eq(forumHelpSignals.topicId, snapshot.proposedOriginalTopicId)]
-                  : []),
-                eq(forumHelpSignals.proposedOriginalTopicId, snapshot.topicId),
-              ),
-            );
-      await tx.select({ id: forumHelpSignals.id })
-        .from(forumHelpSignals)
-        .where(or(
-          eq(forumHelpSignals.id, signalId),
-          and(eq(forumHelpSignals.status, "pending"), pendingSignalScope),
-        ))
-        .orderBy(asc(forumHelpSignals.id))
-        .for("no key update");
-
-      // The locked target is read after the entire set is held: a concurrent
-      // withdrawal/rejection must be reflected before any actor admission.
-      const [signal] = await tx
-        .select({
-          id: forumHelpSignals.id,
-          kind: forumHelpSignals.kind,
-          topicId: forumHelpSignals.topicId,
-          targetPostId: forumHelpSignals.targetPostId,
-          proposedOriginalTopicId: forumHelpSignals.proposedOriginalTopicId,
-          explanation: forumHelpSignals.explanation,
-          status: forumHelpSignals.status,
-        })
-        .from(forumHelpSignals)
-        .where(eq(forumHelpSignals.id, signalId));
-      if (!signal) throw new ForumEntityNotFoundError("Help signal does not exist");
-      if (signal.status !== "pending") {
-        throw new ForumStateConflictError("Help signal is no longer pending");
-      }
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      await this.measureAdmission(tx, actorId, "admin.forum");
-
-      const topic = topics.find((row) => row.id === signal.topicId);
-      let applicable = Boolean(topic && topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID);
-      if (kind === "duplicate") {
-        applicable = applicable
-          && topics.length === 2
-          && topics.every((row) => row.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID);
-      }
-
-      const resolvedAt = sql`statement_timestamp()`;
-      const recordReview = (resolution: "accepted" | "superseded") => appendForumHistory(tx,actorId,{
-        action:"help.signalReviewed",targetType:"topic",targetId:signal.topicId,
-        context:{signalId,kind:signal.kind,resolution,...(effect?{effect}:{})},
-      });
-      const supersedeCurrent = async () => {
-        await tx
-          .update(forumHelpSignals)
-          .set({
-            status: "superseded",
-            resolvedByUserId: actorId,
-            resolvedAt,
-          })
-          .where(eq(forumHelpSignals.id, signalId));
-        await recordReview("superseded");
-        return "superseded" as const;
-      };
-
-      if (!applicable || !topic) return supersedeCurrent();
-
-      if (kind === "needs-details") {
-        if (topic.needsDetails) return supersedeCurrent();
-        effect={action:"help.needsDetailsChanged",context:{before:false,after:true}};
-        await tx
-          .update(forumTopics)
-          .set({ needsDetails: true })
-          .where(eq(forumTopics.id, signal.topicId));
-        await tx
-          .update(forumHelpSignals)
-          .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-          .where(and(
-            eq(forumHelpSignals.topicId, signal.topicId),
-            eq(forumHelpSignals.kind, "needs-details"),
-            eq(forumHelpSignals.status, "pending"),
-            ne(forumHelpSignals.id, signal.id),
-          ));
-      } else if (kind === "needs-review" || kind === "solution-outdated") {
-        if (
-          !topic.isSolved
-          || !topic.bestAnswerPostId
-          || topic.bestAnswerPostId !== signal.targetPostId
-        ) {
-          await tx
-            .update(forumHelpSignals)
-            .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-            .where(and(
-              eq(forumHelpSignals.topicId, signal.topicId),
-              eq(forumHelpSignals.targetPostId, signal.targetPostId ?? ""),
-              eq(forumHelpSignals.status, "pending"),
-              inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
-            ));
-          await recordReview("superseded");
-          return "superseded";
-        }
-        const [answer] = await tx
-          .select({
-            status: forumPosts.solutionModerationStatus,
-          })
-          .from(forumPosts)
-          .where(and(
-            eq(forumPosts.topicId, signal.topicId),
-            eq(forumPosts.id, signal.targetPostId),
-          ))
-          .for("no key update");
-        if (!answer) return supersedeCurrent();
-
-        if (
-          (kind === "needs-review" && answer.status !== null)
-          || (kind === "solution-outdated" && answer.status === "outdated")
-        ) {
-          const staleKinds: HelpSignalKind[] = answer.status === "outdated"
-            ? ["needs-review", "solution-outdated"]
-            : ["needs-review"];
-          await tx
-            .update(forumHelpSignals)
-            .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-            .where(and(
-              eq(forumHelpSignals.topicId, signal.topicId),
-              eq(forumHelpSignals.targetPostId, signal.targetPostId),
-              eq(forumHelpSignals.status, "pending"),
-              inArray(forumHelpSignals.kind, staleKinds),
-            ));
-          await recordReview("superseded");
-          return "superseded";
-        }
-
-        await tx
-          .update(forumPosts)
-          .set({
-            solutionModerationStatus: kind === "needs-review" ? "needs-review" : "outdated",
-            solutionOutdatedReason: kind === "solution-outdated" ? signal.explanation : null,
-            solutionOutdatedReasonKind: null,
-          })
-          .where(and(
-            eq(forumPosts.topicId, signal.topicId),
-            eq(forumPosts.id, signal.targetPostId),
-          ));
-
-        effect={action:"help.solutionModerationChanged",context:{postId:signal.targetPostId,before:answer.status,after:kind==="needs-review"?"needs-review":"outdated"}};
-        const kindsToSupersede: HelpSignalKind[] = kind === "solution-outdated"
-          ? ["needs-review", "solution-outdated"]
-          : ["needs-review"];
-        await tx
-          .update(forumHelpSignals)
-          .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-          .where(and(
-            eq(forumHelpSignals.topicId, signal.topicId),
-            eq(forumHelpSignals.targetPostId, signal.targetPostId),
-            eq(forumHelpSignals.status, "pending"),
-            inArray(forumHelpSignals.kind, kindsToSupersede),
-            ne(forumHelpSignals.id, signal.id),
-          ));
-      } else {
-        const originalTopicId = signal.proposedOriginalTopicId;
-        if (!originalTopicId) return supersedeCurrent();
-        const original = topics.find((row) => row.id === originalTopicId);
-        if (!original || signal.topicId === originalTopicId) {
-          return supersedeCurrent();
-        }
-        if (topic.isSolved || Boolean(topic.bestAnswerPostId)) {
-          await tx
-            .update(forumHelpSignals)
-            .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-            .where(and(
-              eq(forumHelpSignals.topicId, signal.topicId),
-              eq(forumHelpSignals.kind, "duplicate"),
-              eq(forumHelpSignals.status, "pending"),
-            ));
-          await recordReview("superseded");
-          return "superseded";
-        }
-        const active = await tx
-          .select({
-            duplicateTopicId: forumHelpDuplicateRelationships.duplicateTopicId,
-            originalTopicId: forumHelpDuplicateRelationships.originalTopicId,
-          })
-          .from(forumHelpDuplicateRelationships)
-          .where(and(
-            isNull(forumHelpDuplicateRelationships.removedAt),
-            or(
-              eq(forumHelpDuplicateRelationships.duplicateTopicId, signal.topicId),
-              eq(forumHelpDuplicateRelationships.duplicateTopicId, originalTopicId),
-              eq(forumHelpDuplicateRelationships.originalTopicId, signal.topicId),
-            ),
-          ));
-        const candidateIsDuplicate = active.some((row) => row.duplicateTopicId === signal.topicId);
-        const candidateIsCanonicalOriginal = active.some((row) => row.originalTopicId === signal.topicId);
-        const proposedOriginalIsDuplicate = active.some((row) => row.duplicateTopicId === originalTopicId);
-        if (candidateIsDuplicate || candidateIsCanonicalOriginal) {
-          await tx
-            .update(forumHelpSignals)
-            .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-            .where(and(
-              eq(forumHelpSignals.topicId, signal.topicId),
-              eq(forumHelpSignals.kind, "duplicate"),
-              eq(forumHelpSignals.status, "pending"),
-            ));
-          await recordReview("superseded");
-          return "superseded";
-        }
-        if (proposedOriginalIsDuplicate) {
-          await tx
-            .update(forumHelpSignals)
-            .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-            .where(and(
-              eq(forumHelpSignals.topicId, signal.topicId),
-              eq(forumHelpSignals.proposedOriginalTopicId, originalTopicId),
-              eq(forumHelpSignals.kind, "duplicate"),
-              eq(forumHelpSignals.status, "pending"),
-            ));
-          await recordReview("superseded");
-          return "superseded";
-        }
-        const relationshipId=crypto.randomUUID();
-        await tx.insert(forumHelpDuplicateRelationships).values({
-          id: relationshipId,
-          duplicateTopicId: signal.topicId,
-          originalTopicId,
-          confirmedByUserId: actorId,
-        });
-        effect={action:"help.duplicateConfirmed",context:{relationshipId,originalTopicId}};
-        await tx
-          .update(forumHelpSignals)
-          .set({ status: "superseded", resolvedByUserId: actorId, resolvedAt })
-          .where(and(
-            eq(forumHelpSignals.kind, "duplicate"),
-            eq(forumHelpSignals.status, "pending"),
-            ne(forumHelpSignals.id, signal.id),
-            or(
-              eq(forumHelpSignals.topicId, signal.topicId),
-              eq(forumHelpSignals.topicId, originalTopicId),
-              eq(forumHelpSignals.proposedOriginalTopicId, signal.topicId),
-            ),
-          ));
-      }
-
-      await tx
-        .update(forumHelpSignals)
-        .set({
-          status: "accepted",
-          resolvedByUserId: actorId,
-          resolvedAt,
-        })
-        .where(eq(forumHelpSignals.id, signal.id));
-      await recordReview("accepted");
-      return "accepted";
-    });
+  async resolveHelpSignal(signalId: string, actorId: string, resolution: HelpSignalResolution): Promise<HelpSignalStatus> {
+    return this.database.transaction(async tx => (await applyHelpSignalReview(tx, signalId, actorId, resolution, this.measureAdmission)).signalOutcome);
   }
 
   async setHelpSolutionModeration(
