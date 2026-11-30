@@ -244,6 +244,8 @@ export class PostgresOverviewRequests {
     const revisions = new Map<string | null, { initialRevisionId: string; initialLocale: string; revisionId: string; sourceLocale: string }>();
     const postVisibility = new Map<string, { initialVersion: number; initialHidden: boolean; initialRevisionId: string; version: number; hidden: boolean }>();
     let topicHidden = preparedTopicHidden(baseline);
+    let originalTopicHidden = false;
+    let originalTitleLocale: { initial: string; current: string } | undefined;
     const removedSignals = new Set<string>();
     type ModerationCausalState = { answerId: string; initialStatus: string | null; initialReason: string | null; initialKind: string | null;
       initialPosition: string; status: string | null; reason: string | null; kind: string | null; position: string };
@@ -296,10 +298,44 @@ export class PostgresOverviewRequests {
               original.visibilityVersion !== baseline.originalVisibilityVersion ||
               original.locationVersion !== baseline.originalLocationVersion || preparedTopicHidden(original))
             throw new TopicFlagWriteRejected("stale", "causal-original-baseline-unavailable");
-          // Only effects unrelated to the original's bound fields are
-          // admissible here. Other original changes require a new explanation.
+          if (predecessor.op === "correct_topic_title_locale") {
+            if (!isLocalePreparation(original) || original.postId !== null || originalTopicHidden ||
+                original.revisionId !== baseline.originalTitleRevisionId ||
+                receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
+                typeof receipt.revisionId !== "string" || !receipt.revisionId || Object.hasOwn(receipt, "version"))
+              throw new TopicFlagWriteRejected("stale", "causal-original-revision-inconsistent");
+            const previous: { initial: string; current: string } = originalTitleLocale ??
+              { initial: original.sourceLocale, current: original.sourceLocale };
+            const locale = normalizeCorrectedSourceLocale(String(predecessor.args.sourceLocale));
+            const changed = previous.current !== locale;
+            if (previous.initial !== original.sourceLocale || receipt.changed !== changed ||
+                (changed ? !isTransportUuid(receipt.eventId) || !isTransportUuid(receipt.revisionId) ||
+                  receipt.revisionId === expected.originalTitleRevisionId
+                  : Object.hasOwn(receipt, "eventId") || receipt.revisionId !== expected.originalTitleRevisionId))
+              throw new TopicFlagWriteRejected("stale", "causal-original-revision-inconsistent");
+            originalTitleLocale = { ...previous, current: locale };
+            expected = { ...expected, originalTitleRevisionId: receipt.revisionId };
+            continue;
+          }
+          if (predecessor.op === "hide_topic" || predecessor.op === "restore_topic") {
+            if (!isVisibilityPreparation(original) || original.postId !== null || expected.originalVisibilityVersion === null ||
+                original.targetVisibilityVersion !== baseline.originalVisibilityVersion || original.targetRevisionId !== baseline.originalTitleRevisionId ||
+                original.targetHidden || receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
+                typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,9})$/.test(receipt.version) ||
+                Number(receipt.version) > 2147483647 || Object.hasOwn(receipt, "revisionId"))
+              throw new TopicFlagWriteRejected("stale", "causal-original-visibility-inconsistent");
+            const hidden = predecessor.op === "hide_topic", changed = originalTopicHidden !== hidden;
+            if (receipt.changed !== changed || Number(receipt.version) !== expected.originalVisibilityVersion + (changed ? 1 : 0) ||
+                (changed ? !isTransportUuid(receipt.eventId) : Object.hasOwn(receipt, "eventId")))
+              throw new TopicFlagWriteRejected("stale", "causal-original-visibility-inconsistent");
+            expected = { ...expected, originalVisibilityVersion: Number(receipt.version) };
+            originalTopicHidden = hidden;
+            continue;
+          }
+          // Independent changes to original pin/closure do not affect the
+          // prepared relationship metadata. Do not rebase other effects.
           if (isPinWriteTool(predecessor.op) || predecessor.op === "close_topic" || predecessor.op === "reopen_topic") {
-            if (receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
+            if (originalTopicHidden || receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
                 typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) ||
                 (receipt.changed ? !isTransportUuid(receipt.eventId) : Object.hasOwn(receipt, "eventId")))
               throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
@@ -541,6 +577,8 @@ export class PostgresOverviewRequests {
           : { ...expected, bestAnswerPostId: selectedAnswer, solutionVersion: Number(receipt.version) };
       }
     }
+    if (isDuplicatePreparation(expected) && expected.originalVisibilityVersion !== null && originalTopicHidden)
+      throw new TopicFlagWriteRejected("stale", "causal-original-hidden");
     return expected;
   }
 
