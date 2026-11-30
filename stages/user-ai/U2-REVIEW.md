@@ -687,3 +687,143 @@ Playwright прямо документирует, что **каждая Page в 
 10. U3 остаётся заблокирован.
 
 **Информация не проверена**: фактические F06 cross-context outcomes; physical mobile OS keyboard и literal desktop browser zoom. Mobile proxy evidence (reduced viewport/reflow + real CDP 2x) продолжает PASS.
+
+
+## Checkpoint 6 — head 8eb76fe
+
+Reviewed exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`.  
+Previous HOLD head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`.  
+Accepted U1 base: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.  
+`main` remains `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+
+Итог: **HOLD**.
+
+Business-Мира завершила весь exact-head coordinator cycle до конца: correction diff, проверка всех трёх verification-файлов, primary Playwright service-worker/network semantics, основной CI, все triggered regression acceptance и все 15 direct-U2 groups. Проверка не остановлена после первого failure.
+
+### Correction diff
+
+`1d7e41dc…8eb76fe` — один commit, только verification infrastructure:
+
+1. `.github/workflows/user-ai-u2-browser.yml`;
+2. `tests/browser/user-ai-u2/check.py`;
+3. новый `tests/browser/user-ai-u2/native_browser.py`.
+
+Production U2, accepted U1, routes/auth/DB implementation и migrations не изменены. #406 остаётся stacked непосредственно на accepted U1.
+
+### Основной CI
+
+Run `46521049739` — **SUCCESS** полностью.
+
+`checks` PASS: migration history, Lint, Typecheck, Test, Build, UI preview, migration metadata, Drizzle parity.
+
+`database` PASS: PostgreSQL 17 migrations/constraints, schema/runtime privileges, split-authority provisioning, credential diagnostics/recovery/bootstrap compensation, Worker build/smoke, Better Auth Complaints smoke, AccountState late-deactivation и protected Owner resource/alias smoke.
+
+### Общие regression acceptance
+
+Все фактически выполнявшиеся exact-head regression checks завершились **SUCCESS**; active runs отсутствуют.
+
+В том числе PASS: AUTH-02b, AUTH-05, AP-10, SA-01, SA-03, SA04-J12/K5/L3/M2/N/S, SA05, SA06, SA07, SA08, Topic Watch, Topic Bookmarks, Own topic title и Personal Mute/Block.
+
+### Direct U2 acceptance
+
+Run `46521048666` / run #10 выполнил все 15 independent groups.
+
+PASS — 13 groups:
+
+1. `guest-en`;
+2. `guest-ru`;
+3. `guest-he`;
+4. `desktop-lifecycle`;
+5. `context-entries`;
+6. `continuity-chain`;
+7. `logout-local`;
+8. `stale-409`;
+9. `revoked-401`;
+10. `cross-context-logout`;
+11. `cross-context-switch`;
+12. `cross-context-same-actor-relogin`;
+13. `mobile-rtl-viewport`.
+
+FAIL — 2 groups:
+
+1. `cross-context-same-session`;
+2. `permission-downgrade`.
+
+Обе failures имеют одинаковую точку **до native hide/restore lifecycle**:
+
+`tests/browser/user-ai-u2/check.py:224`
+
+```python
+assert not current.pages and not current.service_workers
+```
+
+Call chain в обеих groups: `run_group → scenario → account → context`.
+
+### Что доказано по F06/F08
+
+1. Три cross-context auth cases теперь полностью PASS:
+   - logout;
+   - actor A → B;
+   - logout → login same actor/new session.
+2. Они используют real sibling page/window, shared cookies, native auth и constant BroadcastChannel notification; прежний cross-page `document.hasFocus()` contract отсутствует.
+3. Следовательно auth-notification часть F06 connected proof получена.
+4. F05 и F07 остаются CLOSED; real 409/401 и aggregate independent groups PASS.
+5. Native OS lifecycle часть F06 — same active session return и permission downgrade — **не проверена**, потому что обе groups останавливаются ещё при подготовке default CDP context.
+
+### U2-F09 — overly broad native default-context emptiness invariant
+
+Это current-task verification-harness defect; production defect этим run не подтверждён.
+
+Факты:
+
+1. `native_browser.native_chromium()` после `connect_over_cdp(..., no_defaults=True)` уже требует один default context и отсутствие pages перед передачей browser в scenario.
+2. Затем `check.py::context` повторно требует одновременно `not current.pages and not current.service_workers`.
+3. На runner обе native groups стабильно падают на этом объединённом assertion до создания app page.
+4. Текущий error evidence не разделяет, какая именно половина combined assertion стала false в этот момент. **Информация не проверена:** конкретный pre-existing Worker URL либо появившаяся page между двумя assertions.
+5. Для цели теста запрещать **любой** Chrome-internal service worker шире необходимого. Существенный security/network invariant — отсутствие app-origin service worker/controller, способного перехватить Vico requests и обойти ожидаемую page routing/observation.
+6. По актуальной primary Playwright документации:
+   - `browser_context.service_workers` перечисляет существующие Chromium service workers;
+   - context `serviceworker` event наблюдает новые workers;
+   - service worker способен перехватывать page requests, поэтому app-origin worker должен быть явно запрещён/проверен;
+   - для externally launched default context `service_workers="block"` задать постфактум нельзя.
+
+Primary sources:
+- https://playwright.dev/python/docs/service-workers
+- https://playwright.dev/python/docs/api/class-browsercontext
+
+### F09 correction requirements
+
+1. Не менять production Consultant/session code без нового runtime evidence.
+2. Разделить page и service-worker preconditions; не оставлять combined assertion без диагностики.
+3. Default context остаётся fresh disposable profile. До app navigation:
+   - не должно быть Vico/app-origin HTTP(S) page;
+   - не должно быть Vico/app-origin service worker;
+   - если Chrome создаёт безопасную internal/blank startup page, обрабатывать её явно и детерминированно, не ослабляя external-network guard.
+4. Existing/new service workers проверять по origin/scope, а не запрещать все browser-internal workers целиком. Любой service worker с Vico base origin — blocker группы.
+5. После app page creation дополнительно доказать:
+   - page не controlled Vico service worker;
+   - app responses не получены from Vico service worker;
+   - external-request guard и real Worker network observation сохранены.
+6. Не маскировать failure отключением network assertions или произвольным игнорированием HTTP(S) workers/pages.
+7. Сохранить actual Openbox/Xvfb native minimize/restore path и passive trusted visibility/focus instrumentation.
+8. После исправления обе native groups должны дойти до и проверить:
+   - same active session: private gate на hide, canonical revalidation на return, consultation ID/binding/turns/draft сохранены, stale cards не возвращены;
+   - permission downgrade: protected card скрыт на hide/refresh, canonical authorization downgraded, следующий result без admin feature/href.
+9. Сохранить 13 уже проходящих groups, F05/F07 и strict credential/context/mobile assertions.
+10. Полный author self-check всего U2 result и всего direct fixture; CI/acceptance Ада не запускает и не анализирует.
+
+### Решение checkpoint 6
+
+1. U2-F01 — CLOSED.
+2. U2-F03 — CLOSED.
+3. U2-F04 — CLOSED.
+4. U2-F05 — CLOSED.
+5. U2-F07 — CLOSED.
+6. U2-F08 — auth-path correction доказана; native lifecycle часть блокируется F09.
+7. U2-F06 — PARTIAL: три auth cross-context cases PASS; same-session return и permission downgrade остаются OPEN.
+8. U2-F09 — OPEN, bounded native-driver correction.
+9. U2-F02 — OPEN до full direct connected PASS.
+10. Новых подтверждённых production defects на этом exact head не найдено.
+11. U3 остаётся заблокирован.
+
+**Информация не проверена**: actual same-session/permission-downgrade F06 outcomes на native lifecycle после точки F09; physical mobile OS keyboard и literal desktop browser zoom. Mobile proxy evidence (reduced viewport/reflow + real CDP 2x) PASS.
