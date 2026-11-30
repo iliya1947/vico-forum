@@ -6,7 +6,7 @@
 - P2 #385 accepted through **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 source checkpoint: 8/8 contexts, 31/31 methods. Initial CI had one test-only Typecheck defect; corrected locally.
 - B11 repeat CI `46510432262`: checks/database SUCCESS, 285/285 files, 3615/3615 tests. **B11 coordinator PASS.**
-- Active: **B12 notification integration correction → Лена**. Exact `62dd2c65569429e9ef08405ab6a142d315c80526`. Prior TS2322 fixed and Typecheck SUCCESS. CI `46527601083`: database SUCCESS; checks FAIL at the single test `complaint-capabilities.test.ts` because shared forum notification membership still reads baseline-only complaint Cases/reports and cannot open transient B12 complaint notifications.
+- B12 final: exact `fabc32bcb3e2f544ef3c2ccc789130de0fbfd243` — **coordinator PASS**. CI `46530302678`: checks/database SUCCESS, 286/286 files, 3622/3622 tests, production/UI-preview builds and database/Worker smokes PASS.
 - B12 current contracts: ComplaintSubmission 1 + Queue 8 + Review 6 + Appeal 7 = **22 methods**.
 - Fixed remaining map: B12 → B13 Localization → B14 Owner → B15 Auth-mail/Observability/P2 closeout → whole-P2 gate → P3. Do not rediscover next block after PASS.
 - After Lena Typecheck handoff: verify the new bounded correction and complete B11→B12 diff, rerun CI on the new exact head, checkpoint; on PASS immediately prepare B13.
@@ -21,3 +21,5 @@
 - Completed extended B12 diagnosis on exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`: current main complaint routes and 4/22 context contracts unchanged; Worker/Auth inventory 38+2 unchanged; no second source/contract/anti-drift defect confirmed. Consolidated correction assigned to Lena. Unit/Test/Build/UI-preview results remain unverified until Typecheck is fixed and full CI rerun.
 
 - B12 checkpoint `62dd2c...`: full test suite completed 3620 PASS / 1 FAIL; root cause is stale baseline-only membership in `createP2ForumWriter.notification()` for transient complaint decision/appeal notifications. Build/UI-preview build unverified because skipped after Test. Full diagnostic complete; consolidated correction assigned to Lena, then rerun full CI.
+
+- Active: **B13 Localization → Лена**. Fixed scope: registryLoader + uiTranslationStore + contentTranslationPresentation + contentGenerationAdmission + contentGenerationAction; generic registry, real presentation/services, typed provider/queue outcomes only. After handoff verify whole B12→B13 diff and run coordinator CI; on PASS prepare fixed B14 Owner.
