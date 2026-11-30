@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0083_forum_control_stage_e",
+  "targetMigration": "0084_forum_control_solution_version",
   "tables": {
     "account": {
       "columns": [
@@ -7404,6 +7404,12 @@
           "type": "bigint",
           "nullable": false,
           "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "solution_version",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
         }
       ],
       "primaryKeys": [
@@ -7491,6 +7497,13 @@
             "location_version"
           ],
           "definitionSha256": "97a52d701d88f96dc6e147829633bb15a545e220e80e48f737d4b5dcd1071af1"
+        },
+        {
+          "name": "forum_topics_solution_version_check",
+          "columns": [
+            "solution_version"
+          ],
+          "definitionSha256": "d0353fcaaaf8b4439bcfbea8ddea7188270165d8fe31e93b25a8f106916810b6"
         },
         {
           "name": "forum_topics_visibility_state_check",
