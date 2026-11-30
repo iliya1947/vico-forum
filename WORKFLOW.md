@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 Draft #385: принятая основа после B9 — exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
 - B9 CI `46266552862`: **checks SUCCESS, database SUCCESS**, 282/282 test files, 3599/3599 tests, P0/P1 Chromium, production/UI-preview builds, schema/Worker smokes PASS.
-- Активно: **P2-B10 / Forum capabilities vertical → Лена**. Parent — B9 exact выше. P3 не начинать.
+- Активно: **P2-B10 / Forum capabilities vertical → Мира (coordinator checkpoint)**. Parent — B9 exact выше. P3 не начинать.
 
 Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 ниже — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
 
@@ -20,7 +20,7 @@
 | Статус | Блок | Группа PLAN / текущие contexts | Зависимость |
 |---|---|---|---|
 | PASS | B1–B9 foundation | `authRuntimeContext`, `authSessionContext`, `authorizationOwnerContext`, `authorizationContext`, `registrationSettingsContext`, `userLocaleWriterContext`, `userPrivacyContext` | P1 |
-| **ACTIVE** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
+| **REVIEW** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
 | queued | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
 | queued | B12 Complaints | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
@@ -55,6 +55,12 @@ B10 acceptance как одной единицы:
 Не входят в B10: Structure/Move/hidden queue, полный Measures, Complaints, Admin readers/history, Localization generation/stores, Owner, auth-mail/observability и P3+.
 
 Если B10 обнаруживает обязательную зависимость, которую нельзя корректно оставить B11+ без нарушения PLAN, Лена **не дробит B10 сама и не расширяет scope**: фиксирует blocker и передаёт Мире/Лёве.
+
+### B10 handoff (Лена → Мира)
+
+- Draft #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, parent checkpoint B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
+- 89/89 methods implemented and source inventory matched (44 Reader / 30 Writer / 10 AttachmentStore / 5 Bucket); unified controller-local state, actual route regressions authored. Scope and source review details: [agents/lena.md](agents/lena.md).
+- **No executed CI/typecheck/build/browser result asserted.** Mira owns B10 coordinator checkpoint on the exact head, then B11 assignment on PASS. Lena STOP.
 
 ## 4. Следующие заранее назначенные группы
 
