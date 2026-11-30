@@ -42,10 +42,12 @@ describe("forum control write-tool contract", () => {
       const locale = name === "correct_topic_title_locale" || name === "correct_post_locale";
       const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
       const moderation = name === "set_help_solution_moderation";
+      const signal = name === "resolve_help_signal";
       const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
-      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : moderation ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
-      expect(Object.hasOwn(tool.outputSchema.properties, "supersededSignalIds")).toBe(moderation || duplicate);
-      expect(Object.hasOwn(tool.outputSchema.properties, "relationshipId")).toBe(duplicate);
+      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : moderation ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
+      expect(Object.hasOwn(tool.outputSchema.properties, "supersededSignalIds")).toBe(moderation || duplicate || signal);
+      expect(Object.hasOwn(tool.outputSchema.properties, "relationshipId")).toBe(duplicate || signal);
+      expect(Object.hasOwn(tool.outputSchema.properties, "signalOutcome")).toBe(signal);
       expect(Object.hasOwn(tool.outputSchema.properties, "appealOutcome")).toBe(duplicate);
       expect(Object.hasOwn(tool.outputSchema.properties, "revisionId")).toBe(locale);
       expect(Object.hasOwn(tool.outputSchema.properties, "version")).toBe(!locale);
