@@ -6,7 +6,7 @@ import {
 } from "../../auth/request-context";
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
-import { createP2AttachmentState } from "./attachment-state";
+import { createP2ForumState } from "./forum-state";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../../forum/attachment-request-context";
 import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
 import { authorizationContext, authorizationOwnerContext } from "../../authorization/request-context";
@@ -93,6 +93,7 @@ export interface P2AuthRuntime extends AuthRuntime {
   verificationProofFor(email: string): string | undefined;
   /** Read controller-local account identities, not sessions, methods or credentials. */
   transientAuthorizationUsers(): readonly P2AuthorizationIdentity[];
+  transientForumUsers(): readonly AuthSession["user"][];
   /** Compare the request-bound session with the controller’s current session. */
   isCurrentAuthorizationSession(session: AuthSession | null): boolean;
 }
@@ -186,6 +187,10 @@ export function createP2AuthRuntime(
     security,
     isCurrentAuthorizationSession(session) {
       return session !== null && (session === current() || projectedSessions.get(session) === current());
+    },
+    transientForumUsers() {
+      return [...registered.values()].map(item => item.account.identity)
+        .concat([...transientGoogle.values()].map(item => item.identity));
     },
     transientAuthorizationUsers() {
       return [...registered.values()].map(item => item.account.identity)
@@ -590,7 +595,8 @@ export function createP2AuthSessionFlow(
   const settings = createP2SettingsState(baseline);
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
   const authorizationState = createP2AuthorizationState(baseline);
-  const attachments = createP2AttachmentState(baseline, id => baseline.posts.some(post => post.id === id));
+  const forum = createP2ForumState(baseline, () => runtime.transientForumUsers());
+  const attachments = forum.attachments;
   function assertActive(id: string) {
     const account = baseline.users.find(user => user.identity.id === id);
     if (account) {
@@ -602,7 +608,8 @@ export function createP2AuthSessionFlow(
   return {
     runtime,
     async createRequestContext(request: Request): Promise<P2SessionReadContext> {
-      const context = createP2PublicReadContext(baseline, settings, attachments);
+      const authorization = createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(), authorizationState);
+      const context = createP2PublicReadContext(baseline, settings, forum, authorization);
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management

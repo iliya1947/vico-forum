@@ -140,10 +140,10 @@ describe("P2 first production ForumReader and registry contexts", () => {
   it("keeps unconfigured methods and context capabilities fail-closed", () => {
     const context = createP2PublicReadContext(baseline());
     const reader = forumReaderForRequest(context);
-    expect(() => reader.readPopular).toThrow(
-      "P2 forum reader capability not configured: readPopular");
-    expect(() => reader.readNotifications).toThrow(
-      "P2 forum reader capability not configured: readNotifications");
+    expect(reader.readPopular).toBeTypeOf("function");
+    expect(reader.readNotifications).toBeTypeOf("function");
+    expect(() => reader.readHelpSolutionsAll).toThrow(
+      "P2 forum reader capability not configured: readHelpSolutionsAll");
     expect(() => context.get(forumWriterContext)).toThrow();
     expect(authSessionForRequest(context)).toBeNull();
   });
