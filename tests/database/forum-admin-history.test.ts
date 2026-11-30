@@ -3,6 +3,9 @@ import {authSessionContext} from "../../app/auth/request-context";
 import {authorizationContext} from "../../app/authorization/request-context";
 import {forumReaderContext,forumWriterContext} from "../../app/forum/request-context";
 import {topicAction} from "../../app/forum/actions.server";
+import {topicMoveWriterContext} from "../../app/forum/topic-move.server";
+import {PostgresTopicMoveWriter,type TopicMovePreparation} from "../../db/topic-move";
+import {PostgresForumStructureReader} from "../../db/forum-structure-reader";
 import {createHyperdriveForumReader,createHyperdriveForumWriter} from "../../db/hyperdrive-forum";
 import {createHyperdriveAuthorization} from "../../db/hyperdrive-authorization";
 import {readFile,readdir} from "node:fs/promises";
@@ -48,6 +51,7 @@ async function route(actorId:string,topicId:string,fields:Record<string,string>)
  context.set(authorizationContext,createHyperdriveAuthorization(url,()=>new Pool({connectionString:url,options:`-c search_path=${schema}`})));
  context.set(forumReaderContext,createHyperdriveForumReader(url,()=>new Client({connectionString:url,options:`-c search_path=${schema}`})));
  context.set(forumWriterContext,createHyperdriveForumWriter(url,()=>new Client({connectionString:url,options:`-c search_path=${schema}`})));
+ context.set(topicMoveWriterContext,new PostgresTopicMoveWriter(pool,context.get(authorizationContext)));
  const body=new FormData();for(const [key,value] of Object.entries(fields))body.set(key,value);
  return topicAction({request:new Request(`https://forum.test/en/topics/${topicId}`,{method:"POST",headers:{Origin:"https://forum.test"},body}),params:{locale:"en",topicId},context});
 }
@@ -1513,6 +1517,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
 
  const structureAuthorization=createHyperdriveAuthorization(url,()=>new Pool({connectionString:url,options:`-c search_path=${schema}`}));
  const structureWriter=new PostgresStructureWriter(pool,structureAuthorization);
+ const moveReader=new PostgresForumStructureReader(pool,structureAuthorization,"manager");
+ const moveWriter=new PostgresTopicMoveWriter(pool,structureAuthorization,"manager");
  async function structureVersion():Promise<string>{
   return (await client.query("select version::text from forum_structure_state where id=1")).rows[0].version;
  }
@@ -1682,6 +1688,166 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    expect((await client.query("select id from forum_sections where category_id=$1",[category.id])).rows).toEqual([]);
    expect((await client.query("select id from admin_history where action='section.created' and context->'after'->>'categoryId'=$1",[category.id])).rows).toEqual([]);
   }finally{await client.query("drop trigger reject_f_structure_receipt on forum_control_request;drop function reject_f_structure_receipt()");}
+ });
+
+ async function ordinaryTopic(id:string,sectionId:string){
+  await forum.createTopicWithInitialPost({id,sectionId,authorId:"author",
+   titleRevision:{id:id+"-title",originalContent:"PRIVATE move title",sourceLocale:"en"},
+   initialPost:{id:id+"-first",topicId:id,authorId:"author",bodyRevision:{id:id+"-body",originalContent:"PRIVATE move body",sourceLocale:"en"}}});
+  await forum.createPost({id:id+"-answer",topicId:id,authorId:"other",bodyRevision:{id:id+"-answer-body",originalContent:"PRIVATE move reply",sourceLocale:"en"}});
+ }
+ async function moveFixture(prefix:string){
+  const a=await createFixtureCategory(prefix+" A"),b=await createFixtureCategory(prefix+" B");
+  const from=await createFixtureSection(a.id,"Source"),to=await createFixtureSection(b.id,"Destination"),third=await createFixtureSection(b.id,"Third");
+  return {a,b,from,to,third};
+ }
+ async function moveTask(actor:ForumControlGrant,ops:{op:TopicFlagWriteTool;args:Record<string,string>}[]){
+  const taskId=crypto.randomUUID(),steps:PreparedStep[]=[];
+  for(const {op,args} of ops){
+   const topicId=args.topicId;
+   const baseline=op==="move_topic"?await moveReader.prepareMove(actor.userId,topicId,args.targetSectionId):
+    op==="reparent_section"?await readStructurePreparation(client,actor.userId,op,args):
+    isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,null):await repository.readTopicFlagPreparation(topicId);
+   if(!baseline)throw new Error("Missing Move fixture preparation");
+   const dependencies=op==="move_topic"?["topic:"+topicId,"forum-structure"]:op==="reparent_section"?["forum-structure"]:["topic:"+topicId];
+   const after=steps.flatMap((prior,index)=>prior.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
+   steps.push({inspectionId:crypto.randomUUID(),op,args,summary:op,observedAt:new Date().toISOString(),
+    target:{kind:op==="reparent_section"?"section":"topic",id:op==="reparent_section"?args.sectionId:topicId},
+    preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),dependencies,consequences:[],...(after.length?{after}:{})});
+  }
+  const mode=ops.length===1?"single":"compound",targets=[{targetIndex:0,steps}];
+  const digest=await sha256Text(canonicalJson({version:1,grantId:actor.id,mode,targets})),manifest={taskId,mode,targets,digest};
+  const row=await store.register({version:1,tool:"prepare_task",requestId:crypto.randomUUID(),arguments:{mode,targets:[{steps:steps.map(s=>s.inspectionId)}]}},actor);
+  expect(await store.accept(delivery(row))).not.toBeNull();expect(await store.claim(row.id)).not.toBeNull();
+  expect(await store.completeOverview(row.id,async()=>({status:"read-ok",result:manifest,artifact:{id:taskId,data:manifest}}))).not.toBeNull();
+  expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
+  return {row,manifest,request:(i=0):TopicFlagWriteRequest=>({version:1,tool:ops[i].op,requestId:crypto.randomUUID(),arguments:{taskId,targetIndex:0,stepIndex:i}})};
+ }
+ async function moveClaim(actor:ForumControlGrant,topicId:string,targetSectionId:string){
+  const task=await moveTask(actor,[{op:"move_topic",args:{topicId,targetSectionId}}]),request=task.request();
+  return {...await admitStep(actor,request),task,request};
+ }
+ const moveInput=(p:TopicMovePreparation)=>({expectedSectionId:p.oldSectionId,targetSectionId:p.targetSectionId,
+  expectedStructureVersion:p.structureVersion,expectedLocationVersion:p.locationVersion});
+ async function moveWeb(actorId:string,topicId:string,p:TopicMovePreparation){
+  return route(actorId,topicId,{intent:"moveTopic",editorActorId:actorId,...moveInput(p)});
+ }
+ async function finishMove(actor:ForumControlGrant,write:Awaited<ReturnType<typeof admitStep>>){
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  const {moveVisibility,...receipt}=(await state(write.row.id)).result;
+  expect(typeof moveVisibility).toBe("boolean");
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  return receipt;
+ }
+ async function moveHistory(id:string){
+  return (await client.query("select id,context,target_label from admin_history where action='topic.moved' and target_id=$1 order by position",[id])).rows;
+ }
+ it.each([false,true])("moves ordinary topic with native web parity and preserved content, hidden=%s",async hidden=>{
+  const {a,b,from,to}=await moveFixture("Move parity "+hidden),id="stage-f-move-"+hidden,web=id+"-web";
+  await ordinaryTopic(id,from.id);await ordinaryTopic(web,from.id);
+  if(hidden)for(const topicId of [id,web])await forum.setTopicVisibility({topicId,actorId:"manager",hidden:true,
+   reason:"PRIVATE move reason",expectedVisibilityVersion:0,expectedRevisionId:topicId+"-title"});
+  const ids=[id,web],retained=async()=>({
+   topics:(await client.query("select to_jsonb(t)-'section_id'-'location_version' value from forum_topics t where id=any($1::text[]) order by id",[ids])).rows,
+   posts:(await client.query("select to_jsonb(p) value from forum_posts p where topic_id=any($1::text[]) order by id",[ids])).rows,
+   notifications:(await client.query("select to_jsonb(n) value from forum_reply_notifications n where topic_id=any($1::text[]) order by id",[ids])).rows,
+  });
+  const before=await retained(),actor=await grant(),write=await moveClaim(actor,id,to.id);
+  const webBaseline=(await moveReader.prepareMove("manager",web,to.id))!;
+  expect(await moveWeb("manager",web,webBaseline)).toMatchObject({data:{ok:true,changed:true,currentSectionId:to.id,locationVersion:"1"}});
+  const receipt=await finishMove(actor,write);
+  expect(receipt).toMatchObject({target:{kind:"topic",id},changed:true,version:"1",structureVersion:webBaseline.structureVersion,
+   oldSectionId:from.id,currentSectionId:to.id,oldCategoryId:a.id,targetCategoryId:b.id,visibilityVersion:hidden?1:0,isHidden:hidden});
+  expect(await retained()).toEqual(before);
+  expect(await structureVersion()).toBe(webBaseline.structureVersion);
+  const events=await moveHistory(id),webEvents=await moveHistory(web);
+  expect(events).toHaveLength(1);expect(webEvents).toHaveLength(1);
+  expect(events[0]).toMatchObject({id:receipt.eventId,target_label:"topic:"+id,context:{previousVersion:"0",version:"1",before:{sectionId:from.id,categoryId:a.id},after:{sectionId:to.id,categoryId:b.id}}});
+  expect(events[0].context).toEqual(webEvents[0].context);
+  expect(JSON.stringify(events)).not.toContain("PRIVATE");
+  expect(JSON.stringify(receipt)).not.toContain("PRIVATE");
+  expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  const noOp=await finishMove(actor,await moveClaim(actor,id,to.id));
+  expect(noOp).toMatchObject({changed:false,version:"1",structureVersion:receipt.structureVersion});
+  expect(noOp).not.toHaveProperty("eventId");expect(await moveHistory(id)).toEqual(events);
+  expect((await moveReader.prepareMove("manager",id,to.id))?.isHidden).toBe(hidden);
+  if(hidden)expect(await repository.readTopicPage(id)).toBeUndefined();
+  await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.task.row.id]);
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  expect(await store.inspectTaskProgress(write.task.manifest.taskId,actor)).toMatchObject({coverage:"receipts-only"});
+ });
+ it("supports explicit reparent, Move, closure and repeated Move causal effects without live rebase",async()=>{
+  const {a,from,to,third}=await moveFixture("Move compound"),id="stage-f-move-causal";await ordinaryTopic(id,from.id);
+  const actor=await grant(),task=await moveTask(actor,[
+   {op:"reparent_section",args:{sectionId:to.id,targetCategoryId:a.id}},
+   {op:"move_topic",args:{topicId:id,targetSectionId:to.id}},
+   {op:"close_topic",args:{topicId:id}},
+   {op:"move_topic",args:{topicId:id,targetSectionId:third.id}},
+  ]);
+  const reparent=await finishStructure(actor,await admitStep(actor,task.request(0)));
+  const first=await finishMove(actor,await admitStep(actor,task.request(1)));
+  expect(first).toMatchObject({version:"1",structureVersion:reparent.version,targetCategoryId:a.id});
+  expect(await store.completeTopicFlag((await admitStep(actor,task.request(2))).claim,client)).toMatchObject({outcome:"committed"});
+  const second=await finishMove(actor,await admitStep(actor,task.request(3)));
+  expect(second).toMatchObject({version:"2",oldSectionId:to.id,oldCategoryId:a.id,currentSectionId:third.id,structureVersion:reparent.version});
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({isClosed:true,sectionId:third.id,locationVersion:"2"});
+  const hide=await moveTask(actor,[{op:"hide_topic",args:{topicId:id,reason:"Hide before Move"}},
+   {op:"move_topic",args:{topicId:id,targetSectionId:from.id}},{op:"restore_topic",args:{topicId:id,reason:"Restore after Move"}}]);
+  expect(await store.completeTopicFlag((await admitStep(actor,hide.request(0))).claim,client)).toMatchObject({outcome:"committed"});
+  const hidden=await finishMove(actor,await admitStep(actor,hide.request(1)));
+  expect(hidden).toMatchObject({isHidden:true,visibilityVersion:1,version:"3",currentSectionId:from.id});
+  expect(await store.completeTopicFlag((await admitStep(actor,hide.request(2))).claim,client)).toMatchObject({outcome:"committed"});
+  expect(await repository.readTopicFlagPreparation(id)).toMatchObject({sectionId:from.id,locationVersion:"3",visibilityVersion:2});
+ });
+ it("rejects external location ABA, visibility ABA and structure ABA, reserved Help and hidden Move-only access",async()=>{
+  const {a,from,to}=await moveFixture("Move stale"),id="stage-f-move-stale";await ordinaryTopic(id,from.id);
+  const actor=await grant();
+  const stale=await moveClaim(actor,id,to.id);
+  await moveWriter.moveTopic("manager",id,moveInput((await moveReader.prepareMove("manager",id,to.id))!));
+  await moveWriter.moveTopic("manager",id,moveInput((await moveReader.prepareMove("manager",id,from.id))!));
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale"});
+  const vis=await moveClaim(actor,id,to.id);
+  await forum.setTopicVisibility({topicId:id,actorId:"manager",hidden:true,reason:"Hide",expectedVisibilityVersion:0,expectedRevisionId:id+"-title"});
+  await forum.setTopicVisibility({topicId:id,actorId:"manager",hidden:false,reason:"Restore",expectedVisibilityVersion:1,expectedRevisionId:id+"-title"});
+  expect(await store.completeTopicFlag(vis.claim,client)).toMatchObject({outcome:"stale"});
+  const str=await moveClaim(actor,id,to.id);
+  await structureWriter.renameCategory("manager",a.id,{name:"ABA changed",expectedStructureVersion:await structureVersion()});
+  await structureWriter.renameCategory("manager",a.id,{name:"Move stale A",expectedStructureVersion:await structureVersion()});
+  expect(await store.completeTopicFlag(str.claim,client)).toMatchObject({outcome:"stale"});
+  await expect(moveReader.prepareMove("manager",id,HELP_SOLUTIONS_SERVICE_SECTION_ID)).rejects.toBeInstanceOf(StructureConflictError);
+  const help="stage-f-move-reserved";await topic(help);
+  expect(await moveReader.prepareMove("manager",help,to.id)).toBeUndefined();
+  await client.query(`insert into "user"(id,name,email) values('move-boundary','Move boundary','move-boundary@test.invalid');
+   insert into authz_roles(id,slug,display_name) values('move-boundary','move-boundary','Move boundary');
+   insert into authz_role_permissions(role_id,permission_key) values('move-boundary','forum.topic.move');
+   insert into authz_user_roles(user_id,role_id) values('move-boundary','move-boundary')`);
+  const visible=(await moveReader.prepareMove("move-boundary",id,to.id))!;
+  expect(visible.isHidden).toBe(false);
+  await forum.setTopicVisibility({topicId:id,actorId:"manager",hidden:true,reason:"PRIVATE hidden",expectedVisibilityVersion:2,expectedRevisionId:id+"-title"});
+  expect(await moveReader.prepareMove("move-boundary",id,to.id)).toBeUndefined();
+  expect(await moveWeb("move-boundary",id,visible)).toMatchObject({init:{status:404}});
+  expect(await moveHistory(id)).toHaveLength(2);
+ });
+ it("rolls back Move, location version and History with receipt failure and retains only hidden admission on expiry",async()=>{
+  const {from,to}=await moveFixture("Move rollback"),id="stage-f-move-rollback";await ordinaryTopic(id,from.id);
+  const actor=await grant(),write=await moveClaim(actor,id,to.id),before=await moveReader.prepareMove("manager",id,to.id);
+  await client.query("create function reject_f_move_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_move_receipt before update on forum_control_request for each row execute function reject_f_move_receipt()");
+  try{
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await moveReader.prepareMove("manager",id,to.id)).toEqual(before);expect(await moveHistory(id)).toEqual([]);
+  }finally{await client.query("drop trigger reject_f_move_receipt on forum_control_request;drop function reject_f_move_receipt()");}
+  await forum.setTopicVisibility({topicId:id,actorId:"manager",hidden:true,reason:"Hide",expectedVisibilityVersion:0,expectedRevisionId:id+"-title"});
+  const expired=await moveClaim(actor,id,to.id);
+  await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[expired.row.id]);
+  await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[expired.task.row.id]);
+  await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
+  expect((await state(expired.row.id)).input).toEqual({moveVisibility:true});
+  expect(await store.reconcileExpiredWrite(expired.row.id,actor)).toMatchObject({outcome:"not-committed"});
+  expect((await state(expired.row.id)).result).toMatchObject({moveVisibility:true,status:"not-committed"});
+  expect(await store.recordReceiptPublication(expired.row.id,actor,expired.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(expired.row.id,actor,expired.row.receiptRef,"44")).not.toHaveProperty("moveVisibility");
+  expect(await moveHistory(id)).toEqual([]);
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
