@@ -383,6 +383,7 @@ def run():
         assert "set_help_solution_moderation" in names
         assert {"confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal"} <= set(names)
         assert "resolve_help_signal" in names
+        assert {"create_category", "rename_category", "reorder_category", "create_section", "rename_section", "reorder_section", "reparent_section"} <= set(names)
         assert "create_custom_role" not in names and "deactivate_account" not in names and "move_topic" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
@@ -972,6 +973,80 @@ def run():
         assert all("stage-f-private-signal-review" not in item["body"] and "stage-f-private-retained-signal" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-help-signal-review", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        def structure_write(op, args):
+            task = prepare_group("single", [[(op, args)]])
+            receipt = call_write(op, coords(task, 0, 0))
+            assert receipt["status"] == "committed"
+            assert call_write(op, coords(task, 0, 0)) == receipt
+            reset_introspection_budget()
+            return receipt
+        category_task = prepare_group("compound", [[("create_category", {"name": "Stage F structure A"}),
+            ("create_category", {"name": "Stage F structure B"})]])
+        category_a = call_write("create_category", coords(category_task, 0, 0))
+        assert category_a["status"] == "committed" and category_a["changed"]
+        reset_introspection_budget()
+        category_b = call_write("create_category", coords(category_task, 0, 1))
+        assert category_b["status"] == "committed" and category_b["changed"]
+        assert int(category_b["version"]) == int(category_a["version"]) + 1
+        assert int(category_b["sortPosition"]) == int(category_a["sortPosition"]) + 1
+        assert states(progress(category_task)) == [["committed", "committed"]]
+        aid, bid = category_a["target"]["id"], category_b["target"]["id"]
+        assert aid != bid and category_a["parentCategoryId"] is None
+        reset_introspection_budget()
+        cat_rename = structure_write("rename_category", {"categoryId": aid, "name": "  Stage F renamed category  "})
+        cat_reorder = structure_write("reorder_category", {"categoryId": aid, "direction": "down"})
+        assert cat_reorder["neighborId"] == bid and cat_reorder["sortPosition"] == category_b["sortPosition"]
+        assert cat_reorder["neighborPosition"] == category_a["sortPosition"]
+        category_read = completed_tool("read_category", {"categoryId": aid})["result"]["projection"]
+        assert category_read["category"]["name"] == "Stage F renamed category"
+        assert category_read["structureVersion"] == cat_reorder["version"]
+        reset_introspection_budget()
+        section_task = prepare_group("compound", [[("create_section", {"categoryId": aid, "name": "Stage F structure section A"}),
+            ("create_section", {"categoryId": aid, "name": "Stage F structure section B"})]])
+        sa = call_write("create_section", coords(section_task, 0, 0))
+        assert sa["status"] == "committed" and sa["parentCategoryId"] == aid and sa["sortPosition"] == "0"
+        reset_introspection_budget()
+        sb = call_write("create_section", coords(section_task, 0, 1))
+        assert sb["status"] == "committed" and sb["parentCategoryId"] == aid and sb["sortPosition"] == "1"
+        assert sa["target"]["id"] != sb["target"]["id"]
+        sid = sa["target"]["id"]
+        reset_introspection_budget()
+        section_rename = structure_write("rename_section", {"sectionId": sid, "name": "Stage F renamed section"})
+        section_reorder = structure_write("reorder_section", {"sectionId": sid, "direction": "down"})
+        assert section_reorder["neighborId"] == sb["target"]["id"]
+        assert section_reorder["sortPosition"] == "1" and section_reorder["neighborPosition"] == "0"
+        moved_section = structure_write("reparent_section", {"sectionId": sid, "targetCategoryId": bid})
+        assert moved_section["parentCategoryId"] == bid and moved_section["target"]["id"] == sid
+        assert moved_section["sortPosition"] == "0"
+        section_read = completed_tool("read_section", {"sectionId": sid})["result"]["projection"]
+        assert section_read["category"]["id"] == bid and section_read["name"] == "Stage F renamed section"
+        assert section_read["structureVersion"] == moved_section["version"]
+        reset_introspection_budget()
+        no_op = structure_write("reparent_section", {"sectionId": sid, "targetCategoryId": bid})
+        assert no_op["changed"] is False and no_op["version"] == moved_section["version"] and "eventId" not in no_op
+        boundary = structure_write("reorder_section", {"sectionId": sid, "direction": "up"})
+        assert boundary["changed"] is False and boundary["neighborId"] is None and "eventId" not in boundary
+        reserved = mcp(token, "tools/call", {"name": "inspect_rename_category", "arguments": {"categoryId": "help-solutions", "name": "Forbidden"}}).json()["result"]["structuredContent"]
+        for _ in range(10):
+            if reserved["status"] != "pending":
+                break
+            polled = mcp(token, "tools/call", {"name": "read_request_status", "arguments": {"requestId": reserved["requestId"]}}).json()["result"]["structuredContent"]
+            reserved = polled.get("receipt", polled)
+        assert reserved["status"] == "denied"
+        reset_introspection_budget()
+        receipts = [category_a, category_b, cat_rename, cat_reorder, sa, sb, section_rename, section_reorder, moved_section]
+        ids = {receipt["eventId"] for receipt in receipts}
+        actual = [event for event in completed_tool("read_admin_history", {})["result"]["projection"]["events"] if event["eventId"] in ids]
+        assert {event["eventId"] for event in actual} == ids
+        assert [event["action"] for event in actual] == ["section.moved", "section.reordered", "section.renamed",
+            "section.created", "section.created", "category.reordered", "category.renamed", "category.created", "category.created"]
+        assert all("Stage F structure" not in item["body"] and "Stage F renamed" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-structure", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
