@@ -9,7 +9,7 @@ import { createHyperdriveAdminForum } from "../../db/hyperdrive-admin-forum";
 import { createHyperdriveAdminUsers } from "../../db/hyperdrive-admin-users";
 import { createHyperdriveAdminHistory } from "../../db/hyperdrive-admin-history";
 import { createHyperdriveForumReader, createHyperdriveHelpDuplicateReader, createHyperdriveHelpSignalReader } from "../../db/hyperdrive-forum";
-import { createHyperdriveForumStructureReader } from "../../db/hyperdrive-forum-structure-reader";
+import { createHyperdriveForumStructureReader, createHyperdriveStructurePreparation } from "../../db/hyperdrive-forum-structure-reader";
 import { createHyperdriveHiddenQueue } from "../../db/hyperdrive-private-visibility-queue";
 import { createHyperdriveForumAttachmentStore } from "../../db/hyperdrive-forum-attachments";
 import { createHyperdriveUserMeasures } from "../../db/hyperdrive-user-measures";
@@ -26,7 +26,7 @@ import { createHyperdriveOwnerFiles } from "../../db/hyperdrive-owner-files";
 import { createHyperdriveOwnerData } from "../../db/hyperdrive-owner-data";
 import { createHyperdriveOwnerIntegrations } from "../../db/hyperdrive-owner-integrations";
 import { withForumAdministrativeRestrictions } from "../../db/user-measure-admin-forum";
-import { StructureForbiddenError, StructureValidationError } from "../../db/forum-structure";
+import { StructureForbiddenError, StructureValidationError, StructureNotFoundError, StructureConflictError } from "../../db/forum-structure";
 import { HiddenQueueForbiddenError } from "../../db/private-visibility-queue";
 import { UserMeasureForbiddenError } from "../../db/user-measure-authority";
 import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotFoundError } from "../../db/user-measures";
@@ -53,9 +53,10 @@ const missing = <T>(result: T | null | undefined): T => {
 
 export function classifyReadFailure(error: unknown): OverviewOutcome {
   if (error instanceof ReadRejected) return { status: error.status, code: error.code };
+  if (error instanceof StructureConflictError) return { status: error.reason === "stale" || error.reason === "parent-changed" ? "stale" : "conflict", code: "structure-" + error.reason };
   if (error instanceof StructureValidationError || error instanceof ComplaintInputError || error instanceof InvalidUserMeasureInputError || error instanceof UserMeasureConflictError || error instanceof RangeError)
     return { status: "conflict", code: "invalid-filter-or-input" };
-  if (error instanceof HiddenQueueForbiddenError || error instanceof StructureForbiddenError ||
+  if (error instanceof HiddenQueueForbiddenError || error instanceof StructureForbiddenError || error instanceof StructureNotFoundError ||
       error instanceof ComplaintForbiddenError || error instanceof ComplaintNotFoundError ||
       error instanceof UserMeasureForbiddenError || error instanceof UserMeasureNotFoundError || error instanceof AuthorizationNotFoundError ||
       (error instanceof Response && [401, 403, 404].includes(error.status))) return { status: "denied", code: "resource-unavailable" };
@@ -142,6 +143,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
   const admin = createHyperdriveAdminForum(db);
   const adminHistory = createHyperdriveAdminHistory(db);
   const structure = createHyperdriveForumStructureReader(db, authorization, owner);
+  const structurePreparation = createHyperdriveStructurePreparation(db, authorization);
   const hidden = createHyperdriveHiddenQueue(db, authorization);
   const users = createHyperdriveAdminUsers(db);
   const measures = createHyperdriveUserMeasures(db, owner);
@@ -378,7 +380,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     return { reports: index("reports"), notes: index("notes"), evidence: index("evidence"), context: index("context") };
   }
   return {
-    authorization, forum, helpDuplicate, helpSignal, admin, adminHistory, structure, hidden, users, measures, profile, queue, review, appeal, registrations,
+    authorization, forum, helpDuplicate, helpSignal, admin, adminHistory, structure, structurePreparation, hidden, users, measures, profile, queue, review, appeal, registrations,
     async read(name: ReadName, args: Args, grant: ForumControlGrant): Promise<OverviewOutcome> {
       try {
         if (grant.userId !== owner) throw denied();
