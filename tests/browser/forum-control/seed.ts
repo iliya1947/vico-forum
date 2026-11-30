@@ -42,6 +42,10 @@ try {
         bodyRevision: { id: id + "-body", originalContent: id + "-private-body", sourceLocale: "en" } },
     });
   }
+  await forum.createPost({
+    id: "stage-e-topic-a-answer", topicId: "stage-e-topic-a", authorId: config.ownerUserId,
+    bodyRevision: { id: "stage-e-topic-a-answer-revision", originalContent: "stage-f-private-answer", sourceLocale: "en" },
+  });
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
