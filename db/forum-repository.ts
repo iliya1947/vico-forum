@@ -699,7 +699,7 @@ export interface TopicPinResult {
 
 type PinTransaction = Pick<ForumTransaction, "select" | "insert" | "delete" | "execute">;
 
-async function readTopicFlagPreparation(database: Pick<ForumTransaction, "select">, topicId: string): Promise<TopicFlagPreparation | undefined> {
+async function readTopicFlagPreparation(database: Pick<ForumTransaction, "select">, topicId: string, includeHidden = false): Promise<TopicFlagPreparation | undefined> {
   const [state] = await database.select({
     topicId: forumTopics.id,
     titleRevisionId: forumTopics.currentTitleRevisionId,
@@ -716,7 +716,7 @@ async function readTopicFlagPreparation(database: Pick<ForumTransaction, "select
     pinPosition: sql<string>`coalesce((select max(pin_history.position) from ${adminHistory} as pin_history
       where pin_history.target_type='topic' and pin_history.target_id="forum_topics"."id"
         and pin_history.action in ('topic.pinned','topic.unpinned')),0)::text`,
-  }).from(forumTopics).where(and(eq(forumTopics.id, topicId), eq(forumTopics.isHidden, false)));
+  }).from(forumTopics).where(and(eq(forumTopics.id, topicId), includeHidden ? undefined : eq(forumTopics.isHidden, false)));
   return state;
 }
 
@@ -1183,6 +1183,118 @@ export async function applySourceLocaleCorrection(
     if (error instanceof ConcurrentRevisionError) throw new ForumStateConflictError("source locale current revision changed");
     throw error;
   }
+}
+
+/** A protected metadata-only preparation; never a public topic projection. */
+export interface VisibilityPreparation extends TopicFlagPreparation {
+  postId: string | null;
+  topicHidden: boolean;
+  targetHidden: boolean;
+  targetRevisionId: string;
+  targetVisibilityVersion: number;
+}
+
+async function readVisibilityPreparation(
+  database: Pick<ForumTransaction, "select">, topicId: string, postId: string | null,
+): Promise<VisibilityPreparation | undefined> {
+  const flags = await readTopicFlagPreparation(database, topicId, true);
+  if (!flags) return undefined;
+  const [topic] = await database.select({ hidden: forumTopics.isHidden }).from(forumTopics).where(eq(forumTopics.id, topicId));
+  if (!topic) return undefined;
+  if (postId === null) return { ...flags, postId, topicHidden: topic.hidden, targetHidden: topic.hidden,
+    targetRevisionId: flags.titleRevisionId, targetVisibilityVersion: flags.visibilityVersion };
+  const [post] = await database.select({ targetHidden: forumPosts.isHidden, targetRevisionId: forumPosts.currentRevisionId,
+    targetVisibilityVersion: forumPosts.visibilityVersion }).from(forumPosts)
+    .where(and(eq(forumPosts.id, postId), eq(forumPosts.topicId, topicId)));
+  return post && { ...flags, postId, topicHidden: topic.hidden, ...post };
+}
+
+async function assertVisibilityManagementPermission(
+  tx: Pick<ForumTransaction, "execute">, actorId: string, ownerUserId?: string,
+): Promise<void> {
+  if (isBoundOwner(actorId, ownerUserId)) return;
+  const result = await tx.execute<{ allowed: boolean }>(sql`
+    select case
+      when o.effect = 'deny' then false
+      when o.effect = 'allow' then true
+      when rp.permission_key is not null then true
+      else false end as allowed
+    from ${user} u
+    left join ${authzUserPermissionOverrides} o
+      on o.user_id = u.id and o.permission_key = 'forum.content.visibility.manage'
+    left join ${authzUserRoles} ur on ur.user_id = u.id
+    join ${authzRoles} r on r.id = coalesce(ur.role_id,
+      (select id from ${authzRoles} where slug = 'user'))
+    left join ${authzRolePermissions} rp on rp.role_id = r.id
+      and rp.permission_key = 'forum.content.visibility.manage'
+    where u.id = ${actorId}
+  `);
+  if (result.rows[0]?.allowed !== true)
+    throw new ForumAuthorizationError("visibility management permission required");
+}
+
+
+type ContentVisibilityInput = {
+  topicId: string; actorId: string; hidden: boolean;
+  expectedVisibilityVersion: number; expectedRevisionId: string; reason: string;
+};
+
+/** The same writer serves web and prepared commands. Both permit individual
+ * visibility changes inside a hidden topic; restoring a topic does not
+ * restore its posts. No title/body or revision content enters History. */
+export async function applyContentVisibility(
+  tx: Pick<ForumTransaction, "select" | "update" | "insert" | "execute">,
+  input: ContentVisibilityInput & { postId: string | null },
+  measureAdmission: typeof assertNoActiveUserMeasureRestriction,
+  ownerUserId?: string,
+  prepared?: { admit: () => Promise<VisibilityPreparation> },
+): Promise<{ hidden: boolean; visibilityVersion: number; changed: boolean; historyEventId: string | null }> {
+  const [topic] = await tx.select({ hidden: forumTopics.isHidden, version: forumTopics.visibilityVersion,
+    revisionId: forumTopics.currentTitleRevisionId }).from(forumTopics)
+    .where(eq(forumTopics.id, input.topicId)).for("no key update");
+  if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
+  const target = input.postId === null ? topic : (await tx.select({
+    hidden: forumPosts.isHidden, version: forumPosts.visibilityVersion, revisionId: forumPosts.currentRevisionId,
+  }).from(forumPosts).where(and(eq(forumPosts.id, input.postId), eq(forumPosts.topicId, input.topicId))).for("no key update"))[0];
+  if (!target) throw new ForumEntityNotFoundError("post does not exist in topic");
+  await assertActiveAccountForDrizzleMutation(tx, input.actorId);
+  await measureAdmission(tx, input.actorId, "admin.forum");
+  await assertVisibilityManagementPermission(tx, input.actorId, ownerUserId);
+  let expectedVersion = input.expectedVisibilityVersion, expectedRevisionId = input.expectedRevisionId;
+  if (prepared) {
+    const expected = await prepared.admit();
+    const current = await readVisibilityPreparation(tx, input.topicId, input.postId);
+    if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+        (Object.keys(current) as (keyof VisibilityPreparation)[]).some(key => current[key] !== expected[key]))
+      throw new ForumStateConflictError("visibility baseline changed");
+    expectedVersion = expected.targetVisibilityVersion;
+    expectedRevisionId = expected.targetRevisionId;
+  }
+  if (target.version !== expectedVersion || target.revisionId !== expectedRevisionId)
+    throw new ForumStateConflictError("visibility baseline changed");
+  if (target.hidden === input.hidden)
+    return { hidden: target.hidden, visibilityVersion: target.version, changed: false, historyEventId: null };
+  if (!input.reason) throw new ForumVisibilityReasonError("visibility reason required");
+  if (target.version >= 2_147_483_647) throw new ForumStateConflictError("visibility version exhausted");
+  const version = target.version + 1;
+  const values = { isHidden: input.hidden, visibilityVersion: version, visibilityChangedAt: sql`clock_timestamp()` };
+  const context = { topicId: input.topicId, before: target.hidden, after: input.hidden,
+    previousVersion: target.version, version, observedRevisionId: target.revisionId };
+  let historyEventId: string;
+  if (input.postId === null) {
+    await tx.update(forumTopics).set(values).where(eq(forumTopics.id, input.topicId));
+    historyEventId = await appendVisibilityHistory(tx, input.actorId, {
+      action: input.hidden ? "topic.hidden" : "topic.restored", targetType: "topic", targetId: input.topicId,
+      reason: input.reason, context,
+    });
+  } else {
+    await tx.update(forumPosts).set(values).where(and(eq(forumPosts.id, input.postId), eq(forumPosts.topicId, input.topicId)));
+    historyEventId = await appendVisibilityHistory(tx, input.actorId, {
+      action: input.hidden ? "post.hidden" : "post.restored", targetType: "post", targetId: input.postId,
+      reason: input.reason, context: { ...context, postId: input.postId },
+    });
+  }
+  return { hidden: input.hidden, visibilityVersion: version, changed: true, historyEventId };
 }
 
 export class DrizzleForumRepository {
@@ -2763,108 +2875,21 @@ export class DrizzleForumRepository {
     return Boolean(pin);
   }
 
-  /** Dynamic RBAC checked inside the same transaction, without cached UI hints. */
-  private async assertVisibilityManagementPermission(
-    tx: Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0], actorId: string,
-  ): Promise<void> {
-    if (isBoundOwner(actorId, this.ownerUserId)) return;
-    const result = await tx.execute<{ allowed: boolean }>(sql`
-      select case
-        when o.effect = 'deny' then false
-        when o.effect = 'allow' then true
-        when rp.permission_key is not null then true
-        else false end as allowed
-      from ${user} u
-      left join ${authzUserPermissionOverrides} o
-        on o.user_id = u.id and o.permission_key = 'forum.content.visibility.manage'
-      left join ${authzUserRoles} ur on ur.user_id = u.id
-      join ${authzRoles} r on r.id = coalesce(ur.role_id,
-        (select id from ${authzRoles} where slug = 'user'))
-      left join ${authzRolePermissions} rp on rp.role_id = r.id
-        and rp.permission_key = 'forum.content.visibility.manage'
-      where u.id = ${actorId}
-    `);
-    if (result.rows[0]?.allowed !== true)
-      throw new ForumAuthorizationError("visibility management permission required");
-  }
-
   /** Atomically switch a topic's visibility without changing its content/revision. */
-  async setTopicVisibility(input: {
-    topicId: string; actorId: string; hidden: boolean;
-    expectedVisibilityVersion: number; expectedRevisionId: string; reason: string;
-  }): Promise<{ hidden: boolean; visibilityVersion: number; changed: boolean }> {
+  async setTopicVisibility(input: ContentVisibilityInput): Promise<{ hidden: boolean; visibilityVersion: number; changed: boolean }> {
     return this.database.transaction(async tx => {
-      const [topic] = await tx.select({
-        hidden: forumTopics.isHidden, version: forumTopics.visibilityVersion,
-        revisionId: forumTopics.currentTitleRevisionId,
-      }).from(forumTopics).where(eq(forumTopics.id, input.topicId)).for("no key update");
-      if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
-      await assertActiveAccountForDrizzleMutation(tx, input.actorId);
-      await this.measureAdmission(tx, input.actorId, "admin.forum");
-      await this.assertVisibilityManagementPermission(tx, input.actorId);
-      if (topic.version !== input.expectedVisibilityVersion || topic.revisionId !== input.expectedRevisionId)
-        throw new ForumStateConflictError("topic visibility baseline changed");
-      if (topic.hidden === input.hidden)
-        return { hidden: topic.hidden, visibilityVersion: topic.version, changed: false };
-      if (!input.reason) throw new ForumVisibilityReasonError("visibility reason required");
-      if (topic.version >= 2_147_483_647)
-        throw new ForumStateConflictError("topic visibility version exhausted");
-      const version = topic.version + 1;
-      await tx.update(forumTopics).set({
-        isHidden: input.hidden, visibilityVersion: version,
-        visibilityChangedAt: sql`clock_timestamp()`,
-      }).where(eq(forumTopics.id, input.topicId));
-      await appendVisibilityHistory(tx, input.actorId, {
-        action: input.hidden ? "topic.hidden" : "topic.restored",
-        targetType: "topic", targetId: input.topicId, reason: input.reason,
-        context: {
-          topicId: input.topicId, before: topic.hidden, after: input.hidden,
-          previousVersion: topic.version, version, observedRevisionId: topic.revisionId,
-        },
-      });
-      return { hidden: input.hidden, visibilityVersion: version, changed: true };
+      const { hidden, visibilityVersion, changed } = await applyContentVisibility(tx, { ...input, postId: null },
+        this.measureAdmission, this.ownerUserId);
+      return { hidden, visibilityVersion, changed };
     });
   }
 
   /** Lock topic, target post, then actor, with History as the last write. */
-  async setPostVisibility(input: {
-    topicId: string; postId: string; actorId: string; hidden: boolean;
-    expectedVisibilityVersion: number; expectedRevisionId: string; reason: string;
-  }): Promise<{ hidden: boolean; visibilityVersion: number; changed: boolean }> {
+  async setPostVisibility(input: ContentVisibilityInput & { postId: string }): Promise<{ hidden: boolean; visibilityVersion: number; changed: boolean }> {
     return this.database.transaction(async tx => {
-      const [topic] = await tx.select({ id: forumTopics.id }).from(forumTopics)
-        .where(eq(forumTopics.id, input.topicId)).for("no key update");
-      if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
-      const [post] = await tx.select({
-        topicId: forumPosts.topicId, hidden: forumPosts.isHidden,
-        version: forumPosts.visibilityVersion, revisionId: forumPosts.currentRevisionId,
-      }).from(forumPosts).where(eq(forumPosts.id, input.postId)).for("no key update");
-      if (!post || post.topicId !== input.topicId)
-        throw new ForumEntityNotFoundError("post does not exist in topic");
-      await assertActiveAccountForDrizzleMutation(tx, input.actorId);
-      await this.measureAdmission(tx, input.actorId, "admin.forum");
-      await this.assertVisibilityManagementPermission(tx, input.actorId);
-      if (post.version !== input.expectedVisibilityVersion || post.revisionId !== input.expectedRevisionId)
-        throw new ForumStateConflictError("post visibility baseline changed");
-      if (post.hidden === input.hidden)
-        return { hidden: post.hidden, visibilityVersion: post.version, changed: false };
-      if (!input.reason) throw new ForumVisibilityReasonError("visibility reason required");
-      if (post.version >= 2_147_483_647)
-        throw new ForumStateConflictError("post visibility version exhausted");
-      const version = post.version + 1;
-      await tx.update(forumPosts).set({
-        isHidden: input.hidden, visibilityVersion: version,
-        visibilityChangedAt: sql`clock_timestamp()`,
-      }).where(and(eq(forumPosts.id, input.postId), eq(forumPosts.topicId, input.topicId)));
-      await appendVisibilityHistory(tx, input.actorId, {
-        action: input.hidden ? "post.hidden" : "post.restored",
-        targetType: "post", targetId: input.postId, reason: input.reason,
-        context: {
-          topicId: input.topicId, postId: input.postId, before: post.hidden, after: input.hidden,
-          previousVersion: post.version, version, observedRevisionId: post.revisionId,
-        },
-      });
-      return { hidden: input.hidden, visibilityVersion: version, changed: true };
+      const { hidden, visibilityVersion, changed } = await applyContentVisibility(tx, input,
+        this.measureAdmission, this.ownerUserId);
+      return { hidden, visibilityVersion, changed };
     });
   }
 
@@ -2885,6 +2910,11 @@ export class DrizzleForumRepository {
   readTopicSolutionPreparation(topicId: string, postId: string | null): Promise<TopicSolutionPreparation | undefined> {
     return this.database.transaction(tx => readTopicSolutionPreparation(tx, topicId, postId),
       { accessMode: "read only", isolationLevel: "repeatable read" });
+  }
+
+  readVisibilityPreparation(topicId: string, postId: string | null): Promise<VisibilityPreparation | undefined> {
+    return this.database.transaction(tx => readVisibilityPreparation(tx, topicId, postId),
+      { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
   readSourceLocalePreparation(topicId: string, postId: string | null): Promise<SourceLocalePreparation | undefined> {
