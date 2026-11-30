@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 repeat CI `46510432262`: **checks SUCCESS, database SUCCESS**, 285/285 test files, 3615/3615 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B12 coordinator checkpoint → Мира**. Corrected exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged. P3/B13 не начинать до PASS.
+- Активно: **P2-B12 Typecheck correction → Лена**. Failing exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; accepted B11 parent unchanged. Coordinator source review PASS, но CI `46521471416`: `database` SUCCESS, `checks` FAILURE на Typecheck `TS2322` в `app/ui-preview/p2/complaints-state.ts:336` (`readCase().decision` nullable, production `ComplaintsRepositoryPort.readCase` требует non-null decision). P3/B13 не начинать до нового PASS.
 
 Внутренние B12–B15 — delivery labels внутри уже спланированного P2. После PASS направление не определяется заново.
 
@@ -20,7 +20,7 @@
 | PASS | B1–B9 foundation | Auth / Authorization / Settings | P1 |
 | PASS | B10 Forum | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
 | PASS | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
-| **REVIEW** | **B12 Complaints** | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
+| **CORRECTION** | **B12 Complaints** | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
 | queued | B14 Owner | Owner monitoring/profile/account-lifecycle contexts | B13 |
 | queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
@@ -74,7 +74,15 @@ B12 readiness:
 - A trusted optional per-operation P2ComplaintFault supplies fixed conflict/unavailable/rate-limited outcomes; the original route formats 409/503/429, including retry hint. Broader fault-profile composition remains B15. No real transaction or rate limit budget is simulated.
 - Removed regression assertions for copied backend replay/CAS/successor/quota/fanout behavior. Remaining tests exercise original UI route/resource flows, typed fixed errors, permissions, evidence continuity and reset. Source-reviewed corrected B11→B12 six-path diff; no production code changes beyond type-only service seam. Forum reference clock seam retained for coherent revision/report dates.
 - Confirmed error recorded in existing local AGENT_ERRORS.md by Mira; corresponding global journal addition staged in existing docs PR #374, not merged.
-- No tests/typecheck/build/browser/CI run by Lena; runtime results unverified. Mira owns renewed checkpoint. B13 only after PASS. Lena STOP.
+- No tests/typecheck/build/browser/CI run by Lena before handoff.
+
+### B12 coordinator checkpoint attempt — FAIL / correction to Lena
+
+- Coordinator source review of corrected B11→B12 diff on exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`: **PASS**. Current main contracts rechecked: 4/4 complaint contexts and 22/22 methods; forbidden receipt/replay, CAS/version engine, rate-budget and recipient fanout emulation are absent. Production change remains the narrow type-only `ComplaintsRepositoryPort` seam.
+- CI `46521471416`: `database` **SUCCESS** including PostgreSQL 17 migrations/schema/privilege/recovery, Workers smoke, Complaints HTTP smoke and AccountState/Owner smokes.
+- `checks` **FAILURE** at Typecheck before tests/builds. Exact compiler error: `app/ui-preview/p2/complaints-state.ts(336,13) TS2322` — preview repository `readCase` can return `decision: null`, while current structural `ComplaintsRepositoryPort.readCase` requires a non-null decision object.
+- Required correction: make the B12 preview implementation satisfy the current production repository contract without widening scope or reintroducing backend-parity machinery. Recheck the complete B12 source after the fix; **do not run CI**. Mira reruns the coordinator cycle on the new exact head.
+- B13 remains blocked until B12 PASS.
 
 ## 5. Следующие группы
 
