@@ -1454,6 +1454,23 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await repository.readHelpSignal(first.id))?.status).toBe("pending");
   expect(await signalHistory(id)).toEqual([]);
  });
+ it("retains only the canonical kind when an unresolved signal command expires, and reconciles without dispatch",async()=>{
+  const id="stage-f-signal-expired";await topic(id);
+  const signal=await nativeSignal("needs-details",id,"author"),actor=await grant();
+  const write=await signalClaim(actor,id,signal.id,"accepted");
+  await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.row.id]);
+  await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.task.row.id]);
+  await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
+  expect((await state(write.row.id)).input).toEqual({signalKind:"needs-details"});
+  expect(await store.reconcileExpiredWrite(write.row.id,actor)).toMatchObject({outcome:"not-committed",code:"expired-attempt-closed"});
+  expect((await state(write.row.id)).result).toMatchObject({status:"not-committed",signalKind:"needs-details"});
+  expect((await state(write.row.id)).input).toBeNull();
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toMatchObject({status:"not-committed"});
+  expect(await store.inspectTaskProgress(write.task.manifest.taskId,actor)).toMatchObject({coverage:"receipts-only"});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+  expect(await signalHistory(id)).toEqual([]);
+ });
  it("rolls back accepted Help signal effects, all terminal siblings and History when receipt persistence fails",async()=>{
   const id="stage-f-signal-rollback";await solvedHelp(id);
   const current=await nativeSignal("solution-outdated",id,"author"),sibling=await nativeSignal("needs-review",id,"other");
