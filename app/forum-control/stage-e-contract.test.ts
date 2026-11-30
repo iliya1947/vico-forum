@@ -131,6 +131,27 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
       c.name === "postVisibilityVersion" ? { ...c, value: null } : c) }), coordinate, "correct_post_locale")).toBeNull();
   });
 
+  it("binds visibility state and reason to the protected prepared target", async () => {
+    const initial = step("hide_post", "one", 0);
+    initial.args = { topicId: "one", postId: "answer", reason: "moderation" };
+    initial.target = { kind: "post", id: "answer" };
+    initial.preconditions.push(...Object.entries({
+      postId: "answer", topicHidden: false, targetHidden: false, targetRevisionId: "answer-revision", targetVisibilityVersion: 0,
+    }).map(([name, value]) => ({ name, value })));
+    const value = await manifest("single", [{ targetIndex: 0, steps: [initial] }]);
+    const parsed = await readPreparedTask(value, grantId, taskId);
+    if (!parsed) throw new Error("Expected closed visibility manifest");
+    const coordinate = { taskId, targetIndex: 0, stepIndex: 0 };
+    expect(selectPreparedTopicFlag(parsed, coordinate, "hide_post")).toMatchObject({
+      postId: "answer", topicHidden: false, targetHidden: false, targetRevisionId: "answer-revision", targetVisibilityVersion: 0,
+    });
+    const changed = (patch: Partial<PreparedStep>) => ({ ...parsed, targets: [{ targetIndex: 0, steps: [{ ...initial, ...patch }] }] });
+    expect(selectPreparedTopicFlag(changed({ target: { kind: "topic", id: "one" } }), coordinate, "hide_post")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({ args: { ...initial.args, postId: "other" } }), coordinate, "hide_post")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({ args: { ...initial.args, reason: " " } }), coordinate, "hide_post")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({ preconditions: initial.preconditions.filter(c => c.name !== "topicHidden") }), coordinate, "hide_post")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
@@ -138,6 +159,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, arguments: { ...request.arguments, stepIndex: 100 } })).toBe(false);
     expect(isTopicFlagWriteRequest({ ...request, arguments: { ...request.arguments, topicId: "forged" } })).toBe(false);
     expect(isTopicFlagWriteRequest({ ...request, tool: "close_topic" })).toBe(true);
-    expect(isTopicFlagWriteRequest({ ...request, tool: "hide_topic" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "hide_topic" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "set_help_solution_moderation" })).toBe(false);
   });
 });
