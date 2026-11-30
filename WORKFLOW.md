@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — active implementation.** Stage F #409 coordinator PASS на exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`. #411: branch `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f` exact accepted F; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`, 0 changed files. Исполнитель — Лена.
+**Stage G #411 — active implementation.** Stage F #409 coordinator PASS на exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`. #411: branch `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f` exact accepted F; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`, 0 changed files. Исполнитель — Лёва.
 
 ## Назначение
 
@@ -19,7 +19,8 @@
 - Stage E implementation PR — #408, ветка `feature/chatgpt-forum-control-stage-e`, base `feature/chatgpt-forum-control-stage-d`; coordinator PASS на `fe951abdf97ac5b55fee0f9c0acc8ecf8037219f`.
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
-- Исполнитель Stage G — Лена.
+- Исполнитель Stage G — Лёва.
+- По прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS также выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -32,7 +33,11 @@
 
 ## Следующий переход
 
-Лена реализует bounded Stage G в #411: существующие canonical Authorization / Registration Settings / Administrative Measures / Account lifecycle writes поверх принятого C–F framework. После полного source-level author self-check передаёт Мире один stable exact head #411. Лена не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS Stage G.
+Лёва реализует bounded Stage G в #411: существующие canonical Authorization / Registration Settings / Administrative Measures / Account lifecycle writes поверх принятого C–F framework. После полного source-level author self-check передаёт Мире один stable exact head #411. Лёва не запускает и не анализирует CI/acceptance. После coordinator PASS Stage G Мира активирует Stage H также для Лёвы; после PASS H — Stage I также для Лёвы. Stage H/I не начинать раньше соответствующего PASS.
+
+## Независимая финальная проверка
+
+Прямое назначение владельца делает Лёву автором Stage G/H/I. Поэтому прежняя рекомендация `PLAN.md`, где Лёва указан независимым whole-feature reviewer после сборки A–I, больше не может обеспечить независимость проверки. Технический scope PLAN не меняется; отдельный независимый reviewer будет назначен Мирой перед final whole-feature review из агента, не являвшегося автором проверяемого финального head.
 
 ## Параллельные AI product-tracks
 
