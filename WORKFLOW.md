@@ -42,25 +42,23 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: checkpoint 6 HOLD; F09 + remaining F06 proof возвращены Аде.**
+**Самостоятельная задача №2: correction 7 (F09) передана Business-Мире для полного coordinator checkpoint 7.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer/correction owner: Ада.
+- Implementer: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
-- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
-- U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`.
-- Coordinator checkpoint 6: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; checkpoint **PASS**.
+- U2 draft PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
+- Previous reviewed head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`; checkpoint 6 **HOLD**, 13/15 groups PASS, two native lifecycle groups blocked by F09.
+- New stable exact head: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`. [Author evidence and limits](stages/user-ai/U2-RESULT.md).
 
-Main CI `46521049739` и все generic/regression acceptance PASS. Direct U2 `46521048666` выполнил все 15 groups: 13 PASS / 2 FAIL. Auth cross-context logout/switch/same-actor-relogin теперь PASS, поэтому эта часть F06 доказана.
+F09: explicit startup page allowlist, separate origin-based worker guard and sanitized reasons; no blanket empty context/worker invariant. Vico workers/controllers/registrations and service-worker app responses are prohibited throughout native scenario; non-app workers are not automatically errors. External-network/zero-turn guards, all 15 groups and actual Openbox/CDP lifecycle unchanged. Exact full Python compile (all three files), 39 isolated guard assertions, real native default-context startup normalization (two cycles), isolated actual context/run_group cleanup and failure propagation PASS. No production/U1/workflow change.
 
-Обе remaining native lifecycle groups падают раньше hide/restore на общем native-context assertion `check.py:224 assert not current.pages and not current.service_workers`. Это F09 — verification-driver defect; current evidence не различает конкретную false subcondition. Production failure не подтверждён.
+**Next:** Business-Мира runs applicable checks and complete U2 checkpoint on `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`, all 15 groups and relevant regressions, aggregates all findings. F06 auth-path already proved on prior head; F09/F08 native lifecycle, remaining F06 and F02 stay OPEN until connected proof. Ада не запускала/не анализировала CI/acceptance. U3 не начинать до PASS.
 
-Ада выполняет bounded F09 correction + remaining F06 proof: не меняет production; разделяет page/service-worker invariants, запрещает именно Vico/app-origin pages/workers/controllers, сохраняет strict external-network observation, actual Openbox/Xvfb lifecycle и доводит same-session + permission downgrade groups до connected result. Browser-internal workers не запрещать без relevance к Vico origin; arbitrary HTTP(S) startup page не игнорировать. Полный source-level self-check всего U2; CI/acceptance не запускать и не анализировать.
-
-**Информация не проверена:** exact native pre-existing worker/page at line 224, final same-session/permission-downgrade outcomes, physical mobile OS keyboard и literal desktop zoom. U2-F02 открыт; U3 не начинать до PASS.
+**Информация не проверена:** actual previous runner page/worker subcondition, exact Playwright 1.62/Chrome runner native lifecycle and Worker/PostgreSQL same-session/downgrade outcomes, full project checks on new head, physical mobile keyboard and literal desktop zoom.
 
 ## Зафиксированные три направления AI-блока
 

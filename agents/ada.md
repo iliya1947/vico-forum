@@ -578,3 +578,7 @@ Primary Playwright docs:
 **Информация не проверена** до следующего coordinator run: final native same-session/downgrade outcomes, physical mobile OS keyboard и literal desktop zoom.
 
 U3 не начинать; merge не выполнять.
+
+## U2 correction 7 handoff — 01.12.2026
+
+F09 correction published #406 at `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`, previous HOLD `8eb76fe66c263359ad95aca5f8599c171d1f1a04`; accepted U1 unchanged. New explicit startup-page/app-origin SW guard, controller/registration/response checks and sanitized evidence; all 15 groups preserved. Full exact-blob Python compilation of all three files, 39 isolated assertion checks, two actual default-context startup normalizations and independent aggregation/cleanup PASS. [Author evidence and limits](../stages/user-ai/U2-RESULT.md). Actual remaining F06/F08/F09/F02 connected proof pending Business-Мира; local browser policy/older Playwright constrain runtime evidence. CI/acceptance not launched/analyzed. U3 blocked.
