@@ -13,9 +13,9 @@
 - P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — coordinator PASS.
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
-- P2 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`; CI `46510432262` — checks/database SUCCESS, 285/285 test files, 3615/3615 tests.
-- Активно: **P2-B12 coordinator checkpoint → Мира**. Corrected exact `fabc32bcb3e2f544ef3c2ccc789130de0fbfd243`; accepted parent B11 `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
-- Оставшаяся последовательность P2 фиксирована в [WORKFLOW.md](WORKFLOW.md): B12 → B13 → B14 → B15 → whole-P2 gate → P3.
+- P2 принят через **B12** exact `fabc32bcb3e2f544ef3c2ccc789130de0fbfd243`; CI `46530302678` — checks/database SUCCESS, 286/286 test files, 3622/3622 tests, production/UI-preview builds PASS.
+- Активно: **P2-B13 Localization → Лена**.
+- Оставшаяся последовательность P2 фиксирована в [WORKFLOW.md](WORKFLOW.md): B13 → B14 → B15 → whole-P2 gate → P3.
 - P3 не начат. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
