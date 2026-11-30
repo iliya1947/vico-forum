@@ -804,12 +804,12 @@ export class PostgresOverviewRequests {
         moderationEffect = { ...previous, status, reason, kind: null, position: receipt.version };
         continue;
       }
+      const solution = isSolutionWriteTool(predecessor.op);
       if (receipt.target.kind !== "topic" || receipt.target.id !== baseline.topicId || Object.hasOwn(receipt, "revisionId") ||
-          Object.hasOwn(receipt, "supersededSignalIds") || typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) ||
+          (!solution && Object.hasOwn(receipt, "supersededSignalIds")) || typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,18})$/.test(receipt.version) ||
           String(BigInt(receipt.version)) !== receipt.version || BigInt(receipt.version) > 9223372036854775807n)
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
       const pin = isPinWriteTool(predecessor.op);
-      const solution = isSolutionWriteTool(predecessor.op);
       const post = predecessor.op === "pin_topic" || predecessor.op === "close_topic" || predecessor.op === "set_topic_solved";
       const selectedAnswer = isSolutionPreparation(original) ? original.candidatePostId : null;
       const changed = solution
@@ -827,16 +827,16 @@ export class PostgresOverviewRequests {
       else {
         if (!isSolutionPreparation(original) || (predecessor.op === "set_best_answer" && !selectedAnswer))
           throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+        const superseded = readSupersededIds(receipt.supersededSignalIds);
+        const explained = changed ? parseAffectedSignals(original.affectedSignalIds)!.filter(id => !removedSignals.has(id)) : [];
+        if (!superseded || !sameIds(superseded, explained))
+          throw new TopicFlagWriteRejected("stale", "causal-solution-receipt-inconsistent");
         if (changed) {
           if ((isModerationPreparation(expected) || (isSignalPreparation(expected) && expected.signalPostId !== null)) && predecessor.op === "set_best_answer")
             throw new TopicFlagWriteRejected("stale", "causal-help-answer-changed");
-          const superseded = parseAffectedSignals(original.affectedSignalIds)!;
           consumeSignals(superseded);
         }
         if (isSolutionPreparation(expected) && changed) {
-          const beforeSignals = parseAffectedSignals(expected.affectedSignalIds)!;
-          const superseded = new Set(parseAffectedSignals(original.affectedSignalIds)!);
-          expected = { ...expected, affectedSignalIds: JSON.stringify(beforeSignals.filter(id => !superseded.has(id))) };
           if (predecessor.op === "set_best_answer" && request.tool === "set_best_answer") {
             // A new Help predecessor can introduce a different outdated
             // answer/terminal signal effect from the explained operation.
@@ -1309,6 +1309,9 @@ export class PostgresOverviewRequests {
           throw new Error("Missing canonical signal effect");
         if (duplicateOutcome && !duplicateReceiptEffect(request.tool, { ...duplicateOutcome, eventId: duplicateOutcome.historyEventId }))
           throw new Error("Missing canonical duplicate effect");
+        if (solution && (!readSupersededIds(outcome.supersededSignalIds) ||
+            (!outcome.changed && outcome.supersededSignalIds!.length > 0)))
+          throw new Error("Missing canonical solution effect");
         if (moderation && (!readSupersededIds(outcome.supersededSignalIds) ||
             outcome.changed !== (outcome.historyEventId !== null || outcome.supersededSignalIds!.length > 0)))
           throw new Error("Missing canonical moderation effect");
@@ -1320,7 +1323,7 @@ export class PostgresOverviewRequests {
               (isLocalePreparation(expected) || isVisibilityPreparation(expected)) ? expected.postId ?? expected.topicId : expected.topicId },
           changed: outcome.changed, ...(locale ? { revisionId: outcome.revisionId } : { version }),
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
-          ...(moderation ? { supersededSignalIds: outcome.supersededSignalIds } : {}),
+          ...((moderation || solution) ? { supersededSignalIds: outcome.supersededSignalIds } : {}),
           ...(signalOutcome ? { signalKind: signalOutcome.signalKind, signalOutcome: signalOutcome.signalOutcome,
             signalEffect: signalOutcome.signalEffect, relationshipId: signalOutcome.relationshipId,
             supersededSignalIds: signalOutcome.supersededSignalIds } : {}),
@@ -1542,6 +1545,15 @@ export class PostgresOverviewRequests {
             payload.changed !== (Object.hasOwn(payload, "eventId") || ids.length > 0)) return null;
         return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
           version: payload.version, supersededSignalIds: ids, ...(payload.eventId ? { eventId: payload.eventId } : {}) };
+      }
+      if (isSolutionWriteTool(row.tool)) {
+        const ids = readSupersededIds(payload.supersededSignalIds);
+        if (!ids || Object.hasOwn(payload, "revisionId") || typeof payload.version !== "string" ||
+            !/^(0|[1-9][0-9]{0,9})$/.test(payload.version) || Number(payload.version) > 2147483647 ||
+            (payload.changed ? !isTransportUuid(payload.eventId) : ids.length > 0 || row.tool === "set_topic_solved"))
+          return null;
+        return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
+          version: payload.version, supersededSignalIds: ids, ...(payload.changed ? { eventId: payload.eventId } : {}) };
       }
       if (Object.hasOwn(payload, "supersededSignalIds") || (payload.changed && !isTransportUuid(payload.eventId))) return null;
       if (isLocaleWriteTool(row.tool)) {
