@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 Draft #385: принятая основа после B9 — exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
 - B9 CI `46266552862`: **checks SUCCESS, database SUCCESS**, 282/282 test files, 3599/3599 tests, P0/P1 Chromium, production/UI-preview builds, schema/Worker smokes PASS.
-- Активно: **P2-B10 correction → Лена**. Failing exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`; parent B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. P3/B11 не начинать.
+- Активно: **P2-B10 coordinator checkpoint → Мира**. Corrected exact `103304000196880be6fefb4c73219e171c3fbbba`; parent B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. P3/B11 не начинать до PASS.
 
 Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 ниже — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
 
@@ -20,7 +20,7 @@
 | Статус | Блок | Группа PLAN / текущие contexts | Зависимость |
 |---|---|---|---|
 | PASS | B1–B9 foundation | `authRuntimeContext`, `authSessionContext`, `authorizationOwnerContext`, `authorizationContext`, `registrationSettingsContext`, `userLocaleWriterContext`, `userPrivacyContext` | P1 |
-| **CORRECTION** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
+| **REVIEW** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
 | queued | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
 | queued | B12 Complaints | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
@@ -56,22 +56,12 @@ B10 acceptance как одной единицы:
 
 Если B10 обнаруживает обязательную зависимость, которую нельзя корректно оставить B11+ без нарушения PLAN, Лена **не дробит B10 сама и не расширяет scope**: фиксирует blocker и передаёт Мире/Лёве.
 
-### B10 handoff (Лена → Мира)
+### B10 corrected handoff (Лена → Мира)
 
-- Draft #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, parent checkpoint B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
-- 89/89 methods implemented and source inventory matched (44 Reader / 30 Writer / 10 AttachmentStore / 5 Bucket); unified controller-local state, actual route regressions authored. Scope and source review details: [agents/lena.md](agents/lena.md).
-- **No executed CI/typecheck/build/browser result asserted.** Mira owns B10 coordinator checkpoint on the exact head, then B11 assignment on PASS. Lena STOP.
-
-### B10 correction handoff (Мира → Лена)
-
-- Coordinator review target: #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, unchanged from Lena handoff.
-- Structural B10 inventory independently confirmed: 44/44 ForumReader, 30/30 ForumWriter, 10/10 ForumAttachmentStore, 5/5 PrivateAttachmentBucket. B10 diff remains scoped: 14 P2 paths plus the narrow browser-neutral `db/forum-service.ts` import/type-only seam; no separate architecture/PLAN defect established.
-- Mira CI `46492529159`: `checks` **FAIL** at Typecheck; `database` **SUCCESS**. Lint passed; later checks/tests/builds in `checks` were skipped because Typecheck stopped that job. All database/PG17/Worker/Better Auth smoke steps completed SUCCESS; no additional database finding.
-- Confirmed current B10 defects to correct:
-  1. `app/ui-preview/p2/attachment-state.test.ts:69` and `:138`: `Response.json()` is `unknown`; use a sound expected payload type/narrowing for the attachment-list response. Do not introduce broad `any`.
-  2. `app/ui-preview/p2/public-read-context.ts:238`: ordinary notification projection spreads `ForumReplyNotificationSummary`, whose successful variant permits `unavailable?: false`, into `ForumNotificationSummary`, which only permits `unavailable?: true`. Produce the canonical `ForumNotificationSummary`: preserve `unavailable: true` for unavailable reply/mention targets and omit the property for available targets. Do not change production notification types to accommodate preview.
-- Keep correction local to B10. Do not start B11/P3, broaden product semantics, or change PLAN/public contracts. Re-check the directly affected source/types and whole B10 source diff after correction; hand off the new exact #385 head. **Do not run CI**; Mira reruns it.
-
+- Draft #385 corrected exact `103304000196880be6fefb4c73219e171c3fbbba`, previous review head `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, accepted B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
+- All three TypeScript diagnostic sites from Mira's two confirmed findings corrected locally: runtime narrowing of attachment-list JSON at both assertions; explicit canonical notification projection with `unavailable: true` only when unavailable. Production types unchanged.
+- Added regression for available/hidden/restored notification target. Source recheck: corrected diff contains three P2 paths only; inspected both production contracts and the full 15-path B10 scope for analogous JSON/notification type defects. No additional defect of these classes found. All four capability implementations remain structurally complete.
+- No CI, tests, typecheck or build executed by Lena. Mira owns renewed B10 coordinator checkpoint on this exact head; no PASS claimed. B11 on coordinator PASS only. Lena STOP.
 
 ## 4. Следующие заранее назначенные группы
 

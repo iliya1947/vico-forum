@@ -1,12 +1,9 @@
 # Лена — UI progress preview
 
-## Current assignment — P2-B10 correction
+## P2-B10 corrected handoff / STOP
 
-- Correct #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`; accepted parent remains B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
-- Mira independently confirmed B10 structural completeness: 44/44 ForumReader, 30/30 ForumWriter, 10/10 ForumAttachmentStore, 5/5 PrivateAttachmentBucket. No separate PLAN/architecture defect is currently established.
-- CI `46492529159`: `checks` FAIL at Typecheck; `database` SUCCESS. Lint PASS; later checks/tests/builds in `checks` were skipped. All database/PG17/Worker/Better Auth smoke steps completed SUCCESS.
-- Fix only the confirmed B10 TypeScript defects:
-  1. `attachment-state.test.ts:69,138` — `Response.json()` is `unknown`; narrow/type the expected attachment-list payload soundly, no broad `any`.
-  2. `public-read-context.ts:238` — convert reply/mention summaries to the canonical `ForumNotificationSummary` shape: unavailable targets retain `unavailable: true`; available targets omit `unavailable`. Do not modify production notification types merely for preview.
-- Re-check the directly affected contracts and the whole B10 source diff for related type issues. Do not start B11/P3, widen scope, or alter PLAN/public contracts.
-- Source self-check only; **do not run CI**. Handoff the new exact #385 head to Mira.
+- Active review target #385 exact `103304000196880be6fefb4c73219e171c3fbbba`; previous head `e5f085cf78fd0d620ece28c353c71d1b0b00066d`; accepted B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
+- Corrected both attachment-list assertions with runtime narrowing of unknown JSON (successful response, array, each item string ID); no broad any or assertion cast.
+- Removed the incompatible optional false flag from the general notification projection; retained true for unavailable targets and omitted the property otherwise. Added regression for available/hidden/restored target.
+- Re-read directly affected source and production types, inspected the three-path corrective diff and all 15 B10 paths for analogous type issues. No other occurrence of these two defect classes identified. Scope and original production contracts preserved. No tests/CI/typecheck/build execution by Lena; no PASS asserted.
+- Mira owns renewed B10 coordinator checkpoint, then B11 assignment on PASS. See WORKFLOW.md. No B11/P3/merge/deploy.
