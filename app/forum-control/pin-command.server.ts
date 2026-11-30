@@ -34,7 +34,7 @@ export function topicWriteTargetKind(tool: string): "topic" | "post" | "help-dup
 }
 export function topicFlagPermission(tool: TopicFlagWriteTool, kind?: HelpSignalKind): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" | "forum.helpNeedsDetails.manage" {
   if (tool === "resolve_help_signal") {
-    if (!kind) throw new Error("Missing canonical signal kind");
+    if (!isHelpSignalKind(kind)) throw new Error("Missing canonical signal kind");
     return helpSignalReviewPermission(kind);
   }
   return isDuplicateWriteTool(tool) ? "forum.helpDuplicate.manage" : tool === "set_help_solution_moderation" ? "forum.solution.manageAny" : isVisibilityWriteTool(tool) ? "forum.content.visibility.manage" : isLocaleWriteTool(tool) ? "forum.sourceLocale.correctAny" : isSolutionWriteTool(tool) ? "forum.solution.manageAny" : isPinWriteTool(tool) ? "forum.topic.pin" : "forum.topic.close";
@@ -160,6 +160,11 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
         (fields.signalOutcome === "superseded" ? !ids.includes(fields.signalId) : ids.includes(fields.signalId)) ||
         (fields.signalOutcome === "rejected" && ids.length !== 0) ||
         (fields.signalEffect === "outdated" ? !fields.signalReason : fields.signalReason !== null)) return null;
+    if ((fields.signalEffect === "needs-details" && fields.signalNeedsDetails) ||
+        ((fields.signalEffect === "needs-review" || fields.signalEffect === "outdated") &&
+          (!flags.isSolved || flags.bestAnswerPostId !== fields.signalPostId ||
+            (fields.signalEffect === "needs-review" ? fields.signalModerationStatus !== null : fields.signalModerationStatus === "outdated"))) ||
+        (fields.signalEffect === "duplicate" && (flags.isSolved || flags.bestAnswerPostId !== null))) return null;
     const solutionSignal = fields.signalKind === "needs-review" || fields.signalKind === "solution-outdated";
     const duplicateSignal = fields.signalKind === "duplicate";
     if (solutionSignal ? (!fields.signalPostId || !fields.signalPostRevisionId || fields.signalPostVisibilityVersion === null ||
