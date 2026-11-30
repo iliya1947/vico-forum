@@ -40,7 +40,8 @@ describe("forum control write-tool contract", () => {
       expect(tool.outputSchema.additionalProperties).toBe(false);
       expect(tool.outputSchema.properties.op.const).toBe(name);
       const locale = name === "correct_topic_title_locale" || name === "correct_post_locale";
-      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : [])]);
+      const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
+      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(locale ? ["revisionId"] : visibility ? ["version"] : [])]);
       expect(Object.hasOwn(tool.outputSchema.properties, "revisionId")).toBe(locale);
       expect(Object.hasOwn(tool.outputSchema.properties, "version")).toBe(!locale);
       expect(tool.annotations.readOnlyHint).toBe(false);
