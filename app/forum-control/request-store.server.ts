@@ -121,6 +121,18 @@ function taskStepState(row: OverviewRequestRow | undefined): "pending" | "commit
   return row.expired || row.code === "write-unconfirmed" ? "stopped" : "pending";
 }
 
+function relatedOriginal(value: TopicPreparation) {
+  if (isDuplicatePreparation(value)) return { id: value.originalTopicId, titleRevisionId: value.originalTitleRevisionId,
+    visibilityVersion: value.originalVisibilityVersion, locationVersion: value.originalLocationVersion };
+  if (isSignalPreparation(value) && value.signalOriginalId) return { id: value.signalOriginalId, titleRevisionId: value.signalOriginalTitleRevisionId,
+    visibilityVersion: value.signalOriginalVisibilityVersion, locationVersion: value.signalOriginalLocationVersion };
+  return null;
+}
+function advanceOriginal(value: TopicPreparation, revision: string | null, visibility: number | null): TopicPreparation {
+  if (isDuplicatePreparation(value)) return { ...value, originalTitleRevisionId: revision, originalVisibilityVersion: visibility };
+  if (isSignalPreparation(value)) return { ...value, signalOriginalTitleRevisionId: revision, signalOriginalVisibilityVersion: visibility };
+  throw new TopicFlagWriteRejected("stale", "causal-original-baseline-unavailable");
+}
 function sameBaseline(a: TopicPreparation, b: TopicPreparation): boolean {
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
     Object.hasOwn(b, key) && Reflect.get(b, key) === value);
@@ -279,6 +291,13 @@ export class PostgresOverviewRequests {
     let originalTopicHidden = false;
     let originalTitleLocale: { initial: string; current: string } | undefined;
     const removedSignals = new Set<string>();
+    const consumeSignals = (ids: string[]) => {
+      ids.forEach(id => removedSignals.add(id));
+      if (isSignalPreparation(expected) && removedSignals.has(expected.signalId))
+        throw new TopicFlagWriteRejected("stale", "causal-signal-already-terminal");
+      if (isSolutionPreparation(expected) || isModerationPreparation(expected) || isDuplicatePreparation(expected) || isSignalPreparation(expected))
+        expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
+    };
     type ModerationCausalState = { answerId: string; initialStatus: string | null; initialReason: string | null; initialKind: string | null;
       initialPosition: string; status: string | null; reason: string | null; kind: string | null; position: string };
     let moderationEffect: ModerationCausalState | undefined;
@@ -296,6 +315,81 @@ export class PostgresOverviewRequests {
           receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId || receipt.op !== predecessor.op ||
           !exactKeys(receipt.target, ["kind", "id"]) || typeof receipt.changed !== "boolean")
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+      if (predecessor.op === "resolve_help_signal") {
+        const effect = signalReceiptEffect(receipt);
+        const samePrimary = original.topicId === baseline.topicId;
+        if (!isSignalPreparation(original) || !effect ||
+            (samePrimary && (!sameTopicState(original, baseline) || topicHidden)) ||
+            receipt.target.kind !== "help-signal" || receipt.target.id !== original.signalId ||
+            effect.signalKind !== original.signalKind || effect.signalOutcome !== original.signalOutcome ||
+            effect.signalEffect !== original.signalEffect || removedSignals.has(original.signalId) ||
+            !sameIds(effect.supersededSignalIds, parseAffectedSignals(original.affectedSignalIds)!.filter(id => !removedSignals.has(id))))
+          throw new TopicFlagWriteRejected("stale", "causal-signal-receipt-inconsistent");
+        if (effect.signalEffect === "duplicate") {
+          if (BigInt(effect.version) <= BigInt(original.signalDuplicatePosition))
+            throw new TopicFlagWriteRejected("stale", "causal-signal-receipt-inconsistent");
+          if (samePrimary && isDuplicatePreparation(expected))
+            throw new TopicFlagWriteRejected("stale", "causal-duplicate-effect-requires-preparation");
+          if (isSignalPreparation(expected)) {
+            if (samePrimary) expected = { ...expected, signalDuplicatePosition: effect.version };
+            if (expected.signalOriginalId === original.topicId)
+              expected = { ...expected, signalOriginalDuplicatePosition: effect.version };
+          }
+        }
+        if (samePrimary && effect.signalEffect === "needs-details" && isSignalPreparation(expected)) {
+          if (expected.signalNeedsDetails) throw new TopicFlagWriteRejected("stale", "causal-help-state-changed");
+          expected = { ...expected, signalNeedsDetails: true };
+        }
+        if (samePrimary && (effect.signalEffect === "needs-review" || effect.signalEffect === "outdated")) {
+          const answerId = original.signalPostId, initialPosition = original.signalModerationPosition;
+          if (!answerId || !initialPosition || expected.bestAnswerPostId !== answerId || !expected.isSolved)
+            throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+          const previous: ModerationCausalState = moderationEffect ?? { answerId, initialStatus: original.signalModerationStatus,
+            initialReason: original.signalModerationReason, initialKind: original.signalModerationReasonKind, initialPosition,
+            status: original.signalModerationStatus, reason: original.signalModerationReason, kind: original.signalModerationReasonKind, position: initialPosition };
+          const revised = revisions.get(answerId), visible = postVisibility.get(answerId);
+          if (previous.answerId !== answerId || previous.initialPosition !== initialPosition ||
+              previous.initialStatus !== original.signalModerationStatus || previous.initialReason !== original.signalModerationReason ||
+              previous.initialKind !== original.signalModerationReasonKind || BigInt(effect.version) <= BigInt(previous.position) ||
+              (effect.signalEffect === "needs-review" ? previous.status !== null : previous.status === "outdated") ||
+              (visible && (visible.initialHidden || visible.hidden || visible.initialVersion !== original.signalPostVisibilityVersion ||
+                visible.initialRevisionId !== original.signalPostRevisionId)) ||
+              (revised && revised.initialRevisionId !== original.signalPostRevisionId))
+            throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+          const status = effect.signalEffect, reason = status === "outdated" ? original.signalReason : null;
+          if (isModerationPreparation(expected)) {
+            if (expected.answerPostId !== answerId || expected.moderationStatus !== previous.status ||
+                expected.moderationReason !== previous.reason || expected.moderationReasonKind !== previous.kind ||
+                expected.moderationPosition !== previous.position ||
+                expected.answerRevisionId !== (revised?.revisionId ?? original.signalPostRevisionId) ||
+                expected.answerVisibilityVersion !== (visible?.version ?? original.signalPostVisibilityVersion))
+              throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+            expected = { ...expected, moderationStatus: status, moderationReason: reason, moderationReasonKind: null, moderationPosition: effect.version };
+          }
+          if (isSignalPreparation(expected) && expected.signalPostId === answerId) {
+            if (expected.signalModerationStatus !== previous.status || expected.signalModerationReason !== previous.reason ||
+                expected.signalModerationReasonKind !== previous.kind || expected.signalModerationPosition !== previous.position ||
+                expected.signalPostRevisionId !== (revised?.revisionId ?? original.signalPostRevisionId) ||
+                expected.signalPostVisibilityVersion !== (visible?.version ?? original.signalPostVisibilityVersion))
+              throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+            expected = { ...expected, signalModerationStatus: status, signalModerationReason: reason,
+              signalModerationReasonKind: null, signalModerationPosition: effect.version };
+          }
+          if (isSolutionPreparation(expected)) {
+            if (expected.candidatePostId === answerId) {
+              if (expected.candidateModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+              expected = { ...expected, candidateModeration: status };
+            }
+            if (expected.bestAnswerPostId === answerId && expected.previousAnswerRevisionId !== null) {
+              if (expected.previousAnswerModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+              expected = { ...expected, previousAnswerModeration: status };
+            }
+          }
+          moderationEffect = { ...previous, status, reason, kind: null, position: effect.version };
+        }
+        consumeSignals([original.signalId, ...effect.supersededSignalIds]);
+        continue;
+      }
       if (isDuplicateWriteTool(predecessor.op)) {
         const effect = duplicateReceiptEffect(predecessor.op, receipt);
         const samePrimary = original.topicId === baseline.topicId;
@@ -314,9 +408,11 @@ export class PostgresOverviewRequests {
         // effect or no longer have a target. Never silently re-explain it.
         if (samePrimary && isDuplicatePreparation(expected))
           throw new TopicFlagWriteRejected("stale", "causal-duplicate-effect-requires-preparation");
-        effect.supersededSignalIds.forEach(id => removedSignals.add(id));
-        if (isSolutionPreparation(expected) || isModerationPreparation(expected) || isDuplicatePreparation(expected))
-          expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
+        if (isSignalPreparation(expected)) {
+          if (samePrimary) expected = { ...expected, signalDuplicatePosition: effect.version };
+          if (expected.signalOriginalId === original.topicId) expected = { ...expected, signalOriginalDuplicatePosition: effect.version };
+        }
+        consumeSignals(effect.supersededSignalIds);
         continue;
       }
       // The original topic is an explicit shared dependency of duplicate
@@ -324,15 +420,15 @@ export class PostgresOverviewRequests {
       // and location. A prior command on that original must not be treated
       // as a change of the primary topic's versions.
       if (original.topicId !== baseline.topicId) {
-        if (isDuplicatePreparation(expected) && original.topicId === expected.originalTopicId &&
-            expected.originalTitleRevisionId !== null) {
-          if (!isDuplicatePreparation(baseline) || original.titleRevisionId !== baseline.originalTitleRevisionId ||
-              original.visibilityVersion !== baseline.originalVisibilityVersion ||
-              original.locationVersion !== baseline.originalLocationVersion || preparedTopicHidden(original))
+        const initial = relatedOriginal(baseline), current = relatedOriginal(expected);
+        if (initial && current && original.topicId === current.id && current.titleRevisionId !== null) {
+          if (original.titleRevisionId !== initial.titleRevisionId ||
+              original.visibilityVersion !== initial.visibilityVersion ||
+              original.locationVersion !== initial.locationVersion || preparedTopicHidden(original))
             throw new TopicFlagWriteRejected("stale", "causal-original-baseline-unavailable");
           if (predecessor.op === "correct_topic_title_locale") {
             if (!isLocalePreparation(original) || original.postId !== null || originalTopicHidden ||
-                original.revisionId !== baseline.originalTitleRevisionId ||
+                original.revisionId !== initial.titleRevisionId ||
                 receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
                 typeof receipt.revisionId !== "string" || !receipt.revisionId || Object.hasOwn(receipt, "version"))
               throw new TopicFlagWriteRejected("stale", "causal-original-revision-inconsistent");
@@ -342,25 +438,25 @@ export class PostgresOverviewRequests {
             const changed = previous.current !== locale;
             if (previous.initial !== original.sourceLocale || receipt.changed !== changed ||
                 (changed ? !isTransportUuid(receipt.eventId) || !isTransportUuid(receipt.revisionId) ||
-                  receipt.revisionId === expected.originalTitleRevisionId
-                  : Object.hasOwn(receipt, "eventId") || receipt.revisionId !== expected.originalTitleRevisionId))
+                  receipt.revisionId === current.titleRevisionId
+                  : Object.hasOwn(receipt, "eventId") || receipt.revisionId !== current.titleRevisionId))
               throw new TopicFlagWriteRejected("stale", "causal-original-revision-inconsistent");
             originalTitleLocale = { ...previous, current: locale };
-            expected = { ...expected, originalTitleRevisionId: receipt.revisionId };
+            expected = advanceOriginal(expected, receipt.revisionId, current.visibilityVersion);
             continue;
           }
           if (predecessor.op === "hide_topic" || predecessor.op === "restore_topic") {
-            if (!isVisibilityPreparation(original) || original.postId !== null || expected.originalVisibilityVersion === null ||
-                original.targetVisibilityVersion !== baseline.originalVisibilityVersion || original.targetRevisionId !== baseline.originalTitleRevisionId ||
+            if (!isVisibilityPreparation(original) || original.postId !== null || current.visibilityVersion === null ||
+                original.targetVisibilityVersion !== initial.visibilityVersion || original.targetRevisionId !== initial.titleRevisionId ||
                 original.targetHidden || receipt.target.kind !== "topic" || receipt.target.id !== original.topicId ||
                 typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,9})$/.test(receipt.version) ||
                 Number(receipt.version) > 2147483647 || Object.hasOwn(receipt, "revisionId"))
               throw new TopicFlagWriteRejected("stale", "causal-original-visibility-inconsistent");
             const hidden = predecessor.op === "hide_topic", changed = originalTopicHidden !== hidden;
-            if (receipt.changed !== changed || Number(receipt.version) !== expected.originalVisibilityVersion + (changed ? 1 : 0) ||
+            if (receipt.changed !== changed || Number(receipt.version) !== current.visibilityVersion + (changed ? 1 : 0) ||
                 (changed ? !isTransportUuid(receipt.eventId) : Object.hasOwn(receipt, "eventId")))
               throw new TopicFlagWriteRejected("stale", "causal-original-visibility-inconsistent");
-            expected = { ...expected, originalVisibilityVersion: Number(receipt.version) };
+            expected = advanceOriginal(expected, current.titleRevisionId, Number(receipt.version));
             originalTopicHidden = hidden;
             continue;
           }
@@ -417,6 +513,12 @@ export class PostgresOverviewRequests {
                 (postVisibility.get(original.postId) === undefined && previous.hidden))
               throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
             expected = { ...expected, postVisibilityVersion: version };
+          }
+          if (isSignalPreparation(expected) && expected.signalPostId === original.postId) {
+            if (expected.signalPostVisibilityVersion !== previous.version || expected.signalPostRevisionId !== actualRevision ||
+                (postVisibility.get(original.postId) === undefined && previous.hidden))
+              throw new TopicFlagWriteRejected("stale", "causal-signal-baseline-unavailable");
+            expected = { ...expected, signalPostVisibilityVersion: version };
           }
           if (isModerationPreparation(expected) && expected.answerPostId === original.postId) {
             if (expected.answerVisibilityVersion !== previous.version || expected.answerRevisionId !== actualRevision ||
@@ -480,6 +582,10 @@ export class PostgresOverviewRequests {
             throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
           expected = { ...expected, targetRevisionId: receipt.revisionId };
         }
+        if (isSignalPreparation(expected) && expected.signalPostId === original.postId && original.postId !== null) {
+          if (expected.signalPostRevisionId !== previous.revisionId) throw new TopicFlagWriteRejected("stale", "causal-signal-baseline-unavailable");
+          expected = { ...expected, signalPostRevisionId: receipt.revisionId };
+        }
         if (isModerationPreparation(expected) && expected.answerPostId === original.postId) {
           if (expected.answerRevisionId !== previous.revisionId) throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
           expected = { ...expected, answerRevisionId: receipt.revisionId };
@@ -535,6 +641,15 @@ export class PostgresOverviewRequests {
           expected = { ...expected, moderationStatus: status, moderationReason: reason, moderationReasonKind: null, moderationPosition: receipt.version,
             affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !ids.includes(id))) };
         }
+        if (isSignalPreparation(expected) && expected.signalPostId === original.answerPostId) {
+          if (expected.signalModerationStatus !== previous.status || expected.signalModerationReason !== previous.reason ||
+              expected.signalModerationReasonKind !== previous.kind || expected.signalModerationPosition !== previous.position ||
+              expected.signalPostRevisionId !== (revised?.revisionId ?? original.answerRevisionId) ||
+              expected.signalPostVisibilityVersion !== (visible?.version ?? original.answerVisibilityVersion))
+            throw new TopicFlagWriteRejected("stale", "causal-signal-baseline-unavailable");
+          expected = { ...expected, signalModerationStatus: status, signalModerationReason: reason,
+            signalModerationReasonKind: null, signalModerationPosition: receipt.version };
+        }
         if (isSolutionPreparation(expected)) {
           if (expected.candidatePostId === original.answerPostId) {
             if (expected.candidateModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
@@ -546,7 +661,7 @@ export class PostgresOverviewRequests {
           }
           expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !ids.includes(id))) };
         }
-        ids.forEach(id => removedSignals.add(id));
+        consumeSignals(ids);
         moderationEffect = { ...previous, status, reason, kind: null, position: receipt.version };
         continue;
       }
@@ -574,12 +689,10 @@ export class PostgresOverviewRequests {
         if (!isSolutionPreparation(original) || (predecessor.op === "set_best_answer" && !selectedAnswer))
           throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
         if (changed) {
-          if (isModerationPreparation(expected) && predecessor.op === "set_best_answer")
+          if ((isModerationPreparation(expected) || (isSignalPreparation(expected) && expected.signalPostId !== null)) && predecessor.op === "set_best_answer")
             throw new TopicFlagWriteRejected("stale", "causal-help-answer-changed");
           const superseded = parseAffectedSignals(original.affectedSignalIds)!;
-          superseded.forEach(id => removedSignals.add(id));
-          if (isModerationPreparation(expected) || isDuplicatePreparation(expected)) expected = { ...expected,
-            affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !removedSignals.has(id))) };
+          consumeSignals(superseded);
         }
         if (isSolutionPreparation(expected) && changed) {
           const beforeSignals = parseAffectedSignals(expected.affectedSignalIds)!;
@@ -609,7 +722,7 @@ export class PostgresOverviewRequests {
           : { ...expected, bestAnswerPostId: selectedAnswer, solutionVersion: Number(receipt.version) };
       }
     }
-    if (isDuplicatePreparation(expected) && expected.originalVisibilityVersion !== null && originalTopicHidden)
+    if ((isDuplicatePreparation(expected) || isSignalPreparation(expected)) && originalTopicHidden)
       throw new TopicFlagWriteRejected("stale", "causal-original-hidden");
     return expected;
   }
