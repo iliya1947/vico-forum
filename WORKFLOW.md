@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage F #409 — correction checkpoint 2 HOLD на exact head `a3d87d1e52f1313048e4e3493987365a0a383132`.** F-F01–F-F04 закрыты; main CI полностью SUCCESS и все generic/regression acceptance SUCCESS. Открыт F-F05: Forum-control acceptance driver использует fixed-count tight polling против явно deferred `202 → ctx.waitUntil` execution и дважды падает в разных фазах, хотя все accepted rows затем `finished/published`. Correction owner — Лена. [Review](stages/F/REVIEW.md)
+**Stage F #409 — F-F05 correction handed off to Мира.** Stable exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`; accepted E base unchanged. [Author evidence](stages/F/IMPLEMENTATION.md). Coordinator checkpoint pending.
 
 ## Назначение
 
@@ -31,7 +31,7 @@
 
 ## Следующий переход
 
-Лена исправляет только F-F05 в локальном Forum-control acceptance driver: заменить count-only immediate polling terminal status на bounded elapsed-time eventual polling, согласованный с `202 → ctx.waitUntil` contract, во всех релевантных polling paths. Не менять production transport/domain code, не ослаблять terminal assertions и не повторять write dispatch. После полного source-level self-check Stage F передать Мире один stable exact head #409; CI/acceptance не запускать и не анализировать. Stage G не начинать.
+Лена исправила F-F05: все шесть polling paths используют bounded elapsed-time read-only status observation; terminal assertions и production неизменны. **Следующий владелец — Мира:** повторный coordinator checkpoint на stable exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`, включая prescribed CI и local connected acceptance. [Author evidence](stages/F/IMPLEMENTATION.md). Runtime/CI/acceptance не проверены автором. Stage G не начинать до coordinator PASS.
 
 ## Параллельные AI product-tracks
 
