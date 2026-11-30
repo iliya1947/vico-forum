@@ -8,7 +8,7 @@ import type { IntegrationRuntimeFacts } from "../observability/integration-runti
 import { createHyperdriveAdminForum } from "../../db/hyperdrive-admin-forum";
 import { createHyperdriveAdminUsers } from "../../db/hyperdrive-admin-users";
 import { createHyperdriveAdminHistory } from "../../db/hyperdrive-admin-history";
-import { createHyperdriveForumReader } from "../../db/hyperdrive-forum";
+import { createHyperdriveForumReader, createHyperdriveHelpDuplicateReader } from "../../db/hyperdrive-forum";
 import { createHyperdriveForumStructureReader } from "../../db/hyperdrive-forum-structure-reader";
 import { createHyperdriveHiddenQueue } from "../../db/hyperdrive-private-visibility-queue";
 import { createHyperdriveForumAttachmentStore } from "../../db/hyperdrive-forum-attachments";
@@ -137,6 +137,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
   const { connectionString: db, ownerUserId: owner } = config;
   const authorization = withForumAdministrativeRestrictions(createHyperdriveAuthorization(db, undefined, owner), db, undefined, owner);
   const forum = createHyperdriveForumReader(db);
+  const helpDuplicate = createHyperdriveHelpDuplicateReader(db, authorization);
   const admin = createHyperdriveAdminForum(db);
   const adminHistory = createHyperdriveAdminHistory(db);
   const structure = createHyperdriveForumStructureReader(db, authorization, owner);
@@ -376,7 +377,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     return { reports: index("reports"), notes: index("notes"), evidence: index("evidence"), context: index("context") };
   }
   return {
-    authorization, forum, admin, adminHistory, structure, hidden, users, measures, profile, queue, review, appeal, registrations,
+    authorization, forum, helpDuplicate, admin, adminHistory, structure, hidden, users, measures, profile, queue, review, appeal, registrations,
     async read(name: ReadName, args: Args, grant: ForumControlGrant): Promise<OverviewOutcome> {
       try {
         if (grant.userId !== owner) throw denied();
