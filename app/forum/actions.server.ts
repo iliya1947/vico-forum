@@ -1,4 +1,4 @@
-import { ConcurrentRevisionError, ForumStateConflictError, ForumPublicationReplayConflictError, type ForumVisibleThreadPost } from "../../db/forum-repository";
+import { ConcurrentRevisionError, ForumStateConflictError, ForumPublicationReplayConflictError, helpSignalReviewPermission, type ForumVisibleThreadPost } from "../../db/forum-repository";
 import { data, redirect, type RouterContextProvider } from "react-router";
 import {
   forumMutationGuard,
@@ -529,11 +529,7 @@ export async function topicAction({ request, params, context }: {
       throw error;
     }
     if (!signal || signal.topicId !== topicId) return mutationFailure("notFound", 404);
-    const permission = signal.kind === "needs-details"
-      ? "forum.helpNeedsDetails.manage"
-      : signal.kind === "duplicate"
-        ? "forum.helpDuplicate.manage"
-        : "forum.solution.manageAny";
+    const permission = helpSignalReviewPermission(signal.kind);
     const forbidden = await requireForumPermission(context, permission);
     if (forbidden) return forbidden;
     return runForumMutation(request, context, async (writer, actorId) => {
