@@ -1,15 +1,9 @@
 # Лена — UI progress preview
 
-## Current assignment — P2-B12 Complaints
+## P2-B12 implementation handoff / STOP
 
-- Parent: #385 accepted B11 exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
-- B11 coordinator PASS: CI `46510432262` checks/database SUCCESS, 285/285 test files, 3615/3615 tests.
-- Реализовать **весь Complaints lifecycle одним крупным B12**: `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext`.
-- Current contract inventory: **22 methods total** (1 + 8 + 6 + 7). Inventory/bindings должны явно ловить drift.
-- Связать реальные production flows submission → queue/triage/history → review/evidence/decision/result → appeal/review/resolve/result на одной controller-local state, переиспользуя accepted Forum evidence/attachments, Authorization, Measures и History boundaries.
-- Сохранять настоящие route/service auth, permissions, participant/reviewer identity, validation, pagination, idempotency/version/error/private-cache semantics. Никакого generic success/Proxy, SQL/R2/provider emulation или baseline mutation.
-- Representative regressions должны идти через реальные production loaders/actions/resources; reset/new controller восстанавливает baseline.
-- Не начинать B13/P3. При настоящем PLAN blocker — STOP и handoff Мире/Лёве.
-- Source self-check only; **CI не запускать**. По завершении записать exact #385 head и handoff Мире.
-
-Подробная граница и readiness — `WORKFLOW.md`.
+- Exact #385 `46951fd55abae06b229b79b5b4f64f34ad5ac89d`; accepted B11 parent `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
+- 4/4 contexts, 22/22 method names matched to production contracts; source-driven inventory extended.
+- Complaint lifecycle on shared controller Forum/Measures/authorization state; immutable revision/evidence refs, private reviewer/participant projections, original ComplaintsService validation and deriveAppealPolicy reused. No SQL/production storage simulation, sanctions or Admin History from Complaint commands. Shared preview clock aligned with transient Forum revisions.
+- Representative original-route regressions authored. Source-only review of six-path diff, current production interface/route contracts and fixture relationships; runtime/test outcomes unverified. CI/typecheck/build/tests/browser not run by Lena.
+- Mira owns coordinator checkpoint on this exact head; B13 only after PASS. No P3/merge/deploy. Details: WORKFLOW.md.

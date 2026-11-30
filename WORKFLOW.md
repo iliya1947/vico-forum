@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 repeat CI `46510432262`: **checks SUCCESS, database SUCCESS**, 285/285 test files, 3615/3615 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B12 / Complaints → Лена**. Parent — accepted B11 exact выше. P3/B13 не начинать.
+- Активно: **P2-B12 coordinator checkpoint → Мира**. Exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d`; parent — accepted B11 exact выше. P3/B13 не начинать до PASS.
 
 Внутренние B12–B15 — delivery labels внутри уже спланированного P2. После PASS направление не определяется заново.
 
@@ -20,7 +20,7 @@
 | PASS | B1–B9 foundation | Auth / Authorization / Settings | P1 |
 | PASS | B10 Forum | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
 | PASS | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
-| **IMPLEMENTATION** | **B12 Complaints** | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
+| **REVIEW** | **B12 Complaints** | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
 | queued | B14 Owner | Owner monitoring/profile/account-lifecycle contexts | B13 |
 | queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
@@ -65,13 +65,16 @@ B12 readiness:
 
 Не входят в B12: Localization (B13), Owner (B14), auth-mail/observability/P2 closeout (B15), P3+.
 
-### B12 handoff (Мира → Лена)
+### B12 implementation handoff (Лена → Мира)
 
-- Parent: #385 accepted B11 exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
-- Реализовать весь B12 выше одним крупным lifecycle-блоком. Не создавать искусственные B12a/B12b delivery-этапы.
-- До реализации сверить current production interfaces/consumers на exact parent; inventory должен явно ловить drift.
-- При реальном PLAN blocker — STOP и handoff Мире/Лёве, без самостоятельного расширения scope.
-- Source self-check only; **CI не запускать**. По завершении записать новый exact #385 head и handoff Мире. B13/P3 не начинать.
+- Draft #385 exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d`; accepted parent B11 `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
+- Four contexts wired once each; all 22 method names matched to current declarations (1 submission, 8 queue, 6 review, 7 appeal). Existing source-driven inventory extended. Compared 47 production Complaints/Attention/notification source paths to current main; contract/source differences limited to previously accepted neutral error imports and re-exports.
+- One controller-local Complaint state: grouped reports and predecessor links, retained revision/attachment evidence, priority and activity, protected projections, notes, immutable initial Decision, participant Appeal policy and result notification projection. Uses existing Forum identities/revisions/attachments/notifications and B11 Measures admission. Complaints do not issue measures or append Admin History.
+- Reuse original ComplaintsService through structural repository dependency (type-only import); its application validation/admission body is unchanged by exact source comparison. Reuse deriveAppealPolicy. Fresh request actor rechecked on adapter entry and after asynchronous application permission resolution. No SQL, R2/provider emulation or claims of production durability.
+- One necessary shared preview change: Forum clock anchored to controller reference time, used by Complaints to keep new report timestamps consistent with transient source revisions; no production clock change.
+- Authored original-route regressions for lifecycle with actual attachment upload, publication/edit/removal and retained-only download; grouping/duplicate/successor and three appeals; independent appeal-only access, identity/pagination, owner/manager/member/guest/inactive, forged/stale actor, current Measures, notifications and reset. Source checked route parameter shapes, loader result contracts, fixture IDs and read/write relationships.
+- Exact bounded diff: six paths, five commits. Source-only verification; no CI/typecheck/build/browser/tests run by Lena. Runtime results unverified; no PASS claimed.
+- Mira owns B12 coordinator checkpoint. B13 only on PASS. Lena STOP.
 
 ## 5. Следующие группы
 

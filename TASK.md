@@ -14,7 +14,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - P2 принят через **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`; CI `46510432262` — checks/database SUCCESS, 285/285 test files, 3615/3615 tests.
-- Активная реализация: **P2-B12 / Complaints → Лена**.
+- Активно: **P2-B12 coordinator checkpoint → Мира**, implementation exact `46951fd55abae06b229b79b5b4f64f34ad5ac89d`.
 - Оставшаяся последовательность P2 фиксирована в [WORKFLOW.md](WORKFLOW.md): B12 → B13 → B14 → B15 → whole-P2 gate → P3.
 - P3 не начат. Production/deploy/Stage 6 в эту задачу не входят.
 
