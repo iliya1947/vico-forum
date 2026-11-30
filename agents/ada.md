@@ -582,3 +582,59 @@ U3 не начинать; merge не выполнять.
 ## U2 correction 7 handoff — 01.12.2026
 
 F09 correction published #406 at `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`, previous HOLD `8eb76fe66c263359ad95aca5f8599c171d1f1a04`; accepted U1 unchanged. New explicit startup-page/app-origin SW guard, controller/registration/response checks and sanitized evidence; all 15 groups preserved. Full exact-blob Python compilation of all three files, 39 isolated assertion checks, two actual default-context startup normalizations and independent aggregation/cleanup PASS. [Author evidence and limits](../stages/user-ai/U2-RESULT.md). Actual remaining F06/F08/F09/F02 connected proof pending Business-Мира; local browser policy/older Playwright constrain runtime evidence. CI/acceptance not launched/analyzed. U3 blocked.
+
+
+## U2 PASS / U3 active — retrieval and source lifecycle
+
+Business-Мира приняла U2 на exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`. [U2 review](../stages/user-ai/U2-REVIEW.md)
+
+U2:
+
+1. main CI `46530422211` — PASS;
+2. direct U2 `46530421977` — PASS all 15 groups;
+3. all exact-head regression acceptance — PASS;
+4. U2-F01–F09 CLOSED;
+5. #406 остаётся промежуточным draft, не merge.
+
+### Активный U3
+
+PR: **#410**  
+Branch: `feature/user-ai-u3`  
+Accepted base: U2 `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`  
+Empty setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`
+
+Реализовать полный bounded U3 из принятого `stages/user-ai/PLAN.md`:
+
+1. Узкие canonical projections/readers форума для retrieval. Не использовать `readTopicPage` как безлимитный LLM/retrieval reader.
+2. Derived source/index schema в существующей PostgreSQL web-БД с forward-compatible migration, Drizzle metadata/manifest и точными migrator/web grants.
+3. Source generation/version lifecycle: create/edit текущего title/post, source-locale revisions, tags, best answer, visibility/hide/restore; stale derived row не может считаться current.
+4. Hide делает semantic derived source непригодным немедленно; restore остаётся доступен lexical path сразу и становится semantic-current только после корректной regeneration.
+5. Bounded lease/claim/cleanup и backfill/reconcile без зависимости publish/edit/hide от AI availability; late worker не должен оживить stale generation.
+6. Lexical/fallback Search/Help foundation для отсутствующего/невалидного derived evidence.
+7. Fake/mock provider boundary только для архитектуры/тестов. Никаких Workers AI, external provider calls, paid resources или secrets.
+8. Current public visibility/revision/permission semantics сохраняются; hidden/private/draft/service records не попадают в projection/index.
+9. Backfill и lifecycle acceptance должны работать на disposable PostgreSQL 17 и проверять create/edit/hide/restore/best-answer, stale/late completion, lease expiry/cleanup и bounded batches.
+
+### Не входит
+
+1. U4 hybrid Search + Consultant discovery wiring.
+2. U5 embeddings/generation/Workers AI.
+3. U6 production rollout/resources/secrets.
+4. Persistent consultation transcript.
+5. ChatGPT-control и Admin/Moderation AI.
+
+### Обязательная авторская проверка U3
+
+1. Проверить весь U3 result относительно accepted U2 base, а не только новые файлы.
+2. Полностью проверить migrations, Drizzle metadata, structural manifest, web/migrator privileges и rollback/fail-closed behavior.
+3. Проверить все write lifecycle entry points, которые могут менять source generation/signature: create/edit/hide/restore/tags/best-answer и применимые Help/admin paths.
+4. Проверить direct и reverse consumers canonical projection readers; исключить hidden/stale/current-revision bypass.
+5. Проверить concurrency: lease ownership, late completion, generation mismatch, cleanup/retry и crash recovery.
+6. Проверить bounded backfill/reconcile и отсутствие unbounded full-table work в request path.
+7. Проверить provider boundary: только fake/mock; никакого external egress/inference.
+8. Искать весь класс defects и основания для опровержения, не останавливаясь на первом finding.
+9. Исправить все найденные source defects одним author cycle.
+10. CI/acceptance не запускать и не анализировать.
+11. После полного self-check передать Business-Мире один stable exact head #410 и author evidence.
+
+U4 не начинать до coordinator PASS U3; merge не выполнять.
