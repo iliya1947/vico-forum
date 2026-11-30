@@ -9,7 +9,7 @@ import {readFile,readdir} from "node:fs/promises";
 import {drizzle} from "drizzle-orm/node-postgres";
 import {Client,Pool} from "pg";
 import {afterAll,beforeAll,describe,it,expect} from "vitest";
-import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin} from "../../db/forum-repository";
+import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus} from "../../db/forum-repository";
 import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
@@ -342,13 +342,14 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {deliveryId:crypto.randomUUID(),commentId:"42",envelope:{
    version:1 as const,kind:"request" as const,requestId:row.id,ref:row.requestRef}};
  }
- async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason"){
-  const baseline=(isVisibilityWriteTool(tool)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(tool)?postId:null)
+ async function preparation(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",publish=true,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status:HelpSolutionModerationStatus|null="needs-review",outdatedReason:string|null=null){
+  const baseline=(tool==="set_help_solution_moderation"?await repository.readHelpModerationPreparation(topicId,status)
+   :isVisibilityWriteTool(tool)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(tool)?postId:null)
    :isLocaleWriteTool(tool)?await repository.readSourceLocalePreparation(topicId,tool==="correct_post_locale"?postId:null)
    :isSolutionWriteTool(tool)?await repository.readTopicSolutionPreparation(topicId,tool==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
   const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
   const targets=[{targetIndex:0,steps:[{
-   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||isPostTargetWrite(tool)?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{}),...(isVisibilityWriteTool(tool)?{reason}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
+   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||isPostTargetWrite(tool)?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{}),...(isVisibilityWriteTool(tool)?{reason}:{}),...(tool==="set_help_solution_moderation"?{status,outdatedReason}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
    target:{kind:isPostTargetWrite(tool)?"post":"topic",id:isPostTargetWrite(tool)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
    consequences:[],dependencies:["topic:"+topicId],
   }]}];
@@ -366,8 +367,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    arguments:{taskId,targetIndex:0,stepIndex:0}};
   return {request,row};
  }
- async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer",sourceLocale="he",reason="moderation reason"){
-  const {request}=await preparation(actor,topicId,tool,true,postId,sourceLocale,reason);
+ async function claimed(actor:ForumControlGrant,topicId:string,tool:TopicFlagWriteTool="pin_topic",postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status:HelpSolutionModerationStatus|null="needs-review",outdatedReason:string|null=null){
+  const {request}=await preparation(actor,topicId,tool,true,postId,sourceLocale,reason,status,outdatedReason);
   const row=await store.registerWrite(request,actor);
   expect(await store.accept(delivery(row))).not.toBeNull();
   const claim=await store.claim(row.id);
@@ -375,17 +376,18 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   return {request,row,claim};
  }
  async function multi(actor:ForumControlGrant,mode:"compound"|"bulk",
-  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string}[])[]){
+  groups:readonly (readonly {topicId:string;op:TopicFlagWriteTool;postId?:string;sourceLocale?:string;reason?:string;status?:HelpSolutionModerationStatus|null;outdatedReason?:string|null}[])[]){
   const taskId=crypto.randomUUID(),targets:PreparedTarget[]=[];
   for(const [targetIndex,group] of groups.entries()){
    const steps:PreparedStep[]=[];
-   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason"} of group){
-    const baseline=(isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(op)?postId:null)
+   for(const {topicId,op,postId=topicId+"-answer",sourceLocale="he",reason="moderation reason",status="needs-review",outdatedReason=null} of group){
+    const baseline=(op==="set_help_solution_moderation"?await repository.readHelpModerationPreparation(topicId,status)
+     :isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,isPostTargetWrite(op)?postId:null)
      :isLocaleWriteTool(op)?await repository.readSourceLocalePreparation(topicId,op==="correct_post_locale"?postId:null)
      :isSolutionWriteTool(op)?await repository.readTopicSolutionPreparation(topicId,op==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
     const dependencies=["topic:"+topicId];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
      target:{kind:isPostTargetWrite(op)?"post":"topic",id:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
@@ -981,6 +983,119 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    expect(await repository.readVisibilityPreparation(other,null)).toEqual(topicBefore);
    expect((await client.query("select id from admin_history where target_id=$1 order by position",[other])).rows).toEqual(topicHistoryBefore);
   }finally{await client.query("drop trigger reject_f_visibility_receipt on forum_control_request;drop function reject_f_visibility_receipt()");}
+ });
+
+ async function solvedHelp(id:string){
+  await topic(id);
+  await forum.selectBestAnswer(id,id+"-answer","author","own");
+  await forum.markTopicSolved(id,"author","own");
+ }
+ it("shares canonical Help moderation and exact terminal signal effects with web",async()=>{
+  const web="stage-f-mod-web",connected="stage-f-mod-connected";
+  await solvedHelp(web);await solvedHelp(connected);
+  const actor=await grant();
+  const notifications=async()=>(await client.query("select id,topic_id,kind from forum_reply_notifications where topic_id in ($1,$2) order by id",[web,connected])).rows;
+  const beforeNotifications=await notifications();
+  const makeSignals=async(id:string)=>[
+   await forum.createHelpSignal({kind:"needs-review",topicId:id,actorId:"author",explanation:"PRIVATE review"}),
+   await forum.createHelpSignal({kind:"solution-outdated",topicId:id,actorId:"other",explanation:"PRIVATE outdated"}),
+  ];
+  const [webSignals,signals]=[await makeSignals(web),await makeSignals(connected)];
+  for(const [status,outdatedReason,intent,changed,affected] of [
+   ["needs-review",null,"markSolutionNeedsReview",true,[signals[0].id]],
+   ["needs-review",null,"markSolutionNeedsReview",false,[]],
+   ["outdated","  Unsupported   release  ","markSolutionOutdated",true,[signals[1].id]],
+   ["outdated","Unsupported release","markSolutionOutdated",false,[]],
+   [null,null,"clearSolutionModeration",true,[]],
+  ] as const){
+   const baseline=(await repository.readHelpModerationPreparation(connected,status))!;
+   const write=await claimed(actor,connected,"set_help_solution_moderation",connected+"-answer","he","unused",status,outdatedReason);
+   expect(await route("manager",web,{intent,expectedBestAnswerPostId:web+"-answer",...(outdatedReason?{outdatedReason}:{})})).toMatchObject({status:302});
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const receipt=(await state(write.row.id)).result;
+   const actual=(await repository.readHelpModerationPreparation(connected,status))!,expected=(await repository.readHelpModerationPreparation(web,status))!;
+   expect(actual.moderationStatus).toBe(expected.moderationStatus);expect(actual.moderationReason).toBe(expected.moderationReason);
+   expect(actual.answerRevisionId).toBe(baseline.answerRevisionId);
+   expect(actual.solutionVersion).toBe(baseline.solutionVersion);
+   expect(receipt).toMatchObject({changed,version:actual.moderationPosition,target:{kind:"topic",id:connected},supersededSignalIds:affected});
+   expect(actual.affectedSignalIds).toBe("[]");
+   if(changed){
+    expect(BigInt(receipt.version)).toBeGreaterThan(BigInt(baseline.moderationPosition));
+    expect((await client.query("select id,action,reason,context from admin_history where id=$1",[receipt.eventId])).rows[0]).toMatchObject({
+     action:"help.solutionModerationChanged",reason:status==="outdated"?"Unsupported release":null,
+     context:{postId:connected+"-answer",before:baseline.moderationStatus,after:status}});
+   }else {expect(receipt).not.toHaveProperty("eventId");expect(receipt.version).toBe(baseline.moderationPosition);}
+   for(const [index,signal] of signals.entries())expect((await repository.readHelpSignal(signal.id))?.status)
+    .toBe((await repository.readHelpSignal(webSignals[index].id))?.status);
+   expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+   expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+   expect(await store.registerWrite({...write.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+  }
+  expect((await events(connected)).map(e=>e.change.action)).toEqual(["help.solutionModerationChanged","help.solutionModerationChanged","help.solutionModerationChanged"]);
+  expect(await notifications()).toEqual(beforeNotifications);
+ });
+ it("keeps original History semantics for a terminal-only moderation effect",async()=>{
+  const id="stage-f-mod-terminal-only";await solvedHelp(id);
+  await forum.setHelpSolutionModeration(id,"needs-review",null,"manager",id+"-answer");
+  // Seed a retained pending case at an already matching moderation state to
+  // exercise the original writer's terminal-only branch, not a new submission path.
+  const signalId=id+"-signal";
+  await client.query("insert into forum_help_signals(id,kind,topic_id,target_post_id,submitted_by_user_id,explanation) values($1,'needs-review',$2,$3,'other','PRIVATE retained signal')",
+   [signalId,id,id+"-answer"]);
+  const before=(await repository.readHelpModerationPreparation(id,"needs-review"))!,actor=await grant();
+  const write=await claimed(actor,id,"set_help_solution_moderation");
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  const receipt=(await state(write.row.id)).result;
+  expect(receipt).toMatchObject({changed:true,version:before.moderationPosition,supersededSignalIds:[signalId]});
+  expect(receipt).not.toHaveProperty("eventId");
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toEqual(receipt);
+  expect((await repository.readHelpSignal(signalId))?.status).toBe("superseded");
+  expect(await events(id)).toHaveLength(1);
+ });
+ it("causally advances moderation state, exact pending sets and native answer revision",async()=>{
+  const id="stage-f-mod-causal";await solvedHelp(id);
+  const needs=await forum.createHelpSignal({kind:"needs-review",topicId:id,actorId:"author",explanation:"review"});
+  const outdated=await forum.createHelpSignal({kind:"solution-outdated",topicId:id,actorId:"other",explanation:"outdated"});
+  const actor=await grant(),task=await multi(actor,"compound",[[{topicId:id,op:"correct_post_locale"},
+   {topicId:id,op:"set_help_solution_moderation",status:"needs-review"},
+   {topicId:id,op:"set_help_solution_moderation",status:"outdated",outdatedReason:"New reason"},
+   {topicId:id,op:"set_help_solution_moderation",status:null},{topicId:id,op:"close_topic"}]]);
+  for(let i=0;i<5;i++){
+   const write=await admitStep(actor,task.request(0,i));
+   expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+   const receipt=(await state(write.row.id)).result;
+   expect(receipt.changed).toBe(true);
+   if(i===1||i===2||i===3)expect(receipt.supersededSignalIds).toEqual(i===1?[needs.id]:i===2?[outdated.id]:[]);
+  }
+  expect(await repository.readHelpModerationPreparation(id,null)).toMatchObject({moderationStatus:null,moderationReason:null,isClosed:true});
+  expect(await repository.readSourceLocalePreparation(id,id+"-answer")).toMatchObject({sourceLocale:"he"});
+  expect((await repository.readHelpSignal(needs.id))?.status).toBe("superseded");
+  expect((await repository.readHelpSignal(outdated.id))?.status).toBe("superseded");
+ });
+ it("rejects new terminal effects, moderation ABA and hidden answers; rolls back signal and History with receipt failure",async()=>{
+  const id="stage-f-mod-stale";await solvedHelp(id);
+  const actor=await grant(),stale=await claimed(actor,id,"set_help_solution_moderation");
+  const signal=await forum.createHelpSignal({kind:"needs-review",topicId:id,actorId:"other",explanation:"late signal"});
+  expect(await store.completeTopicFlag(stale.claim,client)).toMatchObject({outcome:"stale",code:"help-moderation-baseline-changed"});
+  expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+  const before=(await repository.readHelpModerationPreparation(id,"needs-review"))!;
+  const rollback=await claimed(actor,id,"set_help_solution_moderation");
+  await client.query("create function reject_f_mod_receipt() returns trigger language plpgsql as $fault$begin if new.outcome='committed' and old.outcome is distinct from new.outcome then raise exception 'synthetic receipt failure'; end if; return new; end;$fault$; create trigger reject_f_mod_receipt before update on forum_control_request for each row execute function reject_f_mod_receipt()");
+  try{
+   expect(await store.completeTopicFlag(rollback.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
+   expect(await repository.readHelpModerationPreparation(id,"needs-review")).toEqual(before);
+   expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
+   expect(await events(id)).toEqual([]);
+  }finally{await client.query("drop trigger reject_f_mod_receipt on forum_control_request;drop function reject_f_mod_receipt()");}
+  const aba=await claimed(actor,id,"set_help_solution_moderation",id+"-answer","he","unused",null);
+  await forum.setHelpSolutionModeration(id,"outdated","Old reason","manager",id+"-answer");
+  await forum.setHelpSolutionModeration(id,null,null,"manager",id+"-answer");
+  expect(await store.completeTopicFlag(aba.claim,client)).toMatchObject({outcome:"stale",code:"help-moderation-baseline-changed"});
+  const hidden=await claimed(actor,id,"set_help_solution_moderation");
+  await forum.setPostVisibility({topicId:id,postId:id+"-answer",actorId:"manager",hidden:true,expectedRevisionId:id+"-answer-body",expectedVisibilityVersion:0,reason:"hidden"});
+  expect(await repository.readHelpModerationPreparation(id,"needs-review")).toBeUndefined();
+  expect(await store.completeTopicFlag(hidden.claim,client)).toMatchObject({outcome:"denied"});
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
   const id="stage-d-stale";await topic(id);
