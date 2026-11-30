@@ -18,7 +18,7 @@ import { topicMoveWriterContext } from "../../forum/topic-move.server";
 import { hiddenQueueContext } from "../../admin/visibility-queue.server";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
 import { createP2MeasureState } from "./measure-state";
-import { createP2ComplaintsState } from "./complaints-state";
+import { createP2ComplaintsState, type P2ComplaintFault } from "./complaints-state";
 import { complaintSubmissionContext } from "../../complaints/request-context";
 import { complaintQueueContext } from "../../complaints/queue-context";
 import { complaintReviewContext } from "../../complaints/review-context";
@@ -610,6 +610,7 @@ export async function createP2SessionReadContext(
  */
 export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
+  complaintFault?: P2ComplaintFault,
 ) {
   const settings = createP2SettingsState(baseline);
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
@@ -617,7 +618,7 @@ export function createP2AuthSessionFlow(
   const forum = createP2ForumState(baseline, () => runtime.transientForumUsers());
   const attachments = forum.attachments;
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
-  const complaints = createP2ComplaintsState(forum);
+  const complaints = createP2ComplaintsState(forum, complaintFault);
   function assertActive(id: string) {
     const account = baseline.users.find(user => user.identity.id === id);
     if (account) {
