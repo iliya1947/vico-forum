@@ -16,6 +16,7 @@ import type {
   AuthorizationManagementState, AuthorizationRoleDetails, AuthorizationUserManagementState,
   AuthorizationUserSummary, UserAuthorization,
 } from "../../../db/authorization-repository";
+import type { AuthorizationHistoryChange } from "../../../db/admin-history";
 import type { PreviewRawBaseline, PreviewRoleId, PreviewPermissionOverride } from "./raw-baseline";
 
 const builtInRoles = {
@@ -98,6 +99,7 @@ export function createP2AuthorizationReadCapability(
   state: AuthorizationState = createP2AuthorizationState(baseline),
   currentRequestActor?: () => string | null,
   restricted?: (id: string, family: UserMeasureAdminRestrictionId) => boolean,
+  history?: (id: string, change: AuthorizationHistoryChange) => void,
 ): AuthorizationManagementCapability {
   function readUsers(): P2AuthorizationIdentity[] {
     const users = [...baseline.users.map(({ identity }) => identity), ...transientUsers()]
@@ -222,12 +224,50 @@ export function createP2AuthorizationReadCapability(
     if (!canMutateAuthorization(actorId, baseline.ownerUserId)) {
       throw new AuthorizationForbiddenError("only the bound owner may mutate authorization");
     }
+    const before = state.read();
     state.change(draft => {
       if (!resolveUser(actorId, readUsers(), draft).effectivePermissions.includes("access.authorization.manage")) {
         throw new AuthorizationForbiddenError("actor cannot manage authorization");
       }
       operation(draft);
     });
+    if (!history) return;
+    const after = state.read();
+    for (const role of after.roles) {
+      const prior = before.roles.find(item => item.id === role.id);
+      const target = { targetType: "role" as const, targetId: role.id, targetLabel: role.displayName };
+      if (!prior) history(actorId, { ...target, action: "role.created", context: { slug: role.slug } });
+      else {
+        if (prior.displayName !== role.displayName)
+          history(actorId, { ...target, action: "role.renamed", context: { slug: role.slug, before: prior.displayName, after: role.displayName } });
+        const added = role.grants.filter(key => !prior.grants.includes(key));
+        const removed = prior.grants.filter(key => !role.grants.includes(key));
+        if (added.length || removed.length)
+          history(actorId, { ...target, action: "role.grantsChanged", context: { slug: role.slug, added, removed } });
+      }
+    }
+    for (const role of before.roles.filter(role => !after.roles.some(item => item.id === role.id)))
+      history(actorId, { action: "role.deleted", targetType: "role", targetId: role.id, targetLabel: role.displayName, context: { slug: role.slug } });
+    const historyRole = (role: AuthorizationRoleDetails) => ({ id: role.id, slug: role.slug, name: role.displayName });
+    for (const user of readUsers()) {
+      const target = { targetType: "user" as const, targetId: user.id, targetLabel: user.name };
+      const priorId = before.assignments.find(item => item.userId === user.id)?.roleId;
+      const nextId = after.assignments.find(item => item.userId === user.id)?.roleId;
+      if (nextId && priorId !== nextId)
+        history(actorId, { ...target, action: "user.roleAssigned", context: {
+          before: priorId ? historyRole(requireRole(before, priorId)) : null, after: historyRole(requireRole(after, nextId)),
+        } });
+      const prior = before.overrides.filter(item => item.userId === user.id), next = after.overrides.filter(item => item.userId === user.id);
+      const keys = new Set([...prior, ...next].map(item => item.permission));
+      for (const permission of keys) {
+        const oldEffect = prior.find(item => item.permission === permission)?.effect;
+        const newEffect = next.find(item => item.permission === permission)?.effect;
+        const oldValue = oldEffect === "allow" || oldEffect === "deny" ? oldEffect : null;
+        const newValue = newEffect === "allow" || newEffect === "deny" ? newEffect : null;
+        if (oldValue !== newValue)
+          history(actorId, { ...target, action: "user.overrideChanged", context: { permission, before: oldValue, after: newValue } });
+      }
+    }
   }
 
   const writers: Writers = {

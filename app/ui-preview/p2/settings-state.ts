@@ -1,3 +1,4 @@
+import type { RegistrationSettingsHistoryChange } from "../../../db/admin-history";
 import type { AuthUser } from "../../auth/request-context";
 import { isBoundOwner } from "../../authorization/owner";
 import type { RegistrationSettingsCapability } from "../../settings/request-context";
@@ -38,7 +39,8 @@ export function createP2SettingsState(baseline: PreviewRawBaseline) {
     return saved ? { ...user, locale: saved.locale, updatedAt: new Date(saved.updatedAt) } : user;
   }
 
-  function forRequest(currentActor: () => string | null, isTransientUser: (id: string) => boolean) {
+  function forRequest(currentActor: () => string | null, isTransientUser: (id: string) => boolean,
+    history?: (id: string, change: RegistrationSettingsHistoryChange) => void) {
     function assertOwnActive(id: string) {
       if (currentActor() !== id) throw new AccountMissingError();
       const account = baseline.users.find(row => row.identity.id === id);
@@ -67,6 +69,8 @@ export function createP2SettingsState(baseline: PreviewRawBaseline) {
           version: before.version + 1,
           updatedAt: new Date().toISOString(),
         };
+        const fields = ({ googleRegistrationEnabled, emailRegistrationEnabled, version }: RegistrationSettings) => ({ googleRegistrationEnabled, emailRegistrationEnabled, version });
+        history?.(actorId, { action: "settings.registrationChanged", targetType: "forum-settings", targetId: "registration", targetLabel: "Registration settings", context: { before: fields(before), after: fields(registration) } });
         return { ...registration };
       },
     };

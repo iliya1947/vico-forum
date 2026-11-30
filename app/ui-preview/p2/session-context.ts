@@ -633,7 +633,7 @@ export function createP2AuthSessionFlow(
       const currentActor = () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null;
       context.set(authorizationContext,
         createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
-          authorizationState, currentActor, measures.isRestricted));
+          authorizationState, currentActor, measures.isRestricted, forum.recordHistory));
       const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
         if (currentActor() !== id) throw new AccountMissingError();
         assertActive(id);
@@ -649,7 +649,7 @@ export function createP2AuthSessionFlow(
       context.set(hiddenQueueContext, createP2HiddenQueue(forum, context.get(authorizationContext), admit));
       context.set(userMeasureContext, measures.forRequest(admit));
       const capabilities = settings.forRequest(currentActor,
-        id => runtime.transientAuthorizationUsers().some(user => user.id === id));
+        id => runtime.transientAuthorizationUsers().some(user => user.id === id), forum.recordHistory);
       context.set(registrationSettingsContext, capabilities.registrationSettings);
       context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
       context.set(userPrivacyContext, capabilities.userPrivacy);
