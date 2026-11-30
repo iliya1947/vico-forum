@@ -89,8 +89,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     switch (op) {
       case "hide_topic": case "restore_topic": case "hide_post": case "restore_post": {
         const post = op.endsWith("_post");
-        const item = requireTarget(await reads.hidden.inspect(actor, post ? { kind: "post", topicId, postId } : { kind: "topic", topicId }));
-        const state = requireTarget(await reads.forum.readVisibilityPreparation(topicId, post ? postId : null));
+        const { item, state } = requireTarget(await reads.hidden.prepareVisibility(actor, post ? { kind: "post", topicId, postId } : { kind: "topic", topicId }));
         if (state.targetVisibilityVersion !== item.visibilityVersion || state.targetRevisionId !== item.currentRevisionId ||
             state.targetHidden !== item.isHidden || (item.kind === "post" && state.topicHidden !== item.topicHidden))
           throw stale("visibility-inspection-changed");
