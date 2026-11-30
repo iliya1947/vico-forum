@@ -42,27 +42,23 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: checkpoint 5 HOLD; F08 correction 2 + F06 connected proof возвращены Аде.**
+**Самостоятельная задача №2: correction 6 (F08 correction 2) передана Business-Мире; требуется coordinator checkpoint 6.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer/correction owner: Ада.
+- Implementer: Ада; author correction handoff complete.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
-- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
-- U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Reviewed exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`.
-- Coordinator checkpoint 5: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
+- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; checkpoint **PASS**.
+- U2 draft implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
+- Previous reviewed exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`, checkpoint 5 **HOLD** ([review](stages/user-ai/U2-REVIEW.md)).
+- New stable exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`. [Author result/evidence/limits](stages/user-ai/U2-RESULT.md).
 
-Main CI `46512751814` PASS. Direct U2 runs `46512749445` and `46512777514` оба выполнили все 15 groups: 10 PASS, те же 5 FAIL. F08 correction с headed Chromium/Xvfb не устранил неверный precondition: все пять failures timeout на `background_original: page.wait_for_function("!document.hasFocus()")` до auth/permission transitions. F06 поэтому не закрыт. F05/F07 остаются CLOSED.
+Correction 2 splits real shared-cookie/native-auth/BroadcastChannel (3 groups) from actual OS hide/restore (2 groups; native Chrome with Openbox and CDP no-defaults). Trusted events, observable private gate, canonical response, binding/consultation ID and zero unsolicited turn assertions. All 15 independent groups and ten unaffected strict groups retained; production and U1 unchanged. Local native raw CDP probes 10/10 and reduced-DOM BroadcastChannel probes 6/6, changed Python blocks and workflow syntax PASS; these do not prove connected outcomes. Ada did not run/analyze CI/acceptance.
 
-Primary Playwright docs фиксируют, что multiple Pages ведут себя как focused/active pages; `bring_to_front` не является контрактом, что другая Page потеряет `document.hasFocus()`. Поэтому следующий correction не должен строиться вокруг cross-page `hasFocus`.
+**Next:** Business-Мира executes applicable coordinator CI/acceptance and one full U2 review on exact head `8eb76fe66c263359ad95aca5f8599c171d1f1a04`, all groups and relevant regressions, collecting all findings. F06/F08/F02 OPEN until proof; no U3 until PASS.
 
-Ада выполняет один bounded cycle: auth cross-context cases проверяет через real shared-cookie/native-auth/BroadcastChannel path без focus precondition; same-session return и permission downgrade — через реально воспроизводимый browser/OS lifecycle с passive trusted-event observation и production gate, без manual `dispatchEvent`/internal handlers. Production freshness code без нового runtime evidence не менять. Сохранить 15 independent groups и все strict assertions. После полного source-level self-check всего U2 передать stable head Business-Мире; CI/acceptance не запускать и не анализировать.
-
-AP-10 duplicate run `#1822` имел transient local Worker `ECONNRESET`; same-head AP-10 `#1820` PASS. Это не подтверждённый U2 source defect.
-
-**Информация не проверена:** F06 connected outcomes, physical mobile OS keyboard и literal desktop zoom. U2-F02 открыт; U3 не начинать до PASS.
+**Информация не проверена:** exact runner Chrome/Playwright 1.62 no_defaults real Worker/PG connected outcomes, full project checks, physical mobile OS keyboard and literal desktop browser zoom.
 
 ## Зафиксированные три направления AI-блока
 

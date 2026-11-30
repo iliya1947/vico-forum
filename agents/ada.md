@@ -511,3 +511,7 @@ Playwright документирует multiple Pages как independently focuse
 **Информация не проверена** до следующего coordinator run: actual F06 outcomes, physical mobile OS keyboard и literal desktop zoom.
 
 U3 не начинать; merge не выполнять.
+
+## U2 correction 6 handoff — 30.11.2026
+
+Second F08 correction published in #406 at `8eb76fe66c263359ad95aca5f8599c171d1f1a04`; parent checkpoint-5 HOLD `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`, accepted U1 unchanged. Three auth groups via real BroadcastChannel/shared-cookie/native UI, two lifecycle groups via actual Openbox-managed Chrome minimize/restore and no-defaults CDP default context. All 15 groups retained, production unchanged. Source self-check + isolated native raw CDP 10/10 and BC reduced-DOM 6/6, changed Python blocks and workflow syntax, independent cleanup/failure aggregation checked. [Author evidence and explicit limitations](../stages/user-ai/U2-RESULT.md). F06/F08/F02 remain OPEN pending Business-Мира's full checkpoint. CI/acceptance not launched or analyzed by Ada. U3 blocked.
