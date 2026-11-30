@@ -10,6 +10,7 @@ import { hiddenQueueContext } from "../../admin/visibility-queue.server";
 import { createP2AuthSessionFlow } from "./session-context";
 import { createP2RawBaseline } from "./raw-baseline";
 import { readFileSync } from "node:fs";
+import ts from "typescript";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { P2_WORKER_CONTEXTS, P2_AUTH_CONTEXTS, P2_B1_CONFIGURED_CONTEXTS, P2_B2_CONFIGURED_CONTEXTS } from "./context-inventory";
@@ -17,6 +18,19 @@ import { P2_WORKER_CONTEXTS, P2_AUTH_CONTEXTS, P2_B1_CONFIGURED_CONTEXTS, P2_B2_
 const contextRegistrations = (source: string) =>
   [...source.matchAll(/context\.set\s*\(\s*([A-Za-z_][A-Za-z_0-9]*)\s*,/g)]
     .map((match) => match[1]!);
+
+function contractMethods(path: string, interfaces: readonly string[]): string[] {
+  const source = ts.createSourceFile(path, readFileSync(resolve(process.cwd(), path), "utf8"), ts.ScriptTarget.Latest, true);
+  return interfaces.flatMap(name => {
+    const declaration = source.statements.find((node): node is ts.InterfaceDeclaration =>
+      ts.isInterfaceDeclaration(node) && node.name.text === name);
+    if (!declaration) throw new Error("Missing production interface: " + name);
+    return declaration.members.map(member => {
+      if (!ts.isMethodSignature(member) || !ts.isIdentifier(member.name)) throw new Error("Unexpected capability member: " + member.getText(source));
+      return member.name.text;
+    });
+  });
+}
 
 describe("P2 production context contract inventory", () => {
   it("tracks every Worker request context registration exactly once", () => {
@@ -52,16 +66,17 @@ describe("P2 production context contract inventory", () => {
     const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
     expect(() => context.get(authMailRuntimeContext)).toThrow();
     const capabilities = [
-      [context.get(adminForumContext), ["listCategories", "readCategory", "readSection", "readSectionTopics"]],
-      [context.get(adminUsersContext), ["listUsers"]],
-      [context.get(adminHistoryContext), ["read"]],
-      [context.get(forumStructureReaderContext), ["readMoveContext", "listDestinations"]],
-      [context.get(forumStructureWriterContext), ["createCategory", "renameCategory", "reorderCategory", "createSection", "renameSection", "reorderSection", "moveSection"]],
-      [context.get(topicMoveWriterContext), ["moveTopic"]],
-      [context.get(hiddenQueueContext), ["list", "inspect", "revisions", "attachment"]],
-      [context.get(userMeasureContext), ["ownList", "activeRestrictions", "ownDetail", "adminTarget", "adminPendingAppeals", "adminDetail", "create", "change", "lift", "submitAppeal", "resolveAppeal"]],
+      [context.get(adminForumContext), "db/admin-forum.ts", ["AdminForumReader"]],
+      [context.get(adminUsersContext), "db/admin-users.ts", ["AdminUsersReader"]],
+      [context.get(adminHistoryContext), "db/admin-history.ts", ["AdminHistoryReader"]],
+      [context.get(forumStructureReaderContext), "db/forum-structure-reader.ts", ["TopicMoveContextReader", "ForumStructureReader"]],
+      [context.get(forumStructureWriterContext), "db/forum-structure.ts", ["StructureWriter"]],
+      [context.get(topicMoveWriterContext), "db/topic-move.ts", ["TopicMoveWriter"]],
+      [context.get(hiddenQueueContext), "db/private-visibility-queue.ts", ["HiddenQueueReader"]],
+      [context.get(userMeasureContext), "app/measures/request-context.ts", ["UserMeasureCapability"]],
     ] as const;
-    for (const [capability, methods] of capabilities) {
+    for (const [capability, path, interfaces] of capabilities) {
+      const methods = contractMethods(path, interfaces);
       expect(Object.keys(capability).sort()).toEqual([...methods].sort());
       for (const method of methods) expect(Reflect.get(capability, method)).toBeTypeOf("function");
     }
