@@ -29,13 +29,14 @@ type VisibilityHistoryInput<C = VisibilityHistoryChange> =
  * The caller owns the state transaction; this must be its final write.
  */
 export async function appendVisibilityHistory(
-  tx: Transaction, actorId: string, change: VisibilityHistoryInput,
-): Promise<void> {
+  tx: Pick<Transaction, "select" | "execute" | "insert">, actorId: string, change: VisibilityHistoryInput,
+): Promise<string> {
   const [actor] = await tx.select({ name: user.name }).from(user).where(eq(user.id, actorId));
   if (!actor) throw new Error("History actor no longer exists");
   await tx.execute(sql.raw(ADMIN_HISTORY_ORDER_LOCK_SQL));
+  const id = crypto.randomUUID();
   await tx.insert(adminHistory).values({
-    id: crypto.randomUUID(),
+    id,
     actorId,
     actorLabel: historyLabel(actor.name),
     action: change.action,
@@ -45,4 +46,5 @@ export async function appendVisibilityHistory(
     context: change.context,
     reason: change.reason,
   });
+  return id;
 }
