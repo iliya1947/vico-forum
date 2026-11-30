@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 Draft #385: принятая основа после B9 — exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
 - B9 CI `46266552862`: **checks SUCCESS, database SUCCESS**, 282/282 test files, 3599/3599 tests, P0/P1 Chromium, production/UI-preview builds, schema/Worker smokes PASS.
-- Активно: **P2-B10 / Forum capabilities vertical → Мира (coordinator checkpoint)**. Parent — B9 exact выше. P3 не начинать.
+- Активно: **P2-B10 correction → Лена**. Failing exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`; parent B9 exact `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`. P3/B11 не начинать.
 
 Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 ниже — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
 
@@ -20,7 +20,7 @@
 | Статус | Блок | Группа PLAN / текущие contexts | Зависимость |
 |---|---|---|---|
 | PASS | B1–B9 foundation | `authRuntimeContext`, `authSessionContext`, `authorizationOwnerContext`, `authorizationContext`, `registrationSettingsContext`, `userLocaleWriterContext`, `userPrivacyContext` | P1 |
-| **REVIEW** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
+| **CORRECTION** | **B10 Forum** | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
 | queued | B11 Administration / Structure / Measures | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
 | queued | B12 Complaints | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
@@ -61,6 +61,17 @@ B10 acceptance как одной единицы:
 - Draft #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, parent checkpoint B9 `3ec4586c9c50e079a733a46b82bf4d7fc07c6254`.
 - 89/89 methods implemented and source inventory matched (44 Reader / 30 Writer / 10 AttachmentStore / 5 Bucket); unified controller-local state, actual route regressions authored. Scope and source review details: [agents/lena.md](agents/lena.md).
 - **No executed CI/typecheck/build/browser result asserted.** Mira owns B10 coordinator checkpoint on the exact head, then B11 assignment on PASS. Lena STOP.
+
+### B10 correction handoff (Мира → Лена)
+
+- Coordinator review target: #385 exact `e5f085cf78fd0d620ece28c353c71d1b0b00066d`, unchanged from Lena handoff.
+- Structural B10 inventory independently confirmed: 44/44 ForumReader, 30/30 ForumWriter, 10/10 ForumAttachmentStore, 5/5 PrivateAttachmentBucket. B10 diff remains scoped: 14 P2 paths plus the narrow browser-neutral `db/forum-service.ts` import/type-only seam; no separate architecture/PLAN defect established.
+- Mira CI `46492529159`: `checks` **FAIL** at Typecheck. Lint passed; later checks/tests/builds were skipped because Typecheck stopped the job. Database job was still running when this correction was issued; any additional final database finding remains Mira-owned and will be added only if it becomes relevant.
+- Confirmed current B10 defects to correct:
+  1. `app/ui-preview/p2/attachment-state.test.ts:69` and `:138`: `Response.json()` is `unknown`; use a sound expected payload type/narrowing for the attachment-list response. Do not introduce broad `any`.
+  2. `app/ui-preview/p2/public-read-context.ts:238`: ordinary notification projection spreads `ForumReplyNotificationSummary`, whose successful variant permits `unavailable?: false`, into `ForumNotificationSummary`, which only permits `unavailable?: true`. Produce the canonical `ForumNotificationSummary`: preserve `unavailable: true` for unavailable reply/mention targets and omit the property for available targets. Do not change production notification types to accommodate preview.
+- Keep correction local to B10. Do not start B11/P3, broaden product semantics, or change PLAN/public contracts. Re-check the directly affected source/types and whole B10 source diff after correction; hand off the new exact #385 head. **Do not run CI**; Mira reruns it.
+
 
 ## 4. Следующие заранее назначенные группы
 
