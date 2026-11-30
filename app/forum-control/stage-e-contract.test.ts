@@ -180,6 +180,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     const initial = step("resolve_help_duplicate_appeal", "one", 0);
     initial.args = { topicId: "one", appealId: "appeal", resolution: "accepted" };
     initial.target = { kind: "help-duplicate-appeal", id: "appeal" };
+    initial.dependencies = ["topic:one", "topic:original"];
     initial.preconditions.push(...Object.entries({ topicHidden: true, originalTopicId: "original",
       originalTitleRevisionId: null, originalVisibilityVersion: null, originalLocationVersion: null, relationshipId: "relationship",
       pendingAppealId: "appeal", duplicatePosition: "7", affectedSignalIds: "[]" }).map(([name,value])=>({name,value})));
@@ -189,6 +190,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedTopicFlag(parsed,coordinate,"resolve_help_duplicate_appeal")).toMatchObject({relationshipId:"relationship",pendingAppealId:"appeal",topicHidden:true});
     const changed = (patch: Partial<PreparedStep>) => ({...parsed,targets:[{targetIndex:0,steps:[{...initial,...patch}]}]});
     expect(selectPreparedTopicFlag(changed({target:{kind:"topic",id:"one"}}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({dependencies:["topic:one"]}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
     expect(selectPreparedTopicFlag(changed({args:{...initial.args,appealId:"other"}}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
     expect(selectPreparedTopicFlag(changed({preconditions:initial.preconditions.filter(c=>c.name!=="relationshipId")}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
   });
