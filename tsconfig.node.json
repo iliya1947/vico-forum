@@ -64,6 +64,7 @@
     "app/admin/visibility-queue-path.ts",
     "app/super-admin/history-query.server.ts",
     "app/admin/forum.server.ts",
+    "app/admin/structure-actions.server.ts",
     "app/admin/forum-paths.ts",
     "app/admin/history-path.ts",
     "app/authorization/request-context.ts",
