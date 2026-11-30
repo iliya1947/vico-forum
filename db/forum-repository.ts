@@ -685,6 +685,9 @@ export interface TopicFlagPreparation {
   pinPosition: string;
   isClosed: boolean;
   closureVersion: number;
+  isSolved: boolean;
+  bestAnswerPostId: string | null;
+  solutionVersion: number;
 }
 
 export interface TopicPinResult {
@@ -705,6 +708,9 @@ async function readTopicFlagPreparation(database: Pick<ForumTransaction, "select
     locationVersion: sql<string>`${forumTopics.locationVersion}::text`,
     isClosed: forumTopics.isClosed,
     closureVersion: forumTopics.closureVersion,
+    isSolved: forumTopics.isSolved,
+    bestAnswerPostId: forumTopics.bestAnswerPostId,
+    solutionVersion: forumTopics.solutionVersion,
     // Explicit aliases preserve correlation even in Drizzle's single-table SELECT.
     isPinned: sql<boolean>`exists(select 1 from ${forumTopicPins} as pin_row where pin_row.topic_id="forum_topics"."id")`,
     pinPosition: sql<string>`coalesce((select max(pin_history.position) from ${adminHistory} as pin_history
@@ -793,6 +799,273 @@ export async function applyTopicClosure(
     context: { before: topic.isClosed, after: input.isClosed, previousVersion: topic.closureVersion, version },
   });
   return { isClosed: input.isClosed, closureVersion: version, changed: true, historyEventId };
+}
+
+export interface TopicSolutionPreparation extends TopicFlagPreparation {
+  candidatePostId: string | null;
+  candidateRevisionId: string | null;
+  candidateVisibilityVersion: number | null;
+  candidateModeration: string | null;
+  previousAnswerRevisionId: string | null;
+  previousAnswerVisibilityVersion: number | null;
+  previousAnswerModeration: string | null;
+  affectedSignalIds: string;
+}
+
+type SolutionRead = Pick<ForumTransaction, "select">;
+type SolutionTransaction = Pick<ForumTransaction, "select" | "update" | "insert" | "execute">;
+type PreparedSolution = { expected: TopicSolutionPreparation; admit: () => Promise<TopicSolutionPreparation> };
+type SolutionResult = { changed: boolean; version: string; historyEventId: string | null };
+
+/** The exact affected pending set is determined by the same native predicates
+ * as the writers. Topic locking serializes creation/review/withdrawal of
+ * signals before the final comparison in a prepared command. */
+function affectedSolutionSignals(topicId: string, bestAnswerPostId: string | null, candidatePostId: string | null) {
+  return and(eq(forumHelpSignals.topicId, topicId), eq(forumHelpSignals.status, "pending"),
+    candidatePostId && bestAnswerPostId
+      ? or(eq(forumHelpSignals.kind, "duplicate"), and(eq(forumHelpSignals.targetPostId, bestAnswerPostId),
+          inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"])))
+      : eq(forumHelpSignals.kind, "duplicate"));
+}
+
+async function readTopicSolutionPreparation(database: SolutionRead, topicId: string, postId: string | null): Promise<TopicSolutionPreparation | undefined> {
+  const topic = await readTopicFlagPreparation(database, topicId);
+  if (!topic) return undefined;
+  const [duplicate] = await database.select({ id: forumHelpDuplicateRelationships.id }).from(forumHelpDuplicateRelationships)
+    .where(and(eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId), isNull(forumHelpDuplicateRelationships.removedAt))).limit(1);
+  if (duplicate) return undefined;
+  let candidate: { revisionId: string; visibilityVersion: number; moderation: string | null } | undefined;
+  let previous: typeof candidate;
+  if (postId) {
+    const [first] = await database.select({ id: forumPosts.id }).from(forumPosts)
+      .where(eq(forumPosts.topicId, topicId)).orderBy(asc(forumPosts.createdAt), asc(forumPosts.id)).limit(1);
+    if (first?.id === postId) return undefined;
+    const ids = [...new Set([postId, topic.bestAnswerPostId].filter((id): id is string => id !== null))];
+    const posts = await database.select({ id: forumPosts.id, revisionId: forumPosts.currentRevisionId,
+      visibilityVersion: forumPosts.visibilityVersion, moderation: forumPosts.solutionModerationStatus, isHidden: forumPosts.isHidden })
+      .from(forumPosts).where(and(eq(forumPosts.topicId, topicId), inArray(forumPosts.id, ids)));
+    if (posts.length !== ids.length || posts.some(post => post.isHidden)) return undefined;
+    candidate = posts.find(post => post.id === postId);
+    previous = posts.find(post => post.id === topic.bestAnswerPostId);
+    if (!candidate) return undefined;
+  }
+  const signals = topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID && (!postId || topic.bestAnswerPostId !== postId)
+    ? await database.select({ id: forumHelpSignals.id }).from(forumHelpSignals)
+        .where(affectedSolutionSignals(topicId, topic.bestAnswerPostId, postId)).orderBy(asc(forumHelpSignals.id)).limit(101)
+    : [];
+  if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
+  return { ...topic, candidatePostId: postId, candidateRevisionId: candidate?.revisionId ?? null,
+    candidateVisibilityVersion: candidate?.visibilityVersion ?? null, candidateModeration: candidate?.moderation ?? null,
+    previousAnswerRevisionId: previous?.revisionId ?? null, previousAnswerVisibilityVersion: previous?.visibilityVersion ?? null,
+    previousAnswerModeration: previous?.moderation ?? null, affectedSignalIds: JSON.stringify(signals.map(signal => signal.id)) };
+}
+
+async function assertPreparedSolution(tx: SolutionRead, topicId: string, postId: string | null, prepared: PreparedSolution) {
+  const expected = await prepared.admit();
+  const current = await readTopicSolutionPreparation(tx, topicId, postId);
+  if (!current || Object.keys(current).length !== Object.keys(expected).length ||
+      (Object.keys(current) as (keyof TopicSolutionPreparation)[]).some(key => current[key] !== expected[key]))
+    throw new ForumStateConflictError("topic solution baseline changed");
+}
+
+/** Existing web and delegated admin calls share these transactions and side effects. */
+export async function applyTopicSolved(tx: SolutionTransaction, topicId: string, actorId: string,
+  scope: SolutionManagementScope, measureAdmission = assertNoActiveUserMeasureRestriction, prepared?: PreparedSolution): Promise<SolutionResult> {
+  const [topic] = await tx.select({
+    authorId: forumTopics.authorId,
+    sectionId: forumTopics.sectionId,
+    isSolved: forumTopics.isSolved,
+    solutionVersion: forumTopics.solutionVersion,
+    isHidden: forumTopics.isHidden,
+  }).from(forumTopics)
+    .where(eq(forumTopics.id, topicId)).for("no key update");
+  if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
+  if (scope === "own" && topic.authorId !== actorId) throw new ForumAuthorizationError("only the topic author may solve it");
+  if (topic.isSolved) throw new ForumStateConflictError("topic is already solved");
+  const [activeDuplicate] = await tx
+    .select({ id: forumHelpDuplicateRelationships.id })
+    .from(forumHelpDuplicateRelationships)
+    .where(and(
+      eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      isNull(forumHelpDuplicateRelationships.removedAt),
+    ))
+    .limit(1);
+  if (activeDuplicate) {
+    throw new ForumStateConflictError("a confirmed duplicate cannot be marked solved");
+  }
+  if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
+    // Dependency rows before the actor lock: keep pending-set updates and
+    // the existing Help signal review path in a stable content→actor order.
+    await tx.select({ id: forumHelpSignals.id })
+      .from(forumHelpSignals)
+      .where(and(
+        eq(forumHelpSignals.topicId, topicId),
+        eq(forumHelpSignals.kind, "duplicate"),
+        eq(forumHelpSignals.status, "pending"),
+      ))
+      .orderBy(asc(forumHelpSignals.id))
+      .for("no key update");
+  }
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  if (scope === "any") await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) await assertPreparedSolution(tx, topicId, null, prepared);
+  if (topic.solutionVersion >= 2147483647) throw new ForumStateConflictError("solution version exhausted");
+  const version = topic.solutionVersion + 1;
+  await tx.update(forumTopics).set({ isSolved: true, solutionVersion: version }).where(eq(forumTopics.id, topicId));
+  if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
+    await tx.update(forumHelpSignals)
+      .set({
+        status: "superseded",
+        resolvedByUserId: actorId,
+        resolvedAt: sql`statement_timestamp()`,
+      })
+      .where(and(
+        eq(forumHelpSignals.topicId, topicId),
+        eq(forumHelpSignals.kind, "duplicate"),
+        eq(forumHelpSignals.status, "pending"),
+      ));
+  }
+  const historyEventId = scope === "any" ? await appendForumHistory(tx,actorId,{action:"topic.solved",targetType:"topic",targetId:topicId,context:{before:false,after:true}}) : null;
+  return { changed: true, version: String(version), historyEventId };
+}
+
+export async function applyBestAnswer(tx: SolutionTransaction, topicId: string, postId: string, actorId: string,
+  scope: SolutionManagementScope, measureAdmission = assertNoActiveUserMeasureRestriction, prepared?: PreparedSolution):
+  Promise<SolutionResult & { topicAuthorId: string; isSolved: boolean }> {
+  const [topic] = await tx
+    .select({
+      authorId: forumTopics.authorId,
+      sectionId: forumTopics.sectionId,
+      isSolved: forumTopics.isSolved,
+      solutionVersion: forumTopics.solutionVersion,
+      bestAnswerPostId: forumTopics.bestAnswerPostId,
+      isHidden: forumTopics.isHidden,
+    })
+    .from(forumTopics)
+    .where(eq(forumTopics.id, topicId))
+    .for("no key update");
+  if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
+  if (scope === "own" && topic.authorId !== actorId) throw new ForumAuthorizationError("only the topic author may select an answer");
+  const [activeDuplicate] = await tx
+    .select({ id: forumHelpDuplicateRelationships.id })
+    .from(forumHelpDuplicateRelationships)
+    .where(and(
+      eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
+      isNull(forumHelpDuplicateRelationships.removedAt),
+    ))
+    .limit(1);
+  if (activeDuplicate) {
+    throw new ForumStateConflictError("a confirmed duplicate cannot have its own best answer");
+  }
+  const [post] = await tx.select({ topicId: forumPosts.topicId }).from(forumPosts).where(eq(forumPosts.id, postId));
+  if (!post) throw new ForumEntityNotFoundError("post does not exist");
+  if (post.topicId !== topicId) throw new ForumStateConflictError("post belongs to another topic");
+  const [originalPost] = await tx.select({ id: forumPosts.id })
+    .from(forumPosts)
+    .where(eq(forumPosts.topicId, topicId))
+    .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id))
+    .limit(1);
+  if (originalPost?.id === postId) {
+    throw new ForumStateConflictError("original topic post cannot be selected as best answer");
+  }
+  // Check candidate and current answer under their ordered post locks,
+  // including same-answer no-op, before actor admission or any side effect.
+  const affectedPostIds = [...new Set([postId, topic.bestAnswerPostId]
+    .filter((id): id is string => id !== null))].sort();
+  const lockedAnswers = await tx.select({
+    id: forumPosts.id, isHidden: forumPosts.isHidden,
+  })
+    .from(forumPosts)
+    .where(and(eq(forumPosts.topicId, topicId), inArray(forumPosts.id, affectedPostIds)))
+    .orderBy(asc(forumPosts.id))
+    .for("no key update");
+  if (lockedAnswers.length !== affectedPostIds.length || lockedAnswers.some(answer => answer.isHidden))
+    throw new ForumEntityNotFoundError("selected answer does not exist");
+  if (
+    topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID
+    && topic.bestAnswerPostId !== postId
+  ) {
+    const affectedKinds = topic.bestAnswerPostId
+      ? or(
+          eq(forumHelpSignals.kind, "duplicate"),
+          and(
+            eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
+            inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
+          ),
+        )
+      : eq(forumHelpSignals.kind, "duplicate");
+    await tx.select({ id: forumHelpSignals.id })
+      .from(forumHelpSignals)
+      .where(and(
+        eq(forumHelpSignals.topicId, topicId),
+        eq(forumHelpSignals.status, "pending"),
+        affectedKinds,
+      ))
+      .orderBy(asc(forumHelpSignals.id))
+      .for("no key update");
+  }
+  await assertActiveAccountForDrizzleMutation(tx, actorId);
+  if (scope === "any") await measureAdmission(tx, actorId, "admin.forum");
+  if (prepared) await assertPreparedSolution(tx, topicId, postId, prepared);
+  // Active same-answer selection is a genuine no-op; inactive/missing
+  // actors are still denied before this success boundary.
+  if (topic.bestAnswerPostId === postId) {
+    return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: false, version: String(topic.solutionVersion), historyEventId: null };
+  }
+  if (
+    topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID
+  ) {
+    if (topic.bestAnswerPostId) {
+      await tx.update(forumPosts)
+        .set({
+          solutionModerationStatus: "outdated",
+          solutionOutdatedReason: null,
+          solutionOutdatedReasonKind: "best-answer-replaced",
+        })
+        .where(and(
+          eq(forumPosts.topicId, topicId),
+          eq(forumPosts.id, topic.bestAnswerPostId),
+        ));
+      await tx.update(forumHelpSignals)
+        .set({
+          status: "superseded",
+          resolvedByUserId: actorId,
+          resolvedAt: sql`statement_timestamp()`,
+        })
+        .where(and(
+          eq(forumHelpSignals.topicId, topicId),
+          eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
+          eq(forumHelpSignals.status, "pending"),
+          inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
+        ));
+    }
+    await tx.update(forumPosts)
+      .set({
+        solutionModerationStatus: null,
+        solutionOutdatedReason: null,
+        solutionOutdatedReasonKind: null,
+      })
+      .where(and(
+        eq(forumPosts.topicId, topicId),
+        eq(forumPosts.id, postId),
+      ));
+    await tx.update(forumHelpSignals)
+      .set({
+        status: "superseded",
+        resolvedByUserId: actorId,
+        resolvedAt: sql`statement_timestamp()`,
+      })
+      .where(and(
+        eq(forumHelpSignals.topicId, topicId),
+        eq(forumHelpSignals.kind, "duplicate"),
+        eq(forumHelpSignals.status, "pending"),
+      ));
+  }
+  if (topic.solutionVersion >= 2147483647) throw new ForumStateConflictError("solution version exhausted");
+  const version = topic.solutionVersion + 1;
+  await tx.update(forumTopics).set({ bestAnswerPostId: postId, solutionVersion: version }).where(eq(forumTopics.id, topicId));
+  const historyEventId = scope === "any" ? await appendForumHistory(tx,actorId,{action:"topic.bestAnswerChanged",targetType:"topic",targetId:topicId,context:{before:topic.bestAnswerPostId,after:postId}}) : null;
+  return { topicAuthorId: topic.authorId, isSolved: topic.isSolved, changed: true, version: String(version), historyEventId };
 }
 
 export class DrizzleForumRepository {
@@ -2490,6 +2763,11 @@ export class DrizzleForumRepository {
 
   readTopicFlagPreparation(topicId: string): Promise<TopicFlagPreparation | undefined> {
     return readTopicFlagPreparation(this.database, topicId);
+  }
+
+  readTopicSolutionPreparation(topicId: string, postId: string | null): Promise<TopicSolutionPreparation | undefined> {
+    return this.database.transaction(tx => readTopicSolutionPreparation(tx, topicId, postId),
+      { accessMode: "read only", isolationLevel: "repeatable read" });
   }
 
   async pinTopic(topicId: string, pinnedByUserId: string): Promise<void> {
@@ -5018,193 +5296,15 @@ export class DrizzleForumRepository {
   }
 
   async markTopicSolved(topicId: string, actorId: string, scope: SolutionManagementScope = "own"): Promise<void> {
-    await this.database.transaction(async (tx) => {
-      const [topic] = await tx.select({
-        authorId: forumTopics.authorId,
-        sectionId: forumTopics.sectionId,
-        isSolved: forumTopics.isSolved,
-        isHidden: forumTopics.isHidden,
-      }).from(forumTopics)
-        .where(eq(forumTopics.id, topicId)).for("no key update");
-      if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
-      if (scope === "own" && topic.authorId !== actorId) throw new ForumAuthorizationError("only the topic author may solve it");
-      if (topic.isSolved) throw new ForumStateConflictError("topic is already solved");
-      const [activeDuplicate] = await tx
-        .select({ id: forumHelpDuplicateRelationships.id })
-        .from(forumHelpDuplicateRelationships)
-        .where(and(
-          eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
-          isNull(forumHelpDuplicateRelationships.removedAt),
-        ))
-        .limit(1);
-      if (activeDuplicate) {
-        throw new ForumStateConflictError("a confirmed duplicate cannot be marked solved");
-      }
-      if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-        // Dependency rows before the actor lock: keep pending-set updates and
-        // the existing Help signal review path in a stable content→actor order.
-        await tx.select({ id: forumHelpSignals.id })
-          .from(forumHelpSignals)
-          .where(and(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.kind, "duplicate"),
-            eq(forumHelpSignals.status, "pending"),
-          ))
-          .orderBy(asc(forumHelpSignals.id))
-          .for("no key update");
-      }
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      if (scope === "any") await this.measureAdmission(tx, actorId, "admin.forum");
-      await tx.update(forumTopics).set({ isSolved: true }).where(eq(forumTopics.id, topicId));
-      if (topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) {
-        await tx.update(forumHelpSignals)
-          .set({
-            status: "superseded",
-            resolvedByUserId: actorId,
-            resolvedAt: sql`statement_timestamp()`,
-          })
-          .where(and(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.kind, "duplicate"),
-            eq(forumHelpSignals.status, "pending"),
-          ));
-      }
-      if(scope === "any")await appendForumHistory(tx,actorId,{action:"topic.solved",targetType:"topic",targetId:topicId,context:{before:false,after:true}});
+    await this.database.transaction(async tx => {
+      await applyTopicSolved(tx, topicId, actorId, scope, this.measureAdmission);
     });
   }
 
   async selectBestAnswer(topicId: string, postId: string, actorId: string, scope: SolutionManagementScope = "own"): Promise<{ topicAuthorId: string; isSolved: boolean }> {
-    return this.database.transaction(async (tx) => {
-      const [topic] = await tx
-        .select({
-          authorId: forumTopics.authorId,
-          sectionId: forumTopics.sectionId,
-          isSolved: forumTopics.isSolved,
-          bestAnswerPostId: forumTopics.bestAnswerPostId,
-          isHidden: forumTopics.isHidden,
-        })
-        .from(forumTopics)
-        .where(eq(forumTopics.id, topicId))
-        .for("no key update");
-      if (!topic || topic.isHidden) throw new ForumEntityNotFoundError("topic does not exist");
-      if (scope === "own" && topic.authorId !== actorId) throw new ForumAuthorizationError("only the topic author may select an answer");
-      const [activeDuplicate] = await tx
-        .select({ id: forumHelpDuplicateRelationships.id })
-        .from(forumHelpDuplicateRelationships)
-        .where(and(
-          eq(forumHelpDuplicateRelationships.duplicateTopicId, topicId),
-          isNull(forumHelpDuplicateRelationships.removedAt),
-        ))
-        .limit(1);
-      if (activeDuplicate) {
-        throw new ForumStateConflictError("a confirmed duplicate cannot have its own best answer");
-      }
-      const [post] = await tx.select({ topicId: forumPosts.topicId }).from(forumPosts).where(eq(forumPosts.id, postId));
-      if (!post) throw new ForumEntityNotFoundError("post does not exist");
-      if (post.topicId !== topicId) throw new ForumStateConflictError("post belongs to another topic");
-      const [originalPost] = await tx.select({ id: forumPosts.id })
-        .from(forumPosts)
-        .where(eq(forumPosts.topicId, topicId))
-        .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id))
-        .limit(1);
-      if (originalPost?.id === postId) {
-        throw new ForumStateConflictError("original topic post cannot be selected as best answer");
-      }
-      // Check candidate and current answer under their ordered post locks,
-      // including same-answer no-op, before actor admission or any side effect.
-      const affectedPostIds = [...new Set([postId, topic.bestAnswerPostId]
-        .filter((id): id is string => id !== null))].sort();
-      const lockedAnswers = await tx.select({
-        id: forumPosts.id, isHidden: forumPosts.isHidden,
-      })
-        .from(forumPosts)
-        .where(and(eq(forumPosts.topicId, topicId), inArray(forumPosts.id, affectedPostIds)))
-        .orderBy(asc(forumPosts.id))
-        .for("no key update");
-      if (lockedAnswers.length !== affectedPostIds.length || lockedAnswers.some(answer => answer.isHidden))
-        throw new ForumEntityNotFoundError("selected answer does not exist");
-      if (
-        topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID
-        && topic.bestAnswerPostId !== postId
-      ) {
-        const affectedKinds = topic.bestAnswerPostId
-          ? or(
-              eq(forumHelpSignals.kind, "duplicate"),
-              and(
-                eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
-                inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
-              ),
-            )
-          : eq(forumHelpSignals.kind, "duplicate");
-        await tx.select({ id: forumHelpSignals.id })
-          .from(forumHelpSignals)
-          .where(and(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.status, "pending"),
-            affectedKinds,
-          ))
-          .orderBy(asc(forumHelpSignals.id))
-          .for("no key update");
-      }
-      await assertActiveAccountForDrizzleMutation(tx, actorId);
-      if (scope === "any") await this.measureAdmission(tx, actorId, "admin.forum");
-      // Active same-answer selection is a genuine no-op; inactive/missing
-      // actors are still denied before this success boundary.
-      if (topic.bestAnswerPostId === postId) {
-        return { topicAuthorId: topic.authorId, isSolved: topic.isSolved };
-      }
-      if (
-        topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID
-      ) {
-        if (topic.bestAnswerPostId) {
-          await tx.update(forumPosts)
-            .set({
-              solutionModerationStatus: "outdated",
-              solutionOutdatedReason: null,
-              solutionOutdatedReasonKind: "best-answer-replaced",
-            })
-            .where(and(
-              eq(forumPosts.topicId, topicId),
-              eq(forumPosts.id, topic.bestAnswerPostId),
-            ));
-          await tx.update(forumHelpSignals)
-            .set({
-              status: "superseded",
-              resolvedByUserId: actorId,
-              resolvedAt: sql`statement_timestamp()`,
-            })
-            .where(and(
-              eq(forumHelpSignals.topicId, topicId),
-              eq(forumHelpSignals.targetPostId, topic.bestAnswerPostId),
-              eq(forumHelpSignals.status, "pending"),
-              inArray(forumHelpSignals.kind, ["needs-review", "solution-outdated"]),
-            ));
-        }
-        await tx.update(forumPosts)
-          .set({
-            solutionModerationStatus: null,
-            solutionOutdatedReason: null,
-            solutionOutdatedReasonKind: null,
-          })
-          .where(and(
-            eq(forumPosts.topicId, topicId),
-            eq(forumPosts.id, postId),
-          ));
-        await tx.update(forumHelpSignals)
-          .set({
-            status: "superseded",
-            resolvedByUserId: actorId,
-            resolvedAt: sql`statement_timestamp()`,
-          })
-          .where(and(
-            eq(forumHelpSignals.topicId, topicId),
-            eq(forumHelpSignals.kind, "duplicate"),
-            eq(forumHelpSignals.status, "pending"),
-          ));
-      }
-      await tx.update(forumTopics).set({ bestAnswerPostId: postId }).where(eq(forumTopics.id, topicId));
-      if(scope === "any" && topic.bestAnswerPostId !== postId)await appendForumHistory(tx,actorId,{action:"topic.bestAnswerChanged",targetType:"topic",targetId:topicId,context:{before:topic.bestAnswerPostId,after:postId}});
-      return { topicAuthorId: topic.authorId, isSolved: topic.isSolved };
+    return this.database.transaction(async tx => {
+      const { topicAuthorId, isSolved } = await applyBestAnswer(tx, topicId, postId, actorId, scope, this.measureAdmission);
+      return { topicAuthorId, isSolved };
     });
   }
 
