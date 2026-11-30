@@ -93,6 +93,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
 
   it("requires exact candidate identity and a bounded, unique affected Help signal set", async () => {
     const initial = step("set_best_answer", "one", 0);
+    initial.dependencies = ["topic:one", "help-signal:signal"];
     initial.args = { topicId: "one", postId: "answer" };
     initial.preconditions.push(...Object.entries({
       candidatePostId: "answer", candidateRevisionId: "revision-answer", candidateVisibilityVersion: 0,
@@ -156,6 +157,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
 
   it("decodes exact Help moderation answer, state and terminal signal set", async () => {
     const initial = step("set_help_solution_moderation", "one", 0);
+    initial.dependencies = ["topic:one", "help-signal:signal"];
     initial.args = { topicId: "one", status: "outdated", outdatedReason: "reason" };
     initial.preconditions = initial.preconditions.map(c => c.name === "isSolved" ? { ...c, value: true }
       : c.name === "bestAnswerPostId" ? { ...c, value: "answer" } : c);
@@ -184,7 +186,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     initial.target = { kind: "help-duplicate-appeal", id: "appeal" };
     initial.dependencies = ["topic:one", "topic:original"];
     initial.preconditions.push(...Object.entries({ topicHidden: true, originalTopicId: "original",
-      originalTitleRevisionId: null, originalVisibilityVersion: null, originalLocationVersion: null, relationshipId: "relationship",
+      originalTitleRevisionId: null, originalVisibilityVersion: null, originalLocationVersion: null, originalDuplicatePosition: null, relationshipId: "relationship",
       pendingAppealId: "appeal", duplicatePosition: "7", affectedSignalIds: "[]" }).map(([name,value])=>({name,value})));
     const parsed = await readPreparedTask(await manifest("single", [{targetIndex:0, steps:[initial]}]), grantId, taskId);
     if (!parsed) throw new Error("Expected exact appeal manifest");
