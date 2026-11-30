@@ -1436,6 +1436,7 @@ export interface HelpDuplicatePreparation extends TopicFlagPreparation {
   originalTitleRevisionId: string | null;
   originalVisibilityVersion: number | null;
   originalLocationVersion: string | null;
+  originalDuplicatePosition: string | null;
   relationshipId: string | null;
   pendingAppealId: string | null;
   duplicatePosition: string;
@@ -1499,7 +1500,8 @@ async function readHelpDuplicatePreparation(tx: SolutionRead, op: HelpDuplicateO
   if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
   return { ...flags, topicHidden: topic.hidden, originalTopicId,
     originalTitleRevisionId: original?.titleRevisionId ?? null, originalVisibilityVersion: original?.visibilityVersion ?? null,
-    originalLocationVersion: original?.locationVersion ?? null, relationshipId: relationship?.id ?? null,
+    originalLocationVersion: original?.locationVersion ?? null,
+    originalDuplicatePosition: original ? await readDuplicatePosition(tx, originalTopicId) : null, relationshipId: relationship?.id ?? null,
     pendingAppealId: pending?.id ?? null, duplicatePosition: await readDuplicatePosition(tx, topicId),
     affectedSignalIds: JSON.stringify(signals.map(row => row.id)) };
 }
