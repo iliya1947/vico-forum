@@ -89,7 +89,8 @@ def describe_mcp(reply):
             "topic-pin-changed", "topic-pin-already-set", "topic-pin-baseline-changed", "prepared-step-mismatch",
             "expired-attempt-closed", "write-rolled-back", "write-admission-denied",
             "previous-step-pending", "previous-step-failed", "task-step-in-progress", "not-dispatched", "task-progress-changed",
-            "topic-closure-changed", "topic-closure-already-set", "topic-closure-baseline-changed")
+            "topic-closure-changed", "topic-closure-already-set", "topic-closure-baseline-changed",
+            "topic-solution-changed", "topic-solution-already-set", "topic-solution-baseline-changed", "causal-help-answer-changed")
         if "status" in content:
             diagnostic("mcp-state-" + safe_state(content["status"], states))
         if "code" in content:
@@ -377,7 +378,7 @@ def run():
         names = [x["name"] for x in mcp(both["access_token"], "tools/list", {}).json()["result"]["tools"]]
         assert len(names) == len(set(names))
         assert {"pin_topic", "unpin_topic"} <= set(names)
-        assert {"close_topic", "reopen_topic"} <= set(names)
+        assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer"} <= set(names)
         assert "create_custom_role" not in names and "deactivate_account" not in names and "hide_topic" not in names
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
@@ -510,7 +511,7 @@ def run():
         def prepare_group(mode, groups):
             targets = []
             for group in groups:
-                inspections = [completed_tool("inspect_" + op, {"topicId": target})["inspection"]
+                inspections = [completed_tool("inspect_" + op, {"topicId": target} if isinstance(target, str) else target)["inspection"]
                     for op, target in group]
                 targets.append({"steps": [i["inspectionId"] for i in inspections]})
             return completed_tool("prepare_task", {"mode": mode, "targets": targets})["task"]
@@ -630,6 +631,36 @@ def run():
         assert [e["action"] for e in actual] == ["topic.reopened", "topic.unpinned", "topic.closed"]
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-mixed-topic-flags", flush=True)
+        reset_introspection_budget()
+
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        solution_args = {"topicId": a, "postId": a + "-answer"}
+        solution = prepare_group("compound", [[("set_best_answer", solution_args), ("set_topic_solved", a), ("pin_topic", a)]])
+        assert solution["targets"][0]["steps"][1]["after"] == [0]
+        answer = call_write("set_best_answer", coords(solution, 0, 0))
+        solved = call_write("set_topic_solved", coords(solution, 0, 1))
+        pinned = call_write("pin_topic", coords(solution, 0, 2))
+        assert answer["status"] == solved["status"] == pinned["status"] == "committed"
+        assert answer["changed"] and solved["changed"] and pinned["changed"]
+        assert int(solved["version"]) == int(answer["version"]) + 1
+        assert call_write("set_best_answer", coords(solution, 0, 0)) == answer
+        reset_introspection_budget()
+        projection = completed_tool("read_topic", {"topicId": a})["result"]["projection"]
+        assert projection["bestAnswerPostId"] == solution_args["postId"]
+        assert projection["isSolved"] is True and projection["isPinned"] is True
+        assert states(progress(solution)) == [["committed", "committed", "committed"]]
+        noop_task = prepare_group("single", [[("set_best_answer", solution_args)]])
+        noop = call_write("set_best_answer", coords(noop_task, 0, 0))
+        assert noop["status"] == "committed" and noop["changed"] is False and "eventId" not in noop
+        assert noop["version"] == solved["version"]
+        reset_introspection_budget()
+        actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+            if e["eventId"] in {answer["eventId"], solved["eventId"], pinned["eventId"]}]
+        assert [e["action"] for e in actual] == ["topic.pinned", "topic.solved", "topic.bestAnswerChanged"]
+        assert all("stage-f-private-answer" not in item["body"] for item in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-f-native-solution-causal", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])
