@@ -515,3 +515,66 @@ U3 не начинать; merge не выполнять.
 ## U2 correction 6 handoff — 30.11.2026
 
 Second F08 correction published in #406 at `8eb76fe66c263359ad95aca5f8599c171d1f1a04`; parent checkpoint-5 HOLD `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`, accepted U1 unchanged. Three auth groups via real BroadcastChannel/shared-cookie/native UI, two lifecycle groups via actual Openbox-managed Chrome minimize/restore and no-defaults CDP default context. All 15 groups retained, production unchanged. Source self-check + isolated native raw CDP 10/10 and BC reduced-DOM 6/6, changed Python blocks and workflow syntax, independent cleanup/failure aggregation checked. [Author evidence and explicit limitations](../stages/user-ai/U2-RESULT.md). F06/F08/F02 remain OPEN pending Business-Мира's full checkpoint. CI/acceptance not launched or analyzed by Ada. U3 blocked.
+
+
+## U2 correction 7 — F09 + remaining F06 connected proof
+
+Business-Мира завершила checkpoint 6 на exact head `8eb76fe66c263359ad95aca5f8599c171d1f1a04`. [Coordinator review](../stages/user-ai/U2-REVIEW.md)
+
+Решение: **HOLD**.
+
+### Coordinator evidence
+
+1. Main CI `46521049739` — full PASS.
+2. Все generic/regression acceptance на exact head — PASS.
+3. Direct U2 `46521048666` выполнил все 15 independent groups.
+4. 13 groups PASS, включая три auth cross-context cases: logout, A→B switch, logout→login same actor/new session.
+5. FAIL только `cross-context-same-session` и `permission-downgrade`.
+6. Обе падают до native hide/restore на `tests/browser/user-ai-u2/check.py:224`:
+   `assert not current.pages and not current.service_workers`.
+7. F05/F07 остаются CLOSED. F06 auth-notification часть доказана; same-session/permission-downgrade всё ещё не проверены.
+8. Production U2 и accepted U1 candidate не менял.
+
+Coordinator CI/acceptance не использовать как author evidence.
+
+### U2-F09 — native default-context invariant шире цели проверки
+
+`native_chromium()` уже передаёт browser после проверки одного default context и отсутствия pages. Затем `context(..., browser_instance)` снова требует одновременно zero pages и zero service workers. На runner обе native groups стабильно валятся на объединённом assertion.
+
+**Информация не проверена:** какая именно subcondition false в момент line 224; current group evidence не логирует отдельно page/service-worker state.
+
+Для security/network цели acceptance существенно другое:
+
+1. Не должно быть Vico/app-origin page до test navigation.
+2. Не должно быть Vico/app-origin service worker/controller, который может перехватывать app traffic.
+3. Browser-internal service worker не равнозначен Vico-origin interception.
+4. Safe internal/blank startup page можно обрабатывать только явно; arbitrary HTTP(S) startup page нельзя молча игнорировать.
+
+Primary Playwright docs:
+- https://playwright.dev/python/docs/service-workers
+- https://playwright.dev/python/docs/api/class-browsercontext
+
+### Correction requirements
+
+1. Production Consultant/session code не менять без нового runtime evidence.
+2. Разделить page и service-worker preconditions; diagnostic evidence должно показывать sanitized reason без private/session data.
+3. Existing pages:
+   - reject Vico-origin и arbitrary external HTTP(S) page before scenario;
+   - safe blank/internal Chrome startup page, если присутствует, закрыть/нормализовать детерминированно и проверить, что context после этого пригоден для test page.
+4. Existing/new service workers:
+   - reject любой worker с Vico base origin;
+   - не валить группу только из-за browser-internal/non-Vico worker;
+   - listener должен фильтровать по relevant origin, а не записывать любой Chrome worker как page error.
+5. После `document(page, "/en/search")` подтвердить отсутствие Vico service-worker controller/registration и отсутствие app response `from_service_worker`.
+6. External request guard, same-origin network observation и zero unsolicited Consultant turn должны сохраниться.
+7. Сохранить native Chrome + Openbox + Xvfb + no_defaults + real minimize/restore; не возвращаться к Playwright `bring_to_front`/cross-page hasFocus.
+8. `cross-context-same-session` должен доказать hide gate → trusted visible return → canonical refresh → same binding/consultation/turns/draft, cards invalidated.
+9. `permission-downgrade` должен доказать hide gate → DB downgrade → trusted return/revalidation → no admin card/link → next real result без admin feature/href.
+10. Все 15 groups остаются independent; 13 текущих PASS groups не ослаблять.
+11. Полный author self-check всего U2 result и direct fixture до конца; искать весь класс page/service-worker assumptions, не только line 224.
+12. CI/acceptance не запускать и не анализировать.
+13. Передать один stable exact head Business-Мире после завершения всего self-check.
+
+**Информация не проверена** до следующего coordinator run: final native same-session/downgrade outcomes, physical mobile OS keyboard и literal desktop zoom.
+
+U3 не начинать; merge не выполнять.
