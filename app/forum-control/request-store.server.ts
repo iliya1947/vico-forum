@@ -1,12 +1,12 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
-import { normalizeCorrectedSourceLocale } from "../../db/forum-service";
+import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { normalizeCorrectedSourceLocale, validateVisibilityCommand } from "../../db/forum-service";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../../db/user-measure-policy";
 import { effectivePermission } from "../../db/authorization-repository";
-import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isPostTargetWrite, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -29,6 +29,7 @@ function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
   if (error instanceof ForumStateConflictError) return new TopicFlagWriteRejected("stale",
     tool === "pin_topic" || tool === "unpin_topic" ? "topic-pin-baseline-changed"
+      : isVisibilityWriteTool(tool) ? "visibility-baseline-changed"
       : isLocaleWriteTool(tool) ? "source-locale-baseline-changed"
       : tool === "set_topic_solved" || tool === "set_best_answer" ? "topic-solution-baseline-changed" : "topic-closure-baseline-changed");
   if (error instanceof ForumControlDenied || error instanceof ForumAuthorizationError || error instanceof AccountInactiveError ||
@@ -214,6 +215,8 @@ export class PostgresOverviewRequests {
     const selected = manifest.targets[step.targetIndex].steps[step.stepIndex];
     let expected = baseline;
     const revisions = new Map<string | null, { initialRevisionId: string; initialLocale: string; revisionId: string; sourceLocale: string }>();
+    const postVisibility = new Map<string, { initialVersion: number; initialHidden: boolean; initialRevisionId: string; version: number; hidden: boolean }>();
+    let topicHidden = isVisibilityPreparation(baseline) ? baseline.topicHidden : false;
     // Only an explicitly declared dependency can supply a new flag version.
     // Other prepared fields remain exactly as inspected; no live rebase.
     for (const index of selected.after ?? []) {
@@ -228,6 +231,68 @@ export class PostgresOverviewRequests {
           receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId || receipt.op !== predecessor.op ||
           !exactKeys(receipt.target, ["kind", "id"]) || typeof receipt.changed !== "boolean")
         throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+      if (isVisibilityWriteTool(predecessor.op)) {
+        if (!isVisibilityPreparation(original) || receipt.target.kind !== (original.postId === null ? "topic" : "post") ||
+            receipt.target.id !== (original.postId ?? original.topicId) || Object.hasOwn(receipt, "revisionId") ||
+            typeof receipt.version !== "string" || !/^(0|[1-9][0-9]{0,9})$/.test(receipt.version) ||
+            Number(receipt.version) > 2147483647)
+          throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
+        const previous = original.postId === null
+          ? { initialVersion: original.visibilityVersion, initialHidden: original.topicHidden, initialRevisionId: original.titleRevisionId,
+            version: expected.visibilityVersion, hidden: topicHidden }
+          : postVisibility.get(original.postId) ?? { initialVersion: original.targetVisibilityVersion,
+            initialHidden: original.targetHidden, initialRevisionId: original.targetRevisionId,
+            version: original.targetVisibilityVersion, hidden: original.targetHidden };
+        if (previous.initialVersion !== original.targetVisibilityVersion || previous.initialHidden !== original.targetHidden ||
+            previous.initialRevisionId !== original.targetRevisionId)
+          throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+        const revision = revisions.get(original.postId);
+        if (revision && revision.initialRevisionId !== original.targetRevisionId)
+          throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+        const actualRevision = revision?.revisionId ?? original.targetRevisionId;
+        const hidden = predecessor.op.startsWith("hide");
+        const changed = previous.hidden !== hidden;
+        const version = Number(receipt.version);
+        if (receipt.changed !== changed || version !== previous.version + (changed ? 1 : 0) ||
+            (changed ? !isTransportUuid(receipt.eventId) : Object.hasOwn(receipt, "eventId")))
+          throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
+        if (original.postId === null) {
+          if (expected.titleRevisionId !== actualRevision) throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+          topicHidden = hidden;
+          expected = { ...expected, visibilityVersion: version };
+          if (isVisibilityPreparation(expected)) expected = { ...expected, topicHidden: hidden };
+        } else {
+          if (isLocalePreparation(expected) && expected.postId === original.postId) {
+            if (expected.postVisibilityVersion !== previous.version || expected.revisionId !== actualRevision ||
+                (postVisibility.get(original.postId) === undefined && previous.hidden))
+              throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+            expected = { ...expected, postVisibilityVersion: version };
+          }
+          if (isSolutionPreparation(expected)) {
+            if (expected.candidatePostId === original.postId) {
+              if (expected.candidateVisibilityVersion !== previous.version || expected.candidateRevisionId !== actualRevision ||
+                  (postVisibility.get(original.postId) === undefined && previous.hidden))
+                throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+              expected = { ...expected, candidateVisibilityVersion: version };
+            }
+            if (expected.bestAnswerPostId === original.postId && expected.previousAnswerRevisionId !== null) {
+              if (expected.previousAnswerVisibilityVersion !== previous.version || expected.previousAnswerRevisionId !== actualRevision ||
+                  (postVisibility.get(original.postId) === undefined && previous.hidden))
+                throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+              expected = { ...expected, previousAnswerVisibilityVersion: version };
+            }
+          }
+          postVisibility.set(original.postId, { ...previous, hidden, version });
+        }
+        if (isVisibilityPreparation(expected) && expected.postId === original.postId) {
+          if (expected.targetRevisionId !== actualRevision || expected.targetVisibilityVersion !== previous.version ||
+              expected.targetHidden !== previous.hidden)
+            throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+          expected = { ...expected, targetHidden: hidden, targetVisibilityVersion: version };
+        }
+        continue;
+      }
+      if (topicHidden) throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
       if (isLocaleWriteTool(predecessor.op)) {
         if (!isLocalePreparation(original) || receipt.target.kind !== (original.postId === null ? "topic" : "post") ||
             receipt.target.id !== (original.postId ?? original.topicId) || Object.hasOwn(receipt, "version") ||
@@ -235,6 +300,10 @@ export class PostgresOverviewRequests {
           throw new TopicFlagWriteRejected("stale", "causal-receipt-inconsistent");
         const previous = revisions.get(original.postId) ?? { initialRevisionId: original.revisionId, initialLocale: original.sourceLocale,
           revisionId: original.revisionId, sourceLocale: original.sourceLocale };
+        const visibility = original.postId === null ? undefined : postVisibility.get(original.postId);
+        if (visibility && (visibility.initialVersion !== original.postVisibilityVersion || visibility.initialHidden ||
+            visibility.initialRevisionId !== original.revisionId || visibility.hidden))
+          throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
         const sourceLocale = normalizeCorrectedSourceLocale(String(predecessor.args.sourceLocale));
         const changed = previous.sourceLocale !== sourceLocale;
         if (previous.initialRevisionId !== original.revisionId || previous.initialLocale !== original.sourceLocale || receipt.changed !== changed ||
@@ -249,6 +318,11 @@ export class PostgresOverviewRequests {
           if (expected.revisionId !== previous.revisionId || expected.sourceLocale !== previous.sourceLocale)
             throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
           expected = { ...expected, revisionId: receipt.revisionId, sourceLocale };
+        }
+        if (isVisibilityPreparation(expected) && expected.postId === original.postId) {
+          if (expected.targetRevisionId !== previous.revisionId || expected.targetHidden)
+            throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+          expected = { ...expected, targetRevisionId: receipt.revisionId };
         }
         if (isSolutionPreparation(expected) && original.postId !== null) {
           if (expected.candidatePostId === original.postId) {
@@ -300,8 +374,12 @@ export class PostgresOverviewRequests {
             const revisedAnswer = original.candidatePostId === null ? undefined : revisions.get(original.candidatePostId);
             if (revisedAnswer && revisedAnswer.initialRevisionId !== original.candidateRevisionId)
               throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
+            const visibleAnswer = original.candidatePostId === null ? undefined : postVisibility.get(original.candidatePostId);
+            if (visibleAnswer && (visibleAnswer.initialVersion !== original.candidateVisibilityVersion || visibleAnswer.initialHidden ||
+                visibleAnswer.initialRevisionId !== original.candidateRevisionId || visibleAnswer.hidden))
+              throw new TopicFlagWriteRejected("stale", "causal-baseline-unavailable");
             expected = { ...expected, previousAnswerRevisionId: revisedAnswer?.revisionId ?? original.candidateRevisionId,
-              previousAnswerVisibilityVersion: original.candidateVisibilityVersion,
+              previousAnswerVisibilityVersion: visibleAnswer?.version ?? original.candidateVisibilityVersion,
               previousAnswerModeration: original.candidateModeration };
           }
         }
@@ -594,8 +672,24 @@ export class PostgresOverviewRequests {
         const measure = withOwnerUserMeasureAdmission(this.binding.ownerUserId);
         const solution = isSolutionWriteTool(request.tool);
         const locale = isLocaleWriteTool(request.tool);
+        const visibility = isVisibilityWriteTool(request.tool);
         let outcome: { changed: boolean; version?: string; revisionId?: string; historyEventId: string | null };
-        if (locale) {
+        if (visibility) {
+          if (!isVisibilityPreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
+          const input = { ...actor, hidden: request.tool.startsWith("hide"), expectedVisibilityVersion: expected.targetVisibilityVersion,
+            expectedRevisionId: expected.targetRevisionId, reason: String(selected.args.reason),
+            ...(expected.postId === null ? {} : { postId: expected.postId }) };
+          const reason = validateVisibilityCommand(input);
+          if (!reason) throw new TopicFlagWriteRejected("conflict", "invalid-visibility-reason");
+          const result = await applyContentVisibility(tx, { ...input, reason, postId: expected.postId }, measure,
+            this.binding.ownerUserId, { admit: async () => {
+              const baseline = await prepared.admit();
+              if (!isVisibilityPreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+              return baseline;
+            } });
+          outcome = { ...result, version: String(result.visibilityVersion) };
+        } else if (locale) {
           if (!isLocalePreparation(expected) || !manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
           outcome = await applySourceLocaleCorrection(tx, { ...actor, postId: expected.postId,
@@ -623,10 +717,10 @@ export class PostgresOverviewRequests {
         }
         const version = outcome.version;
         if (locale ? !outcome.revisionId : version === undefined) throw new Error("Missing canonical write version");
-        const code = (locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
+        const code = (visibility ? "visibility-" : locale ? "source-locale-" : solution ? "topic-solution-" : pin ? "topic-pin-" : "topic-closure-") +
           (outcome.changed ? "changed" : "already-set");
         const finished = await this.writeReceipt(claimed, "committed", code, {
-          target: { kind: request.tool === "correct_post_locale" ? "post" : "topic", id: isLocalePreparation(expected) ? expected.postId ?? expected.topicId : expected.topicId },
+          target: { kind: isPostTargetWrite(request.tool) ? "post" : "topic", id: (isLocalePreparation(expected) || isVisibilityPreparation(expected)) ? expected.postId ?? expected.topicId : expected.topicId },
           changed: outcome.changed, ...(locale ? { revisionId: outcome.revisionId } : { version }),
           ...(outcome.historyEventId ? { eventId: outcome.historyEventId } : {}),
         });
@@ -810,7 +904,7 @@ export class PostgresOverviewRequests {
       const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
       if (row.outcome !== "committed") return receipt;
-      if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== (row.tool === "correct_post_locale" ? "post" : "topic") ||
+      if (!exactKeys(payload.target, ["kind", "id"]) || payload.target.kind !== (isPostTargetWrite(row.tool) ? "post" : "topic") ||
           typeof payload.target.id !== "string" || !payload.target.id || typeof payload.changed !== "boolean" ||
           (payload.changed ? !isTransportUuid(payload.eventId) : Object.hasOwn(payload, "eventId"))) return null;
       if (isLocaleWriteTool(row.tool)) {
@@ -824,7 +918,7 @@ export class PostgresOverviewRequests {
           !/^(0|[1-9][0-9]{0,18})$/.test(payload.version) || String(BigInt(payload.version)) !== payload.version ||
           BigInt(payload.version) > 9223372036854775807n)) return null;
       if (!isPinWriteTool(row.tool) && (typeof payload.version !== "string" || BigInt(payload.version) > 2147483647n)) return null;
-      return { ...receipt, target: { kind: "topic", id: payload.target.id }, changed: payload.changed,
+      return { ...receipt, target: { kind: payload.target.kind, id: payload.target.id }, changed: payload.changed,
         ...(payload.version !== undefined ? { version: payload.version } : {}),
         ...(payload.changed ? { eventId: payload.eventId } : {}) };
     }, true, scope);
