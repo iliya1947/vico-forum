@@ -42,23 +42,25 @@
 
 ## User AI — U2 implementation
 
-**Самостоятельная задача №2: correction 6 (F08 correction 2) передана Business-Мире; требуется coordinator checkpoint 6.**
+**Самостоятельная задача №2: checkpoint 6 HOLD; F09 + remaining F06 proof возвращены Аде.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
-- Implementer: Ада; author correction handoff complete.
+- Implementer/correction owner: Ада.
 - First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
-- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; checkpoint **PASS**.
-- U2 draft implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
-- Previous reviewed exact head: `1d7e41dc804ce11b08e2fa6a5067503f655ba17c`, checkpoint 5 **HOLD** ([review](stages/user-ai/U2-REVIEW.md)).
-- New stable exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`. [Author result/evidence/limits](stages/user-ai/U2-RESULT.md).
+- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; coordinator checkpoint: **PASS**.
+- U2 implementation PR: `#406`, branch `feature/user-ai-u2`, base accepted U1.
+- Reviewed exact head: `8eb76fe66c263359ad95aca5f8599c171d1f1a04`.
+- Coordinator checkpoint 6: **HOLD**. [Review](stages/user-ai/U2-REVIEW.md)
 
-Correction 2 splits real shared-cookie/native-auth/BroadcastChannel (3 groups) from actual OS hide/restore (2 groups; native Chrome with Openbox and CDP no-defaults). Trusted events, observable private gate, canonical response, binding/consultation ID and zero unsolicited turn assertions. All 15 independent groups and ten unaffected strict groups retained; production and U1 unchanged. Local native raw CDP probes 10/10 and reduced-DOM BroadcastChannel probes 6/6, changed Python blocks and workflow syntax PASS; these do not prove connected outcomes. Ada did not run/analyze CI/acceptance.
+Main CI `46521049739` и все generic/regression acceptance PASS. Direct U2 `46521048666` выполнил все 15 groups: 13 PASS / 2 FAIL. Auth cross-context logout/switch/same-actor-relogin теперь PASS, поэтому эта часть F06 доказана.
 
-**Next:** Business-Мира executes applicable coordinator CI/acceptance and one full U2 review on exact head `8eb76fe66c263359ad95aca5f8599c171d1f1a04`, all groups and relevant regressions, collecting all findings. F06/F08/F02 OPEN until proof; no U3 until PASS.
+Обе remaining native lifecycle groups падают раньше hide/restore на общем native-context assertion `check.py:224 assert not current.pages and not current.service_workers`. Это F09 — verification-driver defect; current evidence не различает конкретную false subcondition. Production failure не подтверждён.
 
-**Информация не проверена:** exact runner Chrome/Playwright 1.62 no_defaults real Worker/PG connected outcomes, full project checks, physical mobile OS keyboard and literal desktop browser zoom.
+Ада выполняет bounded F09 correction + remaining F06 proof: не меняет production; разделяет page/service-worker invariants, запрещает именно Vico/app-origin pages/workers/controllers, сохраняет strict external-network observation, actual Openbox/Xvfb lifecycle и доводит same-session + permission downgrade groups до connected result. Browser-internal workers не запрещать без relevance к Vico origin; arbitrary HTTP(S) startup page не игнорировать. Полный source-level self-check всего U2; CI/acceptance не запускать и не анализировать.
+
+**Информация не проверена:** exact native pre-existing worker/page at line 224, final same-session/permission-downgrade outcomes, physical mobile OS keyboard и literal desktop zoom. U2-F02 открыт; U3 не начинать до PASS.
 
 ## Зафиксированные три направления AI-блока
 
