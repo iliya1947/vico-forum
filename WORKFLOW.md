@@ -9,7 +9,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B10** exact `103304000196880be6fefb4c73219e171c3fbbba`.
 - B10 CI `46496300846`: **checks SUCCESS, database SUCCESS**, 284/284 test files, 3609/3609 tests; lint/typecheck, P0/P1 Chromium, production/UI-preview builds, migration/schema/PG17/Worker/Better Auth smokes PASS.
-- Активно: **P2-B11 / Administration / Structure / Measures → Лена**. Parent — accepted B10 exact выше. P3/B12 не начинать.
+- Активно: **P2-B11 coordinator checkpoint → Мира**. Exact `5fb3e86be0bb994574f8ffa04622a6a90f76d6ac`; parent — accepted B10 exact выше. P3/B12 не начинать до PASS.
 
 Решение разработчика по гранулярности: для Лены использовать крупные связные блоки. Внутренние метки B10–B15 — **delivery labels внутри уже спланированного P2**, а не новые технические этапы и не повод после каждого PASS заново выбирать направление.
 
@@ -21,7 +21,7 @@
 |---|---|---|---|
 | PASS | B1–B9 foundation | `authRuntimeContext`, `authSessionContext`, `authorizationOwnerContext`, `authorizationContext`, `registrationSettingsContext`, `userLocaleWriterContext`, `userPrivacyContext` | P1 |
 | PASS | B10 Forum | `forumReaderContext`, `forumWriterContext`, `forumAttachmentStoreContext`, `privateAttachmentBucketContext` | B9 |
-| **IMPLEMENTATION** | **B11 Administration / Structure / Measures** | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
+| **REVIEW** | **B11 Administration / Structure / Measures** | `adminForumContext`, `adminUsersContext`, `adminHistoryContext`, `forumStructureReaderContext`, `forumStructureWriterContext`, `topicMoveWriterContext`, `hiddenQueueContext`, `userMeasureContext` | B10 |
 | queued | B12 Complaints | `complaintSubmissionContext`, `complaintQueueContext`, `complaintReviewContext`, `complaintAppealContext` | B11 |
 | queued | B13 Localization | `registryLoaderContext`, `uiTranslationStoreContext`, `contentTranslationPresentationContext`, `contentGenerationAdmissionContext`, `contentGenerationActionContext` | B12 |
 | queued | B14 Owner | `ownerSystemMonitoringContext`, `ownerSa02MonitoringContext`, `ownerNativeMonitoringContext`, `ownerDataMonitoringContext`, `ownerFilesMonitoringContext`, `ownerLocalizationMonitoringContext`, `ownerIntegrationsMonitoringContext`, `ownerOverviewMonitoringContext`, `ownerProfileContext`, `ownerAccountLifecycleContext` | B13 |
@@ -73,12 +73,15 @@ B11 readiness как одной единицы:
 
 Если B11 выявляет обязательный дефект PLAN или зависимость, которую нельзя корректно оставить следующей группе, Лена не дробит/расширяет маршрут самостоятельно: фиксирует blocker и передаёт Мире/Лёве.
 
-### B11 handoff (Мира → Лена)
+### B11 implementation handoff (Лена → Мира)
 
-- Parent: #385 accepted B10 exact `103304000196880be6fefb4c73219e171c3fbbba`.
-- Реализовать весь B11 выше как один крупный связный block; внутренние implementation commits допустимы, отдельные B11a/B11b delivery-этапы без реальной технической границы не создавать.
-- До реализации сверить current production interfaces/consumers на своём exact parent; механический method/context inventory должен ломаться явно при drift.
-- Source self-check only; **CI не запускать**. По завершении записать новый exact #385 head и handoff Мире. B12/P3 не начинать.
+- Draft #385 exact `5fb3e86be0bb994574f8ffa04622a6a90f76d6ac`, accepted parent B10 `103304000196880be6fefb4c73219e171c3fbbba`.
+- Eight contexts wired; source inventory 31/31 methods (4 AdminForum, 1 AdminUsers, 1 AdminHistory, 2 StructureReader, 7 StructureWriter, 1 TopicMoveWriter, 4 HiddenQueueReader, 11 UserMeasureCapability). Inventory regression parses actual TypeScript production declarations.
+- Shared controller state: category/section ordering and versions, topic moves and public projections, private visibility queue/revisions/attachments, transient History including existing RBAC/settings/moderation operations, measure/appeal transitions, raw authority floors and live effective permission filtering. Guest/stale and current account checks at administrative capability boundaries.
+- Production UserMeasuresService extracted to browser-safe dependency seam; source comparison confirmed validation/fingerprint body and PostgreSQL repository body unchanged. No SQL copied into preview. No claim of durable audit parity.
+- Authored original-route regressions for Admin Forum/Users/History, seven structure commands, move context/destination/action, hidden queue/inspection/attachments, measure issue/change/lift/appeal/review, live publication/upload/admin permission restrictions, reset and session boundaries.
+- Source self-check: compared exact B10→B11 changes (17 paths, nine commits), mechanically matched production method names and verified eight bindings. Tests, typecheck, build, browser and CI were **not executed** by Lena. Runtime results unverified; no PASS claimed.
+- Mira owns B11 coordinator checkpoint on this exact head and B12 assignment only on PASS. Lena STOP.
 
 ## 5. Следующие заранее назначенные группы
 
