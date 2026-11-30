@@ -649,6 +649,7 @@ def run():
         pinned = call_write("pin_topic", coords(solution, 0, 2))
         assert answer["status"] == solved["status"] == pinned["status"] == "committed"
         assert answer["changed"] and solved["changed"] and pinned["changed"]
+        assert answer["supersededSignalIds"] == solved["supersededSignalIds"] == []
         assert int(solved["version"]) == int(answer["version"]) + 1
         assert call_write("set_best_answer", coords(solution, 0, 0)) == answer
         reset_introspection_budget()
@@ -659,7 +660,7 @@ def run():
         noop_task = prepare_group("single", [[("set_best_answer", solution_args)]])
         noop = call_write("set_best_answer", coords(noop_task, 0, 0))
         assert noop["status"] == "committed" and noop["changed"] is False and "eventId" not in noop
-        assert noop["version"] == solved["version"]
+        assert noop["version"] == solved["version"] and noop["supersededSignalIds"] == []
         reset_introspection_budget()
         actual = [e for e in completed_tool("read_admin_history", {})["result"]["projection"]["events"]
             if e["eventId"] in {answer["eventId"], solved["eventId"], pinned["eventId"]}]
