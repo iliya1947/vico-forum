@@ -1,6 +1,8 @@
 import type { Client } from "pg";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, applySourceLocaleCorrection, applyContentVisibility, applyHelpSolutionModeration, applyHelpDuplicateConfirmation, applyHelpDuplicateRemoval, applyHelpDuplicateAppealResolution, applyHelpSignalReview, isHelpSignalKind, type HelpSignalKind, type HelpSignalResolution, type HelpSignalReviewResult, type HelpSignalTerminalOutcome, type HelpSignalReviewEffect, type HelpSolutionModerationStatus, type HelpDuplicateAppealResolution, type HelpDuplicateResult, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError } from "../../db/forum-repository";
+import { applyTopicMove, type TopicMovePreparation } from "../../db/topic-move";
+import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
 import { applyPreparedStructure, isStructureOperation, StructureConflictError, StructureNotFoundError, StructureForbiddenError, StructureValidationError, type StructurePreparation } from "../../db/forum-structure";
 import { selectPreparedStructure, structureReceipt, verifyStructureReceipt, advanceStructurePreparation, type StructureCausalEffect } from "./structure-command.server";
 import { normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
@@ -138,10 +140,11 @@ function advanceOriginal(value: TopicPreparation, revision: string | null, visib
   if (isSignalPreparation(value)) return { ...value, signalOriginalTitleRevisionId: revision, signalOriginalVisibilityVersion: visibility };
   throw new TopicFlagWriteRejected("stale", "causal-original-baseline-unavailable");
 }
-type CommandPreparation = TopicPreparation | StructurePreparation;
-const isStructurePreparation = (value: CommandPreparation): value is StructurePreparation => "structureVersion" in value;
+type CommandPreparation = TopicPreparation | StructurePreparation | TopicMovePreparation;
+const isStructurePreparation = (value: CommandPreparation): value is StructurePreparation => "resourceId" in value;
+const isMovePreparation = (value: CommandPreparation): value is TopicMovePreparation => "oldSectionId" in value;
 function selectPreparedCommand(manifest: PreparedManifest, step: WriteStepInput, tool: TopicFlagWriteRequest["tool"]): CommandPreparation | null {
-  return isStructureOperation(tool) ? selectPreparedStructure(manifest, step, tool) : selectPreparedTopicFlag(manifest, step, tool);
+  return tool === "move_topic" ? selectPreparedMove(manifest, step) : isStructureOperation(tool) ? selectPreparedStructure(manifest, step, tool) : selectPreparedTopicFlag(manifest, step, tool);
 }
 function sameBaseline(a: CommandPreparation, b: CommandPreparation): boolean {
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
@@ -228,7 +231,20 @@ export class PostgresOverviewRequests {
     return value;
   }
 
-  private async admitSignalStatus(row: OverviewRequestRow, grant: ForumControlGrant) {
+  private async storedMoveVisibility(row: OverviewRequestRow): Promise<boolean | undefined> {
+    if (row.tool !== "move_topic") return undefined;
+    const value = (await this.db.query<{ visibility: unknown }>(
+      "select case when finished_at is null then input->\'moveVisibility\' else result->\'moveVisibility\' end as visibility from forum_control_request where id=$1", [row.id])).rows[0]?.visibility;
+    if (typeof value !== "boolean") throw new ForumControlDenied();
+    return value;
+  }
+
+  private async admitCommandStatus(row: OverviewRequestRow, grant: ForumControlGrant) {
+    if (row.tool === "move_topic") {
+      if (!await effectivePermission(this.db, grant.userId, "forum.topic.move", this.binding.ownerUserId) ||
+          (await this.storedMoveVisibility(row) && !await effectivePermission(this.db, grant.userId, "forum.content.visibility.manage", this.binding.ownerUserId)))
+        throw new ForumControlDenied();
+    }
     if (row.tool === "resolve_help_signal" && !await effectivePermission(this.db, grant.userId,
       topicFlagPermission("resolve_help_signal", await this.storedSignalKind(row)), this.binding.ownerUserId))
       throw new ForumControlDenied();
@@ -294,22 +310,86 @@ export class PostgresOverviewRequests {
 
     if (!currentId) return baseline;
     const selected = manifest.targets[step.targetIndex].steps[step.stepIndex];
-    if (isStructurePreparation(baseline)) {
-      if (!isStructureOperation(request.tool)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+    if (isStructurePreparation(baseline) || isMovePreparation(baseline)) {
+      if (!isStructureOperation(request.tool) && request.tool !== "move_topic") throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
       const effects: StructureCausalEffect[] = [];
+      let moveExpected = isMovePreparation(baseline) ? { ...baseline } : undefined;
       for (const index of selected.after ?? []) {
         const predecessor = manifest.targets[step.targetIndex].steps[index], prior = byStep.get(step.targetIndex + ":" + index);
-        if (!prior || taskStepState(prior) !== "committed" || !isStructureOperation(predecessor.op) || !isRecord(prior.result) ||
+        if (!prior || taskStepState(prior) !== "committed" || !isRecord(prior.result) ||
             prior.result.status !== "committed" || prior.result.op !== predecessor.op ||
             prior.result.commandId !== prior.commandId || prior.result.requestId !== prior.id || prior.result.taskId !== manifest.taskId)
           throw new TopicFlagWriteRejected("stale", "causal-structure-receipt-unavailable");
-        const initial = selectPreparedStructure(manifest, { ...step, stepIndex: index }, predecessor.op);
+        const coordinate = { ...step, stepIndex: index };
+        if (predecessor.op === "move_topic") {
+          const initial = selectPreparedMove(manifest, coordinate), receipt = moveReceipt(prior.result);
+          const globalVersion = effects.at(-1)?.receipt.version ?? baseline.structureVersion;
+          if (!initial || !receipt || initial.structureVersion !== baseline.structureVersion ||
+              receipt.structureVersion !== globalVersion || receipt.target.id !== initial.topicId || receipt.currentSectionId !== initial.targetSectionId)
+            throw new TopicFlagWriteRejected("stale", "causal-move-receipt-inconsistent");
+          if (moveExpected && moveExpected.topicId === initial.topicId) {
+            if (initial.locationVersion !== (baseline as TopicMovePreparation).locationVersion ||
+                initial.oldSectionId !== (baseline as TopicMovePreparation).oldSectionId ||
+                !verifyMoveReceipt({ ...moveExpected, targetSectionId: receipt.currentSectionId, targetCategoryId: receipt.targetCategoryId }, receipt))
+              throw new TopicFlagWriteRejected("stale", "causal-move-receipt-inconsistent");
+            moveExpected = { ...moveExpected, oldSectionId: receipt.currentSectionId,
+              oldCategoryId: receipt.targetCategoryId, locationVersion: receipt.version };
+          }
+          continue; // Topic Move does not change the global structure version.
+        }
+        if (!isStructureOperation(predecessor.op)) {
+          const original = selectPreparedTopicFlag(manifest, coordinate, predecessor.op as TopicFlagWriteRequest["tool"]);
+          if (!moveExpected || !original || original.topicId !== moveExpected.topicId)
+            throw new TopicFlagWriteRejected("stale", "causal-move-baseline-unavailable");
+          const receipt = prior.result;
+          if (original.locationVersion !== (baseline as TopicMovePreparation).locationVersion ||
+              original.sectionId !== (baseline as TopicMovePreparation).oldSectionId ||
+              original.visibilityVersion !== (baseline as TopicMovePreparation).visibilityVersion ||
+              preparedTopicHidden(original) !== (baseline as TopicMovePreparation).isHidden ||
+              !exactKeys(receipt.target, ["kind","id"]) || typeof receipt.changed !== "boolean")
+            throw new TopicFlagWriteRejected("stale", "causal-move-baseline-unavailable");
+          if (predecessor.op === "hide_topic" || predecessor.op === "restore_topic") {
+            const hidden = predecessor.op === "hide_topic", changed = hidden !== moveExpected.isHidden;
+            if (!isVisibilityPreparation(original) || original.postId !== null || receipt.target.kind !== "topic" ||
+                receipt.target.id !== original.topicId || receipt.changed !== changed ||
+                receipt.version !== String(moveExpected.visibilityVersion + (changed ? 1 : 0)) ||
+                (changed ? !isTransportUuid(receipt.eventId) : Object.hasOwn(receipt,"eventId")))
+              throw new TopicFlagWriteRejected("stale", "causal-move-visibility-inconsistent");
+            moveExpected = { ...moveExpected, isHidden: hidden, visibilityVersion: Number(receipt.version) };
+          }
+          // All remaining native topic commands preserve location and topic visibility.
+          continue;
+        }
+        const initial = selectPreparedStructure(manifest, coordinate, predecessor.op);
         const before = initial && advanceStructurePreparation(predecessor.op, initial, effects);
         const receipt = structureReceipt(predecessor.op, prior.result);
         if (!before || !receipt || !verifyStructureReceipt(predecessor.op, before, receipt))
           throw new TopicFlagWriteRejected("stale", "causal-structure-receipt-inconsistent");
         effects.push({ op: predecessor.op, before, args: predecessor.args, receipt });
+        if (moveExpected) {
+          if (moveExpected.structureVersion !== before.structureVersion)
+            throw new TopicFlagWriteRejected("stale", "causal-move-structure-inconsistent");
+          moveExpected = { ...moveExpected, structureVersion: receipt.version };
+          if (predecessor.op === "reparent_section" && receipt.changed) {
+            if (moveExpected.oldSectionId === receipt.target.id) {
+              if (moveExpected.oldCategoryId !== before.parentCategoryId || receipt.parentCategoryId === null)
+                throw new TopicFlagWriteRejected("stale", "causal-move-parent-inconsistent");
+              moveExpected = { ...moveExpected, oldCategoryId: receipt.parentCategoryId };
+            }
+            if (moveExpected.targetSectionId === receipt.target.id) {
+              if (moveExpected.targetCategoryId !== before.parentCategoryId || receipt.parentCategoryId === null)
+                throw new TopicFlagWriteRejected("stale", "causal-move-parent-inconsistent");
+              moveExpected = { ...moveExpected, targetCategoryId: receipt.parentCategoryId };
+            }
+          }
+        }
       }
+      if (isMovePreparation(baseline)) {
+        if (!moveExpected || (moveExpected.oldSectionId === moveExpected.targetSectionId) !== (baseline.oldSectionId === baseline.targetSectionId))
+          throw new TopicFlagWriteRejected("stale", "causal-move-effect-requires-preparation");
+        return moveExpected;
+      }
+      if (!isStructureOperation(request.tool)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
       const expected = advanceStructurePreparation(request.tool, baseline, effects);
       if (!expected) throw new TopicFlagWriteRejected("stale", "causal-structure-effect-requires-preparation");
       return expected;
@@ -338,8 +418,35 @@ export class PostgresOverviewRequests {
       const prior = byStep.get(step.targetIndex + ":" + index);
       if (!prior || taskStepState(prior) !== "committed" || !isTopicFlagWriteTool(predecessor.op))
         throw new TopicFlagWriteRejected("conflict", "causal-receipt-unavailable");
-      const original = selectPreparedTopicFlag(manifest, { ...step, stepIndex: index }, predecessor.op);
       const receipt = prior.result;
+      if (predecessor.op === "move_topic") {
+        const original = selectPreparedMove(manifest, { ...step, stepIndex: index });
+        const effect = isRecord(receipt) ? moveReceipt(receipt) : null;
+        if (!original || !effect || !isRecord(receipt) || receipt.status !== "committed" || receipt.op !== predecessor.op ||
+            receipt.commandId !== prior.commandId || receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId ||
+            effect.target.id !== original.topicId || effect.currentSectionId !== original.targetSectionId)
+          throw new TopicFlagWriteRejected("stale", "causal-move-receipt-inconsistent");
+        if (original.topicId === baseline.topicId) {
+          if (original.oldSectionId !== baseline.sectionId || original.locationVersion !== baseline.locationVersion ||
+              original.visibilityVersion !== baseline.visibilityVersion || original.isHidden !== preparedTopicHidden(baseline) ||
+              effect.oldSectionId !== expected.sectionId || effect.visibilityVersion !== expected.visibilityVersion ||
+              effect.isHidden !== topicHidden || BigInt(effect.version) !== BigInt(expected.locationVersion) + (effect.changed ? 1n : 0n))
+            throw new TopicFlagWriteRejected("stale", "causal-move-receipt-inconsistent");
+          expected = { ...expected, sectionId: effect.currentSectionId, locationVersion: effect.version };
+        } else {
+          const initial = relatedOriginal(baseline), current = relatedOriginal(expected);
+          if (!initial || !current || original.topicId !== initial.id || original.locationVersion !== initial.locationVersion ||
+              original.visibilityVersion !== initial.visibilityVersion || effect.visibilityVersion !== current.visibilityVersion ||
+              effect.isHidden !== originalTopicHidden || current.locationVersion === null ||
+              BigInt(effect.version) !== BigInt(current.locationVersion) + (effect.changed ? 1n : 0n))
+            throw new TopicFlagWriteRejected("stale", "causal-move-receipt-inconsistent");
+          if (isDuplicatePreparation(expected)) expected = { ...expected, originalLocationVersion: effect.version };
+          else if (isSignalPreparation(expected)) expected = { ...expected, signalOriginalLocationVersion: effect.version };
+          else throw new TopicFlagWriteRejected("stale", "causal-move-baseline-unavailable");
+        }
+        continue;
+      }
+      const original = selectPreparedTopicFlag(manifest, { ...step, stepIndex: index }, predecessor.op);
       if (!original || !isRecord(receipt) ||
           receipt.status !== "committed" || receipt.commandId !== prior.commandId ||
           receipt.requestId !== prior.id || receipt.taskId !== manifest.taskId || receipt.op !== predecessor.op ||
@@ -784,7 +891,7 @@ export class PostgresOverviewRequests {
           row.ownerId !== existing.ownerId || row.sessionId !== existing.sessionId ||
           row.commandId !== existing.commandId || row.taskId !== existing.taskId ||
           row.targetIndex !== existing.targetIndex || row.stepIndex !== existing.stepIndex) return null;
-      await this.admitSignalStatus(row, grant);
+      await this.admitCommandStatus(row, grant);
       return work(row, grant);
     });
   }
@@ -797,10 +904,14 @@ export class PostgresOverviewRequests {
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set input=null where id in (" +
       "select id from forum_control_request where expires_at<=clock_timestamp() and input is not null " +
-      "and not (tool='resolve_help_signal' and command_id is not null and finished_at is null) " +
+      "and not (tool in ('resolve_help_signal','move_topic') and command_id is not null and finished_at is null) " +
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set input=jsonb_build_object('signalKind',input->>'signalKind') where id in (" +
       "select id from forum_control_request where expires_at<=clock_timestamp() and tool='resolve_help_signal' " +
+      "and command_id is not null and finished_at is null and input ? 'manifestDigest' " +
+      "order by expires_at limit 64 for update skip locked)");
+    await this.db.query("update forum_control_request set input=jsonb_build_object('moveVisibility',input->'moveVisibility') where id in (" +
+      "select id from forum_control_request where expires_at<=clock_timestamp() and tool='move_topic' " +
       "and command_id is not null and finished_at is null and input ? 'manifestDigest' " +
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set artifact=null where id in (" +
@@ -848,7 +959,7 @@ export class PostgresOverviewRequests {
         const canonical = previous.replayOf ? await this.row(previous.replayOf, true) : previous;
         if (!canonical || !sameGrant(canonical, grant) ||
             !sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
-        await this.admitSignalStatus(canonical, grant);
+        await this.admitCommandStatus(canonical, grant);
         return canonical;
       }
       let canonical = await this.command(step);
@@ -858,18 +969,19 @@ export class PostgresOverviewRequests {
         const manifest = await readPreparedTask(saved.artifact, grant.id, step.taskId);
         if (!manifest) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
         const baseline = await this.orderedTopicFlagBaseline(manifest, request, grant);
-        const signalKind = !isStructurePreparation(baseline) && isSignalPreparation(baseline) ? baseline.signalKind : undefined;
+        const signalKind = !isStructurePreparation(baseline) && !isMovePreparation(baseline) && isSignalPreparation(baseline) ? baseline.signalKind : undefined;
+        const moveVisibility = isMovePreparation(baseline) ? moveRequiresVisibility(manifest, step, baseline) : undefined;
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
-          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, ...(signalKind ? { signalKind } : {}) }),
+          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) }),
           commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode]);
         canonical = await this.command(step);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
       if (!sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
-      await this.admitSignalStatus(canonical, grant);
+      await this.admitCommandStatus(canonical, grant);
       if (canonical.id !== request.requestId) {
         // Store the alias even though no second GitHub message is registered.
         // A changed digest with the same transport ID remains a conflict.
@@ -968,9 +1080,10 @@ export class PostgresOverviewRequests {
       row.startedAt.getTime() === claimed.startedAt?.getTime() && !row.finishedAt;
   }
 
-  private async writeInput(row: OverviewRequestRow): Promise<{ request: TopicFlagWriteRequest; manifestDigest: string; signalKind?: HelpSignalKind }> {
+  private async writeInput(row: OverviewRequestRow): Promise<{ request: TopicFlagWriteRequest; manifestDigest: string; signalKind?: HelpSignalKind; moveVisibility?: boolean }> {
     const input = (await this.db.query<{ input: unknown }>("select input from forum_control_request where id=$1", [row.id])).rows[0]?.input;
-    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest", ...(row.tool === "resolve_help_signal" ? ["signalKind"] : [])]) ||
+    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest", ...(row.tool === "resolve_help_signal" ? ["signalKind"] : row.tool === "move_topic" ? ["moveVisibility"] : [])]) ||
+        (row.tool === "move_topic" && typeof input.moveVisibility !== "boolean") ||
         (row.tool === "resolve_help_signal" && !isHelpSignalKind(input.signalKind)) ||
         typeof input.manifestDigest !== "string" || input.manifestDigest.length !== 64 || !/^[0-9a-f]{64}$/.test(input.manifestDigest))
       throw new TopicFlagWriteRejected("stale", "saved-command-unavailable");
@@ -979,16 +1092,17 @@ export class PostgresOverviewRequests {
     if (!isTopicFlagWriteRequest(request) || !sameStep(row, request.arguments) ||
         (row.manifestDigest !== null && row.manifestDigest !== input.manifestDigest) ||
         row.digest !== await readRequestDigest(request)) throw new TopicFlagWriteRejected("stale", "saved-command-unavailable");
-    return { request, manifestDigest: input.manifestDigest, ...(isHelpSignalKind(input.signalKind) ? { signalKind: input.signalKind } : {}) };
+    return { request, manifestDigest: input.manifestDigest, ...(isHelpSignalKind(input.signalKind) ? { signalKind: input.signalKind } : {}), ...(typeof input.moveVisibility === "boolean" ? { moveVisibility: input.moveVisibility } : {}) };
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null } = {}): Promise<OverviewRequestRow | null> {
+    fields: { target?: { kind: "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null; structureVersion?: string; oldSectionId?: string; currentSectionId?: string; oldCategoryId?: string; targetCategoryId?: string; visibilityVersion?: number; isHidden?: boolean } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
     const signalKind = await this.storedSignalKind(claimed);
+    const moveVisibility = await this.storedMoveVisibility(claimed);
     if (fields.signalKind !== undefined && fields.signalKind !== signalKind) throw new Error("Canonical signal kind changed");
     const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
-      op: claimed.tool, status, code, ...fields, ...(signalKind ? { signalKind } : {}) };
+      op: claimed.tool, status, code, ...fields, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) };
     return (await this.db.query<OverviewRequestRow>(
       "update forum_control_request set finished_at=clock_timestamp(),outcome=$2,outcome_code=$3,result=$4::jsonb,input=null " +
       "where id=$1 and command_id=$5 and replay_of is null and accepted_at is not null and started_at is not null " +
@@ -1012,7 +1126,7 @@ export class PostgresOverviewRequests {
         const initial = await this.row(claimed.id);
         if (!this.sameClaim(initial, claimed)) return null;
         if (initial.expired) throw new TopicFlagWriteRejected("stale", "delivery-expired");
-        const { request, manifestDigest, signalKind } = await this.writeInput(initial);
+        const { request, manifestDigest, signalKind, moveVisibility } = await this.writeInput(initial);
         // A non-locking lookup only locates the native topic lock. The
         // immutable preparation and live delegation are checked again below.
         const artifact = (await this.db.query<{ artifact: unknown }>(
@@ -1022,7 +1136,8 @@ export class PostgresOverviewRequests {
         const manifest = isRecord(artifact) && artifact.digest === manifestDigest
           ? await readPreparedTask(artifact, initial.grantId, request.arguments.taskId) : null;
         const expected = manifest ? selectPreparedCommand(manifest, request.arguments, request.tool) : null;
-        if (!expected || (!isStructurePreparation(expected) && isSignalPreparation(expected) ? expected.signalKind !== signalKind : signalKind !== undefined))
+        if (!expected || (!isStructurePreparation(expected) && !isMovePreparation(expected) && isSignalPreparation(expected) ? expected.signalKind !== signalKind : signalKind !== undefined) ||
+            (isMovePreparation(expected) ? !manifest || moveVisibility !== moveRequiresVisibility(manifest, request.arguments, expected) : moveVisibility !== undefined))
           throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
         const admitCommand = async () => {
             const grant = await this.lockedGrant(initial.grantId, initial.ownerId, initial.sessionId, writeScope);
@@ -1035,13 +1150,37 @@ export class PostgresOverviewRequests {
             const current = await this.writeInput(locked);
             const saved = await this.readArtifact(request.arguments.taskId, grant);
             const fresh = saved?.tool === "prepare_task" && current.manifestDigest === manifestDigest &&
-                saved.artifact.digest === manifestDigest && current.signalKind === signalKind
+                saved.artifact.digest === manifestDigest && current.signalKind === signalKind && current.moveVisibility === moveVisibility
               ? await readPreparedTask(saved.artifact, grant.id, current.request.arguments.taskId) : null;
             const baseline = fresh ? selectPreparedCommand(fresh, current.request.arguments, current.request.tool) : null;
             if (!fresh || !baseline || !sameBaseline(baseline, expected))
               throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
             return this.orderedTopicFlagBaseline(fresh, current.request, grant, locked.id);
         };
+        if (isMovePreparation(expected)) {
+          if (!manifest || request.tool !== "move_topic") throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          let admitted: TopicMovePreparation | undefined;
+          const applied = await applyTopicMove(client, initial.ownerId, expected.topicId, {
+            expectedStructureVersion: expected.structureVersion, expectedSectionId: expected.oldSectionId,
+            targetSectionId: expected.targetSectionId, expectedLocationVersion: expected.locationVersion,
+          }, this.binding.ownerUserId, async () => {
+            const baseline = await admitCommand();
+            if (!isMovePreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+            if (moveVisibility && !await effectivePermission(this.db, initial.ownerId, "forum.content.visibility.manage", this.binding.ownerUserId))
+              throw new ForumControlDenied();
+            admitted = baseline;
+            return baseline;
+          });
+          const fields = { target: {kind:"topic" as const,id:applied.topicId}, changed:applied.changed, version:applied.locationVersion,
+            structureVersion:applied.structureVersion, oldSectionId:applied.oldSectionId, currentSectionId:applied.currentSectionId,
+            oldCategoryId:applied.oldCategoryId, targetCategoryId:applied.targetCategoryId, visibilityVersion:applied.visibilityVersion,
+            isHidden:applied.isHidden, ...(applied.historyEventId ? {eventId:applied.historyEventId} : {}) };
+          const receipt = moveReceipt(fields);
+          if (!admitted || !receipt || !verifyMoveReceipt(admitted,receipt)) throw new Error("Missing canonical Move effect");
+          const finished = await this.writeReceipt(claimed,"committed",applied.changed?"topic-move-changed":"topic-move-already-set",fields);
+          if (!finished) throw new TopicFlagWriteRejected("stale","delivery-expired");
+          return finished;
+        }
         if (isStructurePreparation(expected)) {
           if (!manifest || !isStructureOperation(request.tool)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           const selected = manifest.targets[request.arguments.targetIndex].steps[request.arguments.stepIndex];
@@ -1068,7 +1207,7 @@ export class PostgresOverviewRequests {
         }
         const prepared = { expected, admit: async () => {
           const baseline = await admitCommand();
-          if (isStructurePreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          if (isStructurePreparation(baseline) || isMovePreparation(baseline)) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           return baseline;
         } };
         const pin = isPinWriteTool(request.tool);
@@ -1277,6 +1416,7 @@ export class PostgresOverviewRequests {
             row.stepIndex === null || !Number.isInteger(row.targetIndex) || row.targetIndex < 0 || row.targetIndex >= 100 ||
             !Number.isInteger(row.stepIndex) || row.stepIndex < 0 || row.stepIndex >= 100 || !isTopicFlagWriteTool(row.tool))
           throw new TopicFlagWriteRejected("conflict", "task-manifest-changed");
+        if (row.tool === "move_topic") await this.admitCommandStatus(row, grant);
         const permission = topicFlagPermission(row.tool, await this.storedSignalKind(row));
         if (!checkedPermissions.has(permission)) {
           if (!await effectivePermission(this.db, grant.userId, permission, this.binding.ownerUserId))
@@ -1366,6 +1506,10 @@ export class PostgresOverviewRequests {
       const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
       if (row.outcome !== "committed") return receipt;
+      if (row.tool === "move_topic") {
+        const effect = moveReceipt(payload);
+        return effect ? { ...receipt, ...effect } : null;
+      }
       if (isStructureOperation(row.tool)) {
         const effect = structureReceipt(row.tool, payload);
         return effect ? { ...receipt, ...effect } : null;
