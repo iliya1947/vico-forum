@@ -1,9 +1,9 @@
-import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation } from "../../db/forum-repository";
+import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation } from "../../db/forum-repository";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
-export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post"] as const;
+export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation"] as const;
 export type TopicFlagWriteTool = typeof topicFlagWriteTools[number];
 export function isTopicFlagWriteTool(value: unknown): value is TopicFlagWriteTool {
   return topicFlagWriteTools.some(tool => tool === value);
@@ -26,9 +26,12 @@ export function isPostTargetWrite(tool: string): boolean {
   return tool === "correct_post_locale" || tool === "hide_post" || tool === "restore_post";
 }
 export function topicFlagPermission(tool: TopicFlagWriteTool): "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" {
-  return isVisibilityWriteTool(tool) ? "forum.content.visibility.manage" : isLocaleWriteTool(tool) ? "forum.sourceLocale.correctAny" : isSolutionWriteTool(tool) ? "forum.solution.manageAny" : isPinWriteTool(tool) ? "forum.topic.pin" : "forum.topic.close";
+  return tool === "set_help_solution_moderation" ? "forum.solution.manageAny" : isVisibilityWriteTool(tool) ? "forum.content.visibility.manage" : isLocaleWriteTool(tool) ? "forum.sourceLocale.correctAny" : isSolutionWriteTool(tool) ? "forum.solution.manageAny" : isPinWriteTool(tool) ? "forum.topic.pin" : "forum.topic.close";
 }
-export type TopicPreparation = TopicFlagPreparation | TopicSolutionPreparation | SourceLocalePreparation | VisibilityPreparation;
+export type TopicPreparation = TopicFlagPreparation | TopicSolutionPreparation | SourceLocalePreparation | VisibilityPreparation | HelpModerationPreparation;
+export function isModerationPreparation(value: TopicPreparation): value is HelpModerationPreparation {
+  return "moderationPosition" in value;
+}
 export function isVisibilityPreparation(value: TopicPreparation): value is VisibilityPreparation {
   return "targetVisibilityVersion" in value;
 }
@@ -36,7 +39,7 @@ export function isLocalePreparation(value: TopicPreparation): value is SourceLoc
   return "revisionId" in value;
 }
 export function isSolutionPreparation(value: TopicPreparation): value is TopicSolutionPreparation {
-  return "affectedSignalIds" in value;
+  return "candidatePostId" in value;
 }
 
 export interface TopicFlagWriteRequest {
@@ -78,8 +81,9 @@ export function parseAffectedSignals(value: unknown): string[] | null {
 
 const localeFields = ["postId", "revisionId", "sourceLocale", "postVisibilityVersion"] as const;
 const visibilityFields = ["postId", "topicHidden", "targetHidden", "targetRevisionId", "targetVisibilityVersion"] as const;
-function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibility: boolean): TopicPreparation | null {
-  const keys = visibility ? [...flagFields, ...visibilityFields] : locale ? [...flagFields, ...localeFields] : solution ? [...flagFields, ...solutionFields] : flagFields;
+const moderationFields = ["answerPostId", "answerRevisionId", "answerVisibilityVersion", "moderationStatus", "moderationReason", "moderationReasonKind", "moderationPosition", "affectedSignalIds"] as const;
+function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibility: boolean, helpModeration: boolean): TopicPreparation | null {
+  const keys = helpModeration ? [...flagFields, ...moderationFields] : visibility ? [...flagFields, ...visibilityFields] : locale ? [...flagFields, ...localeFields] : solution ? [...flagFields, ...solutionFields] : flagFields;
   if (!Array.isArray(value) || value.length !== keys.length) return null;
   const fields: Record<string, unknown> = Object.create(null);
   for (const condition of value) {
@@ -99,6 +103,21 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
     isClosed: fields.isClosed, closureVersion: fields.closureVersion,
     isSolved: fields.isSolved, bestAnswerPostId: fields.bestAnswerPostId, solutionVersion: fields.solutionVersion,
   };
+  if (helpModeration) {
+    if (!flags.isSolved || !nonblank(fields.answerPostId) || fields.answerPostId !== flags.bestAnswerPostId ||
+        !nonblank(fields.answerRevisionId) || !intVersion(fields.answerVisibilityVersion) ||
+        !moderation(fields.moderationStatus) || !(fields.moderationReason === null || nonblank(fields.moderationReason)) ||
+        !(fields.moderationReasonKind === null || fields.moderationReasonKind === "best-answer-replaced") ||
+        !decimal(fields.moderationPosition) || typeof fields.affectedSignalIds !== "string" ||
+        !parseAffectedSignals(fields.affectedSignalIds) ||
+        (fields.moderationStatus === "outdated"
+          ? (fields.moderationReasonKind === "best-answer-replaced" ? fields.moderationReason !== null : fields.moderationReason === null)
+          : fields.moderationReason !== null || fields.moderationReasonKind !== null)) return null;
+    return { ...flags, answerPostId: fields.answerPostId, answerRevisionId: fields.answerRevisionId,
+      answerVisibilityVersion: fields.answerVisibilityVersion, moderationStatus: fields.moderationStatus,
+      moderationReason: fields.moderationReason, moderationReasonKind: fields.moderationReasonKind,
+      moderationPosition: fields.moderationPosition, affectedSignalIds: fields.affectedSignalIds };
+  }
   if (visibility) {
     if (!nullableId(fields.postId) || typeof fields.topicHidden !== "boolean" || typeof fields.targetHidden !== "boolean" ||
         !nonblank(fields.targetRevisionId) || !intVersion(fields.targetVisibilityVersion) ||
@@ -147,11 +166,13 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
   if (!selected || selected.op !== tool || !nonblank(selected.args.topicId) ||
       selected.target.kind !== (isPostTargetWrite(tool) ? "post" : "topic") ||
       selected.target.id !== (isPostTargetWrite(tool) ? selected.args.postId : selected.args.topicId)) return null;
-  const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool));
+  const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool), tool === "set_help_solution_moderation");
   if (!baseline || baseline.topicId !== selected.args.topicId) return null;
   if (isSolutionPreparation(baseline) && baseline.candidatePostId !== (tool === "set_best_answer" ? selected.args.postId : null)) return null;
   if ((isLocalePreparation(baseline) || isVisibilityPreparation(baseline)) &&
       baseline.postId !== (isPostTargetWrite(tool) ? selected.args.postId : null)) return null;
+  if (isModerationPreparation(baseline) && (!moderation(selected.args.status) ||
+      (selected.args.status === "outdated" ? !nonblank(selected.args.outdatedReason) : selected.args.outdatedReason !== null))) return null;
   if (isVisibilityPreparation(baseline) && (!nonblank(selected.args.reason) || selected.args.reason.includes("\0") ||
       Array.from(selected.args.reason).length > 2000)) return null;
   return baseline;
