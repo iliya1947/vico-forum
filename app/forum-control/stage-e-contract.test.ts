@@ -195,6 +195,30 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedTopicFlag(changed({preconditions:initial.preconditions.filter(c=>c.name!=="relationshipId")}),coordinate,"resolve_help_duplicate_appeal")).toBeNull();
   });
 
+  it("binds the exact signal kind, outcome, effect and terminal signal dependencies", async () => {
+    const initial = step("resolve_help_signal", "one", 0);
+    initial.args = { topicId:"one", signalId:"signal", resolution:"accepted" };
+    initial.target = { kind:"help-signal", id:"signal" };
+    initial.dependencies = ["topic:one","help-signal:signal","help-signal:sibling"];
+    initial.preconditions.push(...Object.entries({ signalId:"signal", signalKind:"needs-details",
+      signalPostId:null, signalPostRevisionId:null, signalPostVisibilityVersion:null, signalOriginalId:null,
+      signalOriginalTitleRevisionId:null, signalOriginalVisibilityVersion:null, signalOriginalLocationVersion:null, signalOriginalDuplicatePosition:null,
+      signalDuplicatePosition:"0", signalNeedsDetails:false, signalModerationStatus:null, signalModerationReason:null,
+      signalModerationReasonKind:null, signalModerationPosition:null, signalReason:null, signalOutcome:"accepted",
+      signalEffect:"needs-details", affectedSignalIds:'["sibling"]' }).map(([name,value])=>({name,value})));
+    const parsed=await readPreparedTask(await manifest("single",[{targetIndex:0,steps:[initial]}]),grantId,taskId);
+    if(!parsed)throw new Error("Expected exact signal manifest");
+    const coordinate={taskId,targetIndex:0,stepIndex:0};
+    expect(selectPreparedTopicFlag(parsed,coordinate,"resolve_help_signal")).toMatchObject({signalId:"signal",signalKind:"needs-details",signalOutcome:"accepted",signalEffect:"needs-details"});
+    const changed=(patch:Partial<PreparedStep>)=>({...parsed,targets:[{targetIndex:0,steps:[{...initial,...patch}]}]});
+    const condition=(name:string,value:string)=>changed({preconditions:initial.preconditions.map(c=>c.name===name?{...c,value}:c)});
+    expect(selectPreparedTopicFlag(changed({target:{kind:"topic",id:"one"}}),coordinate,"resolve_help_signal")).toBeNull();
+    expect(selectPreparedTopicFlag(condition("signalKind","duplicate"),coordinate,"resolve_help_signal")).toBeNull();
+    expect(selectPreparedTopicFlag(condition("signalOutcome","superseded"),coordinate,"resolve_help_signal")).toBeNull();
+    expect(selectPreparedTopicFlag(condition("affectedSignalIds",'["signal","sibling"]'),coordinate,"resolve_help_signal")).toBeNull();
+    expect(selectPreparedTopicFlag(changed({dependencies:["topic:one","help-signal:signal"]}),coordinate,"resolve_help_signal")).toBeNull();
+  });
+
   it("accepts only bounded exact write coordinates", () => {
     const request = { version: 1, tool: "unpin_topic", requestId: ids[0],
       arguments: { taskId, targetIndex: 0, stepIndex: 1 } };
@@ -205,6 +229,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, tool: "hide_topic" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "set_help_solution_moderation" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "confirm_help_duplicate" })).toBe(true);
-    expect(isTopicFlagWriteRequest({ ...request, tool: "resolve_help_signal" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "resolve_help_signal" })).toBe(true);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "move_topic" })).toBe(false);
   });
 });
