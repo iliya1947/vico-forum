@@ -1,4 +1,5 @@
 import type { PermissionKey } from "../authorization/catalog";
+import { ForumStateConflictError } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale } from "../../db/forum-service";
@@ -101,7 +102,12 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           op === "close_topic" ? ["New replies will be blocked. Existing content stays visible."] : [], ["topic:" + topicId]);
       }
       case "set_topic_solved": case "set_best_answer": {
-        const state = requireTarget(await reads.forum.readTopicSolutionPreparation(topicId, op === "set_best_answer" ? postId : null));
+        const snapshot = await reads.forum.readTopicSolutionPreparation(topicId, op === "set_best_answer" ? postId : null)
+          .catch(error => {
+            if (error instanceof ForumStateConflictError) throw conflict("help-signal-set-too-large");
+            throw error;
+          });
+        const state = requireTarget(snapshot);
         if (op === "set_topic_solved" && state.isSolved) throw conflict("topic-already-solved");
         const consequences = [];
         if (state.affectedSignalIds !== "[]") consequences.push("The listed pending Help signals will become superseded.");
