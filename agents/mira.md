@@ -6,7 +6,7 @@
 - P2 #385 accepted through **B11** exact `cb234c9c16a0df9d27d996329ce643b8bdc73fa0`.
 - B11 source checkpoint: 8/8 contexts, 31/31 methods. Initial CI had one test-only Typecheck defect; corrected locally.
 - B11 repeat CI `46510432262`: checks/database SUCCESS, 285/285 files, 3615/3615 tests. **B11 coordinator PASS.**
-- Active: **B12 extended coordinator diagnosis → Мира**. Exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; source architecture review PASS; CI `46521471416` database SUCCESS/checks Typecheck FAIL. Do not hand off until full available B12 diagnostic pass is complete.
+- Active: **B12 consolidated correction → Лена**. Exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`; full available source/contract/anti-drift pass complete. One confirmed defect: TS2322 structural `readCase().decision` nullability mismatch. CI database SUCCESS; later checks after Typecheck unverified.
 - B12 current contracts: ComplaintSubmission 1 + Queue 8 + Review 6 + Appeal 7 = **22 methods**.
 - Fixed remaining map: B12 → B13 Localization → B14 Owner → B15 Auth-mail/Observability/P2 closeout → whole-P2 gate → P3. Do not rediscover next block after PASS.
 - After Lena Typecheck handoff: verify the new bounded correction and complete B11→B12 diff, rerun CI on the new exact head, checkpoint; on PASS immediately prepare B13.
@@ -17,3 +17,5 @@
 - B12 coordinator attempt on `29288c7a49422cb40c48ab56150a09acbd45b4f3`: source review PASS; current main 4/4 contexts, 22/22 methods. CI `46521471416`: database SUCCESS; checks FAILURE only at Typecheck because preview `readCase().decision` is nullable while `ComplaintsRepositoryPort.readCase` requires non-null. Correction assigned to Lena; B13 blocked.
 
 - Process correction: after blocking CI finding, do not return one defect at a time. Continue available source/contract diagnostics and hand the implementer one consolidated corrective package. Lena HOLD until that package is ready.
+
+- Completed extended B12 diagnosis on exact `29288c7a49422cb40c48ab56150a09acbd45b4f3`: current main complaint routes and 4/22 context contracts unchanged; Worker/Auth inventory 38+2 unchanged; no second source/contract/anti-drift defect confirmed. Consolidated correction assigned to Lena. Unit/Test/Build/UI-preview results remain unverified until Typecheck is fixed and full CI rerun.
