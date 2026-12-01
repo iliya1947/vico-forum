@@ -1,0 +1,143 @@
+Этот файл хранит coordinator review Stage G ChatGPT-control.
+
+# Stage G — coordinator review
+
+## Проверяемый срез
+
+- Implementation PR: `#411`.
+- Reviewed exact head: `85981e283e268b3ac3622a259ea28136e7fc540a`.
+- Base: accepted Stage F exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
+- Scope: 13 Authorization / Registration Settings / Administrative Measures / Account lifecycle writes поверх принятого C–F framework.
+- Stage H/I, production Stage 6 и AI tracks вне scope.
+- Diff: 20 файлов, 2 implementation commits поверх accepted F.
+
+## Source review
+
+Проверены все changed files, canonical writers и затронутые reverse consumers.
+
+Подтверждено:
+
+1. Все 13 Stage-G operations подключены к closed write registry; Stage-H writes остаются вне connected execution.
+2. Authorization использует existing `AuthorizationService / PostgresAuthorizationRepository`; measures — existing `UserMeasuresService / PostgresUserMeasuresRepository`; registration — existing `PostgresRegistrationSettingsRepository`; lifecycle — existing `PostgresOwnerAccountLifecycleCommand`.
+3. Новый `CommandTransaction` не создаёт второй backend: domain effect, native History и Forum-control receipt/progress выполняются на одном caller-owned PostgreSQL transaction/client.
+4. Exact Owner/session/active-account/grant admission сохраняется; native domain writers повторно проверяют authority/AP-10/issuer-floor/CAS под своими lock boundaries.
+5. Registration использует native version CAS и обе observed flags. Deactivation остаётся foreign-active-account-only canonical Owner command; reactivation/purge/foreign credential/session mutation не добавлены.
+6. Account receipt public projection не выдаёт private `facts`/internal `accountPosition`; retained status повторно проходит live grant/permission admission.
+7. Constructor changes для canonical repositories обратно совместимы с существующими web/hyperdrive callers; новых migration/schema/dependency package изменений нет.
+8. TypeScript project graph покрывает новые `db/**/*.ts`, `app/forum-control/**/*.ts`, `tests/database/**/*.ts` и browser fixture imports.
+9. Подтверждён один Stage-G causal dependency defect G-F01; отдельный runtime blocker G-F02 относится к local acceptance driver, а не production domain path.
+
+## G-F01 — authorization → measure causal dependency отсутствует в task graph
+
+### Факты
+
+Measure preparation в `db/account-command.ts` замораживает:
+- global monotonic `authorizationPosition`;
+- exact `targetAuthorization` role/grants/overrides.
+
+Следовательно canonical authorization write может изменить frozen measure precondition даже при неизменном measure row.
+
+`advanceAccountPreparation()` уже умеет причинно продвигать authorization receipts в later measure preparation:
+- обновляет `authorizationPosition`;
+- применяет rename/grant/assignment/override effects к `targetAuthorization`.
+
+Но `accountDependencies()` объявляет:
+- role-level authorization commands: `["authorization"]`;
+- measure commands: только `["account:<target>", "measure:<id>"]` (для create — без measure key).
+
+`prepare_task` строит `after` и bulk-independence только по пересечению dependency keys. Поэтому role-level authorization → measure не получает causal edge, хотя measure snapshot зависит от authorization revision.
+
+### Последствия
+
+1. В compound task, например `replace_role_grants`/role rename → measure command, первая операция advances authorization History, а вторая не получает predecessor receipt. Live preparation видит новый `authorizationPosition` и unnecessary возвращает stale вместо доказуемого causal continuation.
+2. В bulk role-level auth write и measure target могут ошибочно считаться independent, хотя первая операция меняет frozen precondition второй.
+3. Существующий reducer для auth→measure фактически недостижим для role-level auth predecessor.
+4. Текущие Stage-G DB/browser tests покрывают intra-authorization, intra-registration и intra-measure causal chains, но не role-level authorization → measure compound/bulk relation.
+
+### Correction criterion
+
+Исправить task dependency semantics так, чтобы authorization **write** и зависимая measure preparation корректно считались causal/dependent, но не превращать две независимые measure-команды в ложный конфликт только потому, что обе читают authorization state.
+
+Не достаточно механически добавить общий `"authorization"` ко всем measure dependencies: текущий symmetric dependency engine тогда запретит independent measure bulk как read/read overlap.
+
+Нужны regression tests как минимум:
+- compound role-level authorization write → measure command: correct `after` и causal continuation при допустимом результате;
+- bulk authorization write + зависимая measure goal: не классифицируется independent;
+- independent measure goals остаются допустимыми.
+
+Способ реализации выбирает Лёва в рамках принятой архитектуры; generic executor/second RBAC не добавлять.
+
+## G-F02 — local acceptance driver требует мгновенной receipt publication visibility
+
+Forum-control local OAuth Chromium run `46547480542` — FAILURE; один diagnostic rerun того же exact head — также FAILURE.
+
+Попытки падают в разных фазах:
+- attempt 1: после `stage-e-causal-compound`, до следующего Stage-E marker;
+- attempt 2: после `exact-owner-and-consent`, до `canonical-overview-through-github-receipt`.
+
+На attempt 2 точная цепочка видна в diagnostics:
+
+1. canonical overview request завершён как `read-ok`;
+2. request/receipt GitHub envelopes опубликованы;
+3. следующий немедленный `read_request_status` получает `pending / receipt-unavailable`;
+4. post-failure DB probe уже показывает `registered=1 accepted=1 started=1 finished=1 published=1 read_ok=1`.
+
+Attempt 1 post-failure probe аналогично показывает все принятые rows завершёнными и опубликованными:
+`registered=44 accepted=42 started=42 finished=42 published=42`.
+
+Production contract в `overview-ingress.server.ts` намеренно возвращает `pending/receipt-unavailable` или `receipt-unverified`, если повторная GitHub verification/publication observation временно не завершилась. Это не доказательство потери domain effect и не разрешение redispatch.
+
+F-F05 ранее сделал bounded elapsed polling для execution terminal state, но driver всё ещё содержит publication-sensitive one-shot assertions:
+- explicit `read_request_status` после canonical overview / redelivery;
+- `read_task_status` / `progress()` assertions, где committed receipt может временно наблюдаться как pending из-за GitHub receipt verification.
+
+### Correction criterion
+
+Исправить только local Forum-control acceptance observation:
+
+1. publication-sensitive status/task reads должны boundedly ждать ожидаемую observable receipt state по elapsed deadline;
+2. повторяются только read-only status/task reads — write dispatch не повторять;
+3. `receipt-unavailable` / `receipt-unverified` / временная publication pending не превращаются в success;
+4. deadline exhaustion остаётся failure;
+5. реальные `not-dispatched`, `previous-step-failed`, revoked/foreign 401 и другие специально проверяемые pending/denied состояния не маскировать;
+6. пройти все одинаковые publication-sensitive assertion sites, а не только место второй попытки;
+7. production transport/domain implementation по этому finding не менять.
+
+## Exact-head verification
+
+Main CI `46547476611` — **SUCCESS** полностью:
+- Lint — SUCCESS;
+- Typecheck — SUCCESS;
+- Test — SUCCESS;
+- Build — SUCCESS;
+- UI preview — SUCCESS;
+- migration metadata — SUCCESS;
+- Drizzle schema parity — SUCCESS;
+- database job — SUCCESS, включая clean PG17 migrations/constraints, schema manifest parity, privilege probes и Worker/Auth smokes.
+
+Все запущенные generic/regression acceptance кроме targeted Forum-control — SUCCESS, включая:
+- SA04-M2;
+- SA04-S;
+- SA04-L3 authorization Owner;
+- SA05 Owner deactivation;
+- SA06;
+- SA07;
+- SA08;
+- AP-10;
+- AUTH-05;
+- AUTH-02b;
+- Manual PR controls.
+
+Targeted Forum-control `46547480542` — **FAILURE** на обеих attempts из-за G-F02; Stage-G browser markers не достигнуты, поэтому connected G runtime acceptance **не проверена**.
+
+## Coordinator result
+
+**HOLD.**
+
+Открыты ровно два подтверждённых current-checkpoint findings:
+- **G-F01** — Stage-G causal/dependency model;
+- **G-F02** — local connected acceptance publication observation.
+
+Correction owner — **Лёва** по прямому назначению владельца.
+
+Исправить оба одним bounded correction cycle, выполнить полный source-level author self-check Stage G и передать Мире один новый stable exact head #411. Лёва не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS G.
