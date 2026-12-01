@@ -193,8 +193,13 @@ After correction:
 - Lena does **not** run PR CI;
 - Mira re-reviews the new exact head, then reruns the full coordinator CI. Because the first checks job stopped at lint, downstream Typecheck/Test/build results remain unknown until that rerun.
 
-**P3 coordinator status: HOLD.**
+**P3 coordinator status: HOLD (reviewed head superseded by correction below).**
 
-### Next authorized step
+### P3 correction handoff — Лена → Мира
 
-**Лена — apply the complete P3 lint correction package above on Draft #412 and hand the new exact head back to Mira.** P4/P5, merge/deploy and Stage 6 remain stopped.
+- Stable #412 exact `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Correction diff from reviewed `985fc58b12659c1e4058c30bafb0f7cef7135009`: exactly 3 files, 3 commits, +12 −9; whole P3 48 files / 61 commits.
+- All ten returned lint findings addressed: Markdown rejects the identical C0 and DEL characters without control-regex; typed no-op download/revoke/clipboard/navigation mocks preserve signatures, recorded arguments and resolved promises; mount failure AggregateError retains both errors and explicit cleanup cause; reset ID no longer has a dead initial assignment.
+- Read all correction hunks and checked against original call sites, applicable ESLint configuration, ES2022 target/lib, and existing assertions. No lint disable, suppressed assertion, runtime policy change, unrelated warning cleanup, or P4 expansion. Remaining P3 files unchanged from coordinator-reviewed head. Error journals updated.
+- Author correction self-check completed; no new confirmed correction-scope blocker. **Execution unverified**: Lena did not run lint/typecheck/test/build/CI/browser. First coordinator run stopped before downstream checks; no same-head checks result claimed.
+- **Next: Мира**, re-review corrected exact head and rerun applicable full coordinator CI after completing available source checks. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
+
