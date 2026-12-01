@@ -62,36 +62,31 @@ Checkpoint result: **HOLD** after full source review and complete coordinator ru
 9. **Информация не проверена:** can current production `vico_forum_migrator`, with its actual Neon memberships, perform first-time `CREATE EXTENSION vector`. This remains a production/U6 prerequisite; no production role or migration action in U3.
 10. U4 remains blocked.
 
-## Активное назначение — U3 correction 1 / F01 + F02
+## U3 checkpoint 2 — HOLD / active correction 2
 
-Ада performs one bounded correction cycle in #410.
+Implementation PR: **#410**  
+Accepted U2 base: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`  
+Reviewed correction head: `83cf92398ffb644b1345f1e97aca6d8e582036d9`  
+[Coordinator review](../stages/user-ai/U3-REVIEW.md)
 
-### U3-F01
+Checkpoint 2 remains **HOLD**.
 
-1. Keep `PublicRetrievalSource` ordinary-public only.
-2. Preferred fix: remove `moderationStatus` from `RetrievalSourcePost` and the SQL JSON projection because no current U3 consumer uses it.
-3. `needs-review` must never cross the actorless public retrieval boundary.
-4. Add real PostgreSQL regression: public topic/best answer marked `needs-review` → returned/serialized retrieval source and embedding input contain no protected moderation state.
-5. Preserve canonical ordinary-public `outdated` behavior and moderation permissions.
-6. Re-audit the whole retrieval DTO/query for any other permission-only/internal field.
-7. Recheck source signature/input digest/index reuse/currentness after the correction.
+1. F01 source correction is correct in reviewed delta: moderation status is absent from SQL/public retrieval DTO and nested posts are explicit ordinary-public allowlist.
+2. Real PG17+pgvector database job PASS: 125 files / 2017 tests; retrieval-index 14/14 including the new moderation-privacy case; retrieval-source 3/3.
+3. F02 source correction is test-only and production component remains unchanged, but its real React/Vitest execution is not reached because main checks stop at Typecheck.
+4. All actually executing connected acceptance in the cycle PASS.
+5. **U3-F03 OPEN:** the new F01 regression directly accesses `solutionModerationStatus` on `ForumThreadPost` after `find(id)` without narrowing the visible/hidden union. Both main CI runs `46566269799` and `46566292393` reproduce TS2339 at `tests/database/forum-retrieval-index.test.ts:215`.
+6. Build/UI preview/migration metadata/Drizzle parity and F02 main-suite runtime remain unproven on this head because Typecheck fails first.
+7. U4 remains blocked; #410 remains draft and unmerged.
 
-### U3-F02
+### Активное назначение — U3-F03
 
-1. Production content-generation code stays unchanged unless new evidence proves a production defect.
-2. In the existing navigation test, after topic-2 submission is observed, also wait for topic-2 `translationRequesting` to be rendered before resolving the topic-1 promise.
-3. Resolve/flush the old promise using supported React Testing Library/Vitest async synchronization (`act`/rendered-state wait), not one bare `Promise.resolve()`.
-4. Keep the real assertions: old topic-1 `translationUnavailable` never appears on topic 2; topic-2 requesting remains until its own result; then topic-2 `translationPending` appears.
-5. No skip, arbitrary sleep, assertion removal or production workaround.
-6. Recheck the complete test file for the same callback-vs-render race.
+Ада performs one bounded test-only correction:
+1. narrow the found answer to a visible post before accessing moderation fields (or equivalent type-safe assertion);
+2. do not widen public post types, hidden tombstones, readers or production UI;
+3. preserve canonical Help writer + stored `needs-review` proof and the complete F01 privacy assertions;
+4. recheck the whole new regression for the same union-narrowing class;
+5. full U3 source-level author self-check and one stable exact head;
+6. CI/acceptance not launched or analyzed by Ada.
 
-### Author cycle
-
-1. Recheck the entire U3 result, not just F01/F02.
-2. Preserve migration/index/trigger/lease/backfill/fake-provider boundaries already reviewed.
-3. Do not add U4/U5 or external provider behavior.
-4. Do not change production role memberships or perform production migration.
-5. CI/acceptance not launched or analyzed by Ada.
-6. Handoff one stable exact head to Business-Мира; U4 remains blocked.
-
-External provider, production resources, secrets и Stage 6 не активированы.
+External provider, production resources, secrets and U6 rollout remain inactive. Production first-time pgvector migrator capability is still an external U6 prerequisite.

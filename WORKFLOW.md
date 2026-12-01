@@ -42,33 +42,32 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 и U2 coordinator checkpoints — PASS; U3 в draft PR `#410` на checkpoint 1 HOLD, активна bounded F01 correction у Ады. Координатор — Business-Мира. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
+1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 и U2 coordinator checkpoints — PASS; U3 draft PR `#410` checkpoint 2 HOLD на `83cf92398ffb644b1345f1e97aca6d8e582036d9`; F01 real-PG regression PASS, новый test-only U3-F03 (TypeScript union narrowing) передан Аде. Координатор — Business-Мира. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U2 accepted / U3 correction 1 handoff
+## User AI — U3 checkpoint 2 HOLD / correction 2
 
-**Самостоятельная задача №2: U3 correction F01/F02 передана Business-Мире на checkpoint 2. HOLD не снят.**
+**Самостоятельная задача №2: checkpoint 2 на #410 завершён HOLD; U3-F03 передан Аде.**
 
 - Coordinator: Business-Мира.
-- Accepted plan: `stages/user-ai/PLAN.md`; plan review: `stages/user-ai/REVIEW.md`.
-- Delivery mode: stacked U1 → U6.
-- Implementer: Ада.
-- First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
-- U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; **PASS**.
-- U2 PR #406 accepted exact head: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; **PASS**.
-- U3 draft PR: `#410`, branch `feature/user-ai-u3`, base accepted U2.
-- Previous reviewed U3 head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`; checkpoint 1 HOLD. [Review](stages/user-ai/U3-REVIEW.md).
-- New stable exact head: `83cf92398ffb644b1345f1e97aca6d8e582036d9`. [Author result/evidence/limits](stages/user-ai/U3-RESULT.md).
-
-F01: remove solution-moderation status from SQL and nested public DTO; explicitly allowlist five ordinary-public post fields. Real PG regression authored using canonical Help moderation writer, both retrieval scopes, input/document and ready-index evidence, unchanged generation/digests/provider call count; canonical outdated presentation unchanged. F02: both navigation tests synchronize on the identified page's rendered requesting/pending state, control deferred actions and resolve them inside async RTL act; production component unchanged. All old lifecycle assertions retained. Exact four changed files independently hash-verified and transpiled; 80 isolated runtime/SQL-contract/transpile assertions PASS. Full source recheck and 1,293-blob tree comparison; no migration/schema/grants/production UI or U2 changes.
+- Accepted plan: `stages/user-ai/PLAN.md`; delivery stacked U1 → U6.
+- U1 PASS: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
+- U2 PASS: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.
+- U3 PR #410 reviewed head: `83cf92398ffb644b1345f1e97aca6d8e582036d9`.
+- F01 source correction + new real PG moderation-privacy regression: coordinator database PASS, retrieval-index 14/14, retrieval-source 3/3, total 125/125 files and 2017/2017 tests.
+- F02 source correction remains production-free; real main-suite execution is pending because Typecheck stops first.
+- U3-F03 OPEN: new PG regression accesses `solutionModerationStatus` on `ForumThreadPost` without narrowing visible vs hidden. Main CI `46566269799` and `46566292393` reproduce TS2339 at line 215.
+- All actually executing connected acceptance in the cycle PASS.
+- Build/UI preview/migration metadata/Drizzle parity remain unproven on this head.
 
 ### Next
 
-Business-Мира repeats the full U3 exact-head checkpoint on `83cf92398ffb644b1345f1e97aca6d8e582036d9`: real PG17/pgvector new moderation-privacy regression, navigation tests and all applicable CI/direct/generic/regression acceptance, migration metadata and Drizzle parity. Collect all findings before decision. F01/F02 remain open pending coordinator evidence. Ада CI/acceptance не запускала и не анализировала.
+Ада performs bounded test-only U3-F03 correction: type-safe visible-post narrowing, no production/public-type widening, preserve full F01 privacy proof, re-audit same-class accesses, full source-level author self-check, one stable exact head. CI/acceptance remains Business-Мира responsibility. U4 blocked; #410 no merge.
 
-**Информация не проверена:** actual new PG17 and React Router/RTL/Vitest regression execution, pinned dependency full typecheck/build and actual production migrator first-time pgvector install capability (U6 prerequisite). No production actions, no merge, no U4 until PASS.
+**Информация не проверена:** F02 real React/Vitest execution and downstream main-check steps on a corrected head; production migrator first-time pgvector capability remains U6 prerequisite.
+
 
 ## Зафиксированные три направления AI-блока
 

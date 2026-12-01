@@ -770,6 +770,25 @@ Business-Мира completed another exact-head coordinator cycle after the first
 
 U4 не начинать; #410 не merge.
 
-## U3 correction 1 handoff — 01.12.2026
+## U3 correction 2 assignment — U3-F03
 
-F01/F02 correction published #410 at `83cf92398ffb644b1345f1e97aca6d8e582036d9`, previous HOLD `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`, accepted U2 unchanged. Public retrieval SQL/DTO no moderation status, nested allowlist, actual Help-writer PG regression authored for both scopes/document/provider/ready index. Both navigation tests await identified page render and use deferred promise resolution with async act; production UI unchanged. All 4 changed blobs exact-hash verified and transpiled; isolated strict module compile and 80 assertions PASS. [Author evidence and limitations](../stages/user-ai/U3-RESULT.md). Full PG and React runner evidence still pending Business-Мира checkpoint 2. F01/F02 open until proof; CI/acceptance not run/analyzed; U4 blocked.
+Business-Мира checkpoint 2 reviewed #410 exact head `83cf92398ffb644b1345f1e97aca6d8e582036d9` and remains **HOLD**.
+
+Coordinator evidence:
+1. F01 corrected source boundary is accepted at source level; real PG17+pgvector regression executes successfully.
+2. Database job PASS: 125/125 files, 2017/2017 tests; retrieval-index 14/14, retrieval-source 3/3.
+3. F02 source correction remains test-only with production unchanged, but main React/Vitest suite is not reached.
+4. Both main CI runs `46566269799` and `46566292393` fail deterministically at Typecheck:
+   `tests/database/forum-retrieval-index.test.ts(215,65): TS2339 Property 'solutionModerationStatus' does not exist on type 'ForumThreadPost'.`
+5. Cause: `readTopicPage().posts` is intentionally `ForumVisibleThreadPost | ForumHiddenThreadPost`; `find(post => post.id === answerId)` does not narrow away the hidden tombstone.
+
+### Correction
+
+1. Fix only the test contract: explicitly narrow the found answer to a visible post before accessing `solutionModerationStatus`, or use an equivalent type-safe assertion preserving the same proof.
+2. Do not widen `ForumThreadPost`, add moderation fields to hidden tombstones, weaken TypeScript, or modify `readTopicPage`, moderation production code or UI for this compiler error.
+3. Preserve the canonical Help moderation writer and explicit proof that `needs-review` was stored before asserting it is absent from retrieval source/serialization/document/provider/index evidence.
+4. Re-audit the entire added F01 regression for other visible-only property accesses without narrowing; do not stop at line 215.
+5. Re-run the complete U3 source-level author self-check against accepted U2 and correction head; hand off one stable exact head.
+6. CI/acceptance not launched or analyzed by Ada.
+
+U4 blocked; #410 no merge; no production/provider action.

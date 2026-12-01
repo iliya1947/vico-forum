@@ -308,3 +308,67 @@ All other checkpoint conclusions remain:
 8. #410 remains draft and must not be merged.
 
 Production pgvector installation prerequisite from section 7 remains unchanged and outside this correction.
+
+
+## 11. Checkpoint 2 — exact head 83cf9239: HOLD, U3-F03
+
+Reviewed exact head: `83cf92398ffb644b1345f1e97aca6d8e582036d9`.  
+Parent HOLD head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`.  
+Accepted U2 base remains `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.
+
+Итог checkpoint 2: **HOLD**.
+
+Correction delta is exactly one commit / four files:
+1. `db/forum-retrieval-source.ts`;
+2. `db/forum-retrieval-document.test.ts`;
+3. `tests/database/forum-retrieval-index.test.ts`;
+4. `app/forum/content-generation-navigation.test.tsx`.
+
+### Source re-review
+
+1. F01 implementation removes solution-moderation status from the SQL JSON projection and `RetrievalSourcePost`; nested posts are explicitly allowlisted to id/revisionId/sourceLocale/excerpt/kind. No production moderation presentation/authorization change was introduced.
+2. F01 real-PG regression uses the canonical Help moderation writer, checks both retrieval scopes, serialization/document/provider parts/ready evidence, and keeps canonical `outdated` state outside the narrower retrieval projection.
+3. F02 is test-only. Both navigation tests now wait for page-scoped rendered `translationRequesting` before resolving deferred results and use async RTL `act`; production `content-generation-controls.tsx` is unchanged.
+4. No additional production defect was found in the four-file correction delta or its direct dependencies.
+
+### Coordinator runtime evidence
+
+Two main CI runs were created on the same exact head:
+- `46566269799` / #10081;
+- `46566292393` / #10082.
+
+Both reproduce the same blocking TypeScript error in `checks`:
+
+```text
+tests/database/forum-retrieval-index.test.ts(215,65):
+TS2339: Property 'solutionModerationStatus' does not exist on type 'ForumThreadPost'.
+```
+
+The failing expression reads `solutionModerationStatus` directly from `readTopicPage(...).posts.find(...)`. `ForumThreadPost` is the public union `ForumVisibleThreadPost | ForumHiddenThreadPost`; the hidden tombstone intentionally has no moderation/body/author fields. The test knows its seeded answer is visible, but TypeScript is not narrowed by the `find` predicate on id alone.
+
+This is a **test-only compile defect**, not evidence to widen the public union or change production readers/presentation.
+
+Database jobs on both main CI runs completed SUCCESS. On run `46566292393`:
+1. PostgreSQL 17 + pgvector suite: **125/125 files, 2017/2017 tests PASS**;
+2. `tests/database/forum-retrieval-index.test.ts`: **14/14 PASS**, including the new F01 moderation-privacy regression;
+3. `tests/database/forum-retrieval-source.test.ts`: **3/3 PASS**;
+4. runtime privilege/provisioning and database-side build/smokes PASS.
+
+All actually executing connected acceptance from the coordinator cycle completed SUCCESS, including User AI U2, Forum Structure, AUTH-02b/05, AP-10, SA01/03/04/05/06/07/08, Watch, Bookmarks, Own title and Personal filters. The later `Manual PR test controls` failure is orchestration-only: a duplicate consume-label event attempted to remove an already-consumed `run:ci` label and received HTTP 404; it is not a product/test failure.
+
+Because main `checks` stops at Typecheck, the corrected React navigation tests, Build, UI preview, migration metadata and Drizzle parity are **not proven on this head**.
+
+### U3-F03 — OPEN: new F01 regression does not typecheck against the public post union
+
+Correction owner: Ада.
+
+Required bounded correction:
+1. In `tests/database/forum-retrieval-index.test.ts`, narrow the found answer to a visible post before reading `solutionModerationStatus` (for example, explicit guard against missing/`kind === "hidden"`), or use an equivalently type-safe assertion that preserves the same runtime proof.
+2. Do **not** widen `ForumThreadPost`, add moderation fields to hidden tombstones, weaken TypeScript, or change `readTopicPage`/production UI to satisfy the test.
+3. Preserve the real canonical-writer proof that `needs-review` is actually stored before proving it is absent from retrieval projection/provider/index evidence.
+4. Recheck the complete new F01 regression for other accesses that assume visible-post-only fields without narrowing.
+5. Re-run the full U3 source-level author self-check on the resulting exact head. Ada does not launch/analyze CI or acceptance.
+
+F01 source correction and real-PG behavior are supported by coordinator evidence, but U3 remains HOLD until one correction head obtains normal full main checks + database and applicable acceptance. F02 runtime remains pending because Typecheck prevented the main test suite from starting.
+
+No U4, no merge #410, no production/provider action. The production first-time pgvector migrator capability remains the unchanged U6 prerequisite.
