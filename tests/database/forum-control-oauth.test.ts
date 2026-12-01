@@ -236,6 +236,48 @@ describe("real local Vico OAuth and MCP lifecycle", () => {
     expect((await refresh(tokens.refresh_token)).status).toBeGreaterThanOrEqual(400);
   });
 
+  it("terminates an actual OAuth source session through canonical sign-out without replacement-session revival", async () => {
+    const cookie = await login();
+    const tokens = await exchange(cookie, scopes);
+    expect(typeof tokens.refresh_token === "string" && tokens.refresh_token.length > 0).toBe(true);
+    const claims = await json(await introspect(tokens.access_token));
+    if (typeof claims.sid !== "string") throw new Error("Missing original session");
+    const originalId = claims.sid;
+    expect(claims.active).toBe(true);
+    const original = await runtime.getSession(new Headers({ Cookie: cookie }));
+    expect(original.session?.session.id === originalId).toBe(true);
+    expect((await db.query("select id from session where id=$1 and user_id=$2", [originalId, config.ownerUserId])).rowCount).toBe(1);
+    expect((await call(tokens.access_token, "read_admin_overview")).status).toBe(200);
+
+    const signedOut = await runtime.handle(new Request(config.issuer + "/sign-out", {
+      method: "POST", headers: { Cookie: cookie, Origin: origin, "Content-Type": "application/json" },
+      body: "{}",
+    }));
+    expect(signedOut.status).toBe(200);
+    expect((await json(signedOut)).success).toBe(true);
+    // Native sign-out may return success even if deletion failed: require
+    // the actual persisted source session to have been removed.
+    expect((await db.query("select id from session where id=$1", [originalId])).rowCount).toBe(0);
+    expect((await json(await introspect(tokens.access_token))).active).toBe(false);
+    expect((await call(tokens.access_token, "read_admin_overview")).status).toBe(401);
+
+    const replacementCookie = await login();
+    const replacement = await runtime.getSession(new Headers({ Cookie: replacementCookie }));
+    if (!replacement.session) throw new Error("Missing replacement session");
+    expect(replacement.session.user.id === config.ownerUserId).toBe(true);
+    expect(replacement.session.session.id !== originalId).toBe(true);
+    expect((await db.query("select id from session where id=$1 and user_id=$2", [
+      replacement.session.session.id, config.ownerUserId,
+    ])).rowCount).toBe(1);
+    expect((await json(await introspect(tokens.access_token))).active).toBe(false);
+    expect((await call(tokens.access_token, "read_admin_overview")).status).toBe(401);
+    const refused = await refresh(tokens.refresh_token);
+    expect(refused.status).toBe(400);
+    expect((await json(refused)).error === "invalid_grant").toBe(true);
+    expect((await db.query("select id from session where id=$1", [originalId])).rowCount).toBe(0);
+    expect((await db.query("select id from session where id=$1", [replacement.session.session.id])).rowCount).toBe(1);
+  });
+
   it("denies a previously issued grant on current Owner or audience change, and inactive AccountState", async () => {
     const cookie = await login();
     const tokens = await exchange(cookie, scopes);
