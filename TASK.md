@@ -14,7 +14,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Лена**, Draft #412, exact `3868bd8badb7a14811155a617212ae81c5e2a504`; runtime composition, local credential/account lifecycle and provider navigation added; interaction coverage remains in progress.
+- Активно: **P3 interaction matrix → Лена**, Draft #412, exact `b7942a5642c501678b4961d434e12c33337391c3`; runtime, local Auth lifecycle and protected evidence download source implementation added; interaction coverage remains in progress.
 - Оставшаяся последовательность P2 фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
 - P3 ACTIVE; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 

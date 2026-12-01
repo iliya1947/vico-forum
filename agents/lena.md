@@ -2,15 +2,14 @@
 
 ## P3 interaction matrix — ACTIVE
 
-Accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015`. Implementation Draft #412. Continue complete PLAN §14–16 P3 scope. Earlier runtime and credential checkpoints are in WORKFLOW.md.
+Accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015`. Implementation Draft #412. Continue complete PLAN §14–16 P3 scope. Earlier runtime/Auth checkpoints are in WORKFLOW.md.
 
-### P3 Auth account lifecycle and provider navigation — source implementation, ACTIVE
+### P3 protected resource interaction — ACTIVE
 
-- Current exact Draft #412 head `3868bd8badb7a14811155a617212ae81c5e2a504`. Accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015` unchanged. Whole P3 diff: 28 files / 13 commits; this step 11 files / 5 commits.
-- Local account capability handles canonical change-email, confirm-email-change, unlink-account; shares production wire validation and mail rendering. Two phases, bound own identity/session and freshness, duplicate email conflict, current identity projection, other-session revocation and proof invalidation. Unlink retains a verified password method. Same local identity visible in Settings, Auth, baseline-backed readers and transient identity reads. Original fixture object is not mutated.
-- Explicit Google link-social + original local callback now bind the actual current account/session and preserve current identity, with provider denial and stale/foreign identity refusal. The local adapter tracks linked method availability; no real provider called.
-- P3 opts into deferred local provider redirect (default P2 envelopes unchanged). Shared Auth client remains Better Auth; optional provider-navigation port is absent in production. P3 consumes the actual resource callback with redirect:manual, uses its real Location for virtual router navigation and revalidation, disposes the port with the runtime.
-- Six authored regression cases (3 account lifecycle, 3 local navigation), source contracts and exact diff inspected; no test execution, typecheck, build, browser acceptance or CI by Lena. Do not claim browser success or whole Auth/P3 PASS. Native protected resources and all remaining interactions still require coverage.
-- Outstanding: synthetic mail link access in browser (prior mailbox tool call blocked; do not claim solved), native private evidence/hidden attachment links, complete action/control coverage matrix including actual client-side interactions, full P3 source self-check. No P4/P5/Stage 6 or coordinator handoff yet.
+- Current exact Draft #412 head `b7942a5642c501678b4961d434e12c33337391c3`; accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015` unchanged. Whole P3 diff 34 files / 16 commits; this step 8 files / 3 commits.
+- Both real Complaint review and Appeal review evidence controls use an optional shared resource-download boundary. Production retains the original href and anchor; the preview supplies a link-styled download button with pending/error state, avoiding native Pages navigation. Actual guarded resource GET dispatch supplies bytes, binary MIME and attachment disposition; the preview does not access evidence storage directly or synthesize success. Completion is bound to the initiating session object/generation, not only a reused session ID. Object URLs released at runtime disposal.
+- Source inspection established hiddenAttachmentPath has no current production screen caller; the actual hidden attachment GET already has a P3 route-entry probe and hide→private GET/public denial case. Do not invent a hidden-inspector product control. Both Complaint evidence endpoints have added authorized byte equality, member/guest denial and unavailable bucket cases; stale completion and real review control click/pending/failure cases added. The preview download button is intentionally a command, not a navigable URL.
+- Exact changed sources and direct contracts inspected. Tests authored but not executed; browser download behavior and build/typecheck not verified. No CI by Lena.
+- Remaining P3: fill the full action/control inventory and actual interaction cases (public navigation and forum/editor/personal/administration/complaints/Owner controls), resolve outstanding local mail interaction path without exposing proof in product responses, complete author self-check. P3 ACTIVE, no handoff, P4/P5 or Stage 6.
 
 No CI; handoff to Mira only after full P3 author self-check.
