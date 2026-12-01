@@ -65,8 +65,10 @@ async function pressSubmit(form:HTMLElement,label:string){
   await waitFor(()=>expect(submit(form,label)).toBeEnabled());
   fireEvent.click(submit(form,label));
 }
-async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault){
-  const baseline=createP2RawBaseline(new Date());
+async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault,
+  augmentBaseline?:(baseline:ReturnType<typeof createP2RawBaseline>)=>ReturnType<typeof createP2RawBaseline>){
+  const raw=createP2RawBaseline(new Date());
+  const baseline=augmentBaseline?augmentBaseline(raw):raw;
   const flow=createP2AuthSessionFlow(baseline,actor,"existing",complaintFault,"baseline",{...profile,empty});
   const originalFetch=window.fetch;
   const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
@@ -1625,4 +1627,97 @@ describe("P3 real Owner interactions",()=>{
       }}
     }
   },90_000);
+
+  it("round-trips Owner target and filtered History cursors over valid multi-page raw facts",async()=>{
+    const f=await mount(events,"owner",false,{},undefined,base=>{
+      const topic=base.topics.find(row=>row.id==="preview-review-topic")!;
+      const target=base.actorIds.member;
+      // Valid raw history and session rows, not manufactured view DTOs.
+      // This controller selects Owner, not the member with many live sessions.
+      const revisions=Array.from({length:26},(_,i)=>({
+        id:"p3-owner-title-history-"+i,kind:"topic-title" as const,contentId:topic.id,
+        originalContent:"Earlier synthetic title "+i,sourceLocale:"en",
+        createdAt:new Date(topic.createdAt.getTime()+(i+1)*1000)
+      }));
+      const sessions=Array.from({length:26},(_,i)=>({
+        id:"p3-owner-target-session-"+i,userId:target,
+        issuedAt:new Date(base.referenceTime.getTime()-(i+1)*1000),
+        expiresAt:new Date(base.referenceTime.getTime()+86_400_000)
+      }));
+      return {...base,domains:{...base.domains,revisions:[...base.domains.revisions,...revisions],
+        sessions:[...base.domains.sessions,...sessions]}};
+    });
+    const topic=f.baseline.topics.find(row=>row.id==="preview-review-topic")!;
+    const from=new Date(topic.createdAt.getTime()+1000).toISOString();
+    const until=new Date(topic.createdAt.getTime()+27000).toISOString();
+    const history=()=>f.router.state.loaderData["routes/super-admin-events"] as EventData;
+    const profile=()=>f.router.state.loaderData["routes/profile"] as ProfileData;
+    const entryIds=(page:{entries:readonly {id:string}[]})=>page.entries.map(row=>row.id);
+    try{
+      const form=await visible<HTMLFormElement>("form.super-admin-history-filters");
+      fireEvent.change(element('select[name="area"]',form),{target:{value:"forum"}});
+      fireEvent.change(element('select[name="monitor"]',form),{target:{value:"forum.content"}});
+      fireEvent.change(element('select[name="origin"]',form),{target:{value:"forum-title-revision"}});
+      fireEvent.change(element('select[name="kind"]',form),{target:{value:"forum.titleRevisionCreated"}});
+      fireEvent.change(element('input[name="from"]',form),{target:{value:from}});
+      fireEvent.change(element('input[name="until"]',form),{target:{value:until}});
+      await clickSubmit(form);
+      await waitFor(()=>expect(history().filters).toMatchObject({area:"forum",monitorKey:"forum.content",
+        origin:"forum-title-revision",kind:"forum.titleRevisionCreated"}));
+      const first=entryIds(history().page);
+      expect(first).toHaveLength(25);
+      expect(history().page.next).toBeTruthy();
+      const next=await visible<HTMLAnchorElement>('.admin-history-paging a[href*="before="]');
+      const nextQuery=new URL(next.href,origin).searchParams;
+      expect(nextQuery.get("area")).toBe("forum");
+      expect(nextQuery.get("monitor")).toBe("forum.content");
+      expect(nextQuery.get("origin")).toBe("forum-title-revision");
+      expect(nextQuery.get("kind")).toBe("forum.titleRevisionCreated");
+      expect(new Date(nextQuery.get("from")!).getTime()).toBe(new Date(from).getTime());
+      expect(new Date(nextQuery.get("until")!).getTime()).toBe(new Date(until).getTime());
+      fireEvent.click(next);
+      await waitFor(()=>expect(history().page.entries).toHaveLength(1));
+      const second=entryIds(history().page);
+      expect(new Set([...first,...second]).size).toBe(26);
+      expect(history().page.next).toBeNull();
+      fireEvent.click(await visible('.admin-history-paging a:not([href*="before="])'));
+      await waitFor(()=>expect(entryIds(history().page)).toEqual(first));
+      const bad=new URL(next.href,origin);
+      bad.searchParams.set("kind","forum.postRevisionCreated");
+      await act(async()=>{await f.router.navigate(bad.pathname+bad.search);});
+      await visible('.system-state[data-status="400"]');
+
+      const target=profilePath(f.baseline.actorIds.member);
+      await f.go(target);
+      await visible("#owner-sessions");
+      await visible("#owner-history");
+      const account=()=>{const value=profile().privileged.owner?.account;
+        if(!value||value.status!=="ready")throw new Error("Owner account unavailable");
+        return value.value;};
+      const targetHistory=()=>{const value=profile().privileged.owner?.history;
+        if(!value||value.status!=="ready")throw new Error("Owner target history unavailable");
+        return value.value;};
+      const firstSessions=account().sessions.map(row=>row.id);
+      const firstHistory=entryIds(targetHistory());
+      expect(firstSessions).toHaveLength(25);
+      expect(firstHistory).toHaveLength(25);
+      const olderSessions=await visible<HTMLAnchorElement>('#owner-sessions a[href*="sessionsBefore="]');
+      fireEvent.click(olderSessions);
+      await waitFor(()=>expect(account().sessions).toHaveLength(2));
+      expect(new Set([...firstSessions,...account().sessions.map(row=>row.id)]).size).toBe(27);
+      expect(account().nextSessionsCursor).toBeNull();
+      const sessionQuery=new URLSearchParams(f.router.state.location.search).get("sessionsBefore");
+      expect(sessionQuery).toBeTruthy();
+      const olderHistory=await visible<HTMLAnchorElement>('#owner-history a[href*="historyBefore="]');
+      fireEvent.click(olderHistory);
+      await waitFor(()=>expect(new URLSearchParams(f.router.state.location.search).has("historyBefore")).toBe(true));
+      expect(new URLSearchParams(f.router.state.location.search).get("sessionsBefore")).toBe(sessionQuery);
+      expect(account().sessions).toHaveLength(2);
+      const laterHistory=entryIds(targetHistory());
+      expect(laterHistory.length).toBeGreaterThan(0);
+      expect(laterHistory.every(id=>!firstHistory.includes(id))).toBe(true);
+      await act(async()=>{await f.router.navigate(profilePath(f.baseline.actorIds.moderator)+"?sessionsBefore="+encodeURIComponent(sessionQuery!));});
+      await visible('.system-state[data-status="400"]');
+    }finally{f.close();}
+  },60_000);
 });
