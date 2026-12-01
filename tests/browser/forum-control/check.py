@@ -53,12 +53,15 @@ def diagnostic(label):
     print("FORUM_CONTROL_DIAG " + label, flush=True)
 
 
-def reset_introspection_budget():
-    # Keep the native limiter active within each scenario. Only its shared
-    # introspection bucket is reset between scenarios in the disposable DB.
+def reset_introspection_budget(*, include_token=False):
+    # Keep the native limiter active within each scenario. Reset only the
+    # disposable introspection bucket, plus token at the final boundary.
     script = Path(__file__).with_name("reset-introspection-budget.ts")
-    result = run_process(["node", "--import", "tsx", str(script)], timeout=10, stdout=DEVNULL, stderr=DEVNULL)
-    assert result.returncode == 0, "Disposable fixture introspection budget reset failed"
+    command = ["node", "--import", "tsx", str(script)]
+    if include_token:
+        command.append("--include-token")
+    result = run_process(command, timeout=10, stdout=DEVNULL, stderr=DEVNULL)
+    assert result.returncode == 0, "Disposable fixture OAuth budget reset failed"
 
 
 def safe_state(value, allowed):
@@ -1349,7 +1352,9 @@ def run():
         assert all("stage-g-private" not in c["body"] and "stage-g-role" not in c["body"] for c in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-g-native-account-lifecycle-web-parity-retention", flush=True)
-        reset_introspection_budget()
+        # Independent final scenario: its mint and rejected refresh use a fresh
+        # native token bucket rather than the preceding scenarios' 20 requests.
+        reset_introspection_budget(include_token=True)
 
         diagnostic("final-session-mint-start")
         diagnose = True
