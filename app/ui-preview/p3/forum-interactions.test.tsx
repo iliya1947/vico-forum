@@ -22,6 +22,11 @@ import { assertP2RawBaselineIntegrity, createP2RawBaseline, type PreviewActor } 
 import { createP2AuthSessionFlow } from "../p2/session-context";
 import { P0_TOPIC_ID } from "../p0/fixture";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
+import { createPagesAddressCodec } from "../p0/pages-address";
+import { installPagesLocationAdapter } from "../p0/pages-location";
+import { installProviderNavigation } from "../../auth/provider-navigation";
+import { completeLocalProviderNavigation } from "./provider-navigation";
+import type { P2GoogleScenario } from "../p2/google-auth";
 
 const manifest=createPreviewRouteManifest(routeConfig,resolve(process.cwd(),"app"));
 function flatten(route:PreviewRouteDescriptor):PreviewRouteDescriptor[]{
@@ -66,11 +71,13 @@ async function pressSubmit(form:HTMLElement,label:string){
   fireEvent.click(submit(form,label));
 }
 async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault,
-  augmentBaseline?:(baseline:ReturnType<typeof createP2RawBaseline>)=>ReturnType<typeof createP2RawBaseline>){
+  augmentBaseline?:(baseline:ReturnType<typeof createP2RawBaseline>)=>ReturnType<typeof createP2RawBaseline>,
+  authScenario?:{google?:P2GoogleScenario}){
   const raw=createP2RawBaseline(new Date());
   const baseline=augmentBaseline?augmentBaseline(raw):raw;
   if(augmentBaseline)assertP2RawBaselineIntegrity(baseline);
-  const flow=createP2AuthSessionFlow(baseline,actor,"existing",complaintFault,"baseline",{...profile,empty});
+  const flow=createP2AuthSessionFlow(baseline,actor,authScenario?.google??"existing",complaintFault,"baseline",{...profile,empty,
+    ...(authScenario?{deferGoogleRedirect:true}:{})});
   const originalFetch=window.fetch;
   const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
   window.fetch=unexpectedFetch;
@@ -83,7 +90,14 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     createObjectURL:()=> "blob:preview/"+(++blobSequence),revokeObjectURL:()=>{},
   });
   const nativeAddress=browserAddress();
-  const restoreAddress=installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
+  const savedAddress=window.location.href,savedHistory=window.history.state;
+  const codec=authScenario?createPagesAddressCodec(new URL("/preview/",origin),{actor,scenario:"baseline",initialPath:path}):null;
+  if(codec)window.history.replaceState(null,"",codec.href(path));
+  const pages=codec?installPagesLocationAdapter(router,{codec}):null;
+  const restoreAddress=pages?()=>{pages.dispose();window.history.replaceState(savedHistory,"",savedAddress);}
+    :installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
+  const restoreProvider=authScenario?installProviderNavigation(target=>completeLocalProviderNavigation(target,origin,
+    (input,init)=>window.fetch(input,init),async path=>{await router.navigate(path,{replace:true});router.revalidate();})):()=>{};
   const view=render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}><RouterProvider router={router}/></AttachmentUrlProvider>);
   async function go(target:string){
     await act(async()=>{await router.navigate(target);});
@@ -94,7 +108,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   }
   function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
   function close(){
-    view.unmount();router.dispose();transport.dispose();urls.dispose();restoreAddress();window.fetch=originalFetch;
+    view.unmount();restoreProvider();restoreAddress();router.dispose();transport.dispose();urls.dispose();window.fetch=originalFetch;
     expect(unexpectedFetch).not.toHaveBeenCalled();
   }
   return {baseline,flow,router,go,read,currentTopic,close};
@@ -1721,4 +1735,244 @@ describe("P3 real Owner interactions",()=>{
       await visible('.system-state[data-status="400"]');
     }finally{f.close();}
   },60_000);
+});
+
+describe("P3 canonical Auth and mail interactions",()=>{
+  type AccountData=Awaited<ReturnType<typeof import("../../routes/settings-account").loader>>["data"];
+  const accountPath="/en/settings/account";
+  const authMount=(path:string,actor:PreviewActor="guest",mail: P2ScenarioProfile["mail"]="accepted",google:P2GoogleScenario="existing")=>
+    mount(path,actor,false,{mail},undefined,undefined,{google});
+  function fill(form:HTMLElement,fields:Record<string,string>){
+    for(const [key,value] of Object.entries(fields))fireEvent.change(element('input[name='+JSON.stringify(key)+']',form),{target:{value}});
+  }
+  const session=async(f:Awaited<ReturnType<typeof mount>>)=>(await f.flow.runtime.getSession(new Headers())).session;
+  async function signOut(f:Awaited<ReturnType<typeof mount>>){
+    fireEvent.click(await visible(".auth-sign-out"));
+    await waitFor(async()=>expect(await session(f)).toBeNull());
+    await visible('.auth-controls[data-state="guest"]');
+  }
+  async function signIn(email:string,password:string){
+    const form=await visible<HTMLFormElement>("form.credential-form");
+    fill(form,{email,password});
+    await clickSubmit(form);
+  }
+  function proof(value:string|undefined){
+    if(!value)throw new Error("Expected issued synthetic mail proof");
+    return value;
+  }
+
+  it("registers from the header, refuses unverified sign-in, resends and explicitly confirms, then returns to the original topic",async()=>{
+    const target=topicPath(P0_TOPIC_ID), f=await authMount(target);
+    const email="p3-register@preview.invalid",password="Preview-register-2026!";
+    try{
+      fireEvent.click(await visible("a.auth-sign-up"));
+      const form=await visible<HTMLFormElement>("form.credential-form");
+      fill(form,{name:"P3 registered member",email,password});
+      await clickSubmit(form);
+      await visible(".credential-page p[role=status]");
+      expect(await session(f)).toBeNull();
+      const original=proof(f.flow.runtime.verificationProofFor(email));
+      await f.go("/en/sign-in?returnTo="+encodeURIComponent(target));
+      await signIn(email,password);
+      await visible(".credential-error[role=alert]");
+      expect(await session(f)).toBeNull();
+      const resend=await visible('a[href*="resend-verification"]');
+      fireEvent.click(resend);
+      const resendForm=await visible<HTMLFormElement>("form.credential-form");
+      fill(resendForm,{email});
+      await clickSubmit(resendForm);
+      await visible(".credential-page p[role=status]");
+      const latest=proof(f.flow.runtime.verificationProofFor(email));
+      expect(latest).not.toBe(original);
+      const path=(token:string)=>"/en/verify-email?"+new URLSearchParams({token,returnTo:target});
+      await f.go(path(original));
+      await visible("#verification-heading");
+      await visible(".credential-error[role=alert]");
+      expect(browserAddress().read().searchParams.has("token")).toBe(false);
+      await f.go("/en");
+      await f.go(path(latest));
+      const confirm=await visible<HTMLButtonElement>("main.credential-page button.credential-submit");
+      expect(browserAddress().read().searchParams.has("token")).toBe(false);
+      expect(await session(f)).toBeNull();
+      expect(f.flow.runtime.verificationProofFor(email)).toBe(latest);
+      fireEvent.click(confirm);
+      await visible("main.credential-page p.credential-hint");
+      expect(f.flow.runtime.verificationProofFor(email)).toBeUndefined();
+      expect(await session(f)).toBeNull();
+      expect(document.body).not.toHaveTextContent(latest);
+      await f.go("/en/sign-in?returnTo="+encodeURIComponent(target));
+      await signIn(email,password);
+      await waitFor(()=>expect(f.router.state.location.pathname).toBe(target));
+      expect((await session(f))?.user).toMatchObject({email,emailVerified:true});
+      await visible('.auth-controls[data-state="signed-in"]');
+      await signOut(f);
+      await act(async()=>{await f.router.navigate(accountPath);});
+      await visible('.system-state[data-status="401"]');
+    }finally{f.close();}
+  },60_000);
+
+  it.each(["disabled","rejected","unavailable","uncertain"] as const)("keeps the neutral public registration/resend/recovery acknowledgement under %s local mail",async mail=>{
+    const f=await authMount("/en/sign-up","guest",mail);
+    const email="p3-mail-"+mail+"@preview.invalid";
+    try{
+      const form=await visible<HTMLFormElement>("form.credential-form");
+      fill(form,{name:"Synthetic mail outcome",email,password:"Preview-mail-2026!"});
+      await clickSubmit(form);
+      await visible(".credential-page p[role=status]");
+      expect(await session(f)).toBeNull();
+      expect(f.flow.runtime.verificationProofFor(email)).toBeTruthy();
+      await f.go("/en/resend-verification");
+      const resend=await visible<HTMLFormElement>("form.credential-form");
+      fill(resend,{email});
+      await clickSubmit(resend);
+      await visible(".credential-page p[role=status]");
+      await f.go("/en/forgot-password");
+      const forgot=await visible<HTMLFormElement>("form.credential-form");
+      fill(forgot,{email:f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!.identity.email});
+      await clickSubmit(forgot);
+      await visible(".credential-page p[role=status]");
+      expect(f.flow.runtime.credentialProofFor(f.baseline.actorIds.member,"password-reset")).toBeTruthy();
+      expect(await session(f)).toBeNull();
+    }finally{f.close();}
+  },30_000);
+
+  it("recovers a verified credential through real forgot/reset controls, consumes proof, and uses only the replacement password",async()=>{
+    const f=await authMount("/en/sign-in");
+    const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+    const email=member.identity.email,newPassword="P3-recovered-2026!";
+    try{
+      fireEvent.click(await visible('a[href*="forgot-password"]'));
+      const forgot=await visible<HTMLFormElement>("form.credential-form");
+      fill(forgot,{email});
+      await clickSubmit(forgot);
+      await visible(".credential-page p[role=status]");
+      const first=proof(f.flow.runtime.credentialProofFor(member.identity.id,"password-reset"));
+      await f.go("/en/sign-in");
+      await f.go("/en/forgot-password");
+      const again=await visible<HTMLFormElement>("form.credential-form");
+      fill(again,{email});
+      await clickSubmit(again);
+      await visible(".credential-page p[role=status]");
+      const latest=proof(f.flow.runtime.credentialProofFor(member.identity.id,"password-reset"));
+      expect(latest).not.toBe(first);
+      await f.go("/en/reset-password#token="+encodeURIComponent(first));
+      const stale=await visible<HTMLFormElement>("form.credential-form");
+      expect(browserAddress().read().hash).toBe("");
+      fill(stale,{newPassword});
+      await clickSubmit(stale);
+      await visible("main.credential-page [role=alert]");
+      // Reopen the newer mail fragment on the already mounted actual page.
+      await f.go("/en/reset-password#token="+encodeURIComponent(latest));
+      const reset=await visible<HTMLFormElement>("form.credential-form");
+      expect(browserAddress().read().hash).toBe("");
+      fill(reset,{newPassword});
+      await clickSubmit(reset);
+      await visible("main.credential-page [role=status]");
+      expect(f.flow.runtime.credentialProofFor(member.identity.id,"password-reset")).toBeUndefined();
+      expect(f.flow.runtime.previewSessions().filter(row=>row.userId===member.identity.id)).toHaveLength(0);
+      expect(await session(f)).toBeNull();
+      await f.go("/en/sign-in");
+      await signIn(email,member.credentialPassword!);
+      await visible(".credential-error[role=alert]");
+      await signIn(email,newPassword);
+      await visible('.auth-controls[data-state="signed-in"]');
+      expect((await session(f))?.user.id).toBe(member.identity.id);
+      await signOut(f);
+    }finally{f.close();}
+  },60_000);
+
+  it.each(["existing","new-account","provider-denied"] as const)("uses real Google signup control and local provider callback for %s",async google=>{
+    const f=await authMount("/en/sign-up","guest","accepted",google);
+    try{
+      fireEvent.click(await visible(".credential-google"));
+      if(google==="provider-denied"){
+        await visible(".credential-error[role=alert]");
+        expect(await session(f)).toBeNull();
+        expect(f.router.state.location.pathname).toBe("/en/sign-up");
+      }else{
+        await visible('.auth-controls[data-state="signed-in"]');
+        const user=(await session(f))?.user;
+        expect(user?.id).toBe(google==="existing"?"sample-author":"preview-google-registered");
+        expect(f.router.state.location.pathname).toBe("/en");
+        await signOut(f);
+      }
+    }finally{f.close();}
+  },30_000);
+
+  it("creates the missing password, confirms both email-change phases and unlinks Google through real own-account forms",async()=>{
+    const f=await authMount(accountPath,"owner");
+    const account=()=>f.router.state.loaderData["routes/settings-account"] as AccountData;
+    const id=f.baseline.ownerUserId,email=f.baseline.users.find(row=>row.identity.id===id)!.identity.email;
+    const newEmail="p3-owner-new@preview.invalid",password="P3-created-password!";
+    try{
+      await visible(".settings-account");
+      await waitFor(()=>expect(account()).toMatchObject({accountId:id,hasPassword:false,linkedMethods:["google"]}));
+      const create=await visible<HTMLFormElement>('section[aria-labelledby="settings-account-methods"] form');
+      await clickSubmit(create);
+      await waitFor(()=>expect(f.flow.runtime.credentialProofFor(id,"password-create")).toBeTruthy());
+      const token=proof(f.flow.runtime.credentialProofFor(id,"password-create"));
+      await f.go(accountPath+"#token="+encodeURIComponent(token));
+      const form=await visible<HTMLFormElement>('section[aria-labelledby="settings-account-methods"] form');
+      await waitFor(()=>expect(element('input[name="newPassword"]',form)).toBeEnabled());
+      expect(browserAddress().read().hash).toBe("");
+      fill(form,{newPassword:password});
+      await clickSubmit(form);
+      await waitFor(()=>expect(account()).toMatchObject({hasPassword:true,linkedMethods:expect.arrayContaining(["google","password"])}));
+      const current=account().sessionId;
+      const change=await visible<HTMLFormElement>(".settings-email-form");
+      fill(change,{newEmail});
+      await clickSubmit(change);
+      await waitFor(()=>expect(account().pendingEmailChange?.phase).toBe("old-address"));
+      expect(account().email).toBe(email);
+      for(const phase of ["old-address","new-address"] as const){
+        expect(account().pendingEmailChange?.phase).toBe(phase);
+        const token=proof(f.flow.runtime.emailChangeProofFor(id));
+        await f.go(accountPath+"#"+new URLSearchParams({purpose:"email-change",token}));
+        const confirm=await visible<HTMLFormElement>('section[aria-labelledby="account-email-heading"] form:not(.settings-email-form)');
+        expect(browserAddress().read().hash).toBe("");
+        await clickSubmit(confirm);
+        await waitFor(()=>expect(account().pendingEmailChange?.phase??null).toBe(phase==="old-address"?"new-address":null));
+        expect(account().email).toBe(phase==="old-address"?email:newEmail);
+        expect(account().sessionId).toBe(current);
+      }
+      const emailSection=await visible('section[aria-labelledby="account-email-heading"]');
+      expect(emailSection).toHaveTextContent(newEmail);
+      const unlink=element<HTMLFormElement>("form:not(.settings-email-form)",emailSection);
+      await clickSubmit(unlink);
+      await waitFor(()=>expect(account().linkedMethods).toEqual(["password"]));
+      expect(account().sessionId).toBe(current);
+      await signOut(f);
+      await f.go("/en/sign-in");
+      await signIn(newEmail,password);
+      await visible('.auth-controls[data-state="signed-in"]');
+      expect((await session(f))?.user.id).toBe(id);
+    }finally{f.close();}
+  },60_000);
+
+  it("links Google explicitly, changes an existing password and revokes all other sessions without ending the current one",async()=>{
+    const f=await authMount(accountPath,"member");
+    const account=()=>f.router.state.loaderData["routes/settings-account"] as AccountData;
+    const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+    try{
+      const link=await visible(".auth-google-link");
+      fireEvent.click(link);
+      await waitFor(()=>expect(account().linkedMethods).toEqual(expect.arrayContaining(["password","google"])));
+      const password=intentForm("change-password");
+      const updated="P3-changed-password!";
+      fill(password,{currentPassword:member.credentialPassword!,newPassword:updated});
+      await clickSubmit(password);
+      await waitFor(()=>expect(f.router.state.actionData?.["routes/settings-account"]).toMatchObject({saved:"change-password"}));
+      await act(async()=>{
+        const response=await window.fetch("/api/auth/sign-in/email",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({email:member.identity.email,password:updated})});
+        expect(response.status).toBe(200);
+        await f.router.revalidate();
+      });
+      const id=account().sessionId;
+      await clickSubmit(await visible<HTMLFormElement>(".settings-account-revoke-all"));
+      await waitFor(()=>expect(account().sessions).toEqual([expect.objectContaining({id,current:true})]));
+      expect(f.flow.runtime.previewSessions().filter(row=>row.userId===member.identity.id).map(row=>row.id)).toEqual([id]);
+      expect((await session(f))?.session.id).toBe(id);
+    }finally{f.close();}
+  },45_000);
 });
