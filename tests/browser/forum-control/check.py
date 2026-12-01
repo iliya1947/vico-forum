@@ -1154,8 +1154,14 @@ def run():
             assert refreshed.status == 200, "Stage G native refresh failed"
             both = refreshed.json()
             token = both["access_token"]
+        def g_assert_public_step(step):
+            names = {condition["name"] for condition in step["preconditions"]}
+            assert names and not names.intersection({"facts", "accountCommand", "authorizationPosition", "targetAuthorization", "updatedAt", "issuerFloor"})
+            assert "dependencies" not in step
         def g_prepare(op, fields):
-            return prepare_group("single", [[(op, fields)]])
+            prepared = prepare_group("single", [[(op, fields)]])
+            g_assert_public_step(prepared["targets"][0]["steps"][0])
+            return prepared
         def g_write(op, fields):
             prepared = g_prepare(op, fields)
             result = call_write(op, coords(prepared, 0, 0))
@@ -1206,8 +1212,13 @@ def run():
         rename_args = {"roleId": g_role, "displayName": "Stage G role C"}
         causal_measure_args = {"userId": g_target, "reason": "Causal role then measure",
             "restrictions": ["replies.create"], "expiresAt": None}
-        auth_inspection = completed_tool("inspect_rename_custom_role", rename_args)["inspection"]
+        auth_result = completed_tool("inspect_rename_custom_role", rename_args)
+        auth_inspection = auth_result["inspection"]
         measure_inspection = completed_tool("inspect_create_measure", causal_measure_args)["inspection"]
+        g_assert_public_step(auth_inspection)
+        g_assert_public_step(measure_inspection)
+        inspected_status = observe_publication(token, "read_request_status", {"requestId": auth_result["requestId"]})
+        assert inspected_status["receipt"]["inspection"] == auth_inspection
         for pair in [(auth_inspection, measure_inspection), (measure_inspection, auth_inspection)]:
             bulk_args = {"mode": "bulk", "targets": [{"steps": [i["inspectionId"]]} for i in pair]}
             rejected = mcp(token, "tools/call", {"name": "prepare_task",
@@ -1218,6 +1229,9 @@ def run():
         causal = completed_tool("prepare_task", {"mode": "compound", "targets": [{"steps": [
             auth_inspection["inspectionId"], measure_inspection["inspectionId"]]}]})["task"]
         assert causal["targets"][0]["steps"][1]["after"] == [0]
+        for step in causal["targets"][0]["steps"]:
+            g_assert_public_step(step)
+        assert completed_tool("read_task_status", {"taskId": causal["taskId"]})["task"] == causal
         renamed = call_write("rename_custom_role", coords(causal, 0, 0))
         measured = call_write("create_measure", coords(causal, 0, 1))
         assert renamed["status"] == measured["status"] == "committed" and renamed["changed"] and measured["changed"]
