@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD, correction in progress (Лена).** G-F01–G-F06 source-closed on reviewed `90b50e87`; G-F07–G-F11 remain one open package. WIP exact head `c2d2a9da7bed492307ac34703a26d42dfec9ae9f`: implementation blocks G-F07–G-F10 recorded; G-F11, remaining F08 parity and whole-stage self-check pending. No handoff or CI/acceptance. Stage H blocked.
+**Stage G #411 — HOLD, correction in progress (Лена).** G-F01–G-F06 source-closed on reviewed `90b50e87`; G-F07–G-F11 remain one open package. WIP exact head `9e493e8377092b6d811bb84fe08f4145d15753af`: implementation blocks G-F07–G-F11 recorded, including remaining F08 parity; whole-stage author self-check pending. No handoff or CI/acceptance. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена продолжает **единый correction package G-F07–G-F11** по `stages/G/REVIEW.md`. Implementation blocks G-F07–G-F10 recorded in [CORRECTION.md](stages/G/CORRECTION.md). Следующая подзадача по команде владельца — G-F11 (all 13 writes equal-initial-state canonical web parity, History and notifications); resolve remaining F08 applicability/normalization parity boundaries and perform whole-Stage source self-check before final handoff. Один final stable exact head передаётся Мире только после завершения всего пакета. CI/acceptance запрещены до полного source-review Миры без открытых findings; Stage H не начинать.
+Лена продолжает **единый correction package G-F07–G-F11** по `stages/G/REVIEW.md`. Implementation blocks G-F07–G-F11 recorded in [CORRECTION.md](stages/G/CORRECTION.md). Следующая подзадача по команде владельца — полный cumulative Stage G author source self-check against PLAN/product/current source of truth, including all 11 findings, changed files and reverse consumers, regression/fixture/schema/type contracts, receipt/replay/reference/privacy boundaries and browser budget ledger. Исправить все подтверждённые дефекты до handoff. Один final stable exact head передаётся Мире только после завершения всего пакета. CI/acceptance запрещены до полного source-review Миры без открытых findings; Stage H не начинать.
 
 ## Независимая финальная проверка
 
