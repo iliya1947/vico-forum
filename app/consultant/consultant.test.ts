@@ -14,7 +14,7 @@ import { sourceFingerprint } from "../localization/fingerprint";
 import { localeContext } from "../localization/request-context";
 import { localeRegistry } from "../localization/registry";
 import { resolveExplicitLocale } from "../localization/resolver";
-import { forumReaderContext, forumRetrievalContext } from "../forum/request-context";
+import { forumReaderContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../forum/request-context";
 import { ForumRetrievalService } from "../../db/forum-retrieval";
 import type { PublicRetrievalSource } from "../../db/forum-retrieval-source";
 import { userMeasureContext, type UserMeasureCapability } from "../measures/request-context";
@@ -72,6 +72,10 @@ function setup(options: {
   const has = vi.fn(async () => { throw Error("a second permission lookup is not permitted"); });
   const forUser = vi.fn(() => ({ resolve, has }));
   context.set(authorizationContext, { forUser } as unknown as AuthorizationManagementCapability);
+  const freshSession = vi.fn<(session: AuthSession) => Promise<boolean>>(async () => true);
+  const freshAuthorization = vi.fn(async () => snapshot(options.permissions ?? INITIAL_ROLE_GRANTS.user, options.role, options.owner));
+  context.set(forumRetrievalSessionFreshnessContext, freshSession);
+  context.set(forumRetrievalFreshAuthorizationContext, freshAuthorization);
   const readTopicPage = vi.fn<ForumReader["readTopicPage"]>(async () => undefined);
   const readSection = vi.fn<ForumReader["readSection"]>(async () => undefined);
   const readCategory = vi.fn<ForumReader["readCategory"]>(async () => undefined);
@@ -82,7 +86,7 @@ function setup(options: {
   const assertActive = vi.fn<(id: string) => Promise<void>>(async () => undefined);
   const deps = createConsultantDependencies(context, assertActive, options.enabled ?? true);
   context.set(consultantDependenciesContext, deps);
-  return { context, deps, locale, resolve, has, forUser, assertActive, readTopicPage, readSection, readCategory, readHomepage, activeRestrictions };
+  return { context, deps, locale, resolve, has, forUser, assertActive, freshSession, freshAuthorization, readTopicPage, readSection, readCategory, readHomepage, activeRestrictions };
 }
 function request(body: unknown = base, options: { method?: string; origin?: string | null; type?: string; locale?: string; raw?: boolean } = {}) {
   const method = options.method ?? "POST";
@@ -427,6 +431,7 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(JSON.stringify(result)).not.toContain("Ordinary public author");
     expect(adapter.search).toHaveBeenCalledWith("EPIPE", 50);
     expect(env.assertActive).toHaveBeenCalledTimes(2);
+    expect(env.freshSession).toHaveBeenCalledTimes(1);
     expect((await ask(env, "Where are my bookmarks?")).cards[0]?.href).toBe("/en/bookmarks");
     expect(adapter.search).toHaveBeenCalledTimes(1);
     expect((await ask(env, "Find more", { kind: "search", term: "EPIPE" })).moreHref).toBe("/en/search?q=EPIPE");
@@ -475,5 +480,13 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect((await ask(denied, "Suggest a title for EPIPE", { kind: "editor", destination: "help" })).kind).toBe("fallback");
     expect(deniedAdapter.search).not.toHaveBeenCalled();
     expect(deniedAdapter.helpSearch).not.toHaveBeenCalled();
+    const revoked = setup();
+    withRetrieval(revoked, [{ ...source("help"), sectionId: null }]);
+    revoked.freshAuthorization.mockResolvedValue(snapshot([]));
+    const current = await ask(revoked, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
+    expect(current.kind).toBe("fallback");
+    expect(current.cards.every(card => !card.labelKey.startsWith("retrievalSuggested"))).toBe(true);
+    expect(revoked.resolve).toHaveBeenCalledTimes(1);
+    expect(revoked.freshAuthorization).toHaveBeenCalledExactlyOnceWith(actor);
   });
 });

@@ -9,10 +9,11 @@ import { authorizationContext } from "../authorization/request-context";
 import { localeContext } from "../localization/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
-import { forumRetrievalAdmissionContext, forumRetrievalContext } from "./request-context";
+import { forumRetrievalAdmissionContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "./request-context";
 import { helpSolutionsCategoryAction } from "./actions.server";
 import { decodeSearchRelated } from "./retrieval-view";
-import { ForumRetrievalService } from "../../db/forum-retrieval";
+import { ForumRetrievalService, type FixtureSemanticLookup } from "../../db/forum-retrieval";
+import type { UserAuthorization } from "../../db/authorization-repository";
 import { buildRetrievalIndexDocument } from "../../db/forum-retrieval-document";
 import type { PublicRetrievalSource } from "../../db/forum-retrieval-source";
 import type { ForumReader } from "../../db/forum-repository";
@@ -37,8 +38,17 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     formatting: { locale: "en", timeZone: "UTC" }, nativeName: "English", presentationMetadata: {} });
   const assertActive = vi.fn<(actor: string) => Promise<void>>(async () => undefined);
   context.set(forumRetrievalAdmissionContext, assertActive);
+  // The initial view deliberately remains cached even after a late revoke.
   const has = vi.fn(async () => options.permission !== false);
   context.set(authorizationContext, { forUser: () => ({ has }) } as never);
+  const freshSession = vi.fn<(session: AuthSession) => Promise<boolean>>(async () => true);
+  const freshAuthorization = vi.fn<(actorId: string) => Promise<UserAuthorization>>(async () => ({
+    role: { id: "role", slug: "role", displayName: "Role", isSystem: false },
+    explicitAssignment: false, grants: [], overrides: {},
+    effectivePermissions: options.permission !== false ? ["forum.topic.create"] : [],
+  }));
+  context.set(forumRetrievalSessionFreshnessContext, freshSession);
+  context.set(forumRetrievalFreshAuthorizationContext, freshAuthorization);
   const restrictions = vi.fn<() => Promise<UserMeasureRestrictionId[]>>(async () => []);
   context.set(userMeasureContext, { activeRestrictions: restrictions } as never);
   const native = source("native", "EPIPE", "section");
@@ -55,7 +65,7 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     authorName: "Public author", sourceLocale: "en", postCount: 1, activityAt: date,
     category: { id: "category", name: "Category" }, section: { id: "section", name: "Section" }, tags: [] }]);
   const helpSearch = vi.fn<ForumReader["searchHelpSolutionsSimilar"]>(async () => []);
-  const lookup = vi.fn(async (_scope: "forum" | "help", _query: string, _signal: AbortSignal) =>
+  const lookup = vi.fn<FixtureSemanticLookup["lookup"]>(async () =>
     identities.map(item => ({ ...item, similarity: 0.95 })));
   const service = new ForumRetrievalService({ search, searchHelpSolutionsSimilar: helpSearch }, {
     ...(options.fixture === false ? {} : { fixture: { modelId: "fixture:routes", lookup } }),
@@ -65,7 +75,7 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     }),
   });
   context.set(forumRetrievalContext, service);
-  return { context, lookup, search, helpSearch, assertActive, has, restrictions, binding: await consultantSessionBinding(signed) };
+  return { context, lookup, search, helpSearch, assertActive, has, freshSession, freshAuthorization, restrictions, binding: await consultantSessionBinding(signed) };
 }
 function relatedRequest(binding: string | null, body: unknown = { query: "EPIPE" }, overrides: Record<string, string> = {}) {
   return new Request(origin + "/en/search/related", { method: "POST",
@@ -97,6 +107,7 @@ describe("U4 signed-in progressive retrieval resource", () => {
     expect(env.search).toHaveBeenCalledWith("EPIPE", 50);
     expect(env.assertActive).toHaveBeenCalledTimes(2);
     expect(env.lookup).toHaveBeenCalledTimes(1);
+    expect(env.freshSession).toHaveBeenCalledExactlyOnceWith(session);
     expect(decodeSearchRelated(result, "en", "different query")).toBeNull();
     expect(decodeSearchRelated({ query: "EPIPE", cards: [{ ...cards![0], href: "https://evil.example" }] }, "en", "EPIPE")).toBeNull();
   });
@@ -154,9 +165,14 @@ describe("U4 guarded Help similarity", () => {
     expect(disabled.lookup).not.toHaveBeenCalled();
     expect(disabled.assertActive).not.toHaveBeenCalled();
     const env = await setup();
-    env.has.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    env.freshAuthorization.mockResolvedValueOnce({
+      role: { id: "role", slug: "role", displayName: "Role", isSystem: false },
+      explicitAssignment: false, grants: [], overrides: {}, effectivePermissions: [],
+    });
     expect(await helpSolutionsCategoryAction({ request: checkHelp(env.binding), params: { locale: "en", categoryId: "help-solutions" }, context: env.context }))
       .toMatchObject({ data: { error: "forbidden" }, init: { status: 403 } });
+    expect(env.has).toHaveBeenCalledTimes(1);
+    expect(env.freshAuthorization).toHaveBeenCalledExactlyOnceWith("actor");
   });
 
   it("requires a current explicit similarity submission and checks authoring restrictions before and after lookup", async () => {

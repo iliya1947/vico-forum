@@ -4,7 +4,7 @@ import { authorizationForRequest, authorizationOwnerContext } from "../authoriza
 import { isBoundOwner } from "../authorization/owner";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { AuthorizationNotFoundError } from "../../db/authorization-repository";
-import { AccountMissingError } from "../../db/account-state";
+import { AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { forumReaderForRequest, forumRetrievalContext, forumRetrievalFreshAuthorizationContext, forumRetrievalSessionFreshnessContext } from "../forum/request-context";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { localeContext } from "../localization/request-context";
@@ -19,7 +19,8 @@ export function createConsultantDependencies(context: RouterContextProvider,
     session: () => authSessionForRequest(context),
     async freshSession(session: NonNullable<ReturnType<typeof authSessionForRequest>>) {
       const read = context.get(forumRetrievalSessionFreshnessContext);
-      return read ? read(session) : false;
+      if (!read) throw new AccountStateUnavailableError();
+      return read(session);
     },
     locale: () => context.get(localeContext).translationLocale,
     routing: () => administrativeRoutingForRequest(context),
