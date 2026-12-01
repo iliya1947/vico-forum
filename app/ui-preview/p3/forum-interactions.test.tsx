@@ -1168,3 +1168,189 @@ describe("P3 original forum screens with P2 controller and real route actions",(
     }finally{f.close();}
   },30_000);
 });
+
+describe("P3 real Help Signals and Security Attention",()=>{
+  const queuePath=(group:string)=>"/en/attention?mode=signals&group="+group;
+  const securityPath="/en/attention?mode=security&group=attachments";
+
+  it("reviews all Help queue groups, follows the topic and resolves duplicate appeals through the original controls",async()=>{
+    const openId="preview-help-open",solvedId="preview-help-solved";
+    const f=await mount(topicPath(openId));
+    const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
+    async function switchTo(actor:"member"|"moderator",destination:string){
+      const user=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds[actor])!;
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:user.identity.email,password:user.credentialPassword})).status).toBe(200);
+        await f.router.navigate(destination);
+      });
+      expect(f.router.state.errors).toBeNull();
+    }
+    // Signal creation/withdrawal are canonical actions without current visible
+    // submit controls. Do not invent a preview-only form to seed the real queue.
+    async function topicAction(id:string,fields:Record<string,string>){
+      const formData=new FormData();
+      for(const [key,value] of Object.entries(fields))formData.set(key,value);
+      await act(async()=>{await f.router.navigate(topicPath(id),{formMethod:"post",formData});});
+      expect(f.router.state.errors).toBeNull();
+    }
+    const signal=(id:string,kind:string,fields:Record<string,string>={})=>topicAction(id,{
+      intent:"submitHelpSignal",kind,explanation:"P3 signal "+kind,...fields
+    });
+    async function group(id:string){
+      const link=await visible('.attention-group-nav a[href="'+queuePath(id)+'"]');
+      fireEvent.click(link);
+      await waitFor(()=>expect(attention().group).toBe(id));
+    }
+    async function resolveCase(caseId:string,intent:string){
+      const form=await waitFor(()=>{
+        const form=element<HTMLFormElement>('form.attention-case-actions:has(input[name="caseId"][value="'+caseId+'"])');
+        expect(form).toBeVisible();return form;
+      });
+      await clickSubmit(form,'button[name="intent"][value="'+intent+'"]');
+      await waitFor(()=>expect(attention().queue?.cases.some(row=>row.id===caseId)).toBe(false));
+    }
+    try{
+      await visible("main.topic-shell");
+      await signal(openId,"needs-details");
+      const visibility={signalKinds:["needs-details" as const],appeals:false};
+      const withdrawn=(await f.read(reader=>reader.readHelpAttentionCases("needs-details",visibility))).cases[0]!;
+      expect(withdrawn.topicId).toBe(openId);
+      await topicAction(openId,{intent:"withdrawHelpSignal",signalId:withdrawn.id});
+      expect((await f.read(reader=>reader.readHelpSignal(withdrawn.id)))?.status).toBe("withdrawn");
+      await signal(openId,"needs-details");
+      await signal(openId,"duplicate",{proposedOriginalTopicId:solvedId});
+      await signal(solvedId,"needs-review");
+      await signal(solvedId,"solution-outdated");
+      expect((await f.read(reader=>reader.readTopicPage(openId)))?.needsDetails).toBe(false);
+      expect((await f.read(reader=>reader.readTopicPage(openId)))?.duplicateOf).toBeNull();
+      await act(async()=>{await f.router.navigate(queuePath("mixed"));});
+      await visible('.system-state[data-status="403"]');
+
+      await switchTo("moderator",queuePath("mixed"));
+      await visible(".attention-center-page");
+      expect(attention().counts).toMatchObject({"needs-details":1,duplicate:1,"needs-review":1,"solution-outdated":1,mixed:2,appeals:0});
+      expect(attention().queue?.cases).toHaveLength(4);
+      await group("needs-details");
+      const details=attention().queue!.cases[0]!;
+      expect(details.kind).toBe("needs-details");
+      const card=element(".attention-case");
+      expect(card.querySelector('a[href="'+topicPath(openId)+'"]')).not.toBeNull();
+      expect(card.querySelector('a[href="/en/users/'+f.baseline.actorIds.member+'"]')).not.toBeNull();
+      await resolveCase(details.id,"acceptHelpSignal");
+      expect((await f.read(reader=>reader.readTopicPage(openId)))?.needsDetails).toBe(true);
+      await group("solution-outdated");
+      const outdated=attention().queue!.cases[0]!;
+      await resolveCase(outdated.id,"rejectHelpSignal");
+      expect((await f.read(reader=>reader.readHelpSignal(outdated.id)))?.status).toBe("rejected");
+      await group("needs-review");
+      const review=attention().queue!.cases[0]!;
+      expect(review.targetPostId).toBe("preview-help-answer");
+      const reviewForm=element<HTMLFormElement>("form.attention-case-actions");
+      await clickSubmit(reviewForm,'button[value="acceptHelpSignal"]');
+      await waitFor(()=>expect(attention().queue?.cases.map(row=>row.type)).toEqual(["review-status"]));
+      const guidance=await visible(".attention-case-guidance");
+      const reviewCard=guidance.closest(".attention-case")!;
+      expect(reviewCard.querySelector("form")).toBeNull();
+      fireEvent.click(element('a[href="'+topicPath(solvedId)+'#post-preview-help-answer"]',reviewCard));
+      await visible("main.topic-shell");
+      expect(f.router.state.location.hash).toBe("#post-preview-help-answer");
+      await openTools(".topic-admin-tools");
+      const answer=()=>f.currentTopic().posts.find(row=>row.id==="preview-help-answer");
+      expect(answer()).toMatchObject({solutionModerationStatus:"needs-review"});
+      const markOutdated=intentForm("markSolutionOutdated");
+      fireEvent.change(element('textarea[name="outdatedReason"]',markOutdated),{target:{value:"P3 obsolete answer"}});
+      await clickSubmit(markOutdated);
+      await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:"outdated",solutionOutdatedReason:"P3 obsolete answer"}));
+      await openTools(".topic-admin-tools");
+      await clickSubmit(intentForm("clearSolutionModeration"));
+      await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:null}));
+      await f.go(queuePath("duplicate"));
+      const duplicate=attention().queue!.cases[0]!;
+      expect(duplicate.original?.id).toBe(solvedId);
+      await resolveCase(duplicate.id,"acceptHelpSignal");
+      expect((await f.read(reader=>reader.readTopicPage(openId)))?.duplicateOf?.id).toBe(solvedId);
+      for(const intent of ["rejectHelpDuplicateAppeal","acceptHelpDuplicateAppeal"]){
+        await switchTo("member",topicPath(openId));
+        const appeal=await visible<HTMLFormElement>("form.help-duplicate-appeal-form");
+        fireEvent.change(element('textarea[name="explanation"]',appeal),{target:{value:"P3 different question"}});
+        await clickSubmit(appeal);
+        await visible(".help-duplicate-appeal-pending");
+        expect(f.currentTopic().duplicateDisputed).toBe(true);
+        await switchTo("moderator",queuePath("appeals"));
+        const item=attention().queue!.cases[0]!;
+        expect(item).toMatchObject({type:"appeal",topicId:openId});
+        await resolveCase(item.id,intent);
+        const current=await f.read(reader=>reader.readTopicPage(openId));
+        expect(current?.duplicateDisputed).toBe(false);
+        if(intent==="acceptHelpDuplicateAppeal")expect(current?.duplicateOf).toBeNull();
+        else expect(current?.duplicateOf?.id).toBe(solvedId);
+      }
+      await group("mixed");
+      expect(attention().queue?.cases).toEqual([]);
+      await f.go(queuePath("needs-details")+"&page=1");
+      fireEvent.click(await visible('.attention-case-pagination a[href="'+queuePath("needs-details")+'"]'));
+      await waitFor(()=>expect(attention().queue?.page).toBe(0));
+    }finally{f.close();}
+  },90_000);
+
+  it("records a real suspicious upload and exposes only authorized Security event controls",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID));
+    const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
+    try{
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      const fileInput=element<HTMLInputElement>('input[type="file"]',reply);
+      await waitFor(()=>expect(fileInput).toBeEnabled());
+      const file=new NativeFile(["not a PNG"],"security-example.png",{type:"image/png"});
+      fireEvent.change(fileInput,{target:{files:[file]}});
+      const failure=await visible(".markdown-editor-attachment.is-error");
+      expect(failure).toHaveTextContent("The file contents do not match a valid supported file of this type.");
+      fireEvent.click(within(failure).getByRole("button",{name:"Remove",exact:true}));
+      await act(async()=>{await f.router.navigate(securityPath);});
+      await visible('.system-state[data-status="403"]');
+      const owner=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.owner)!;
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:owner.identity.email,password:owner.credentialPassword})).status).toBe(200);
+        await f.router.navigate(queuePath("needs-details"));
+      });
+      fireEvent.click(await visible('.attention-mode-nav a[href="/en/attention?mode=security"]'));
+      const card=await visible(".attention-security-attachment-event");
+      const event=attention().securityQueue!.events[0]!;
+      expect(attention().securityQueue!.events).toHaveLength(1);
+      expect(event).toMatchObject({fileName:file.name,uploadedByUserId:f.baseline.actorIds.member,
+        declaredMime:"image/png",declaredByteSize:file.size,reason:"signature-mismatch"});
+      expect(card).toHaveTextContent(file.name);
+      expect(card).toHaveTextContent(event.reason);
+      const technical=element(".admin-technical-details",card);
+      const button=element<HTMLButtonElement>("button",technical);
+      await waitFor(()=>expect(button).toBeEnabled());
+      if(button.getAttribute("aria-expanded")==="true")fireEvent.click(button);
+      expect(element(".admin-technical-content",technical)).not.toBeVisible();
+      fireEvent.click(button);
+      expect(element(".admin-technical-content",technical)).toBeVisible();
+      expect(technical).toHaveTextContent(event.uploadId);
+      expect(technical).toHaveTextContent(event.uploadedByUserId);
+      fireEvent.click(button);
+      expect(element(".admin-technical-content",technical)).not.toBeVisible();
+      for(const group of ["group2","group3"]){
+        fireEvent.click(await visible('.attention-group-nav a[href="/en/attention?mode=security&group='+group+'"]'));
+        await waitFor(()=>expect(attention().group).toBe(group));
+        expect(attention().securityQueue).toBeNull();
+        expect(document.querySelector(".attention-security-attachment-event")).toBeNull();
+      }
+      fireEvent.click(await visible('.attention-group-nav a[href="'+securityPath+'"]'));
+      await visible(".attention-security-attachment-event");
+      await f.go(securityPath+"&page=1");
+      expect(attention().securityQueue?.events).toEqual([]);
+      fireEvent.click(await visible('.attention-case-pagination a[href="'+securityPath+'"]'));
+      await visible(".attention-security-attachment-event");
+      expect(attention().securityQueue?.events[0]?.id).toBe(event.id);
+    }finally{f.close();}
+  },45_000);
+});
