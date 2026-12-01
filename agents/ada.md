@@ -638,3 +638,79 @@ Empty setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`
 11. После полного self-check передать Business-Мире один stable exact head #410 и author evidence.
 
 U4 не начинать до coordinator PASS U3; merge не выполнять.
+
+
+## U3 correction 1 — public retrieval projection privacy
+
+Business-Мира завершила U3 checkpoint 1 на exact head `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`. [Coordinator review](../stages/user-ai/U3-REVIEW.md)
+
+Решение: **HOLD**.
+
+### Full checkpoint evidence
+
+1. Reviewed all 43 U3 changed files and the complete relevant source classes: projection/document/index, migration/schema/manifest/grants, trigger/writer closure, lifecycle, lease/CAS, stale fencing, backfill/cleanup, Help/Search fallback and fake-provider boundary.
+2. Actual PostgreSQL 17 + pgvector database job PASS.
+3. Database Vitest: 125 files / 2016 tests PASS.
+4. `forum-retrieval-index.test.ts`: 13/13 PASS.
+5. `forum-retrieval-source.test.ts`: 3/3 PASS.
+6. Production schema manifest parity, runtime privilege probes, split-authority web relation provisioning and Worker smokes PASS.
+7. All actually running exact-head generic/regression acceptance PASS.
+8. Main checks was not clean:
+   - initial attempt: one `app/settings/shell.test.tsx` timing failure;
+   - one same-head diagnostic rerun: Settings passed 9/9, but one different `app/forum/content-generation-navigation.test.tsx` timing failure;
+   - both affected test and production blobs are unchanged from accepted U2.
+   These are not assigned as U3 source corrections. Do not touch unrelated code without new causal evidence.
+9. Because Test failed, downstream Build/UI preview/migration metadata/Drizzle parity in the checks job were skipped. Business-Мира will require the normal full checks chain on the correction head.
+
+Coordinator CI/acceptance is not author evidence.
+
+### U3-F01 — OPEN
+
+`db/forum-retrieval-source.ts` currently puts:
+
+```ts
+moderationStatus: "needs-review" | "outdated" | null
+```
+
+into `PublicRetrievalSource.posts[]`, directly from `forum_posts.solution_moderation_status`.
+
+Canonical public behavior already proves the boundary:
+
+1. `outdated` is ordinary-public;
+2. `needs-review` is hidden from ordinary public readers;
+3. `needs-review` is shown only with solution-moderation permission.
+
+See existing `app/forum/public-read.test.tsx` and `app/forum/views.tsx`.
+
+The current U3 document builder does not use this property and no external provider exists yet, so this is not evidence of current external egress. It is nevertheless a defect in the object explicitly defined as `PublicRetrievalSource`, and would carry protected moderation state into later U4/U5 consumers.
+
+### Correction requirements
+
+1. Keep the retrieval source strictly ordinary-public.
+2. `needs-review` must never cross the public retrieval projection boundary.
+3. Preferred bounded fix: remove `moderationStatus` from `RetrievalSourcePost` and from the SQL JSON projection entirely, because no current U3 consumer uses it.
+4. If a moderation-derived public property is retained for a demonstrated U3 reason, it may only contain state visible to an ordinary public reader; protected `needs-review` must be removed before constructing `PublicRetrievalSource`.
+5. Add a real PostgreSQL integration regression:
+   - seed a public topic/answer;
+   - set solution moderation to `needs-review`;
+   - read `readPublicRetrievalSources`;
+   - prove protected moderation state is absent from the returned/serialized projection;
+   - prove `buildRetrievalIndexDocument` input also contains no protected state.
+6. Preserve canonical public `outdated` UI behavior and all existing moderation authorization. Do not weaken or alter those features.
+7. Re-audit all fields emitted by `readPublicRetrievalSources` against ordinary-public visibility; search the whole DTO/query, not only the known property.
+8. Recheck `sourceSignature`, `inputDigest`, index reuse/currentness and tests for accidental dependence on the removed field.
+9. Preserve the already reviewed migration, trigger invalidation, lease/CAS, stale fencing, bounded backfill/cleanup, lexical fallback and fake-provider-only boundaries unless the correction genuinely requires a related change.
+10. Do not change unrelated Settings/content-generation tests or production code to chase the two different CI timing failures.
+11. Do not add U4 hybrid/semantic orchestration or U5 real provider behavior.
+12. Do not change production role memberships or perform production migration.
+13. Full author self-check of the entire U3 result on the new head, not just F01; collect/fix all source defects before handoff.
+14. CI/acceptance не запускать и не анализировать.
+15. Передать Business-Мире один stable exact head #410.
+
+### Production prerequisite outside this correction
+
+**Информация не проверена:** может ли current production `vico_forum_migrator` с фактическими Neon memberships выполнить first-time `CREATE EXTENSION vector`.
+
+Не расширять privileges и не делать production action в U3. Это отдельный production/U6 prerequisite.
+
+U4 не начинать; merge не выполнять.
