@@ -15,9 +15,9 @@ export function accountDependencies(op: AccountWriteTool, args: Record<string, u
 }
 export function accountTarget(op: AccountWriteTool, args: Record<string, unknown>) {
   const reference = createdIdReference(op, args);
-  return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : "role", id: String(args.userId ?? reference?.inspectionId ?? args.roleId ?? args.slug) }
+  return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : reference ? "role-from-receipt" : "role", id: String(args.userId ?? reference?.inspectionId ?? args.roleId ?? args.slug) }
     : op.startsWith("set_") ? { kind: "registration-settings", id: "registration-settings" }
-    : { kind: op === "resolve_measure_appeal" ? "measure-appeal" : op === "create_measure" || op === "deactivate_account" ? "user" : "measure",
+    : { kind: op === "resolve_measure_appeal" ? "measure-appeal" : op === "create_measure" || op === "deactivate_account" ? "user" : reference ? "measure-from-receipt" : "measure",
       id: String(op === "resolve_measure_appeal" ? args.appealId : args.userId ?? reference?.inspectionId ?? args.measureId) };
 }
 export function selectPreparedAccount(manifest: PreparedManifest, step: WriteStepInput, op: AccountWriteTool): AccountPreparation | null {
