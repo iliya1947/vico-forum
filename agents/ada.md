@@ -714,3 +714,58 @@ The current U3 document builder does not use this property and no external provi
 Не расширять privileges и не делать production action в U3. Это отдельный production/U6 prerequisite.
 
 U4 не начинать; merge не выполнять.
+
+
+## U3 correction 1 superseding addendum — F01 + F02
+
+This addendum supersedes the earlier F01-only correction assignment on the **same** reviewed exact head `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`.
+
+Business-Мира completed another exact-head coordinator cycle after the first HOLD record. The new evidence changes the classification of the existing content-generation navigation test: it is now reproducible and is part of the bounded correction package.
+
+### Current HOLD package
+
+1. **U3-F01 — public retrieval projection privacy**
+   - `PublicRetrievalSource.posts[].moderationStatus` can contain protected `needs-review`;
+   - actorless public retrieval must not expose that moderation-only fact;
+   - preferred correction: remove `moderationStatus` from the retrieval source/SQL projection because no current U3 consumer uses it;
+   - add real PostgreSQL regression proving `needs-review` is absent from returned/serialized source and embedding input;
+   - preserve ordinary-public `outdated` UI semantics and all existing moderation authorization;
+   - re-audit the whole retrieval DTO/query for any other permission-only/internal fields;
+   - recheck source signature/input digest/index reuse/currentness after correction.
+
+2. **U3-F02 — content-generation navigation test synchronization**
+   - exact same test `app/forum/content-generation-navigation.test.tsx > does not attach an old page in-flight result to the newly navigated page` failed again on fresh coordinator CI `46555309004`;
+   - same observable failure: new topic's `translationRequesting` is absent at the synchronous assertion after resolving the old topic promise;
+   - this now reproduces twice on the unchanged U3 head;
+   - U3 does not change `content-generation-controls.tsx` or this test, so do **not** change production behavior from this evidence;
+   - after topic-2 action submission is observed, explicitly wait until topic-2 `translationRequesting` is committed to the rendered DOM;
+   - resolve the old topic-1 promise using supported RTL/Vitest async synchronization (`act` / rendered-state wait), not a single bare `Promise.resolve()`;
+   - preserve the original race contract: old `translationUnavailable` must never appear on topic 2, topic-2 requesting remains until its own result, then topic-2 `translationPending` appears;
+   - no skipped test, arbitrary sleep, removed assertion or production workaround;
+   - inspect the complete navigation test file for the same callback-vs-render synchronization assumption.
+
+### Current coordinator evidence
+
+1. Full 43-file U3 source review completed before CI; no other confirmed U3 production defect.
+2. Main checks: migration-history guards, Lint and Typecheck PASS; Test FAIL on F02.
+3. Current database job PASS fully on real disposable PostgreSQL 17 + pgvector.
+4. Database Vitest: 125 files / 2016 tests PASS; U3 retrieval index/source integration PASS.
+5. Production schema manifest parity, runtime privilege probes, split-authority provisioning and Worker smokes PASS.
+6. All actually executing exact-head generic/regression acceptance PASS; no active runs.
+7. Because Test fails first, Build/UI preview/migration metadata/Drizzle parity in main checks are not yet proven on this head; Business-Мира requires full normal CI PASS on the correction head.
+
+### Author self-check after correction
+
+1. Review the entire U3 result relative to accepted U2, not only F01/F02 patches.
+2. Recheck migration/schema/manifest/grants, trigger/writer closure, lifecycle, lease/CAS/stale fencing, backfill/cleanup, lexical fallback and fake-provider-only boundary.
+3. Verify F01 with real/source-level PostgreSQL fixture changes available to the author; do not claim coordinator connected evidence.
+4. Verify F02 test synchronization preserves the substantive old-response isolation semantics.
+5. Re-search all public retrieval DTO fields and the whole navigation test file for same-class defects.
+6. Do not add U4/U5 behavior or external provider egress.
+7. Do not change production role memberships or perform production migration.
+8. CI/acceptance не запускать и не анализировать.
+9. Handoff one stable exact head #410 only after the complete source self-check.
+
+**Информация не проверена:** whether the actual production `vico_forum_migrator` role can perform first-time `CREATE EXTENSION vector`; this remains an external production/U6 prerequisite, not a correction action.
+
+U4 не начинать; #410 не merge.
