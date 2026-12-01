@@ -113,3 +113,45 @@ export const P3_ROUTE_PROBES: readonly P3RouteProbe[] = [
   { id: "routes/under-development", path: "/en/under-development", actor: "guest", expectedStatus: 200 },
   { id: "routes/not-found", path: "/en/p3-missing-page", actor: "guest", expectedStatus: 404 },
 ];
+
+/** Source-audited command catalogue, not a dispatch table. Evidence describes
+ * authored checks, not executed results. Route entries without action exports
+ * remain represented by P3_ROUTE_PROBES; controls submitting to another route
+ * are recorded under their canonical action destination. */
+export interface P3ActionInventoryEntry {
+  readonly id: string;
+  readonly commands: readonly string[];
+  readonly evidence: string;
+  readonly clientAction?: true;
+}
+export const P3_ACTION_INVENTORY: readonly P3ActionInventoryEntry[] = [
+  { id: "routes/auth-api", commands: ["get-session","sign-in/email","sign-up/email","sign-out","sign-in/social","link-social","callback/google","inspect-email-verification","verify-email","send-verification-email","request-password-reset","reset-password","request-password-create","create-password","change-email","confirm-email-change","unlink-account","change-password"], evidence: "P3 canonical Auth and mail interactions; provider-navigation.test.ts; P2 Auth capabilities" },
+  { id: "routes/attachment-upload", commands: ["POST upload","DELETE cancel operation"], evidence: "P3 mention/upload and outage interactions; route-inventory.test.ts" },
+  { id: "routes/api", commands: ["unknown API → 404"], evidence: "route-inventory.test.ts" },
+  { id: "routes/category", commands: ["checkSimilarHelpQuestions","createHelpQuestion"], evidence: "P3 Help creation", clientAction: true },
+  { id: "routes/section", commands: ["create topic"], evidence: "P3 create/edit/reply scenario", clientAction: true },
+  { id: "routes/topic", commands: ["reply","editPost","editTopicTitle","setTopicMute","setTopicBookmark","setTopicWatch","markTopicRead","closeTopic","reopenTopic","pinTopic","unpinTopic","correctTitleSourceLocale","correctPostSourceLocale","readPostHistory","setTopicVisibility","setPostVisibility","moveTopic","generateTopicTitleTranslation","generatePostBodyTranslation","generateExplicitPostBodyTranslation","submitHelpSignal","withdrawHelpSignal","acceptHelpSignal","rejectHelpSignal","confirmHelpDuplicate","removeHelpDuplicate","appealHelpDuplicate","acceptHelpDuplicateAppeal","rejectHelpDuplicateAppeal","markSolved","selectBestAnswer","markSolutionNeedsReview","markSolutionOutdated","clearSolutionModeration"], evidence: "P3 forum/editor, Admin, Help/Attention and cross-cutting scenarios; P2 forum/localization capabilities. Direct topic resolution variants require separate checks from Attention.", clientAction: true },
+  { id: "routes/complaint-submit", commands: ["submit report"], evidence: "P3 Complaint submission; route-inventory.test.ts" },
+  { id: "routes/complaint-priority-settings", commands: ["save priority settings"], evidence: "P3 Owner priority form" },
+  { id: "routes/complaint-triage", commands: ["change priority manual/auto"], evidence: "P3 Complaint triage" },
+  { id: "routes/complaint-activity", commands: ["active heartbeat"], evidence: "P3 Complaint activity; route-inventory.test.ts" },
+  { id: "routes/complaint-review", commands: ["note","decision"], evidence: "P3 Complaint review" },
+  { id: "routes/complaint-result", commands: ["appeal"], evidence: "P3 participant result" },
+  { id: "routes/complaint-appeal-review", commands: ["resolve"], evidence: "P3 reviewer appeal" },
+  { id: "routes/profile", commands: ["save-profile","setUserBlock"], evidence: "P3 own profile and personal filter controls" },
+  { id: "routes/owner-deactivate", commands: ["deactivate"], evidence: "P3 Owner unified profile; route-inventory.test.ts" },
+  { id: "routes/account-measure", commands: ["appeal"], evidence: "P3 measure appeals" },
+  { id: "routes/settings-forum", commands: ["update registration flags"], evidence: "P3 registration policy and closed signup" },
+  { id: "routes/settings-user", commands: ["save-locale"], evidence: "P3 personal settings" },
+  { id: "routes/settings-account", commands: ["change-password","revoke-one","revoke-others"], evidence: "P3 Account security and Auth/mail" },
+  { id: "routes/settings-privacy", commands: ["save-online-visibility"], evidence: "P3 personal settings" },
+  { id: "routes/presence", commands: ["heartbeat"], evidence: "P3 privacy and route-inventory.test.ts" },
+  { id: "routes/notifications", commands: ["open"], evidence: "P3 notification navigation" },
+  { id: "routes/attention", commands: ["acceptHelpSignal","rejectHelpSignal","acceptHelpDuplicateAppeal","rejectHelpDuplicateAppeal"], evidence: "P3 Help Signals and Security Attention" },
+  { id: "routes/admin-measures", commands: ["create"], evidence: "P3 measure controls" },
+  { id: "routes/admin-measure", commands: ["change","lift","review"], evidence: "P3 measure controls" },
+  { id: "routes/admin-forum", commands: ["createCategory"], evidence: "P3 administrative structures" },
+  { id: "routes/admin-category", commands: ["renameCategory","reorderCategory","createSection"], evidence: "P3 administrative structures" },
+  { id: "routes/admin-section", commands: ["renameSection","reorderSection","moveSection"], evidence: "P3 administrative structures" },
+  { id: "routes/authorization-admin", commands: ["createRole","renameRole","roleGrants","deleteRole","assignRole","override"], evidence: "P3 six Owner authorization forms" },
+];
