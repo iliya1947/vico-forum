@@ -13,7 +13,7 @@ import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { createRowLockGate, settledResult } from "./pg-row-lock-test-tools";
 import { RouterContextProvider } from "react-router";
 import { authSessionContext, type AuthSession } from "../../app/auth/request-context";
-import { authorizationContext } from "../../app/authorization/request-context";
+import { authorizationContext, authorizationOwnerContext } from "../../app/authorization/request-context";
 import { localeContext } from "../../app/localization/request-context";
 import { forumReaderContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../../app/forum/request-context";
 import { userMeasureContext, type UserMeasureCapability } from "../../app/measures/request-context";
@@ -578,6 +578,9 @@ describe("U4 late admission over persisted session and permission changes", () =
         context.set(localeContext, { translationLocale: "en", fallbackLocales: [], direction: "ltr",
           formatting: { locale: "en", timeZone: "UTC" }, nativeName: "English", presentationMetadata: {} });
         context.set(authorizationContext, authorization);
+        // React Router treats an absent undefined-default context as missing.
+        // Match the Worker binding contract for an ordinary, non-Owner actor.
+        context.set(authorizationOwnerContext, undefined);
         context.set(forumRetrievalFreshAuthorizationContext, freshAuthorization);
         context.set(forumRetrievalSessionFreshnessContext, freshSession);
         context.set(forumRetrievalAdmissionContext, assertActive);

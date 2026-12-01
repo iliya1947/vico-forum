@@ -13,10 +13,10 @@ import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 export function headers() { return privacy; }
-function failure(status: number, error: string) {
+function failure(status: number, error: string): Response {
   return Response.json({ error }, { status, headers: { ...privacy, ...(status === 405 ? { Allow: "POST" } : {}) } });
 }
-export function loader() { return failure(405, "method"); }
+export function loader(): Response { return failure(405, "method"); }
 
 async function readQuery(request: Request): Promise<string | null> {
   if (request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json" ||
@@ -43,7 +43,7 @@ async function readQuery(request: Request): Promise<string | null> {
  * separate canonical lexical GET and does not require this endpoint. */
 export async function action({ request, params, context }: {
   request: Request; params: { locale?: string }; context: RouterContextProvider;
-}) {
+}): Promise<Response> {
   if (request.method !== "POST") return failure(405, "method");
   if (!requireSameOrigin(request)) return failure(403, "origin");
   const session = authSessionForRequest(context);
