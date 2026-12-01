@@ -194,6 +194,42 @@ describe("P2 B12 original Complaint routes over one controller", () => {
     await expect(review(await reset.get(casePath+"/review",params))).rejects.toMatchObject({status:404});
   });
 
+  it("groups the same revision, advances the actual form versions, and exposes each participant's result notice",async()=>{
+    const f=setup("member"),member=f.base.actorIds.member,moderator=f.base.actorIds.moderator;
+    const reportPath="/en/topics/"+P0_TOPIC_ID+"/complaints";
+    const input={kind:"topic-title",revisionId:"p0-topic-title-revision",reason:"spam",explanation:"Grouped report",operationId:crypto.randomUUID()};
+    const send=(fields:Record<string,string>)=>f.post(reportPath,fields,{topicId:P0_TOPIC_ID}).then(submitComplaint);
+    expect(await send(input)).toMatchObject({data:{ok:true}});
+    expect(await send(input)).toMatchObject({data:{ok:true}});
+    expect(await send({...input,operationId:crypto.randomUUID(),reason:"other"})).toMatchObject({init:{status:409}});
+    await f.switchTo(moderator);
+    expect(await send({...input,operationId:crypto.randomUUID(),reason:"threats"})).toMatchObject({data:{ok:true}});
+    const queue=(await f.queue("group1")).complaintQueue!.cases.filter(row=>row.topicId===P0_TOPIC_ID&&row.kind==="topic-title");
+    expect(queue).toHaveLength(1);
+    const item=queue[0]!;
+    expect(item).toMatchObject({version:2,reportCount:2,priority:3});
+    const params={caseId:item.id},casePath="/en/attention/complaints/"+item.id;
+    const manage=(fields:Record<string,string>)=>f.post(casePath+"/review",fields,params).then(reviewAction);
+    const oldVersion=String(item.version);
+    expect(await priority(await f.post(casePath,{priority:"2",expectedVersion:oldVersion,operationId:crypto.randomUUID()},params))).toMatchObject({data:{ok:true}});
+    expect(await priority(await f.post(casePath,{priority:"auto",expectedVersion:oldVersion,operationId:crypto.randomUUID()},params))).toMatchObject({init:{status:409}});
+    expect(await manage({intent:"note",body:"Fresh note",operationId:crypto.randomUUID()})).toMatchObject({data:{ok:true}});
+    const decision={intent:"decision",outcome:"not-confirmed",reasoning:"Public result",expectedVersion:oldVersion,operationId:crypto.randomUUID()};
+    expect(await manage(decision)).toMatchObject({init:{status:409}});
+    const refreshed=(await review(await f.get(casePath+"/review",params))).data.item;
+    expect(refreshed).toMatchObject({version:4,notes:{total:1},independentReporterCount:2});
+    expect(await manage({...decision,expectedVersion:String(refreshed.version),operationId:crypto.randomUUID()})).toMatchObject({data:{ok:true}});
+    for(const id of [moderator,member]){
+      await f.switchTo(id);
+      const inbox=await notifications(await f.get("/en/notifications"));
+      const notices=inbox.notifications.filter(row=>row.caseId===item.id&&row.kind==="complaint-decision");
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.readAt).toBeNull();
+      const resultPage=await result(await f.get("/en/complaints/"+item.id+"/result",params));
+      expect(resultPage.result).toMatchObject({reporter:true,canAppeal:true});
+    }
+  });
+
   it("opens a baseline reporter notification only for a Case participant",async()=>{
     const base=seed(),caseId="preview-case-resolved",member=base.actorIds.member,moderator=base.actorIds.moderator;
     const source=base.domains.notifications.find(row=>row.kind==="complaint-decision"&&row.caseId===caseId)!;
