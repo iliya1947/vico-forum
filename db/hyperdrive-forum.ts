@@ -1,5 +1,5 @@
 import type {OwnerOperationalFactSink} from "../app/observability/operational-facts";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Client } from "pg";
 import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
 import {
@@ -22,6 +22,9 @@ import { DrizzleForumRepository } from "./forum-repository";
 import { ForumService, type SourceLocaleCorrectionScope } from "./forum-service";
 import { forumWritePolicy, type ForumWritePolicy } from "./forum-write-policy";
 import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
+import { ForumRetrievalService, type FixtureSemanticLookup } from "./forum-retrieval";
+import { createForumFixtureSemanticLookup, readForumRetrievalSnapshot, type RetrievalQueryFixture } from "./forum-retrieval-index";
+import { isRetrievalFixtureModelId } from "./forum-retrieval-document";
 
 export interface ForumWriter {
   setTopicWatch(input: { topicId: string; actorId: string; watching: boolean }): Promise<boolean>;
@@ -145,6 +148,36 @@ export function createHyperdriveForumReader(
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
   };
+}
+
+/** Request-local retrieval capability. A fixture is an explicit constructor
+ * dependency of a disposable test entrypoint, not an environment binding.
+ * Canonical-only reads remain independent of the derived index. */
+export function createHyperdriveForumRetrieval(
+  connectionString: string,
+  reader: Pick<ForumReader, "search" | "searchHelpSolutionsSimilar">,
+  queryFixture?: RetrievalQueryFixture,
+  clientFactory: ClientFactory = () => createWebClient(connectionString),
+): ForumRetrievalService {
+  async function withDatabase<T>(operation: (database: NodePgDatabase) => Promise<T>): Promise<T> {
+    const client = clientFactory();
+    try {
+      await client.connect();
+      return await operation(drizzle(client));
+    } catch (error) {
+      if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
+      throw error;
+    } finally { bestEffortDiscardClient(client); }
+  }
+  const fixture: FixtureSemanticLookup | undefined = queryFixture && isRetrievalFixtureModelId(queryFixture.modelId) ? {
+    modelId: queryFixture.modelId,
+    lookup: (scope, query, signal) =>
+      withDatabase(database => createForumFixtureSemanticLookup(database, queryFixture).lookup(scope, query, signal)),
+  } : undefined;
+  return new ForumRetrievalService(reader, {
+    readSnapshot: (ids, scope, modelId) => withDatabase(database => readForumRetrievalSnapshot(database, ids, scope, modelId)),
+    ...(fixture ? { fixture } : {}),
+  });
 }
 
 /** Creates the forum mutation capability exposed to one Worker request. */

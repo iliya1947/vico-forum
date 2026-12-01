@@ -5,7 +5,7 @@ import { isBoundOwner } from "../authorization/owner";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { AuthorizationNotFoundError } from "../../db/authorization-repository";
 import { AccountMissingError } from "../../db/account-state";
-import { forumReaderForRequest } from "../forum/request-context";
+import { forumReaderForRequest, forumRetrievalContext } from "../forum/request-context";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { localeContext } from "../localization/request-context";
 import { administrativeRoutingForRequest } from "../administrative-routing/request-context";
@@ -20,6 +20,7 @@ export function createConsultantDependencies(context: RouterContextProvider,
     locale: () => context.get(localeContext).translationLocale,
     routing: () => administrativeRoutingForRequest(context),
     reader: () => forumReaderForRequest(context),
+    retrieval: () => context.get(forumRetrievalContext),
     restrictions: (actor: string) => measureRestrictionsForPresentation(context, actor),
     async disclosure(actor: string) {
       try {

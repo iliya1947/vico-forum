@@ -9,7 +9,7 @@ import {createHyperdriveOperationalRecording} from "../db/hyperdrive-operational
 import {createHyperdriveOwnerFiles} from "../db/hyperdrive-owner-files";
 import {ownerFilesMonitoringContext} from "../app/super-admin/request-context";
 import { RouterContextProvider, createRequestHandler } from "react-router";
-import { forumReaderContext, forumWriterContext } from "../app/forum/request-context";
+import { forumReaderContext, forumWriterContext, forumRetrievalContext } from "../app/forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../app/forum/attachment-request-context";
 import { privateAttachmentBucket } from "./attachment-storage";
 import { createHyperdriveForumAttachmentStore } from "../db/hyperdrive-forum-attachments";
@@ -22,7 +22,8 @@ import {
   uiTranslationStoreContext,
 } from "../app/localization/request-context";
 import { createHyperdriveRegistryLoader } from "../db/hyperdrive-registry";
-import { createHyperdriveForumReader, createHyperdriveForumWriter } from "../db/hyperdrive-forum";
+import { createHyperdriveForumReader, createHyperdriveForumWriter, createHyperdriveForumRetrieval } from "../db/hyperdrive-forum";
+import type { RetrievalQueryFixture } from "../db/forum-retrieval-index";
 import { createHyperdriveUiTranslationStore } from "../db/hyperdrive-ui-translations";
 import { ContentTranslationPresentationService } from "../app/localization/content-translation-presentation";
 import { createHyperdriveContentTranslationBatchReader } from "../db/hyperdrive-content-translations";
@@ -97,7 +98,8 @@ type RequestMailFactory = (env: Env & AuthMailEnvironment, context: RouterContex
 type RequestChallengeFactory = (env: Env) => RegistrationChallengeConfig | Promise<RegistrationChallengeConfig>;
 
 async function applicationFetch(request: Request, env: Env, executionContext: ExecutionContext | undefined,
-  createMailRuntime: RequestMailFactory, createChallengeRuntime?: RequestChallengeFactory): Promise<Response> {
+  createMailRuntime: RequestMailFactory, createChallengeRuntime?: RequestChallengeFactory,
+  retrievalFixture?: RetrievalQueryFixture): Promise<Response> {
     const requestStarted = performance.now();
     const context = new RouterContextProvider();
     context.set(authMailRuntimeContext, createMailRuntime(
@@ -138,7 +140,9 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     }
     const ownerUserId = validOwnerUserId((env as Env & { VICO_OWNER_USER_ID?: string }).VICO_OWNER_USER_ID);
     const measureAdmission = withOwnerUserMeasureAdmission(ownerUserId);
-    context.set(forumReaderContext, createHyperdriveForumReader(webConnectionString));
+    const forumReader = createHyperdriveForumReader(webConnectionString);
+    context.set(forumReaderContext, forumReader);
+    context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture));
     context.set(forumWriterContext, createHyperdriveForumWriter(webConnectionString, undefined, undefined, measureAdmission,operational.sink,ownerUserId));
     context.set(forumAttachmentStoreContext, createHyperdriveForumAttachmentStore(webConnectionString, undefined, measureAdmission,operational.sink));
     const attachmentBucket = (env as Env & { ATTACHMENT_R2?: R2Bucket }).ATTACHMENT_R2;
@@ -223,7 +227,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
 /** The default entrypoint never supplies local mail fixtures. A separate CI-only
  * entrypoint can inject the existing request-local mail boundary. */
 export function createApplication(createMailRuntime: RequestMailFactory = createRequestAuthMailRuntime,
-  createChallengeRuntime?: RequestChallengeFactory) {
+  createChallengeRuntime?: RequestChallengeFactory, retrievalFixture?: RetrievalQueryFixture) {
   return {
     async fetch(request: Request, env: Env, executionContext?: ExecutionContext) {
       const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
@@ -239,7 +243,7 @@ export function createApplication(createMailRuntime: RequestMailFactory = create
         return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
       };
       try {
-        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime));
+        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime, retrievalFixture));
       } catch (error) {
         if (!privateBoundary && !guestVerification) throw error;
         if (error instanceof Response && error.status < 500) return protect(error);

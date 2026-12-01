@@ -24,8 +24,7 @@ import { visibilityActionFailure, visibilityTopicAction } from "./visibility-act
 import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
-import { forumReaderForRequest } from "./request-context";
-import { ForumRetrievalService } from "../../db/forum-retrieval";
+import { forumReaderForRequest, forumRetrievalForRequest } from "./request-context";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
@@ -94,7 +93,7 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       return helpSimilarQuestionsResult("invalid", draft, [], 400);
     }
     try {
-      const { items: results } = await new ForumRetrievalService(forumReaderForRequest(context)).lexicalSearch({
+      const { items: results } = await forumRetrievalForRequest(context).lexicalSearch({
         scope: "help",
         query: {
           title: normalizedTitle,

@@ -75,6 +75,8 @@ export class ForumRetrievalService {
   constructor(private readonly lexical: Pick<ForumReader, "search" | "searchHelpSolutionsSimilar">,
     private readonly hybrid?: ForumHybridDependencies) {}
 
+  get semanticEnabled(): boolean { return isRetrievalFixtureModelId(this.hybrid?.fixture?.modelId); }
+
   async lexicalSearch(request: Extract<ForumRetrievalRequest, { scope: "forum" }>): Promise<Extract<ForumRetrievalLexicalResult, { scope: "forum" }>>;
   async lexicalSearch(request: Extract<ForumRetrievalRequest, { scope: "help" }>): Promise<Extract<ForumRetrievalLexicalResult, { scope: "help" }>>;
   async lexicalSearch(request: ForumRetrievalRequest): Promise<ForumRetrievalLexicalResult>;
