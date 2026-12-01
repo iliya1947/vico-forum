@@ -173,9 +173,9 @@ async function snapshot(db: Client) {
     presence: await rows("select user_id,last_seen_at from forum_online_presence order by user_id"),
     topics: await rows("select id,section_id,author_id,current_title_revision_id from forum_topics order by id"),
     posts: await rows("select id,topic_id,author_id,current_revision_id from forum_posts order by id"),
-    history: await rows("select position::text,actor_id,actor_label,action,target_type,target_id,target_label,context,reason from admin_history order by position"),
+    history: await rows("select position::text,actor_id,actor_label,action,target_type,target_id,target_label,context,reason from admin_history order by admin_history.position"),
     lifecycle: await rows(`select position::text,source,occurrence_key,kind,monitor_key,entity_type,entity_id,actor_user_id,target_user_id,
-      correlation_id,payload - 'retainAtLeastUntil' as payload from owner_events order by position`),
+      correlation_id,payload - 'retainAtLeastUntil' as payload from owner_events order by owner_events.position`),
     notifications: await rows("select * from forum_reply_notifications order by id"),
     notificationSuppressions: await rows("select * from forum_post_notification_suppressions order by recipient_user_id,post_id"),
   };
@@ -198,6 +198,13 @@ describe("Stage G equal-state native web-command parity", () => {
       const result = await dispatch(op, taskId);
       const webAfter = await snapshot(web.db), mcpAfter = await snapshot(mcp.db);
       expect(mcpAfter, op + " equal resulting state").toEqual(webAfter);
+      // Text serialization preserves bigint precision; delta ordering uses
+      // the underlying numeric column and must preserve the previous prefix.
+      for (const [previous, current] of [[before.history, webAfter.history], [before.lifecycle, webAfter.lifecycle]]) {
+        expect(current.slice(0, previous.length), op + " preserves previous events").toEqual(previous);
+        expect(current.every((event, index) => index === 0 ||
+          BigInt(current[index - 1].position) < BigInt(event.position)), op + " numeric event ordering").toBe(true);
+      }
       expect(result, op + " exact receipt").toMatchObject({ status: "committed", changed, op,
         taskId, commandId: taskId, target: target(taskId), version: version(webAfter), ...extra });
       expect(webAfter.notifications, op + " native notifications").toEqual(before.notifications);
