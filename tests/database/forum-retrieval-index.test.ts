@@ -212,7 +212,11 @@ describe("U3 transactional retrieval index", () => {
     // a row or asserting absence on a fixture that was never marked.
     await repository.setHelpSolutionModeration(f.topicId, "needs-review", null, "index-moderator", answerId);
     const moderated = await repository.readTopicPage(f.topicId);
-    expect(moderated?.posts.find(post => post.id === answerId)?.solutionModerationStatus).toBe("needs-review");
+    const moderatedAnswer = moderated?.posts.find(post => post.id === answerId);
+    if (!moderatedAnswer || moderatedAnswer.kind === "hidden") {
+      throw new Error("Expected the selected Help solution to be visible");
+    }
+    expect(moderatedAnswer.solutionModerationStatus).toBe("needs-review");
 
     for (const scope of ["forum", "help"] as const) {
       const [source] = await readPublicRetrievalSources(database, [f.topicId], scope);
