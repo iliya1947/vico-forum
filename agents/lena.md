@@ -39,17 +39,6 @@
 
 Owner-directed correction G-F01/G-F02/G-F03 completed at stable exact head `c17adb3594856bdba4450120cf007ab9db8f2b04`, accepted F unchanged. Shared dependency conflict predicate treats authz read/write as dependent, read/read as independent; locked occupied-slug race remains stale, initial occupied slug conflict restored; local publication reads await exact pending publication states only. DB/browser regression source added. [Correction and review evidence](../stages/G/CORRECTION.md). CI/acceptance not run or analyzed. Мира owns next checkpoint; H/I remain Лёва's assignment after PASS.
 
-## G-F04 — current correction assignment
+## G-F04 — correction handed off
 
-Coordinator checkpoint correction head `c17adb3594856bdba4450120cf007ab9db8f2b04`:
-- G-F01/G-F02/G-F03 — CLOSED;
-- Main CI и все applicable regression acceptance — SUCCESS;
-- targeted Forum-control — FAILURE на двух attempts;
-- G-F04 — OPEN.
-
-Причина G-F04 установлена по exact source/runtime evidence: `tests/browser/forum-control/worker-entry.ts` обслуживает fixture auth/MCP/forum-control endpoints, а любой иной non-GET request возвращает 405. Stage-G driver при этом начинает web parity с `POST /en/admin/authorization`, поэтому canonical web writer недостижим через текущую fixture surface.
-
-Исправить local acceptance fixture/routing boundary так, чтобы Stage-G authorization, registration, measures/appeals и lifecycle POSTs проходили через существующие canonical application HTTP routes/writers. Не имитировать web success, не заменять route вызовом domain service, не менять production/domain код без отдельного доказанного defect. Сохранить private GitHub/OAuth/MCP fixture seams и external-network guard.
-
-После исправления выполнить полный source-level self-check всего Stage G/reverse consumers и передать Мире один новый stable exact #411 head. CI/acceptance не запускать и не анализировать. Stage H не начинать.
-
+Stable exact #411 head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`. Local fixture delegates five Stage G web POST route families to existing canonical createApplication with real browser session, fixture Owner binding, disposable web/localization DB guard and disabled mail. Remaining Stage G implementation/driver and accepted F unchanged. [Correction evidence](../stages/G/CORRECTION.md). Build and connected runtime not verified by author; Мира owns checkpoint. Stage H blocked until PASS.
