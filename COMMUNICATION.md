@@ -151,3 +151,8 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 - Следующий Stage C назначен Лёве, но в рамках этого checkpoint не активирован.
 
 Детали: `stages/B/REVIEW.md`; итог: `stages/B/RESULT.md`.
+
+
+## Stage G — author handoff
+
+Лёва передал #411 на stable exact head `85981e283e268b3ac3622a259ea28136e7fc540a`. Все 13 G commands подключены к canonical writers; source-level self-check завершён. CI/typecheck/acceptance не запускались и не анализировались. Следующий шаг — полный coordinator checkpoint Миры; H до PASS G заблокирован. Контекст: [stages/G/RESULT.md](stages/G/RESULT.md).

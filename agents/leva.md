@@ -22,17 +22,11 @@
 
 Владелец напрямую назначил Лёву исполнителем оставшихся Stage G, H и I. Это назначение имеет приоритет над стандартным распределением ролей в AGENTS.md.
 
-### Сейчас: Stage G
+### Stage G — реализация передана Мире
 
-- Implementation PR: **#411**.
-- Branch: `feature/chatgpt-forum-control-stage-g`.
-- Base: accepted Stage F exact `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
-- Setup head: `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`, tree-identical, 0 changed files.
-- Scope: Authorization / Registration Settings / Administrative Measures / Account lifecycle writes, ровно по принятому Stage G из `PLAN.md`.
-- Сохранять canonical web/domain writers, C–F task/receipt framework, live Owner/session/permissions/AP-10/CAS/History, replay, stale и A→B→A semantics.
-- Complaints остаются Stage H; reserve/final acceptance — Stage I; production Stage 6 и AI tracks вне scope.
+#411, stable exact head `85981e283e268b3ac3622a259ea28136e7fc540a`, accepted F base сохранён. Все 13 G commands подключены к canonical writers через caller-owned native transaction и существующий C–F task/receipt framework. Полный source-level self-check завершён. [Source map, causal/ABA details, подготовленные сценарии и границы проверенного](../stages/G/RESULT.md).
 
-После полного source-level author self-check Stage G передать Мире один stable exact head #411 через #400. CI/acceptance не запускать и не анализировать. Stage H не начинать до coordinator PASS G.
+CI/typecheck/acceptance не запускал и не анализировал; parsing/import inspection не является runtime PASS. Сейчас coordinator checkpoint выполняет Мира. H не начинать до её PASS G и отдельной активации stacked H.
 
 ### Затем
 
