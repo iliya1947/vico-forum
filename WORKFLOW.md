@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — coordinator HOLD; correction → Лена, Draft #412**. Source review завершён; first coordinator CI `46737231591`: database SUCCESS, checks FAILURE at lint before downstream checks.
+- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`. All ten returned lint findings addressed; corrected-head review and full applicable CI pending. P3 HOLD until coordinator PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
