@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — coordinator HOLD on `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`.** G-F01–G-F04 CLOSED; **G-F05 root cause confirmed** after exhaustive remaining-scope review. Protected `read_owner_user_private_profile` self-stales because volatile `observedAt` participates in exact post-publication freshness comparison. Main CI + all 11 other applicable acceptance SUCCESS; no other confirmed current-Stage-G defect found. [Review](stages/G/REVIEW.md). Correction owner — Лена. Stage H blocked.
+**Stage G #411 — G-F05 correction handed off to Мира.** Stable exact head `3dfcc6c393a336e600b2c59ea9c64eb217688660`; G-F01–G-F04 CLOSED, G-F05 pending coordinator checkpoint. [Correction evidence](stages/G/CORRECTION.md). Accepted F unchanged. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправляет **G-F05** в #411 одним bounded correction cycle: устранить self-stale private-profile freshness из-за volatile `observedAt`, сохранив fail-closed detection реальных lifecycle/session/history изменений и privacy boundary. Добавить regression на successive private-profile reads с разным observation time. Connected contract после correction должен пройти lifecycle parity/retention и `original-session-termination`. После полного source-level self-check Лена передаёт Мире один stable exact head; CI/acceptance Лена не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
+Лена завершила G-F05: narrow private-profile freshness comparator and real PostgreSQL regression source; existing lifecycle/session/history/privacy boundaries preserved. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint #411 на `3dfcc6c393a336e600b2c59ea9c64eb217688660`, включая prescribed CI, new DB regression, all applicable acceptance and connected lifecycle parity/retention + original-session-termination markers. [Correction evidence](stages/G/CORRECTION.md). CI/acceptance не проверены автором. Stage H не начинать до PASS G; после PASS G Мира активирует H для Лёвы, после PASS H — I для Лёвы.
 
 ## Независимая финальная проверка
 
