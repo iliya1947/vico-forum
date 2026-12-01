@@ -104,19 +104,19 @@ async function createMeasure() {
   return (value.target as { id: string }).id;
 }
 
-function planning() {
+function planning(planningGrant = grant) {
   const scopedUrl = new URL(url!);
   scopedUrl.searchParams.set("options", "-c search_path=" + schema);
   const reads = createCanonicalReads({ connectionString: scopedUrl.href, ownerUserId: owner, cursorSecret: "g-planning-fixture" });
   const preflight = createPreflight(reads, "g-planning-fixture");
   return async (tool: string, args: Record<string, unknown>) => {
-    const row = await store.register({ version: 1, tool, requestId: crypto.randomUUID(), arguments: args }, grant);
+    const row = await store.register({ version: 1, tool, requestId: crypto.randomUUID(), arguments: args }, planningGrant);
     await receive(row);
     const finished = await store.completeOverview(row.id,
       (current, request) => preflight(request, current, store.readArtifact.bind(store)));
     if (!finished?.finishedAt) throw new Error("Planning result missing");
-    await store.recordReceiptPublication(row.id, grant, row.receiptRef, "45");
-    const result = await store.readPublished(row.id, grant, row.receiptRef, "45", async () => true);
+    await store.recordReceiptPublication(row.id, planningGrant, row.receiptRef, "45");
+    const result = await store.readPublished(row.id, planningGrant, row.receiptRef, "45", async () => true);
     if (!result) throw new Error("Published planning result missing");
     if (result.status !== "read-ok") {
       const stored = (await db.query("select artifact_id,artifact from forum_control_request where id=$1", [row.id])).rows[0];
@@ -148,6 +148,12 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(await plan("prepare_task", { mode: "bulk", targets: [{ steps: [createdBy] }, { steps: [rename] }] })).toMatchObject({ status: "conflict" });
     expect(await plan("inspect_lift_measure", { measureId: roleId, reason: "Wrong producer" })).toMatchObject({ status: "denied" });
     expect(await plan("inspect_delete_custom_role", { roleId: { createdBy: crypto.randomUUID() } })).toMatchObject({ status: "denied" });
+    const foreign = { ...grant, id: crypto.randomUUID(), sessionId: crypto.randomUUID() };
+    await db.query("insert into session(id,user_id,token,expires_at,updated_at) values($1,$2,$3,now()+interval '1 hour',now())",
+      [foreign.sessionId, owner, crypto.randomUUID()]);
+    await db.query("insert into forum_control_grant(id,user_id,session_id,client_id,issuer,resource,repository_id,scopes,created_at) values($1,$2,$3,$4,$5,$6,$7,$8,now())",
+      [foreign.id, owner, foreign.sessionId, foreign.clientId, foreign.issuer, foreign.resource, foreign.repositoryId, foreign.scopes]);
+    expect(await planning(foreign)("inspect_delete_custom_role", { roleId })).toMatchObject({ status: "denied" });
     const prepared = await plan("prepare_task", { mode: "compound", targets: [{ steps }] });
     if (prepared.status !== "read-ok") throw new Error("Preparation missing");
     const taskId = String(prepared.result.taskId);
