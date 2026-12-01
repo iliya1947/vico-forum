@@ -70,6 +70,11 @@ export function createP2GoogleSocialAdapter(
   hasTransientEmail: (email: string) => boolean = () => false,
   readRegistration: () => RegistrationSettings = () => baseline.domains.registrationSettings,
   isActive: (id: string) => boolean = () => true,
+  linking?: {
+    current(): AuthSession | null;
+    account(id:string): { user: AuthUser; hasGoogle:boolean } | undefined;
+    connect(id:string):void;
+  },
 ) {
   if (!["existing", "new-account", "provider-denied"].includes(scenario)) {
     throw new Error("P2 unknown Google preview scenario");
@@ -80,7 +85,9 @@ export function createP2GoogleSocialAdapter(
     callback: string;
     errorCallback: string;
     newUserCallback: string | null;
+    link?: { userId:string; sessionId:string };
   } | null = null;
+  let linkedUserId: string | null = null;
   let registeredGoogleUser: AuthUser | null = null;
   let sessionSequence = 0;
 
@@ -88,6 +95,10 @@ export function createP2GoogleSocialAdapter(
     // The controller may deliberately select bound Owner or Admin; guest
     // receives the distinct raw Google fixture author, never elevated Owner.
     if (actor === "inactive") return null;
+    if (linkedUserId && linking) {
+      const account = linking.account(linkedUserId);
+      return account?.hasGoogle ? account.user : null;
+    }
     const userId = actor === "owner" || actor === "admin"
       ? baseline.actorIds[actor] : "sample-author";
     const account = baseline.users.find((row) => row.identity.id === userId);
@@ -107,6 +118,18 @@ export function createP2GoogleSocialAdapter(
     if (problem || url.searchParams.get("code") !== "preview-local-google-approved") {
       return redirect(failurePath(attempt.errorCallback,
         problem === "access_denied" ? "access_denied" : "invalid_code", url.origin));
+    }
+
+    if (attempt.link) {
+      const session = linking?.current();
+      const account = linking?.account(attempt.link.userId);
+      if (!session || !account || session.user.id !== attempt.link.userId ||
+        session.session.id !== attempt.link.sessionId || account.hasGoogle || scenario === "provider-denied") {
+        return redirect(failurePath(attempt.errorCallback,"account_unavailable",url.origin));
+      }
+      linking!.connect(session.user.id);
+      linkedUserId = session.user.id;
+      return redirect(attempt.callback);
     }
 
     let user: AuthUser | null = null;
@@ -159,7 +182,8 @@ export function createP2GoogleSocialAdapter(
   return {
     async handle(request: Request, observeRegistrationDenied?: () => void): Promise<Response | null> {
       const url = new URL(request.url);
-      if (url.pathname === "/api/auth/sign-in/social") {
+      if (url.pathname === "/api/auth/sign-in/social" || url.pathname === "/api/auth/link-social") {
+        const link = url.pathname === "/api/auth/link-social";
         if (request.method !== "POST") return json({ code: "METHOD_NOT_ALLOWED" }, 405, { Allow: "POST" });
         const origin = request.headers.get("Origin");
         if (origin) {
@@ -189,8 +213,18 @@ export function createP2GoogleSocialAdapter(
           || (body.disableRedirect !== undefined && typeof body.disableRedirect !== "boolean")) {
           return json({ code: "INVALID_CALLBACK_URL" }, 400);
         }
+        let linkIdentity: {userId:string;sessionId:string} | undefined;
+        if (link) {
+          const session = linking?.current();
+          if (!session) return json({code:"UNAUTHORIZED"},401);
+          if (request.headers.get("x-vico-link-user") !== session.user.id) return json({code:"VICO_LINK_IDENTITY_CHANGED"},409);
+          const account = linking?.account(session.user.id);
+          if (!account || account.hasGoogle) return json({code:"ACCOUNT_CONFLICT"},409);
+          linkIdentity = {userId:session.user.id,sessionId:session.session.id};
+        }
         const state = crypto.randomUUID();
-        pending = { state, origin: url.origin, callback, errorCallback, newUserCallback };
+        pending = { state, origin: url.origin, callback, errorCallback, newUserCallback,
+          ...(linkIdentity ? {link:linkIdentity} : {}) };
         const target = new URL("/api/auth/callback/google", url.origin);
         target.searchParams.set("state", state);
         if (scenario === "provider-denied") target.searchParams.set("error", "access_denied");

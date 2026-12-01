@@ -249,6 +249,13 @@ export function createP2AuthRuntime(
     id => {
       const account = rawAccounts().find(row => row.identity.id === id);
       return !account || (account.state.status === "active" && account.methods.includes("google"));
+    }, {
+      current: projectedCurrent,
+      account(id) {
+        const account = rawAccounts().find(row => row.identity.id === id && row.state.status === "active");
+        return account ? {user:account.identity,hasGoogle:account.methods.includes("google")} : undefined;
+      },
+      connect(id) { googleMethods.set(id,true); },
     });
   const freshSession = (session: AuthSession) => !revokedSessionIds.has(session.session.id)
     && session.session.expiresAt > baseline.referenceTime
