@@ -69,10 +69,13 @@ describe("P2 production context contract inventory", () => {
       "authRuntimeContext", "authSessionContext",
     ]);
   });
-  it("tracks the new production contexts while leaving unimplemented bounded capabilities explicitly unbound", async () => {
+  it("checks the typed production capabilities", async () => {
     const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date("2026-11-24T10:00:00Z")), "owner");
     const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
-    expect(() => context.get(authMailRuntimeContext)).toThrow();
+    const mail = context.get(authMailRuntimeContext);
+    for (const method of contractMethods("app/auth/auth-mail.server.ts", ["AuthMailRuntime"])) {
+      expect(Reflect.get(mail, method)).toBeTypeOf("function");
+    }
     const registry = context.get(registryLoaderContext);
     expect(registry).toBeTypeOf("function");
     expect((await registry()).health.status).toBe("healthy");

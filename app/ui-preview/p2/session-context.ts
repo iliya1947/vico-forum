@@ -1,4 +1,8 @@
 import { safeMailAddress } from "../../auth/auth-mail-contract.server";
+import { authMailRuntimeContext, type AuthMailRuntime } from "../../auth/auth-mail.server";
+import { requestAttemptCollectorContext, withAttemptObservation } from "../../observability/attempt-collector.server";
+import { createP2RequestAttempts } from "./request-attempts";
+import { createP2RequestMail, type P2MailScenario } from "./request-mail";
 import { verificationMailDestination } from "../../auth/auth-mail-urls.server";
 import type { RouterContextProvider } from "react-router";
 import {
@@ -126,6 +130,7 @@ const authResponseHeaders = {
 
 /** Local fixture-only Auth endpoints; provider result is selected by trusted preview scenario. */
 export interface P2AuthRuntime extends AuthRuntime {
+  handle(request: Request, mail?: AuthMailRuntime): Promise<Response>;
   /** Controller-only synthetic mail proof, never a product HTTP response. */
   verificationProofFor(email: string): string | undefined;
   /** Read controller-local account identities, not sessions, methods or credentials. */
@@ -157,11 +162,20 @@ export function createP2AuthRuntime(
   const verified = (account: PreviewRawBaseline["users"][number]) => account.identity.emailVerified || verifiedEmails.has(account.identity.id);
   const eligible = (account: PreviewRawBaseline["users"][number] | undefined) =>
     !!account && account.state.status === "active" && account.methods.includes("password") && !verified(account);
-  const issueVerification = (email: string) => {
+  const issueVerification = async (email: string, destination: ReturnType<typeof verificationMailDestination>, mail?: AuthMailRuntime) => {
     const account = emailAccount(email);
     if (!account || !eligible(account)) return;
-    verificationProofs.set(email, { token: "preview-verification-" + crypto.randomUUID(),
-      userId: account.identity.id, expiresAt: Date.now() + 3_600_000 });
+    const operationId = crypto.randomUUID();
+    const token = "preview-verification-" + operationId;
+    verificationProofs.set(email, { token, userId: account.identity.id, expiresAt: Date.now() + 3_600_000 });
+    // As in committed signup/resend, delivery failure does not undo issuance
+    // or expose account existence through the public response.
+    if (!mail) return;
+    try {
+      const actionURL = await mail.buildActionURL({ purpose: "email-verification", token, ...destination });
+      await mail.sendAuthMail({ purpose: "email-verification", recipient: email, locale: destination.locale,
+        actionURL, operationId });
+    } catch { /* Local mail is non-authoritative. */ }
   };
   const liveProof = (token: string) => [...verificationProofs].find(([email, proof]) => {
     const account = emailAccount(email);
@@ -280,7 +294,7 @@ export function createP2AuthRuntime(
       void headers; // Only the trusted preview actor is authoritative.
       return { session: projectedCurrent(), headers: new Headers() };
     },
-    async handle(request: Request): Promise<Response> {
+    async handle(request: Request, mail?: AuthMailRuntime): Promise<Response> {
       const googleResponse = await google.handle(request);
       if (googleResponse) return googleResponse;
       const url = new URL(request.url);
@@ -389,9 +403,10 @@ export function createP2AuthRuntime(
           if (Object.keys(body).some(key => !["email", "callbackURL"].includes(key))
             || !safeMailAddress(body.email) || (body.callbackURL !== undefined && typeof body.callbackURL !== "string"))
             return reply({ code: "INVALID_BODY" }, 400);
-          try { verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
+          let destination: ReturnType<typeof verificationMailDestination>;
+          try { destination = verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
           catch { return reply({ code: "INVALID_CALLBACK_URL" }, 400); }
-          issueVerification(body.email.toLowerCase());
+          await issueVerification(body.email.toLowerCase(), destination, mail);
           return reply({ status: true });
         }
         if (Object.keys(body).length !== 1 || typeof body.token !== "string") return reply({ code: "INVALID_TOKEN" }, 400);
@@ -466,7 +481,8 @@ export function createP2AuthRuntime(
             status: 400, headers: authResponseHeaders,
           });
         }
-        try { verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
+        let destination: ReturnType<typeof verificationMailDestination>;
+        try { destination = verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
         catch { return new Response(JSON.stringify({ code: "INVALID_CALLBACK_URL" }), { status: 400, headers: authResponseHeaders }); }
         const email = body.email.toLowerCase();
         const acknowledge = () => new Response(JSON.stringify({ status: true, token: null }), {
@@ -489,7 +505,7 @@ export function createP2AuthRuntime(
           createdAt: new Date(now), updatedAt: new Date(now) };
         registered.set(email, { account: { identity: user, state: { status: "active", userId },
           methods: ["password"], credentialPassword: body.password } });
-        issueVerification(email);
+        await issueVerification(email, destination, mail);
         return acknowledge();
       }
       if (url.pathname === "/api/auth/sign-in/email") {
@@ -648,6 +664,8 @@ export function createP2AuthRuntime(
 export interface P2SessionReadContext {
   readonly context: RouterContextProvider;
   readonly authHeaders: Headers;
+  readonly attempts: ReturnType<typeof createP2RequestAttempts>["snapshot"];
+  finalize(): Promise<void>;
 }
 
 /**
@@ -671,6 +689,7 @@ export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
   complaintFault?: P2ComplaintFault,
   localizationScenario: P2LocalizationScenario = "baseline",
+  mailScenario: P2MailScenario = "disabled",
 ) {
   // Each controller owns its account records; no mutation of the caller's seed.
   const users = baseline.users.map(row => ({ ...row }));
@@ -700,9 +719,7 @@ export function createP2AuthSessionFlow(
     if (!account) throw new AccountMissingError();
     if (account.state.status !== "active") throw new AccountInactiveError();
   }
-  return {
-    runtime,
-    async createRequestContext(request: Request): Promise<P2SessionReadContext> {
+  async function createRequestContext(request: Request): Promise<P2SessionReadContext> {
       const authorization = createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(), authorizationState);
       const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable");
       context.set(authorizationOwnerContext, baseline.ownerUserId);
@@ -712,7 +729,16 @@ export function createP2AuthSessionFlow(
       context.set(ownerFilesMonitoringContext, ownerFiles);
       context.set(ownerLocalizationMonitoringContext, ownerLocalization);
       context.set(ownerDataMonitoringContext, ownerData);
-      const authHeaders = await initializeAuthContext(context, request, runtime);
+      const attempts = createP2RequestAttempts();
+      context.set(requestAttemptCollectorContext, attempts.collector);
+      const mail = createP2RequestMail(request, context, mailScenario);
+      context.set(authMailRuntimeContext, mail);
+      const observedRuntime = withAttemptObservation({
+        ...runtime, handle: request => runtime.handle(request, mail),
+      }, attempts.collector);
+      try {
+      const authHeaders = await initializeAuthContext(context, request, observedRuntime);
+      attempts.collector.setResolvedActor(authSessionForRequest(context)?.user.id);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.
       const session = authSessionForRequest(context);
@@ -738,7 +764,7 @@ export function createP2AuthSessionFlow(
       const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem, {
         generationEnabled: context.get(contentGenerationActionContext).enabled,
         generationAdmissionWired: context.get(contentGenerationAdmissionContext) !== null,
-      });
+      }, mailScenario === "disabled" ? "disabled" : "fake");
       context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
       context.set(ownerOverviewMonitoringContext, createP2OwnerOverview(forum, ownerHistory, ownerSystem,
         ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations));
@@ -768,7 +794,20 @@ export function createP2AuthSessionFlow(
       const attachmentCapabilities = attachments.forRequest(currentActor, assertActive, measures.assertRestriction);
       context.set(forumAttachmentStoreContext, attachmentCapabilities.store);
       context.set(privateAttachmentBucketContext, attachmentCapabilities.bucket);
-      return { context, authHeaders };
+      return { context, authHeaders, attempts: attempts.snapshot, finalize: attempts.finalize };
+      } catch (error) {
+        await attempts.finalize();
+        throw error;
+      }
+  }
+  return {
+    runtime, createRequestContext,
+    /** The request host owns one finalization for the complete handler call,
+     * including thrown redirects/errors; no per-loader premature flush. */
+    async runRequest<T>(request: Request, handle: (scope: P2SessionReadContext) => Promise<T>): Promise<T> {
+      const scope = await createRequestContext(request);
+      try { return await handle(scope); }
+      finally { await scope.finalize(); }
     },
   };
 }

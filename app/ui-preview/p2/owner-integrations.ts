@@ -10,7 +10,8 @@ import type { P2OwnerHistory } from "./owner-history";
 
 export function createP2OwnerIntegrations(forum:P2ForumState,settings:P2SettingsState,runtime:P2AuthRuntime,
   history:P2OwnerHistory,system:OwnerSystemMonitoring,
-  generation:Pick<IntegrationRuntimeFacts,"generationEnabled"|"generationAdmissionWired">):OwnerIntegrationsMonitoring {
+  generation:Pick<IntegrationRuntimeFacts,"generationEnabled"|"generationAdmissionWired">,
+  mailMode: "disabled" | "fake"):OwnerIntegrationsMonitoring {
   return {
     async readCurrent() {
       const state = await system.readSystem(), dependency = state.monitors.find(row=>row.key==="system.dependencies");
@@ -20,7 +21,7 @@ export function createP2OwnerIntegrations(forum:P2ForumState,settings:P2Settings
         "integrations.database":{webBindingPresent:false,localizationBindingPresent:false,webRoutingRole:"web",localizationRoutingRole:"localization-read",
           requiredLocalizationOutcome:"unmeasured",requiredLocalizationObservedAt:null,requiredLocalizationQuality:"unmeasured"},
         "integrations.authentication":{googleParametersPresent:false,googleCallbackCoverageMeasured:false,genericSessionProviderKnown:false,
-          mailModeRequested:"disabled",mailProviderParametersPresent:false},
+          mailModeRequested:mailMode,mailProviderParametersPresent:false},
         "integrations.storage":{bucketBound:false,fixedSampleSlots:STORAGE_SLOTS.length,recordingBestEffort:true,allCallsMeasured:false},
         "integrations.translation":{...generation,providerWired:false,enqueuerWired:false,consumerWired:false,codeAvailable:true},
       };
