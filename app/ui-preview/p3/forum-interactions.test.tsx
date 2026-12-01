@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
 import { File as NativeFile } from "node:buffer";
 import type { P2ScenarioProfile } from "../p2/scenario-profile";
@@ -33,6 +33,31 @@ import { createP3ResourceDownload } from "./resource-download";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS } from "../../localization/content-generation-policy";
 import { createTranslationRuntime } from "../../localization/runtime";
+
+// Product modules are cached across this jsdom file. Install a stable, fail-closed
+// fetch entry before *any* imports can initialize the Better Auth singleton.
+// Each mounted test still uses the real resource transport and fresh controller.
+const authFetchBridge=vi.hoisted(()=>{
+  const original=globalThis.fetch;
+  const originalWindow=window.fetch;
+  let active:typeof fetch|null=null;
+  const bridge:typeof fetch=(input,init)=>{
+    if(!active)return Promise.reject(new Error("No mounted P3 resource transport"));
+    return active(input,init);
+  };
+  globalThis.fetch=bridge;
+  window.fetch=bridge;
+  return {
+    activate(fetcher:typeof fetch){
+      if(active)throw new Error("P3 resource transport already active");
+      if(fetcher===bridge)throw new Error("Missing P3 resource transport");
+      active=fetcher;
+    },
+    deactivate(){active=null;},
+    restore(){active=null;globalThis.fetch=original;window.fetch=originalWindow;},
+  };
+});
+afterAll(()=>authFetchBridge.restore());
 
 const manifest=createPreviewRouteManifest(routeConfig,resolve(process.cwd(),"app"));
 function flatten(route:PreviewRouteDescriptor):PreviewRouteDescriptor[]{
@@ -90,6 +115,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   const transport=installPreviewResourceTransport({manifest,createContext:()=>new RouterContextProvider()});
   const routes=attachP3RequestLifecycle(createPreviewDataRoutes(manifest,modules,true,()=>origin),flow,origin);
   transport.configure(routes,modules);
+  authFetchBridge.activate(window.fetch);
   const router=createMemoryRouter(routes,{initialEntries:[path],getContext:()=>new RouterContextProvider()});
   let blobSequence=0;
   const urls=createPreviewAttachmentUrls(flow.readAttachmentAsset,{
@@ -135,7 +161,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   function close(){
     view.unmount();unsubscribeDocument();documentAdapter?.dispose();
     if(documentAdapter){document.documentElement.lang=savedLang;document.documentElement.dir=savedDir;}
-    restoreProvider();restoreAddress();router.dispose();transport.dispose();urls.dispose();download.dispose();window.fetch=originalFetch;
+    restoreProvider();restoreAddress();router.dispose();authFetchBridge.deactivate();transport.dispose();urls.dispose();download.dispose();window.fetch=originalFetch;
     expect(unexpectedFetch).not.toHaveBeenCalled();
   }
   return {baseline,flow,router,go,read,currentTopic,close,downloaded,save,revoked};
