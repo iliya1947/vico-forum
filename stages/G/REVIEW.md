@@ -268,3 +268,112 @@ Stage-G connected driver проверяет web parity через обычные
 
 Correction owner остаётся **Лена** по прямому назначению владельца. Stage H заблокирован до нового coordinator PASS G.
 
+## G-F04 correction checkpoint — `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`
+
+### Source review
+
+Correction относительно `c17adb3594856bdba4450120cf007ab9db8f2b04` меняет только
+`tests/browser/forum-control/worker-entry.ts`: local fixture делегирует ровно пять используемых Stage-G web POST families в существующий `createApplication()` с той же disposable PostgreSQL, fixture Owner binding и `AUTH_MAIL_MODE=disabled`. Production/domain code не изменён.
+
+Fresh whole-Stage rereview не подтвердил нового source blocker.
+
+**G-F04 CLOSED.** На targeted runtime обе попытки достигают и проходят:
+- `stage-g-native-authorization-causal-web-aba`;
+- `stage-g-native-registration-causal-web-aba`;
+- `stage-g-native-measures-overlap-web-aba-appeal-stale`;
+- `stage-g-native-measure-appeal-outcomes-replay`.
+
+Следовательно canonical application routing реально достигнут для authorization, settings и measures/appeals. Lifecycle web route также проходит достаточно далеко, чтобы после двух canonical web deactivation calls начался последующий Forum-control deactivation sequence.
+
+### Exact-head verification
+
+Exact head: `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`.
+
+Main CI `46558067941` — **SUCCESS**:
+- checks — SUCCESS;
+- database — SUCCESS, включая `tests/database/forum-control-stage-g.test.ts` (13/13).
+
+Все остальные applicable acceptance — **SUCCESS**:
+- AUTH-05 `46558071990`;
+- SA04-M2 `46558071676`;
+- Manual PR controls `46558071811`;
+- SA04-L3 authorization Owner `46558071642`;
+- SA04-S `46558071852`;
+- SA05 Owner deactivation `46558071876`;
+- SA06 `46558071842`;
+- AUTH-02b `46558071918`;
+- SA07 `46558071698`;
+- SA08 `46558071839`;
+- AP-10 `46558071796`.
+
+Targeted Forum-control `46558071665` — **FAILURE** на attempt 1 и diagnostic attempt 2 того же exact head.
+
+Обе попытки детерминированно:
+1. проходят все Stage B–F markers;
+2. проходят четыре перечисленных Stage-G authorization/settings/measures markers;
+3. после `stage-g-native-measure-appeal-outcomes-replay` публикуют ровно **4 request + 4 receipt**;
+4. останавливаются до `stage-g-native-account-lifecycle-web-parity-retention`;
+5. имеют одинаковый post-failure aggregate DB state:
+   `registered=357 accepted=330 started=330 finished=330 published=330 read_ok=230 denied=6 unavailable=0`.
+
+## G-F05 — lifecycle receipt/private-profile parity checkpoint детерминированно падает
+
+### Установленная граница
+
+После последнего успешного Stage-G marker exact driver выполняет:
+
+1. два canonical web deactivation calls для `stage-g-web-target`;
+2. `g_write("deactivate_account", {"userId": g_target})`;
+3. replay той же prepared command;
+4. `read_owner_user_private_profile(g_target)`;
+5. три lifecycle assertions: status, `deactivatedAt`, `retainAtLeastUntil`;
+6. только затем `read_user_profile(g_target)` и финальный Stage-G marker.
+
+`g_write(deactivate_account)` создаёт три GitHub deliveries: inspection, preparation, write. Replay той же task coordinate в `registerWrite()` является alias canonical row и **не** публикует вторую delivery. Поэтому четвёртая request/receipt pair после последнего marker — private-profile read. Пятой пары нет: public-profile read не достигнут.
+
+Дополнительное подтверждение: предыдущий G-F04 checkpoint на неизменном browser driver остановился с `read_ok=179`; новый checkpoint — `read_ok=230`. Разница **51** точно соответствует успешным read/preparation outcomes неизменившейся последовательности от прежней точки остановки до и включая private-profile read. Разница `registered +87` против `accepted/published +80` соответствует семи replay aliases в той же последовательности. Следовательно private-profile request завершён как `read-ok`; failure находится после его получения и до следующего public-profile request.
+
+### Что пока не доказано
+
+Sanitized browser driver намеренно скрывает exception/assertion details. Поэтому из доступного exact-head evidence нельзя честно установить, какая именно из трёх lifecycle parity assertions не совпала:
+- `status === "deactivated"`;
+- private `deactivatedAt === receipt.deactivatedAt`;
+- private `retainAtLeastUntil === receipt.retainAtLeastUntil`.
+
+Source review показывает, что:
+- Forum-control deactivation receipt проходит canonical `accountReceipt()`;
+- published account receipt сохраняет deactivation timestamps;
+- Owner private profile читает lifecycle через canonical `readAccountState()`;
+- DB Stage-G deactivation/replay test — PASS;
+- отдельный SA05 connected Owner-deactivation acceptance — PASS.
+
+Поэтому **production/domain defect не подтверждён**, но обязательный Stage-G connected lifecycle parity proof не закрыт.
+
+### Correction criterion
+
+Лена выполняет один bounded correction cycle:
+
+1. локально локализует lifecycle failure безопасными фиксированными subphase markers/diagnostics без IDs, timestamps, email, receipt/body или иных private values;
+2. устанавливает реальную причину mismatch/failure до изменения production/domain logic;
+3. исправляет подтверждённую причину в минимальном относящемся к Stage G слое;
+4. сохраняет canonical web route, native lifecycle command, replay safety, retained event identity и private/public projection boundaries;
+5. добавляет regression coverage для фактически найденной причины;
+6. connected scenario должен пройти private lifecycle parity, public deleted-identity/retained-content checks и достичь `stage-g-native-account-lifecycle-web-parity-retention`, а затем `original-session-termination`;
+7. после correction передаёт Мире новый stable exact head; полный coordinator cycle повторяется.
+
+Не менять production/domain implementation только ради текущего hidden assertion без доказанной причины.
+
+### Coordinator result
+
+**HOLD.**
+
+На `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`:
+- G-F01 — CLOSED;
+- G-F02 — CLOSED;
+- G-F03 — CLOSED;
+- G-F04 — CLOSED;
+- **G-F05 — OPEN**.
+
+Все CI/regression evidence кроме targeted Forum-control — SUCCESS. Stage H остаётся blocked до нового PASS G.
+Correction owner — **Лена** по действующему прямому назначению владельца.
+
