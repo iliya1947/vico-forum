@@ -43,6 +43,13 @@ describe("U4 deterministic bounded fusion", () => {
     expect(ranked[4].reason).toEqual({ kind: "semantic", text: related.title });
   });
 
+  it("does not confuse C++ with C+++ when ranking a whole technical token", () => {
+    const longer = source("longer", { title: "C+++ extension" });
+    const whole = source("whole", { title: "Working with C++ templates" });
+    const result = rankForumRetrieval("forum", "C++", [longer.id, whole.id], [hit(longer.id, 1)], [longer, whole], 3);
+    expect(ids(result)).toEqual([whole.id, longer.id]);
+  });
+
   it("prefers an actual token over an earlier partial match in the same source", () => {
     const both = source("both", { title: "EPIPE2", posts: answer.posts });
     expect(rankForumRetrieval("forum", "EPIPE", [both.id], [], [both], 3)[0].reason.kind).toBe("best-answer");

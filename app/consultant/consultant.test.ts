@@ -400,7 +400,9 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       postCount: 1, activityAt: new Date(0), section: { id: "section", name: "Section" },
       category: { id: "category", name: "Category" }, tags: [],
     })));
-    const helpSearch = vi.fn<ForumReader["searchHelpSolutionsSimilar"]>(async () => []);
+    const helpSearch = vi.fn<ForumReader["searchHelpSolutionsSimilar"]>(async () => sources.filter(source => source.sectionId === null).map(source => ({
+      id: source.id, title: source.title, replyCount: 0, isSolved: source.isSolved, tags: [], matchSource: "title" as const,
+    })));
     const readSnapshot = vi.fn(async (ids: readonly string[], scope: "forum" | "help") => ({
       sources: sources.filter(source => ids.includes(source.id) && (scope === "forum" || source.sectionId === null)), current: [],
     }));
@@ -459,6 +461,13 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       href: "/en/categories/help-solutions" });
     expect(adapter.search).not.toHaveBeenCalled();
     expect(adapter.helpSearch).not.toHaveBeenCalled();
+    const tags = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
+    expect(tags.cards).toEqual([{ feature: "tags", labelKey: "retrievalSuggestedTag", instructionKey: "consultantTags",
+      href: "/en/tags/node", resourceLabel: "node" }]);
+    const selected = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: ["node"] });
+    expect(selected.cards.every(card => card.labelKey !== "retrievalSuggestedTag")).toBe(true);
+    const placement = await ask(env, "Which section for EPIPE", { kind: "editor", destination: "help" });
+    expect(placement.cards[0]).toMatchObject({ feature: "help", href: "/en/categories/help-solutions" });
     const denied = setup({ restrictions: ["topics.create"] });
     const deniedAdapter = withRetrieval(denied, []);
     expect((await ask(denied, "Suggest a title for EPIPE", { kind: "editor", destination: "help" })).kind).toBe("fallback");

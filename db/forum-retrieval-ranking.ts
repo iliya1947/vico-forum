@@ -32,12 +32,12 @@ function includesTerm(text: string, term: string) { return !!term && normalize(t
 
 function technicalQuery(raw: string) {
   const value = raw.normalize("NFKC").trim();
-  return /^[A-Za-z0-9_.:/#-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
-    (/[0-9_.:/#-]/u.test(value) || /^[A-Z][A-Z0-9_]{2,}$/u.test(value));
+  return /^[A-Za-z0-9_.:/#+@-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
+    (/[0-9_.:/#+@-]/u.test(value) || /^[A-Z][A-Z0-9_]{2,}$/u.test(value));
 }
 function containsTechnicalToken(text: string, query: string) {
   const value = normalize(text);
-  const word = /[\p{L}\p{N}\p{M}_]/u;
+  const word = /[\p{L}\p{N}\p{M}_+#@]/u;
   for (let at = value.indexOf(query); at >= 0; at = value.indexOf(query, at + query.length)) {
     const before = Array.from(value.slice(0, at)).at(-1) ?? "";
     const after = Array.from(value.slice(at + query.length))[0] ?? "";

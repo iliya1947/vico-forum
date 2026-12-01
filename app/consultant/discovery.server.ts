@@ -34,8 +34,8 @@ export function consultantDiscoveryTerm(input: ConsultantRequest): string | null
     return safeTerm(input.page.term);
   }
   // A submitted standalone technical identifier is useful without inference.
-  return /^[A-Za-z0-9_.:/#-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
-    (/[0-9_.:/#-]/u.test(value) || /^[A-Z][A-Z0-9_]{2,}$/u.test(value)) ? safeTerm(value) : null;
+  return /^[A-Za-z0-9_.:/#+@-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
+    (/[0-9_.:/#+@-]/u.test(value) || /^[A-Z][A-Z0-9_]{2,}$/u.test(value)) ? safeTerm(value) : null;
 }
 
 function helpScope(input: ConsultantRequest) {
@@ -103,12 +103,18 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
   if (page.destination === "section") {
     if (!isRetrievalRouteId(page.sectionId) || page.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) return [];
     const section = await reader.readSection(page.sectionId);
-    if (!section || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || !isRetrievalRouteId(section.id)) return [];
+    if (!section || section.id !== page.sectionId || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || !isRetrievalRouteId(section.id)) return [];
     destination = forumSectionPath(locale, encodeURIComponent(section.id));
   }
+  const finalize = async (cards: ConsultantCard[]) => {
+    if (!cards.length) return cards;
+    const current = await deps.disclosure(actor);
+    return current.complete && current.permissions.has("forum.topic.create") &&
+      !(await deps.restrictions(actor)).has("topics.create") ? cards : [];
+  };
   if (intent.kind === "title") {
-    return [{ feature: "sections", labelKey: "retrievalSuggestedTitle", instructionKey: "retrievalTitleReview",
-      href: destination, resourceLabel: boundedRetrievalLabel(intent.term, 200) }];
+    return finalize([{ feature: "sections", labelKey: "retrievalSuggestedTitle", instructionKey: "retrievalTitleReview",
+      href: destination, resourceLabel: boundedRetrievalLabel(intent.term, 200) }]);
   }
   const request = intent.kind === "placement"
     ? { scope: "forum" as const, query: intent.term, limit: 50 }
@@ -143,5 +149,5 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
       }
     }
   }
-  return cards;
+  return finalize(cards);
 }
