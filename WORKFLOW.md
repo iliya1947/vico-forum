@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H — ACTIVATED, implementation not started.** Stage G #411 coordinator PASS on exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Stage H scope is the accepted PLAN Complaints slice: triage/notes/decisions/appeals/weights with native History/events, protected evidence access and one-time notification semantics. Stage H implementation owner remains Лёва under the existing assignment; Stage I remains blocked.
+**Stage H — AUTHOR HANDOFF, coordinator review pending.** Лёва реализовал Complaints slice в draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, stacked on accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять writes используют canonical native writers с atomic events/notifications/task receipt; source-level self-check завершён. CI/typecheck/acceptance автор не запускал и не анализировал; runtime не подтверждён. [Полный handoff](stages/H/RESULT.md). Stage I остаётся заблокирован до H coordinator PASS.
 
 ## Назначение
 
@@ -21,6 +21,7 @@
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
 - Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
+- Stage H implementation PR — #415, ветка `feature/chatgpt-forum-control-stage-h`, base `feature/chatgpt-forum-control-stage-g`; author handoff head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
 - По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +35,7 @@
 
 ## Следующий переход
 
-Активировать Лёву на **Stage H (Complaints)** по принятому `PLAN.md`. Требуемый результат: реализовать bounded Stage-H write surface поверх уже принятых C–E/G механизмов и канонических Complaints writers, без расширения product scope. Готовность: все Stage-H complaint operations из PLAN проходят author self-check на одном stable exact head с нативными History/events, evidence access, replay/stale/unknown и notification-once semantics. Реализацию Stage H Мира сейчас не начинает; после handoff ждёт implementation head для coordinator review.
+Мира выполняет полный bounded coordinator review Stage H #415 на stable exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` по [handoff](stages/H/RESULT.md), затем применимые CI/checks только по завершении самостоятельной проверки без открытых findings. Непроверенные runtime части явно перечислены в handoff. При findings — один завершённый correction package автору. Stage I активируется отдельно только после coordinator PASS H; промежуточный merge не выполняется.
 
 ## Независимая финальная проверка
 

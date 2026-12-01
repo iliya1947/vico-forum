@@ -156,3 +156,8 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 ## Stage G — author handoff
 
 Лёва передал #411 на stable exact head `85981e283e268b3ac3622a259ea28136e7fc540a`. Все 13 G commands подключены к canonical writers; source-level self-check завершён. CI/typecheck/acceptance не запускались и не анализировались. Следующий шаг — полный coordinator checkpoint Миры; H до PASS G заблокирован. Контекст: [stages/G/RESULT.md](stages/G/RESULT.md).
+
+
+## Stage H — author handoff
+
+Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
