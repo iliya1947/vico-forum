@@ -1,3 +1,5 @@
+import { AccountCommandStale } from "../../db/account-command";
+import { createAccountPreparation } from "../../db/hyperdrive-account-command";
 import { requireAdminActorAccess } from "../admin/access.server";
 import { parseHistoryCursor } from "../admin/history.server";
 import { hiddenQueueQuery } from "../admin/visibility-queue-path";
@@ -30,7 +32,7 @@ import { StructureForbiddenError, StructureValidationError, StructureNotFoundErr
 import { HiddenQueueForbiddenError } from "../../db/private-visibility-queue";
 import { UserMeasureForbiddenError } from "../../db/user-measure-authority";
 import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotFoundError } from "../../db/user-measures";
-import { AuthorizationNotFoundError } from "../../db/authorization-repository";
+import { AuthorizationNotFoundError, AuthorizationForbiddenError } from "../../db/authorization-repository";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { isRecord } from "./transport-wire.server";
@@ -52,13 +54,14 @@ const missing = <T>(result: T | null | undefined): T => {
 };
 
 export function classifyReadFailure(error: unknown): OverviewOutcome {
+  if (error instanceof AccountCommandStale) return { status: "stale", code: "account-command-baseline-changed" };
   if (error instanceof ReadRejected) return { status: error.status, code: error.code };
   if (error instanceof StructureConflictError) return { status: error.reason === "stale" || error.reason === "parent-changed" ? "stale" : "conflict", code: "structure-" + error.reason };
   if (error instanceof StructureValidationError || error instanceof ComplaintInputError || error instanceof InvalidUserMeasureInputError || error instanceof UserMeasureConflictError || error instanceof RangeError)
     return { status: "conflict", code: "invalid-filter-or-input" };
   if (error instanceof HiddenQueueForbiddenError || error instanceof StructureForbiddenError || error instanceof StructureNotFoundError ||
       error instanceof ComplaintForbiddenError || error instanceof ComplaintNotFoundError ||
-      error instanceof UserMeasureForbiddenError || error instanceof UserMeasureNotFoundError || error instanceof AuthorizationNotFoundError ||
+      error instanceof UserMeasureForbiddenError || error instanceof UserMeasureNotFoundError || error instanceof AuthorizationNotFoundError || error instanceof AuthorizationForbiddenError ||
       (error instanceof Response && [401, 403, 404].includes(error.status))) return { status: "denied", code: "resource-unavailable" };
   if (error instanceof Response && error.status === 400) return { status: "conflict", code: "invalid-filter-or-input" };
   return { status: "unavailable", code: "canonical-reader-unavailable" };
@@ -380,6 +383,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     return { reports: index("reports"), notes: index("notes"), evidence: index("evidence"), context: index("context") };
   }
   return {
+    accountPreparation: createAccountPreparation(db, owner),
     authorization, forum, helpDuplicate, helpSignal, admin, adminHistory, structure, structurePreparation, hidden, users, measures, profile, queue, review, appeal, registrations,
     async read(name: ReadName, args: Args, grant: ForumControlGrant): Promise<OverviewOutcome> {
       try {

@@ -1,3 +1,5 @@
+import { isAccountWriteTool } from "../../db/account-command";
+import { accountDependencies, accountTarget } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
@@ -81,10 +83,25 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     if (typeof args.outdatedReason === "string" && args.outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ").length >
         HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) throw conflict("invalid-outdated-reason");
     const topicId = String(args.topicId ?? "");
-    const userId = String(args.userId ?? "");
-    const roleId = String(args.roleId ?? "");
-    const targetMeasure = String(args.measureId ?? "");
     const postId = String(args.postId ?? "");
+    if (isAccountWriteTool(op)) {
+      const state = await reads.accountPreparation(actor, op, args);
+      const target = accountTarget(op, args);
+      const f = JSON.parse(state.facts);
+      const pending = f.measure?.appeals?.find((appeal: { status: string }) => appeal.status === "pending");
+      const consequences = op === "deactivate_account" ? [
+        "Disables this foreign account. Existing public content remains; public identity becomes Deleted user.",
+        "Private retained data and evidence remain protected for at least one UTC calendar year; no reactivation or physical delete is performed."]
+        : op === "lift_measure" ? ["Lifts this exact measure without altering overlapping measures.",
+          ...(pending ? ["Closes pending appeal " + pending.id + " as moot."] : [])]
+        : op === "resolve_measure_appeal" ? ["Resolves exact pending appeal " + args.appealId + " as " + args.outcome +
+          (args.remedy ? " with remedy " + args.remedy + "." : "; restrictions remain unchanged.")]
+        : op === "set_google_registration" || op === "set_email_registration" ? ["Changes new-account registration eligibility only, retaining the other observed flag. Existing sign-in and explicit linking remain available."]
+        : op.endsWith("measure") ? ["Changes only the selected administrative measure; overlapping measures remain independent."]
+        : ["Changes the exact stored authorization configuration; Owner effective authority remains server-bound."];
+      return { target, preconditions: Object.entries(state).map(([name, value]) => ({ name, value })),
+        consequences, dependencies: accountDependencies(op, args, state) };
+    }
     switch (op) {
       case "hide_topic": case "restore_topic": case "hide_post": case "restore_post": {
         const post = op.endsWith("_post");
@@ -196,59 +213,6 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         if (op.startsWith("reorder_")) consequences.push(state.neighborId ? "Swaps positions with the exact prepared adjacent sibling." : "Already at the requested boundary; no change.");
         if (!state.plannedChanged && !op.startsWith("reorder_")) consequences.push("Already in the requested state; no change.");
         return capture(op.endsWith("category") ? "category" : "section", state.resourceId, { ...state }, consequences, ["forum-structure"]);
-      }
-      case "create_custom_role": case "rename_custom_role": case "delete_custom_role":
-      case "replace_role_grants": case "assign_user_role": case "set_user_permission_override": {
-        const authzPosition = await reads.adminHistory.authorizationPosition();
-        const all = await reads.authorization.readManagementState();
-        if (authzPosition !== await reads.adminHistory.authorizationPosition()) throw stale("authorization-changed");
-        const role = roleId ? requireTarget(all.roles.find(item => item.id === roleId)) : undefined;
-        if ((op === "rename_custom_role" || op === "delete_custom_role") && role?.isSystem) throw denied("system-role");
-        if (op === "create_custom_role" && all.roles.some(item => item.slug === args.slug)) throw conflict("role-slug-in-use");
-        if (op === "delete_custom_role" && all.users.some(item => item.role.id === roleId)) throw denied("role-in-use");
-        const user = userId ? requireTarget(all.users.find(item => item.id === userId)) : undefined;
-        const current = { role: role ?? null, user: user?.authorization ?? null,
-          assignments: role ? all.users.filter(item => item.role.id === roleId).map(item => item.id).sort() : [],
-          exists: op === "create_custom_role" ? all.roles.some(item => item.slug === args.slug) : undefined };
-        if (current.exists === undefined) delete current.exists;
-        return capture(userId ? "user" : "role", userId || roleId || String(args.slug), {
-          authorizationPosition: authzPosition, stateDigest: await sha256Text(canonicalJson(current)), currentRoleId: user?.role.id,
-          roleSlug: role?.slug, roleDisplayName: role?.displayName,
-          currentGrants: role ? JSON.stringify(role.grants) : undefined,
-          currentOverride: user && typeof args.permission === "string" ? user.authorization.overrides[args.permission as PermissionKey] ?? null : undefined,
-          assignments: current.assignments.length,
-        }, ["Changes the forum authorization configuration."], ["authorization"]);
-      }
-      case "create_measure": {
-        if (actor === userId) throw denied("owner-cannot-be-measure-target");
-        const target = requireTarget(await reads.measures.adminTarget(actor, userId));
-        return capture("user", userId, { userName: target.name,
-          stateDigest: await sha256Text(canonicalJson(target.measures)) },
-        ["Applies the selected restrictions to the target user."], ["account:" + userId]);
-      }
-      case "change_measure": case "lift_measure": case "resolve_measure_appeal": {
-        const item = requireTarget(await reads.measures.adminDetail(actor, targetMeasure));
-        const pending = item.appeals.find(value => value.status === "pending");
-        if (!item.canMutate) throw denied("measure-authority-floor");
-        if (item.status !== "active") throw stale("measure-not-active");
-        if (op === "resolve_measure_appeal" && pending?.id !== args.appealId) throw stale("measure-appeal-not-pending");
-        return capture("measure", targetMeasure, { version: item.version, expiresAt: item.expiresAt,
-          pendingAppealId: pending?.id ?? null, restrictions: JSON.stringify(item.restrictions) },
-        [op === "lift_measure" ? "Lifts current restrictions and may close the pending appeal." :
-          "Changes the restrictions or records the exact appeal outcome."], ["measure:" + targetMeasure, "account:" + item.targetUserId]);
-      }
-      case "deactivate_account": {
-        if (actor === userId) throw denied("owner-cannot-deactivate-self");
-        const target = requireTarget(await reads.profile.readTarget({ targetId: userId, viewerUserId: actor, currentSessionId: grant.sessionId }));
-        if (target.lifecycle.status !== "active") throw stale("target-account-not-active");
-        return capture("user", userId, { accountState: target.lifecycle.status, updatedAt: target.updatedAt },
-          ["Disables the account; existing posts follow current account lifecycle rules."], ["account:" + userId]);
-      }
-      case "set_google_registration": case "set_email_registration": {
-        const value = await reads.registrations.read();
-        return capture("registration-settings", "registration-settings", { version: value.version,
-          googleRegistrationEnabled: value.googleRegistrationEnabled, emailRegistrationEnabled: value.emailRegistrationEnabled },
-        ["Changes eligibility for new registrations and leaves the other registration method as observed."], ["registration-settings"]);
       }
       case "set_complaint_priority_override": case "append_complaint_note": case "decide_complaint": {
         const id = complaintId(args.caseId);

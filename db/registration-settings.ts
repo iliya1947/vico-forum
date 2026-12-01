@@ -1,3 +1,4 @@
+import type { CommandTransaction } from "./command-transaction";
 import type { Pool, PoolClient } from "pg";
 import { isBoundOwner } from "../app/authorization/owner";
 import { appendRegistrationSettingsHistory } from "./admin-history";
@@ -51,10 +52,11 @@ function validateUpdate(input: RegistrationSettingsUpdate): void {
 
 /** Reads current DB policy every time. Never uses missing-row defaults. */
 export class PostgresRegistrationSettingsRepository {
-  constructor(private readonly database: Pick<Pool, "query" | "connect">) {}
+  constructor(private readonly database: Pick<Pool, "query" | "connect"> | null,
+    private readonly transaction?: CommandTransaction) {}
 
   async read(): Promise<RegistrationSettings> {
-    const result = await this.database.query<RegistrationRow>(settingsSelect);
+    const result = await (this.transaction?.client ?? this.database!).query<RegistrationRow>(settingsSelect);
     return parseRegistrationSettings(result.rows);
   }
 
@@ -64,16 +66,14 @@ export class PostgresRegistrationSettingsRepository {
     if (!isBoundOwner(actorId, ownerBinding)) {
       throw new RegistrationSettingsForbiddenError("Only the bound Owner may update registration");
     }
-    const client: PoolClient = await this.database.connect();
-    try {
-      await client.query("begin");
+    const apply = async (client: Pick<PoolClient, "query">) => {
       await assertActiveAccountForMutation(client, actorId);
       const locked = await client.query<RegistrationRow>(settingsSelect + " for update");
       const before = parseRegistrationSettings(locked.rows);
+      await this.transaction?.admit();
       if (before.version !== input.expectedVersion) throw new RegistrationSettingsConflictError("Stale registration settings version");
       if (before.googleRegistrationEnabled === input.googleRegistrationEnabled
         && before.emailRegistrationEnabled === input.emailRegistrationEnabled) {
-        await client.query("commit");
         return before;
       }
       if (before.version >= 2147483647) throw new RegistrationSettingsConflictError("Registration settings version exhausted");
@@ -93,13 +93,18 @@ export class PostgresRegistrationSettingsRepository {
             emailRegistrationEnabled: after.emailRegistrationEnabled, version: after.version },
         },
       });
-      await client.query("commit");
       return after;
+    };
+    if (this.transaction) return apply(this.transaction.client);
+    const client = await this.database!.connect();
+    try {
+      await client.query("begin");
+      const result = await apply(client);
+      await client.query("commit");
+      return result;
     } catch (error) {
-      try { await client.query("rollback"); } catch { /* Preserve original error. */ }
+      try { await client.query("rollback"); } catch { /* preserve original error */ }
       throw error;
-    } finally {
-      client.release();
-    }
+    } finally { client.release(); }
   }
 }

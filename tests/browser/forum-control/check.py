@@ -412,7 +412,9 @@ def run():
         assert "resolve_help_signal" in names
         assert {"create_category", "rename_category", "reorder_category", "create_section", "rename_section", "reorder_section", "reparent_section"} <= set(names)
         assert "move_topic" in names
-        assert "create_custom_role" not in names and "deactivate_account" not in names
+        assert {"create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role",
+            "set_user_permission_override", "create_measure", "change_measure", "lift_measure", "resolve_measure_appeal",
+            "deactivate_account", "set_google_registration", "set_email_registration"} <= set(names)
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -476,7 +478,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "create_custom_role", pin).status == 400
+        assert direct_write(token, "append_complaint_note", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -1112,6 +1114,189 @@ def run():
         assert all("stage-f-private-move-reason" not in c["body"] and "stage-f-move-hidden-private-title" not in c["body"] for c in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-topic-move", flush=True)
+        reset_introspection_budget()
+
+        # Stage G: the real OAuth/MCP/GitHub route and native web actions
+        # observe the same domain state and original History identities.
+        both = mint(page, [read, write, "offline_access"])
+        token = both["access_token"]
+        g_target = "fixture-nonowner"
+        def g_refresh():
+            nonlocal both, token
+            refreshed = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"], resource=resource)
+            assert refreshed.status == 200, "Stage G native refresh failed"
+            both = refreshed.json()
+            token = both["access_token"]
+        def g_prepare(op, fields):
+            return prepare_group("single", [[(op, fields)]])
+        def g_write(op, fields):
+            prepared = g_prepare(op, fields)
+            result = call_write(op, coords(prepared, 0, 0))
+            assert result["status"] == "committed", "Stage G canonical command failed"
+            assert "accountPosition" not in result and "facts" not in result
+            return result, prepared
+        def web_post(path, fields, actor_context=owner):
+            return actor_context.request.post(origin + path, headers={"Origin": origin,
+                "Content-Type": "application/x-www-form-urlencoded"}, data=urlencode(fields, doseq=True), max_redirects=0)
+        def web_auth(intent, **fields):
+            response = web_post("/en/admin/authorization", {"intent": intent, **fields})
+            assert response.status == 200, "Canonical authorization web action failed"
+        def g_auth_state():
+            return completed_tool("read_user_authorization", {"userId": g_target})["result"]["projection"]
+        created, _ = g_write("create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})
+        g_role = created["target"]["id"]
+        assert created["changed"] and created["target"]["kind"] == "role"
+        group = prepare_group("compound", [[
+            ("rename_custom_role", {"roleId": g_role, "displayName": "Stage G role B"}),
+            ("replace_role_grants", {"roleId": g_role, "permissions": ["forum.reply.create"]}),
+            ("assign_user_role", {"userId": g_target, "roleId": g_role}),
+            ("set_user_permission_override", {"userId": g_target, "permission": "forum.topic.pin", "effect": "allow"})]])
+        auth_receipts = [call_write(op, coords(group, 0, i)) for i, op in enumerate([
+            "rename_custom_role", "replace_role_grants", "assign_user_role", "set_user_permission_override"])]
+        assert all(r["status"] == "committed" and r["changed"] for r in auth_receipts)
+        assert call_write("set_user_permission_override", coords(group, 0, 3)) == auth_receipts[3]
+        state = g_auth_state()
+        assert state["role"]["id"] == g_role and state["grants"] == ["forum.reply.create"]
+        assert {"permission": "forum.topic.pin", "effect": "allow"} in state["overrides"]
+        reset_introspection_budget()
+        # Web writer remains live; an A→B→A cycle invalidates a frozen task.
+        frozen = g_prepare("rename_custom_role", {"roleId": g_role, "displayName": "Final stale name"})
+        web_auth("renameRole", roleId=g_role, displayName="Temporary web name")
+        web_auth("renameRole", roleId=g_role, displayName="Stage G role B")
+        assert call_write("rename_custom_role", coords(frozen, 0, 0))["status"] == "stale"
+        noop, noop_task = g_write("rename_custom_role", {"roleId": g_role, "displayName": "Stage G role B"})
+        assert noop["changed"] is False and "eventId" not in noop
+        assert call_write("rename_custom_role", coords(noop_task, 0, 0)) == noop
+        for effect in ("deny", None):
+            value, _ = g_write("set_user_permission_override", {"userId": g_target, "permission": "forum.topic.pin", "effect": effect})
+            assert value["changed"]
+        assert not any(x["permission"] == "forum.topic.pin" for x in g_auth_state()["overrides"])
+        # Protected system roles and assigned custom role deletion are denied
+        # during inspection, before creating an executable task.
+        for op, fields in [("delete_custom_role", {"roleId": "builtin-user"}),
+                ("delete_custom_role", {"roleId": g_role}), ("deactivate_account", {"userId": "fixture-owner"}),
+                ("create_measure", {"userId": "fixture-owner", "restrictions": ["replies.create"], "expiresAt": None, "reason": "Denied self"})]:
+            result = mcp(token, "tools/call", {"name": "inspect_" + op, "arguments": fields}).json()["result"]["structuredContent"]
+            result = await_terminal(token, result)
+            assert result["status"] in ("denied", "stale") and "inspection" not in result
+        web_auth("assignRole", userId=g_target, roleId="builtin-user")
+        removed, _ = g_write("delete_custom_role", {"roleId": g_role})
+        assert removed["changed"]
+        assert web_post("/en/admin/authorization", {"intent": "createRole", "slug": "denied-foreign", "displayName": "Denied"}, other).status == 403
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-g-native-authorization-causal-web-aba", flush=True)
+        reset_introspection_budget()
+        g_refresh()
+
+        before = completed_tool("read_registration_settings", {})["result"]["projection"]
+        group = prepare_group("compound", [[
+            ("set_google_registration", {"enabled": not before["googleRegistrationEnabled"]}),
+            ("set_email_registration", {"enabled": not before["emailRegistrationEnabled"]})]])
+        first = call_write("set_google_registration", coords(group, 0, 0))
+        second = call_write("set_email_registration", coords(group, 0, 1))
+        assert first["status"] == second["status"] == "committed"
+        current = completed_tool("read_registration_settings", {})["result"]["projection"]
+        assert current == {"googleRegistrationEnabled": not before["googleRegistrationEnabled"],
+            "emailRegistrationEnabled": not before["emailRegistrationEnabled"], "version": before["version"] + 2}
+        frozen = g_prepare("set_google_registration", {"enabled": current["googleRegistrationEnabled"]})
+        def web_registration(settings):
+            fields = {"expectedVersion": str(settings["version"])}
+            for key in ("googleRegistrationEnabled", "emailRegistrationEnabled"):
+                if settings[key]: fields[key] = "on"
+            response = web_post("/en/settings/forum", fields)
+            assert response.status == 200
+        web_registration({**current, "googleRegistrationEnabled": not current["googleRegistrationEnabled"]})
+        web_registration({**current, "version": current["version"] + 1})
+        assert call_write("set_google_registration", coords(frozen, 0, 0))["status"] == "stale"
+        # Restore eligibility through explicit prepared commands; both false
+        # was a valid intermediate state and existing sessions stayed valid.
+        for op in ("set_google_registration", "set_email_registration"):
+            g_write(op, {"enabled": True})
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-g-native-registration-causal-web-aba", flush=True)
+        reset_introspection_budget()
+        g_refresh()
+
+        create_args = {"userId": g_target, "reason": "stage-g-private-measure-reason", "restrictions": ["replies.create"], "expiresAt": None}
+        measure, measure_task = g_write("create_measure", create_args)
+        assert call_write("create_measure", coords(measure_task, 0, 0)) == measure
+        measure_id = measure["target"]["id"]
+        overlap, _ = g_write("create_measure", {**create_args, "reason": "Independent overlapping measure"})
+        overlap_id = overlap["target"]["id"]
+        assert overlap_id != measure_id
+        frozen = g_prepare("change_measure", {"measureId": measure_id, "restrictions": ["topics.create"], "expiresAt": None, "reason": "Stale"})
+        for version, restriction in [(1, "topics.create"), (2, "replies.create")]:
+            response = web_post("/en/admin/measures/" + measure_id, {"intent": "change", "operationId": str(uuid.uuid4()),
+                "expectedVersion": str(version), "reason": "Canonical web cycle", "restriction": restriction, "expiresAt": ""})
+            assert response.status == 200
+        assert call_write("change_measure", coords(frozen, 0, 0))["status"] == "stale"
+        # New appeal has an independent identity even if version is unchanged.
+        frozen_lift = g_prepare("lift_measure", {"measureId": measure_id, "reason": "Explained before appeal"})
+        appeal_id = str(uuid.uuid4())
+        response = web_post("/en/account/measures/" + measure_id, {"intent": "appeal", "appealId": appeal_id,
+            "body": "stage-g-private-measure-appeal"}, other)
+        assert response.status == 200
+        assert call_write("lift_measure", coords(frozen_lift, 0, 0))["status"] == "stale"
+        group = prepare_group("compound", [[
+            ("change_measure", {"measureId": measure_id, "restrictions": ["topics.create"], "expiresAt": None, "reason": "Canonical change"}),
+            ("lift_measure", {"measureId": measure_id, "reason": "Canonical lift with pending appeal"})]])
+        changed = call_write("change_measure", coords(group, 0, 0))
+        lifted = call_write("lift_measure", coords(group, 0, 1))
+        assert changed["status"] == lifted["status"] == "committed"
+        assert changed["version"] == "4" and lifted["version"] == "5"
+        assert lifted["appealId"] == appeal_id and lifted["appealOutcome"] == "moot"
+        assert call_write("lift_measure", coords(group, 0, 1)) == lifted
+        detail = completed_tool("read_measure", {"measureId": overlap_id})["result"]["projection"]
+        assert detail["status"] == "active" and detail["version"] == 1
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-g-native-measures-overlap-web-aba-appeal-stale", flush=True)
+        reset_introspection_budget()
+        g_refresh()
+
+        for outcome, remedy in [("rejected", None), ("accepted", "change"), ("accepted", "lift")]:
+            detail = completed_tool("read_measure", {"measureId": overlap_id})["result"]["projection"]
+            appeal_id = str(uuid.uuid4())
+            assert web_post("/en/account/measures/" + overlap_id, {"intent": "appeal", "appealId": appeal_id,
+                "body": "stage-g-private-review-appeal"}, other).status == 200
+            args = {"measureId": overlap_id, "appealId": appeal_id, "outcome": outcome,
+                "explanation": "stage-g-private-review-explanation", "remedy": remedy,
+                "restrictions": ["topics.create"] if remedy == "change" else None, "expiresAt": None}
+            value, saved = g_write("resolve_measure_appeal", args)
+            assert value["appealId"] == appeal_id and value["appealOutcome"] == outcome
+            assert int(value["version"]) == detail["version"] + (1 if outcome == "accepted" else 0)
+            assert call_write("resolve_measure_appeal", coords(saved, 0, 0)) == value
+            reset_introspection_budget()
+        history = completed_tool("read_admin_history", {})["result"]["projection"]["events"]
+        assert any(e["eventId"] == value["eventId"] and e["action"] == "measure.appealResolved" for e in history)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-g-native-measure-appeal-outcomes-replay", flush=True)
+        reset_introspection_budget()
+        g_refresh()
+
+        # Two canonical lifecycle entries: ordinary web command and MCP. Both
+        # preserve immutable event identity/retention; repeat reads never mutate.
+        web_operation = str(uuid.uuid4())
+        response = web_post("/en/users/stage-g-web-target/owner/deactivate", {"intent": "deactivate", "expectedActorId": "fixture-owner",
+            "targetUserId": "stage-g-web-target", "operationId": web_operation})
+        assert response.status == 200 and response.json()["changed"] is True
+        repeated = web_post("/en/users/stage-g-web-target/owner/deactivate", {"intent": "deactivate", "expectedActorId": "fixture-owner",
+            "targetUserId": "stage-g-web-target", "operationId": web_operation})
+        assert repeated.status == 200 and repeated.json()["changed"] is False
+        assert repeated.json()["eventId"] == response.json()["eventId"]
+        deactivated, saved = g_write("deactivate_account", {"userId": g_target})
+        assert deactivated["changed"] and deactivated["target"] == {"kind": "user", "id": g_target}
+        assert call_write("deactivate_account", coords(saved, 0, 0)) == deactivated
+        private = completed_tool("read_owner_user_private_profile", {"userId": g_target})["result"]["projection"]
+        assert private["lifecycle"]["status"] == "deactivated"
+        assert private["lifecycle"]["deactivatedAt"] == deactivated["deactivatedAt"]
+        assert private["lifecycle"]["retainAtLeastUntil"] == deactivated["retainAtLeastUntil"]
+        public = completed_tool("read_user_profile", {"userId": g_target})["result"]["projection"]
+        assert public["identityKind"] == "deleted" and g_target not in public.get("name", "")
+        retained_topic = completed_tool("read_topic", {"topicId": "stage-d-topic"})["result"]["projection"]
+        assert retained_topic["id"] == "stage-d-topic" and retained_topic["posts"]
+        assert all("stage-g-private" not in c["body"] and "stage-g-role" not in c["body"] for c in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-g-native-account-lifecycle-web-parity-retention", flush=True)
         reset_introspection_budget()
 
         live = mint(page, [read, write, "offline_access"])

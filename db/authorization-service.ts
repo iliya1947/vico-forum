@@ -42,9 +42,9 @@ export class AuthorizationService {
   readRole(roleId: string) { return this.repository.readRole(text(roleId, "role id")); }
   resolveUser(userId: string) { return this.repository.resolveUser(text(userId, "user id")); }
 
-  createCustomRole(actorId: string, input: { slug: string; displayName: string }) {
+  createCustomRole(actorId: string, input: { slug: string; displayName: string }, commandId: string = crypto.randomUUID()) {
     return this.repository.createCustomRole(text(actorId, "actor id"), {
-      id: crypto.randomUUID(), slug: slug(input.slug), displayName: text(input.displayName, "display name"),
+      id: commandId, slug: slug(input.slug), displayName: text(input.displayName, "display name"),
     });
   }
   renameCustomRole(actorId: string, roleId: string, input: { displayName: string }) {

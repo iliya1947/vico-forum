@@ -287,6 +287,6 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(isTopicFlagWriteRequest({ ...request, tool: "create_category" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "reparent_section" })).toBe(true);
     expect(isTopicFlagWriteRequest({ ...request, tool: "move_topic" })).toBe(true);
-    expect(isTopicFlagWriteRequest({ ...request, tool: "create_custom_role" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "append_complaint_note" })).toBe(false);
   });
 });

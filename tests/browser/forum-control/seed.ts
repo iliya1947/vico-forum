@@ -20,7 +20,7 @@ try {
   if (db.rows[0]?.db !== databaseName || db.rows[0]?.schema !== "public") throw new Error("Wrong fixture database");
   await migrate(drizzle(client), { migrationsFolder: "./drizzle" });
   const hashed = await hashPassword(password);
-  for (const id of [config.ownerUserId, "fixture-nonowner"]) {
+  for (const id of [config.ownerUserId, "fixture-nonowner", "stage-g-web-target"]) {
     await client.query('insert into "user"(id,name,email,email_verified,created_at,updated_at) values($1,$1,$2,true,now(),now())',
       [id, id + "@example.test"]);
     await client.query("insert into account(id,account_id,provider_id,user_id,password,created_at,updated_at) values($1,$2,'credential',$2,$3,now(),now())",
