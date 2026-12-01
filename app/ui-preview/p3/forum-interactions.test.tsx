@@ -72,7 +72,10 @@ beforeAll(async()=>{
     modules.set(route.id,await load());
   }
 },60_000);
-afterEach(cleanup);
+let activeMountClose:(()=>void)|undefined;
+afterEach(()=>{
+  try{activeMountClose?.();}finally{cleanup();}
+});
 
 const origin=window.location.origin;
 const topicPath=(id:string)=>"/en/topics/"+encodeURIComponent(id);
@@ -98,8 +101,8 @@ function source(form:HTMLElement,id:string,value:string){
   return input;
 }
 async function pressSubmit(form:HTMLElement,label:string){
-  await waitFor(()=>expect(submit(form,label)).toBeEnabled());
-  fireEvent.click(submit(form,label));
+  const button=await waitFor(()=>{const node=submit(form,label);expect(node).toBeInTheDocument();expect(node).toBeVisible();expect(node).toBeEnabled();return node;});
+  fireEvent.click(button);
 }
 async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault,
   augmentBaseline?:(baseline:ReturnType<typeof createP2RawBaseline>)=>ReturnType<typeof createP2RawBaseline>,
@@ -109,62 +112,101 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   if(augmentBaseline)assertP2RawBaselineIntegrity(baseline);
   const flow=createP2AuthSessionFlow(baseline,actor,authScenario?.google??"existing",complaintFault,authScenario?.localization??"baseline",{...profile,empty,
     ...(authScenario?{deferGoogleRedirect:true}:{})});
-  const originalFetch=window.fetch;
-  const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
-  window.fetch=unexpectedFetch;
-  const transport=installPreviewResourceTransport({manifest,createContext:()=>new RouterContextProvider()});
-  const routes=attachP3RequestLifecycle(createPreviewDataRoutes(manifest,modules,true,()=>origin),flow,origin);
-  transport.configure(routes,modules);
-  authFetchBridge.activate(window.fetch);
-  const router=createMemoryRouter(routes,{initialEntries:[path],getContext:()=>new RouterContextProvider()});
-  let blobSequence=0;
-  const urls=createPreviewAttachmentUrls(flow.readAttachmentAsset,{
-    createObjectURL:()=> "blob:preview/"+(++blobSequence),revokeObjectURL:()=>{},
-  });
-  const nativeAddress=browserAddress();
-  const savedAddress=window.location.href,savedHistory=window.history.state;
-  const codec=authScenario?createPagesAddressCodec(new URL("/preview/",origin),{actor,scenario:"baseline",initialPath:path}):null;
-  if(codec)window.history.replaceState(null,"",codec.href(path));
-  const pages=codec?installPagesLocationAdapter(router,{codec}):null;
-  const restoreAddress=pages?()=>{pages.dispose();window.history.replaceState(savedHistory,"",savedAddress);}
-    :installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
-  const restoreProvider=authScenario?installProviderNavigation(target=>completeLocalProviderNavigation(target,origin,
-    (input,init)=>window.fetch(input,init),async path=>{await router.navigate(path,{replace:true});router.revalidate();})):()=>{};
-  const savedLang=document.documentElement.lang,savedDir=document.documentElement.dir;
-  const documentAdapter=authScenario?.document?createPreviewDocumentAdapter(modules):null;
-  const syncDocument=()=>{if(router.state.initialized)documentAdapter?.sync(router.state);};
-  const unsubscribeDocument=router.subscribe(syncDocument);
-  syncDocument();
-  const downloaded:{blob:Blob;url:string}[]=[];
-  const save=vi.fn((_url:string,_fileName:string)=>{});
-  const revoked=vi.fn((_url:string)=>{});
-  const download=createP3ResourceDownload(origin,{
-    fetch:(input,init)=>window.fetch(input,init),
-    createObjectURL:blob=>{const url="blob:download/"+(downloaded.length+1);downloaded.push({blob,url});return url;},
-    revokeObjectURL:revoked,save,
-  },async()=>{
-    const {session}=await flow.runtime.getSession(new Headers());
-    return session?()=>flow.runtime.isCurrentAuthorizationSession(session):null;
-  });
-  const screen=<RouterProvider router={router}/>;
-  const view=render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}>
-    {authScenario?.downloads?<ResourceDownloadProvider download={download.download}>{screen}</ResourceDownloadProvider>:screen}
-  </AttachmentUrlProvider>);
-  async function go(target:string){
-    await act(async()=>{await router.navigate(target);});
-    expect(router.state.errors).toBeNull();
-  }
-  async function read<T>(work:(reader:ReturnType<typeof forumReaderForRequest>)=>Promise<T>){
-    return flow.runRequest(new Request(origin+"/en"),async({context})=>work(forumReaderForRequest(context)));
-  }
-  function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
+  if(activeMountClose)throw new Error("Previous P3 mount still active");
+  const releases:(()=>void)[]=[];
+  let closed=false;
   function close(){
-    view.unmount();unsubscribeDocument();documentAdapter?.dispose();
-    if(documentAdapter){document.documentElement.lang=savedLang;document.documentElement.dir=savedDir;}
-    restoreProvider();restoreAddress();router.dispose();authFetchBridge.deactivate();transport.dispose();urls.dispose();download.dispose();window.fetch=originalFetch;
-    expect(unexpectedFetch).not.toHaveBeenCalled();
+    if(closed)return;
+    closed=true;
+    activeMountClose=undefined;
+    const errors:unknown[]=[];
+    for(const release of releases.reverse()){
+      try{release();}catch(error){errors.push(error);}
+    }
+    if(errors.length)throw new AggregateError(errors,"P3 mount cleanup failed");
   }
-  return {baseline,flow,router,go,read,currentTopic,close,downloaded,save,revoked};
+  activeMountClose=close;
+  try{
+    const stores=[window.localStorage,window.sessionStorage].map(storage=>({
+      storage,entries:Object.keys(storage).map(key=>[key,storage.getItem(key)!] as const),
+    }));
+    releases.push(()=>{
+      for(const {storage,entries} of stores){
+        storage.clear();
+        for(const [key,value] of entries)storage.setItem(key,value);
+      }
+      applyThemePreference();
+    });
+    const originalFetch=window.fetch;
+    const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
+    window.fetch=unexpectedFetch;
+    releases.push(()=>{window.fetch=originalFetch;expect(unexpectedFetch).not.toHaveBeenCalled();});
+    const transport=installPreviewResourceTransport({manifest,createContext:()=>new RouterContextProvider()});
+    releases.push(()=>transport.dispose());
+    const routes=attachP3RequestLifecycle(createPreviewDataRoutes(manifest,modules,true,()=>origin),flow,origin);
+    transport.configure(routes,modules);
+    authFetchBridge.activate(window.fetch);
+    releases.push(()=>authFetchBridge.deactivate());
+    const router=createMemoryRouter(routes,{initialEntries:[path],getContext:()=>new RouterContextProvider()});
+    releases.push(()=>router.dispose());
+    let blobSequence=0;
+    const urls=createPreviewAttachmentUrls(flow.readAttachmentAsset,{
+      createObjectURL:()=> "blob:preview/"+(++blobSequence),revokeObjectURL:()=>{},
+    });
+    releases.push(()=>urls.dispose());
+    const nativeAddress=browserAddress();
+    const savedAddress=window.location.href,savedHistory=window.history.state;
+    const codec=authScenario?createPagesAddressCodec(new URL("/preview/",origin),{actor,scenario:"baseline",initialPath:path}):null;
+    if(codec){
+      releases.push(()=>window.history.replaceState(savedHistory,"",savedAddress));
+      window.history.replaceState(null,"",codec.href(path));
+    }
+    const pages=codec?installPagesLocationAdapter(router,{codec}):null;
+    const restoreAddress=pages?()=>pages.dispose()
+      :installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
+    releases.push(restoreAddress);
+    const restoreProvider=authScenario?installProviderNavigation(target=>completeLocalProviderNavigation(target,origin,
+      (input,init)=>window.fetch(input,init),async path=>{await router.navigate(path,{replace:true});router.revalidate();})):()=>{};
+    releases.push(restoreProvider);
+    const savedLang=document.documentElement.lang,savedDir=document.documentElement.dir;
+    if(authScenario?.document)releases.push(()=>{document.documentElement.lang=savedLang;document.documentElement.dir=savedDir;});
+    const documentAdapter=authScenario?.document?createPreviewDocumentAdapter(modules):null;
+    if(documentAdapter)releases.push(()=>documentAdapter.dispose());
+    const syncDocument=()=>{if(router.state.initialized)documentAdapter?.sync(router.state);};
+    const unsubscribeDocument=router.subscribe(syncDocument);
+    releases.push(unsubscribeDocument);
+    syncDocument();
+    const downloaded:{blob:Blob;url:string}[]=[];
+    const save=vi.fn((_url:string,_fileName:string)=>{});
+    const revoked=vi.fn((_url:string)=>{});
+    const download=createP3ResourceDownload(origin,{
+      fetch:(input,init)=>window.fetch(input,init),
+      createObjectURL:blob=>{const url="blob:download/"+(downloaded.length+1);downloaded.push({blob,url});return url;},
+      revokeObjectURL:revoked,save,
+    },async()=>{
+      const {session}=await flow.runtime.getSession(new Headers());
+      return session?()=>flow.runtime.isCurrentAuthorizationSession(session):null;
+    });
+    releases.push(()=>download.dispose());
+    const screen=<RouterProvider router={router}/>;
+    // Also release a partially rendered tree if render itself throws.
+    releases.push(cleanup);
+    render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}>
+      {authScenario?.downloads?<ResourceDownloadProvider download={download.download}>{screen}</ResourceDownloadProvider>:screen}
+    </AttachmentUrlProvider>);
+    async function go(target:string){
+      await act(async()=>{await router.navigate(target);});
+      expect(router.state.errors).toBeNull();
+    }
+    async function read<T>(work:(reader:ReturnType<typeof forumReaderForRequest>)=>Promise<T>){
+      return flow.runRequest(new Request(origin+"/en"),async({context})=>work(forumReaderForRequest(context)));
+    }
+    function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
+    return {baseline,flow,router,go,read,currentTopic,close,downloaded,save,revoked};
+  }catch(error){
+    try{close();}catch(cleanupError){throw new AggregateError([error,cleanupError],"P3 mount and cleanup failed");}
+    throw error;
+  }
 }
 
 type HistoryData=Awaited<ReturnType<typeof import("../../routes/admin-history").loader>>["data"];
@@ -183,7 +225,7 @@ function intentForm(intent:string,parent:ParentNode=document,fields:Record<strin
 }
 async function clickSubmit(form:HTMLFormElement,selector="button[type=submit]"){
   const button=element<HTMLButtonElement>(selector,form);
-  await waitFor(()=>expect(button).toBeEnabled());
+  await waitFor(()=>{expect(button).toBeInTheDocument();expect(button).toBeVisible();expect(button).toBeEnabled();});
   fireEvent.click(button);
 }
 async function openTools(selector:string){
@@ -774,7 +816,6 @@ describe("P3 original forum screens with P2 controller and real route actions",(
 
   it("saves personal preferences through the real Settings controls and applies them in editor and privacy views",async()=>{
     const f=await mount("/en/settings/user");
-    const savedStorage=new Map(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)!]));
     try{
       const dark=await visible<HTMLInputElement>('input[name="themePreference"][value="dark"]');
       await waitFor(()=>expect(dark).toBeEnabled());
@@ -828,13 +869,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await f.go("/en/settings/privacy");
       expect(await visible(".settings-privacy-choice input")).not.toBeChecked();
       expect(f.router.state.errors).toBeNull();
-    }finally{
-      try{f.close();}finally{
-        localStorage.clear();
-        for(const [key,value] of savedStorage)localStorage.setItem(key,value);
-        applyThemePreference();
-      }
-    }
+    }finally{f.close();}
   },30_000);
 
   it("uses the real Account session controls for a newly established session and reports wrong-password failure",async()=>{
@@ -870,7 +905,6 @@ describe("P3 original forum screens with P2 controller and real route actions",(
 
   it("changes Owner registration policy and actual administrator presentation preferences",async()=>{
     const f=await mount("/en/settings/forum","owner");
-    const savedStorage=new Map(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)!]));
     try{
       const form=await visible<HTMLFormElement>(".settings-registration-form");
       const version=Number(element<HTMLInputElement>('input[name="expectedVersion"]',form).value);
@@ -897,13 +931,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await visible('.admin-panel[data-density="compact"]');
       expect(f.router.state.location.pathname).toBe("/en/admin/forum");
       expect(f.router.state.errors).toBeNull();
-    }finally{
-      try{f.close();}finally{
-        localStorage.clear();
-        for(const [key,value] of savedStorage)localStorage.setItem(key,value);
-        applyThemePreference();
-      }
-    }
+    }finally{f.close();}
   },30_000);
   it("follows actual public discovery links, search form and unread anchor; handles missing topics and recovery", async()=>{
     const f=await mount("/en");
@@ -923,8 +951,18 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await click('.home-section-card h2 a[href="/en/sections/sample-section"]',"/en/sections/sample-section");
       await visible(".section-heading");
       await click('.section-topic-card[href="'+topic+'"]',topic);
-      await visible("#post-p0-first-post");
+      const first=await visible("#post-p0-first-post");
       expect(f.currentTopic().id).toBe(P0_TOPIC_ID);
+      const attachment=element(".topic-message-attachments .forum-attachment-display",first);
+      const image=element<HTMLImageElement>("a img",attachment);
+      const imageLink=element<HTMLAnchorElement>('a[target="_blank"]',attachment);
+      const fileLink=element<HTMLAnchorElement>("a[download]",attachment);
+      expect(image.src).toMatch(/^blob:preview\//);
+      expect(imageLink.href).toBe(image.src);
+      expect(fileLink.href).toMatch(/^blob:preview\//);
+      expect(fileLink.href).not.toBe(image.src);
+      expect(fileLink).toHaveAttribute("download",f.baseline.attachments[0]!.fileName);
+      expect(element<HTMLImageElement>("[data-message-body] img",first).src).toBe(image.src);
       await click('#post-p0-first-post a.topic-message-profile-link',"/en/users/sample-author");
       await visible("main.profile-shell");
       await click('.site-primary-nav a[href="/en/tags"]',"/en/tags");
@@ -935,10 +973,18 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await click('.site-primary-nav a[href="/en/unanswered"]',"/en/unanswered");
       expect(document.querySelector('.unanswered-topic-card[href="/en/topics/preview-help-open"]')).not.toBeNull();
       await click('.site-primary-nav a[href="/en/unread"]',"/en/unread");
+      const actor=f.baseline.actorIds.member;
+      const unreadState=()=>f.read(reader=>reader.readTopicReadState(actor,"preview-help-open"));
+      expect(await unreadState()).toMatchObject({state:"new",firstUnreadPostId:"preview-help-open-post"});
       await click('.unread-topic-card[href="/en/topics/preview-help-open#post-preview-help-open-post"]',
         "/en/topics/preview-help-open#post-preview-help-open-post");
       await visible("#post-preview-help-open-post");
       expect(f.currentTopic().id).toBe("preview-help-open");
+      await waitFor(async()=>expect(await unreadState()).toMatchObject({
+        state:"read",lastReadPostId:"preview-help-open-post",firstUnreadPostId:null,
+      }));
+      await click('.site-primary-nav a[href="/en/unread"]',"/en/unread");
+      expect(document.querySelector('.unread-topic-card[href*="preview-help-open"]')).toBeNull();
       await click(".site-search","/en/search");
       const search=await visible<HTMLFormElement>(".forum-search-form");
       const query=element<HTMLInputElement>('input[name="q"]',search);
@@ -1188,6 +1234,13 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(new URL(link.href).searchParams.get("path")).toBe("/en/users/"+f.baseline.actorIds.moderator);
       fireEvent.click(within(rendered).getByRole("button",{name:"Copy code",exact:true}));
       await waitFor(()=>expect(writeText).toHaveBeenCalledWith(clipboardText));
+      const textAttachment=element(".topic-message-attachments .forum-attachment-display",rendered);
+      const downloadLink=element<HTMLAnchorElement>("a[download]",textAttachment);
+      const previewLink=element<HTMLAnchorElement>('a[target="_blank"]',textAttachment);
+      expect(downloadLink).toHaveAttribute("download",file.name);
+      expect(downloadLink.href).toMatch(/^blob:preview\//);
+      expect(previewLink.href).toMatch(/^blob:preview\//);
+      expect(previewLink.href).not.toBe(downloadLink.href);
       const asset=f.flow.readAttachmentAsset({kind:"published",postId:post.id,attachmentId:selected[0]!});
       expect(asset?.bytes).toEqual(new TextEncoder().encode("Preview attachment bytes"));
       expect(f.router.state.errors).toBeNull();
@@ -2078,9 +2131,11 @@ describe("P3 canonical Auth and mail interactions",()=>{
       for(let attempt=0;attempt<4;attempt++){
         const form=intentForm("change-password");
         fill(form,{currentPassword:"Wrong-preview-password!",newPassword:"Unused-preview-password!"});
+        const previous=f.router.state.actionData?.["routes/settings-account"];
         await clickSubmit(form);
         await waitFor(()=>{
           expect(f.router.state.navigation.state).toBe("idle");
+          expect(f.router.state.actionData?.["routes/settings-account"]).not.toBe(previous);
           expect(f.router.state.actionData?.["routes/settings-account"]).toMatchObject({
             error:attempt===3?"rate-limited":"invalid-password"
           });
