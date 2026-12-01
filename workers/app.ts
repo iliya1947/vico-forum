@@ -9,7 +9,7 @@ import {createHyperdriveOperationalRecording} from "../db/hyperdrive-operational
 import {createHyperdriveOwnerFiles} from "../db/hyperdrive-owner-files";
 import {ownerFilesMonitoringContext} from "../app/super-admin/request-context";
 import { RouterContextProvider, createRequestHandler } from "react-router";
-import { forumReaderContext, forumWriterContext, forumRetrievalContext } from "../app/forum/request-context";
+import { forumReaderContext, forumWriterContext, forumRetrievalContext, forumRetrievalAdmissionContext } from "../app/forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../app/forum/attachment-request-context";
 import { privateAttachmentBucket } from "./attachment-storage";
 import { createHyperdriveForumAttachmentStore } from "../db/hyperdrive-forum-attachments";
@@ -143,6 +143,8 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     const forumReader = createHyperdriveForumReader(webConnectionString);
     context.set(forumReaderContext, forumReader);
     context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture));
+    const assertRetrievalAccountActive = createHyperdriveConsultantAdmission(webConnectionString);
+    context.set(forumRetrievalAdmissionContext, assertRetrievalAccountActive);
     context.set(forumWriterContext, createHyperdriveForumWriter(webConnectionString, undefined, undefined, measureAdmission,operational.sink,ownerUserId));
     context.set(forumAttachmentStoreContext, createHyperdriveForumAttachmentStore(webConnectionString, undefined, measureAdmission,operational.sink));
     const attachmentBucket = (env as Env & { ATTACHMENT_R2?: R2Bucket }).ATTACHMENT_R2;
@@ -199,7 +201,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     // Unknown values fail closed. No external binding or allowance is enabled.
     const consultantSetting = (env as Env & { VICO_CONSULTANT_ENABLED?: string }).VICO_CONSULTANT_ENABLED;
     context.set(consultantDependenciesContext, createConsultantDependencies(context,
-      createHyperdriveConsultantAdmission(webConnectionString),
+      assertRetrievalAccountActive,
       consultantSetting === undefined || consultantSetting === "true"));
     const response = await requestHandler(request, context);
     const protectedResponse = protectFrameworkFailure(request, response);

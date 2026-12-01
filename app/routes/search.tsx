@@ -30,11 +30,11 @@ export const loader = forumReadLoader(async function loader({ request, params, c
   const queryTooLong = normalizedQuery.length > 200;
   const query = queryTooLong ? normalizedQuery.slice(0, 200) : normalizedQuery;
 
-  const retrieval = forumRetrievalForRequest(context);
-  const session = retrieval.semanticEnabled ? authSessionForRequest(context) : null;
+  const retrieval = query && !queryTooLong ? forumRetrievalForRequest(context) : null;
+  const session = retrieval?.semanticEnabled ? authSessionForRequest(context) : null;
   const binding = await consultantSessionBinding(session);
   const hybridAdmission = session && binding && query && !queryTooLong ? { actorId: session.user.id, binding } : undefined;
-  const results = query && !queryTooLong
+  const results = retrieval
     ? (await retrieval.lexicalSearch({ scope: "forum", query })).items
     : [];
   const registry = results.length > 0 ? (await registryForRequest(context)).registry : null;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -69,28 +69,37 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
   const location = useLocation();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
-  const key = JSON.stringify([location.key, locale, query, admission?.actorId, admission?.binding]);
-  const ready = !!query && !!admission && actor === admission.actorId && !edited &&
+  const actorId = admission?.actorId;
+  const binding = admission?.binding;
+  const attemptKey = JSON.stringify([location.key, locale, query]);
+  const key = JSON.stringify([attemptKey, actorId, binding]);
+  const ready = !!query && !!actorId && !!binding && actor === actorId && !edited &&
     navigation.state === "idle" && revalidator.state === "idle";
   const attempted = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
   const [result, setResult] = useState<{ key: string; cards: readonly PublicRetrievalCard[] } | null>(null);
+  useLayoutEffect(() => {
+    if (!ready) {
+      active.current?.abort();
+      setResult(null);
+    }
+  }, [ready]);
   useEffect(() => {
-    if (!ready || !admission || attempted.current === key) return;
+    if (!ready || !actorId || !binding || attempted.current === attemptKey) return;
     const controller = new AbortController();
     active.current = controller;
     // StrictMode's synchronous cleanup may cancel an effect before a request
     // starts. The microtask records an attempt only for the live effect.
     void Promise.resolve().then(async () => {
-      if (controller.signal.aborted || attempted.current === key) return;
-      attempted.current = key;
+      if (controller.signal.aborted || attempted.current === attemptKey || document.visibilityState === "hidden") return;
+      attempted.current = attemptKey;
       try {
         const response = await fetch(searchRelatedPath(locale), {
           method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
           cache: "no-store", referrerPolicy: "no-referrer",
           headers: { "Content-Type": "application/json", Accept: "application/json",
-            [CONSULTANT_EXPECTED_ACTOR_HEADER]: encodeURIComponent(admission.actorId),
-            [CONSULTANT_EXPECTED_SESSION_HEADER]: admission.binding },
+            [CONSULTANT_EXPECTED_ACTOR_HEADER]: encodeURIComponent(actorId),
+            [CONSULTANT_EXPECTED_SESSION_HEADER]: binding },
           body: JSON.stringify({ query }), signal: controller.signal,
         });
         if (!response.ok || response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") return;
@@ -99,9 +108,9 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
       } catch { /* Search's canonical lexical results remain unchanged. */ }
     });
     return () => { controller.abort(); if (active.current === controller) active.current = null; };
-  }, [ready, key, locale, query, admission?.actorId, admission?.binding]);
+  }, [ready, key, attemptKey, locale, query, actorId, binding]);
   useEffect(() => {
-    const invalidate = () => { active.current?.abort(); setResult(null); };
+    const invalidate = () => { attempted.current = attemptKey; active.current?.abort(); setResult(null); };
     const visibility = () => { if (document.visibilityState === "hidden") invalidate(); };
     const unsubscribe = subscribeAuthSessionChanged(invalidate);
     window.addEventListener("blur", invalidate);
@@ -110,7 +119,7 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
       unsubscribe(); window.removeEventListener("blur", invalidate);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, []);
+  }, [attemptKey]);
   // Render against the current navigation and identity before any effect can
   // run. A stale promise cannot publish into a different committed query.
   const lexical = new Set(lexicalIds);

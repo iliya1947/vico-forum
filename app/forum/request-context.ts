@@ -6,6 +6,7 @@ import { ForumRetrievalService } from "../../db/forum-retrieval";
 export const forumReaderContext = createContext<ForumReader>();
 export const forumWriterContext = createContext<ForumWriter>();
 export const forumRetrievalContext = createContext<ForumRetrievalService | null>(null);
+export const forumRetrievalAdmissionContext = createContext<((actorId: string) => Promise<void>) | null>(null);
 
 /** Legacy isolated routes need only their existing lexical reader. */
 export function forumRetrievalForRequest(context: RouterContextProvider): ForumRetrievalService {

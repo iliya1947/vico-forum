@@ -3,8 +3,8 @@ import { authSessionForRequest } from "../auth/request-context";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { requireSameOrigin } from "../forum/mutations.server";
-import { forumRetrievalForRequest } from "../forum/request-context";
-import { consultantDependenciesContext } from "../consultant/dependencies.server";
+import { forumRetrievalForRequest, forumRetrievalAdmissionContext } from "../forum/request-context";
+import { localeContext } from "../localization/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
 import { publicRetrievalCards } from "../forum/retrieval-presentation";
@@ -35,7 +35,7 @@ async function readQuery(request: Request): Promise<string | null> {
     if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 1 ||
       !("query" in value) || typeof value.query !== "string") return null;
     const query = value.query.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    return query && query.length <= 200 && !unsuitableText(query) ? query : null;
+    return query && query.length <= 200 && !/[\p{Cc}\p{Cs}]/u.test(query) && !unsuitableText(query) ? query : null;
   } catch { return null; }
   finally { reader.releaseLock(); }
 }
@@ -58,16 +58,18 @@ export async function action({ request, params, context }: {
   if (!retrieval.semanticEnabled) return failure(503, "unavailable");
   const query = await readQuery(request);
   if (!query || !params.locale) return failure(400, "invalid");
-  const admission = context.get(consultantDependenciesContext);
+  const assertActive = context.get(forumRetrievalAdmissionContext);
+  if (!assertActive) return failure(503, "unavailable");
+  const locale = context.get(localeContext).translationLocale;
   try {
-    await admission.assertActive(session.user.id);
+    await assertActive(session.user.id);
     if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     const result = await retrieval.hybridSearch({ scope: "forum", query, limit: SEARCH_NATIVE_LIMIT }, SEARCH_NATIVE_LIMIT + SEARCH_RELATED_LIMIT);
     // Native lexical items retain their full presentation and priority. Only
     // non-overlapping verified related topics enrich that existing result list.
     const lexicalIds = new Set(result.lexical.items.map(item => item.id));
-    const cards = publicRetrievalCards(params.locale, result.ranked.filter(item => !lexicalIds.has(item.source.id)), SEARCH_RELATED_LIMIT);
-    await admission.assertActive(session.user.id);
+    const cards = publicRetrievalCards(locale, result.ranked.filter(item => !lexicalIds.has(item.source.id)), SEARCH_RELATED_LIMIT);
+    await assertActive(session.user.id);
     if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     return Response.json({ query, cards } satisfies SearchRelatedResponse, { headers: privacy });
   } catch (error) {
