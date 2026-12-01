@@ -1,4 +1,4 @@
-import { isAccountWriteTool, type PlannedAccountCreation } from "../../db/account-command";
+import { isAccountWriteTool, normalizeAccountInspectionArguments, type PlannedAccountCreation } from "../../db/account-command";
 import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
@@ -287,9 +287,10 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     try {
       const op = inspectionOperation(request.tool);
       if (op) {
-        const snapshot = await inspect(op, request.arguments, grant, get);
+        const args = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, request.arguments) : request.arguments;
+        const snapshot = await inspect(op, args, grant, get);
         const inspectionId = crypto.randomUUID();
-        const step = { ...snapshot, inspectionId, op, args: request.arguments, observedAt: new Date().toISOString(),
+        const step = { ...snapshot, inspectionId, op, args, observedAt: new Date().toISOString(),
           summary: writeToolDescriptor(op).description.split(" Call only")[0] } satisfies Step;
         const projection = publicStep(step);
         return { status: "read-ok", code: "inspection", result: projection,
