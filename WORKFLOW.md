@@ -42,7 +42,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 4 HOLD on exact #414 head `0ab580730ba533fd67085d888e0e262a819fb3cc`. One aggregate correction F01–F04 assigned to Ада: fresh exact session, fresh authorization/disclosure, Search safe re-arm, lint. U5 blocked. [U4 review](stages/user-ai/U4-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 4 HOLD on exact #414 head `0ab580730ba533fd67085d888e0e262a819fb3cc`. One aggregate correction F01–F04 assigned to Ада. После U4 PASS прямым назначением владельца **U5 и U6 выполняет Business-Лёва**; до PASS U4 они blocked. [U4 review](stages/user-ai/U4-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -67,6 +67,14 @@
 Ада performs one aggregate correction F01–F04. No partial handoff. Add cache-disabled late exact-session guard; fresh late authorization/disclosure without disabling ordinary request cache; safe Search re-arm only after fresh committed identity observation; fix lint. Add realistic paused-lookup session/permission regressions and client re-arm lifecycle coverage. Then re-audit the **whole U4** and same defect classes, fix all confirmed source defects, and hand off one stable exact #414 head.
 
 CI/acceptance remains Business-Мира responsibility. U5 blocked; #414 no merge; no external provider/production/tasks #1/#3.
+
+### Owner assignment after U4
+
+1. Business-Мира finishes U4 coordinator checkpoint only.
+2. After U4 PASS, **U5 and U6 transfer to Business-Лёва**.
+3. Ада does not implement U5/U6.
+4. Because Business-Лёва will author U5/U6, the previously planned independent final User AI review by Лёва is no longer independent; another reviewer must be assigned before final whole-feature acceptance.
+5. Technical U5/U6 scope and external rollout authorization gates remain unchanged.
 
 **Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains U6 prerequisite.
 

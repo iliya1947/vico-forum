@@ -87,3 +87,18 @@ Checkpoint 4: **HOLD** after exhaustive 43-file source review + exact-head runti
 8. Handoff one stable exact #414 head only after complete source-level author self-check.
 
 External provider/U5/U6/production/tasks #1/#3 remain out of scope. Production first-time pgvector capability remains a U6 prerequisite.
+
+
+## Owner assignment override — U5/U6 → Business-Лёва
+
+Прямое назначение владельца от 01.12.2026:
+
+1. Business-Мира сохраняет текущую ответственность за полный U4 correction/checkpoint до **U4 PASS**.
+2. Ада после U4 PASS больше не реализует User AI U5/U6.
+3. После U4 PASS задача №2 передаётся **Business-Лёве** для U5 и U6 в принятом stacked порядке.
+4. Business-Мира не создаёт и не начинает U5/U6 без отдельного нового назначения; её ближайшая задача остаётся только завершение U4.
+5. Технический scope и gates U5/U6 из `stages/user-ai/PLAN.md` не меняются. External provider / Workers AI / production rollout по-прежнему требуют соответствующих stage gates и отдельного разрешения владельца там, где план это требует.
+6. Ранее предусмотренная независимая техническая проверка Лёвой финального U1–U6 head больше не является независимой после его авторства U5/U6. Перед final whole-feature acceptance назначить другого independent reviewer.
+7. Задачи №1 ChatGPT-control и №3 Admin/Moderation AI не смешивать с этой передачей.
+
+Текущий U4 HOLD/F01–F04 и #414 остаются без изменений до handoff Ады и coordinator PASS.

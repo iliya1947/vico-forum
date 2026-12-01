@@ -2,11 +2,20 @@
 
 # Лёва
 
-## User AI plan — завершён
+## User AI — прямое назначение владельца на U5/U6
 
-Полный technical plan задачи №2 создан в `stages/user-ai/PLAN.md` и принят Business-Мирой: PASS. Выбран stacked delivery U1 → U6; Ада реализует U1 в `#403`.
+Полный technical plan задачи №2 создан в `stages/user-ai/PLAN.md` и принят Business-Мирой: PASS. Delivery остаётся stacked U1 → U6.
 
-До финального whole-feature review Лёва не реализует User AI и не изменяет implementation PR задачи №2. После coordinator PASS собранного U1–U6 Лёва выполняет независимую техническую проверку того же stable exact head.
+Прямое назначение владельца от 01.12.2026 меняет только ownership оставшихся этапов, не технический scope плана:
+
+1. Ада завершает только текущий U4 correction в #414 и передаёт его Business-Мире.
+2. Business-Мира доводит U4 до coordinator PASS.
+3. После U4 PASS **U5 и U6 выполняет Business-Лёва**.
+4. До U4 PASS Лёва не начинает User AI U5/U6 и не меняет #414.
+5. U5/U6 сохраняют все принятые stage boundaries, privacy/provider/budget/rollout gates и stacked order; прямое назначение не разрешает external provider или production rollout само по себе.
+6. Поскольку Лёва становится автором U5/U6, он **не может выполнять ранее запланированную независимую техническую whole-feature проверку User AI**. Перед финальным review нужен другой независимый reviewer, не являвшийся автором проверяемого final head.
+
+Это назначение независимо от текущих обязанностей Лёвы по ChatGPT-control Stage H/I; задачи №1 и №2 не смешивать.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 

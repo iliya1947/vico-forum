@@ -929,3 +929,13 @@ Fix the fixture without disabling/weakening lint/config. Recheck all U4 changed 
 U5 blocked. #414 no merge. No external provider/production action/tasks #1/#3.
 
 **Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; U6 prerequisite only.
+
+
+## Owner assignment override — после U4
+
+Прямое назначение владельца от 01.12.2026:
+
+1. Ада завершает текущий **U4 correction F01–F04** и whole-U4 author self-check на #414.
+2. После stable U4 handoff Business-Мире и coordinator PASS Ада **не начинает U5 и U6**.
+3. U5 и U6 задачи №2 выполняет **Business-Лёва**.
+4. До U4 PASS это назначение не меняет текущий correction scope Ады и не разрешает U5/provider/production работу.
