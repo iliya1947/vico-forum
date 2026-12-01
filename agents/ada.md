@@ -769,3 +769,7 @@ Business-Мира completed another exact-head coordinator cycle after the first
 **Информация не проверена:** whether the actual production `vico_forum_migrator` role can perform first-time `CREATE EXTENSION vector`; this remains an external production/U6 prerequisite, not a correction action.
 
 U4 не начинать; #410 не merge.
+
+## U3 correction 1 handoff — 01.12.2026
+
+F01/F02 correction published #410 at `83cf92398ffb644b1345f1e97aca6d8e582036d9`, previous HOLD `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`, accepted U2 unchanged. Public retrieval SQL/DTO no moderation status, nested allowlist, actual Help-writer PG regression authored for both scopes/document/provider/ready index. Both navigation tests await identified page render and use deferred promise resolution with async act; production UI unchanged. All 4 changed blobs exact-hash verified and transpiled; isolated strict module compile and 80 assertions PASS. [Author evidence and limitations](../stages/user-ai/U3-RESULT.md). Full PG and React runner evidence still pending Business-Мира checkpoint 2. F01/F02 open until proof; CI/acceptance not run/analyzed; U4 blocked.
