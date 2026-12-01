@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD, correction package handed off to Мира.** G-F07–G-F11 implementation and cumulative author source self-check completed by Лена at stable exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`; accepted F base unchanged. All G requirements remain subject to coordinator exact-head review; no CI/acceptance launched by Лена. Stage H blocked.
+**Stage G #411 — source review PASS; coordinator CI/acceptance authorized.** Exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537` прошёл полный повторный coordinator source/contract review всего cumulative Stage G и G-F07–G-F11 blast radius без открытых findings. Runtime/connected PASS ещё не заявлен. Stage H blocked до итогового coordinator checkpoint.
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
-- Coordinator checkpoint G — HOLD on `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`; exhaustive source/contract review completed before CI. Five current blockers G-F07–G-F11 are handed to Lena as one correction package. CI/acceptance not launched.
+- Coordinator checkpoint G — source review PASS on `6b32c1bcc539e0a23822e76c5956c8b2a01be537`; G-F01–G-F11 source-closed. Coordinator CI/acceptance разрешены, итоговый PASS/HOLD будет только после проверки exact-head workflow evidence.
 - По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Мира принимает единый correction package G-F07–G-F11 на exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`. [Author correction and self-check evidence](stages/G/CORRECTION.md). Следующий переход — полный coordinator source review всего Stage G против PLAN/product/current source of truth, всех 11 findings, изменённых файлов, reverse consumers, regression/fixture/schema/type contracts, receipt/replay/reference/privacy boundaries и browser budget ledger. CI/acceptance запускает Мира только после полного source-review без открытых findings. Stage H не начинать до PASS G; H/I остаются назначением Лёвы.
+Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #411 exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`, затем проверяет все реально запущенные workflow/job/acceptance результаты и логи обязательных Stage-G markers. При любом failure сначала диагностика причины и полный correction package; при clean exact-head evidence — итоговый coordinator checkpoint Stage G. Stage H до этого не начинать.
 
 ## Независимая финальная проверка
 
