@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H — AUTHOR HANDOFF, coordinator review pending.** Лёва реализовал Complaints slice в draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, stacked on accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять writes используют canonical native writers с atomic events/notifications/task receipt; source-level self-check завершён. CI/typecheck/acceptance автор не запускал и не анализировал; runtime не подтверждён. [Полный handoff](stages/H/RESULT.md). Stage I остаётся заблокирован до H coordinator PASS.
+**Stage H #415 — exhaustive source review PASS; coordinator CI/acceptance authorized.** Exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` прошёл whole-Stage source/contract review без открытых confirmed source findings. Runtime PASS ещё не заявлен. Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-Мира выполняет полный bounded coordinator review Stage H #415 на stable exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` по [handoff](stages/H/RESULT.md), затем применимые CI/checks только по завершении самостоятельной проверки без открытых findings. Непроверенные runtime части явно перечислены в handoff. При findings — один завершённый correction package автору. Stage I активируется отдельно только после coordinator PASS H; промежуточный merge не выполняется.
+Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #415 exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, затем проверяет весь реально запущенный runtime pass, включая Stage-H database parity/rollback/replay и connected complaint/evidence/notification markers. При failure сначала завершить диагностику всех runs и собрать единый correction package. Stage I до итогового H PASS не начинать.
 
 ## Независимая финальная проверка
 
