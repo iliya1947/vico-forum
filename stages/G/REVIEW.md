@@ -563,3 +563,71 @@ canonical sign-out integration boundary.
 - targeted Forum-control — deterministic FAILURE twice only in final original-session-termination tail.
 
 Stage H остаётся blocked. Correction owner — **Лена**.
+
+## G-F06 diagnostic checkpoint — `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`
+
+### Source review
+
+Diagnostic package relative to `3dfcc6c393a336e600b2c59ea9c64eb217688660` changes only:
+- `tests/browser/forum-control/check.py`;
+- `tests/database/forum-control-oauth.test.ts`.
+
+Production/auth/domain code is unchanged. Fixed subphase diagnostics expose only phase labels and integer HTTP statuses. New real-PG regression uses genuine login + PKCE/consent/exchange, then canonical runtime `/sign-out`, verifies physical source-session deletion, old access denial, replacement-session non-revival and exact `400 invalid_grant` refresh rejection.
+
+### Runtime localization
+
+Targeted Forum-control run `46566406591` reaches all Stage B–F markers and all Stage G markers through
+`stage-g-native-account-lifecycle-web-parity-retention`, then:
+
+- `final-session-mint-start`;
+- `oauth-code-exchange-http-429`;
+- failure.
+
+No `final-session-mint-ok` or sign-out subphase is reached. Aggregate request counters remain unchanged from the previous lifecycle-complete checkpoint.
+
+The driver performs **21** requests to `/oauth2/token` through the final mint:
+- 15 code-exchange mints;
+- 2 other direct token requests;
+- 4 Stage-G refreshes.
+
+Pinned Better Auth OAuth Provider 1.7.7 enforces the native token endpoint default `max=20`, `window=60s`. With no trusted client IP in this disposable browser fixture, Better Auth uses the shared database key `no-trusted-ip|/oauth2/token`. Requests in the long suite continually refresh that bucket window; the 21st request is therefore rejected with the observed 429.
+
+This is a **local acceptance fixture budgeting/isolation defect**, not evidence of a production OAuth/sign-out defect. Production token-rate-limit semantics must not be disabled or weakened.
+
+### Canonical sign-out evidence
+
+Main CI run `46566402102` initial database attempt had one unrelated unchanged SA05 fault-injection failure:
+`rollback-fails discards the connection...` failed only at its post-condition lock probe with PostgreSQL `55P03`.
+The new G-F06 tests themselves passed on that attempt:
+- `forum-control-oauth.test.ts` — 8/8 PASS, including actual canonical `/sign-out`;
+- `forum-control-stage-g.test.ts` — 14/14 PASS.
+
+A diagnostic rerun of only the failed database job on the same exact head is **SUCCESS**:
+- 125/125 test files;
+- 2092/2092 tests;
+- OAuth 8/8;
+- Stage G 14/14.
+
+Therefore the first DB failure is not reproduced and is not classified as a Stage-G defect.
+
+All applicable connected regression acceptance other than the targeted Forum-control run are SUCCESS on the same exact head, including AP-10, AUTH-02b, AUTH-05, SA04-S/M2/L3, SA05, SA06, SA07 and SA08.
+
+### Confirmed G-F06 cause and correction boundary
+
+**G-F06 remains OPEN**, but its root cause is now established.
+
+Lena must correct only the local browser fixture/test budget isolation so the independent final-session scenario does not inherit an already exhausted disposable `/oauth2/token` bucket from earlier scenarios. Existing `reset-introspection-budget.ts` is a precedent for fixture-only budget isolation; implementation choice remains with Lena.
+
+Required boundaries:
+- keep native production OAuth token rate limiting unchanged;
+- keep the native limiter active inside the final scenario;
+- reset/isolate only disposable fixture state at a deliberate scenario boundary;
+- preserve strict final checks: live mint, actual `/sign-out`, old access 401, replacement-session non-revival, exact `400 invalid_grant`, no external network;
+- connected run must reach every fixed final-session marker and `original-session-termination`;
+- perform full Stage-G source self-check before handoff; CI/acceptance remain coordinator-owned.
+
+### Coordinator result
+
+**HOLD** on `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`.
+
+G-F01–G-F05 CLOSED. G-F06 root cause confirmed as local token-bucket exhaustion; correction owner remains Lena. Stage H stays blocked until coordinator PASS G.
