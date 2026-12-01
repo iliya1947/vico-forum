@@ -157,6 +157,7 @@ export function createP2AuthRuntime(
   settings: P2SettingsState = createP2SettingsState(baseline),
   replaceBaselineState?: (state: AccountState) => void,
   replaceBaselineIdentity?: (identity: AuthSession["user"]) => void,
+  deferGoogleRedirect = false,
 ): P2AuthRuntime {
   let activeSession = sessionForActor(baseline, actor);
   // Registrations are transient to this preview flow; published seed users and
@@ -256,7 +257,7 @@ export function createP2AuthRuntime(
         return account ? {user:account.identity,hasGoogle:account.methods.includes("google")} : undefined;
       },
       connect(id) { googleMethods.set(id,true); },
-    });
+    }, deferGoogleRedirect);
   const freshSession = (session: AuthSession) => !revokedSessionIds.has(session.session.id)
     && session.session.expiresAt > baseline.referenceTime
     && session.session.createdAt <= baseline.referenceTime
@@ -817,7 +818,7 @@ export function createP2AuthSessionFlow(
     const index = users.findIndex(row => row.identity.id === identity.id);
     if (index < 0) throw new AccountMissingError();
     users[index] = {...users[index]!,identity};
-  });
+  }, profile.deferGoogleRedirect === true);
   const authorizationState = createP2AuthorizationState(baseline);
   const forum = createP2ForumState(baseline, () => runtime.transientForumUsers(),
     id => runtime.previewAccounts().find(row => row.identity.id === id)?.state);

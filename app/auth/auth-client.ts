@@ -1,13 +1,14 @@
 import { createAuthClient } from "better-auth/react";
+import { completeProviderNavigation } from "./provider-navigation";
 
 const client = createAuthClient();
 
 export async function linkGoogleAccount(callbackURL: string, expectedUserId: string): Promise<boolean> {
-  const { error } = await client.linkSocial({ provider: "google", callbackURL,
+  const { data, error } = await client.linkSocial({ provider: "google", callbackURL,
     errorCallbackURL: `${callbackURL}?linkError=1` }, {
     headers: { "x-vico-link-user": expectedUserId },
   });
-  return !error;
+  return !error && await completeProviderNavigation(data);
 }
 
 export type VerificationResult = "ok" | "invalid" | "rate-limited" | "unavailable";
@@ -76,11 +77,13 @@ interface AuthResultHandlers {
 }
 
 export const authClientActions: AuthClientActions = {
-  signInWithGoogle(callbackURL, handlers, errorCallbackURL) {
-    return client.signIn.social(
+  async signInWithGoogle(callbackURL, handlers, errorCallbackURL) {
+    const result = await client.signIn.social(
       { provider: "google", callbackURL, ...(errorCallbackURL ? { errorCallbackURL } : {}) },
       { onSuccess: handlers.onSuccess, onError: handlers.onError },
     );
+    if (!result.error && !await completeProviderNavigation(result.data)) handlers.onError();
+    return result;
   },
   signOut(handlers) {
     return client.signOut({ fetchOptions: { onSuccess: handlers.onSuccess, onError: handlers.onError } });

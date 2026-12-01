@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import { installProviderNavigation } from "../../auth/provider-navigation";
+import { completeLocalProviderNavigation } from "./provider-navigation";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
 import { AttachmentUrlProvider } from "../../forum/attachment-url";
@@ -28,7 +30,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
   const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" });
   const initialPath = codec.fromUrl(url);
   const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), actor,
-    options.google, options.complaint, options.localization, options.profile);
+    options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true });
   const modules = new Map<string, Record<string, unknown>>();
   for (const id of ids(routeManifest)) modules.set(id, await importRoute(id));
   const routes = attachP3RequestLifecycle(
@@ -39,6 +41,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
   let pages: ReturnType<typeof installPagesLocationAdapter> | undefined;
   let root: ReturnType<typeof createRoot> | undefined;
   let unsubscribe: (() => void) | undefined;
+  let restoreProviderNavigation: (() => void) | undefined;
   let disposed = false;
 
   const dispose = () => {
@@ -46,6 +49,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
     disposed = true;
     window.removeEventListener("pagehide", dispose);
     unsubscribe?.();
+    restoreProviderNavigation?.();
     pages?.dispose();
     router?.dispose();
     root?.unmount();
@@ -61,6 +65,12 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
     });
     pages = installPagesLocationAdapter(router, { codec });
     const activeRouter = router;
+    restoreProviderNavigation = installProviderNavigation(target => completeLocalProviderNavigation(target,url.origin,
+      (input,init) => window.fetch(input,init), async path => {
+        if (disposed) throw new DOMException("Preview disposed","AbortError");
+        await activeRouter.navigate(path,{replace:true});
+        if (!disposed) activeRouter.revalidate();
+      }));
     const sync = () => documentAdapter.sync(activeRouter.state);
     unsubscribe = router.subscribe(sync);
     sync();

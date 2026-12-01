@@ -3,6 +3,8 @@ import type { P2MailScenario } from "./request-mail";
 
 export interface P2ScenarioProfile {
   readonly empty?: boolean;
+  /** P3 owns provider navigation inside the virtual router. P2 proofs retain native envelopes. */
+  readonly deferGoogleRedirect?: boolean;
   readonly mail?: P2MailScenario;
   readonly attachments?: "bucket-unavailable" | "storage-unavailable" | "delayed-upload";
 }

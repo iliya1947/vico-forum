@@ -75,6 +75,7 @@ export function createP2GoogleSocialAdapter(
     account(id:string): { user: AuthUser; hasGoogle:boolean } | undefined;
     connect(id:string):void;
   },
+  deferBrowserRedirect = false,
 ) {
   if (!["existing", "new-account", "provider-denied"].includes(scenario)) {
     throw new Error("P2 unknown Google preview scenario");
@@ -134,7 +135,7 @@ export function createP2GoogleSocialAdapter(
 
     let user: AuthUser | null = null;
     let isNew = false;
-    if (scenario === "existing") {
+    if (linkedUserId || scenario === "existing") {
       user = resolveExisting();
     } else if (scenario === "new-account") {
       if (registeredGoogleUser) {
@@ -230,8 +231,9 @@ export function createP2GoogleSocialAdapter(
         if (scenario === "provider-denied") target.searchParams.set("error", "access_denied");
         else target.searchParams.set("code", "preview-local-google-approved");
         const redirectTo = target.toString();
-        return json({ url: redirectTo, redirect: body.disableRedirect !== true }, 200,
-          body.disableRedirect === true ? undefined : { Location: redirectTo });
+        const redirectInBrowser = !deferBrowserRedirect && body.disableRedirect !== true;
+        return json({ url: redirectTo, redirect: redirectInBrowser }, 200,
+          redirectInBrowser ? { Location: redirectTo } : undefined);
       }
       if (url.pathname === "/api/auth/callback/google") {
         if (request.method === "POST") {
