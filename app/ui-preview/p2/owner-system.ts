@@ -30,13 +30,14 @@ export function createP2OwnerSystem(forum: P2ForumState, settings: P2SettingsSta
     async readSa02Current() {
       const now = forum.clock(), recent = now.getTime() - 86400000;
       const accounts = runtime.previewAccounts(), users = accounts, sessions = runtime.previewSessions();
-      const registration = settings.readRegistration();
+      const registration = settings.readRegistration(), facts = history.entries();
       const monitor = (key: Sa02CurrentMonitor["key"], values: Sa02CurrentMonitor["values"]): Sa02CurrentMonitor => ({
-        key, values, source: "database", quality: "measured", coverageFrom: null, lastObservedAt: null,
+        key, values, source: "database", quality: "measured",
+        coverageFrom: facts.filter(row=>row.monitorKeys.includes(key)).map(row=>row.occurredAt).sort()[0] ?? null, lastObservedAt: null,
       });
-      const telemetry = { attributedAttempts: "0", rateLimitedAttempts: "0", retainedPatterns: "0",
-        unknownAttempts: "0", overflowAttempts: "0", gapAttempts: "0", lastSeenAt: null,
-        currentHourAuthenticatedUsed: "0", currentHourAnonymousUsed: "0", hourlyCapacityPerPool: ATTEMPT_GROUPS_PER_HOUR_PER_POOL };
+      const telemetry = { attributedAttempts: null, rateLimitedAttempts: null, retainedPatterns: "0",
+        unknownAttempts: null, overflowAttempts: null, gapAttempts: null, lastSeenAt: null,
+        currentHourAuthenticatedUsed: null, currentHourAnonymousUsed: null, hourlyCapacityPerPool: ATTEMPT_GROUPS_PER_HOUR_PER_POOL };
       const evidence = forum.attachments.monitoring().securityEvents;
       const monitors = [
         monitor("accounts.users", { total: count(accounts), created24h: count(accounts.filter(row => row.identity.createdAt.getTime() >= recent && row.identity.createdAt <= now)),

@@ -11,7 +11,7 @@ import { OwnerSystemUnavailableError } from "../../../db/owner-system-error";
 import type { P2ForumState } from "./forum-state";
 import type { P2OwnerHistory } from "./owner-history";
 
-/** Compose the same typed preview readers; no second snapshots or external probes. */
+/** Compose the same typed preview readers; no external probes. */
 export function createP2OwnerOverview(forum:P2ForumState,history:P2OwnerHistory,system:OwnerSystemMonitoring & OwnerSa02Monitoring,
   native:OwnerNativeMonitoring,files:OwnerFilesMonitoring,localization:OwnerLocalizationMonitoring,data:OwnerDataMonitoring,
   integrations:OwnerIntegrationsMonitoring):OwnerOverviewMonitoring {

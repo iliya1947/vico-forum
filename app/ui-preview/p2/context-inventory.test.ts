@@ -1,3 +1,5 @@
+import { ownerSystemMonitoringContext, ownerSa02MonitoringContext, ownerNativeMonitoringContext, ownerDataMonitoringContext, ownerFilesMonitoringContext, ownerLocalizationMonitoringContext, ownerIntegrationsMonitoringContext, ownerOverviewMonitoringContext } from "../../super-admin/request-context";
+import { ownerProfileContext, ownerAccountLifecycleContext } from "../../profile/request-context";
 import { registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
   contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext } from "../../localization/request-context";
 import { complaintSubmissionContext } from "../../complaints/request-context";
@@ -109,4 +111,34 @@ describe("P2 production context contract inventory", () => {
       for (const method of methods) expect(Reflect.get(capability, method)).toBeTypeOf("function");
     }
   });
+});
+
+it("binds all ten B14 Owner contexts and sixteen production methods", async () => {
+  const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date("2026-11-24T10:00:00Z")),"owner");
+  const {context} = await flow.createRequestContext(new Request("https://vico.test/en"));
+  const capabilities = [
+    [context.get(ownerSystemMonitoringContext), "db/owner-system-monitoring.ts", ["OwnerSystemMonitoring"]],
+    [context.get(ownerSa02MonitoringContext), "db/hyperdrive-owner-system.ts", ["OwnerSa02Monitoring"]],
+    [context.get(ownerNativeMonitoringContext), "db/hyperdrive-owner-system.ts", ["OwnerNativeMonitoring"]],
+    [context.get(ownerDataMonitoringContext), "db/hyperdrive-owner-data.ts", ["OwnerDataMonitoring"]],
+    [context.get(ownerFilesMonitoringContext), "db/hyperdrive-owner-files.ts", ["OwnerFilesMonitoring"]],
+    [context.get(ownerLocalizationMonitoringContext), "db/hyperdrive-owner-localization.ts", ["OwnerLocalizationMonitoring"]],
+    [context.get(ownerIntegrationsMonitoringContext), "db/hyperdrive-owner-integrations.ts", ["OwnerIntegrationsMonitoring"]],
+    [context.get(ownerOverviewMonitoringContext), "db/hyperdrive-owner-overview.ts", ["OwnerOverviewMonitoring"]],
+    [context.get(ownerAccountLifecycleContext), "db/owner-account-lifecycle-contract.ts", ["OwnerAccountLifecycleCommand"]],
+  ] as const;
+  let count = 0;
+  for (const [capability,path,interfaces] of capabilities) {
+    const methods = contractMethods(path,interfaces);
+    count += methods.length;
+    for (const method of methods) expect(Reflect.get(capability,method)).toBeTypeOf("function");
+  }
+  const profile = context.get(ownerProfileContext);
+  for (const [path,name] of [["db/owner-user-profile.ts","OwnerUserProfileReader"],["db/owner-user-history.ts","OwnerUserHistoryReader"]] as const) {
+    const methods = contractMethods(path,[name]);
+    count += methods.length;
+    for (const method of methods) expect(Reflect.get(profile,method)).toBeTypeOf("function");
+  }
+  expect(capabilities.length+1).toBe(10);
+  expect(count).toBe(16);
 });
