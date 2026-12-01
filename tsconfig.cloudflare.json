@@ -8,7 +8,7 @@
     "db/**/*",
     "workers/**/*",
     "tests/browser/auth-02b/worker-entry.ts",
-    "tests/browser/user-ai-u4/worker-entry.ts",
+    "tests/browser/user-ai-u4/*.ts",
     "worker-configuration.d.ts",
     ".github/production-schema-manifest.json"
   ],

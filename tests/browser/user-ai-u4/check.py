@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import select
 import subprocess
 import sys
 from urllib.parse import quote, urlparse
@@ -26,8 +27,9 @@ fixture = subprocess.Popen(
 def rpc(payload):
     fixture.stdin.write(json.dumps(payload) + "\n")
     fixture.stdin.flush()
+    assert select.select([fixture.stdout], [], [], 60)[0], "U4 fixture timeout"
     response = json.loads(fixture.stdout.readline())
-    assert "error" not in response, response.get("error")
+    assert "error" not in response, "U4 fixture operation failed"
     return response["result"]
 
 
@@ -55,6 +57,7 @@ def ask(page, question):
 
 
 try:
+    assert select.select([fixture.stdout], [], [], 60)[0], "U4 fixture startup timeout"
     assert fixture.stdout.readline().strip() == "READY"
     with sync_playwright() as pw:
         browser = pw.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox"])

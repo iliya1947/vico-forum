@@ -48,7 +48,7 @@ export function isRetrievalRouteId(id: string): boolean {
 
 export function isRetrievalTagKey(value: string): boolean {
   return !!value.trim() && value.length <= 64 && value !== "." && value !== ".." &&
-    !/[/\\\p{Cc}\p{Cs}\p{Cf}]/u.test(value);
+    !/%2f/i.test(value) && !/[/\\\p{Cc}\p{Cs}\p{Cf}]/u.test(value);
 }
 
 export function isRetrievalTopicHref(locale: string, href: string, expectedId?: string): boolean {
