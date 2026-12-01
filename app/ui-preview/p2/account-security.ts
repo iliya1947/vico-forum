@@ -2,6 +2,7 @@ import {
   AccountSecurityError,
   type AccountSecurityIdentity,
   type AccountSecurityRuntime,
+  type AccountSecuritySnapshot,
   type AuthSession,
 } from "../../auth/request-context";
 import { safeDeviceLabel } from "../../auth/session-label";
@@ -36,6 +37,7 @@ export function createP2AccountSecurityRuntime(
   transientAccount: (userId: string) => PreviewRawUser | undefined,
   credentialMutation?: P2CredentialMutation,
   revokedSessionIds?: Set<string>,
+  pendingEmailChange: (userId:string) => AccountSecuritySnapshot["pendingEmailChange"] = () => null,
 ): AccountSecurityRuntime {
   function verifyIdentity(identity: AccountSecurityIdentity): { selected: AuthSession; account: PreviewRawUser } {
       const selected = selectedSession();
@@ -88,9 +90,9 @@ export function createP2AccountSecurityRuntime(
       const linkedMethods = [...new Set(account.methods)];
       const hasPassword = linkedMethods.includes("password");
       const lifecycle = {
-        email: selected.user.email, emailVerified: selected.user.emailVerified,
+        email: account.identity.email, emailVerified: selected.user.emailVerified,
         ...(linkedMethods.includes("google") ? { googleAccountId: "preview-google-account:" + selected.user.id } : {}),
-        pendingEmailChange: null,
+        pendingEmailChange: pendingEmailChange(identity.userId) ?? null,
       };
       if (!fresh) {
         return { ...lifecycle, linkedMethods, hasPassword, sessionAccess: "not-fresh" as const, sessions: [] };

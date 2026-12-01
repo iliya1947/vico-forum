@@ -1,5 +1,6 @@
 import { safeMailAddress } from "../../auth/auth-mail-contract.server";
 import { createP2CredentialLifecycle } from "./credential-lifecycle";
+import { createP2AccountLifecycle } from "./account-lifecycle";
 import { authMailRuntimeContext, type AuthMailRuntime } from "../../auth/auth-mail.server";
 import { requestAttemptCollectorContext, withAttemptObservation } from "../../observability/attempt-collector.server";
 import { createP2RequestAttempts } from "./request-attempts";
@@ -138,6 +139,7 @@ export interface P2AuthRuntime extends AuthRuntime {
   /** Controller-only synthetic mail proof, never a product HTTP response. */
   verificationProofFor(email: string): string | undefined;
   credentialProofFor(userId: string, purpose: "password-reset" | "password-create"): string | undefined;
+  emailChangeProofFor(userId: string): string | undefined;
   /** Read controller-local account identities, not sessions, methods or credentials. */
   transientAuthorizationUsers(): readonly P2AuthorizationIdentity[];
   transientForumUsers(): readonly AuthSession["user"][];
@@ -154,6 +156,7 @@ export function createP2AuthRuntime(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
   settings: P2SettingsState = createP2SettingsState(baseline),
   replaceBaselineState?: (state: AccountState) => void,
+  replaceBaselineIdentity?: (identity: AuthSession["user"]) => void,
 ): P2AuthRuntime {
   let activeSession = sessionForActor(baseline, actor);
   // Registrations are transient to this preview flow; published seed users and
@@ -195,12 +198,18 @@ export function createP2AuthRuntime(
   const changedPasswords = new Map<string, string>();
   const createdPasswords = new Set<string>();
   const credentialRevokedSessions = new Set<string>();
+  const changedIdentities = new Map<string, AuthSession["user"]>();
+  const googleMethods = new Map<string, boolean>();
   const effectiveAccount = (account: PreviewRawBaseline["users"][number]): PreviewRawBaseline["users"][number] => {
-    const password = changedPasswords.get(account.identity.id);
-    if (password === undefined) return account;
-    return { ...account, credentialPassword: password,
-      methods: createdPasswords.has(account.identity.id) && !account.methods.includes("password")
-        ? [...account.methods, "password"] : account.methods };
+    const id = account.identity.id;
+    const password = changedPasswords.get(id);
+    let methods = createdPasswords.has(id) && !account.methods.includes("password")
+      ? [...account.methods, "password" as const] : account.methods;
+    const google = googleMethods.get(id);
+    if (google === false) methods = methods.filter(method => method !== "google");
+    if (google === true && !methods.includes("google")) methods = [...methods,"google"];
+    return { ...account, identity: changedIdentities.get(id) ?? account.identity,
+      credentialPassword: password ?? account.credentialPassword, methods };
   };
   const passwordChangeAttempts: number[] = [];
   // Revoke only from this preview controller; raw fixture sessions stay immutable.
@@ -213,8 +222,12 @@ export function createP2AuthRuntime(
   const projectedSessions = new WeakMap<AuthSession, AuthSession>();
   const projectedCurrent = (): AuthSession | null => {
     const session = current();
-    if (!session || !rawAccounts().some(row => row.identity.id === session.user.id && row.state.status === "active")) return null;
-    const user = settings.projectUser(session.user);
+    if (!session || revokedSessionIds.has(session.session.id)) return null;
+    const account = rawAccounts().find(row => row.identity.id === session.user.id && row.state.status === "active");
+    if (!account) return null;
+    const identity = account.identity.email === session.user.email && verified(account) === session.user.emailVerified
+      ? session.user : { ...account.identity, emailVerified: verified(account) };
+    const user = settings.projectUser(identity);
     if (user === session.user) return session;
     const projected = { ...session, user };
     projectedSessions.set(projected, session);
@@ -224,42 +237,74 @@ export function createP2AuthRuntime(
   const google = createP2GoogleSocialAdapter(baseline, actor, googleScenario, (session) => {
     activeSession = session;
     establishedSessions.set(session.session.id, session.session);
-    if (!baseline.users.some((item) => item.identity.id === session.user.id)) {
+    if (!baseline.users.some((item) => item.identity.id === session.user.id) && !transientGoogle.has(session.user.id)
+      && ![...registered.values()].some(item => item.account.identity.id === session.user.id)) {
       transientGoogle.set(session.user.id, {
         identity: session.user,
         state: { status: "active", userId: session.user.id },
         methods: ["google"], credentialPassword: null,
       });
     }
-  }, email => registered.has(email), settings.readRegistration,
-    id => rawAccounts().find(row => row.identity.id === id)?.state.status !== "deactivated");
+  }, email => !!emailAccount(email), settings.readRegistration,
+    id => {
+      const account = rawAccounts().find(row => row.identity.id === id);
+      return !account || (account.state.status === "active" && account.methods.includes("google"));
+    });
+  const freshSession = (session: AuthSession) => !revokedSessionIds.has(session.session.id)
+    && session.session.expiresAt > baseline.referenceTime
+    && session.session.createdAt <= baseline.referenceTime
+    && baseline.referenceTime.getTime() - session.session.createdAt.getTime() < 86_400_000;
+  function revokeOtherSessions(id: string, keepSessionId?: string) {
+    for (const row of [...baseline.domains.sessions, ...establishedSessions.values()]) {
+      if (row.userId === id && row.id !== keepSessionId) {
+        revokedSessionIds.add(row.id);
+        credentialRevokedSessions.add(row.id);
+      }
+    }
+    if (activeSession?.user.id === id && activeSession.session.id !== keepSessionId) {
+      revokedSessionIds.add(activeSession.session.id);
+      credentialRevokedSessions.add(activeSession.session.id);
+      activeSession = null;
+    }
+  }
   const credentials = createP2CredentialLifecycle({
     current: projectedCurrent,
     byEmail: emailAccount,
     byId: id => rawAccounts().find(row => row.identity.id === id),
     verified,
-    fresh: session => !revokedSessionIds.has(session.session.id)
-      && session.session.expiresAt > baseline.referenceTime
-      && session.session.createdAt <= baseline.referenceTime
-      && baseline.referenceTime.getTime() - session.session.createdAt.getTime() < 86_400_000,
+    fresh: freshSession,
     commit(id, password, keepSessionId) {
       const account = rawAccounts().find(row => row.identity.id === id);
       if (!account || account.state.status !== "active") throw new AccountMissingError();
       if (!account.methods.includes("password")) createdPasswords.add(id);
       changedPasswords.set(id, password);
-      for (const row of [...baseline.domains.sessions, ...establishedSessions.values()]) {
-        const sessionId = row.id;
-        if (row.userId === id && sessionId !== keepSessionId) {
-          revokedSessionIds.add(sessionId);
-          credentialRevokedSessions.add(sessionId);
-        }
-      }
-      if (activeSession?.user.id === id && activeSession.session.id !== keepSessionId) {
-        revokedSessionIds.add(activeSession.session.id);
-        credentialRevokedSessions.add(activeSession.session.id);
-        activeSession = null;
-      }
+      revokeOtherSessions(id,keepSessionId);
+      accountLifecycle.invalidate(id);
     },
+  });
+  const accountLifecycle = createP2AccountLifecycle({
+    current: projectedCurrent,
+    byId: id => rawAccounts().find(row => row.identity.id === id),
+    byEmail: emailAccount,
+    verified,
+    fresh: freshSession,
+    commitEmail(id,email,keepSessionId) {
+      const account = rawAccounts().find(row => row.identity.id === id);
+      if (!account || account.state.status !== "active") throw new AccountMissingError();
+      const identity = {...account.identity,email,emailVerified:true,updatedAt:new Date()};
+      changedIdentities.set(id,identity);
+      if (baseline.users.some(row => row.identity.id === id)) replaceBaselineIdentity?.(identity);
+      const entry = [...registered].find(([,row]) => row.account.identity.id === id);
+      if (entry) {
+        registered.delete(entry[0]);
+        registered.set(email,{account:{...entry[1].account,identity}});
+      }
+      for (const [key,proof] of verificationProofs) if (proof.userId === id) verificationProofs.delete(key);
+      credentials.invalidate(id);
+      revokeOtherSessions(id,keepSessionId);
+      if (activeSession?.user.id === id) activeSession = {...activeSession,user:identity};
+    },
+    unlinkGoogle(id) { googleMethods.set(id,false); },
   });
   const security = createP2AccountSecurityRuntime(baseline, current, userId =>
     rawAccounts().find(row => row.identity.id === userId), {
@@ -269,6 +314,7 @@ export function createP2AuthRuntime(
     storePassword: (userId, password) => {
       changedPasswords.set(userId, password);
       credentials.invalidate(userId);
+      accountLifecycle.invalidate(userId);
     },
     admitAttempt: () => {
       // There is no trusted client-IP transport in preview: use a per-flow
@@ -283,7 +329,7 @@ export function createP2AuthRuntime(
       }
       passwordChangeAttempts.push(now);
     },
-  }, revokedSessionIds);
+  }, revokedSessionIds, accountLifecycle.pendingFor);
 
   return {
     security,
@@ -322,14 +368,13 @@ export function createP2AuthRuntime(
         && (session === current() || projectedSessions.get(session) === current());
     },
     transientForumUsers() {
-      return [...registered.values()].map(item => item.account.identity)
-        .concat([...transientGoogle.values()].map(item => item.identity));
+      return rawAccounts().filter(row => !baseline.users.some(seed => seed.identity.id === row.identity.id)).map(row => row.identity);
     },
     transientAuthorizationUsers() {
-      return [...registered.values()].map(item => item.account.identity)
-        .concat([...transientGoogle.values()].map(item => item.identity))
-        .map(({ id, name, email }) => ({ id, name, email }));
+      return rawAccounts().filter(row => !baseline.users.some(seed => seed.identity.id === row.identity.id))
+        .map(({ identity: {id,name,email} }) => ({id,name,email}));
     },
+    emailChangeProofFor: accountLifecycle.proofFor,
     credentialProofFor: credentials.proofFor,
     verificationProofFor(email) {
       const proof = verificationProofs.get(email.toLowerCase());
@@ -340,6 +385,8 @@ export function createP2AuthRuntime(
       return { session: projectedCurrent(), headers: new Headers() };
     },
     async handle(request: Request, mail?: AuthMailRuntime, observeRegistrationDenied?: () => void): Promise<Response> {
+      const accountResponse = await accountLifecycle.handle(request,mail);
+      if (accountResponse) return accountResponse;
       const credentialResponse = await credentials.handle(request, mail);
       if (credentialResponse) return credentialResponse;
       const googleResponse = await google.handle(request, observeRegistrationDenied);
@@ -647,7 +694,7 @@ export function createP2AuthRuntime(
             } };
             registeredSessions.set(id, session);
           }
-          resolved = session;
+          resolved = {...session,user:{...account.identity,emailVerified:true}};
         } else {
           const session = baseline.users.some(row => row.identity.id === account.identity.id)
             ? sessionForUser(baseline, account.identity.id) : null;
@@ -759,6 +806,10 @@ export function createP2AuthSessionFlow(
     const index = users.findIndex(row => row.identity.id === state.userId);
     if (index < 0) throw new AccountMissingError();
     users[index] = { ...users[index]!, state };
+  }, identity => {
+    const index = users.findIndex(row => row.identity.id === identity.id);
+    if (index < 0) throw new AccountMissingError();
+    users[index] = {...users[index]!,identity};
   });
   const authorizationState = createP2AuthorizationState(baseline);
   const forum = createP2ForumState(baseline, () => runtime.transientForumUsers(),
