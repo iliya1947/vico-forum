@@ -723,3 +723,32 @@ Stage-G tests исполняют account tools и отдельно провер�
 Причина: по актуальному `AGENTS.md` CI разрешён только после завершённого самостоятельного review без открытых findings. Доступный source/contract pass завершён; сверх G-F07–G-F11 дополнительных current-Stage-G source blocker не подтверждено. Runtime остаётся непроверенным до нового correction head.
 
 Следующий correction owner — Лена по действующему назначению владельца. Все G-F07–G-F11 передаются одним package; после её полного self-check нужен один новый stable exact head. После handoff Мира заново проводит whole-Stage source review нового head; CI/acceptance запускаются только если этот review не оставит открытых findings.
+
+
+## Coordinator correction re-review — `6b32c1bcc539e0a23822e76c5956c8b2a01be537`
+
+Полный повторный source/contract review выполнен **до CI** по актуальному `main/AGENTS.md`. Проверен весь cumulative Stage G от принятого Stage F, correction diff G-F07–G-F11, reverse consumers и blast radius generic task/receipt machinery. Exact implementation head повторно подтверждён неизменным.
+
+### G-F07–G-F11
+
+1. **G-F07 — CLOSED source-level.** Initial missing/forbidden authorization targets остаются preflight refusal; после frozen preparation disappearance/assignment/slug occupation переводятся в stale через lock-time `AccountCommandStale`. Native writer остаётся единственным mutation path, effect/History при stale отсутствуют.
+2. **G-F08 — CLOSED source-level.** Account inspection повторно использует canonical validators/applicability для всех 13 operations: authorization normalization, measure target/reason/restrictions/expiry, accepted-change must modify, version exhaustion, registration no-op/version rules и lifecycle account-id/activity. Проверки повторяются native writer под locks.
+3. **G-F09 — CLOSED source-level.** Private `AccountPreparation { accountCommand, revision, facts }` остаётся только в protected artifact/manifest. Inspection и undispatched task/status projection строятся через `publicAccountPreconditions`; raw `facts`, targetAuthorization, authorizationPosition, issuerFloor, updatedAt и internal marker наружу не выходят. Published committed receipts остаются allowlisted.
+4. **G-F10 — CLOSED source-level.** Шесть Stage-G target fields принимают только typed `{createdBy: inspectionId}`. Reference входит в immutable args/digest, обязан ссылаться на earlier matching creator в том же target group и не допускается как forward/cross-goal/missing producer. Execution получает concrete ID только из exact committed predecessor receipt и для role/measure creation дополнительно связывает receipt с native History event/position; forged/missing/wrong receipt fail closed. Existing Stage E/F manifests/replay остаются совместимы.
+5. **G-F11 — CLOSED source-level.** Добавлена equal-initial-state twin-schema parity matrix для всех 13 Stage-G writes: canonical native writer vs actual Forum-control inspect/prepare/dispatch, full affected domain state, native History/lifecycle, notifications/suppressions и replay. Connected browser отдельно проходит реальные canonical web POST routes для всех 13 операций, поэтому thin web adapters также покрыты.
+
+### Whole-Stage / blast-radius review
+
+- Все 28 cumulative changed files и correction reverse consumers просмотрены; schema migration для Stage G отсутствует.
+- Account transaction admission остаётся внутри существующих canonical authorization/registration/AP-10/lifecycle writers. Caller-owned transaction не создаёт второй backend и сохраняет effect + History + durable receipt atomicity.
+- Causal account reducer принимает только доказанные committed predecessors; external ABA и unrelated divergence остаются stale. Bulk dependency keys не превращают независимые measure targets в одну цель.
+- Existing Stage E/F ordered execution, skipped/partial/replay/status semantics не изменены. Structure-create использует deterministic preparation facts; новая Stage-G result-reference форма не подменяет старые structure/topic paths.
+- Model-facing write API по-прежнему принимает только `taskId,targetIndex,stepIndex`; actor/target/replacement args после confirmation отсутствуют.
+- Browser fixture подключает реальные Stage-G web POST routes только в disposable loopback DB; mail disabled. G-F06 token reset остаётся fixture-only, exact-key allowlist. Correction не добавил token mint/refresh requests; добавленные Stage-G read/write checks разделены дополнительными introspection resets. Final source-session scenario по-прежнему получает isolated token bucket и сохраняет native limiter assertions.
+- Новых current-Stage-G source blocker’ов сверх закрытых G-F01–G-F11 **не подтверждено**.
+
+### Source checkpoint
+
+**SOURCE REVIEW PASS на exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`.**
+
+По `AGENTS.md` coordinator CI/acceptance теперь разрешены. Runtime/connected PASS пока не заявляется до фактического завершения и проверки workflow runs на этом exact head.
