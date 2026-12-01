@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link, useLocation, useMatches, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -63,29 +63,66 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
   const revalidator = useRevalidator();
   const actorId = admission?.actorId;
   const binding = admission?.binding;
-  const attemptKey = JSON.stringify([location.key, locale, query]);
-  const key = JSON.stringify([attemptKey, actorId, binding, observation]);
-  const ready = !!query && !!actorId && !!binding && actor === actorId && actorId === boundary?.authUser?.id &&
+  const key = JSON.stringify([location.key, locale, query, actorId, binding, observation]);
+  const identityReady = !!query && !!actorId && !!binding && actor === actorId && actorId === boundary?.authUser?.id &&
     binding === boundary?.consultantIdentity?.binding && !!observation && !edited &&
     navigation.state === "idle" && revalidator.state === "idle";
+  const [suspended, setSuspended] = useState(false);
+  const suspendedRef = useRef(false);
+  const ready = identityReady && !suspended;
+  // One attempt per committed observation, never per focus event.
   const attempted = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
   const [result, setResult] = useState<{ key: string; cards: readonly PublicRetrievalCard[] } | null>(null);
+  const committed = useRef({ key, observation, identityReady });
+  const refresh = useRef<{ baseline: string | undefined; completed: boolean } | null>(null);
+  const background = useRef(false);
+  const restore = useCallback(() => {
+    const check = refresh.current;
+    const latest = committed.current;
+    if (!check?.completed || !latest.identityReady || !latest.observation || latest.observation === check.baseline ||
+      background.current || document.visibilityState === "hidden") return;
+    refresh.current = null;
+    suspendedRef.current = false;
+    setSuspended(false);
+  }, []);
+  const invalidate = useCallback(() => {
+    refresh.current = null;
+    suspendedRef.current = true;
+    active.current?.abort();
+    setResult(null);
+    setSuspended(true);
+  }, []);
+  const refreshIdentity = useCallback(() => {
+    if (!suspendedRef.current || background.current || document.visibilityState === "hidden" ||
+      (refresh.current && !refresh.current.completed)) return;
+    const check = { baseline: committed.current.observation, completed: false };
+    refresh.current = check;
+    void Promise.resolve(revalidator.revalidate()).then(() => {
+      if (refresh.current !== check) return;
+      check.completed = true;
+      restore();
+    }).catch(() => { if (refresh.current === check) refresh.current = null; });
+  }, [revalidator.revalidate, restore]);
   useLayoutEffect(() => {
-    if (!ready) {
+    const previous = committed.current;
+    committed.current = { key, observation, identityReady };
+    if (!ready || previous.key !== key) {
       active.current?.abort();
       setResult(null);
     }
-  }, [ready]);
+    restore();
+  }, [key, observation, identityReady, ready, restore]);
   useEffect(() => {
-    if (!ready || !actorId || !binding || attempted.current === attemptKey) return;
+    if (!ready || !actorId || !binding || attempted.current === key) return;
     const controller = new AbortController();
     active.current = controller;
     // StrictMode's synchronous cleanup may cancel an effect before a request
     // starts. The microtask records an attempt only for the live effect.
     void Promise.resolve().then(async () => {
-      if (controller.signal.aborted || attempted.current === attemptKey || document.visibilityState === "hidden") return;
-      attempted.current = attemptKey;
+      if (controller.signal.aborted || suspendedRef.current || committed.current.key !== key ||
+        attempted.current === key || document.visibilityState === "hidden") return;
+      attempted.current = key;
       try {
         const response = await fetch(searchRelatedPath(locale), {
           method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error",
@@ -97,24 +134,35 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
         });
         if (!response.ok || response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") return;
         const cards = decodeSearchRelated(await response.json(), locale, query);
-        if (!controller.signal.aborted && cards) setResult({ key, cards });
+        if (!controller.signal.aborted && !suspendedRef.current && committed.current.key === key &&
+          committed.current.identityReady && cards) setResult({ key, cards });
       } catch { /* Search's canonical lexical results remain unchanged. */ }
     });
     return () => { controller.abort(); if (active.current === controller) active.current = null; };
-  }, [ready, key, attemptKey, locale, query, actorId, binding]);
+  }, [ready, key, locale, query, actorId, binding]);
   useLayoutEffect(() => {
-    const invalidate = () => { attempted.current = attemptKey; active.current?.abort(); setResult(null); };
-    const visibility = () => { if (document.visibilityState === "hidden") invalidate(); };
-    const unsubscribe = subscribeAuthSessionChanged(invalidate);
-    window.addEventListener("blur", invalidate);
-    window.addEventListener("pagehide", invalidate);
+    const blur = () => { background.current = true; invalidate(); };
+    const focus = () => { background.current = false; refreshIdentity(); };
+    const visibility = () => {
+      if (document.visibilityState === "hidden") blur();
+      else { background.current = !document.hasFocus(); refreshIdentity(); }
+    };
+    const show = (event: PageTransitionEvent) => {
+      if (event.persisted) { background.current = !document.hasFocus(); refreshIdentity(); }
+    };
+    const unsubscribe = subscribeAuthSessionChanged(() => { invalidate(); refreshIdentity(); });
+    window.addEventListener("blur", blur);
+    window.addEventListener("focus", focus);
+    window.addEventListener("pagehide", blur);
+    window.addEventListener("pageshow", show);
     document.addEventListener("visibilitychange", visibility);
+    if (document.visibilityState === "hidden") blur();
     return () => {
-      unsubscribe(); window.removeEventListener("blur", invalidate);
-      window.removeEventListener("pagehide", invalidate);
+      unsubscribe(); window.removeEventListener("blur", blur); window.removeEventListener("focus", focus);
+      window.removeEventListener("pagehide", blur); window.removeEventListener("pageshow", show);
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, [attemptKey]);
+  }, [invalidate, refreshIdentity]);
   // Render against the current navigation and identity before any effect can
   // run. A stale promise cannot publish into a different committed query.
   const lexical = new Set(lexicalIds);
