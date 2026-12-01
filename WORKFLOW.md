@@ -6,9 +6,10 @@
 - Канонический технический маршрут — `PLAN.md`; delivery mode: stacked `P0 → P1 → P2 → P3 → P4 → P5`, затем P6 после merge.
 - P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — coordinator PASS.
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
-- P2 #385 принят через **B13** exact `203c1083e03d93183775dff763d11d016e3d39f5`.
+- P2 #385 принят через **B14** exact `5bd3e245dda077938c0b352becce275b8dc423cd`.
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
-- Активно: **P2-B14 Owner → Мира: corrected-head review pending**. B15/P3 не начинать до B14 coordinator PASS.
+- B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
+- Активно: **P2-B15 Auth-mail / Observability / P2 closeout → Лена**. P3 не начинать до B15 coordinator PASS и whole-P2 gate.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -21,8 +22,8 @@
 | PASS | B11 Administration / Structure / Measures | Admin/Structure/Measures contexts | B10 |
 | PASS | B12 Complaints | 4 Complaints contexts | B11 |
 | **PASS** | **B13 Localization** | registry/UI/content/generation contexts | B12 |
-| **REVIEW** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
-| queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
+| **PASS** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
+| **ACTIVE** | **B15 Auth-mail / Observability / P2 closeout** | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
 
 **Переход фиксирован:** B14 → B15 → whole-P2 coordinator gate → P3.
 
@@ -35,9 +36,9 @@
 - Диагностический same-head rerun `46546182527` полностью SUCCESS: checks/database, 287/287 files, 3627/3627 tests, оба build и DB/Worker smokes. Первый run классифицирован как timing-flake существующего DB-теста.
 - **B13 coordinator PASS.**
 
-## 4. B14 — Owner / corrected-head review pending
+## 4. B14 — Owner / coordinator PASS
 
-Current `main` exact `35693100f6b10876933e016c4f0933ae6c34b492`; delta from the B14 assignment base changes only `AGENT_LOGIC_ERRORS.md`, so Owner/P2 contracts are unchanged. Source-driven current inventory: **10 Owner contexts / 16 methods**:
+Current `main` exact `915460d7ca5e06c3209d36748b055513f5435815`; changes since the B14 assignment affect only `AGENT_LOGIC_ERRORS.md`, so Owner/P2 contracts are unchanged. Source-driven current inventory: **10 Owner contexts / 16 methods**:
 
 - `ownerSystemMonitoringContext` — 3: `readSystem`, `readTimeline`, `recordRequestFailure`;
 - `ownerSa02MonitoringContext` — 2: `readSa02Current`, `readSa02History`;
@@ -65,7 +66,10 @@ Current `main` exact `35693100f6b10876933e016c4f0933ae6c34b492`; delta from the 
 - Corrected #385 exact head `5bd3e245dda077938c0b352becce275b8dc423cd`; 4-file corrective commit, full accepted-B13→B14 scope remains 24 files / 7 commits, no divergence.
 - TS18046: validate the returned event identity as unknown before using it. TS2352: project only allowlisted string fields from typed structure history via checked entries; no unchecked casts.
 - Integrations and Overview now derive generation action/admission flags from the actual initialized request contexts. Enabled, disabled and admission-unavailable scenarios have original-loader regression cases; provider/enqueuer/consumer stay false. No change to B13 domain runtime or production routes.
-- Rechecked the corrective diff and its affected consumers against the previously reviewed full bounded diff; no additional source blocker identified in the correction. **Typecheck, tests and build execution not verified by author.** No PR CI launched. Coordinator must run applicable verification on the corrected exact head.
+- Rechecked the corrective diff and its affected consumers against the previously reviewed full bounded diff; no additional source blocker identified in the correction.
+- Coordinator source review reconfirmed the complete B13→B14 bounded scope: 24 files / 7 commits; no second backend, external provider/Queue/R2/cleanup execution or fake Infrastructure state. Adjacent `runtimeEnabled/runtimeWired` values describe the unconnected background job runtime and remain correctly false.
+- Coordinator CI `46563369426` on unchanged exact head `5bd3e245dda077938c0b352becce275b8dc423cd`: checks/database SUCCESS; 289/289 files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migrations/schema parity and all DB/Worker smokes PASS.
+- **B14 coordinator PASS.**
 
 B14 readiness:
 - 10/10 bindings и 16/16 current methods закрыты typed implementation;
@@ -77,11 +81,25 @@ B14 readiness:
 
 Не входят в B14: auth-mail/attempt collector/P2 closeout (B15), P3 interaction matrix, Stage 6 external infrastructure.
 
-## 5. После B14
+## 5. B15 — Auth-mail / Observability / P2 closeout — ACTIVE
 
-- B15 Auth-mail / Observability / P2 closeout: local/fake auth-mail без provider egress, request-scoped attempt collector без внешнего collector, remaining P2 scenario/fault/delay profiles и current-context completeness checks.
-- После B15 — whole-P2 gate, затем P3 interaction matrix.
+Current main exact `915460d7ca5e06c3209d36748b055513f5435815`. This group is already fixed by PLAN/WORKFLOW; do not rediscover or split it into a new plan.
+
+Source-driven current inventory:
+
+- `authMailRuntimeContext` → `AuthMailRuntime`: **2 methods** — `sendAuthMail`, `buildActionURL`. Preview must use the existing browser-safe/local contract with fake/local outcomes only; no provider egress, credentials or Stage-6 activation. Reuse actual auth lifecycle routes/callbacks rather than adding preview mail handlers.
+- `requestAttemptCollectorContext` → request-scoped `RequestAttemptCollector | null`. Preserve the canonical bounded request semantics: resolved-session attribution only, Owner guard/auth failure observations, capped attempt collection/gaps and one final `flush()`. Preview storage/observation is local test infrastructure only, never Hyperdrive/external telemetry.
+- Complete the remaining P2 scenario/fault/delay profiles and current-context completeness checks required by PLAN §10/P2 gate. Do not start P3 interaction-matrix work.
+
+B15 acceptance:
+1. Both current contexts are explicitly registered and exercised through real application/auth/Owner boundaries; no generic success/any.
+2. Mail supports representative disabled/fake/local success/error outcomes without provider network access and keeps existing validation/action-URL semantics.
+3. Attempt collection remains request-scoped, bounded, non-authoritative and unable to change auth/access outcomes; guest/non-Owner/active actor attribution and gap/finalization behavior are coherent.
+4. Remaining P2 fault/delay/reset profiles do not leak state across controller reset/actor switch and do not create a second backend.
+5. A source-driven completeness check proves every current P2-required context is deliberately supplied or deliberately nullable/disabled.
+6. Лена source-checks the full B14→B15 bounded diff and hands the new exact #385 head to Мира. **Do not run PR CI.**
+7. After B15 coordinator PASS, Мира performs the already-fixed whole-P2 gate before P3.
 
 ## 6. Правило движения
 
-Лена реализует весь B14 одним bounded блоком и делает source self-check → Мира проверяет полный B13→B14 diff, запускает применимый CI и делает coordinator checkpoint → при PASS сразу активируется уже зафиксированный B15. При установленном PLAN defect — эскалация Лёве.
+Лена реализует весь B15 одним bounded блоком и делает source self-check → Мира проверяет полный B14→B15 diff и whole-P2 completeness, запускает применимый CI и делает coordinator checkpoint → при PASS выполняет whole-P2 gate перед P3. При установленном PLAN defect — эскалация Лёве.
