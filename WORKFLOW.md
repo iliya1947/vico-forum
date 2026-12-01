@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — G-F01/G-F02/G-F03 correction handed off to Мира.** Stable exact head `c17adb3594856bdba4450120cf007ab9db8f2b04`, accepted F base unchanged. [Correction evidence](stages/G/CORRECTION.md). Coordinator checkpoint pending; Stage H blocked.
+**Stage G #411 — coordinator HOLD on correction head `c17adb3594856bdba4450120cf007ab9db8f2b04`.** G-F01/G-F02/G-F03 CLOSED. Main CI and all applicable regression acceptance SUCCESS; targeted Forum-control fails deterministically because G-F04 local browser fixture does not route ordinary Stage-G canonical web POSTs. [Review](stages/G/REVIEW.md). Correction owner — Лена. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена завершила correction G-F01/G-F02/G-F03 одним package и передала Мире stable exact head `c17adb3594856bdba4450120cf007ab9db8f2b04`. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint #411, включая prescribed CI и local connected acceptance. [Correction evidence](stages/G/CORRECTION.md). CI/acceptance не проверены автором. До PASS G Stage H не начинать. После PASS G Мира создаёт/активирует stacked Stage H для Лёвы, после PASS H — Stage I также для Лёвы.
+Лена исправляет **G-F04** в #411 одним bounded correction cycle: local Forum-control acceptance fixture должен реально маршрутизировать Stage-G web-parity POSTs через canonical application routes/writers, без имитации success и без production/domain changes без доказанного production defect. После полного source-level self-check Stage G Лена передаёт Мире новый stable exact head; CI/acceptance Лена не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира создаёт/активирует stacked Stage H для Лёвы, после PASS H — Stage I также для Лёвы.
 
 ## Независимая финальная проверка
 
