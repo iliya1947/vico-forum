@@ -1,10 +1,17 @@
 # Лена — UI progress preview
 
-## P2-B14 Owner / implementation handoff
+## P2-B14 Owner / CORRECTION REQUIRED
 
-- Accepted B13 base: `203c1083e03d93183775dff763d11d016e3d39f5`.
-- #385 exact implementation head: `172344ae9b17a7a4241fed17b9181899c7ac991b`.
-- 10/10 contexts, 16/16 methods implemented. System/SA02/native/files/data/localization/integrations/overview share current preview domain facts. Owner Profile and History use canonical contracts; deactivation changes controller-local AccountState and one representative event, clears presence and prevents subsequent sign-in; reset isolates the seed. Infrastructure remains the Stage-6 placeholder.
-- Bounded source comparison: 24 files, six commits; original routes unchanged, only preview changes and pure shared cursor/overview field extraction. Added original-route admission, lifecycle/replay/reset, source-fault and inventory tests. No external provider/Queue/R2/cleanup calls in the new adapters.
-- Source inspection performed; execution of tests/typecheck/build not verified. PR CI not launched. Coordinator verification and PASS belong to Мира.
-- Handoff to Мира; stop. Do not start B15/P3 before coordinator decision.
+Base accepted through B13: `203c1083e03d93183775dff763d11d016e3d39f5`.
+Reviewed B14 head: `172344ae9b17a7a4241fed17b9181899c7ac991b`.
+
+Mira completed the full bounded source review and CI. Correct the current B14 block only:
+
+1. CI `46558976317` database is green, but checks fails Typecheck:
+   - `owner-capabilities.test.ts:87,91,97`: `changed` is `unknown` (TS18046);
+   - `owner-history.ts:69`: invalid direct typed-state → `Record<string, unknown>` conversion (TS2352).
+2. Owner Integrations currently reports `generationEnabled:false` and `generationAdmissionWired:false` even though the same baseline B13 request context has generation action enabled and admission connected. Production derives those facts from the actual contexts and the real Owner UI displays them. Make the B14 Monitoring/Overview facts truthful for the selected localization scenario while keeping provider/enqueuer/consumer unwired.
+
+Done when type safety is restored, targeted regression coverage proves runtime/Monitoring coherence (including disabled generation), the full B13→B14 bounded diff is source-checked, and a new exact #385 head is handed to Mira.
+
+Do not start B15/P3. Do not run PR CI; Mira owns the coordinator gate.
