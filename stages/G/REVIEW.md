@@ -811,3 +811,28 @@ Forum-control local OAuth Chromium acceptance `46680367737` завершился
 Это полный runtime pass текущего exact head: кроме этих двух failures, других реально исполнявшихся workflow/acceptance failures нет. Старый head не rerun-ить: оба failures детерминированы и требуют изменения fixture/test source.
 
 Лена исправляет G-F12–G-F13 одним пакетом и после полного author source self-check передаёт один новый stable exact head. CI/acceptance Лена не запускает. После handoff Мира снова делает whole-Stage source/blast-radius review нового exact head; только при source-clean результате Мира повторно запускает применимые coordinator CI/acceptance.
+
+
+## Exhaustive correction source review — `0fb128d554cd22b95ef0f33f71f1a162f4030c97`
+
+После G-F12/G-F13 correction выполнен новый полный coordinator source/contract pass **до CI**.
+
+Проверено:
+- весь cumulative Stage G из 28 changed files относительно принятого Stage F;
+- все 13 account-write operations end-to-end: closed inspection schema → immutable preparation → dependency graph → dispatch → native writer → History/event → durable receipt → replay/status/publication;
+- typed `{createdBy}` result references, 3+ step chains, ordering/skip/partial semantics и predecessor receipt binding;
+- canonical authorization/registration/AP-10/lifecycle validation, lock order, caller-owned transaction, unknown COMMIT/rollback/reconciliation;
+- private/public projection boundary, retained receipt admission и permission gates;
+- actual web route reachability, equal-state 13-write parity test and connected browser tail;
+- G-F12 numeric History/lifecycle ordering correction and G-F13 actual native token-bucket fixture isolation;
+- reverse consumers and accepted G-F01–G-F11 architecture/decisions.
+
+Во время прохода отдельно проверялись возможные дополнительные defects вокруг global authorization revision, same-account measure serialization, target `updatedAt`, assigned-role delete classification, auth dependency grouping и скрытых CAS facts. После сверки с `PLAN.md`, accepted Stage-F preflight, G-F01 correction и Stage-G RESULT эти кандидаты **не подтверждены как новые defects**: соответствующие semantics являются ранее принятыми Stage-G preconditions/dependency decisions либо не противоречат canonical writer contract.
+
+G-F12 source correction закрывает фактическую причину предыдущего DB failure: text-serialized bigint position теперь сортируется по underlying numeric `admin_history.position` / `owner_events.position`, дополнительно проверяются prefix preservation и numeric monotonicity.
+
+G-F13 source correction больше не предполагает literal no-IP key. Disposable helper определяет persisted native endpoint buckets по фактическому key suffix, ограничен loopback exact fixture DB/public schema, очищает только запрошенные `/oauth2/introspect` и opt-in `/oauth2/token`, а после final mint требует фактический native token counter = 1. Production limiter не выключается и не меняется.
+
+**SOURCE REVIEW PASS** на exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`.
+
+После полного доступного source/contract pass дополнительных current-Stage-G source blockers не подтверждено. Это не утверждение об абсолютном отсутствии неизвестных дефектов и не runtime PASS. По актуальному `AGENTS.md` coordinator CI/acceptance теперь разрешены только на этом неизменном exact head.
