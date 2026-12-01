@@ -1205,6 +1205,7 @@ def run():
         assert all(r["status"] == "committed" and r["changed"] for r in auth_receipts)
         assert call_write("set_user_permission_override", coords(group, 0, 4)) == auth_receipts[3]
         assert auth_receipts[0]["target"]["id"] == auth_receipts[1]["target"]["id"] == g_role
+        reset_introspection_budget()
         assert states(progress(group)) == [["committed"] * 5]
         state = g_auth_state()
         assert state["role"]["id"] == g_role and state["grants"] == ["forum.reply.create"]
@@ -1218,6 +1219,7 @@ def run():
         noop, noop_task = g_write("rename_custom_role", {"roleId": g_role, "displayName": "Stage G role B"})
         assert noop["changed"] is False and "eventId" not in noop
         assert call_write("rename_custom_role", coords(noop_task, 0, 0)) == noop
+        reset_introspection_budget()
         for effect in ("deny", None):
             value, _ = g_write("set_user_permission_override", {"userId": g_target, "permission": "forum.topic.pin", "effect": effect})
             assert value["changed"]
@@ -1301,6 +1303,7 @@ def run():
         current = completed_tool("read_registration_settings", {})["result"]["projection"]
         assert current == {"googleRegistrationEnabled": not before["googleRegistrationEnabled"],
             "emailRegistrationEnabled": not before["emailRegistrationEnabled"], "version": before["version"] + 2}
+        reset_introspection_budget()
         frozen = g_prepare("set_google_registration", {"enabled": current["googleRegistrationEnabled"]})
         def web_registration(settings):
             fields = {"expectedVersion": str(settings["version"])}
@@ -1311,6 +1314,7 @@ def run():
         web_registration({**current, "googleRegistrationEnabled": not current["googleRegistrationEnabled"]})
         web_registration({**current, "version": current["version"] + 1})
         assert call_write("set_google_registration", coords(frozen, 0, 0))["status"] == "stale"
+        reset_introspection_budget()
         # Restore eligibility through explicit prepared commands; both false
         # was a valid intermediate state and existing sessions stayed valid.
         for op in ("set_google_registration", "set_email_registration"):
@@ -1349,6 +1353,7 @@ def run():
         planned = completed_tool("prepare_task", {"mode": "compound", "targets": [{"steps": [creation["inspectionId"], change["inspectionId"], lift["inspectionId"]]}]})["task"]
         assert planned["targets"][0]["steps"][2]["after"] == [0, 1]
         assert planned["targets"][0]["steps"][2]["args"]["measureId"] == measure_ref
+        reset_introspection_budget()
         created_measure = call_write("create_measure", coords(planned, 0, 0))
         changed_measure = call_write("change_measure", coords(planned, 0, 1))
         lifted_measure = call_write("lift_measure", coords(planned, 0, 2))
@@ -1365,6 +1370,7 @@ def run():
         overlap, _ = g_write("create_measure", {**create_args, "reason": "Independent overlapping measure"})
         overlap_id = overlap["target"]["id"]
         assert overlap_id != measure_id
+        reset_introspection_budget()
         frozen = g_prepare("change_measure", {"measureId": measure_id, "restrictions": ["topics.create"], "expiresAt": None, "reason": "Stale"})
         for version, restriction in [(1, "topics.create"), (2, "replies.create")]:
             response = web_post("/en/admin/measures/" + measure_id, {"intent": "change", "operationId": str(uuid.uuid4()),
@@ -1378,6 +1384,7 @@ def run():
             "body": "stage-g-private-measure-appeal"}, other)
         assert response.status == 200
         assert call_write("lift_measure", coords(frozen_lift, 0, 0))["status"] == "stale"
+        reset_introspection_budget()
         group = prepare_group("compound", [[
             ("change_measure", {"measureId": measure_id, "restrictions": ["topics.create"], "expiresAt": None, "reason": "Canonical change"}),
             ("lift_measure", {"measureId": measure_id, "reason": "Canonical lift with pending appeal"})]])
