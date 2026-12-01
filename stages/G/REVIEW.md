@@ -443,3 +443,123 @@ lifecycle domain behavior:
 - connected suite должен пройти lifecycle parity/retention и затем `original-session-termination`.
 
 После correction — один новый stable exact head и полный coordinator checkpoint.
+
+## G-F05 correction checkpoint — `3dfcc6c393a336e600b2c59ea9c64eb217688660`
+
+### Source review
+
+Correction относительно `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b` меняет ровно три файла:
+
+- `app/forum-control/canonical-reads.server.ts`;
+- `app/forum-control/overview-ingress.server.ts`;
+- `tests/database/forum-control-stage-g.test.ts`.
+
+Private-profile freshness теперь исключает только top-level volatile `observedAt`; все остальные поля
+private projection и все остальные protected reads остаются exact. Новый real-PG regression проверяет
+successive observations, session creation/expiry, History, lifecycle/retention и denial/privacy.
+
+Fresh whole-Stage source/reverse-consumer review нового blocker в correction не подтвердил.
+
+### Exact-head verification
+
+Main CI `46563449457` — **SUCCESS**:
+- 125 database files PASS;
+- 2091 database tests PASS;
+- `forum-control-stage-g.test.ts` — **14/14 PASS**;
+- `forum-control-oauth.test.ts` — **7/7 PASS**.
+
+Все остальные реально запущенные applicable acceptance — **SUCCESS**:
+- SA04-M2 `46563452726`;
+- SA04-L3 `46563453020`;
+- AUTH-05 `46563453269`;
+- SA05 `46563453007`;
+- SA04-S `46563452828`;
+- SA06 `46563452801`;
+- AUTH-02b `46563453054`;
+- SA08 `46563452642`;
+- AP-10 `46563452750`;
+- SA07 `46563452763`;
+- Manual PR controls `46563452784`.
+
+Targeted Forum-control `46563453088` — **FAILURE** на attempt 1 и diagnostic attempt 2 того же exact head.
+Обе попытки:
+- проходят весь Stage B–F;
+- проходят authorization/settings/measures/appeals Stage G;
+- теперь проходят `stage-g-native-account-lifecycle-web-parity-retention`;
+- через ~0.43 s одинаково падают до `original-session-termination`;
+- имеют одинаковый aggregate DB state:
+  `registered=359 accepted=332 started=332 finished=332 published=332 read_ok=232 denied=6 unavailable=0`.
+
+**G-F05 CLOSED runtime evidence:** private lifecycle parity/retention marker теперь достигнут в обеих попытках.
+
+## G-F06 — canonical sign-out × Forum-control OAuth final tail не закрыт
+
+### Полный remaining-tail review
+
+После закрытия G-F05 review не остановлен на новом runtime failure. Проверен весь остаток driver после
+lifecycle marker:
+
+1. новый native OAuth grant через `mint(page, [read, write, "offline_access"])`;
+2. настоящий `POST /api/auth/sign-out` из того же Owner BrowserContext;
+3. old access token обязан дать MCP 401;
+4. новый Owner login не должен оживить old access token;
+5. old refresh token обязан быть отвергнут;
+6. external-network guard должен остаться пустым.
+
+Проверены связанные current source paths:
+- pinned Better Auth 1.7.7 native `/sign-out` действительно читает signed session cookie и вызывает
+  `internalAdapter.deleteSession(token)`;
+- OAuth Provider 1.7.7 session-delete hooks планируют session-bound token revocation; opaque access-token
+  introspection отдельно fail-closed проверяет existence/expiry session row;
+- Vico access admission дополнительно связывает grant с persisted original `sessionId`;
+- Vico refresh-token insertion admission требует тот же live original session и не допускает replacement session;
+- local MCP fixture превращает inactive/denied introspection в HTTP 401;
+- browser network guard имеет единственный final assertion, а inspected login/consent/callback paths остаются same-origin.
+
+Нового доказанного production defect из source review не установлено.
+
+### Существенный пробел evidence
+
+Текущий `tests/database/forum-control-oauth.test.ts` действительно проверяет
+“replacement Owner session не оживляет delegation”, но исходную session удаляет прямым SQL:
+
+`delete from session where id=$1`.
+
+Он **не** проходит canonical Better Auth `/sign-out` с включённым Forum-control OAuth provider.
+Поэтому exact-head DB 7/7 PASS доказывает post-deletion semantics, но не доказывает сам failing
+canonical sign-out integration boundary.
+
+Две connected browser попытки воспроизводят один и тот же final-tail failure, а sanitized driver
+на этом участке не имеет fixed subphase markers. По текущему evidence нельзя честно назвать, какой
+из шести шагов первый нарушен.
+
+Классификация: **current Stage-G blocker**. Production/domain defect не подтверждён; Stage H нельзя
+активировать, пока canonical sign-out connected proof не закрыт.
+
+### One-cycle correction / diagnostic criterion
+
+Лена получает **весь оставшийся final tail одним bounded cycle**, а не первый очередной assertion:
+
+- добавить безопасные fixed markers вокруг всех шести перечисленных subphases без token/session IDs,
+  cookies, timestamps, email или raw responses;
+- добавить real-PG integration regression, который создаёт genuine Forum-control OAuth grant и завершает
+  его source session через настоящий `runtime.handle(.../sign-out)`, а не SQL delete;
+- тем же regression доказать old access denial, отсутствие revival после replacement Owner login и old
+  refresh rejection;
+- сначала установить первую реально нарушенную границу; production/auth/forum-control code менять только
+  если canonical sign-out regression докажет production integration defect;
+- если canonical sign-out regression проходит, исправлять только доказанный fixture/driver defect;
+- проверить **все** оставшиеся subphases до handoff, не останавливаться на первом исправленном assertion;
+- сохранить private transport, no external network, original-session binding и existing OAuth/revocation semantics;
+- передать один stable exact head после full Stage-G source-level self-check; CI/acceptance не запускать и не анализировать.
+
+### Coordinator result
+
+**HOLD** на `3dfcc6c393a336e600b2c59ea9c64eb217688660`.
+
+- G-F01–G-F05 — CLOSED;
+- **G-F06 — OPEN**;
+- Main CI + все остальные applicable acceptance — SUCCESS;
+- targeted Forum-control — deterministic FAILURE twice only in final original-session-termination tail.
+
+Stage H остаётся blocked. Correction owner — **Лена**.
