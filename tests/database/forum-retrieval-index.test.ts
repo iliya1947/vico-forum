@@ -539,7 +539,7 @@ describe("U4 late admission over persisted session and permission changes", () =
     const actor = randomUUID();
     const sessionId = randomUUID();
     const token = randomUUID();
-    const marker = "U4EPIPE-" + randomUUID();
+    const marker = "U4EPIPE" + randomUUID().replaceAll("-", "");
     const date = new Date();
     const session: AuthSession = {
       user: { id: actor, name: "Retrieval actor", email: actor + "@example.invalid", emailVerified: true, createdAt: date, updatedAt: date },

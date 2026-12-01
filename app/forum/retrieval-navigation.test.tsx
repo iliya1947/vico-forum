@@ -39,11 +39,12 @@ function setup() {
   vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visibility);
   vi.spyOn(document, "hasFocus").mockReturnValue(true);
   const requests: { gate: ReturnType<typeof deferred<Response>>; signal: AbortSignal; binding: string | null }[] = [];
-  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (_input, init) => {
+  vi.stubGlobal("fetch", vi.fn<typeof fetch>(async (input, init) => {
+    expect(String(input)).toBe("/en/search/related");
     const signal = init?.signal;
     if (!signal) throw Error("Missing abort fence");
     const gate = deferred<Response>();
-    requests.push({ gate, signal, binding: new Headers(init.headers).get(CONSULTANT_EXPECTED_SESSION_HEADER) });
+    requests.push({ gate, signal, binding: new Headers(init?.headers).get(CONSULTANT_EXPECTED_SESSION_HEADER) });
     // The transport deliberately ignores abort so the component must reject a
     // noncooperative late response, not depend on browser cancellation alone.
     return gate.promise;
@@ -108,29 +109,30 @@ describe("U4 Search related identity re-arm", () => {
       await env.complete(0, "initial");
       await screen.findByText("Topic initial");
       expect(screen.getByText("Native lexical result")).not.toBeNull();
-      // Start a second observation/request and keep its response pending so
-      // the following event must fence both previously visible and pending data.
-      await act(async () => { await env.router.revalidate(); });
-      await waitFor(() => expect(env.requests).toHaveLength(2));
-      expect(screen.queryByText("Topic initial")).toBeNull();
-      const before = env.loaderCalls();
-      const resume = env.pause();
-      try {
-        await act(async () => {
-          if (event === "focus") env.event("blur");
-          if (event === "show") env.event("hide");
-          if (event !== "auth") expect(env.requests[1].signal.aborted).toBe(true);
-          env.replaceSession();
-          env.event(event);
-        });
-        await waitFor(() => expect(env.loaderCalls()).toBeGreaterThan(before));
-        expect(env.requests[1].signal.aborted).toBe(true);
-        expect(env.requests).toHaveLength(2);
-        expect(screen.queryByText("Topic initial")).toBeNull();
-        expect(screen.getByText("Native lexical result")).not.toBeNull();
-      } finally { await resume(); }
-      await waitFor(() => expect(env.requests).toHaveLength(3));
-      expect(env.requests[2].binding).toBe("session-b");
+      async function invalidateAndReturn(expectedRequests: number, pendingIndex?: number) {
+        const before = env.loaderCalls();
+        const resume = env.pause();
+        try {
+          await act(async () => {
+            if (event === "focus") env.event("blur");
+            if (event === "show") env.event("hide");
+            if (event !== "auth" && pendingIndex !== undefined) expect(env.requests[pendingIndex].signal.aborted).toBe(true);
+            env.replaceSession();
+            env.event(event);
+          });
+          await waitFor(() => expect(env.loaderCalls()).toBeGreaterThan(before));
+          if (pendingIndex !== undefined) expect(env.requests[pendingIndex].signal.aborted).toBe(true);
+          expect(env.requests).toHaveLength(expectedRequests);
+          expect(screen.queryByText("Topic initial")).toBeNull();
+          expect(screen.getByText("Native lexical result")).not.toBeNull();
+        } finally { await resume(); }
+        await waitFor(() => expect(env.requests).toHaveLength(expectedRequests + 1));
+        expect(env.requests[expectedRequests].binding).toBe("session-b");
+      }
+      // First prove already rendered cards disappear before the new identity
+      // observation commits. Then invalidate the still-pending related request.
+      await invalidateAndReturn(1);
+      await invalidateAndReturn(2, 1);
       await env.complete(2, "fresh");
       await screen.findByText("Topic fresh");
       await env.complete(1, "obsolete");
