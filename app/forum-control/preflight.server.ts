@@ -1,4 +1,4 @@
-import { isAccountWriteTool } from "../../db/account-command";
+import { isAccountWriteTool, type PlannedAccountCreation } from "../../db/account-command";
 import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
@@ -9,7 +9,7 @@ import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson, inspectionOperation, isRecord, isTransportUuid, type ReadTransportRequest } from "./transport-wire.server";
 import { parseAffectedSignals, signalDependencies } from "./pin-command.server";
-import { isValidInspectionInput } from "./inspection-tool-contract";
+import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { writeToolDescriptor, type WriteToolName } from "./write-tool-contract";
 import { classifyReadFailure, ReadRejected, type createCanonicalReads } from "./canonical-reads.server";
 import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.server";
@@ -66,7 +66,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
   async function ability(grant: ForumControlGrant, permission: PermissionKey) {
     if (!await reads.authorization.forUser(grant.userId).has(permission)) throw denied("current-permission-denied");
   }
-  async function inspect(op: WriteToolName, args: Args, grant: ForumControlGrant): Promise<Snapshot> {
+  async function inspect(op: WriteToolName, args: Args, grant: ForumControlGrant, get: GetArtifact): Promise<Snapshot> {
     const actor = grant.userId;
     const permission = permissions[op];
     if (permission) await ability(grant, permission);
@@ -82,7 +82,31 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     const topicId = String(args.topicId ?? "");
     const postId = String(args.postId ?? "");
     if (isAccountWriteTool(op)) {
-      const state = await reads.accountPreparation(actor, op, args);
+      const reference = createdIdReference(op, args);
+      let planned: PlannedAccountCreation | undefined;
+      let source: Snapshot | undefined;
+      if (reference) {
+        const row = await get(reference.inspectionId, grant);
+        if (!row || row.tool !== "inspect_" + reference.producer || row.artifact.inspectionId !== reference.inspectionId ||
+            row.artifact.op !== reference.producer || !isRecord(row.artifact.args) || !isValidInspectionInput(reference.producer, row.artifact.args))
+          throw denied("created-target-inspection-unavailable");
+        source = await inspect(reference.producer, row.artifact.args, grant, get);
+        if (canonicalJson(source) !== canonicalJson({ target: row.artifact.target, preconditions: row.artifact.preconditions,
+            consequences: row.artifact.consequences, dependencies: row.artifact.dependencies })) throw stale("created-target-inspection-changed");
+        planned = { id: reference.inspectionId, op: reference.producer, args: row.artifact.args };
+      }
+      const concrete = reference ? { ...args, [reference.key]: reference.inspectionId } : args;
+      const state = await reads.accountPreparation(actor, op, concrete, planned);
+      if (source) {
+        const original = source.preconditions.find(condition => condition.name === "revision")?.value;
+        if (original !== state.revision) throw stale("created-target-inspection-changed");
+        if (planned?.op === "create_measure") {
+          const facts = source.preconditions.find(condition => condition.name === "facts")?.value;
+          if (typeof facts !== "string") throw stale("created-target-inspection-changed");
+          const initial = JSON.parse(facts), fresh = JSON.parse(state.facts);
+          if (canonicalJson(initial) !== canonicalJson({ ...fresh, measure: null })) throw stale("created-target-inspection-changed");
+        }
+      }
       const target = accountTarget(op, args);
       const f = JSON.parse(state.facts);
       const pending = f.measure?.appeals?.find((appeal: { status: string }) => appeal.status === "pending");
@@ -97,7 +121,9 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         : op.endsWith("measure") ? ["Changes only the selected administrative measure; overlapping measures remain independent."]
         : ["Changes the exact stored authorization configuration; Owner effective authority remains server-bound."];
       return { target, preconditions: Object.entries(state).map(([name, value]) => ({ name, value })),
-        consequences, dependencies: accountDependencies(op, args, state) };
+        consequences: reference ? ["Uses only the created ID from the committed receipt of inspection " + reference.inspectionId +
+          "; the target does not yet exist. The displayed conditions describe the planned creation, not a live object.", ...consequences] : consequences,
+        dependencies: accountDependencies(op, args, state) };
     }
     switch (op) {
       case "hide_topic": case "restore_topic": case "hide_post": case "restore_post": {
@@ -261,7 +287,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     try {
       const op = inspectionOperation(request.tool);
       if (op) {
-        const snapshot = await inspect(op, request.arguments, grant);
+        const snapshot = await inspect(op, request.arguments, grant, get);
         const inspectionId = crypto.randomUUID();
         const step = { ...snapshot, inspectionId, op, args: request.arguments, observedAt: new Date().toISOString(),
           summary: writeToolDescriptor(op).description.split(" Call only")[0] } satisfies Step;
@@ -306,14 +332,18 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           const identity = canonicalJson([operation, step.args]);
           if (priorSteps.has(identity)) throw conflict("duplicate-task-step");
           priorSteps.add(identity);
-          const current = await inspect(operation, step.args, grant);
+          if (step.inspectionId !== id || step.op !== operation) throw denied("inspection-unavailable");
+          const reference = createdIdReference(operation, step.args);
+          if (reference && !steps.some(previous => previous.inspectionId === reference.inspectionId && previous.op === reference.producer))
+            throw conflict("created-target-predecessor-required");
+          const current = await inspect(operation, step.args, grant, get);
           if (canonicalJson(current) !== canonicalJson({
             target: step.target, preconditions: step.preconditions, consequences: step.consequences, dependencies: step.dependencies,
           })) throw stale("inspection-changed");
           if (mode === "bulk" && taskDependenciesConflict(priorGroupResources, current.dependencies)) throw conflict("dependent-bulk-targets");
           current.dependencies.forEach(key => currentGroupResources.add(key));
           const after = steps.flatMap((previous, index) =>
-            taskDependenciesConflict(previous.dependencies, current.dependencies) ? [index] : []);
+            taskDependenciesConflict(previous.dependencies, current.dependencies) || reference?.inspectionId === previous.inspectionId ? [index] : []);
           steps.push({ ...step, ...(after.length ? { after } : {}) });
         }
         currentGroupResources.forEach(key => priorGroupResources.add(key));
