@@ -54,46 +54,36 @@ U3 coordinator checkpoint: **PASS** на exact head `d4be17cf363587c5fe31dffc5db
 7. Принятый U3 становится exact lower stage для U4.
 8. **Информация не проверена:** actual production `vico_forum_migrator` first-time `CREATE EXTENSION vector` capability; это U6 prerequisite, не основание менять U3 privileges.
 
-## Активное назначение — U4 Hybrid Search / Consultant discovery
+## U4 checkpoint 4 — HOLD / correction 1
 
 Implementation PR: **#414**  
-Branch: `feature/user-ai-u4`  
-Base: accepted U3 exact head `d4be17cf363587c5fe31dffc5db0d648cebcc983`  
-Setup head: `af2a47b485bd6217c7253a08080aa05e3b469c6f`  
-Initial changed files: **0**
+Accepted U3 base: `d4be17cf363587c5fe31dffc5db0d648cebcc983`  
+Reviewed exact head: `0ab580730ba533fd67085d888e0e262a819fb3cc`  
+[Coordinator review](../stages/user-ai/U4-REVIEW.md)
 
-Ада реализует bounded U4 по принятому `stages/user-ai/PLAN.md`.
+Checkpoint 4: **HOLD** after exhaustive 43-file source review + exact-head runtime cycle.
 
-### Обязательный U4 scope
+1. **U4-F01 OPEN — stale session after retrieval.** Search-related, Help hybrid and Consultant perform initial Better Auth resolution and later active-account/binding checks, but do not prove the same persisted exact session still exists after the long lookup. Add cache-disabled fresh exact-session late admission on all three paths; old `authSessionContext` / binding is not fresh proof.
+2. **U4-F02 OPEN — cached authorization mistaken for fresh recheck.** `createHyperdriveAuthorization.forUser()` caches one request snapshot. Help post-lookup `requireForumPermission` and Editor final `deps.disclosure()` therefore cannot observe concurrent revoke/downgrade. Keep ordinary request cache, but late U4 gate must use an explicit fresh authorization read (e.g. noncached `resolveUser`/dedicated capability) and regressions with paused lookup + persisted revoke.
+3. **U4-F03 OPEN — Search related one-shot latch.** blur/pagehide/hidden/auth invalidation clears cards but sets/keeps `attempted=current attemptKey`; no focus/visible re-arm exists. Hybrid remains disabled on same Search query until navigation. Re-arm only after fresh committed identity observation/revalidation; stale promise must remain fenced.
+4. **U4-F04 OPEN — Lint.** `app/forum/retrieval-routes.test.ts:58` has unused `_scope/_query/_signal`; main checks #10090 stops at ESLint.
+5. Source review otherwise accepted shared ranking/currentness/public evidence/privacy/fixture-only provider/Help corpus/Editor raw-draft boundary/workflow/type graph; no other confirmed source defect found.
+6. Dedicated U4 browser `46671682362` PASS; all actually executing connected regression acceptance PASS.
+7. Database initial 2019/2019 assertions had one unrelated byte-identical concurrency unhandled error; same-head database rerun `142731601625` SUCCESS: 125/125 files, 2019/2019 tests, retrieval-index 16/16, retrieval-source 3/3, manifest 77 tables, privileges/provisioning/Worker smokes PASS. Not a U4 correction.
+8. Main Typecheck/Test/Build/Drizzle chain remains unproven on this head because F04 lint fails first.
+9. U5 blocked; #414 no merge.
 
-1. Один shared retrieval orchestration path для Search, Help и Consultant discovery; не дублировать ranking/visibility semantics по поверхностям.
-2. Canonical lexical Search/Help остаётся baseline и fallback; semantic/hybrid failure не ломает обычный поиск.
-3. Hybrid объединяет lexical + current semantic candidates по canonical topic id с bounded deterministic fusion/tie-break. Exact title/tag/error-token lexical hits не должны деградировать.
-4. Consultant выдаёт максимум 3 релевантные current public cards; ordinary Search сохраняет более полную bounded выдачу и не искусственно урезается до Consultant cap.
-5. Не добивать выдачу слабыми semantic-only результатами ради количества.
-6. Перед выдачей rehydrate/revalidate current public visibility/revision/evidence; hidden/stale/invalid derived evidence исключается fail-closed и не возвращается из cache.
-7. Reason/explanation карточки строить только из проверенного title/tag/visible excerpt/best-answer evidence; не генерировать моделью и не придумывать соответствие.
-8. Help сохраняет свой canonical corpus и lexical behavior; hybrid не расширяет Help за пределы допустимого corpus.
-9. Editor placement/tag/title suggestions идут через существующий Consultant panel и bounded typed context. Raw draft/body, attachments, DOM и privileged/private records не передавать в shared retrieval.
-10. Сохранить U1 disclosure/session/navigation и U2 consultation lifecycle без расширения write authority.
-11. Query/vector fixture boundary в U4 остаётся локальным/mockable. **Никаких Workers AI, real provider calls, external inference, paid fallback, secrets или production rollout** — это U5/U6.
-12. Не затрагивать задачи №1 ChatGPT-control и №3 Admin/Moderation AI.
+### Активное назначение — U4 correction 1 / F01–F04
 
-### Author self-check U4
+Ада выполняет **один aggregate correction cycle**, не handoff после первого repaired defect.
 
-1. Проверить весь U4 result относительно accepted U3, а не только новые orchestration files.
-2. Проверить Search, Help, Consultant и Editor direct + reverse consumers, включая empty/no-hit, exact lexical, stale/hidden, solved/unsolved, best answer, Help scope, locale/mixed/code-token fixtures и fallback.
-3. Проверить caps/ranking/tie-break/no-weak-padding на контрпримерах; отдельно доказать, что Search и Consultant имеют разные presentation caps при общей retrieval реализации.
-4. Проверить currentness на всех output paths: candidate id → canonical rehydration → evidence/reason/link.
-5. Проверить отсутствие private/moderation/account/session/staff/raw-editor data в shared semantic/query context.
-6. Проверить, что U4 не добавил U5 provider/egress и не требует production secrets/resources.
-7. Искать весь класс дефектов и основания для опровержения, не останавливаться на первом finding; исправить все source defects до handoff.
-8. CI/acceptance не запускать и не анализировать.
-9. Передать Business-Мире один stable exact head #414 после полного source-level self-check.
+1. Implement fresh exact-session post-retrieval guard on Consultant/Search-related/Help using cache-disabled canonical session storage and same initial actor/session identity.
+2. Implement fresh late authorization/disclosure for Help/Editor without globally disabling the intentional request cache.
+3. Make Search-related recover after blur/visibility/auth invalidation only after fresh committed identity observation/revalidation.
+4. Fix U4 lint and recheck every changed test against project lint/type graph.
+5. Add realistic concurrency/lifecycle regressions for F01/F02/F03; mocks must not pretend cached authorization is fresh.
+6. Re-audit whole U4, all four surfaces and same defect classes; collect/fix every source defect before one handoff.
+7. CI/acceptance not launched or analyzed by Ada.
+8. Handoff one stable exact #414 head only after complete source-level author self-check.
 
-U5 не начинать до coordinator PASS U4; #414 не merge.
-
-
-## U4 author handoff received for review — 01.12.2026
-
-Exact draft #414 head `0ab580730ba533fd67085d888e0e262a819fb3cc`, accepted base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, 43 changed files. [Author result / limits](../stages/user-ai/U4-RESULT.md). Available whole-result author source-level check completed, including correction package and connected fixture source; isolated TS/harness checks only. No coordinator PASS yet. Next action Business-Мира: complete independent checkpoint 4 source review against U4 scope, collect all defects in one package if any, then applicable exact-head CI and connected acceptance by project rules. New local-only workflow `user-ai-u4-browser.yml` uses synthetic embeddings and disposable PG17+pgvector; verify U2 and other affected existing consumers as well. No U5 until PASS; no merge or production action.
+External provider/U5/U6/production/tasks #1/#3 remain out of scope. Production first-time pgvector capability remains a U6 prerequisite.

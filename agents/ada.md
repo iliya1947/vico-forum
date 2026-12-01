@@ -860,3 +860,72 @@ Current #414 head `bd5d74c8bb07c3d00ef90e0af8ca02d28ffbfd15`, accepted U3 base `
 ## U4 author handoff — 01.12.2026
 
 #414 published at stable exact head `0ab580730ba533fd67085d888e0e262a819fb3cc`, base `d4be17cf363587c5fe31dffc5db0d648cebcc983` unchanged, 43 changed files. Available whole-result source-level self-check against accepted U3 completed, including direct/reverse consumers and corrections after counterexamples. Shared query abort/admission, Help per-submit UUID/session/locale/observation fence and authoring restrictions, strict reason/current-best-answer/link proof, canonical full Search link, native Help term extraction and technical tokens, i18n and fixture composite inputs addressed. Opt-in U4 connected Worker/PG/Chromium fixture authored, not executed. Exact local service/ranking/test and presentation/test blob hashes match; strict isolated TS 5.8.3 with narrow stubs, 16 standalone ranking cases, 15 retrieval test groups and 3 presentation groups PASS. No unresolved confirmed source defects identified in the available pass; not a claim of full runtime PASS. Full pinned dependencies unavailable locally (DNS), no real PG/React/Worker execution; CI/acceptance neither launched nor analyzed by Ada. [Author result](../stages/user-ai/U4-RESULT.md). Next owner Business-Мира, checkpoint 4 on this exact head. U5 blocked; no merge, production or external provider.
+
+
+## U4 correction 1 assignment — F01–F04, 01.12.2026
+
+Business-Мира completed full U4 checkpoint 4 on #414 exact head `0ab580730ba533fd67085d888e0e262a819fb3cc`. [Coordinator review](../stages/user-ai/U4-REVIEW.md)
+
+Decision: **HOLD**.
+
+This is one aggregate correction package after whole 43-file source review and exact-head runtime cycle. Do not hand off after repairing only one finding.
+
+### U4-F01 — fresh exact session after retrieval
+
+1. Search-related, Help hybrid and Consultant currently reuse the initial pre-routing `AuthSession` snapshot after long lookup.
+2. Active AccountState, local expiry and old binding do not prove the exact persisted session was not revoked/deleted concurrently.
+3. Add a bounded late-session admission through the cache-disabled web DB path. It must prove the same exact session + same actor are still current after lookup and before U4 output.
+4. Do not count `authSessionContext`, recomputed old binding or local expiry as fresh proof.
+5. Prefer a dedicated read-only session freshness capability rather than redesigning all pre-routing auth/session resolution.
+6. Add paused-lookup regressions with real/persisted session revoke/delete for Consultant, Search-related and Help; resumed stale request must not publish U4 output.
+
+### U4-F02 — fresh authorization/disclosure after retrieval
+
+1. Production `createHyperdriveAuthorization.forUser()` caches one resolve promise per user for the whole request.
+2. Therefore Help's second `requireForumPermission` and Editor's final `deps.disclosure(actor)` currently reuse the pre-lookup authorization snapshot.
+3. Keep the intentional ordinary request cache.
+4. The late U4 permission/disclosure gate must perform an explicit fresh cache-disabled authorization read. Existing management `resolveUser(userId)` is noncached; a dedicated equivalent is acceptable.
+5. Help must re-prove current `forum.topic.create` after lookup; Editor must rebuild current eligibility before title/tag/placement output.
+6. Add production-like paused-lookup tests: initial allow → persisted role/grant/override revoke → resume → no protected U4 output.
+7. Recheck every U4 late `has/resolve/disclosure` call for the same cached-snapshot mistake.
+
+### U4-F03 — Search related must safely re-arm
+
+1. Current `SearchRelatedResults.invalidate()` clears result/aborts but leaves `attempted.current = current attemptKey`.
+2. After blur/pagehide/hidden/auth notification the same Search URL/query cannot request related results again.
+3. Preserve fail-closed invalidation.
+4. Do not simply clear the latch on focus and reuse stale identity.
+5. On safe return, obtain a fresh committed auth/session observation through canonical revalidation/fence, then re-arm exactly once after idle.
+6. Old delayed pre-invalidation response must never publish after re-arm.
+7. Test blur/focus, visibility restore and auth-notification path with new observation + stale promise.
+
+### U4-F04 — lint
+
+Main CI `46671671746` #10090:
+`app/forum/retrieval-routes.test.ts:58` — unused `_scope/_query/_signal` under `@typescript-eslint/no-unused-vars`.
+
+Fix the fixture without disabling/weakening lint/config. Recheck all U4 changed tests against actual project ESLint rules.
+
+### Evidence / boundaries
+
+1. Dedicated U4 connected browser `46671682362` PASS.
+2. All actually executing connected regression acceptance PASS.
+3. Database same-head rerun `142731601625` SUCCESS: 125/125 files, 2019/2019 tests; U4 retrieval-index 16/16; retrieval-source 3/3; manifest/privileges/provisioning/Worker smokes PASS.
+4. Initial database attempt's unrelated concurrency unhandled error did not reproduce and is not assigned.
+5. Main Typecheck/Test/Build/Drizzle steps were not reached because F04 lint failed.
+6. Ranking/current PG snapshot/public DTO/evidence proof/Help corpus/raw Editor boundary/local-only provider workflow were fully reviewed; no other confirmed source defect identified.
+
+### Mandatory author self-check before handoff
+
+1. Review the entire U4 result from accepted U3, not just F01–F04 patches.
+2. Verify every Search/Help/Consultant/Editor post-retrieval admission path for fresh session, current authorization where applicable, current account/restrictions and current evidence.
+3. Verify mocks match production cache/freshness semantics.
+4. Verify all client invalidation/re-arm paths and late-response fencing.
+5. Recheck all 43-file reverse consumers, privacy/provider stage boundary, lint/type graphs and connected fixture source.
+6. Search for counterexamples and same-class defects after fixes; repair all confirmed source defects in this one cycle.
+7. CI/acceptance not launched or analyzed by Ada.
+8. Handoff one stable exact head #414 only after complete source-level self-check.
+
+U5 blocked. #414 no merge. No external provider/production action/tasks #1/#3.
+
+**Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; U6 prerequisite only.
