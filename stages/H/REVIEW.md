@@ -46,15 +46,23 @@ Accepted Stage G base: `0fb128d554cd22b95ef0f33f71f1a162f4030c97`.
 - Own topic title `46751452097` — **SUCCESS**.
 - Manual PR controls `46751451313` и `46751452140` — **SUCCESS**.
 
-### H-F01 — browser evidence fixture нарушает актуальную schema
+### H-F01 — Stage-H evidence fixtures нарушают актуальную attachment schema
 
-Forum-control acceptance `46751452092` завершился **FAILURE до запуска Worker/Stage-H сценария**. Новый Stage-H seed вставляет `forum_attachments` без обязательного `created_at`, PostgreSQL отклоняет строку:
+Первый runtime failure проявился в Forum-control acceptance `46751452092`: browser seed вставляет `forum_attachments` без обязательного `created_at`.
 
-`null value in column "created_at" of relation "forum_attachments" violates not-null constraint`.
+После failure выполнен дополнительный статический проход **за blocker'ом**, а не handoff по первой ошибке. Он подтвердил, что тот же schema-drift повторён шире:
 
-Это подтверждённый fixture/test defect. Production Complaints implementation этим failure не обвиняется.
+- `tests/browser/forum-control/seed.ts`:
+  - `forum_attachments.created_at` не передаётся;
+  - следующая строка `forum_post_attachments` также не передаёт обязательный `created_at` и стала бы следующим deterministic failure после исправления первой вставки.
+- `tests/database/forum-control-stage-h.test.ts`, evidence scenario:
+  - `forum_attachments.created_at` не передаётся;
+  - `forum_post_attachments.created_at` также не передаётся.
 
-**Correction criterion:** disposable browser seed должен создавать Stage-H evidence attachment по актуальной schema и довести реальный Forum-control acceptance до Stage-H complaint/evidence/notification сценариев без ослабления membership/privacy assertions.
+Canonical Complaints/attachment fixtures в проекте передают оба timestamps явно. Это один root finding — устаревший raw evidence fixture относительно актуальной schema — а не четыре независимых production defects.
+
+**Correction criterion:** исправить **все четыре raw evidence inserts** в browser + Stage-H DB fixture по актуальной attachment schema. После этого browser acceptance должен реально пройти Stage-H complaint/evidence/notification tail, а DB evidence test — выполнить membership/privacy assertions. Не ослаблять schema или production attachment requirements.
+
 
 ### H-F02 — Stage-H DB test fixture не использует каноническую authorization capability
 
@@ -74,10 +82,15 @@ Main CI `46751451651` завершился **FAILURE**.
 
 **Correction criterion:** Stage-H database fixture должен использовать штатную Complaint authorization capability и существующие transport UUID contracts без ослабления типов; все 10 Stage-H DB scenarios должны реально выполняться. Сохранить заявленные проверки five-write parity, causal/bulk, stale/ABA, rollback/fanout, late grant/expiry, evidence privacy, replay и lost-COMMIT reconciliation.
 
-### Coordinator result
+### Coordinator status after blocked-runtime follow-through
 
-**STAGE H — HOLD. H-F01 и H-F02 OPEN единым correction package.**
+**STAGE H — HOLD. H-F01 и H-F02 — известные blockers, НЕ окончательный список дефектов Stage H.**
 
-Полный runtime pass этого exact head завершён. Других подтверждённых current-Stage-H runtime defects в реально запущенных workflows не найдено. Production defect не установлен: оба открытых finding относятся к новым Stage-H fixture/tests, а профильный SA04-N Complaints acceptance и inherited regressions прошли.
+Формулировка прежнего checkpoint «полный runtime pass завершён» была неверной. Завершились все запущенные workflows, но два ключевых Stage-H runtime-scope не были достигнуты:
 
-Лёва исправляет H-F01–H-F02 одним пакетом, выполняет полный author source self-check и передаёт один stable exact head. Лёва не запускает и не анализирует coordinator CI/acceptance. После handoff Мира заново делает whole-Stage exact-head source/blast-radius review; CI допускается только после нового source-clean checkpoint. Stage I остаётся blocked.
+1. Forum-control browser acceptance остановился в seed до Worker и до обоих Stage-H browser markers. Поэтому весь real browser complaint/evidence/notification/replay/stale tail остаётся **runtime-unverified** до H-F01 correction.
+2. Новый `forum-control-stage-h.test.ts` остановился в setup: 10/10 H tests skipped. Поэтому five-write parity, causal/bulk, stale/ABA, rollback/fanout, late grant/expiry, evidence privacy, transport/replay и lost-COMMIT scenarios остаются **runtime-unverified** до H-F02 correction.
+
+После обнаружения blockers Мира выполнила весь доступный статический разбор недостигнутых H-сценариев и raw fixture paths. Дополнительного отдельного current-Stage-H production blocker по этому статическому follow-through не подтверждено; H-F01 расширен на все обнаруженные attachment timestamp inserts.
+
+Лёва исправляет H-F01–H-F02 одним blocker-unblocking package и передаёт один stable exact head. Этот package **не считается доказанно окончательным defect package Stage H**: после correction Мира обязана заново провести source/blast-radius review и затем, только при source-clean результате, запустить runtime и фактически выполнить ранее недостигнутые H DB/browser сценарии. Если там проявятся H-F03+ — сначала завершается весь новый доступный pass, затем формируется следующий единый correction package. Stage I остаётся blocked.
