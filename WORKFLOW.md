@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — передан Мире на coordinator checkpoint.** Stable exact head `85981e283e268b3ac3622a259ea28136e7fc540a`. Исполнитель Лёва завершил source-level author self-check; CI/typecheck/acceptance не запускал и не анализировал. Accepted F base `e0a022f7acd07aeefc3d632a135e530fa32b4b11` сохранён. [Результат и verification boundary](stages/G/RESULT.md). Stage H заблокирован до PASS G.
+**Stage G #411 — coordinator HOLD на exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.** Main CI `46547476611` SUCCESS; generic/regression acceptance SUCCESS. Targeted Forum-control `46547480542` дважды FAIL из-за G-F02 local receipt-publication observation race; connected G markers не достигнуты. Source review также подтвердил G-F01 authorization→measure causal dependency gap. [Review](stages/G/REVIEW.md). Correction owner — Лёва. Stage H заблокирован.
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исполнитель Stage G — Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
-- Проверяющий текущего G head — Мира (coordinator); runtime/checks ещё не проверены.
+- Coordinator checkpoint G — HOLD на `85981e283e268b3ac3622a259ea28136e7fc540a`; G-F01/G-F02 возвращены Лёве одним correction package.
 - По прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS также выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Мира выполняет полный coordinator checkpoint #411 на stable exact head `85981e283e268b3ac3622a259ea28136e7fc540a` и применимые CI/acceptance, включая inherited C–F и все G markers. [Source map, сценарии и ограничения](stages/G/RESULT.md). Подтверждённые current-G defects возвращаются Лёве одним пакетом; до PASS G Stage H не начинать. После PASS G Мира создаёт/активирует stacked Stage H для Лёвы, после PASS H — Stage I также для Лёвы.
+Лёва исправляет G-F01 и G-F02 одним bounded correction cycle в #411, выполняет полный source-level author self-check Stage G и передаёт Мире один новый stable exact head. CI/acceptance Лёва не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира создаёт/активирует stacked Stage H для Лёвы, после PASS H — Stage I также для Лёвы.
 
 ## Независимая финальная проверка
 
