@@ -46,8 +46,8 @@ export function createP2AccountSecurityRuntime(
       if (selected.session.userId !== selected.user.id) {
         throw new AccountSecurityError("account-changed");
       }
-      const account = baseline.users.find((item) => item.identity.id === identity.userId)
-        ?? transientAccount(identity.userId);
+      const account = transientAccount(identity.userId)
+        ?? baseline.users.find((item) => item.identity.id === identity.userId);
       if (!account || account.state.userId !== identity.userId || account.state.status !== "active") {
         throw new AccountSecurityError("unauthenticated");
       }
