@@ -1,6 +1,6 @@
 # U4 implementation progress — 01.12.2026
 
-**WIP — not complete, not handed off.** Active owner: Ада. #414 open draft at `bd5d74c8bb07c3d00ef90e0af8ca02d28ffbfd15`, accepted U3 base `d4be17cf363587c5fe31dffc5db0d648cebcc983`. Three commits including empty setup; eight changed files.
+**WIP — not complete, not handed off.** Active owner: Ада. #414 open draft at `c4a4fbda8421eb17b06e89ad77500408368cfebb`, accepted U3 base `d4be17cf363587c5fe31dffc5db0d648cebcc983`. 34 changed files; surface implementation in progress, not a stable handoff.
 
 ## Delivered so far
 
@@ -16,13 +16,18 @@
 - Checked documented PG17 qualified operator syntax and pgvector 0.8.2 exact cosine formula: https://www.postgresql.org/docs/17/sql-expressions.html#SYNTAX-OPERATORS ; https://github.com/pgvector/pgvector/tree/v0.8.2#distances .
 - CI/acceptance not launched or analyzed by Ada.
 
+## Surface implementation (current WIP)
+
+1. `9d50b8f06cb69d5e468209c5ba297539c972c29a`: request-local retrieval and Worker injection boundary; production default has no semantic fixture or external provider. Canonical readers preserved.
+2. `8d2ae88e429d639c7e2b9ad95059d7b05298b026`, `4fd13257fe8252103e70b717d9aaaff9b98d9d29`, `3946971aa7d0791aa4384a6b8d75ec5fe152d9ba`: EN/RU/HE strings/fingerprints, safe public card DTO, Consultant discovery and typed Editor suggestions, progressive signed-in Search related resource, guarded Help supplemental results, route inventory and private error protection. Search retains native 50 plus up to 16 non-overlapping supplemental cards; Help retains total cap 5 and fills only remaining capacity. Consultant retains max 3. These are implementation choices for preserving existing native surfaces, not final product quality calibration.
+3. `ef3abd2fa319955f500228d4ccde77d48b340bb0`, `4c01e4fd078948137ed67c82d4b59b5ea1595a00`, `8b8bd114a65b5b16dfadadd08ad436f14cf706c1`: shared fresh account admission, canonical locale, blank Search preservation, stale Search revalidation/identity guards, Help related session binding and stale result guards, Editor final permission and section identity checks, exact technical token handling.
+4. `c4a4fbda8421eb17b06e89ad77500408368cfebb`: added Search/Help route regression source tests (native baseline, private response, origin/session/auth/disabled/malformed checks, late account/permission change, Help scope, draft boundary, client decode). These tests and the new Consultant/Editor/ranking regressions are authored, **not executed** in this turn.
+5. Verified published PR head and base, draft status, fast-forward updates with exact expected SHA, candidate source readback/compare. No CI/acceptance run or analysis.
+
 ## Not completed — do not hand off
 
-1. Request-local retrieval service/context and actual runtime wiring of canonical snapshot reader, injectable fixture lookup in local connected test boundary (never real provider in U4).
-2. Signed-in progressive Search submission, guarded Help similarity hybrid path, current full Search result/Help DTO mapping and freshness/abort handling; guest/disabled lexical behavior.
-3. Consultant discovery using verified current cards with <=3 cap, truthful reasons and no-hit/wider lexical link; preserve navigation permission/session boundary and client decode/store invalidation.
-4. Editor typed placement/tag/title suggestions via existing panel; no raw draft/attachments or autonomous write; localization/fingerprints and all consumers.
-5. Complete relevant regression tests, reverse dependencies including strict existing fixtures and source-level author self-check of entire final U4 head. Additional real-PG corpus cap/invalidated candidate coverage to assess before handoff.
-6. **Информация не проверена:** actual PostgreSQL/pgvector SQL execution and planner, full pinned TypeScript 5.9.3 project build/lint/Vitest, real React/Worker/browser flows. Local environment lacks PostgreSQL/pgvector and complete project dependencies. Production first-time vector capability remains U6 prerequisite.
+1. Full end-to-end source review of all 34 changed files and reverse consumers against accepted U3; check exact TS contracts, runtime context, UI and locale/catalog consumers, address every found defect.
+2. Add/complete UI lifecycle regressions, connected fixture coverage, remaining ranking/visibility and DB evidence counterexamples, check corpus cap and full native fallback semantics. No actual browser or PostgreSQL execution claimed.
+3. **Информация не проверена:** full pinned project typecheck/build/lint/Vitest, actual PostgreSQL/pgvector execution and planner, actual React/Worker/browser flows. Local dependencies and PostgreSQL are absent; attempted repository fetch in local execution environment failed DNS. Prior isolated harness results apply only to the earlier core, not this head. Production first-time vector capability remains U6 prerequisite.
 
 U5 blocked until U4 coordinator PASS. No merge, production action or tasks #1/#3.

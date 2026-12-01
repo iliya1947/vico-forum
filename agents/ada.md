@@ -850,3 +850,8 @@ U5 blocked; #414 no merge.
 ## U4 implementation WIP — 01.12.2026
 
 Current #414 head `bd5d74c8bb07c3d00ef90e0af8ca02d28ffbfd15`, accepted U3 base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, 8 changed files. Shared lexical/hybrid orchestration and fixture-only PostgreSQL adapter published; strict isolated TS + 11 test groups / 16 ranking cases / 46 adapter mock assertions (not PG execution). [Progress and limitations](../stages/user-ai/U4-RESULT.md). U4 remains Ада; not handed off. Next: runtime context and surface integrations Search/Help/Consultant/Editor, localization/client contract, all acceptance-source fixtures and complete author self-check. CI/acceptance not launched/analyzed; U5 blocked. No external provider or production action.
+
+
+## U4 surface integration WIP — 01.12.2026
+
+#414 verified head `c4a4fbda8421eb17b06e89ad77500408368cfebb`, accepted U3 base unchanged, 34 changed files. Request-local fixture-only capability; Search native lexical + up to 16 distinct supplemental cards, Help native cap 5 with only remaining slots filled by verified semantic candidates, Consultant max 3, Editor bounded typed advisory placement/tag/title. New routes, localization, client decoding and account/session/freshness guards published. Regression source tests added; not executed. Full author self-check, UI lifecycle/connected fixture coverage and reverse-consumer checks remain. No handoff; Ada retains task. CI/acceptance not launched or analyzed. U5 blocked, no production/provider action. [Details](../stages/user-ai/U4-RESULT.md).
