@@ -42,7 +42,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 5 HOLD on correction-1 exact #414 head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`. F01–F03 source-correct, F04 closed; aggregate correction **F05–F06** assigned to Ада (route TS2742 + invalid real-PG Consultant/Editor context fixture). После U4 PASS **U5/U6 выполняет Business-Лёва**. [U4 review](stages/user-ai/U4-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 5 HOLD on prior head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`; correction F05–F06 published at `519e6d53229c1c78e71408e33cece38326d33126` and handed to Business-Мира. Repeat checkpoint pending; U4 not PASS. После U4 PASS **U5/U6 выполняет Business-Лёва**. [U4 review](stages/user-ai/U4-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -67,7 +67,7 @@
 
 ### Next
 
-Ада performs one correction cycle F05+F06: portable explicit resource-route return annotations and a production-faithful real-PG Consultant/Editor context fixture. Preserve F01–F04. Then whole-U4 author re-audit + same-class route-export/context scans and one stable exact #414 handoff. Ada does not run/analyze CI/acceptance.
+Ада published correction F05+F06 on exact #414 head `519e6d53229c1c78e71408e33cece38326d33126` and completed available whole-U4 source re-audit (cumulative 46-path compare and unchanged-source evidence, route-export/context and late-admission scans). **Handoff to Business-Мира for repeat checkpoint.** [Author result](stages/user-ai/U4-RESULT.md). Runtime proof on new head remains pending.
 
 Business-Мира repeats full exact-head checkpoint after handoff. U4 not PASS; #414 no merge. U5/U6 blocked until PASS U4 and then transfer to Business-Лёва. No external provider/production/tasks #1/#3.
 
@@ -82,7 +82,7 @@ Business-Мира repeats full exact-head checkpoint after handoff. U4 not PASS;
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; U1–U3 приняты, U4 #414 checkpoint 5 HOLD, correction F05–F06 у Ады; после U4 PASS U5/U6 выполняет Business-Лёва. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; U1–U3 приняты, U4 #414 correction F05–F06 передан Business-Мире, повторный checkpoint pending; после U4 PASS U5/U6 выполняет Business-Лёва. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
 
 
 ## Admin/Moderation AI — product concept

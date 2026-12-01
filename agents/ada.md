@@ -1001,3 +1001,8 @@ After both fixes:
 7. do not run/analyze CI/acceptance.
 
 U4 not PASS. U5/U6 remain blocked and after U4 PASS belong to Business-Лёва.
+
+
+## U4 correction 2 — handoff
+
+F05+F06 source correction at `519e6d53229c1c78e71408e33cece38326d33126` (46 paths / 27 commits cumulative). Verified exact previous parent, only 3 changed files, annotation-only route behavior preservation and mandatory explicit non-Owner PG context. Available whole-result cumulative source re-audit, node export/import and fixture context scans completed. [Detailed evidence and limits](../stages/user-ai/U4-RESULT.md). Next owner Business-Мира for repeat checkpoint; no CI/acceptance by Ada. U4 not PASS; U5/U6 blocked until PASS and assigned to Business-Лёва.
