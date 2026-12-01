@@ -1,0 +1,222 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { resolve } from "node:path";
+import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
+import routeConfig from "../../routes";
+import type { ForumTopicPage } from "../../../db/forum-repository";
+import { AttachmentUrlProvider } from "../../forum/attachment-url";
+import { forumReaderForRequest } from "../../forum/request-context";
+import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "../build/route-manifest";
+import { createPreviewDataRoutes } from "../p0/route-adapter";
+import { installPreviewResourceTransport } from "../p0/resource-transport";
+import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
+import { createP2RawBaseline, type PreviewActor } from "../p2/raw-baseline";
+import { createP2AuthSessionFlow } from "../p2/session-context";
+import { P0_TOPIC_ID } from "../p0/fixture";
+import { attachP3RequestLifecycle } from "./request-lifecycle";
+
+const manifest=createPreviewRouteManifest(routeConfig,resolve(process.cwd(),"app"));
+function flatten(route:PreviewRouteDescriptor):PreviewRouteDescriptor[]{
+  return [route,...(route.children??[]).flatMap(flatten)];
+}
+const imports=import.meta.glob<Record<string,unknown>>(["../../root.tsx","../../routes/*.ts","../../routes/*.tsx"]);
+const modules=new Map<string,Record<string,unknown>>();
+beforeAll(async()=>{
+  for(const route of flatten(manifest)){
+    const load=imports["../../"+route.file];
+    if(!load)throw new Error("Missing original route "+route.id);
+    modules.set(route.id,await load());
+  }
+},60_000);
+afterEach(cleanup);
+
+const origin=window.location.origin;
+const topicPath=(id:string)=>"/en/topics/"+encodeURIComponent(id);
+const reviewPath=topicPath("preview-review-topic");
+function element<T extends HTMLElement=HTMLElement>(selector:string,parent:ParentNode=document):T{
+  const node=parent.querySelector<T>(selector);
+  if(!node)throw new Error("Missing actual UI control: "+selector);
+  return node;
+}
+async function visible<T extends HTMLElement=HTMLElement>(selector:string){
+  return waitFor(()=>{const node=element<T>(selector);expect(node).toBeVisible();return node;},{timeout:10_000});
+}
+const submit=(form:HTMLElement,label:string)=>within(form).getByRole("button",{name:label,exact:true});
+const advanced=(form:HTMLElement)=>{
+  const editor=element(".markdown-editor",form);
+  if(editor.dataset.authoring==="simple")fireEvent.click(within(form).getByRole("button",{name:"Advanced",exact:true}));
+  expect(editor).toHaveAttribute("data-authoring","advanced");
+  return editor;
+};
+function source(form:HTMLElement,id:string,value:string){
+  const input=element<HTMLTextAreaElement>("textarea#"+CSS.escape(id),form);
+  fireEvent.change(input,{target:{value}});
+  return input;
+}
+async function pressSubmit(form:HTMLElement,label:string){
+  await waitFor(()=>expect(submit(form,label)).toBeEnabled());
+  fireEvent.click(submit(form,label));
+}
+async function mount(path:string,actor:PreviewActor="member",empty=false){
+  const baseline=createP2RawBaseline(new Date());
+  const flow=createP2AuthSessionFlow(baseline,actor,"existing",undefined,"baseline",{empty});
+  const originalFetch=window.fetch;
+  const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
+  window.fetch=unexpectedFetch;
+  const transport=installPreviewResourceTransport({manifest,createContext:()=>new RouterContextProvider()});
+  const routes=attachP3RequestLifecycle(createPreviewDataRoutes(manifest,modules,true,()=>origin),flow,origin);
+  transport.configure(routes,modules);
+  const router=createMemoryRouter(routes,{initialEntries:[path],getContext:()=>new RouterContextProvider()});
+  let blobSequence=0;
+  const urls=createPreviewAttachmentUrls(flow.readAttachmentAsset,{
+    createObjectURL:()=> "blob:preview/"+(++blobSequence),revokeObjectURL:()=>{},
+  });
+  const view=render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}><RouterProvider router={router}/></AttachmentUrlProvider>);
+  async function go(target:string){
+    await act(async()=>{await router.navigate(target);});
+    expect(router.state.errors).toBeNull();
+  }
+  async function read<T>(work:(reader:ReturnType<typeof forumReaderForRequest>)=>Promise<T>){
+    return flow.runRequest(new Request(origin+"/en"),async({context})=>work(forumReaderForRequest(context)));
+  }
+  function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
+  function close(){
+    view.unmount();router.dispose();transport.dispose();urls.dispose();window.fetch=originalFetch;
+    expect(unexpectedFetch).not.toHaveBeenCalled();
+  }
+  return {baseline,flow,router,go,read,currentTopic,close};
+}
+
+describe("P3 original forum screens with P2 controller and real route actions",()=>{
+  it("creates a topic, changes editor presentation without losing Markdown, edits title, quotes, replies and saves an own revision",async()=>{
+    const f=await mount("/en/sections/sample-section");
+    try{
+      const form=await visible<HTMLFormElement>("form.section-create-form");
+      const editor=advanced(form);
+      const title="P3 interactive publication";
+      fireEvent.change(element<HTMLInputElement>("#create-topic-title",form),{target:{value:title}});
+      const text="Original P3 message\n\n"+String.fromCharCode(96).repeat(3)+"ts\nconst n = 1;\n"+String.fromCharCode(96).repeat(3)+"\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n:::spoiler\nHidden P3 detail\n:::";
+      expect(submit(form,"Create topic")).toBeDisabled();
+      const textarea=source(form,"create-topic-body",text);
+      fireEvent.click(element(".markdown-editor-preview-menu summary",form));
+      fireEvent.click(within(form).getByRole("button",{name:"Split",exact:true}));
+      expect(editor).toHaveAttribute("data-mode","split");
+      expect(element(".markdown-editor-preview pre code",form)).toHaveTextContent("const n = 1;");
+      expect(element(".markdown-editor-preview table",form)).toBeInTheDocument();
+      expect(element(".markdown-editor-preview details.forum-markdown-spoiler",form)).toBeInTheDocument();
+      fireEvent.click(within(form).getByRole("button",{name:"Full screen",exact:true}));
+      expect(editor).toHaveClass("is-fullscreen");
+      fireEvent.keyDown(editor,{key:"Escape"});
+      expect(editor).not.toHaveClass("is-fullscreen");
+      fireEvent.click(within(form).getByRole("button",{name:"Simple",exact:true}));
+      expect(editor).toHaveAttribute("data-authoring","simple");
+      advanced(form);
+      expect(textarea.value).toBe(text);
+      await pressSubmit(form,"Create topic");
+      await visible("main.topic-shell");
+      const created=f.currentTopic();
+      expect(created.authorId).toBe(f.baseline.actorIds.member);
+      expect(created.title.originalContent).toBe(title);
+      const first=created.posts[0]!;
+      if(first.kind==="hidden")throw new Error("Unexpected hidden original");
+      expect(first.body.originalContent).toBe(text);
+      const titleEditor=element(".topic-title-editor");
+      fireEvent.click(within(titleEditor).getByRole("button",{name:"Edit topic title"}));
+      fireEvent.change(element<HTMLInputElement>('input[name="title"]',titleEditor),{target:{value:"P3 revised title"}});
+      await pressSubmit(element("form",titleEditor),"Save changes");
+      await waitFor(()=>expect(f.currentTopic().title.originalContent).toBe("P3 revised title"),{timeout:10_000});
+      const original=element("#"+CSS.escape("post-"+first.id));
+      fireEvent.click(within(original).getByRole("button",{name:"Quote entire message",exact:true}));
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      const quoted=element<HTMLTextAreaElement>("#reply-body",reply).value;
+      expect(quoted).toContain(topicPath(created.id)+"#post-"+encodeURIComponent(first.id));
+      expect(quoted).toContain("> Original P3 message");
+      expect(element<HTMLInputElement>('input[name="parentPostId"]',reply).value).toBe(first.id);
+      source(reply,"reply-body",quoted+"P3 quoted response");
+      await pressSubmit(reply,"Post reply");
+      await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2),{timeout:10_000});
+      const published=f.currentTopic().posts[1]!;
+      if(published.kind==="hidden")throw new Error("Unexpected hidden reply");
+      expect(published.parentPostId).toBe(first.id);
+      expect(f.router.state.location.hash).toBe("#post-"+encodeURIComponent(published.id));
+      expect(published.body.originalContent).toContain("P3 quoted response");
+      fireEvent.click(within(element("#"+CSS.escape("post-"+published.id))).getByRole("button",{name:"Edit",exact:true}));
+      const edit=await visible<HTMLFormElement>("form.topic-post-edit-form");
+      advanced(edit);
+      source(edit,"edit-post-"+published.id,"P3 edited response");
+      await pressSubmit(edit,"Save changes");
+      await waitFor(()=>expect(f.currentTopic().posts[1]).toMatchObject({body:{originalContent:"P3 edited response"}}),{timeout:10_000});
+      expect(await f.read(reader=>reader.readPostHistory(published.id,created.id))).toHaveLength(2);
+      expect((await f.read(reader=>reader.search("P3 revised title"))).map(row=>row.id)).toContain(created.id);
+      expect(f.router.state.errors).toBeNull();
+    }finally{f.close();}
+  },30_000);
+
+  it("clicks personal controls, reads and removes entries on their real pages, blocks/reveals a message and opens a notification",async()=>{
+    const f=await mount(reviewPath);
+    try{
+      await visible("main.topic-shell");
+      async function toggle(selector:string,value:boolean){
+        const button=element<HTMLButtonElement>(selector+" button[type=submit]");
+        expect(button).toHaveAttribute("aria-pressed",String(!value));
+        fireEvent.click(button);
+        await waitFor(()=>expect(element(selector+" button[type=submit]")).toHaveAttribute("aria-pressed",String(value)),{timeout:10_000});
+      }
+      await toggle(".topic-watch-control",true);
+      await toggle(".topic-bookmark-control",true);
+      await toggle(".personal-filter-control",true);
+      const actor=f.baseline.actorIds.member,id="preview-review-topic";
+      expect(await f.read(reader=>reader.readTopicWatch(actor,id))).toBe(true);
+      expect(await f.read(reader=>reader.readTopicBookmark(actor,id))).toBe(true);
+      expect(await f.read(reader=>reader.readTopicMute(actor,id))).toBe(true);
+      await f.go("/en/bookmarks");
+      const bookmark=element<HTMLAnchorElement>('a.bookmarks-topic-link[href="'+reviewPath+'"]');
+      fireEvent.click(element("button[type=submit]",bookmark.closest("li")!));
+      await waitFor(()=>expect(document.querySelector('a.bookmarks-topic-link[href="'+reviewPath+'"]')).toBeNull(),{timeout:10_000});
+      await f.go("/en/filters?tab=topics");
+      const filter=element<HTMLAnchorElement>('a.bookmarks-topic-link[href="'+reviewPath+'"]');
+      fireEvent.click(element("button[type=submit]",filter.closest("li")!));
+      await waitFor(()=>expect(document.querySelector('a.bookmarks-topic-link[href="'+reviewPath+'"]')).toBeNull(),{timeout:10_000});
+      await f.go(reviewPath);
+      await toggle(".topic-watch-control",false);
+      expect(await f.read(reader=>reader.readTopicBookmark(actor,id))).toBe(false);
+      expect(await f.read(reader=>reader.readTopicMute(actor,id))).toBe(false);
+      expect(await f.read(reader=>reader.readTopicWatch(actor,id))).toBe(false);
+      fireEvent.click(element("#post-preview-review-reply a.topic-message-profile-link"));
+      await visible(".personal-filter-control button[type=submit]");
+      await toggle(".personal-filter-control",true);
+      expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
+      await f.go(reviewPath);
+      const collapsed=await visible("#post-preview-review-reply [data-filtered-post]");
+      fireEvent.click(within(collapsed).getByRole("button",{name:"Show message",exact:true}));
+      await visible("#post-preview-review-reply [data-message-body]");
+      expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
+      await f.go("/en/notifications");
+      const notification=element<HTMLInputElement>('input[name="notificationId"][value="preview-notification-reply"]');
+      fireEvent.click(element("button[type=submit]",notification.closest("form")!));
+      await waitFor(()=>expect(f.router.state.location.hash).toBe("#post-preview-review-reply"),{timeout:10_000});
+      expect((await f.read(reader=>reader.readNotifications(actor,0))).items.find(row=>row.id==="preview-notification-reply")?.readAt).not.toBeNull();
+      expect(f.router.state.errors).toBeNull();
+    }finally{f.close();}
+  },30_000);
+
+  it("does not expose member-only authoring or personal actions to a guest; renders real empty state",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"guest");
+    try{
+      await visible("main.topic-shell");
+      expect(document.querySelector("form.topic-reply-form")).toBeNull();
+      expect(document.querySelector(".topic-watch-control,.topic-bookmark-control,.personal-filter-control")).toBeNull();
+      await f.go("/en/sections/sample-section");
+      expect(document.querySelector("form.section-create-form")).toBeNull();
+    }finally{f.close();}
+    const empty=await mount("/en/sections/sample-section","guest",true);
+    try{
+      await visible(".section-empty");
+      expect(document.querySelector(".section-topic-card")).toBeNull();
+      expect(document.querySelector("form.section-create-form")).toBeNull();
+    }finally{empty.close();}
+  },30_000);
+});
