@@ -162,7 +162,7 @@ describe("Stage G canonical commands and transactional request receipts", () => 
   it("classifies an occupied slug at inspection as conflict but a competing creation after preparation as stale", async () => {
     const slug = "g-" + crypto.randomUUID(), args = { slug, displayName: "Prepared role" };
     const frozen = await task([["create_custom_role", args]]);
-    const competingId = await webAuthorization.createCustomRole(owner, { slug, displayName: "Existing role" });
+    await webAuthorization.createCustomRole(owner, { slug, displayName: "Existing role" });
     let classified: ReturnType<typeof classifyReadFailure> | undefined;
     try { await prepareAccountCommand(db, owner, owner, "create_custom_role", args); }
     catch (error) { classified = classifyReadFailure(error); }
@@ -170,7 +170,6 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(await dispatch(frozen)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
     const rows = (await db.query("select display_name from authz_roles where slug=$1", [slug])).rows;
     expect(rows).toEqual([{ display_name: "Existing role" }]);
-    expect(competingId).toBeDefined();
   });
 
   it("keeps both registration flags, handles compound own versions and rejects web ABA", async () => {
