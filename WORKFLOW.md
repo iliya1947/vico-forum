@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD, correction in progress (Лена).** G-F01–G-F06 source-closed on reviewed `90b50e87`; G-F07–G-F11 remain one open package. WIP exact head `3217193b910cf005119e5591d80534b755d65fe4`: first implementation block G-F07–G-F09 recorded, G-F10/G-F11 and remaining final parity/self-check pending. No handoff, CI/acceptance not launched. Stage H blocked.
+**Stage G #411 — HOLD, correction in progress (Лена).** G-F01–G-F06 source-closed on reviewed `90b50e87`; G-F07–G-F11 remain one open package. WIP exact head `c2d2a9da7bed492307ac34703a26d42dfec9ae9f`: implementation blocks G-F07–G-F10 recorded; G-F11, remaining F08 parity and whole-stage self-check pending. No handoff or CI/acceptance. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена продолжает **единый correction package G-F07–G-F11** по `stages/G/REVIEW.md`. Первый блок implementation G-F07–G-F09 зафиксирован в [CORRECTION.md](stages/G/CORRECTION.md). Следующая подзадача по команде владельца — G-F10 (typed predecessor-result ID references); затем G-F11 (all 13 writes equal-state canonical web parity) и полный author self-check включая оставшиеся F08 parity boundaries. Один final stable exact head передаётся Мире только после завершения всего пакета. CI/acceptance запрещены до полного source-review Миры без открытых findings; Stage H не начинать.
+Лена продолжает **единый correction package G-F07–G-F11** по `stages/G/REVIEW.md`. Implementation blocks G-F07–G-F10 recorded in [CORRECTION.md](stages/G/CORRECTION.md). Следующая подзадача по команде владельца — G-F11 (all 13 writes equal-initial-state canonical web parity, History and notifications); resolve remaining F08 applicability/normalization parity boundaries and perform whole-Stage source self-check before final handoff. Один final stable exact head передаётся Мире только после завершения всего пакета. CI/acceptance запрещены до полного source-review Миры без открытых findings; Stage H не начинать.
 
 ## Независимая финальная проверка
 
