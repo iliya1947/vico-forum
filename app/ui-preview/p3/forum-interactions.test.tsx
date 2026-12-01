@@ -96,6 +96,93 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
 }
 
 describe("P3 original forum screens with P2 controller and real route actions",()=>{
+  it("follows actual public discovery links, search form and unread anchor; handles missing topics and recovery", async()=>{
+    const f=await mount("/en");
+    const topic=topicPath(P0_TOPIC_ID);
+    async function click(selector:string,target:string){
+      fireEvent.click(await visible(selector));
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname+f.router.state.location.search+f.router.state.location.hash).toBe(target);
+        expect(f.router.state.navigation.state).toBe("idle");
+        expect(f.router.state.errors).toBeNull();
+      },{timeout:10_000});
+    }
+    try{
+      await visible(".home-forum-categories");
+      await click('.home-category-card h2 a[href="/en/categories/sample-category"]',"/en/categories/sample-category");
+      await visible(".category-heading");
+      await click('.home-section-card h2 a[href="/en/sections/sample-section"]',"/en/sections/sample-section");
+      await visible(".section-heading");
+      await click('.section-topic-card[href="'+topic+'"]',topic);
+      await visible("#post-p0-first-post");
+      expect(f.currentTopic().id).toBe(P0_TOPIC_ID);
+      await click('#post-p0-first-post a.topic-message-profile-link',"/en/users/sample-author");
+      await visible("main.profile-shell");
+      await click('.site-primary-nav a[href="/en/tags"]',"/en/tags");
+      await click('.tag-card[href="/en/tags/typescript"]',"/en/tags/typescript");
+      await click('.tag-topics a[href="'+topic+'"]',topic);
+      await click('.site-primary-nav a[href="/en/popular"]',"/en/popular");
+      expect(document.querySelector('.popular-topic-card[href="'+topic+'"]')).not.toBeNull();
+      await click('.site-primary-nav a[href="/en/unanswered"]',"/en/unanswered");
+      expect(document.querySelector('.unanswered-topic-card[href="/en/topics/preview-help-open"]')).not.toBeNull();
+      await click('.site-primary-nav a[href="/en/unread"]',"/en/unread");
+      await click('.unread-topic-card[href="/en/topics/preview-help-open#post-preview-help-open-post"]',
+        "/en/topics/preview-help-open#post-preview-help-open-post");
+      await visible("#post-preview-help-open-post");
+      expect(f.currentTopic().id).toBe("preview-help-open");
+      await click(".site-search","/en/search");
+      const search=await visible<HTMLFormElement>(".forum-search-form");
+      const query=element<HTMLInputElement>('input[name="q"]',search);
+      fireEvent.change(query,{target:{value:"P0 shared forum topic"}});
+      fireEvent.click(element("button[type=submit]",search));
+      await click('.search-result-card[href="'+topic+'"]',topic);
+      expect(f.currentTopic().id).toBe(P0_TOPIC_ID);
+      await act(async()=>{await f.router.navigate(-1);});
+      await visible('.search-result-card[href="'+topic+'"]');
+      expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe("P0 shared forum topic");
+      const missing=element<HTMLInputElement>('input[name="q"]');
+      fireEvent.change(missing,{target:{value:"no-match-preview-unique-901"}});
+      fireEvent.click(element(".forum-search-form button[type=submit]"));
+      await waitFor(()=>expect(document.querySelector(".search-result-card")).toBeNull());
+      await visible(".search-empty");
+      expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe("no-match-preview-unique-901");
+      await act(async()=>{await f.router.navigate("/en/topics/not-a-real-preview-topic");});
+      await visible('.system-state[data-status="404"]');
+      await click(".system-state-action","/en");
+      await visible(".home-forum-categories");
+    }finally{f.close();}
+  },30_000);
+
+  it("opens the newly published notification in the recipient's actual screen using the same controller",async()=>{
+    const f=await mount(reviewPath,"moderator");
+    try{
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      source(reply,"reply-body","P3 reply for the real recipient inbox.");
+      await pressSubmit(reply,"Post reply");
+      await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(3),{timeout:10_000});
+      const posted=f.currentTopic().posts.at(-1)!;
+      const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+      await act(async()=>{
+        const auth=(path:string,body:object={})=>window.fetch("/api/auth/"+path,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
+        await f.router.navigate("/en/notifications");
+      });
+      const notice=(await f.read(reader=>reader.readNotifications(member.identity.id,0))).items.find(row=>row.postId===posted.id);
+      expect(notice).toMatchObject({kind:"reply",readAt:null,topicId:"preview-review-topic"});
+      const field=await waitFor(()=>element<HTMLInputElement>('input[name="notificationId"][value='+JSON.stringify(notice!.id)+']'));
+      const form=field.closest("form")!;
+      expect(element(".notification-card",form)).toHaveClass("is-unread");
+      fireEvent.click(element("button[type=submit]",form));
+      await waitFor(()=>expect(f.router.state.location.hash).toBe("#post-"+posted.id),{timeout:10_000});
+      await visible("[id="+JSON.stringify("post-"+posted.id)+"]");
+      expect((await f.read(reader=>reader.readNotifications(member.identity.id,0))).items.find(row=>row.id===notice!.id)?.readAt).not.toBeNull();
+      expect(f.router.state.errors).toBeNull();
+    }finally{f.close();}
+  },30_000);
+
   it("creates a topic, changes editor presentation without losing Markdown, edits title, quotes, replies and saves an own revision",async()=>{
     const f=await mount("/en/sections/sample-section");
     try{
