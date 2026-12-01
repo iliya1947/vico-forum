@@ -53,7 +53,7 @@ export async function action({ request, context }: { request: Request; context: 
     if (result.moreHref !== undefined || result.cards.some(card => card.evidence !== undefined || card.labelKey.startsWith("retrievalSuggested"))) {
       await deps.assertActive(session.user.id);
     }
-    if (session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
+    if (request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     return Response.json(result, { headers: privacy });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return failure(401, "unauthenticated");

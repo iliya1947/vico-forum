@@ -71,7 +71,7 @@ async function boundedFixtureLookup(fixture: FixtureSemanticLookup, scope: Retri
     });
     timer = setTimeout(cancel, 1500);
     if (abort.signal.aborted) { await cancelled; return []; }
-    const hits = await Promise.race([fixture.lookup(scope, query, abort.signal), cancelled]);
+    const hits = await Promise.race([Promise.resolve().then(() => abort.signal.aborted ? [] : fixture.lookup(scope, query, abort.signal)), cancelled]);
     return !abort.signal.aborted && Array.isArray(hits) && hits.length <= HYBRID_SEMANTIC_LIMIT ? hits.filter(validHit) : [];
   } finally {
     if (timer !== undefined) clearTimeout(timer);

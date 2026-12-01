@@ -1,4 +1,5 @@
 import type { PublicRetrievalSource, RetrievalScope } from "./forum-retrieval-source";
+import { HELP_SIMILAR_TITLE_TERM_LIMIT, helpSimilarTitleTerms, usefulHelpSimilarTerm } from "./forum-help-similarity-terms";
 
 export const HYBRID_SEMANTIC_LIMIT = 16;
 // Provisional fixture-only gate. Real multilingual quality calibration is not U4.
@@ -64,6 +65,21 @@ function lexicalReason(source: PublicRetrievalSource, query: string, technical: 
   return post ? { reason: { kind: post.kind, text: post.excerpt, postId: post.id }, exact: false } : null;
 }
 
+/** Native Help is term-based, unlike ordinary whole-phrase Search. Re-prove
+ * at least one of its allowed title terms in current bounded public evidence.
+ * The raw Help body and draft tags are not needed by this discovery path. */
+function helpTermReason(source: PublicRetrievalSource, query: string): { reason: RetrievalReason; exact: boolean } | null {
+  const terms = helpSimilarTitleTerms(query, HELP_SIMILAR_TITLE_TERM_LIMIT);
+  if (terms.some(term => containsTechnicalToken(source.title, term))) {
+    return { reason: { kind: "title", text: source.title }, exact: false };
+  }
+  const useful = terms.filter(usefulHelpSimilarTerm);
+  const tag = source.tags.find(value => useful.some(term => includesTerm(value, term)));
+  if (tag !== undefined) return { reason: { kind: "tag", text: tag }, exact: false };
+  const post = source.posts.find(value => useful.some(term => includesTerm(value.excerpt, term)));
+  return post ? { reason: { kind: post.kind, text: post.excerpt, postId: post.id }, exact: false } : null;
+}
+
 /** Only current, already revalidated semantic hits may reach this ranking step.
  * The canonical lexical list remains independent: a match outside the bounded
  * public projection is not proof for a Consultant card, but is still a valid
@@ -98,7 +114,7 @@ export function rankForumRetrieval(
     const lexicalRank = lexical.get(source.id);
     const semanticRank = semantic.get(source.id);
     if (!lexicalRank && !semanticRank) continue;
-    const match = lexicalRank ? lexicalReason(source, term, technical) : null;
+    const match = lexicalRank ? lexicalReason(source, term, technical) ?? (scope === "help" ? helpTermReason(source, query) : null) : null;
     if (!match && !semanticRank) continue;
     // A semantic-only hit is labelled as such, not as a fabricated lexical match.
     const reason: RetrievalReason = match?.reason ?? { kind: "semantic", text: source.title };

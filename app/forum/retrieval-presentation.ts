@@ -43,7 +43,7 @@ export function boundedRetrievalLabel(value: string, limit: number): string {
 /** Forum IDs are normally UUIDs. Only unambiguous canonical path segments
  * are admitted to new discovery links; legacy unusual IDs stay searchable. */
 export function isRetrievalRouteId(id: string): boolean {
-  return id !== "." && id !== ".." && /^[\p{L}\p{N}_.:-]{1,200}$/u.test(id);
+  return id.length <= 200 && id !== "." && id !== ".." && /^[\p{L}\p{N}_.:-]{1,200}$/u.test(id);
 }
 
 export function isRetrievalTagKey(value: string): boolean {
@@ -53,7 +53,7 @@ export function isRetrievalTagKey(value: string): boolean {
 
 export function isRetrievalTopicHref(locale: string, href: string, expectedId?: string): boolean {
   const prefix = "/" + encodeURIComponent(locale) + "/topics/";
-  if (!href.startsWith(prefix)) return false;
+  if (href.length > 2048 || !href.startsWith(prefix)) return false;
   const [path, fragment, ...rest] = href.slice(prefix.length).split("#");
   if (rest.length) return false;
   try {
@@ -74,17 +74,18 @@ export function publicRetrievalCards(locale: string, ranked: readonly RankedRetr
   for (const { source, reason } of ranked) {
     if (cards.length >= limit) break;
     if (seen.has(source.id) || !isRetrievalRouteId(source.id)) continue;
+    const postKind = reason.kind === "question" || reason.kind === "reply" || reason.kind === "best-answer";
     const post = reason.postId === undefined ? undefined : source.posts.find(item => item.id === reason.postId);
-    if (reason.postId !== undefined && (!post || post.kind !== reason.kind || post.excerpt !== reason.text ||
-      !isRetrievalRouteId(post.id))) continue;
+    if (postKind ? !post || post.kind !== reason.kind || post.excerpt !== reason.text || !isRetrievalRouteId(post.id) ||
+      (reason.kind === "best-answer" && source.bestAnswerPostId !== post.id) :
+      reason.postId !== undefined || (reason.kind === "tag" ? !source.tags.includes(reason.text) : reason.text !== source.title)) continue;
     const title = boundedRetrievalLabel(source.title, 640);
     const evidence = boundedRetrievalLabel(reason.text, RETRIEVAL_PUBLIC_EVIDENCE_LIMIT);
     if (!title.trim() || !evidence.trim()) continue;
+    const href = forumTopicPath(locale, encodeURIComponent(source.id)) + (post ? "#post-" + encodeURIComponent(post.id) : "");
+    if (!isRetrievalTopicHref(locale, href, source.id)) continue;
     seen.add(source.id);
-    cards.push({
-      id: source.id, title, evidence, reasonKey: retrievalReasonKey(reason.kind), isSolved: source.isSolved,
-      href: forumTopicPath(locale, encodeURIComponent(source.id)) + (post ? "#post-" + encodeURIComponent(post.id) : ""),
-    });
+    cards.push({ id: source.id, title, evidence, reasonKey: retrievalReasonKey(reason.kind), isSolved: source.isSolved, href });
   }
   return cards;
 }

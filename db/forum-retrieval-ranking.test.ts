@@ -69,6 +69,17 @@ describe("U4 deterministic bounded fusion", () => {
       [hit(related.id, 0.9), hit(partial.id, 0.95)], [related, partial], 3))).toEqual([partial.id, related.id]);
   });
 
+  it("re-proves native Help term matches without calling a partial term an exact phrase", () => {
+    const phrase = source("phrase", { sectionId: null, title: "Worker auth problem" });
+    const partial = source("partial", { sectionId: null, title: "Worker auth failure" });
+    const irrelevant = source("irrelevant", { sectionId: null, title: "How do I" });
+    const query = "Worker auth problem";
+    const ranked = rankForumRetrieval("help", query, [partial.id, irrelevant.id, phrase.id], [], [phrase, partial, irrelevant], 3);
+    expect(ids(ranked)).toEqual([phrase.id, partial.id]);
+    expect(ranked[1].reason).toEqual({ kind: "title", text: partial.title });
+    expect(rankForumRetrieval("forum", query, [partial.id], [], [partial], 3)).toEqual([]);
+  });
+
   it("does not apply the Consultant cap to the full result set and excludes non-Help sources", () => {
     const list = Array.from({ length: 50 }, (_, i) => source(String(i), { title: "EPIPE" }));
     const lexical = list.map(item => item.id);
@@ -217,6 +228,39 @@ describe("U4 shared retrieval orchestration", () => {
       readSnapshot: async () => { throw new Error("must not hydrate secret query"); },
     });
     expect((await allowedModel.hybridSearch({ scope: "forum", query: "password=fixture" }, 50)).ranked).toEqual([]);
+    expect(lookups).toBe(0);
+  });
+
+  it("cancels a noncooperative fixture when the actual HTTP request is aborted and does not hydrate stale evidence", async () => {
+    const abort = new AbortController();
+    const lexical = [searchItem(exact)];
+    let calls = 0;
+    let observed: AbortSignal | undefined;
+    let started!: () => void;
+    const ready = new Promise<void>(resolve => { started = resolve; });
+    const service = new ForumRetrievalService({ search: async () => { calls++; return lexical; }, searchHelpSolutionsSimilar: async () => [] }, {
+      fixture: { modelId: "fixture:u4", lookup: (_scope, _query, signal) => {
+        observed = signal; started();
+        return new Promise(() => undefined);
+      } },
+      readSnapshot: async () => { throw new Error("aborted request must not hydrate"); },
+    });
+    const pending = service.hybridSearch({ scope: "forum", query: "EPIPE" }, 3, abort.signal);
+    await ready;
+    abort.abort();
+    expect(await pending).toEqual({ lexical: { scope: "forum", items: lexical }, ranked: [] });
+    expect(observed?.aborted).toBe(true);
+    expect(calls).toBe(1);
+  });
+
+  it("keeps control characters, invalid Unicode and obvious secrets out of every fixture lookup", async () => {
+    const queries = ["EPIPE\u0000", "EPIPE\ud800", "EPIPE\u202e", "api_key=private"];
+    let lookups = 0;
+    const service = new ForumRetrievalService({ search: async () => [searchItem(exact)], searchHelpSolutionsSimilar: async () => [] }, {
+      fixture: { modelId: "fixture:u4", lookup: async () => { lookups++; return []; } },
+      readSnapshot: async () => { throw new Error("unsafe query must not hydrate"); },
+    });
+    for (const query of queries) expect((await service.hybridSearch({ scope: "forum", query }, 3)).ranked).toEqual([]);
     expect(lookups).toBe(0);
   });
 });

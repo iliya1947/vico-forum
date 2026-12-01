@@ -24,7 +24,7 @@ function fullSearchHref(href: unknown, locale: string): href is string {
   if (!sameLocalePath(href, locale)) return false;
   const url = new URL(href, "https://consultant.invalid");
   const query = url.searchParams.get("q");
-  return url.pathname === forumSearchPath(locale) && !url.hash && url.searchParams.size === 1 &&
+  return href === forumSearchPath(locale) + "?" + url.searchParams.toString() && !url.hash && url.searchParams.size === 1 &&
     !!query?.trim() && query.length <= 200 && !/[\p{Cc}\p{Cs}\p{Cf}]/u.test(query);
 }
 
