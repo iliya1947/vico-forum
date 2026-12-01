@@ -159,47 +159,34 @@ Coordinator whole-P2 review:
 
 Authored scenario groups and shared-handler contracts are evidence of implementation scope, **not executed PASS results**. Native layout/keyboard/clipboard/dialog mechanics, browser new tab/refresh/Back/Forward, actual artifact and anti-drift acceptance belong to P4. Platform boundaries in jsdom are simulated; no test, typecheck, build, CI, browser or acceptance execution by Лена. No external execution claims.
 
-### P3 coordinator review — HOLD / correction package
+### P3 coordinator checkpoint — HOLD / Typecheck correction
 
-Мира завершила полный bounded source-review P2→P3 на exact `985fc58b12659c1e4058c30bafb0f7cef7135009` до запуска CI.
+Stable reviewed #412 head: `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`; accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`.
 
-Source verdict before CI:
-- all 87 generated route IDs and 29 action-route exports/3 clientAction exports are source-driven and matched by the P3 inventories;
-- command catalogue was reconciled against the actual Topic/Help, structure, complaints, measures, settings, authorization and visible Auth surfaces. Automatic translation/read-state intents are emitted by the real mounted components/effects rather than duplicated test handlers;
-- interaction scenarios use the real shared routes/UI/client handlers and observe authoritative P2 state/results; no blanket blocker, duplicate preview product layer, broad `any`, generic success, external provider/DB runtime, secrets or Stage-6 activation was found;
-- previously logged P3 defects (actor-switch identity, transport-before-import, stale actionData, exceptional cleanup) are corrected in the reviewed head;
-- `ui-preview:p3-build` is not part of current CI, but this is **not a P3 blocker**: PLAN assigns real candidate/browser-artifact build acceptance to P4. P4 must make the candidate artifact/build an actual acceptance input.
+Mira fully reviewed the prior P2→P3 bounded scope on `985fc58b...`, then the complete three-file lint correction `985fc58b... → 93cdc8c4...` and its blast radius before rerunning CI. The lint correction preserves the original link filtering, typed mocks, cleanup causality and provider-navigation behavior; no new source blocker was found before the rerun.
 
-Coordinator CI `46737231591` on unchanged exact head:
-- **database SUCCESS**: clean PostgreSQL 17, schema/privilege/provisioning checks, Worker build/smokes, Complaints, AccountState and Owner smokes all passed;
-- **checks FAILURE at Lint**, so Typecheck, P0/P1 proofs, Test and subsequent build steps were skipped and are not evidence yet;
-- lint reported 10 errors, all in P3-changed files. One unrelated pre-existing warning in `app/forum/ui.test.tsx` is outside the P3 diff and is not part of this correction.
+Coordinator CI evidence:
+- first run `46737231591`: database SUCCESS; checks stopped at 10 P3 lint errors before Typecheck/Test/build;
+- second run `46765082339` on corrected exact head: **Lint SUCCESS**, **database SUCCESS** through PG17/schema/privilege/Worker/Complaints/AccountState/Owner smokes, then **Typecheck FAILURE**; downstream P0/P1 proofs, Test and build steps were skipped and remain unverified on P3.
 
-Complete correction package:
-1. `app/forum/markdown.tsx:328` — `no-control-regex` on the new local-forum-link control-character regexp. Preserve the same rejection of control characters and production/preview link semantics without disabling the lint rule.
-2. `app/ui-preview/p3/forum-interactions.test.tsx` — seven lint errors:
-   - line 180: unused `_url` and `_fileName`;
-   - line 181: unused `_url`;
-   - line 207: `preserve-caught-error` when combining mount failure with cleanup failure; preserve both failures/causality and the existing exhaustive cleanup guarantee;
-   - line 1190: unused `_text`;
-   - line 2305: `no-useless-assignment` for initial `postedId`;
-   - line 2748: unused `_text`.
-3. `app/ui-preview/p3/provider-navigation.test.ts:27,42` — two unused `_path` callback parameters.
+Typecheck reports 240 diagnostics, all in four P3-changed files, but they reduce without remainder to five root causes:
 
-No other confirmed current-stage source blocker was found in the complete review. Do not broaden the correction into P4/browser work or unrelated lint cleanup.
+1. **198 diagnostics — DOM/Cloudflare ambient type collision.** After the mandatory `wrangler types` step, Cloudflare HTMLRewriter's ambient `Element` contract collides with DOM `Element`/subtypes in the P3 browser test/runtime. This causes 189 `HTMLElement/HTMLFormElement/... → ParentNode` errors, 8 `HTMLSelectElement extends HTMLElement` constraint errors, and `document.body.append(link)` resolving against the Worker-style append signature. Keep the correction local to P3 browser/test type boundaries; do not change project-wide Wrangler/tsconfig contracts merely to mask the collision and do not introduce broad `any`.
+2. **34 diagnostics — unsupported Testing Library role option.** P3-added role queries, including the new Markdown mention-link regression, pass `exact:true` to `getByRole`/within role queries although the installed/current ByRole options do not expose `exact`. Preserve the same string accessible-name checks without weakening them to fuzzy matching.
+3. **5 diagnostics — strict i18next key contract.** P3 helper `t(..., key:string)` violates project `strictKeyChecks:true`; its result becomes `unknown`, producing one overload error plus four downstream matcher errors. Use the existing typed common-key contract (for example `UiKey<"common">` or an equivalent established type), not `any`/unchecked string casts.
+4. **3 diagnostics — Blob URL host typing.** Test callbacks inherit native `URL.createObjectURL(Blob | MediaSource)` while the assertions store values in `Blob[]`. Narrow/prove the actual Blob at the test boundary rather than weakening the production port or casting away MediaSource unsafely.
+5. **The runtime DOM append diagnostic is included in cause 1** and must preserve the actual browser sequence create anchor → attach → click → remove using a DOM-safe operation that does not bind to the Cloudflare HTMLRewriter ambient method.
+
+All 240 diagnostics are accounted for by these classes. No database/runtime business-logic failure is indicated by the two fully green database jobs. This is a local P3 type-contract correction; no PLAN defect or architectural escalation to Leva is established.
+
+### Current correction assignment
+
+**Lena — correct the five Typecheck root causes above as one package on Draft #412.** Do not enumerate or patch 240 sites independently when a local typed boundary/helper correction eliminates a class. Preserve the already reviewed P3 interaction semantics and do not broaden into P4/browser-artifact work or unrelated cleanup.
 
 After correction:
-- Lena self-checks the whole corrective diff and hands the new stable exact #412 head to Mira;
-- Lena does **not** run PR CI;
-- Mira re-reviews the new exact head, then reruns the full coordinator CI. Because the first checks job stopped at lint, downstream Typecheck/Test/build results remain unknown until that rerun.
+- source-check the complete corrective diff and affected contracts;
+- hand the new stable exact #412 head to Mira;
+- do **not** run PR CI;
+- Mira will re-review the new head and blast radius before a full CI rerun. Downstream Test/build results remain unknown until that rerun succeeds past Typecheck.
 
-**P3 coordinator status: HOLD (reviewed head superseded by correction below).**
-
-### P3 correction handoff — Лена → Мира
-
-- Stable #412 exact `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Correction diff from reviewed `985fc58b12659c1e4058c30bafb0f7cef7135009`: exactly 3 files, 3 commits, +12 −9; whole P3 48 files / 61 commits.
-- All ten returned lint findings addressed: Markdown rejects the identical C0 and DEL characters without control-regex; typed no-op download/revoke/clipboard/navigation mocks preserve signatures, recorded arguments and resolved promises; mount failure AggregateError retains both errors and explicit cleanup cause; reset ID no longer has a dead initial assignment.
-- Read all correction hunks and checked against original call sites, applicable ESLint configuration, ES2022 target/lib, and existing assertions. No lint disable, suppressed assertion, runtime policy change, unrelated warning cleanup, or P4 expansion. Remaining P3 files unchanged from coordinator-reviewed head. Error journals updated.
-- Author correction self-check completed; no new confirmed correction-scope blocker. **Execution unverified**: Lena did not run lint/typecheck/test/build/CI/browser. First coordinator run stopped before downstream checks; no same-head checks result claimed.
-- **Next: Мира**, re-review corrected exact head and rerun applicable full coordinator CI after completing available source checks. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
-
+**P3 coordinator status: HOLD. P4/P5/Stage 6 not started.**
