@@ -7,7 +7,8 @@ import type { ForumControlGrant } from "../../app/forum-control/delegation-admis
 import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
 import { canonicalJson } from "../../app/forum-control/transport-wire.server";
 import { sha256Text } from "../../app/localization/fingerprint";
-import type { PreparedManifest, PreparedStep } from "../../app/forum-control/prepared-task.server";
+import { readPreparedTask, taskDependenciesConflict, type PreparedManifest, type PreparedStep } from "../../app/forum-control/prepared-task.server";
+import { classifyReadFailure } from "../../app/forum-control/canonical-reads.server";
 import { accountDependencies, accountTarget } from "../../app/forum-control/account-command.server";
 import { prepareAccountCommand, type AccountWriteTool } from "../../db/account-command";
 import { AuthorizationService } from "../../db/authorization-service";
@@ -64,7 +65,7 @@ async function task(inputs: Input[], mode: PreparedManifest["mode"] = inputs.len
   for (const [op, args] of inputs) {
     const snapshot = await prepareAccountCommand(db, owner, owner, op, args);
     const dependencies = accountDependencies(op, args, snapshot);
-    const after = steps.flatMap((previous, i) => previous.dependencies.some(key => dependencies.includes(key)) ? [i] : []);
+    const after = mode === "bulk" ? [] : steps.flatMap((previous, i) => taskDependenciesConflict(previous.dependencies, dependencies) ? [i] : []);
     steps.push({ inspectionId: crypto.randomUUID(), op, args, observedAt: new Date().toISOString(), summary: "G fixture",
       target: accountTarget(op, args), preconditions: Object.entries(snapshot).map(([name, value]) => ({ name, value })), consequences: [], dependencies,
       ...(after.length ? { after } : {}) });
@@ -136,6 +137,42 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect((await db.query("select display_name from authz_roles where id=$1", [roleId])).rows[0].display_name).toBe("A");
   });
 
+  it("advances a role-level authorization effect into a dependent measure, but rejects the pair as independent bulk goals", async () => {
+    const created = await single("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Original role" });
+    const roleId = (created.target as { id: string }).id;
+    await single("assign_user_role", { userId: target, roleId });
+    const inputs: Input[] = [
+      ["rename_custom_role", { roleId, displayName: "Renamed role" }],
+      ["create_measure", { userId: target, reason: "Causal role then measure", restrictions: ["replies.create"], expiresAt: null }],
+    ];
+    for (const pair of [inputs, [...inputs].reverse()]) {
+      const invalid = await task(pair, "bulk");
+      expect(await readPreparedTask(invalid, grant.id, invalid.taskId)).toBeNull();
+    }
+    const compound = await task(inputs);
+    expect(compound.targets[0].steps[1].after).toEqual([0]);
+    expect(await readPreparedTask(compound, grant.id, compound.taskId)).toEqual(compound);
+    expect(await dispatch(compound)).toMatchObject({ status: "committed", changed: true });
+    const measured = await dispatch(compound, 0, 1);
+    expect(measured).toMatchObject({ status: "committed", changed: true, version: "1" });
+    expect((await db.query("select target_user_id from user_measures where id=$1", [(measured.target as { id: string }).id])).rows[0].target_user_id).toBe(target);
+    expect((await new PostgresAuthorizationRepository(pool, owner).resolveUser(target)).role.displayName).toBe("Renamed role");
+  });
+
+  it("classifies an occupied slug at inspection as conflict but a competing creation after preparation as stale", async () => {
+    const slug = "g-" + crypto.randomUUID(), args = { slug, displayName: "Prepared role" };
+    const frozen = await task([["create_custom_role", args]]);
+    const competingId = await webAuthorization.createCustomRole(owner, { slug, displayName: "Existing role" });
+    let classified: ReturnType<typeof classifyReadFailure> | undefined;
+    try { await prepareAccountCommand(db, owner, owner, "create_custom_role", args); }
+    catch (error) { classified = classifyReadFailure(error); }
+    expect(classified).toMatchObject({ status: "conflict", code: "role-slug-in-use" });
+    expect(await dispatch(frozen)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
+    const rows = (await db.query("select display_name from authz_roles where slug=$1", [slug])).rows;
+    expect(rows).toEqual([{ display_name: "Existing role" }]);
+    expect(competingId).toBeDefined();
+  });
+
   it("keeps both registration flags, handles compound own versions and rejects web ABA", async () => {
     const before = await new PostgresRegistrationSettingsRepository(pool).read();
     const group = await task([["set_google_registration", { enabled: !before.googleRegistrationEnabled }],
@@ -191,6 +228,7 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     await db.query('insert into "user"(id,name,email) values($1,$1,$2)', [second, second + "@example.invalid"]);
     const args = { reason: "Bulk measure", restrictions: ["replies.create"], expiresAt: null };
     const prepared = await task([["create_measure", { ...args, userId: target }], ["create_measure", { ...args, userId: second }]], "bulk");
+    expect(await readPreparedTask(prepared, grant.id, prepared.taskId)).toEqual(prepared);
     await webMeasures.create({ id: crypto.randomUUID(), actorId: owner, targetUserId: target, ...args });
     expect(await dispatch(prepared, 0, 0)).toMatchObject({ status: "stale" });
     expect(await dispatch(prepared, 1, 0)).toMatchObject({ status: "committed", changed: true });
