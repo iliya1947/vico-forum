@@ -7,6 +7,7 @@ import { remarkForumParagraphDirection, remarkForumStrikethrough } from "../mark
 import { remarkTableCellCode } from "./table-code";
 import { segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { isAttributedQuoteHeader } from "./quote-markdown";
+import { browserAddress } from "../browser-address";
 import { ForumQuotedBlock } from "./quote-presentation";
 import { useAttachmentUrlResolver, type AttachmentReference } from "./attachment-url";
 
@@ -321,9 +322,14 @@ const markdownComponents: Components = {
   h5: ({ children, dir }) => <h5 dir={dir === "ltr" || dir === "rtl" ? dir : "auto"}>{children}</h5>,
   h6: ({ children, dir }) => <h6 dir={dir === "ltr" || dir === "rtl" ? dir : "auto"}>{children}</h6>,
   img: ({ src }) => <ForumInlineImage src={src} />,
-  a: ({ children: linkChildren, href, title }) => (
-    <a href={href} title={title} rel="nofollow noopener noreferrer ugc" target="_blank">{linkChildren}</a>
-  ),
+  a: ({ children: linkChildren, href, title }) => {
+    // Source Markdown stores the canonical message permalink, never a
+    // preview bootstrap URL. Adapt only its native presentation address.
+    const localMessage = href && /^\/[^/?#\\]+\/topics\/[^/?#\\]+#post-[^?#\\]+$/u.test(href)
+      && !/[\u0000-\u001f\u007f]/u.test(href);
+    return <a href={localMessage ? browserAddress().href(href) : href} title={title}
+      rel="nofollow noopener noreferrer ugc" target="_blank">{linkChildren}</a>;
+  },
   pre: ({ children: preChildren }) => <>{preChildren}</>,
   code: ({ children: codeChildren, className, node }) => {
     const source = String(codeChildren);

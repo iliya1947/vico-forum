@@ -73,6 +73,7 @@ import {
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { attributedQuoteMarkdown } from "./quote-markdown";
+import { browserAddress } from "../browser-address";
 
 export function HomeView({
   locale,
@@ -2558,8 +2559,8 @@ export function TopicView({
 
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-      const topicUrl = new URL(forumTopicPath(locale, topic.id), window.location.origin);
-      const permanentUrl = `${topicUrl.origin}${topicUrl.pathname}#post-${encodeURIComponent(postId)}`;
+      const path = forumTopicPath(locale, topic.id) + "#post-" + encodeURIComponent(postId);
+      const permanentUrl = new URL(browserAddress().href(path), window.location.origin).href;
       await navigator.clipboard.writeText(permanentUrl);
       if (requestId === messageLinkRequestId.current) {
         setMessageLinkFeedback({ postId, state: "copied" });

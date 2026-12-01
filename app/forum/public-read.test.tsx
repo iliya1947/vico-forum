@@ -13,6 +13,7 @@ import {
 import { authSessionContext } from "../auth/request-context";
 import { HeaderAuthProvider, type HeaderAuthUser } from "../auth/auth-controls";
 import { authClientActions } from "../auth/auth-client";
+import { installBrowserAddress, browserAddress } from "../browser-address";
 import { complaintQueueContext } from "../complaints/queue-context";
 import {complaintAppealContext} from "../complaints/appeal-context";
 import { authorizationContext } from "../authorization/request-context";
@@ -3409,6 +3410,26 @@ describe("forum read states", () => {
     } as unknown as Selection);
     fireEvent.click(within(replyCard as HTMLElement).getByRole("button", { name: "Quote" }));
     expect(screen.getByText("Select text in this message to quote it.")).toBeInTheDocument();
+  });
+
+  it("copies the hosted preview address for a permanent message link", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText } });
+    const native = browserAddress();
+    const restore = installBrowserAddress({
+      ...native,
+      href: path => "/preview/?"+new URLSearchParams({embed:"1",path,actor:"member",scenario:"baseline"}),
+    });
+    try {
+      renderRoute(TopicRoute, topicRenderData(topic), "/en/topics/typed-api?temporary=1", "en", "ltr");
+      fireEvent.click(await screen.findByRole("button",{name:"Copy link to Message #1"}));
+      await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
+      const copied = new URL(String(writeText.mock.calls[0]?.[0]));
+      expect(copied.pathname).toBe("/preview/");
+      expect(copied.searchParams.get("path")).toBe("/en/topics/typed%2Fapi#post-answer");
+      expect(copied.searchParams.get("actor")).toBe("member");
+      expect(copied.hash).toBe("");
+    } finally { restore(); }
   });
 
   it("copies a clean permanent locale-aware message link, keeps one active status, and reports clipboard failure", async () => {

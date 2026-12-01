@@ -10,6 +10,7 @@ import { HeaderAuthProvider } from "../auth/auth-controls";
 import { ForumMarkdown, ForumInlineAttachmentProvider, highlightCode } from "./markdown";
 import { publishedAttachmentReference } from "./attachment-url";
 import { attributedQuoteMarkdown } from "./quote-markdown";
+import { installBrowserAddress, browserAddress } from "../browser-address";
 import { spreadsheetToMarkdown } from "./technical-markdown";
 import { clipboardHtmlToMarkdown } from "./clipboard-markdown";
 import { publishedMentionRecipients } from "./mentions";
@@ -623,4 +624,23 @@ const longValue = "code";
     const tokens = highlightCode("alpha beta", "made-up-language");
     expect(tokens).toEqual([{ text: "alpha beta" }]);
   });
+});
+
+it("maps a canonical quote permalink at presentation only, without rewriting external links", () => {
+  const permalink = "/en/topics/topic%2Fid#post-post%2Fid";
+  const source = attributedQuoteMarkdown({ author:"Member", messageNumber:1, permalink, content:"Exact source" });
+  const native = browserAddress();
+  const href = vi.fn((path:string)=>"/preview/?"+new URLSearchParams({path,embed:"1",actor:"member",scenario:"baseline"}));
+  const restore = installBrowserAddress({...native,href});
+  try {
+    const {container} = renderMarkdown(source + "\n[External](https://example.org/en/topics/x#post-y)\n\n[Other](/asset.txt)");
+    const quote = container.querySelector("blockquote a")!;
+    expect(new URL(quote.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(permalink);
+    expect(quote).toHaveAttribute("target","_blank");
+    expect(href).toHaveBeenCalledExactlyOnceWith(permalink);
+    expect(screen.getByRole("link",{name:"External"})).toHaveAttribute("href","https://example.org/en/topics/x#post-y");
+    expect(screen.getByRole("link",{name:"Other"})).toHaveAttribute("href","/asset.txt");
+    expect(source).toContain("("+permalink+")");
+    expect(source).not.toContain("/preview/");
+  } finally { restore(); }
 });
