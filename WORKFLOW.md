@@ -6,11 +6,11 @@
 - Канонический технический маршрут — `PLAN.md`; delivery mode: stacked `P0 → P1 → P2 → P3 → P4 → P5`, затем P6 после merge.
 - P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — coordinator PASS.
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
-- P2 bounded stages B1–B15 завершены; последний coordinator PASS — **B15** exact `57637a768ce71161289b20c7e088a9e54c19b015`. Whole-P2 gate ещё не выполнен.
+- **P2 whole-stage coordinator gate PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; bounded B1–B15 и собранный P2 приняты как основание P3.
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **whole-P2 coordinator gate → Мира**. P3 не начинать до whole-P2 PASS.
+- Активно: **P3 interaction matrix → Лена (handoff prepared; implementation not started)**.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -26,7 +26,7 @@
 | **PASS** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
 | **PASS** | **B15 Auth-mail / Observability / P2 closeout** | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
 
-**Переход фиксирован:** B14 → B15 → whole-P2 coordinator gate → P3.
+**Переход выполнен:** B14 → B15 → whole-P2 coordinator gate PASS. Следующий bounded stage: **P3**.
 
 ## 3. B13 — coordinator PASS
 
@@ -116,6 +116,39 @@ B15 acceptance:
 - Coordinator CI `46567840604` on unchanged exact head `57637a768ce71161289b20c7e088a9e54c19b015`: checks/database SUCCESS; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
 - **B15 coordinator PASS.** Whole-P2 gate remains a separate next coordinator step; P3 is not active.
 
-## 6. Следующий шаг
+## 6. Whole-P2 coordinator gate — PASS
 
-B15 coordinator PASS зафиксирован. Следующий отдельный этап — **whole-P2 coordinator gate** на stable exact `57637a768ce71161289b20c7e088a9e54c19b015`: проверить собранный P2 B1–B15 как единое основание против PLAN P2 gate и accepted P1, не переходя в P3 interaction matrix. При whole-P2 PASS активируется P3; при установленном PLAN defect — эскалация Лёве.
+Stable exact implementation head: `57637a768ce71161289b20c7e088a9e54c19b015`; accepted P1 base: `2d6224010eed6dd55026ee91c061447245ea4909`; current main: `915460d7ca5e06c3209d36748b055513f5435815`.
+
+Coordinator whole-P2 review:
+
+- reviewed the assembled P1→P2 boundary: 67 changed files, of which 58 are P2 preview infrastructure/tests and 9 are narrow shared production seams;
+- shared production changes are browser-safe extraction/typing seams (Forum/Complaints/User-measure service contracts, Owner Overview fields/session cursor) and introduce no schema, dependency, route or external-runtime activation; same-head production CI remains green;
+- raw baseline and domain-fact integrity reject dangling/cross-domain references, mismatched ownership, stale complaint evidence, private-data leakage and fake Infrastructure facts;
+- actor switching does not rewrite topic/post ownership; Guest/member/moderator/admin/Owner/inactive and no-session behavior are explicit, and exact Owner is bound by server ID rather than stored role/header/cookie claims;
+- one controller composition root shares the same baseline/forum/settings/authorization/measures/complaints/localization/Owner state across fresh request contexts; transient state resets with a new controller;
+- source-driven completeness matches 38 Worker registrations + 2 Auth initialization contexts + 2 required supporting localization contexts = 42 bindings, with typed production capability contracts and fail-closed unknown capability behavior;
+- source scan found no broad `any`, DB/Hyperdrive/Cloudflare constructors, provider credentials or external fetch in P2 runtime. The one capability `Proxy` is fail-closed on unknown members; `success:true` is the exact configured Better Auth sign-out envelope and unknown auth endpoints throw;
+- representative empty, inactive/restricted, complaint/localization/mail, storage/bucket unavailable and abort-aware delay profiles are capability/operation outcomes, not button-specific fake screens;
+- real route/action tests demonstrate storage/transient acknowledgements are sufficient for normal UI results and redirect/read-after-write flows without claiming durable backend parity;
+- final same-head CI `46567840604` already covers the assembled P2 and remains applicable: checks/database SUCCESS, 291/291 test files, 3655/3655 tests, lint/typecheck, browser import proofs, production/UI-preview builds and DB/Worker smokes PASS. No duplicate CI rerun was needed on the unchanged exact head.
+
+**P2 coordinator PASS.** Full route/action interaction coverage, actual click matrix and complete pending/error/success coverage remain P3 by PLAN and are not missing P2 work.
+
+## 7. P3 — interaction matrix — handoff prepared
+
+P3 is the already-defined PLAN stage, not a newly determined slice. Assign the complete P3 bounded stage to Lena once activated.
+
+Required result:
+- complete PLAN §14 interaction/route-action coverage inventory against the accepted P2 foundation;
+- every current route and visible action gets a representative path/actor/scenario plus verifiable input/result/error or expected refusal;
+- remove only blockers that prevent the real shared routes/UI/client handlers from operating on P2 test infrastructure;
+- success/pending/error must come from infrastructure outcomes or real client-only behavior, not duplicate preview screens/actions.
+
+Boundary:
+- base is exact P2 `57637a768ce71161289b20c7e088a9e54c19b015`;
+- P4 browser acceptance/anti-drift and P5 cutover are not part of P3;
+- no Stage 6 external infrastructure;
+- use a separate P3 implementation PR based on the accepted P2 head when creation is authorized by the developer;
+- Lena performs author/source self-check and hands the stable exact P3 head to Mira; PR CI is run only by Mira.
+
