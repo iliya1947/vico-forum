@@ -261,8 +261,8 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
 }
 
 export function createP2PublicReadContext(baseline: PreviewRawBaseline, settings?: Settings,
-  state?: P2ForumState, authorization?: AuthorizationCapability, registryUnavailable = false): RouterContextProvider {
-  const context = new RouterContextProvider();
+  state?: P2ForumState, authorization?: AuthorizationCapability, registryUnavailable = false,
+  context = new RouterContextProvider()): RouterContextProvider {
   context.set(forumReaderContext, createP2ForumReader(baseline, settings, state, authorization));
   context.set(registryLoaderContext, createRequestRegistryLoader({
     readAll: async () => {

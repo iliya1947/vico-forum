@@ -7,6 +7,7 @@ import { delayPreviewOperation, p2ProfileBaseline, type P2ScenarioProfile } from
 import { ForumAttachmentStorageUnavailableError } from "../../../db/forum-attachment-errors";
 import { verificationMailDestination } from "../../auth/auth-mail-urls.server";
 import type { RouterContextProvider } from "react-router";
+import type { AttachmentReference } from "../../forum/attachment-url";
 import {
   AccountSecurityError, authSessionForRequest, type AuthRuntime, type AuthSession, type AuthSessionResolution,
 } from "../../auth/request-context";
@@ -140,6 +141,8 @@ export interface P2AuthRuntime extends AuthRuntime {
   transientForumUsers(): readonly AuthSession["user"][];
   /** Compare the request-bound session with the controller’s current session. */
   isCurrentAuthorizationSession(session: AuthSession | null): boolean;
+  /** Native preview presentation uses the same current synthetic session. */
+  presentationActorId(): string | null;
   previewAccounts(): readonly Pick<PreviewRawBaseline["users"][number], "identity" | "state" | "methods">[];
   previewSessions(): PreviewRawBaseline["domains"]["sessions"];
   setPreviewAccountState(state: AccountState): void;
@@ -246,6 +249,7 @@ export function createP2AuthRuntime(
 
   return {
     security,
+    presentationActorId() { return projectedCurrent()?.user.id ?? null; },
     previewAccounts() {
       return rawAccounts().map(account => ({
         identity: settings.projectUser({ ...account.identity, emailVerified: verified(account) }),
@@ -724,9 +728,9 @@ export function createP2AuthSessionFlow(
     if (!account) throw new AccountMissingError();
     if (account.state.status !== "active") throw new AccountInactiveError();
   }
-  async function createRequestContext(request: Request): Promise<P2SessionReadContext> {
+  async function createRequestContext(request: Request, suppliedContext?: RouterContextProvider): Promise<P2SessionReadContext> {
       const authorization = createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(), authorizationState);
-      const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable");
+      const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable", suppliedContext);
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       context.set(ownerSystemMonitoringContext, ownerSystem);
       context.set(ownerSa02MonitoringContext, ownerSystem);
@@ -829,6 +833,10 @@ export function createP2AuthSessionFlow(
   }
   return {
     runtime, createRequestContext,
+    readAttachmentAsset(reference: AttachmentReference) {
+      if (attachmentScenario === "bucket-unavailable" || attachmentScenario === "storage-unavailable") return null;
+      return attachments.presentationAsset(reference, runtime.presentationActorId());
+    },
     /** The request host owns one finalization for the complete handler call,
      * including thrown redirects/errors; no per-loader premature flush. */
     async runRequest<T>(request: Request, handle: (scope: P2SessionReadContext) => Promise<T>): Promise<T> {

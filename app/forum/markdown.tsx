@@ -36,6 +36,7 @@ function forumUrlTransform(url: string, key: string): string {
 }
 
 export function ForumInlineImage({ src }: { src?: string }) {
+  const { t } = useTranslation("common");
   const attachments = useContext(InlineAttachmentsContext);
   const resolve = useAttachmentUrlResolver();
   const match = src ? inlineImageId.exec(src) : null;
@@ -43,6 +44,7 @@ export function ForumInlineImage({ src }: { src?: string }) {
   const attachment = attachments.find((item) => item.id === match[1]);
   if (!attachment || !rasterTypes.has(attachment.detectedType)) return null;
   const inlineUrl = resolve(attachment.reference, "inline");
+  if (inlineUrl === null) return <span role="status">{attachment.fileName}: {t("editorAttachmentErrorUnavailable")}</span>;
   return <a href={inlineUrl} target="_blank" rel="noopener noreferrer"
     aria-label={attachment.fileName}>
     <img src={inlineUrl} alt={attachment.fileName} loading="lazy" decoding="async" />

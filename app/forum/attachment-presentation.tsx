@@ -23,6 +23,12 @@ export function ForumAttachmentDisplay({ attachment, reference, deferImage = fal
   const raster = ["png", "jpeg", "gif", "webp"].includes(attachment.detectedType);
   const textPreview = attachment.detectedType === "text" && attachment.byteSize <= 1_000_000;
   const downloadUrl = resolve(reference, "download");
+  if (downloadUrl === null) return (
+    <div className="forum-attachment-display">
+      <bdi dir="auto">{attachment.fileName}</bdi>
+      <span role="status">{t("editorAttachmentErrorUnavailable")}</span>
+    </div>
+  );
   const inlineUrl = raster && (!deferImage || expanded) ? resolve(reference, "inline") : null;
   const textUrl = textPreview ? resolve(reference, "text") : null;
   return (
@@ -42,8 +48,8 @@ export function ForumAttachmentDisplay({ attachment, reference, deferImage = fal
         {raster && deferImage && !expanded ? (
           <button type="button" onClick={() => setExpanded(true)}>{t("editorModePreview")}</button>
         ) : null}
-        {textPreview ? (
-          <a href={textUrl!} target="_blank" rel="noopener noreferrer">{t("editorModePreview")}</a>
+        {textUrl ? (
+          <a href={textUrl} target="_blank" rel="noopener noreferrer">{t("editorModePreview")}</a>
         ) : null}
       </div>
     </div>

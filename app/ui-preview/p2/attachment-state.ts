@@ -9,6 +9,7 @@ import { ForumStateConflictError } from "../../../db/forum-errors";
 import { AccountMissingError } from "../../../db/account-state-errors";
 import { UserMeasureRestrictedError } from "../../../db/user-measures-error";
 import type { PreviewRawBaseline } from "./raw-baseline";
+import type { AttachmentReference } from "../../forum/attachment-url";
 
 type Physical = { etag: string; bytes: Uint8Array | null };
 type Journal = { ownerId: string; etag: string | null };
@@ -82,6 +83,31 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
 
   function publishedAttachments(postId: string) {
     return [...(published.get(postId) ?? [])].map(id => copyMetadata(lookup(id)));
+  }
+
+  function publishedMetadata(postId: string, id: string) {
+    return isPublicPost(postId) && published.get(postId)?.has(id) ? lookup(id) : null;
+  }
+  function draftMetadata(owner: string, context: string, operation: string, id: string) {
+    return liveDraft(owner, context, operation)?.ids.has(id) ? lookup(id) : null;
+  }
+
+  /** Native presentation reads the same currently admitted references and
+   * immutable bytes as the local download capability, not a second store. */
+  function presentationAsset(reference: AttachmentReference, actorId: string | null) {
+    if (!isForumAttachmentUuid(reference.attachmentId)) return null;
+    const id = reference.attachmentId.toLowerCase();
+    let row: ForumAttachmentMetadata | null;
+    if (reference.kind === "published") row = publishedMetadata(reference.postId, id);
+    else {
+      if (!actorId || !validScope(actorId, reference.contextKey, reference.operationId)) return null;
+      if (completed.has(scopeKey(actorId, reference.contextKey, reference.operationId))) return null;
+      row = draftMetadata(actorId, reference.contextKey, reference.operationId, id);
+    }
+    if (!row || row.verificationStatus !== "type-checked") return null;
+    const bytes = physical.get(row.objectKey)?.bytes;
+    if (!bytes || bytes.byteLength !== row.byteSize) return null;
+    return { reference, fileName: row.fileName, detectedType: row.detectedType, bytes: bytes.slice() };
   }
 
   function hasBytes(id: string) {
@@ -268,13 +294,15 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
       async readPublishedAttachment(postId, attachmentId) {
         if (!postId || postId.length > 4096 || !isForumAttachmentUuid(attachmentId)) return invalid();
         const id = attachmentId.toLowerCase();
-        return isPublicPost(postId) && published.get(postId)?.has(id) ? copyMetadata(lookup(id)) : null;
+        const row = publishedMetadata(postId, id);
+        return row ? copyMetadata(row) : null;
       },
       async readDraftAttachment(owner, context, operation, attachmentId) {
         own(owner);
         if (!isForumAttachmentUuid(attachmentId)) return invalid();
         const id = attachmentId.toLowerCase();
-        return liveDraft(owner, context, operation)?.ids.has(id) ? copyMetadata(lookup(id)) : null;
+        const row = draftMetadata(owner, context, operation, id);
+        return row ? copyMetadata(row) : null;
       },
       async listDraftAttachments(owner, context, operation) {
         own(owner);
@@ -309,5 +337,5 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
     assets: [...metadata.values()], drafts: [...drafts.values()], journal: [...journal.values()],
     published: [...published.values()], completed: completed.size, securityEvents: [...events.values()],
   });
-  return { forRequest, publish, selection, publishedAttachments, monitoring };
+  return { forRequest, publish, selection, publishedAttachments, presentationAsset, monitoring };
 }

@@ -8,7 +8,7 @@ export type AttachmentReference =
 export type AttachmentUrlResolver = (
   reference: AttachmentReference,
   mode: AttachmentViewMode,
-) => string;
+) => string | null;
 
 /**
  * Shared, mode-aware native URL seam. Production remains the original guarded

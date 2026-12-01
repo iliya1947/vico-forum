@@ -19,16 +19,17 @@ function referenceKey(reference: AttachmentReference): string {
     : ["draft", reference.operationId, reference.contextKey, reference.attachmentId].join(":");
 }
 
-/** Mode-aware bytes→Blob URL port for P0; unknown assets are never fetched. */
+/** Mode-aware bytes→Blob URL port; unknown assets are never fetched. P3 reads
+ * the live controller's admitted references instead of a frozen asset list. */
 export function createPreviewAttachmentUrls(
-  assets: readonly PreviewAttachmentAsset[],
+  assets: readonly PreviewAttachmentAsset[] | ((reference: AttachmentReference) => PreviewAttachmentAsset | null),
   urls: Pick<typeof URL, "createObjectURL" | "revokeObjectURL"> = URL,
-): { resolve: AttachmentUrlResolver; dispose(): void } {
+) {
   const records = new Map<string, PreviewAttachmentAsset>();
   const objectUrls = new Map<string, string>();
   let closed = false;
 
-  for (const asset of assets) {
+  for (const asset of typeof assets === "function" ? [] : assets) {
     const key = referenceKey(asset.reference);
     if (records.has(key) || asset.bytes.byteLength === 0 || !asset.fileName) {
       throw new Error("Invalid or duplicate preview attachment asset");
@@ -45,11 +46,14 @@ export function createPreviewAttachmentUrls(
     throw new Error("Preview attachment cannot be displayed in mode: " + mode);
   }
 
-  const resolve: AttachmentUrlResolver = (reference, mode) => {
+  const resolveIfAvailable: AttachmentUrlResolver = (reference, mode) => {
     if (closed) throw new Error("Preview attachment port disposed");
     const id = referenceKey(reference);
-    const asset = records.get(id);
-    if (!asset) throw new Error("Preview attachment not found: " + id);
+    const asset = typeof assets === "function" ? assets(reference) : records.get(id);
+    if (!asset) return null;
+    if (referenceKey(asset.reference) !== id || !asset.fileName || !asset.bytes.byteLength) {
+      throw new Error("Invalid preview attachment asset: " + id);
+    }
     const cacheKey = id + ":" + mode;
     const previous = objectUrls.get(cacheKey);
     if (previous) return previous;
@@ -61,8 +65,14 @@ export function createPreviewAttachmentUrls(
     return value;
   };
 
+  function resolve(reference: AttachmentReference, mode: AttachmentViewMode): string {
+    const value = resolveIfAvailable(reference, mode);
+    if (value === null) throw new Error("Preview attachment not found: " + referenceKey(reference));
+    return value;
+  }
+
   return {
-    resolve,
+    resolve, resolveIfAvailable,
     dispose() {
       if (closed) return;
       closed = true;
