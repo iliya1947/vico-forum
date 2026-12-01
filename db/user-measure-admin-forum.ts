@@ -4,6 +4,7 @@ import type { Pool } from "pg";
 import type { PermissionKey } from "../app/authorization/catalog";
 import type { AuthorizationManagementCapability } from "./authorization-service";
 import { AuthorizationUnavailableError } from "./authorization-service";
+import { createHyperdriveAuthorization } from "./hyperdrive-authorization";
 import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
 import {
   bestEffortDiscardClient, createWebPool, isPostgresConnectionTimeout, isPostgresQueryTimeout,
@@ -127,4 +128,13 @@ export function withForumAdministrativeRestrictions(
       };
     },
   };
+}
+
+/** Separate late reads must not reuse either of the ordinary request-local
+ * RBAC or administrative-restriction caches. Preserve the same effective view. */
+export function createFreshForumAuthorization(connectionString: string, poolFactory: PoolFactory = createWebPool,
+  ownerUserId?: string) {
+  return (actorId: string) => withForumAdministrativeRestrictions(
+    createHyperdriveAuthorization(connectionString, poolFactory, ownerUserId),
+    connectionString, poolFactory, ownerUserId).forUser(actorId).resolve();
 }

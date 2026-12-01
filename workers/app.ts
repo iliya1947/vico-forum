@@ -9,7 +9,7 @@ import {createHyperdriveOperationalRecording} from "../db/hyperdrive-operational
 import {createHyperdriveOwnerFiles} from "../db/hyperdrive-owner-files";
 import {ownerFilesMonitoringContext} from "../app/super-admin/request-context";
 import { RouterContextProvider, createRequestHandler } from "react-router";
-import { forumReaderContext, forumWriterContext, forumRetrievalContext, forumRetrievalAdmissionContext } from "../app/forum/request-context";
+import { forumReaderContext, forumWriterContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../app/forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../app/forum/attachment-request-context";
 import { privateAttachmentBucket } from "./attachment-storage";
 import { createHyperdriveForumAttachmentStore } from "../db/hyperdrive-forum-attachments";
@@ -66,7 +66,7 @@ import { createHyperdriveUserLocale } from "../db/hyperdrive-user-locale";
 import { userPrivacyContext } from "../app/settings/user-privacy-context";
 import { createHyperdriveUserPrivacy } from "../db/hyperdrive-user-privacy";
 import { validOwnerUserId } from "../app/authorization/owner";
-import { withForumAdministrativeRestrictions } from "../db/user-measure-admin-forum";
+import { withForumAdministrativeRestrictions, createFreshForumAuthorization } from "../db/user-measure-admin-forum";
 import { withOwnerUserMeasureAdmission } from "../db/user-measure-policy";
 import { createHyperdriveComplaintSubmission } from "../db/hyperdrive-complaints";
 import { complaintSubmissionContext } from "../app/complaints/request-context";
@@ -85,7 +85,7 @@ import { ownerAccountLifecycleContext, ownerProfileContext } from "../app/profil
 import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { consultantDependenciesContext, createConsultantDependencies } from "../app/consultant/dependencies.server";
-import { createHyperdriveConsultantAdmission } from "../db/hyperdrive-consultant-admission";
+import { createHyperdriveConsultantAdmission, createHyperdriveConsultantSessionFreshness } from "../db/hyperdrive-consultant-admission";
 import { protectAuthenticatedFrameworkData, isConsultantPath, isSearchRelatedPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
 const requestHandler = createRequestHandler(
@@ -145,6 +145,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture));
     const assertRetrievalAccountActive = createHyperdriveConsultantAdmission(webConnectionString);
     context.set(forumRetrievalAdmissionContext, assertRetrievalAccountActive);
+    context.set(forumRetrievalSessionFreshnessContext, createHyperdriveConsultantSessionFreshness(webConnectionString));
     context.set(forumWriterContext, createHyperdriveForumWriter(webConnectionString, undefined, undefined, measureAdmission,operational.sink,ownerUserId));
     context.set(forumAttachmentStoreContext, createHyperdriveForumAttachmentStore(webConnectionString, undefined, measureAdmission,operational.sink));
     const attachmentBucket = (env as Env & { ATTACHMENT_R2?: R2Bucket }).ATTACHMENT_R2;
@@ -179,6 +180,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       authorization, webConnectionString, undefined, ownerUserId,
     );
     context.set(authorizationContext, effectiveAuthorization);
+    context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(webConnectionString, undefined, ownerUserId));
     context.set(forumStructureReaderContext,createHyperdriveForumStructureReader(webConnectionString,effectiveAuthorization,ownerUserId));
     context.set(forumStructureWriterContext,createHyperdriveForumStructureWriter(webConnectionString,effectiveAuthorization,ownerUserId));
     context.set(topicMoveWriterContext,createHyperdriveTopicMoveWriter(webConnectionString,effectiveAuthorization,ownerUserId));
