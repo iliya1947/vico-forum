@@ -3,7 +3,6 @@ import { accountDependencies, accountTarget } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
-import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 
 import { complaintId, complaintText } from "../../db/complaints-domain";
@@ -75,10 +74,6 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     if (op === "correct_topic_title_locale" || op === "correct_post_locale") {
       try { normalizeCorrectedSourceLocale(String(args.sourceLocale)); }
       catch { throw conflict("invalid-source-locale"); }
-    }
-    if (args.expiresAt !== undefined) {
-      const expiry = normalizeUserMeasureExpiry(args.expiresAt);
-      if (expiry && Date.parse(expiry) <= Date.now()) throw conflict("invalid-measure-expiry");
     }
     if (typeof args.outdatedReason === "string" && args.outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ").length >
         HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) throw conflict("invalid-outdated-reason");
