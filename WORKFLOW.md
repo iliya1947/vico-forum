@@ -8,7 +8,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B13** exact `203c1083e03d93183775dff763d11d016e3d39f5`.
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
-- Активно: **P2-B14 Owner → Лена**. B15/P3 не начинать до B14 coordinator PASS.
+- Активно: **P2-B14 Owner → Мира: coordinator review/CI pending**. B15/P3 не начинать до B14 coordinator PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -21,7 +21,7 @@
 | PASS | B11 Administration / Structure / Measures | Admin/Structure/Measures contexts | B10 |
 | PASS | B12 Complaints | 4 Complaints contexts | B11 |
 | **PASS** | **B13 Localization** | registry/UI/content/generation contexts | B12 |
-| **ACTIVE** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
+| **REVIEW** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
 | queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
 
 **Переход фиксирован:** B14 → B15 → whole-P2 coordinator gate → P3.
@@ -35,7 +35,7 @@
 - Диагностический same-head rerun `46546182527` полностью SUCCESS: checks/database, 287/287 files, 3627/3627 tests, оба build и DB/Worker smokes. Первый run классифицирован как timing-flake существующего DB-теста.
 - **B13 coordinator PASS.**
 
-## 4. Активный B14 — Owner
+## 4. B14 — Owner / coordinator review pending
 
 Current `main` exact `b02a6ca2443285201e5890cef4794e60b6a46420`. Source-driven current inventory: **10 Owner contexts / 16 methods**:
 
@@ -58,6 +58,12 @@ Current `main` exact `b02a6ca2443285201e5890cef4794e60b6a46420`. Source-driven c
 4. `Infrastructure` остаётся **Under development / Stage 6** placeholder без fake live readings.
 5. Owner profile/private History и deactivation используют текущие profile/account-lifecycle contracts. Для связного preview flow разрешён минимальный transient lifecycle result/state, но не production transaction/audit/session-revocation backend parity.
 6. Existing Admin/Settings/Attention actions остаются canonical destinations; Monitoring links не получают новую write authority.
+
+### Handoff Лена → Мира
+
+- Implementation exact #385 head `172344ae9b17a7a4241fed17b9181899c7ac991b`; accepted B13 base `203c1083e03d93183775dff763d11d016e3d39f5`. Bounded comparison: 24 files, six commits, no divergence from B13.
+- Source review: all ten bindings and sixteen typed methods; real route test coverage of 17 Owner loaders, canonical profile/deactivation, shared History/current state/reset, unavailable localization source; no external calls in preview Owner adapters. Shared session-cursor and overview-field helpers extracted without changing canonical routes.
+- No runtime tests, lint, typecheck or build executed by Лена: full checkout/dependencies unavailable; PR CI reserved for Мира. **Not coordinator PASS.** Inspect complete exact diff and execute coordinator gate. Unmodeled telemetry, durable queue, SQL compatibility and external bindings remain explicitly unmeasured/unavailable/unchecked, not live production observations.
 
 B14 readiness:
 - 10/10 bindings и 16/16 current methods закрыты typed implementation;
