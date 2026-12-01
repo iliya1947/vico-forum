@@ -35,7 +35,7 @@ import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotF
 import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
-import { isRecord } from "./transport-wire.server";
+import { canonicalJson, isRecord } from "./transport-wire.server";
 import { projectRead, readProjections } from "./read-projections";
 import type { ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
@@ -43,6 +43,18 @@ import type { OverviewOutcome } from "./request-store.server";
 type Args = Record<string, unknown>;
 type ReadName = Exclude<ReadToolName, "read_admin_overview">;
 type Scope = "web" | "combined" | "placeholder";
+
+/** The private profile's top-level observedAt is its snapshot clock, not
+ * an account revision. Session expiry, lifecycle and History are still
+ * compared exactly, including every nested timestamp. */
+export function sameReadProjection(name: ReadName, stored: unknown, fresh: unknown): boolean {
+  if (!isRecord(stored) || !isRecord(fresh)) return false;
+  if (name !== "read_owner_user_private_profile") return canonicalJson(stored) === canonicalJson(fresh);
+  if (typeof stored.observedAt !== "string" || typeof fresh.observedAt !== "string") return false;
+  const comparable = (projection: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(projection).filter(([key]) => key !== "observedAt"));
+  return canonicalJson(comparable(stored)) === canonicalJson(comparable(fresh));
+}
 export class ReadRejected extends Error {
   constructor(readonly status: "denied" | "stale" | "conflict", readonly code: string) { super(code); }
 }
