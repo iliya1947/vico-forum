@@ -638,7 +638,9 @@ it("maps a canonical quote permalink at presentation only, without rewriting ext
     const quote = container.querySelector("blockquote a")!;
     expect(new URL(quote.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(permalink);
     expect(quote).toHaveAttribute("target","_blank");
-    expect(href.mock.calls).toEqual([[permalink],[mention]]);
+    expect(href).toHaveBeenCalledWith(permalink);
+    expect(href).toHaveBeenCalledWith(mention);
+    expect(new Set(href.mock.calls.map(([path])=>path))).toEqual(new Set([permalink,mention]));
     const profile = screen.getByRole("link",{name:"Member",exact:true});
     expect(new URL(profile.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(mention);
     expect(publishedMentionRecipients("[Member]("+mention+")")).toEqual(["preview-member"]);

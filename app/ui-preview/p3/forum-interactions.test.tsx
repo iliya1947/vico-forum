@@ -256,7 +256,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       input.focus();input.setSelectionRange(input.value.length,input.value.length);
       fireEvent.select(input);
       const extra=element<HTMLDetailsElement>('.markdown-editor-extra-menu:has(summary[aria-label="More tools"])',reply);
-      fireEvent.click(element("summary",extra));
+      if(!extra.open)fireEvent.click(element("summary",extra));
       fireEvent.click(within(extra).getByRole("button",{name:"Paste as code",exact:true}));
       await waitFor(()=>expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText));
       expect(readText).toHaveBeenCalledTimes(1);
@@ -277,6 +277,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(failed).toHaveTextContent("The file contents do not match a valid supported file of this type.");
       expect(submit(reply,"Post reply")).toBeDisabled();
       fireEvent.click(within(failed).getByRole("button",{name:"Retry",exact:true}));
+      expect(element(".markdown-editor-attachment.is-uploading",reply)).toBeInTheDocument();
       const again=await visible(".markdown-editor-attachment.is-error");
       fireEvent.click(within(again).getByRole("button",{name:"Remove",exact:true}));
       expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText);
@@ -291,13 +292,15 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(new URL(link.href).searchParams.get("path")).toBe("/en/users/"+f.baseline.actorIds.moderator);
       fireEvent.click(within(rendered).getByRole("button",{name:"Copy code",exact:true}));
       await waitFor(()=>expect(writeText).toHaveBeenCalledWith(clipboardText));
-      const asset=await f.flow.readAttachmentAsset({kind:"published",postId:post.id,attachmentId:selected[0]!});
+      const asset=f.flow.readAttachmentAsset({kind:"published",postId:post.id,attachmentId:selected[0]!});
       expect(asset?.bytes).toEqual(new TextEncoder().encode("Preview attachment bytes"));
       expect(f.router.state.errors).toBeNull();
     }finally{
-      f.close();
-      if(originalClipboard)Object.defineProperty(navigator,"clipboard",originalClipboard);
-      else Reflect.deleteProperty(navigator,"clipboard");
+      try{f.close();}
+      finally{
+        if(originalClipboard)Object.defineProperty(navigator,"clipboard",originalClipboard);
+        else Reflect.deleteProperty(navigator,"clipboard");
+      }
     }
   },30_000);
 
