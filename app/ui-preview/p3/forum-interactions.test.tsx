@@ -96,6 +96,242 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   return {baseline,flow,router,go,read,currentTopic,close};
 }
 
+type HistoryData=Awaited<ReturnType<typeof import("../../routes/admin-history").loader>>["data"];
+type AuthorizationData=Awaited<ReturnType<typeof import("../../routes/authorization-admin").loader>>;
+type CategoryData=Awaited<ReturnType<typeof import("../../routes/admin-category").loader>>["data"];
+type SectionData=Awaited<ReturnType<typeof import("../../routes/admin-section").loader>>["data"];
+
+function intentForm(intent:string,parent:ParentNode=document,fields:Record<string,string>={}){
+  const forms=Array.from(parent.querySelectorAll<HTMLFormElement>("form"));
+  const form=forms.find(form=>Array.from(form.querySelectorAll<HTMLInputElement>('input[name="intent"]')).some(input=>input.value===intent)
+    &&Object.entries(fields).every(([name,value])=>Array.from(form.querySelectorAll<HTMLInputElement>("input"))
+      .some(input=>input.name===name&&input.value===value)));
+  if(!form)throw new Error("Missing actual form: "+intent+" "+JSON.stringify(fields));
+  expect(form).toBeVisible();
+  return form;
+}
+async function clickSubmit(form:HTMLFormElement,selector="button[type=submit]"){
+  const button=element<HTMLButtonElement>(selector,form);
+  await waitFor(()=>expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+async function openTools(selector:string){
+  const details=await visible<HTMLDetailsElement>(selector);
+  if(!details.open)fireEvent.click(element("summary",details));
+  expect(details.open).toBe(true);
+  return details;
+}
+
+describe("P3 administrative interactions through original product forms",()=>{
+  it("creates, renames, reorders and reparents real containers, moves a topic via its private picker and reads History",async()=>{
+    const f=await mount("/en/admin/forum","owner");
+    try{
+      await visible("#admin-forum-heading");
+      const create=intentForm("createCategory");
+      const input=element<HTMLInputElement>('input[name="name"]',create);
+      expect(element("button[type=submit]",create)).toBeDisabled();
+      fireEvent.change(input,{target:{value:"P3 new category"}});
+      await clickSubmit(create);
+      const categoryLink=await waitFor(()=>within(element(".admin-forum-objects")).getByRole("link",{name:"P3 new category",exact:true}));
+      const categoryPath=categoryLink.getAttribute("href")!;
+      fireEvent.click(categoryLink);
+      await visible("#admin-category-heading");
+      const category=()=>f.router.state.loaderData["routes/admin-category"] as CategoryData;
+      expect(category().structureVersion).toBe("1");
+      async function named(intent:string,name:string){
+        const form=intentForm(intent);
+        fireEvent.change(element('input[name="name"]',form),{target:{value:name}});
+        await clickSubmit(form);
+      }
+      await named("renameCategory","P3 renamed category");
+      await waitFor(()=>expect(category().category.name).toBe("P3 renamed category"));
+      await clickSubmit(intentForm("reorderCategory"),'button[value="up"]');
+      await waitFor(()=>expect(category().structureVersion).toBe("3"));
+      await named("createSection","P3 first section");
+      await waitFor(()=>expect(category().sections.items).toHaveLength(1));
+      const firstId=category().sections.items[0]!.id;
+      await named("createSection","P3 second section");
+      await waitFor(()=>expect(category().sections.items).toHaveLength(2));
+      const firstPath="/en/admin/forum/sections/"+encodeURIComponent(firstId);
+      fireEvent.click(await visible('.admin-forum-objects a[href='+JSON.stringify(firstPath)+']'));
+      await visible("#admin-section-heading");
+      const section=()=>f.router.state.loaderData["routes/admin-section"] as SectionData;
+      await named("renameSection","P3 renamed section");
+      await waitFor(()=>expect(section().section.name).toBe("P3 renamed section"));
+      await clickSubmit(intentForm("reorderSection"),'button[value="down"]');
+      await waitFor(()=>expect(section().structureVersion).toBe("7"));
+      const reparent=intentForm("moveSection");
+      const select=element<HTMLSelectElement>('select[name="targetCategoryId"]',reparent);
+      await waitFor(()=>expect(Array.from(select.options).map(option=>option.value)).toContain("projects-category"));
+      fireEvent.change(select,{target:{value:"projects-category"}});
+      await clickSubmit(reparent);
+      await waitFor(()=>expect(section().section.category.id).toBe("projects-category"));
+      expect(section().structureVersion).toBe("8");
+      expect((await f.read(reader=>reader.readCategory("projects-category")))?.sections.map(row=>row.id)).toContain(firstId);
+      await f.go("/en/admin/forum/topics/"+P0_TOPIC_ID);
+      const tools=await openTools(".topic-admin-tools");
+      fireEvent.click(element(".topic-move-control > button",tools));
+      const picker=await visible<HTMLSelectElement>('.topic-move-form select[name="targetSectionId"]');
+      await waitFor(()=>{expect(picker).toBeEnabled();expect(Array.from(picker.options).map(option=>option.value)).toContain(firstId);});
+      fireEvent.change(picker,{target:{value:firstId}});
+      await clickSubmit(intentForm("moveTopic"));
+      await waitFor(async()=>expect((await f.read(reader=>reader.readTopicPage(P0_TOPIC_ID)))?.sectionId).toBe(firstId),{timeout:10_000});
+      await waitFor(()=>expect(element(".admin-forum-trail")).toHaveTextContent("P3 renamed section"));
+      await f.go(firstPath);
+      expect(section().topics.items.map(row=>row.id)).toContain(P0_TOPIC_ID);
+      await f.go("/en/admin/history");
+      const history=()=> (f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events;
+      expect(history().map(row=>row.change.action)).toEqual(expect.arrayContaining([
+        "category.created","category.renamed","category.reordered","section.created","section.renamed",
+        "section.reordered","section.moved","topic.moved"]));
+      expect(history().filter(row=>row.change.action==="topic.moved")).toHaveLength(1);
+      await f.go("/en/admin/forum");
+      const search=await visible<HTMLFormElement>('form.admin-forum-search[method="get"]');
+      fireEvent.change(element('input[name="q"]',search),{target:{value:"P3 renamed category"}});
+      await clickSubmit(search);
+      await waitFor(()=>expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe("P3 renamed category"));
+      expect(element(".admin-forum-objects")).toHaveTextContent("P3 renamed category");
+      expect(element(".admin-forum-objects")).not.toHaveTextContent("Projects");
+      await f.go(categoryPath);
+      expect(category().sections.items.map(row=>row.id)).not.toContain(firstId);
+      expect(f.router.state.errors).toBeNull();
+    }finally{f.close();}
+  },45_000);
+
+  it("uses shared administrative topic actions and guarded visibility inspection, retaining original post identity",async()=>{
+    const f=await mount("/en/admin/forum/topics/"+P0_TOPIC_ID,"owner");
+    const adminPath="/en/admin/forum/topics/"+P0_TOPIC_ID;
+    const readTopic=()=>f.read(reader=>reader.readTopicPage(P0_TOPIC_ID));
+    try{
+      await visible(".admin-topic");
+      await openTools(".topic-admin-tools");
+      await clickSubmit(intentForm("pinTopic"));
+      await waitFor(async()=>expect((await readTopic())?.isPinned).toBe(true));
+      await waitFor(()=>intentForm("unpinTopic"));
+      await clickSubmit(intentForm("unpinTopic"));
+      await waitFor(async()=>expect((await readTopic())?.isPinned).toBe(false));
+      await clickSubmit(await waitFor(()=>intentForm("closeTopic")));
+      await waitFor(async()=>expect(await readTopic()).toMatchObject({isClosed:true,closureVersion:1}));
+      await f.go(topicPath(P0_TOPIC_ID));
+      await visible("main.topic-shell");
+      expect(document.querySelector("form.topic-reply-form")).toBeNull();
+      await openTools(".topic-admin-tools");
+      await clickSubmit(intentForm("reopenTopic"));
+      await waitFor(async()=>expect(await readTopic()).toMatchObject({isClosed:false,closureVersion:2}));
+      await visible("form.topic-reply-form");
+      await f.go(adminPath);
+      await openTools("#post-p0-first-post .message-admin-tools");
+      const correction=intentForm("correctPostSourceLocale");
+      fireEvent.change(element('input[name="sourceLocale"]',correction),{target:{value:"ru"}});
+      await clickSubmit(correction);
+      await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({body:{sourceLocale:"ru"}}));
+      const messages=await openTools("#post-p0-first-post .message-admin-tools");
+      fireEvent.click(element(".message-history-action > button",messages));
+      const revision=await visible(".message-history-source");
+      expect(revision).toHaveTextContent("P0 message rendered by the real forum TopicView");
+      await f.go(topicPath(P0_TOPIC_ID));
+      await openTools("#post-p0-first-post .message-admin-tools");
+      const hide=intentForm("setPostVisibility");
+      fireEvent.change(element('textarea[name="reason"]',hide),{target:{value:"P3 visibility verification"}});
+      await clickSubmit(hide);
+      await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",kind:"hidden"}));
+      await f.go(adminPath);
+      expect(await visible("#post-p0-first-post.moderation-hidden-post")).not.toHaveTextContent("P0 message rendered by the real forum TopicView");
+      await f.go("/en/admin/forum/content?kind=post");
+      const inspectorPath=adminPath+"/inspect?postId=p0-first-post";
+      fireEvent.click(await visible('.admin-forum-objects a[href='+JSON.stringify(inspectorPath)+']'));
+      await visible("#admin-hidden-inspector-heading");
+      expect(element('[aria-labelledby="admin-hidden-inspector-heading"]')).toHaveTextContent("P3 visibility verification");
+      fireEvent.click(await visible('a[href='+JSON.stringify(inspectorPath+"&revisions=1")+']'));
+      await visible('[aria-labelledby="admin-hidden-revisions-heading"] pre code');
+      const restore=await waitFor(()=>intentForm("setPostVisibility"));
+      expect(element<HTMLInputElement>('input[name="hidden"]',restore).value).toBe("false");
+      fireEvent.change(element('textarea[name="reason"]',restore),{target:{value:"P3 restored original"}});
+      await clickSubmit(restore);
+      await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",body:{sourceLocale:"ru"}}));
+      await f.go("/en/admin/forum/content?kind=post");
+      expect(document.querySelector('.admin-forum-objects a[href='+JSON.stringify(inspectorPath)+']')).toBeNull();
+      await f.go("/en/admin/history");
+      const events=(f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events;
+      expect(events.map(row=>row.change.action)).toEqual(expect.arrayContaining(["topic.closed","topic.reopened",
+        "post.sourceLocaleCorrected","post.hidden","post.restored"]));
+      expect(f.router.state.errors).toBeNull();
+    }finally{f.close();}
+  },45_000);
+
+  it("uses all six Owner authorization forms, rejects deletion while assigned, and shows read-only controls to Admin",async()=>{
+    const f=await mount("/en/admin/authorization","owner");
+    try{
+      await visible(".admin-create-role");
+      const snapshot=()=>f.router.state.loaderData["routes/authorization-admin"] as AuthorizationData;
+      const role=()=>snapshot().roles.find(row=>row.slug==="p3-reviewer");
+      const memberId=f.baseline.actorIds.member;
+      const member=()=>snapshot().users.find(row=>row.id===memberId)!;
+      const create=intentForm("createRole");
+      fireEvent.change(element('input[name="slug"]',create),{target:{value:"p3-reviewer"}});
+      fireEvent.change(element('input[name="displayName"]',create),{target:{value:"P3 reviewer"}});
+      await clickSubmit(create);
+      await waitFor(()=>expect(role()?.displayName).toBe("P3 reviewer"));
+      const roleId=role()!.id;
+      const rename=intentForm("renameRole",document,{roleId});
+      fireEvent.change(element('input[name="displayName"]',rename),{target:{value:"P3 renamed reviewer"}});
+      await clickSubmit(rename);
+      await waitFor(()=>expect(role()?.displayName).toBe("P3 renamed reviewer"));
+      const grants=intentForm("roleGrants",document,{roleId});
+      const pin=element<HTMLInputElement>('input[name="permission"][value="forum.topic.pin"]',grants);
+      if(!pin.checked)fireEvent.click(pin);
+      await clickSubmit(grants);
+      await waitFor(()=>expect(role()?.grants).toContain("forum.topic.pin"));
+      const assign=intentForm("assignRole",document,{userId:memberId});
+      fireEvent.change(element('select[name="roleId"]',assign),{target:{value:roleId}});
+      await clickSubmit(assign);
+      await waitFor(()=>expect(member().authorization.role.id).toBe(roleId));
+      await clickSubmit(intentForm("deleteRole",document,{roleId}));
+      await waitFor(()=>expect(f.router.state.actionData?.["routes/authorization-admin"]).toMatchObject({error:"conflict"}));
+      expect(role()?.id).toBe(roleId);
+      const override=()=>intentForm("override",document,{userId:memberId,permission:"forum.topic.pin"});
+      fireEvent.change(element('select[name="effect"]',override()),{target:{value:"deny"}});
+      await clickSubmit(override());
+      await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBe("deny"));
+      expect(member().authorization.effectivePermissions).not.toContain("forum.topic.pin");
+      fireEvent.change(element('select[name="effect"]',override()),{target:{value:"inherit"}});
+      await clickSubmit(override());
+      await waitFor(()=>expect(member().authorization.effectivePermissions).toContain("forum.topic.pin"));
+      const restore=intentForm("assignRole",document,{userId:memberId});
+      fireEvent.change(element('select[name="roleId"]',restore),{target:{value:"builtin-user"}});
+      await clickSubmit(restore);
+      await waitFor(()=>expect(member().authorization.role.id).toBe("builtin-user"));
+      await clickSubmit(intentForm("deleteRole",document,{roleId}));
+      await waitFor(()=>expect(role()).toBeUndefined());
+      await f.go("/en/admin/history");
+      const events=(f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events;
+      expect(events.map(row=>row.change.action)).toEqual(expect.arrayContaining([
+        "role.created","role.renamed","role.grantsChanged","role.deleted","user.roleAssigned","user.overrideChanged"]));
+      expect(events.filter(row=>row.change.action==="role.deleted"&&row.change.targetId===roleId)).toHaveLength(1);
+      await f.go("/en/admin/users");
+      const search=await visible<HTMLFormElement>("form.admin-forum-search");
+      fireEvent.change(element('input[name="q"]',search),{target:{value:"Preview member"}});
+      await clickSubmit(search);
+      const profile=await visible('.admin-forum-objects h3 a[href="/en/users/'+memberId+'"]');
+      fireEvent.click(profile);
+      await visible("#authorization");
+      expect(intentForm("assignRole",document,{userId:memberId})).toBeInTheDocument();
+    }finally{f.close();}
+    const readonly=await mount("/en/admin/authorization","admin");
+    try{
+      await visible(".admin-role-list");
+      expect(document.querySelector(".admin-create-role,.admin-rename-role,.admin-permissions-form,.admin-danger-zone,.admin-role-assignment,form.admin-override-row")).toBeNull();
+      expect(document.querySelector(".admin-effective-permissions")).not.toBeNull();
+      await readonly.go("/en/admin/users");
+      fireEvent.click(await visible('.admin-forum-objects h3 a[href="/en/users/'+readonly.baseline.actorIds.member+'"]'));
+      await visible("#authorization");
+      expect(document.querySelector(".admin-role-assignment,form.admin-override-row")).toBeNull();
+      await act(async()=>{await readonly.router.navigate("/en/settings/forum");});
+      await visible('.system-state[data-status="403"]');
+    }finally{readonly.close();}
+  },45_000);
+});
+
 describe("P3 original forum screens with P2 controller and real route actions",()=>{
 
   it("saves personal preferences through the real Settings controls and applies them in editor and privacy views",async()=>{
