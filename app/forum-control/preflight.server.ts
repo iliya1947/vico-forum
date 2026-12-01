@@ -16,7 +16,7 @@ import { classifyReadFailure, ReadRejected, type createCanonicalReads } from "./
 import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import type { ForumControlGrant } from "./delegation-admission.server";
-import { readPreparedTask, type TaskSnapshot as Snapshot, type PreparedStep as Step, type PreparedTarget as Target, type PreparedManifest as Manifest } from "./prepared-task.server";
+import { readPreparedTask, taskDependenciesConflict, type TaskSnapshot as Snapshot, type PreparedStep as Step, type PreparedTarget as Target, type PreparedManifest as Manifest } from "./prepared-task.server";
 
 type Args = Record<string, unknown>;
 type GetArtifact = PostgresOverviewRequests["readArtifact"];
@@ -313,12 +313,10 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           if (canonicalJson(current) !== canonicalJson({
             target: step.target, preconditions: step.preconditions, consequences: step.consequences, dependencies: step.dependencies,
           })) throw stale("inspection-changed");
-          for (const key of current.dependencies) {
-            if (mode === "bulk" && priorGroupResources.has(key)) throw conflict("dependent-bulk-targets");
-            currentGroupResources.add(key);
-          }
+          if (mode === "bulk" && taskDependenciesConflict(priorGroupResources, current.dependencies)) throw conflict("dependent-bulk-targets");
+          current.dependencies.forEach(key => currentGroupResources.add(key));
           const after = steps.flatMap((previous, index) =>
-            previous.dependencies.some(key => current.dependencies.includes(key)) ? [index] : []);
+            taskDependenciesConflict(previous.dependencies, current.dependencies) ? [index] : []);
           steps.push({ ...step, ...(after.length ? { after } : {}) });
         }
         currentGroupResources.forEach(key => priorGroupResources.add(key));
