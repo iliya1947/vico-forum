@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — author handoff complete; Мира (coordinator review pending, Draft #412)**.
+- Активно: **P3 interaction matrix — coordinator HOLD; correction → Лена, Draft #412**. Source review завершён; first coordinator CI `46737231591`: database SUCCESS, checks FAILURE at lint before downstream checks.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -159,6 +159,42 @@ Coordinator whole-P2 review:
 
 Authored scenario groups and shared-handler contracts are evidence of implementation scope, **not executed PASS results**. Native layout/keyboard/clipboard/dialog mechanics, browser new tab/refresh/Back/Forward, actual artifact and anti-drift acceptance belong to P4. Platform boundaries in jsdom are simulated; no test, typecheck, build, CI, browser or acceptance execution by Лена. No external execution claims.
 
+### P3 coordinator review — HOLD / correction package
+
+Мира завершила полный bounded source-review P2→P3 на exact `985fc58b12659c1e4058c30bafb0f7cef7135009` до запуска CI.
+
+Source verdict before CI:
+- all 87 generated route IDs and 29 action-route exports/3 clientAction exports are source-driven and matched by the P3 inventories;
+- command catalogue was reconciled against the actual Topic/Help, structure, complaints, measures, settings, authorization and visible Auth surfaces. Automatic translation/read-state intents are emitted by the real mounted components/effects rather than duplicated test handlers;
+- interaction scenarios use the real shared routes/UI/client handlers and observe authoritative P2 state/results; no blanket blocker, duplicate preview product layer, broad `any`, generic success, external provider/DB runtime, secrets or Stage-6 activation was found;
+- previously logged P3 defects (actor-switch identity, transport-before-import, stale actionData, exceptional cleanup) are corrected in the reviewed head;
+- `ui-preview:p3-build` is not part of current CI, but this is **not a P3 blocker**: PLAN assigns real candidate/browser-artifact build acceptance to P4. P4 must make the candidate artifact/build an actual acceptance input.
+
+Coordinator CI `46737231591` on unchanged exact head:
+- **database SUCCESS**: clean PostgreSQL 17, schema/privilege/provisioning checks, Worker build/smokes, Complaints, AccountState and Owner smokes all passed;
+- **checks FAILURE at Lint**, so Typecheck, P0/P1 proofs, Test and subsequent build steps were skipped and are not evidence yet;
+- lint reported 10 errors, all in P3-changed files. One unrelated pre-existing warning in `app/forum/ui.test.tsx` is outside the P3 diff and is not part of this correction.
+
+Complete correction package:
+1. `app/forum/markdown.tsx:328` — `no-control-regex` on the new local-forum-link control-character regexp. Preserve the same rejection of control characters and production/preview link semantics without disabling the lint rule.
+2. `app/ui-preview/p3/forum-interactions.test.tsx` — seven lint errors:
+   - line 180: unused `_url` and `_fileName`;
+   - line 181: unused `_url`;
+   - line 207: `preserve-caught-error` when combining mount failure with cleanup failure; preserve both failures/causality and the existing exhaustive cleanup guarantee;
+   - line 1190: unused `_text`;
+   - line 2305: `no-useless-assignment` for initial `postedId`;
+   - line 2748: unused `_text`.
+3. `app/ui-preview/p3/provider-navigation.test.ts:27,42` — two unused `_path` callback parameters.
+
+No other confirmed current-stage source blocker was found in the complete review. Do not broaden the correction into P4/browser work or unrelated lint cleanup.
+
+After correction:
+- Lena self-checks the whole corrective diff and hands the new stable exact #412 head to Mira;
+- Lena does **not** run PR CI;
+- Mira re-reviews the new exact head, then reruns the full coordinator CI. Because the first checks job stopped at lint, downstream Typecheck/Test/build results remain unknown until that rerun.
+
+**P3 coordinator status: HOLD.**
+
 ### Next authorized step
 
-**Мира — P3 bounded coordinator checkpoint** on this exact #412 head under AGENTS.md. Review the complete current diff and PLAN P3 gate, including the original-control/result correspondence and production defaults; resolve any confirmed blockers before applicable checks. Only coordinator PASS permits assignment of P4. P4/P5, merge/deploy and Stage 6 have not started. Лена STOP.
+**Лена — apply the complete P3 lint correction package above on Draft #412 and hand the new exact head back to Mira.** P4/P5, merge/deploy and Stage 6 remain stopped.
