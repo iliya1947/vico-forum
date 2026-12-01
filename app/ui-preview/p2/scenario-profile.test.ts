@@ -7,6 +7,9 @@ import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../
 import { P0_ATTACHMENT_ID } from "../p0/attachment-fixture";
 import { P0_TOPIC_ID } from "../p0/fixture";
 import { createP2RawBaseline } from "./raw-baseline";
+import { userMeasureContext } from "../../measures/request-context";
+import { loader as ownList } from "../../routes/account-measures";
+import { loader as ownDetail } from "../../routes/account-measure";
 import { createP2AuthSessionFlow } from "./session-context";
 const origin="https://vico.test";
 const seed=()=>createP2RawBaseline(new Date("2026-11-24T10:00:00Z"));
@@ -57,4 +60,21 @@ it("delays the actual upload admission; aborted work and fresh controller cannot
   const fresh=createP2AuthSessionFlow(base,"member");
   expect(await fresh.runRequest(new Request(origin+"/en"),async({context})=>
     context.get(forumAttachmentStoreContext).listDraftAttachments(actor,contextKey,operation))).toEqual([]);
+});
+
+it("uses shared raw measures for the selectable active/expired profile without modifying baseline",async()=>{
+  const base=seed(),before=JSON.stringify(base),member=base.actorIds.member;
+  const flow=createP2AuthSessionFlow(base,"member","existing",undefined,"baseline",{measures:"active-and-expired"});
+  const request=new Request(origin+"/en/account/measures");
+  await flow.runRequest(request,async({context})=>{
+    const result=await ownList({context,params:{locale:"en"}});
+    expect(result.data.measures.map(row=>row.status)).toEqual(["active","expired"]);
+    const expired=result.data.measures.find(row=>row.status==="expired")!;
+    const detail=await ownDetail({context,params:{locale:"en",measureId:expired.id}});
+    expect(detail.data.measure).toMatchObject({pendingAppeal:false,usedAppeals:1,appeals:[{status:"moot"}]});
+    expect(await context.get(userMeasureContext).activeRestrictions(member)).toEqual(["profile.edit"]);
+  });
+  expect(JSON.stringify(base)).toBe(before);
+  const fresh=createP2AuthSessionFlow(base,"member");
+  expect((await fresh.runRequest(request,({context})=>ownList({context,params:{locale:"en"} }))).data.measures).toEqual([]);
 });

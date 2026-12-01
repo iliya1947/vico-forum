@@ -122,6 +122,165 @@ async function openTools(selector:string){
   return details;
 }
 
+type OwnMeasureData=Awaited<ReturnType<typeof import("../../routes/account-measure").loader>>["data"];
+type AdminMeasureData=Awaited<ReturnType<typeof import("../../routes/admin-measure").loader>>["data"];
+type OwnMeasuresData=Awaited<ReturnType<typeof import("../../routes/account-measures").loader>>["data"];
+
+describe("P3 actual measure and appeal controls",()=>{
+  it("moves between exact target, own list, pending queue, review and History with independent restrictions",async()=>{
+    const f=await mount("/en/admin/measures","owner",false,{measures:"active-and-expired"});
+    const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+    const expiredId="ba0869ee-a2a4-4f6a-b133-197e5ae62f3c";
+    const activeId="ba0869ee-a2a4-4f6a-b133-197e5ae62f3d";
+    const target="/en/admin/measures?target="+encodeURIComponent(member.identity.id);
+    const own=(id:string)=>"/en/account/measures/"+id;
+    const admin=(id:string)=>"/en/admin/measures/"+id;
+    const ownData=()=> (f.router.state.loaderData["routes/account-measure"] as OwnMeasureData).measure;
+    const adminData=()=> (f.router.state.loaderData["routes/admin-measure"] as AdminMeasureData).measure;
+    const list=()=> (f.router.state.loaderData["routes/account-measures"] as OwnMeasuresData).measures;
+    function toggle(form:HTMLFormElement,key:string,checked:boolean){
+      const box=element<HTMLInputElement>('input[name="restriction"][value='+JSON.stringify(key)+']',form);
+      if(box.checked!==checked)fireEvent.click(box);
+      expect(box.checked).toBe(checked);
+    }
+    async function switchTo(actor:"member"|"owner",destination:string){
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        if(actor==="member"){
+          expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
+        }else{
+          const start=await auth("sign-in/social",{provider:"google",callbackURL:destination,errorCallbackURL:"/en/sign-in"});
+          expect(start.status).toBe(200);
+          const envelope=await start.json() as {url:string};
+          const callback=new URL(envelope.url);
+          expect(callback.origin).toBe(origin);
+          expect(callback.pathname).toBe("/api/auth/callback/google");
+          const result=await window.fetch(callback.href,{redirect:"manual"});
+          expect(result.status).toBe(302);
+          expect(result.headers.get("Location")).toBe(destination);
+        }
+        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(f.baseline.actorIds[actor]);
+        await f.router.navigate(destination);
+      });
+      expect(f.router.state.errors).toBeNull();
+    }
+    try{
+      const find=await visible<HTMLFormElement>("form.admin-forum-search");
+      fireEvent.change(element("#measure-target",find),{target:{value:member.identity.id}});
+      await clickSubmit(find);
+      await waitFor(()=>expect(f.router.state.location.search).toBe(new URL(target,origin).search));
+      let create=await waitFor(()=>intentForm("create"));
+      expect(document.querySelector('a[href='+JSON.stringify(admin(expiredId))+']')).not.toBeNull();
+      expect(document.querySelector('a[href='+JSON.stringify(admin(activeId))+']')).not.toBeNull();
+      fireEvent.change(element("#measure-create-reason",create),{target:{value:"Missing restriction"}});
+      await clickSubmit(create);
+      await waitFor(()=>expect(f.router.state.actionData?.["routes/admin-measures"]).toMatchObject({error:"invalid"}));
+      create=await waitFor(()=>intentForm("create"));
+      fireEvent.change(element("#measure-create-reason",create),{target:{value:"P3 publication restriction"}});
+      const publication=element<HTMLInputElement>('input[name="restriction"][value="topics.create"]',create).closest("fieldset")!;
+      const group=element<HTMLInputElement>('input[type="checkbox"]:not([name])',publication);
+      fireEvent.click(group);
+      expect(Array.from(publication.querySelectorAll<HTMLInputElement>('input[name="restriction"]')).every(box=>box.checked)).toBe(true);
+      toggle(create,"replies.create",false);
+      toggle(create,"attachments.upload",false);
+      expect(group.indeterminate).toBe(true);
+      fireEvent.change(element("[data-measure-expiry-mode]",create),{target:{value:"duration"}});
+      fireEvent.change(element("[data-measure-expiry-amount]",create),{target:{value:"2"}});
+      fireEvent.change(element("[data-measure-expiry-unit]",create),{target:{value:"hours"}});
+      const id=element<HTMLInputElement>('input[name="measureId"]',create).value;
+      const before=Date.now();
+      await clickSubmit(create);
+      await waitFor(()=>expect(f.router.state.location.pathname).toBe(admin(id)),{timeout:10_000});
+      expect(adminData()).toMatchObject({id,status:"active",version:1,restrictions:["topics.create"]});
+      expect(Date.parse(adminData().expiresAt!)).toBeGreaterThanOrEqual(before+2*60*60*1000-1000);
+      await switchTo("member","/en/account/measures");
+      expect(list()).toEqual(expect.arrayContaining([
+        expect.objectContaining({id,status:"active"}),expect.objectContaining({id:activeId,status:"active"}),
+        expect.objectContaining({id:expiredId,status:"expired",pendingAppeal:false})]));
+      fireEvent.click(await visible('a[href='+JSON.stringify(own(expiredId))+']'));
+      await visible("#measure-info-title");
+      expect(ownData()).toMatchObject({status:"expired",appeals:[{status:"moot"}]});
+      expect(document.querySelector('input[name="intent"][value="appeal"]')).toBeNull();
+      expect(ownData()).not.toHaveProperty("issuerId");
+      await f.go("/en/sections/sample-section");
+      await visible(".section-heading");
+      expect(document.querySelector(".section-create-form")).toBeNull();
+      await f.go("/en/account/measures");
+      fireEvent.click(await visible('a[href='+JSON.stringify(own(id))+']'));
+      await visible("#measure-appeal-body");
+
+      async function appeal(ordinal:number){
+        const form=intentForm("appeal");
+        const appealId=element<HTMLInputElement>('input[name="appealId"]',form).value;
+        fireEvent.change(element("#measure-appeal-body",form),{target:{value:"P3 appeal "+ordinal}});
+        await clickSubmit(form);
+        await waitFor(()=>expect(ownData()).toMatchObject({usedAppeals:ordinal,pendingAppeal:true}));
+        expect(document.querySelector("#measure-appeal-body")).toBeNull();
+        return appealId;
+      }
+      async function review(appealId:string,outcome:"rejected"|"accepted",remedy?:"change"|"lift"){
+        await switchTo("owner","/en/admin/measures");
+        const link=await visible('a[href='+JSON.stringify(admin(id)+"#measure-review-"+appealId)+']');
+        fireEvent.click(link);
+        const form=await waitFor(()=>intentForm("review",document,{appealId}));
+        fireEvent.change(element('select[name="outcome"]',form),{target:{value:outcome}});
+        if(remedy){
+          fireEvent.change(element('select[name="remedy"]',form),{target:{value:remedy}});
+          if(remedy==="change"){
+            toggle(form,"topics.create",false);
+            toggle(form,"replies.create",true);
+            fireEvent.change(element("[data-measure-expiry-mode]",form),{target:{value:"permanent"}});
+          }
+        }
+        fireEvent.change(element('textarea[name="explanation"]',form),{target:{value:"P3 "+outcome+" "+(remedy??"review")}});
+        await clickSubmit(form);
+        await waitFor(()=>expect(adminData().appeals.find(row=>row.id===appealId)).toMatchObject({status:outcome,remedy:remedy??null}));
+        expect(document.querySelector("#measure-review-"+appealId)).toBeNull();
+      }
+      const first=await appeal(1);
+      await review(first,"rejected");
+      expect(adminData()).toMatchObject({version:1,status:"active",restrictions:["topics.create"]});
+      await switchTo("member",own(id));
+      const second=await appeal(2);
+      await review(second,"accepted","change");
+      expect(adminData()).toMatchObject({version:2,status:"active",restrictions:["replies.create"],expiresAt:null});
+      const change=intentForm("change");
+      toggle(change,"replies.create",false);
+      toggle(change,"attachments.upload",true);
+      fireEvent.change(element("#measure-change-reason",change),{target:{value:"P3 explicit change"}});
+      await clickSubmit(change);
+      await waitFor(()=>expect(adminData()).toMatchObject({version:3,restrictions:["attachments.upload"]}));
+      await switchTo("member","/en/sections/sample-section");
+      await visible(".section-create-form");
+      await f.go(own(id));
+      const third=await appeal(3);
+      await review(third,"accepted","lift");
+      expect(adminData()).toMatchObject({version:4,status:"lifted",usedAppeals:3});
+      expect(document.querySelector('input[name="intent"][value="change"],input[name="intent"][value="lift"]')).toBeNull();
+      await f.go(target);
+      fireEvent.click(await visible('a[href='+JSON.stringify(admin(activeId))+']'));
+      const lift=await waitFor(()=>intentForm("lift"));
+      fireEvent.change(element("#measure-lift-reason",lift),{target:{value:"P3 independent measure lift"}});
+      await clickSubmit(lift);
+      await waitFor(()=>expect(adminData()).toMatchObject({id:activeId,status:"lifted",version:2}));
+      await f.go("/en/admin/history");
+      await visible(".admin-history-events");
+      const events=(f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events.filter(row=>row.change.targetId===id);
+      expect(events.map(row=>row.change.action)).toEqual(["measure.appealResolved","measure.changed","measure.appealResolved","measure.appealResolved","measure.created"]);
+      await switchTo("member","/en/account/measures");
+      expect(list()).toEqual(expect.arrayContaining([expect.objectContaining({id,status:"lifted"}),
+        expect.objectContaining({id:activeId,status:"lifted"}),expect.objectContaining({id:expiredId,status:"expired"})]));
+      await f.go(own(id));
+      expect(ownData()).toMatchObject({usedAppeals:3,status:"lifted",pendingAppeal:false});
+      expect(document.querySelector("#measure-appeal-body")).toBeNull();
+      await act(async()=>{await f.router.navigate("/en/admin/measures");});
+      await visible('.system-state[data-status="403"]');
+    }finally{f.close();}
+  },90_000);
+});
+
 describe("P3 administrative interactions through original product forms",()=>{
   it("creates, renames, reorders and reparents real containers, moves a topic via its private picker and reads History",async()=>{
     const f=await mount("/en/admin/forum","owner");
