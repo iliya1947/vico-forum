@@ -1,7 +1,7 @@
 import type { Client } from "pg";
 import { isBoundOwner } from "../app/authorization/owner";
 import { AuthorizationService } from "./authorization-service";
-import { PostgresAuthorizationRepository, AuthorizationForbiddenError, AuthorizationNotFoundError } from "./authorization-repository";
+import { PostgresAuthorizationRepository, AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleSlugConflictError } from "./authorization-repository";
 import { PostgresAdminHistoryReader } from "./admin-history";
 import { PostgresRegistrationSettingsRepository } from "./registration-settings";
 import { PostgresOwnerAccountLifecycleCommand } from "./owner-account-lifecycle";
@@ -47,7 +47,10 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
       "select count(*)::int count from authz_user_roles where role_id=$1", [roleId])).rows[0].count : 0;
     if (op === "delete_custom_role" && assignments) throw new AuthorizationForbiddenError();
     const slugExists = op === "create_custom_role" && (await db.query("select 1 from authz_roles where slug=$1", [args.slug])).rowCount !== 0;
-    if (slugExists) throw new AccountCommandStale("role-slug-in-use");
+    if (slugExists) {
+      if (lock) throw new AccountCommandStale("role-slug-in-use");
+      throw new AuthorizationRoleSlugConflictError("role-slug-in-use");
+    }
     return { accountCommand: true, revision: await new PostgresAdminHistoryReader(db).authorizationPosition(),
       facts: canonicalJson({ role, assignments, user: user && { id: userId, role: user.role, grants: user.grants,
         explicitAssignment: user.explicitAssignment, overrides: user.overrides }, slugExists }) };
