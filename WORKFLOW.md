@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — source review PASS; coordinator CI/acceptance authorized.** Exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537` прошёл полный повторный coordinator source/contract review всего cumulative Stage G и G-F07–G-F11 blast radius без открытых findings. Runtime/connected PASS ещё не заявлен. Stage H blocked до итогового coordinator checkpoint.
+**Stage G #411 — HOLD after coordinator runtime pass.** Exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537` source-review PASS, but coordinator CI/acceptance confirmed two fixture/test blockers: G-F12 parity bigint ordering and G-F13 actual native OAuth token-bucket isolation. G-F01–G-F11 remain source-closed. Stage H blocked.
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
-- Coordinator checkpoint G — source review PASS on `6b32c1bcc539e0a23822e76c5956c8b2a01be537`; G-F01–G-F11 source-closed. Coordinator CI/acceptance разрешены, итоговый PASS/HOLD будет только после проверки exact-head workflow evidence.
+- Coordinator checkpoint G — HOLD on `6b32c1bcc539e0a23822e76c5956c8b2a01be537`: source review PASS; runtime found G-F12–G-F13. CI checks SUCCESS; CI database FAILURE only on G-F12; 10/10 sibling connected/regression acceptance SUCCESS; Forum-control acceptance FAILURE only at G-F13 final token mint.
 - По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #411 exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`, затем проверяет все реально запущенные workflow/job/acceptance результаты и логи обязательных Stage-G markers. При любом failure сначала диагностика причины и полный correction package; при clean exact-head evidence — итоговый coordinator checkpoint Stage G. Stage H до этого не начинать.
+Лена исправляет **единым correction package G-F12–G-F13** по `stages/G/REVIEW.md`: numeric/identity-stable History/lifecycle ordering in the 13-write parity proof; actual disposable Better Auth `/oauth2/token` bucket isolation for the final-session acceptance boundary without disabling native limiting or weakening final assertions. После полного author source self-check Лена передаёт один новый stable exact head #411. **Лена CI/acceptance не запускает.** После handoff Мира снова выполняет whole-Stage source/blast-radius review; coordinator CI/acceptance разрешены только после source-clean review. Stage H не начинать.
 
 ## Независимая финальная проверка
 
