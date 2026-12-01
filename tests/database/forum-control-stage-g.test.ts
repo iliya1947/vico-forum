@@ -5,10 +5,10 @@ import { PostgresOverviewRequests, type OverviewRequestRow } from "../../app/for
 import type { ForumControlOAuthConfig } from "../../app/forum-control/oauth-provider.server";
 import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
 import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
-import { canonicalJson } from "../../app/forum-control/transport-wire.server";
+import { canonicalJson, isRecord } from "../../app/forum-control/transport-wire.server";
 import { sha256Text } from "../../app/localization/fingerprint";
 import { readPreparedTask, taskDependenciesConflict, type PreparedManifest, type PreparedStep } from "../../app/forum-control/prepared-task.server";
-import { classifyReadFailure } from "../../app/forum-control/canonical-reads.server";
+import { classifyReadFailure, createCanonicalReads, sameReadProjection } from "../../app/forum-control/canonical-reads.server";
 import { accountDependencies, accountTarget } from "../../app/forum-control/account-command.server";
 import { prepareAccountCommand, type AccountWriteTool } from "../../db/account-command";
 import { AuthorizationService } from "../../db/authorization-service";
@@ -265,5 +265,60 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(await dispatch(prepared)).toEqual(receipt);
     expect((await db.query("select id from owner_events where correlation_id=$1", [receipt.commandId])).rows.map(r => r.id)).toEqual([receipt.eventId]);
     expect((await db.query('select retain_at_least_until >= ((deactivated_at at time zone \'UTC\')+interval \'1 year\') at time zone \'UTC\' valid from "user" where id=$1', [target])).rows[0].valid).toBe(true);
+  });
+
+  it("distinguishes private profile observation time from actual account changes", async () => {
+    const scopedUrl = new URL(url!);
+    scopedUrl.searchParams.set("options", "-c search_path=" + schema);
+    const reads = createCanonicalReads({ connectionString: scopedUrl.href, ownerUserId: owner, cursorSecret: "g-private-profile-fixture" });
+    const tool = "read_owner_user_private_profile";
+    async function snapshot() {
+      const result = await reads.read(tool, { userId: target }, grant);
+      if (result.status !== "read-ok" || !isRecord(result.result.projection)) throw new Error("Expected private profile");
+      expect(result.result.projection.targetUserId).toBe(target);
+      return result.result.projection;
+    }
+    const first = await snapshot();
+    await db.query("select pg_sleep(0.02)");
+    const second = await snapshot();
+    expect(second.observedAt).not.toBe(first.observedAt);
+    expect(canonicalJson(second)).not.toBe(canonicalJson(first));
+    expect(sameReadProjection(tool, first, second)).toBe(true);
+    expect(sameReadProjection("read_user_profile", first, second)).toBe(false);
+    expect(sameReadProjection(tool, first, { ...second, observedAt: null })).toBe(false);
+    expect(sameReadProjection(tool, null, second)).toBe(false);
+
+    const sessionId = crypto.randomUUID(), token = crypto.randomUUID();
+    await db.query("insert into session(id,user_id,token,expires_at,updated_at) values($1,$2,$3,now()+interval '1 hour',now())", [sessionId, target, token]);
+    const withSession = await snapshot();
+    expect(withSession.sessionCounts).toMatchObject({ active: "1", expiredRetained: "0" });
+    expect(withSession.sessions).toMatchObject([{ id: sessionId, status: "active" }]);
+    expect(JSON.stringify(withSession)).not.toContain(token);
+    expect(sameReadProjection(tool, second, withSession)).toBe(false);
+
+    await db.query("update session set expires_at=now()-interval '1 second' where id=$1", [sessionId]);
+    const expired = await snapshot();
+    expect(expired.sessions).toMatchObject([{ id: sessionId, status: "expired-retained" }]);
+    expect(expired.sessionCounts).toMatchObject({ active: "0", expiredRetained: "1" });
+    expect(sameReadProjection(tool, withSession, expired)).toBe(false);
+
+    await webAuthorization.setUserOverride(owner, target, "forum.topic.pin", "allow");
+    const history = await snapshot();
+    expect(history.history).not.toEqual(expired.history);
+    expect(history.lifecycle).toEqual(expired.lifecycle);
+    expect(history.sessions).toEqual(expired.sessions);
+    expect(sameReadProjection(tool, expired, history)).toBe(false);
+
+    const receipt = await single("deactivate_account", { userId: target });
+    expect(receipt).toMatchObject({ status: "committed", changed: true });
+    const deactivated = await snapshot();
+    expect(deactivated.lifecycle).toMatchObject({ status: "deactivated", deactivatedAt: receipt.deactivatedAt,
+      retainAtLeastUntil: receipt.retainAtLeastUntil });
+    expect(sameReadProjection(tool, history, deactivated)).toBe(false);
+    await db.query("select pg_sleep(0.02)");
+    const retained = await snapshot();
+    expect(retained.observedAt).not.toBe(deactivated.observedAt);
+    expect(sameReadProjection(tool, deactivated, retained)).toBe(true);
+    expect(await reads.read(tool, { userId: target }, { ...grant, userId: target })).toMatchObject({ status: "denied" });
   });
 });
