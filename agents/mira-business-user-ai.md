@@ -102,3 +102,21 @@ External provider/U5/U6/production/tasks #1/#3 remain out of scope. Production f
 7. Задачи №1 ChatGPT-control и №3 Admin/Moderation AI не смешивать с этой передачей.
 
 Текущий U4 HOLD/F01–F04 и #414 остаются без изменений до handoff Ады и coordinator PASS.
+
+
+## U4 checkpoint 5 — HOLD / correction 2
+
+Reviewed correction-1 exact #414 head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`. [Review](../stages/user-ai/U4-REVIEW.md)
+
+1. Full correction source-review completed before runtime; F01/F02/F03 source fixes are consistent with the assigned contracts and F04 is source/runtime closed.
+2. **U4-F05 OPEN:** main Typecheck fails with four TS2742 declaration-portability errors on exported `loader/action` in `app/routes/consultant.ts` and `app/routes/search-related.ts`. Use explicit portable route return annotations; no undici dependency / tsconfig weakening / casts.
+3. **U4-F06 OPEN:** new real-PG Consultant-session and Editor-permission late-admission regressions fail at their positive control because the fixture omits mandatory `authorizationOwnerContext`. Search session, Help session and Help permission cases PASS. Repair the canonical context fixture; do not bypass the real action/disclosure.
+4. Main CI #10094: Lint PASS, Typecheck FAIL F05; Test/Build/UI-preview/metadata/Drizzle not reached.
+5. DB: 124/125 files, 2022/2024 tests; exactly two F06 failures in retrieval-index, all U3 retrieval + existing U4 fixture tests pass. Post-test manifest/privilege/Worker DB gates not reached.
+6. All 24 actually executing connected acceptance SUCCESS, active=0, including dedicated U4 browser #4.
+7. One aggregate correction F05–F06 only; no partial handoff.
+8. U4 not PASS, #414 no merge. U5/U6 blocked; after U4 PASS ownership remains Business-Лёва.
+
+### Active assignment
+
+Ада fixes F05+F06, preserves F01–F04 correction, re-audits whole U4 and same-class route-export/context-fixture contracts, then hands one stable exact #414 head. Ada does not run/analyze CI/acceptance.

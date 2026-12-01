@@ -944,3 +944,60 @@ U5 blocked. #414 no merge. No external provider/production action/tasks #1/#3.
 ## U4 correction 1 — handoff
 
 Aggregate F01–F04 correction published at exact head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`; available whole-U4 author source-level re-audit completed. [Evidence and limits](../stages/user-ai/U4-RESULT.md). Next owner Business-Мира for full repeated checkpoint. No CI/acceptance run or analysis by Ada; U5/U6 blocked until PASS and assigned to Business-Лёва. No merge.
+
+
+## U4 correction 2 assignment — F05–F06, 01.12.2026
+
+Business-Мира completed repeated checkpoint 5 on correction-1 exact head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`. Decision: **HOLD**. [Review](../stages/user-ai/U4-REVIEW.md)
+
+F01–F03 source corrections remain accepted; F04 is closed by actual project Lint. Do not reopen or redesign them without a concrete new defect.
+
+### U4-F05 — route TypeScript export portability
+
+Main CI #10094 Lint PASS, then Typecheck reports exactly four TS2742 errors:
+1. `app/routes/consultant.ts` exported `loader`;
+2. `app/routes/consultant.ts` exported `action`;
+3. `app/routes/search-related.ts` exported `loader`;
+4. `app/routes/search-related.ts` exported `action`.
+
+Their inferred exported types require a private pnpm `undici-types` path and cannot be emitted portably.
+
+Correction:
+1. add explicit portable return types for these resource-route exports;
+2. preserve current HTTP/status/header behavior;
+3. no direct undici import/dependency, no tsconfig/composite weakening, no `any`/unsafe cast workaround;
+4. scan all U4 route/module exports newly covered by the node composite for the same class.
+
+### U4-F06 — real-PG late-admission fixture misses mandatory context
+
+Two new tests fail before their assigned mutation boundary:
+- revoked exact session on Consultant;
+- persisted permission downgrade on Editor.
+
+Both fail with `No value found for context` from `createConsultantDependencies.disclosure()` because `tests/database/forum-retrieval-index.test.ts` correction fixture does not set `authorizationOwnerContext`.
+
+Correction:
+1. make the test RouterContextProvider match the mandatory production Owner-binding context contract while keeping the fixture actor non-Owner;
+2. do not catch/suppress the context error or mock around disclosure;
+3. positive control must prove the real Consultant/Editor action returns protected U4 output before mutation;
+4. after paused retrieval, mutate persisted session / permission state and prove resumed output is rejected/fallback;
+5. scan all correction-1 production-like RouterContextProvider fixtures for the same missing-context class.
+
+Current real-PG evidence:
+- Search exact-session revoke PASS;
+- Help exact-session revoke PASS;
+- Help permission downgrade PASS;
+- Consultant session + Editor permission are invalid tests until F06 is repaired.
+
+### Mandatory author self-check
+
+After both fixes:
+1. re-read the whole U4 result against accepted U3 and checkpoint-4/5 findings;
+2. recheck F01–F04 for accidental regression;
+3. recheck route exports, TS composite reachability and all mandatory Router contexts;
+4. recheck late admission, re-arm and stale-response fences across Search/Help/Consultant/Editor;
+5. search for additional same-class defects; fix all confirmed findings before handoff;
+6. hand one stable exact #414 head to Business-Мира;
+7. do not run/analyze CI/acceptance.
+
+U4 not PASS. U5/U6 remain blocked and after U4 PASS belong to Business-Лёва.

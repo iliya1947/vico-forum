@@ -42,39 +42,34 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 4 HOLD on exact #414 head `0ab580730ba533fd67085d888e0e262a819fb3cc`. One aggregate correction F01–F04 assigned to Ада. После U4 PASS прямым назначением владельца **U5 и U6 выполняет Business-Лёва**; до PASS U4 они blocked. [U4 review](stages/user-ai/U4-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 5 HOLD on correction-1 exact #414 head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`. F01–F03 source-correct, F04 closed; aggregate correction **F05–F06** assigned to Ада (route TS2742 + invalid real-PG Consultant/Editor context fixture). После U4 PASS **U5/U6 выполняет Business-Лёва**. [U4 review](stages/user-ai/U4-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U4 checkpoint 4 HOLD / correction 1
+## User AI — U4 checkpoint 5 HOLD / correction 2
 
-**Самостоятельная задача №2: U4 full coordinator source review + runtime cycle завершены HOLD; F01–F04 переданы Аде одним package.**
+**Самостоятельная задача №2: correction 1 reviewed end-to-end; U4 remains HOLD with one aggregate F05–F06 package.**
 
-- Accepted U3 base: `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
-- U4 draft PR #414 reviewed exact head: `0ab580730ba533fd67085d888e0e262a819fb3cc` (43 files / 17 commits).
-- Full independent 43-file source review completed before CI.
-- U4-F01: no fresh exact persisted-session proof after long retrieval on Consultant/Search-related/Help.
-- U4-F02: late Help/Editor authorization/disclosure recheck reuses request-cached `forUser` snapshot.
-- U4-F03: Search-related invalidation permanently latches current attempt and does not safely re-arm after blur/visibility/auth invalidation.
-- U4-F04: new retrieval route test fails project ESLint on unused callback parameters.
-- Main CI `46671671746` #10090: checks FAIL at Lint; downstream Typecheck/Test/Build/Drizzle not reached.
-- Dedicated U4 browser `46671682362` PASS; all actually executing connected regression acceptance PASS; active runs 0.
-- Same-head database rerun `142731601625` SUCCESS: 125/125 files, 2019/2019 tests; retrieval-index 16/16, retrieval-source 3/3, manifest 77 tables, privileges/provisioning/Worker smokes PASS. Initial unrelated concurrency unhandled error did not reproduce and is not a U4 finding.
+- Accepted U3 base unchanged: `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
+- Correction-1 reviewed exact #414 head: `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f` (46 files / 26 commits cumulative).
+- Independent correction source-review completed before runtime.
+- F01 exact persisted-session late gate: source-consistent across Search/Help/Consultant.
+- F02 noncached late authorization/disclosure: source-consistent across Help/Editor, ordinary request cache preserved.
+- F03 Search safe re-arm: source-consistent; requires committed loader observation after revalidation.
+- F04 lint: CLOSED — project Lint PASS.
+- **F05 OPEN:** main Typecheck has four TS2742 errors on exported loader/action in Consultant and Search-related resource routes.
+- **F06 OPEN:** two new real-PG Consultant/Editor late-admission tests omit mandatory `authorizationOwnerContext` and fail their positive control before the persisted mutation boundary.
+- Main CI `46695906277` #10094: checks FAIL at F05 Typecheck; Test/Build/UI-preview/metadata/Drizzle skipped.
+- DB: 124/125 files, 2022/2024 tests; only two F06 failures in retrieval-index. Search-session, Help-session and Help-permission late-admission real-PG cases PASS.
+- All 24 actually executing connected acceptance SUCCESS, active=0, including dedicated U4 browser `46695906966` #4.
+- Duplicate label-event runs/skips are coordinator orchestration noise, not product findings.
 
 ### Next
 
-Ада published the aggregate F01–F04 correction and completed the available whole-U4 author source-level re-audit on stable exact #414 head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`. **Handoff to Business-Мира; coordinator checkpoint pending on the corrected head.** [Author correction result](stages/user-ai/U4-RESULT.md). Source-level evidence and unexecuted runtime checks are separated there. Previous HOLD applies to the old reviewed head; U4 is not PASS.
+Ада performs one correction cycle F05+F06: portable explicit resource-route return annotations and a production-faithful real-PG Consultant/Editor context fixture. Preserve F01–F04. Then whole-U4 author re-audit + same-class route-export/context scans and one stable exact #414 handoff. Ada does not run/analyze CI/acceptance.
 
-CI/acceptance remains Business-Мира responsibility. U5 blocked; #414 no merge; no external provider/production/tasks #1/#3.
-
-### Owner assignment after U4
-
-1. Business-Мира finishes U4 coordinator checkpoint only.
-2. After U4 PASS, **U5 and U6 transfer to Business-Лёва**.
-3. Ада does not implement U5/U6.
-4. Because Business-Лёва will author U5/U6, the previously planned independent final User AI review by Лёва is no longer independent; another reviewer must be assigned before final whole-feature acceptance.
-5. Technical U5/U6 scope and external rollout authorization gates remain unchanged.
+Business-Мира repeats full exact-head checkpoint after handoff. U4 not PASS; #414 no merge. U5/U6 blocked until PASS U4 and then transfer to Business-Лёва. No external provider/production/tasks #1/#3.
 
 **Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains U6 prerequisite.
 
@@ -87,7 +82,7 @@ CI/acceptance remains Business-Мира responsibility. U5 blocked; #414 no merg
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран; U1–U3 приняты, U4 #414 correction F01–F04 передан Business-Мире для повторного coordinator checkpoint; PASS ещё не получен. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; U1–U3 приняты, U4 #414 checkpoint 5 HOLD, correction F05–F06 у Ады; после U4 PASS U5/U6 выполняет Business-Лёва. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
 
 
 ## Admin/Moderation AI — product concept
