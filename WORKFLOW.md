@@ -6,10 +6,11 @@
 - Канонический технический маршрут — `PLAN.md`; delivery mode: stacked `P0 → P1 → P2 → P3 → P4 → P5`, затем P6 после merge.
 - P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — coordinator PASS.
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
-- P2 #385 принят через **B14** exact `5bd3e245dda077938c0b352becce275b8dc423cd`.
+- P2 bounded stages B1–B15 завершены; последний coordinator PASS — **B15** exact `57637a768ce71161289b20c7e088a9e54c19b015`. Whole-P2 gate ещё не выполнен.
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
-- Активно: **P2-B15 Auth-mail / Observability / P2 closeout → Мира (coordinator review)**. P3 не начинать до B15 coordinator PASS и whole-P2 gate.
+- B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
+- Активно: **whole-P2 coordinator gate → Мира**. P3 не начинать до whole-P2 PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -23,7 +24,7 @@
 | PASS | B12 Complaints | 4 Complaints contexts | B11 |
 | **PASS** | **B13 Localization** | registry/UI/content/generation contexts | B12 |
 | **PASS** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
-| **REVIEW** | **B15 Auth-mail / Observability / P2 closeout** | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
+| **PASS** | **B15 Auth-mail / Observability / P2 closeout** | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
 
 **Переход фиксирован:** B14 → B15 → whole-P2 coordinator gate → P3.
 
@@ -81,7 +82,7 @@ B14 readiness:
 
 Не входят в B14: auth-mail/attempt collector/P2 closeout (B15), P3 interaction matrix, Stage 6 external infrastructure.
 
-## 5. B15 — Auth-mail / Observability / P2 closeout — REVIEW
+## 5. B15 — Auth-mail / Observability / P2 closeout — coordinator PASS
 
 Current main exact `915460d7ca5e06c3209d36748b055513f5435815`. This group is already fixed by PLAN/WORKFLOW; do not rediscover or split it into a new plan.
 
@@ -109,8 +110,12 @@ B15 acceptance:
 - Source registration inventory: 38 Worker + 2 Auth + 2 supporting localization contexts = 42; exact source set matched, no missing or extra bindings. Added explicit all-actor runtime inventory and boundary/scenario regression cases.
 - Full bounded diff source-reviewed. CI/tests/typecheck/build were **not executed by Lena**. No checkout available for local execution. Runtime assertions await coordinator verification.
 - This is B15 implementation handoff, **not B15/P2 PASS**. P3 browser transport/interaction matrix and additional endpoint interaction coverage are not claimed; P3 not started.
-- Mira: verify exact head, bounded diff and complete applicable B15 readiness; run coordinator CI, then whole-P2 gate before P3.
+- Coordinator source review of the full B14→B15 diff found no current-stage blocker: production AuthMailRuntime is reused with fake/disabled local transport only; production RequestAttemptCollector is reused with a request-local sink and one finalization; no provider/network/Hyperdrive/Queue/R2 activation or generic success/any was introduced.
+- Scope classification checked against PLAN: complete endpoint-by-endpoint mail interaction belongs to P3; B15 appropriately proves representative real-route mail outcomes and the typed context. Attachment unavailable/delay profiles are selected at capability/operation level as PLAN §10.1 allows.
+- Context completeness check covers 38 direct Worker registrations + 2 Auth initialization contexts + 2 supporting localization contexts, and resolves all 42 across guest/member/moderator/admin/owner/inactive instances.
+- Coordinator CI `46567840604` on unchanged exact head `57637a768ce71161289b20c7e088a9e54c19b015`: checks/database SUCCESS; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
+- **B15 coordinator PASS.** Whole-P2 gate remains a separate next coordinator step; P3 is not active.
 
-## 6. Правило движения
+## 6. Следующий шаг
 
-Лена реализует весь B15 одним bounded блоком и делает source self-check → Мира проверяет полный B14→B15 diff и whole-P2 completeness, запускает применимый CI и делает coordinator checkpoint → при PASS выполняет whole-P2 gate перед P3. При установленном PLAN defect — эскалация Лёве.
+B15 coordinator PASS зафиксирован. Следующий отдельный этап — **whole-P2 coordinator gate** на stable exact `57637a768ce71161289b20c7e088a9e54c19b015`: проверить собранный P2 B1–B15 как единое основание против PLAN P2 gate и accepted P1, не переходя в P3 interaction matrix. При whole-P2 PASS активируется P3; при установленном PLAN defect — эскалация Лёве.
