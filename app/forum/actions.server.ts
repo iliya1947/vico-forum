@@ -24,13 +24,14 @@ import { visibilityActionFailure, visibilityTopicAction } from "./visibility-act
 import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
-import { forumReaderForRequest, forumRetrievalForRequest } from "./request-context";
+import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext } from "./request-context";
+import { consultantSessionBinding } from "../consultant/identity.server";
 import { publicRetrievalCards } from "./retrieval-presentation";
 import { HELP_SIMILAR_LIMIT } from "./retrieval-contract";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
-import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
+import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import {
   ContentGenerationPlanningUnavailableError,
   type ContentGenerationActionResult,
@@ -105,10 +106,16 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
         },
         limit: HELP_SIMILAR_LIMIT,
       };
-      if (!retrieval.semanticEnabled) {
+      const session = authSessionForRequest(context);
+      const assertActive = context.get(forumRetrievalAdmissionContext);
+      const binding = retrieval.semanticEnabled && session && assertActive ? await consultantSessionBinding(session) : null;
+      if (!retrieval.semanticEnabled || !session || !assertActive || !binding) {
         const { items: results } = await retrieval.lexicalSearch(searchRequest);
         return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
       }
+      const expiresAt = session.session.expiresAt;
+      if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || request.signal.aborted) return mutationFailure("unauthenticated", 401);
+      await assertActive(session.user.id);
       const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT * 2);
       if (hybrid.lexical.scope !== "help") throw new Error("unexpected retrieval scope");
       const results = hybrid.lexical.items;
@@ -117,9 +124,15 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
         Math.max(0, HELP_SIMILAR_LIMIT - results.length));
       // Native body/tag lexical checking remains under its original guard;
       // only the explicit bounded title crosses the fixture query boundary.
-      return helpSimilarQuestionsResult(results.length || related.length ? "results" : "empty", draft, results, 200, related);
+      await assertActive(session.user.id);
+      if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
+      const forbiddenNow = await requireForumPermission(context, "forum.topic.create");
+      if (forbiddenNow) return forbiddenNow;
+      return helpSimilarQuestionsResult(results.length || related.length ? "results" : "empty", draft, results, 200,
+        related.length ? { cards: related, actorId: session.user.id, binding, locale } : undefined);
     } catch (error) {
-      if (error instanceof ForumStorageUnavailableError) {
+      if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return mutationFailure("unauthenticated", 401);
+      if (error instanceof ForumStorageUnavailableError || error instanceof AccountStateUnavailableError) {
         return helpSimilarQuestionsResult("unavailable", draft, [], 503);
       }
       if (error instanceof RangeError) {
@@ -169,10 +182,10 @@ function helpSimilarQuestionsResult(
   draft: HelpQuestionDraft,
   results: HelpSimilarQuestionsActionData["results"],
   status: number,
-  related: HelpSimilarQuestionsActionData["related"] = [],
+  related?: HelpSimilarQuestionsActionData["related"],
 ) {
   return data<HelpSimilarQuestionsActionData>(
-    { operation: "helpSimilarQuestions", outcome, draft, results, ...(related.length ? { related } : {}) },
+    { operation: "helpSimilarQuestions", outcome, draft, results, ...(related?.cards.length ? { related } : {}) },
     { status },
   );
 }

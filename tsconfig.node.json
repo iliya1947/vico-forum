@@ -48,6 +48,7 @@
     "app/observability/integration-runtime.ts",
     "app/authorization/catalog.ts",
     "app/consultant/disclosure.server.ts",
+    "app/consultant/identity.server.ts",
     "app/authorization/owner.ts",
     "app/administrative-routing/addresses.ts",
     "app/admin/access.ts",

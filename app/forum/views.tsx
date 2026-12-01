@@ -16,7 +16,8 @@ import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { subscribeAuthSessionChanged } from "../auth/session-change";
 import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -1112,7 +1113,35 @@ export function HelpSolutionsView({
   const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
-  const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
+  const questionActor = useHeaderAuthUser()?.id ?? null;
+  const questionScope = JSON.stringify([locale, questionActor]);
+  const boundary = useMatches().find(match => match.id === "routes/locale-boundary")?.loaderData as
+    { consultantIdentity?: { binding?: string | null } } | undefined;
+  const helpRevalidator = useRevalidator();
+  const related = similarAction?.related;
+  const [invalidatedRelated, setInvalidatedRelated] = useState<HelpSimilarQuestionsActionData | undefined>();
+  const invalidateRelated = () => { if (related) setInvalidatedRelated(similarAction); };
+  useLayoutEffect(() => {
+    if (related && (helpRevalidator.state !== "idle" || !canAskQuestion || related.actorId !== questionActor ||
+      related.binding !== boundary?.consultantIdentity?.binding || related.locale !== locale)) {
+      setInvalidatedRelated(similarAction);
+    }
+  }, [similarAction, related, helpRevalidator.state, canAskQuestion, questionActor, boundary?.consultantIdentity?.binding, locale]);
+  useEffect(() => {
+    if (!related) return;
+    const invalidate = () => setInvalidatedRelated(similarAction);
+    const visibility = () => { if (document.visibilityState === "hidden") invalidate(); };
+    const unsubscribe = subscribeAuthSessionChanged(invalidate);
+    window.addEventListener("blur", invalidate);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      unsubscribe(); window.removeEventListener("blur", invalidate);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, [similarAction, related]);
+  const showRelated = !!related && similarAction !== invalidatedRelated && canAskQuestion &&
+    related.actorId === questionActor && related.binding === boundary?.consultantIdentity?.binding &&
+    related.locale === locale && navigation.state === "idle" && helpRevalidator.state === "idle";
   const [retainedQuestionScope, setRetainedQuestionScope] = useState<string | null>(
     canAskQuestion && questionComposerOpen ? questionScope : null,
   );
@@ -1328,6 +1357,8 @@ export function HelpSolutionsView({
           <Form
             id="help-question-create-form"
             method="post"
+            onInput={invalidateRelated}
+            onChange={invalidateRelated}
             onSubmit={event => { if (!canAskQuestion) event.preventDefault(); }}
             className="forum-write-form help-question-create-form"
             aria-labelledby="help-question-create-heading"
@@ -1400,7 +1431,7 @@ export function HelpSolutionsView({
               </div>
             </div>
 
-            {similarAction ? (
+            {similarAction && (similarAction.outcome !== "results" || similarAction.results.length > 0 || showRelated) ? (
               <section className="help-similar-results" aria-live="polite" aria-labelledby="help-similar-heading">
                 <h3 id="help-similar-heading">{t("helpSolutionsSimilarHeading")}</h3>
                 {similarAction.outcome === "results" ? (
@@ -1433,7 +1464,7 @@ export function HelpSolutionsView({
                         </li>
                       ))}
                     </ul>
-                    {similarAction.related?.length ? <RelatedTopicCards cards={similarAction.related} /> : null}
+                    {showRelated && related ? <RelatedTopicCards cards={related.cards} /> : null}
                   </>
                 ) : (
                   <p>
