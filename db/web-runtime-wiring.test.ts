@@ -13,8 +13,24 @@ describe("Stage 6 web runtime preparation wiring", () => {
 
     expect(authSource)
       .toContain("createClient: (connectionString: string) => Client = createWebClient");
+    const forumFactories = [
+      "createHyperdriveForumReader",
+      "createHyperdriveForumRetrieval",
+      "createHyperdriveForumWriter",
+    ] as const;
+    // Bind the shared default to each named capability's parameter list.
+    // A count alone can pass when one capability loses the default and an
+    // unrelated declaration gains it.
+    for (const name of forumFactories) {
+      const signature = forumSource.match(new RegExp(
+        "^export function " + name + "\\(\\r?\\n((?:[ \\t]+[^\\r\\n]*\\r?\\n)+)\\):", "m",
+      ))?.[1];
+      expect(signature, name).toBeDefined();
+      expect(signature?.split(/\r?\n/u).map(line => line.trim()), name)
+        .toContain("clientFactory: ClientFactory = () => createWebClient(connectionString),");
+    }
     expect(forumSource.match(/clientFactory: ClientFactory = \(\) => createWebClient\(connectionString\)/g))
-      .toHaveLength(2);
+      .toHaveLength(forumFactories.length);
     expect(authorizationSource)
       .toContain("const defaultPoolFactory: AuthorizationPoolFactory = createWebPool;");
   });
