@@ -836,3 +836,49 @@ G-F13 source correction больше не предполагает literal no-IP
 **SOURCE REVIEW PASS** на exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`.
 
 После полного доступного source/contract pass дополнительных current-Stage-G source blockers не подтверждено. Это не утверждение об абсолютном отсутствии неизвестных дефектов и не runtime PASS. По актуальному `AGENTS.md` coordinator CI/acceptance теперь разрешены только на этом неизменном exact head.
+
+
+## Final coordinator checkpoint — `0fb128d554cd22b95ef0f33f71f1a162f4030c97`
+
+После exhaustive source-review PASS Мира запустила coordinator-only `run:ci` и `run:acceptance` на неизменном exact implementation head.
+
+### Exact-head runtime evidence
+
+- Main CI run `46720509588` — **SUCCESS**.
+  - `checks` job `142904311062` — **SUCCESS**: migration-history guard, lint, typecheck, test, build, UI preview build, migration metadata и Drizzle schema parity.
+  - `database` job `142904310543` — **SUCCESS**.
+  - database suite: **126/126 files, 2102/2102 tests PASS**.
+  - `tests/database/forum-control-stage-g-parity.test.ts` — **PASS**, поэтому G-F12 numeric ordering correction подтверждена runtime.
+- Forum control local OAuth Chromium acceptance `46720508680`, job `142904307444` — **SUCCESS**.
+  - все Stage D/E/F markers достигнуты;
+  - все Stage G markers достигнуты;
+  - `final-token-budget-cleared-1`;
+  - final code exchange — HTTP 200;
+  - `final-token-budget-native-count-1`;
+  - sign-out — HTTP 200/success;
+  - old access — 401;
+  - replacement session не оживляет old access — 401;
+  - old refresh — 400 `invalid_grant`;
+  - no-external guard PASS;
+  - `original-session-termination` достигнут;
+  - `terminal-status-timeout` / `receipt-observation-timeout` отсутствуют.
+  Это закрывает G-F13 runtime.
+- Остальные реально запущенные connected/regression acceptance — **10/10 SUCCESS**:
+  - SA04-M2 `46720508751`;
+  - AUTH-05 `46720509097`;
+  - SA04-L3 `46720509022`;
+  - SA04-S `46720508629`;
+  - SA05 `46720508704`;
+  - SA06 `46720508600`;
+  - SA07 `46720508696`;
+  - AUTH-02b `46720508776`;
+  - SA08 `46720508709`;
+  - AP-10 isolated `46720508586`.
+- Manual PR controls `46720508853` и `46720510071` — **SUCCESS**.
+- Duplicate label-event runs с `skipped` не считаются выполненными проверками.
+
+### Coordinator result
+
+**STAGE G — PASS** на exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`.
+
+G-F01–G-F13 закрыты. После полного доступного source/contract review и полного exact-head runtime pass дополнительных current-Stage-G blocker'ов не подтверждено. Stage G завершён; следующий bounded этап по принятому PLAN — Stage H (Complaints). Реализация Stage H в рамках этого checkpoint не начинается.
