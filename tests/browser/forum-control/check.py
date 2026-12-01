@@ -1220,6 +1220,24 @@ def run():
             assert value["changed"]
         assert not any(x["permission"] == "forum.topic.pin" for x in g_auth_state()["overrides"])
         reset_introspection_budget()
+        # Exercise the remaining real authorization form actions, not a
+        # synthetic fixture writer. Equal-state result/History comparison
+        # for all thirteen operations is in the isolated PG parity matrix.
+        web_auth("createRole", slug="stage-g-web-role", displayName="Web role A")
+        web_roles = completed_tool("read_authorization_roles", {})["result"]["projection"]
+        web_role = next(r["id"] for r in web_roles if r["slug"] == "stage-g-web-role")
+        web_auth("renameRole", roleId=web_role, displayName="Web role B")
+        web_auth("roleGrants", roleId=web_role, permission=["forum.reply.create"])
+        web_auth("assignRole", userId=g_target, roleId=web_role)
+        web_auth("override", userId=g_target, permission="forum.topic.pin", effect="allow")
+        web_state = g_auth_state()
+        assert web_state["role"]["id"] == web_role and web_state["grants"] == ["forum.reply.create"]
+        assert {"permission": "forum.topic.pin", "effect": "allow"} in web_state["overrides"]
+        web_auth("override", userId=g_target, permission="forum.topic.pin", effect="inherit")
+        web_auth("assignRole", userId=g_target, roleId=g_role)
+        web_auth("deleteRole", roleId=web_role)
+        assert all(r["id"] != web_role for r in completed_tool("read_authorization_roles", {})["result"]["projection"])
+        reset_introspection_budget()
         rename_args = {"roleId": g_role, "displayName": "Stage G role C"}
         causal_measure_args = {"userId": g_target, "reason": "Causal role then measure",
             "restrictions": ["replies.create"], "expiresAt": None}
@@ -1292,11 +1310,30 @@ def run():
         # was a valid intermediate state and existing sessions stayed valid.
         for op in ("set_google_registration", "set_email_registration"):
             g_write(op, {"enabled": True})
+        flags = completed_tool("read_registration_settings", {})["result"]["projection"]
+        web_registration({**flags, "emailRegistrationEnabled": False})
+        web_registration({**flags, "version": flags["version"] + 1})
+        assert completed_tool("read_registration_settings", {})["result"]["projection"] == {**flags, "version": flags["version"] + 2}
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-g-native-registration-causal-web-aba", flush=True)
         reset_introspection_budget()
         g_refresh()
 
+        web_measure_id = str(uuid.uuid4())
+        web_created = web_post("/en/admin/measures", {"intent": "create", "measureId": web_measure_id,
+            "targetId": g_target, "reason": "Web parity create", "restriction": "replies.create", "expiresAt": ""})
+        assert web_created.status in (302, 303) and web_created.headers["location"].endswith("/admin/measures/" + web_measure_id)
+        web_appeal_id = str(uuid.uuid4())
+        assert web_post("/en/account/measures/" + web_measure_id, {"intent": "appeal", "appealId": web_appeal_id,
+            "body": "Web parity appeal"}, other).status == 200
+        assert web_post("/en/admin/measures/" + web_measure_id, {"intent": "review", "operationId": str(uuid.uuid4()),
+            "expectedVersion": "1", "appealId": web_appeal_id, "outcome": "accepted", "remedy": "change",
+            "explanation": "Web parity review", "restriction": "topics.create", "expiresAt": ""}).status == 200
+        assert web_post("/en/admin/measures/" + web_measure_id, {"intent": "lift", "operationId": str(uuid.uuid4()),
+            "expectedVersion": "2", "reason": "Web parity lift"}).status == 200
+        web_detail = completed_tool("read_measure", {"measureId": web_measure_id})["result"]["projection"]
+        assert web_detail["status"] == "lifted" and web_detail["version"] == 3
+        reset_introspection_budget()
         create_args = {"userId": g_target, "reason": "stage-g-private-measure-reason", "restrictions": ["replies.create"], "expiresAt": None}
         creation = completed_tool("inspect_create_measure", {**create_args, "reason": "Planned measure"})["inspection"]
         measure_ref = {"createdBy": creation["inspectionId"]}
