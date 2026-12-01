@@ -32,7 +32,7 @@ import { StructureForbiddenError, StructureValidationError, StructureNotFoundErr
 import { HiddenQueueForbiddenError } from "../../db/private-visibility-queue";
 import { UserMeasureForbiddenError } from "../../db/user-measure-authority";
 import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotFoundError } from "../../db/user-measures";
-import { AuthorizationNotFoundError, AuthorizationForbiddenError } from "../../db/authorization-repository";
+import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { isRecord } from "./transport-wire.server";
@@ -54,6 +54,7 @@ const missing = <T>(result: T | null | undefined): T => {
 };
 
 export function classifyReadFailure(error: unknown): OverviewOutcome {
+  if (error instanceof AuthorizationRoleSlugConflictError) return { status: "conflict", code: "role-slug-in-use" };
   if (error instanceof AccountCommandStale) return { status: "stale", code: "account-command-baseline-changed" };
   if (error instanceof ReadRejected) return { status: error.status, code: error.code };
   if (error instanceof StructureConflictError) return { status: error.reason === "stale" || error.reason === "parent-changed" ? "stale" : "conflict", code: "structure-" + error.reason };
