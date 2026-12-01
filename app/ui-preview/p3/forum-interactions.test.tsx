@@ -7,6 +7,7 @@ import { File as NativeFile } from "node:buffer";
 import type { P2ScenarioProfile } from "../p2/scenario-profile";
 import { installBrowserAddress, browserAddress } from "../../browser-address";
 import { publishedMentionRecipients } from "../../forum/mentions";
+import { applyThemePreference } from "../../theme";
 import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
 import routeConfig from "../../routes";
 import type { ForumTopicPage } from "../../../db/forum-repository";
@@ -131,31 +132,38 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(editor.dataset.authoring).toBe("advanced");
       await f.go("/en/settings/privacy");
       const checkbox=await visible<HTMLInputElement>(".settings-privacy-choice input");
-      expect(checkbox).toBeChecked();
+      expect(checkbox).not.toBeChecked();
       fireEvent.click(checkbox);
+      fireEvent.click(element(".settings-privacy-form button[type=submit]"));
+      await waitFor(()=>expect(f.router.state.loaderData["routes/settings-privacy"]).toMatchObject({showOnline:true,accountId}));
+      const heartbeat=()=>window.fetch("/api/presence",{method:"POST",
+        body:new URLSearchParams({intent:"heartbeat",expectedUserId:accountId})});
+      expect((await heartbeat()).status).toBe(204);
+      expect((await f.read(reader=>reader.readOnlinePresence())).members.map(row=>row.id)).toContain(accountId);
+      const restored=await visible<HTMLInputElement>(".settings-privacy-choice input");
+      expect(restored).toBeChecked();
+      fireEvent.click(restored);
       fireEvent.click(element(".settings-privacy-form button[type=submit]"));
       await waitFor(()=>{
         expect(f.router.state.loaderData["routes/settings-privacy"]).toMatchObject({showOnline:false,accountId});
         expect(element(".settings-privacy > p[role=status]")).toBeInTheDocument();
       },{timeout:10_000});
+      expect((await heartbeat()).status).toBe(204);
       await f.go("/en");
       expect((await f.read(reader=>reader.readOnlinePresence())).members.map(row=>row.id)).not.toContain(accountId);
       await f.go("/en/settings/privacy");
-      const restored=await visible<HTMLInputElement>(".settings-privacy-choice input");
-      expect(restored).not.toBeChecked();
-      fireEvent.click(restored);
-      fireEvent.click(element(".settings-privacy-form button[type=submit]"));
-      await waitFor(()=>expect(f.router.state.loaderData["routes/settings-privacy"]).toMatchObject({showOnline:true}));
+      expect(await visible(".settings-privacy-choice input")).not.toBeChecked();
       expect(f.router.state.errors).toBeNull();
     }finally{
       try{f.close();}finally{
         localStorage.clear();
         for(const [key,value] of savedStorage)localStorage.setItem(key,value);
+        applyThemePreference();
       }
     }
   },30_000);
 
-  it("uses the real Account session controls for a newly established session and refuses stale session forms",async()=>{
+  it("uses the real Account session controls for a newly established session and reports wrong-password failure",async()=>{
     const f=await mount("/en/settings/account");
     try{
       await visible(".settings-account");
@@ -207,6 +215,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       const density=await visible<HTMLSelectElement>("#settings-admin-density");
       await waitFor(()=>expect(density).toBeEnabled());
       fireEvent.change(density,{target:{value:"compact"}});
+      fireEvent.change(element("#settings-admin-entry"),{target:{value:"default"}});
       fireEvent.change(element("#settings-admin-default"),{target:{value:"forum"}});
       const link=element<HTMLAnchorElement>(".settings-workspace-entry");
       expect(link.getAttribute("href")).toBe("/en/admin/forum");
@@ -218,6 +227,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       try{f.close();}finally{
         localStorage.clear();
         for(const [key,value] of savedStorage)localStorage.setItem(key,value);
+        applyThemePreference();
       }
     }
   },30_000);
