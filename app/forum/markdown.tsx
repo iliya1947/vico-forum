@@ -325,7 +325,10 @@ const markdownComponents: Components = {
   a: ({ children: linkChildren, href, title }) => {
     // Authorship/mention Markdown stores canonical forum paths, not
     // preview bootstrap URLs. Adapt only their native presentation.
-    const localForumLink = href && !/[\u0000-\u001f\u007f]/u.test(href) &&
+    const localForumLink = href && ![...href].some(character => {
+      const code = character.charCodeAt(0);
+      return code < 32 || code === 127;
+    }) &&
       (/^\/[^/?#\\]+\/topics\/[^/?#\\]+#post-[^?#\\]+$/u.test(href)
         || /^\/[^/?#\\]+\/users\/[^/?#\\]+\/?$/u.test(href));
     return <a href={localForumLink ? browserAddress().href(href) : href} title={title}
