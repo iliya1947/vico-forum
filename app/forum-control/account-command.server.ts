@@ -82,7 +82,7 @@ export function publicAccountPreconditions(step: PreparedStep, op: AccountWriteT
       values.roleSlug = f.role.slug;
       values.currentDisplayName = f.role.displayName;
       if (op !== "rename_custom_role") values.assignmentCount = f.assignments;
-      if (op === "replace_role_grants") values.currentGrants = list(f.role.grants);
+      if (op !== "rename_custom_role") values.currentGrants = list(f.role.grants);
       break;
     case "assign_user_role":
       values.revision = state.revision;
@@ -108,6 +108,7 @@ export function publicAccountPreconditions(step: PreparedStep, op: AccountWriteT
       break;
     case "change_measure": case "lift_measure": case "resolve_measure_appeal":
       values.targetUserId = f.target.id;
+      values.targetActive = f.target.active;
       values.measureVersion = f.measure.version;
       values.currentRestrictions = list(f.measure.restrictions);
       values.currentExpiry = f.measure.expiresAt;
@@ -221,7 +222,16 @@ export function advanceAccountPreparation(op: AccountWriteTool, args: Record<str
       revision = r.version; continue;
     }
     if (effect.op === "deactivate_account") {
-      if (f.target?.id === a.userId) return null;
+      if (f.target?.id === a.userId) {
+        // The native lifecycle command changes active state without changing
+        // the retained identity or its updated_at. Fresh AP-10 operations can
+        // target that retained account; only a proven own deactivation may
+        // advance the frozen active flag.
+        if (op === "deactivate_account" || !f.targetAuthorization ||
+            !r.changed || r.target.id !== a.userId || old.target?.active !== true ||
+            canonicalJson(f.target) !== canonicalJson(old.target)) return null;
+        f.target.active = false;
+      }
       continue;
     }
     if (op === "deactivate_account" || !f.target || f.target.id !== old.target?.id) continue;
