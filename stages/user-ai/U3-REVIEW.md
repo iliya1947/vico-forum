@@ -395,3 +395,66 @@ Result:
 - No further correction finding is being withheld for a later one-by-one handoff.
 
 This does not convert unexecuted downstream checks into evidence; it records the completed independent source/coordinator re-audit. The correction package returned to Ada remains a single package containing U3-F03 plus the requirement to repeat her complete author self-check before the next handoff.
+
+
+## 13. Checkpoint 3 — exact head d4be17cf: PASS
+
+Reviewed exact head: `d4be17cf363587c5fe31dffc5db0d648cebcc983`.  
+Accepted U2 base: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.  
+PR: #410, branch `feature/user-ai-u3`.
+
+Итог: **PASS**.
+
+### Independent source review
+
+Correction 2 differs from checkpoint-2 head `83cf92398ffb644b1345f1e97aca6d8e582036d9` by exactly one commit and one file: `tests/database/forum-retrieval-index.test.ts`, 5 insertions / 1 deletion.
+
+The new guard:
+1. finds the selected Help answer by id;
+2. fails if it is absent or the public tombstone variant `kind === "hidden"`;
+3. only then reads `solutionModerationStatus`.
+
+This correctly narrows `ForumThreadPost = ForumVisibleThreadPost | ForumHiddenThreadPost` even though the visible discriminator is optional (`kind?: "visible"`). It does not widen production types, hidden tombstones, repository readers or UI behavior.
+
+The previous exhaustive correction-1 re-audit remains applicable because every other blob is byte-identical. F01 privacy/currentness/reuse and F02 router lifecycle were rechecked again on the final head; no additional confirmed source defect was found.
+
+### Main CI
+
+CI run `46646202176` / #10086 completed **SUCCESS** with both jobs PASS.
+
+Checks evidence:
+1. migration-history and privilege guards PASS;
+2. Lint PASS;
+3. full project Typecheck PASS — U3-F03 CLOSED;
+4. unit/jsdom suite: **257/257 files, 3440/3440 tests PASS**;
+5. `app/forum/content-generation-navigation.test.tsx`: **2/2 PASS** — U3-F02 CLOSED with the real pinned React Router/RTL/Vitest stack;
+6. production build PASS;
+7. `drizzle-kit check` PASS;
+8. schema-generation parity PASS with no generated Drizzle diff.
+
+Database evidence:
+1. real disposable PostgreSQL 17 + pgvector 0.8.2;
+2. **125/125 files, 2017/2017 tests PASS**;
+3. `tests/database/forum-retrieval-index.test.ts`: **14/14 PASS**, including the actual canonical Help moderation writer privacy regression — U3-F01 CLOSED;
+4. `tests/database/forum-retrieval-source.test.ts`: **3/3 PASS**;
+5. production schema manifest parity verified for **77 public tables**;
+6. runtime privilege positive/negative probes PASS;
+7. split-authority web relation provisioning PASS;
+8. built Worker / Better Auth / PostgreSQL smokes PASS.
+
+### Connected acceptance
+
+All actually executing exact-head connected/generic/regression acceptance completed **SUCCESS**. No active or failing run remains on the head, including the duplicate label-trigger cycle.
+
+PASS includes User AI U2 Consultant, Forum Structure, AUTH-02b/05, AP-10, SA-01, SA-03, SA04-J12/K5/L3/M2/N/S, SA05/06/07/08, Topic Watch, Topic Bookmarks, Own topic title, Personal Mute/Block and manual PR controls.
+
+### Decision
+
+1. U3-F01, U3-F02 and U3-F03 are **CLOSED**.
+2. U3 coordinator checkpoint: **PASS** on exact head `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
+3. #410 remains an intermediate stacked draft and is not merged separately.
+4. This accepted U3 head is the exact lower-stage base for U4.
+5. U4 is unblocked; U5 remains blocked until U4 coordinator PASS.
+6. No external provider, production resource, secret or traffic activation is authorized by this PASS.
+
+**Информация не проверена:** whether the actual production `vico_forum_migrator` role, with its real Neon memberships, can perform first-time `CREATE EXTENSION vector`. This remains a U6 production prerequisite and is not a blocker for accepting the bounded U3 implementation.

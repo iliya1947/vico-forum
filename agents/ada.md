@@ -798,3 +798,51 @@ U4 blocked; #410 no merge; no production/provider action.
 U3-F03 исправлен test-only в #410 на stable exact head `d4be17cf363587c5fe31dffc5db0d648cebcc983`, accepted U2 `54d40d5bf052da48a24ae8c593f4fd0ff16563c9` сохранён. Explicit missing/hidden guard, actual canonical Help-writer proof and full F01/F02 assertions preserved. Whole-U3 source re-audit + exact trees and strict TS red/green + 8/8 isolated runtime cases complete; additional confirmed source defects not found. [Author result and explicit limits](../stages/user-ai/U3-RESULT.md). CI/acceptance не запускала и не анализировала. Следующий владелец — Business-Мира, checkpoint 3. U4 blocked; no merge/production/provider action.
 
 Урок F03: проверять фактический discriminated union нового теста, включая optional discriminator, missing/hidden negative cases и return type canonical reader, а не ограничиваться синтаксической транспиляцией или неполными stubs.
+
+
+## U3 coordinator PASS / U4 assignment — 01.12.2026
+
+Business-Мира приняла U3 на exact head `d4be17cf363587c5fe31dffc5db0d648cebcc983`. [Coordinator review](../stages/user-ai/U3-REVIEW.md)
+
+U3-F01–U3-F03 CLOSED. Main CI `46646202176` full PASS: checks + database; 257/257 project test files / 3440/3440 tests, real PG17+pgvector 125/125 files / 2017/2017 tests, retrieval-index 14/14, retrieval-source 3/3, build/Drizzle/schema/privileges PASS. Все actually executing connected acceptance PASS, active/failing exact-head runs отсутствуют. #410 остаётся intermediate draft и не merge.
+
+### U4 activated
+
+PR: **#414**  
+Branch: `feature/user-ai-u4`  
+Base: accepted U3 `d4be17cf363587c5fe31dffc5db0d648cebcc983`  
+Setup head: `af2a47b485bd6217c7253a08080aa05e3b469c6f`  
+Initial changed files: 0.
+
+### Реализовать
+
+1. Один shared hybrid retrieval orchestration path для ordinary Search, Help и Consultant discovery.
+2. Canonical lexical Search/Help сохранить как baseline/fallback; retrieval outage/invalid semantic evidence не ломает lexical.
+3. Bounded deterministic lexical+semantic fusion по canonical topic ID; exact lexical signals сохраняют приоритет, слабые semantic-only matches не используются как padding.
+4. Consultant: до 3 current public topic cards. Search: более полная bounded выдача, не ограниченная Consultant cap.
+5. Перед output всегда rehydrate/revalidate current public topic/revisions/evidence; hidden/stale/invalid candidate fail-closed.
+6. Card reason только из реально проверенного title/tag/visible excerpt/best-answer evidence; никаких model-generated причин.
+7. Help hybrid не расширяет canonical Help corpus.
+8. Editor placement/tags/title suggestions подключить через существующий Consultant panel и bounded typed context; raw draft/body, attachments, arbitrary DOM и protected/private data не отправлять в shared retrieval.
+9. Сохранить U1 disclosure/session/navigation и U2 consultation lifecycle; AI не получает write authority.
+10. Query/embedding provider в U4 — только fixture/mockable boundary. Никакого Workers AI/external provider/paid fallback/secrets/production activation.
+11. Не включать U5 grounded generation, U6 rollout и задачи №1/#3.
+
+### Обязательная авторская проверка U4
+
+1. Проверить весь U4 diff относительно accepted U3 и все reverse consumers.
+2. Search: exact title/tag/code token, visible reply, solved/unsolved, long result set, semantic-only threshold, no-hit и lexical-only fallback.
+3. Help: exact corpus restriction, duplicate/similar entry semantics и fallback.
+4. Consultant: max 3, current visibility, truthful reason/link, no weak padding, stale/hidden removal.
+5. Editor: placement/tag/title typed context без raw draft/body/attachments и без обхода existing panel/session/disclosure.
+6. Ranking/fusion: deterministic ordering/tie-break, dedupe by canonical topic id, explicit counterexamples where lexical must win.
+7. Currentness: mutation/hide/revision/best-answer after index readiness cannot leak stale card/reason.
+8. Privacy: shared query/evidence context не содержит moderation-only, staff/private/account/session data.
+9. Stage boundary: no real provider egress, Workers AI, secrets, cron/production resources, paid fallback or U5 generation.
+10. Не считать набор позитивных примеров полной проверкой: искать тот же класс defects по всем U4 surfaces; исправить всё найденное одним author cycle.
+11. CI/acceptance не запускать и не анализировать.
+12. Handoff Business-Мире одного stable exact head #414 только после полного source self-check.
+
+U5 blocked; #414 no merge.
+
+**Информация не проверена:** production first-time pgvector extension capability remains U6 prerequisite; U4 не изменяет production roles/resources.
