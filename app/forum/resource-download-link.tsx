@@ -45,7 +45,7 @@ function LocalDownload({ href, fileName, download }: {
   // Unlike a document URL, this operation belongs to the current transient
   // session. Do not expose an outer Pages navigation to a protected resource.
   return <>
-    <button type="button" disabled={pending} aria-busy={pending || undefined} onClick={() => void run()}>
+    <button className="virtual-resource-download" type="button" disabled={pending} aria-busy={pending || undefined} onClick={() => void run()}>
       {fileName}
     </button>
     {failed ? <span role="alert"> {t("editorAttachmentErrorUnavailable")}</span> : null}

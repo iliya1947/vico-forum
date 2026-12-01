@@ -269,8 +269,14 @@ describe("P3 source-driven route-entry inventory", () => {
         fetch: (input,init) => dispatch(flow,new Request(input,init),routeId),
         createObjectURL: blob => {blobs.push(blob);return "blob:fixture";},
         revokeObjectURL,save,
-      },async () => (await flow.runtime.getSession(new Headers())).session?.session.id ?? null);
+      },async () => {
+        const {session} = await flow.runtime.getSession(new Headers());
+        return session ? () => flow.runtime.isCurrentAuthorizationSession(session) : null;
+      });
       try {
+        const admitted = await dispatch(flow,new Request(origin+path),routeId);
+        expect(admitted.status).toBe(actor==="owner"?200:actor==="member"?403:401);
+        if (actor==="owner") await admitted.arrayBuffer();
         const success = await download.download(path,asset.fileName,new AbortController().signal);
         expect(success).toBe(actor==="owner");
         if(actor==="owner") {
@@ -291,17 +297,18 @@ describe("P3 source-driven route-entry inventory", () => {
   });
 
   it("discards an admitted binary response when the initiating preview session has changed", async () => {
-    let session: string | null = "fixture-session";
+    let generation = {};
+    const originalGeneration = generation;
     const save = vi.fn(), createObjectURL = vi.fn(()=> "blob:fixture");
     const download = createP3ResourceDownload(origin,{
       fetch: async () => {
-        session = null;
+        generation = {};
         return new Response(new Uint8Array([1,2,3]),{headers:{
           "Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="fixture.txt"',
         }});
       },
       createObjectURL, revokeObjectURL: vi.fn(),save,
-    },async()=>session);
+    },async()=>()=>generation===originalGeneration);
     try {
       expect(await download.download("/en/fixture","fixture.txt",new AbortController().signal)).toBe(false);
       expect(save).not.toHaveBeenCalled();

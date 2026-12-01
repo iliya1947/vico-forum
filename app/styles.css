@@ -9943,6 +9943,8 @@ a.topic-tag:focus-visible {
 .complaint-review form label{display:grid;gap:.35rem}
 .complaint-review textarea,.complaint-review select{max-inline-size:100%;min-inline-size:0;font:inherit}
 .complaint-review button,.complaint-review a{min-block-size:44px}
+.virtual-resource-download{color:var(--color-accent-hover);text-decoration:underline;background:none;border:0;padding:0;cursor:pointer;font:inherit;text-align:start}
+.virtual-resource-download:disabled{opacity:.65;cursor:wait}
 .complaint-review-pagination{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding-block:.5rem}
 .complaint-review-source small{display:block;padding-block:.3rem}
 

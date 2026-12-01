@@ -51,7 +51,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
     },
   }, async () => {
     const {session} = await flow.runtime.getSession(new Headers());
-    return session ? JSON.stringify([session.user.id,session.session.id]) : null;
+    return session ? () => flow.runtime.isCurrentAuthorizationSession(session) : null;
   });
   const documentAdapter = createPreviewDocumentAdapter(modules);
   let router: ReturnType<typeof createMemoryRouter> | undefined;
