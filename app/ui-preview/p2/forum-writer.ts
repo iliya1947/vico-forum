@@ -11,6 +11,7 @@ import { UserMeasureRestrictedError } from "../../../db/user-measures-error";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
 import { normalizeForumTags } from "../../../db/forum-service";
 import { validateProfileFields } from "../../forum/profile";
+import { publishedMentionRecipients } from "../../forum/mentions";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
 import { asc, titleRevision, type P2ForumState, type Post, type Topic } from "./forum-state";
 
@@ -72,6 +73,25 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
     state.revisions.set(post.bodyRevisionId, { id: post.bodyRevisionId, kind: "post-body",
       contentId: post.id, originalContent: post.body, sourceLocale: post.sourceLocale,
       authorId: post.authorId, createdAt: post.createdAt });
+  }
+  // In-memory storage outcome for the existing publication boundary. Use the
+  // production Markdown recipient parser; no external delivery or SQL runtime.
+  function recordOrdinary(post: Post, kind: "reply" | "mention", candidates: Iterable<string>, at: Date) {
+    for (const recipientId of new Set(candidates)) {
+      if (recipientId === post.authorId || !state.user(recipientId)) continue;
+      const pair = JSON.stringify([recipientId, post.id]);
+      if (state.notificationSuppressions.has(pair) || [...state.notifications.values()].some(row =>
+        (row.kind === "reply" || row.kind === "mention")
+        && row.recipientId === recipientId && row.postId === post.id)) continue;
+      if (state.mutes.some(row => row.userId === recipientId && row.topicId === post.topicId)
+        || state.blocks.some(row => row.userId === recipientId && row.blockedUserId === post.authorId)) {
+        state.notificationSuppressions.add(pair);
+        continue;
+      }
+      const id = crypto.randomUUID();
+      state.notifications.set(id, { id, recipientId, actorId: post.authorId, kind,
+        topicId: post.topicId, postId: post.id, caseId: null, createdAt: at, readAt: null });
+    }
   }
   function notification(userId: string, id: string, replyOnly = false): ForumNotificationTarget {
     own(userId);
@@ -143,12 +163,14 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
         isSolved: false, bestAnswerPostId: null, needsDetails: false, duplicateOf: null, duplicateDisputed: false,
         isPinned: false, pinnedAt: null, tags: normalized.map(row => row.key) };
       const post = newPost(postId, topicId, authorId, body, null, createdAt);
+      const mentions = publishedMentionRecipients(body);
       state.attachments.publish({ actorId: authorId, contextKey, draftId, postId, attachmentIds });
       for (const tag of normalized) if (!state.tags.has(tag.key)) state.tags.set(tag.key, tag);
       state.topics.set(topicId, topic);
       state.revisions.set(topic.titleRevisionId, { id: topic.titleRevisionId, kind: "topic-title", contentId: topicId,
         originalContent: title, sourceLocale: "und", authorId, createdAt });
       storePost(post);
+      recordOrdinary(post, "mention", mentions, createdAt);
       remember(key, signature, topicId, postId);
       return { topicId };
     },
@@ -163,12 +185,16 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
       const topic = state.topic(topicId);
       if (topic.isClosed) throw new ForumTopicClosedError("topic is closed");
       if (topic.duplicateOf || state.duplicates.has(topicId)) throw new ForumStateConflictError("duplicate cannot receive replies");
-      if (parentPostId) state.post(parentPostId, topicId);
+      const parent = parentPostId ? state.post(parentPostId, topicId) : null;
       own(authorId, "replies.create");
       const postId = crypto.randomUUID(), createdAt = state.now();
       const post = newPost(postId, topicId, authorId, body, parentPostId, createdAt);
+      const mentions = publishedMentionRecipients(body);
       state.attachments.publish({ actorId: authorId, contextKey, draftId, postId, attachmentIds });
       storePost(post);
+      recordOrdinary(post, "reply", [topic.authorId, ...(parent ? [parent.authorId] : []),
+        ...state.watches.filter(row => row.topicId === topicId).map(row => row.userId)], createdAt);
+      recordOrdinary(post, "mention", mentions, createdAt);
       remember(key, signature, topicId, postId);
       return { postId };
     },
@@ -200,9 +226,12 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
       if (!body.trim() && !state.attachments.selection(selection).length) throw new ForumStateConflictError("missing body or attachments");
       const revision = { id: crypto.randomUUID(), originalContent: body, sourceLocale: "und" };
       const createdAt = state.now();
+      const mentions = publishedMentionRecipients(body);
       state.attachments.publish(selection);
       state.revisions.set(revision.id, { ...revision, kind: "post-body", contentId: postId, authorId: actorId, createdAt });
-      state.posts.set(postId, { ...post, body, bodyRevisionId: revision.id, sourceLocale: "und", editedAt: createdAt });
+      const updated = { ...post, body, bodyRevisionId: revision.id, sourceLocale: "und", editedAt: createdAt };
+      state.posts.set(postId, updated);
+      recordOrdinary(updated, "mention", mentions, createdAt);
       remember(key, signature, topicId, postId);
     },
     async advanceTopicReadState({ userId, topicId, postId }) {

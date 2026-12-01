@@ -57,6 +57,8 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
   const blocks = baseline.blocks.map(row => ({ ...row, createdAt: baseline.referenceTime }));
   const readStates = baseline.readStates.map(row => ({ ...row }));
   const notifications = new Map<string, Notification>(baseline.domains.notifications.map(row => [row.id, { ...row }]));
+  // Transient consumed pairs prevent backfill after unmute/unblock or revision edits.
+  const notificationSuppressions = new Set<string>();
   const duplicates = new Map<string, Duplicate>();
   const signals = new Map<string, ForumHelpSignal>();
   const receipts = new Map<string, { signature: string; topicId: string; postId: string }>();
@@ -137,7 +139,7 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
   };
   const attachments = createP2AttachmentState(baseline, id => Boolean(visiblePost(id)));
   return { baseline, clock, now, categories, sections, structure, history, recordHistory, topics, posts, revisions, tags, profiles, bookmarks, watches, mutes, blocks, readStates,
-    notifications, duplicates, signals, receipts, visibleTopic, visiblePost, topic, post, allUsers, user, publicUser,
+    notifications, notificationSuppressions, duplicates, signals, receipts, visibleTopic, visiblePost, topic, post, allUsers, user, publicUser,
     author, location, discoveryLocation, thread, visibleThread, activity, replyCount, topicTags, readState, attachments };
 }
 export type P2ForumState = ReturnType<typeof createP2ForumState>;
