@@ -59,3 +59,16 @@ describe("Consultant resource client", () => {
     }
   });
 });
+
+it("decodes current public evidence and rejects oversized or incomplete evidence and unsafe full-result links", () => {
+  const evidence = { ...card, feature: "search", evidence: "EPIPE", isSolved: false };
+  const result = { ...valid, cards: [evidence], moreHref: "/en/search?q=EPIPE" };
+  expect(decodeConsultantResult(result, request, "en", known)).toEqual(result);
+  for (const invalid of [
+    { ...result, moreHref: "https://other.invalid/en/search" },
+    { ...result, cards: [{ ...evidence, evidence: "x".repeat(1281) }] },
+    { ...result, cards: [{ ...evidence, isSolved: undefined }] },
+    { ...result, cards: [{ ...evidence, feature: "help" }] },
+    { ...result, cards: [{ ...evidence, evidence: undefined }] },
+  ]) expect(decodeConsultantResult(invalid, request, "en", known)).toBeNull();
+});

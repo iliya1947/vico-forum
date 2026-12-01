@@ -39,6 +39,9 @@ export interface ConsultantCard {
   instructionKey: UiKey<"common">;
   href: string;
   resourceLabel?: string;
+  /** Present only for a verified current public topic card. */
+  evidence?: string;
+  isSolved?: boolean;
 }
 export interface ConsultantResult {
   catalogVersion: typeof CONSULTANT_CATALOG_VERSION;
@@ -46,6 +49,7 @@ export interface ConsultantResult {
   turnId: string;
   kind: "navigation" | "fallback";
   cards: readonly ConsultantCard[];
+  moreHref?: string;
 }
 export function consultantPath(locale: string): string {
   return "/" + encodeURIComponent(locale) + "/consultant";

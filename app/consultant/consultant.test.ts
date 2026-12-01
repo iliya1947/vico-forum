@@ -14,7 +14,9 @@ import { sourceFingerprint } from "../localization/fingerprint";
 import { localeContext } from "../localization/request-context";
 import { localeRegistry } from "../localization/registry";
 import { resolveExplicitLocale } from "../localization/resolver";
-import { forumReaderContext } from "../forum/request-context";
+import { forumReaderContext, forumRetrievalContext } from "../forum/request-context";
+import { ForumRetrievalService } from "../../db/forum-retrieval";
+import type { PublicRetrievalSource } from "../../db/forum-retrieval-source";
 import { userMeasureContext, type UserMeasureCapability } from "../measures/request-context";
 import type { UserMeasureRestrictionId } from "../admin/user-measure-restrictions";
 import type { ForumReader, ForumTopicPage } from "../../db/forum-repository";
@@ -388,5 +390,79 @@ describe("Consultant deterministic canonical navigation", () => {
     for (const locale of ["iw", "ka", "invalid"]) {
       expect(resolveExplicitLocale(request(base, { locale }), locale, localeRegistry).type).toBe("not-found");
     }
+  });
+});
+
+describe("U4 discovery through the existing admitted Consultant action", () => {
+  function withRetrieval(env: ReturnType<typeof setup>, sources: readonly PublicRetrievalSource[]) {
+    const search = vi.fn<ForumReader["search"]>(async () => sources.map(source => ({
+      id: source.id, title: source.title, sourceLocale: source.sourceLocale, authorName: "Ordinary public author",
+      postCount: 1, activityAt: new Date(0), section: { id: "section", name: "Section" },
+      category: { id: "category", name: "Category" }, tags: [],
+    })));
+    const helpSearch = vi.fn<ForumReader["searchHelpSolutionsSimilar"]>(async () => []);
+    const readSnapshot = vi.fn(async (ids: readonly string[], scope: "forum" | "help") => ({
+      sources: sources.filter(source => ids.includes(source.id) && (scope === "forum" || source.sectionId === null)), current: [],
+    }));
+    env.context.set(forumRetrievalContext, new ForumRetrievalService({ search, searchHelpSolutionsSimilar: helpSearch }, { readSnapshot }));
+    return { search, helpSearch, readSnapshot };
+  }
+  function source(id: string, title = "EPIPE"): PublicRetrievalSource {
+    return { id, title, titleRevisionId: "private-index-revision-" + id, sourceLocale: "en",
+      categoryId: "category", sectionId: "section", isClosed: false, isSolved: false, bestAnswerPostId: null,
+      tags: ["node"], posts: [] };
+  }
+
+  it("returns at most three current cards, a full search link and no internal identity or unrelated source", async () => {
+    const env = setup();
+    const adapter = withRetrieval(env, ["one", "two", "three", "four"].map(id => source(id)));
+    const result = await ask(env, "Find a topic about EPIPE");
+    expect(result.cards).toHaveLength(3);
+    expect(result.cards[0]).toEqual({ feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: "helpSolutionsSimilarMatchTitle",
+      href: "/en/topics/one", resourceLabel: "EPIPE", evidence: "EPIPE", isSolved: false });
+    expect(result.moreHref).toBe("/en/search?q=EPIPE");
+    expect(JSON.stringify(result)).not.toContain("private-index-revision");
+    expect(JSON.stringify(result)).not.toContain("Ordinary public author");
+    expect(adapter.search).toHaveBeenCalledWith("EPIPE", 50);
+    expect(env.assertActive).toHaveBeenCalledTimes(2);
+    expect((await ask(env, "Where are my bookmarks?")).cards[0]?.href).toBe("/en/bookmarks");
+    expect(adapter.search).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not pad missing current matches or bypass account admission", async () => {
+    const env = setup();
+    const adapter = withRetrieval(env, [source("unrelated", "Other")]);
+    const result = await ask(env, "Find a topic about EPIPE");
+    expect(result.kind).toBe("fallback");
+    expect(result.cards.every(card => card.evidence === undefined)).toBe(true);
+    expect(result.moreHref).toBe("/en/search?q=EPIPE");
+    env.assertActive.mockRejectedValueOnce(new AccountInactiveError());
+    const response = await action({ request: request({ ...base, question: "Find a topic about EPIPE" }), context: env.context });
+    expect(response.status).toBe(401);
+    expect(adapter.search).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses the Help scope and provides only the Help link for an empty Help result", async () => {
+    const env = setup();
+    const adapter = withRetrieval(env, [source("ordinary")]);
+    const result = await ask(env, "Find a topic about EPIPE", { kind: "category", categoryId: HELP_SOLUTIONS_CATEGORY_ID });
+    expect(result.moreHref).toBe("/en/categories/help-solutions");
+    expect(adapter.helpSearch).toHaveBeenCalledWith({ title: "EPIPE", body: "", tags: [] }, 5);
+    expect(adapter.search).not.toHaveBeenCalled();
+  });
+
+  it("suggests only the explicitly submitted title and public unselected tags in admitted editor context", async () => {
+    const env = setup();
+    const adapter = withRetrieval(env, [{ ...source("help"), sectionId: null }]);
+    const title = await ask(env, "Suggest a title for EPIPE in Node.js", { kind: "editor", destination: "help" });
+    expect(title.cards[0]).toMatchObject({ labelKey: "retrievalSuggestedTitle", resourceLabel: "EPIPE in Node.js",
+      href: "/en/categories/help-solutions" });
+    expect(adapter.search).not.toHaveBeenCalled();
+    expect(adapter.helpSearch).not.toHaveBeenCalled();
+    const denied = setup({ restrictions: ["topics.create"] });
+    const deniedAdapter = withRetrieval(denied, []);
+    expect((await ask(denied, "Suggest a title for EPIPE", { kind: "editor", destination: "help" })).kind).toBe("fallback");
+    expect(deniedAdapter.search).not.toHaveBeenCalled();
+    expect(deniedAdapter.helpSearch).not.toHaveBeenCalled();
   });
 });

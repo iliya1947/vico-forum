@@ -1,0 +1,147 @@
+import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
+import { unsuitableText } from "../../db/forum-retrieval-document";
+import type { ForumRetrievalRequest } from "../../db/forum-retrieval";
+import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
+import { forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath } from "../forum/paths";
+import { boundedRetrievalLabel, isRetrievalRouteId, publicRetrievalCards } from "../forum/retrieval-presentation";
+import type { ConsultantCard, ConsultantRequest } from "./contract";
+import type { ConsultantDependencies } from "./dependencies.server";
+import type { Disclosure } from "./disclosure.server";
+
+const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/gu, " ");
+function safeTerm(value: string): string | null {
+  const term = normalize(value).replace(/[?!]+$/u, "").trim();
+  return term && term.length <= 200 && !unsuitableText(term) ? term : null;
+}
+
+export function consultantDiscoveryTerm(input: ConsultantRequest): string | null {
+  // Explicit discovery and narrowly recognized technical-question forms.
+  // Never send the raw page model, selected profile, session or permissions.
+  const value = normalize(input.question);
+  const patterns = [
+    /^(?:please\s+)?(?:find|search(?: for)?|look for)\s+(?:(?:a|the|existing)\s+)?(?:topics?|discussions?)\s+(?:about|on)\s+(.+)$/iu,
+    /^(?:find|search for|look for)\s+(.+)$/iu,
+    /^(?:найди|найти|ищу|поиск)\s+(?:тем[уыа]\s+)?(?:про\s+|об?\s+)?(.+)$/iu,
+    /^(?:חפש|למצוא|מצא)\s+(?:נושא\s+)?(?:על\s+|בנושא\s+)?(.+)$/u,
+    /^(?:how (?:do i |to |can i )?(?:fix|resolve|solve)|как (?:исправить|решить|устранить)|איך (?:לתקן|לפתור))\s+(.+)$/iu,
+    /^(?:similar questions? about|похожие вопросы (?:про|об?)|שאלות דומות (?:על|בנושא))\s+(.+)$/iu,
+  ];
+  for (const pattern of patterns) {
+    const match = pattern.exec(value);
+    if (match) return safeTerm(match[1]);
+  }
+  if (input.page.kind === "search" && /^(?:similar topics|related topics|find more|похожие темы|найди ещё|נושאים דומים|מצא עוד)[.!?]?$/iu.test(value)) {
+    return safeTerm(input.page.term);
+  }
+  // A submitted standalone technical identifier is useful without inference.
+  return /^[A-Za-z0-9_.:/#-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
+    (/[0-9_.:/#-]/u.test(value) || /^[A-Z][A-Z0-9_]{2,}$/u.test(value)) ? safeTerm(value) : null;
+}
+
+function helpScope(input: ConsultantRequest) {
+  return input.page.kind === "category" && input.page.categoryId === HELP_SOLUTIONS_CATEGORY_ID ||
+    input.page.kind === "editor" && input.page.destination === "help" ||
+    /^(?:similar questions?|похожие вопросы|שאלות דומות)\b/iu.test(input.question);
+}
+function requestFor(input: ConsultantRequest, term: string): ForumRetrievalRequest {
+  return helpScope(input) ? { scope: "help", query: { title: term, body: "", tags: [] }, limit: 5 }
+    : { scope: "forum", query: term, limit: 50 };
+}
+
+export async function discoverConsultantTopics(input: ConsultantRequest, term: string, deps: ConsultantDependencies) {
+  const retrieval = deps.retrieval();
+  if (!retrieval) return null;
+  const request = requestFor(input, term);
+  const locale = deps.locale();
+  const moreHref = request.scope === "help" ? forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID)
+    : forumSearchPath(locale) + "?" + new URLSearchParams({ q: term }).toString();
+  try {
+    const result = await retrieval.hybridSearch(request, 3);
+    const cards: ConsultantCard[] = publicRetrievalCards(locale, result.ranked, 3).map(item => ({
+      feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: item.reasonKey,
+      href: item.href, resourceLabel: boundedRetrievalLabel(item.title, 200), evidence: item.evidence, isSolved: item.isSolved,
+    }));
+    return { cards, moreHref };
+  } catch (error) {
+    if (!(error instanceof ForumStorageUnavailableError)) throw error;
+    return { cards: [], moreHref };
+  }
+}
+
+type EditorIntent = { kind: "title" | "tags" | "placement"; term: string | null };
+function editorIntent(question: string): EditorIntent | null {
+  const value = normalize(question);
+  const patterns: readonly [EditorIntent["kind"], RegExp][] = [
+    ["title", /^(?:suggest (?:a )?title (?:for|about)|(?:предложи|подбери) заголовок (?:для|про)|הצע כותרת (?:ל|עבור|על))\s+(.+)$/iu],
+    ["tags", /^(?:suggest tags (?:for|about)|(?:предложи|подбери) теги (?:для|про)|הצע תגיות (?:ל|עבור|על))\s+(.+)$/iu],
+    ["placement", /^(?:which section for|where (?:should i |to )?(?:post|ask) about|в какой раздел (?:писать )?(?:про|об?)|איפה (?:לפרסם|לשאול) (?:על|בנושא))\s+(.+)$/iu],
+  ];
+  for (const [kind, pattern] of patterns) {
+    const match = pattern.exec(value);
+    if (match) return { kind, term: safeTerm(match[1]) };
+  }
+  return null;
+}
+
+/** Advisory only. The panel never reads a form, attachment or raw draft.
+ * A proposed title is the user's explicit topic phrase, not an invented
+ * summary or copied title. Tags and placement require verified public evidence. */
+export async function suggestConsultantEditor(input: ConsultantRequest, actor: string, disclosure: Disclosure,
+  deps: ConsultantDependencies): Promise<ConsultantCard[] | null> {
+  if (input.page.kind !== "editor") return null;
+  const intent = editorIntent(input.question);
+  if (!intent) return null;
+  const retrieval = deps.retrieval();
+  if (!retrieval) return null;
+  if (!disclosure.complete || !disclosure.permissions.has("forum.topic.create") ||
+    (await deps.restrictions(actor)).has("topics.create") || !intent.term) return [];
+  const page = input.page;
+  const locale = deps.locale();
+  const reader = deps.reader();
+  const help = forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID);
+  let destination = help;
+  if (page.destination === "section") {
+    if (!isRetrievalRouteId(page.sectionId) || page.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) return [];
+    const section = await reader.readSection(page.sectionId);
+    if (!section || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || !isRetrievalRouteId(section.id)) return [];
+    destination = forumSectionPath(locale, encodeURIComponent(section.id));
+  }
+  if (intent.kind === "title") {
+    return [{ feature: "sections", labelKey: "retrievalSuggestedTitle", instructionKey: "retrievalTitleReview",
+      href: destination, resourceLabel: boundedRetrievalLabel(intent.term, 200) }];
+  }
+  const request = intent.kind === "placement"
+    ? { scope: "forum" as const, query: intent.term, limit: 50 }
+    : requestFor(input, intent.term);
+  const { ranked } = await retrieval.hybridSearch(request, 16);
+  const cards: ConsultantCard[] = [];
+  const seen = new Set<string>();
+  const selectedTags = new Set(page.tagIds ?? []);
+  for (const { source } of ranked) {
+    if (cards.length >= 3) break;
+    if (intent.kind === "tags") {
+      for (const tag of source.tags) {
+        if (cards.length >= 3) break;
+        if (seen.has(tag) || selectedTags.has(tag) || !tag.trim() || tag.length > 64) continue;
+        seen.add(tag);
+        cards.push({ feature: "tags", labelKey: "retrievalSuggestedTag", instructionKey: "consultantTags",
+          href: forumTagPath(locale, tag), resourceLabel: boundedRetrievalLabel(tag, 64) });
+      }
+    } else {
+      const sectionId = source.sectionId;
+      if (sectionId === null) {
+        if (!seen.has(HELP_SOLUTIONS_SERVICE_SECTION_ID)) {
+          seen.add(HELP_SOLUTIONS_SERVICE_SECTION_ID);
+          cards.push({ feature: "help", labelKey: "retrievalSuggestedSection", instructionKey: "consultantPlacement", href: help });
+        }
+      } else if (!seen.has(sectionId) && isRetrievalRouteId(sectionId) && sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
+        const section = await reader.readSection(sectionId);
+        if (!section || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || section.id !== sectionId) continue;
+        seen.add(sectionId);
+        cards.push({ feature: "sections", labelKey: "retrievalSuggestedSection", instructionKey: "consultantPlacement",
+          href: forumSectionPath(locale, encodeURIComponent(sectionId)), resourceLabel: boundedRetrievalLabel(section.name, 200) });
+      }
+    }
+  }
+  return cards;
+}

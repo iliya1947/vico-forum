@@ -1,3 +1,4 @@
+import { RETRIEVAL_PUBLIC_EVIDENCE_LIMIT } from "../forum/retrieval-presentation";
 import {
   CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, consultantPath, type ConsultantCard,
   type ConsultantRequest, type ConsultantResult,
@@ -20,27 +21,33 @@ function sameLocalePath(href: unknown, locale: string): href is string {
 }
 export function decodeConsultantResult(value: unknown, request: ConsultantRequest, locale: string,
   hasMessage: (key: string) => boolean): ConsultantResult | null {
-  const result = record(value, ["catalogVersion", "consultationId", "turnId", "kind", "cards"]);
+  const result = record(value, ["catalogVersion", "consultationId", "turnId", "kind", "cards", "moreHref"]);
   if (!result || result.catalogVersion !== CONSULTANT_CATALOG_VERSION ||
     result.consultationId !== request.consultationId || result.turnId !== request.turnId ||
     (result.kind !== "navigation" && result.kind !== "fallback") ||
-    !Array.isArray(result.cards) || result.cards.length < 1 || result.cards.length > 3) return null;
+    !Array.isArray(result.cards) || result.cards.length < 1 || result.cards.length > 3 ||
+    (result.moreHref !== undefined && !sameLocalePath(result.moreHref, locale))) return null;
   const cards: ConsultantCard[] = [];
   for (const item of result.cards) {
-    const card = record(item, ["feature", "labelKey", "instructionKey", "href", "resourceLabel"]);
+    const card = record(item, ["feature", "labelKey", "instructionKey", "href", "resourceLabel", "evidence", "isSolved"]);
     if (!card || typeof card.feature !== "string" || !/^[a-z0-9-]{1,64}$/.test(card.feature) ||
         typeof card.labelKey !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(card.labelKey) || !hasMessage(card.labelKey) ||
         typeof card.instructionKey !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(card.instructionKey) || !hasMessage(card.instructionKey) ||
         !sameLocalePath(card.href, locale) || (card.resourceLabel !== undefined &&
-          (typeof card.resourceLabel !== "string" || card.resourceLabel.length > 200))) return null;
+          (typeof card.resourceLabel !== "string" || card.resourceLabel.length > 200)) ||
+        (card.evidence !== undefined && (card.feature !== "search" || typeof card.evidence !== "string" ||
+          !card.evidence.trim() || card.evidence.length > RETRIEVAL_PUBLIC_EVIDENCE_LIMIT || typeof card.isSolved !== "boolean")) ||
+        (card.isSolved !== undefined && (typeof card.isSolved !== "boolean" || typeof card.evidence !== "string"))) return null;
     // The server is the feature/permission authority. The client has no
     // executable registry of privileged features. Display only decoded data.
     cards.push({ feature: card.feature as ConsultantCard["feature"],
       labelKey: card.labelKey as ConsultantCard["labelKey"], instructionKey: card.instructionKey as ConsultantCard["instructionKey"],
-      href: card.href, ...(typeof card.resourceLabel === "string" ? { resourceLabel: card.resourceLabel } : {}) });
+      href: card.href, ...(typeof card.resourceLabel === "string" ? { resourceLabel: card.resourceLabel } : {}),
+      ...(typeof card.evidence === "string" && typeof card.isSolved === "boolean" ? { evidence: card.evidence, isSolved: card.isSolved } : {}) });
   }
   return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
-    turnId: request.turnId, kind: result.kind, cards };
+    turnId: request.turnId, kind: result.kind, cards,
+    ...(typeof result.moreHref === "string" ? { moreHref: result.moreHref } : {}) };
 }
 
 export type ConsultantClientOutcome =

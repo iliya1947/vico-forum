@@ -1,4 +1,5 @@
 import { adminAccess } from "../admin/access";
+import { consultantDiscoveryTerm, discoverConsultantTopics, suggestConsultantEditor } from "./discovery.server";
 import { allowedAdminEntries, allowedAttentionEntries, adminEntryPath, attentionEntryPath, canEnterAdministratorPreferences } from "../settings/workspace-access";
 import { settingsAccountPath, settingsAdministratorPath, settingsForumPath, settingsPath, settingsPrivacyPath, settingsUserPath } from "../settings/paths";
 import { forumBookmarksPath, forumCategoryPath, forumFiltersPath, forumIndexPath, forumNotificationsPath, forumPopularPath, forumProfilePath, forumSearchPath, forumSectionPath, forumTagsPath, forumTopicPath, forumUnansweredPath, forumUnreadPath } from "../forum/paths";
@@ -108,6 +109,28 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
   const fallback = () => permitted.filter(entry => entry.feature === "search" || entry.feature === "help").map(card);
   let cards: ConsultantCard[] = selected ? [card(selected)] : fallback();
   let kind: ConsultantResult["kind"] = selected && disclosure.complete ? "navigation" : "fallback";
+
+  if (disclosure.complete && deps.retrieval()) {
+    try {
+      const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps);
+      if (editorCards !== null) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+        turnId: input.turnId, kind: editorCards.length ? "navigation" : "fallback",
+        cards: editorCards.length ? editorCards : fallback() };
+      // Explicit discovery may override a conflicting navigation keyword only
+      // through the existing U1 discovery classifier; ordinary private navigation stays local.
+      if (!followup && (discovery || !selected || selected.feature === "search")) {
+        const term = consultantDiscoveryTerm(input);
+        const found = term ? await discoverConsultantTopics(input, term, deps) : null;
+        if (found) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+          turnId: input.turnId, kind: found.cards.length ? "navigation" : "fallback",
+          cards: found.cards.length ? found.cards : fallback(), moreHref: found.moreHref };
+      }
+    } catch (error) {
+      if (!(error instanceof ForumStorageUnavailableError)) throw error;
+      return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+        turnId: input.turnId, kind: "fallback", cards: fallback() };
+    }
+  }
 
   if (selected && disclosure.complete) {
     try {
