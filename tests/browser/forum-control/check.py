@@ -1351,13 +1351,42 @@ def run():
         print("FORUM_CONTROL_BROWSER stage-g-native-account-lifecycle-web-parity-retention", flush=True)
         reset_introspection_budget()
 
+        diagnostic("final-session-mint-start")
+        diagnose = True
         live = mint(page, [read, write, "offline_access"])
-        assert owner.request.post(issuer + "/sign-out", headers={"Origin": origin}, data={}).ok
-        assert mcp(live["access_token"], "tools/list", {}).status == 401
+        diagnose = False
+        assert isinstance(live["refresh_token"], str) and live["refresh_token"]
+        assert mcp(live["access_token"], "tools/list", {}).status == 200
+        diagnostic("final-session-mint-ok")
+
+        diagnostic("final-session-sign-out-start")
+        signed_out = owner.request.post(issuer + "/sign-out", headers={"Origin": origin}, data={}, max_redirects=0)
+        diagnostic("final-session-sign-out-http-" + str(signed_out.status))
+        assert signed_out.status == 200 and signed_out.json()["success"] is True
+        diagnostic("final-session-sign-out-ok")
+
+        diagnostic("final-session-old-access-start")
+        old_access = mcp(live["access_token"], "tools/list", {})
+        diagnostic("final-session-old-access-http-" + str(old_access.status))
+        assert old_access.status == 401
+        diagnostic("final-session-old-access-ok")
+
+        diagnostic("final-session-replacement-start")
         login(owner, "fixture-owner")
-        assert mcp(live["access_token"], "tools/list", {}).status == 401
-        assert form("token", grant_type="refresh_token", refresh_token=live["refresh_token"], resource=resource).status >= 400
+        replacement_access = mcp(live["access_token"], "tools/list", {})
+        diagnostic("final-session-replacement-old-access-http-" + str(replacement_access.status))
+        assert replacement_access.status == 401
+        diagnostic("final-session-replacement-ok")
+
+        diagnostic("final-session-old-refresh-start")
+        old_refresh = form("token", grant_type="refresh_token", refresh_token=live["refresh_token"], resource=resource)
+        diagnostic("final-session-old-refresh-http-" + str(old_refresh.status))
+        assert old_refresh.status == 400 and old_refresh.json()["error"] == "invalid_grant"
+        diagnostic("final-session-old-refresh-ok")
+
+        diagnostic("final-session-no-external-start")
         assert not external
+        diagnostic("final-session-no-external-ok")
         print("FORUM_CONTROL_BROWSER original-session-termination", flush=True)
         client.dispose()
         browser.close()
