@@ -42,14 +42,14 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 draft #414 remains active with Ада, current WIP exact head `c4a4fbda8421eb17b06e89ad77500408368cfebb`, accepted U3 base unchanged. Shared core + fixture adapter + Search/Help/Consultant/Editor surface integration published; full reverse-consumer, regression and author self-check pending. [U4 progress](stages/user-ai/U4-RESULT.md).
+1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 author source-level pass handed off to Business-Мира for checkpoint 4 on exact draft #414 head `0ab580730ba533fd67085d888e0e262a819fb3cc`, accepted U3 base unchanged. Coordinator review/acceptance pending; U5 blocked. [U4 author result](stages/user-ai/U4-RESULT.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U3 accepted / U4 active
+## User AI — U3 accepted / U4 author handoff
 
-**Самостоятельная задача №2: U3 coordinator PASS; U4 передан Аде.**
+**Самостоятельная задача №2: U3 coordinator PASS; U4 передан Business-Мире для checkpoint 4.**
 
 - U1 PASS: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
 - U2 PASS: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.
@@ -58,15 +58,13 @@
 - Project suite: 257/257 files, 3440/3440 tests; F02 navigation 2/2; build/db:check/Drizzle parity PASS.
 - Real PG17+pgvector: 125/125 files, 2017/2017 tests; retrieval-index 14/14, retrieval-source 3/3; manifest/privileges/provisioning/Worker smokes PASS.
 - U3-F01–F03 CLOSED; all actually executing exact-head connected acceptance SUCCESS; after duplicate coordinator trigger cycle active/failing runs = 0.
-- U4 draft PR: **#414**, branch `feature/user-ai-u4`, base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, WIP head `c4a4fbda8421eb17b06e89ad77500408368cfebb` (34 changed files). Not a handoff. [Implementation progress](stages/user-ai/U4-RESULT.md).
+- U4 draft PR: **#414**, branch `feature/user-ai-u4`, base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, exact author handoff head `0ab580730ba533fd67085d888e0e262a819fb3cc` (43 changed files, 17 commits). [Author result and limitations](stages/user-ai/U4-RESULT.md).
 
 ### Next
 
-Ада реализует bounded U4: one shared hybrid retrieval path for Search/Help/Consultant; lexical fallback preserved; deterministic bounded fusion and no weak padding; Consultant <=3 current public cards while Search keeps fuller results; current visibility/revision revalidation and truthful evidence reasons; Editor placement/tag/title suggestions through existing panel with typed bounded context only. No real provider/Workers AI/external inference, no U5 generation, no U6 production/resources/secrets, no tasks #1/#3.
+Business-Мира: полный coordinator source review U4 на exact head `0ab580730ba533fd67085d888e0e262a819fb3cc` относительно accepted U3, затем все применимые CI/acceptance на том же head по проектному порядку. Проверить shared retrieval, native fallback, Search/Help/Consultant/Editor, current evidence/privacy, locale/session fencing, new opt-in connected U4 fixture and U2 regressions. Ада выполнила доступный source-level author pass; изолированные проверки с заглушками не заменяют runtime acceptance. CI/acceptance автор не запускал и не анализировал.
 
-Текущий WIP: shared retrieval + runtime context + progressive Search POST + guarded Help + Consultant discovery и Editor suggestions интегрированы; native lexical выдача сохранена. Добавлены regression fixtures, локализация EN/RU/HE, guards stale UI/session/permission. Следующий блок: полная проверка всего U4 diff, reverse consumers, недостающие UI lifecycle и connected fixture coverage, исправление всех выявленных дефектов и повторная самопроверка. No coordinator handoff until complete.
-
-После полного source-level author self-check Ада передаёт один stable exact head #414 Business-Мире; CI/acceptance Ада не запускает и не анализирует. U5 blocked until U4 coordinator PASS.
+U5 blocked until U4 coordinator PASS. #414 no merge; no real provider or production action; no changes to tasks #1/#3.
 
 **Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains U6 prerequisite.
 

@@ -92,3 +92,8 @@ Initial changed files: **0**
 9. Передать Business-Мире один stable exact head #414 после полного source-level self-check.
 
 U5 не начинать до coordinator PASS U4; #414 не merge.
+
+
+## U4 author handoff received for review — 01.12.2026
+
+Exact draft #414 head `0ab580730ba533fd67085d888e0e262a819fb3cc`, accepted base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, 43 changed files. [Author result / limits](../stages/user-ai/U4-RESULT.md). Available whole-result author source-level check completed, including correction package and connected fixture source; isolated TS/harness checks only. No coordinator PASS yet. Next action Business-Мира: complete independent checkpoint 4 source review against U4 scope, collect all defects in one package if any, then applicable exact-head CI and connected acceptance by project rules. New local-only workflow `user-ai-u4-browser.yml` uses synthetic embeddings and disposable PG17+pgvector; verify U2 and other affected existing consumers as well. No U5 until PASS; no merge or production action.
