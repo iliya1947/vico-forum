@@ -152,7 +152,7 @@ Boundary:
 - use a separate P3 implementation PR based on the accepted P2 head when creation is authorized by the developer;
 - Lena performs author/source self-check and hands the stable exact P3 head to Mira; PR CI is run only by Mira.
 
-### P3 runtime composition — source implementation / interaction matrix still ACTIVE
+### P3 runtime composition — prior implementation checkpoint
 
 - Draft #412, branch `feature/ui-progress-preview-p3`, accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015`.
 - Exact head `dbe3a2e96561b997c5c09bd40175eaabdec25360`: total P3 diff 17 files / 5 commits, no divergence. This step 16 files / 3 commits.
@@ -161,3 +161,11 @@ Boundary:
 - Native attachment port now resolves admitted current draft/published references against the same P2 metadata/bytes, including uploaded bytes and unavailable profiles. Existing production resolver still returns the same HTTP URLs; nullable presentation only represents unavailable local bytes and reuses existing translated unavailable message. P0/P1 fixed-list resolver still throws on missing references as before. Blob URLs released at document disposal.
 - Added source-level integration checks for screen→HTTP sign-out→protected route, per-request finalization, upload→Blob→cancel/reset and storage/bucket fault. No executed tests, typecheck, candidate build, Chromium or CI by Lena. Source registration/diff and affected direct contracts checked; browser bundle/runtime correctness not verified. Do not claim P3 PASS or that every visible control works.
 - Next within P3: close actual Better Auth native redirect/navigation and missing credential lifecycle endpoints (password reset/create, email change, explicit Google link/unlink); handle native private evidence/hidden attachment links through existing authorized handlers; finish every visible action's input/result/error/pending coverage including actual client controls. Then full P3 self-check and handoff to Mira. No P4/P5/Stage 6.
+
+### P3 Auth lifecycle continuation — ACTIVE
+
+- Exact Draft #412 head `dec1fac46fdae83a1668c43dd18f1589fbf0f192`, accepted P2 base unchanged. This step adds four files / three commits to prior P3 composition.
+- Local credential capability now handles the four canonical request/reset/create password endpoints via existing Auth route; rejects old native GET token callback; request-reset remains neutral, own creation requires fresh current identity/session; controller-local proof expiry/consumption, password overlay and revocation flow; canonical deliverLifecycleMail reused. Existing Settings reader sees updated methods/credential state, sign-in consumes the same local account overlay.
+- Three authored regression cases cover neutral request/own refusal, path/method/destination boundaries and credential creation through real Auth and Settings route. Source contracts inspected; tests/typecheck/build/CI not executed by Lena. Full browser flow is not yet demonstrated.
+- Local mailbox capture + additional recovery regressions attempted as one package, tool blocked that call. No claim that mailbox was written. Browser access to synthetic mail links still needs a preview-controller-only path, not exposed HTTP proofs or persisted bootstrap.
+- Next: finish remaining Auth lifecycle (email change, explicit Google link/unlink, native navigation and preview mail interaction), private native resources, then all other P3 interactions. The credential part is partial, not an author PASS or P3 handoff. Preserve prior runtime composition scope; no P4/P5/Stage 6.
