@@ -4,12 +4,12 @@ import { ForumControlDenied, type ForumControlGrant, type ForumControlScope } fr
 import { admitForumControlAccessToken, loadForumControlGrant } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import { createAdminOverviewReader } from "./admin-overview.server";
-import { createCanonicalReads, type ControlReadConfig } from "./canonical-reads.server";
+import { createCanonicalReads, sameReadProjection, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
 import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
-import { canonicalJson, decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
+import { decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
@@ -254,8 +254,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           tool.startsWith("list_pending_complaint_") || tool.startsWith("list_resolved_") ||
           tool.startsWith("read_user_") || tool === "read_measure" || tool === "read_owner_user_private_profile")) {
         const fresh = await canonical().read(tool, args, current);
-        if (fresh.status !== "read-ok" || !isRecord(fresh.result.projection) ||
-            canonicalJson(fresh.result.projection) !== canonicalJson(outcome.result.projection))
+        if (fresh.status !== "read-ok" || !sameReadProjection(tool, outcome.result.projection, fresh.result.projection))
           return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
       }
       const finalGrant = await admit(request);
