@@ -7,6 +7,9 @@ import {
 import { initializeAuthContext } from "../../auth/session-context";
 import { createP2PublicReadContext } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
+import { createP2OwnerHistory } from "./owner-history";
+import { createP2OwnerSystem } from "./owner-system";
+import { ownerSystemMonitoringContext, ownerSa02MonitoringContext } from "../../super-admin/request-context";
 import { createP2LocalizationState, type P2LocalizationScenario } from "./localization-state";
 import {
   registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
@@ -622,6 +625,8 @@ export function createP2AuthSessionFlow(
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
   const authorizationState = createP2AuthorizationState(baseline);
   const forum = createP2ForumState(baseline, () => runtime.transientForumUsers());
+  const ownerHistory = createP2OwnerHistory(forum);
+  const ownerSystem = createP2OwnerSystem(forum, settings, ownerHistory);
   const attachments = forum.attachments;
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
   const complaints = createP2ComplaintsState(forum, complaintFault);
@@ -640,6 +645,8 @@ export function createP2AuthSessionFlow(
       const authorization = createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(), authorizationState);
       const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable");
       context.set(authorizationOwnerContext, baseline.ownerUserId);
+      context.set(ownerSystemMonitoringContext, ownerSystem);
+      context.set(ownerSa02MonitoringContext, ownerSystem);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.
