@@ -29,7 +29,8 @@ export function normalizeAccountInspectionArguments(op: AccountWriteTool, args: 
   if (!isAuthorizationWrite(op)) return args;
   const normalized = { ...args };
   for (const field of ["slug", "displayName", "roleId", "userId"]) {
-    if (typeof normalized[field] === "string") normalized[field] = normalized[field].trim();
+    const value = normalized[field];
+    if (typeof value === "string") normalized[field] = value.trim();
   }
   return normalized;
 }
