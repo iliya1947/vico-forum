@@ -14,7 +14,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Лена**, Draft #412, exact `a0d074db95c0e6b48fdbb45b83cec4a71cbd9361`; whole-diff source reading and test harness correction recorded; remaining source reconciliation and final exact-head author self-check pending.
+- Активно: **P3 interaction matrix → Лена**, Draft #412, exact `985fc58b12659c1e4058c30bafb0f7cef7135009`; interaction outcome and harness isolation correction recorded; final consolidated exact-head author self-check pending.
 - Оставшаяся последовательность P2 фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
 - P3 ACTIVE; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
