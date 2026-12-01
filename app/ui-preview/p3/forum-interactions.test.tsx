@@ -1320,9 +1320,18 @@ describe("P3 real Help Signals and Security Attention",()=>{
   },90_000);
 
   it("records a real suspicious upload and exposes only authorized Security event controls",async()=>{
-    const f=await mount(topicPath(P0_TOPIC_ID));
+    const f=await mount(topicPath(P0_TOPIC_ID),"owner");
     const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
     try{
+      const uploader=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:uploader.identity.email,password:uploader.credentialPassword})).status).toBe(200);
+        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(uploader.identity.id);
+        await f.router.navigate(topicPath(P0_TOPIC_ID));
+      });
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
       const fileInput=element<HTMLInputElement>('input[type="file"]',reply);
@@ -1334,13 +1343,22 @@ describe("P3 real Help Signals and Security Attention",()=>{
       fireEvent.click(within(failure).getByRole("button",{name:"Remove",exact:true}));
       await act(async()=>{await f.router.navigate(securityPath);});
       await visible('.system-state[data-status="403"]');
-      const owner=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.owner)!;
       await act(async()=>{
         const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
           headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
         expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:owner.identity.email,password:owner.credentialPassword})).status).toBe(200);
-        await f.router.navigate(queuePath("needs-details"));
+        const destination=queuePath("needs-details");
+        const start=await auth("sign-in/social",{provider:"google",callbackURL:destination,errorCallbackURL:"/en/sign-in"});
+        expect(start.status).toBe(200);
+        const envelope=await start.json() as {url:string};
+        const callback=new URL(envelope.url);
+        expect(callback.origin).toBe(origin);
+        expect(callback.pathname).toBe("/api/auth/callback/google");
+        const result=await window.fetch(callback.href,{redirect:"manual"});
+        expect(result.status).toBe(302);
+        expect(result.headers.get("Location")).toBe(destination);
+        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(f.baseline.ownerUserId);
+        await f.router.navigate(destination);
       });
       fireEvent.click(await visible('.attention-mode-nav a[href="/en/attention?mode=security"]'));
       const card=await visible(".attention-security-attachment-event");
