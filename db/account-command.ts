@@ -1,12 +1,15 @@
 import type { Client } from "pg";
 import { isBoundOwner } from "../app/authorization/owner";
-import { AuthorizationService } from "./authorization-service";
+import { AuthorizationService, validateAuthorizationText, validateAuthorizationSlug } from "./authorization-service";
 import { PostgresAuthorizationRepository, AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleSlugConflictError } from "./authorization-repository";
 import { PostgresAdminHistoryReader } from "./admin-history";
-import { PostgresRegistrationSettingsRepository } from "./registration-settings";
-import { PostgresOwnerAccountLifecycleCommand } from "./owner-account-lifecycle";
-import { PostgresUserMeasuresRepository, UserMeasuresService } from "./user-measures";
-import { assertUserMeasureAuthority, rawUserMeasurePermissions } from "./user-measure-authority";
+import { PostgresRegistrationSettingsRepository, validateRegistrationSettingsUpdate, registrationSettingsChangeNeeded } from "./registration-settings";
+import { PostgresOwnerAccountLifecycleCommand, OwnerAccountLifecycleValidationError, isOwnerAccountDeactivationAccountId } from "./owner-account-lifecycle";
+import { PostgresUserMeasuresRepository, UserMeasuresService, normalizeUserMeasureExpiry, validateUserMeasureTargetId,
+  normalizeUserMeasureExplanation, normalizeUserMeasureRestrictions, assertUserMeasureVersionCanAdvance,
+  userMeasureChangeNeeded, assertFutureUserMeasureExpiry } from "./user-measures";
+import { assertUserMeasureAuthority, assertUserMeasureAdminRestrictionsAuthority, rawUserMeasurePermissions } from "./user-measure-authority";
+import { isValidInspectionInput } from "../app/forum-control/inspection-tool-contract";
 import { canonicalJson, isRecord } from "../app/forum-control/transport-wire.server";
 
 export const accountWriteTools = ["create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants",
@@ -23,8 +26,12 @@ export interface AccountPreparation {
   readonly facts: string;
 }
 export class AccountCommandStale extends Error {}
+export class AccountCommandConflict extends Error {}
 type Database = Pick<Client, "query">;
 type Args = Record<string, unknown>;
+type PreparedMeasure = { id: string; targetUserId: string; version: number; issuerFloor: number;
+  expiresAt: string | null; lifted: boolean; active: boolean; restrictions: string[];
+  appeals: { id: string; ordinal: number; status: string }[] };
 
 /** Fixed, targeted raw configuration. No emails, session/credential data or
  * full user directory. The existing immutable History position is the authz
@@ -33,19 +40,37 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
   op: AccountWriteTool, args: Args, lock = false): Promise<AccountPreparation> {
   if (!isBoundOwner(actor, owner)) throw new AuthorizationForbiddenError();
   const ownerId = actor;
+  // The closed transport already validates shape; repeat it for direct
+  // preparation callers and reuse the native validators before any lookup.
+  if (!isValidInspectionInput(op, args)) throw new AccountCommandConflict("invalid-account-command");
+  const unavailableTarget = (initial: Error): never => {
+    if (lock) throw new AccountCommandStale();
+    throw initial;
+  };
+  const inapplicable = (code: string): never => {
+    if (lock) throw new AccountCommandStale(code);
+    throw new AccountCommandConflict(code);
+  };
   if (isAuthorizationWrite(op)) {
+    if (op === "create_custom_role") validateAuthorizationSlug(args.slug);
+    if (op === "create_custom_role" || op === "rename_custom_role") validateAuthorizationText(args.displayName, "display name");
+    if (args.roleId !== undefined) validateAuthorizationText(args.roleId, "role id");
+    if (args.userId !== undefined) validateAuthorizationText(args.userId, "user id");
     const roleId = String(args.roleId ?? ""), userId = String(args.userId ?? "");
     const repository = new PostgresAuthorizationRepository(null, ownerId);
     const role = roleId ? (await db.query<{ value: Record<string, unknown> }>(`select jsonb_build_object(
       'id',r.id,'slug',r.slug,'displayName',r.display_name,'isSystem',r.is_system,
       'grants',coalesce((select jsonb_agg(permission_key order by permission_key) from authz_role_permissions where role_id=r.id),'[]'::jsonb)) value
       from authz_roles r where r.id=$1`, [roleId])).rows[0]?.value : null;
-    if (roleId && !role) throw new AuthorizationNotFoundError();
-    if ((op === "rename_custom_role" || op === "delete_custom_role") && role?.isSystem) throw new AuthorizationForbiddenError();
+    if (roleId && !role) unavailableTarget(new AuthorizationNotFoundError());
+    if ((op === "rename_custom_role" || op === "delete_custom_role") && role?.isSystem) unavailableTarget(new AuthorizationForbiddenError());
+    // A missing selected user is target divergence, not a changed actor grant.
+    if (userId && !(await db.query('select 1 from "user" where id=$1', [userId])).rowCount)
+      unavailableTarget(new AuthorizationNotFoundError());
     const user = userId ? await repository.resolveUser(userId, db) : null;
     const assignments = roleId ? (await db.query<{ count: number }>(
       "select count(*)::int count from authz_user_roles where role_id=$1", [roleId])).rows[0].count : 0;
-    if (op === "delete_custom_role" && assignments) throw new AuthorizationForbiddenError();
+    if (op === "delete_custom_role" && assignments) unavailableTarget(new AuthorizationForbiddenError());
     const slugExists = op === "create_custom_role" && (await db.query("select 1 from authz_roles where slug=$1", [args.slug])).rowCount !== 0;
     if (slugExists) {
       if (lock) throw new AccountCommandStale("role-slug-in-use");
@@ -57,38 +82,58 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
   }
   if (op === "set_google_registration" || op === "set_email_registration") {
     const settings = await new PostgresRegistrationSettingsRepository(null, { client: db, admit: async () => {} }).read();
+    const next = { expectedVersion: settings.version,
+      googleRegistrationEnabled: op === "set_google_registration" ? args.enabled as boolean : settings.googleRegistrationEnabled,
+      emailRegistrationEnabled: op === "set_email_registration" ? args.enabled as boolean : settings.emailRegistrationEnabled };
+    validateRegistrationSettingsUpdate(next);
+    registrationSettingsChangeNeeded(settings, next);
     return { accountCommand: true, revision: String(settings.version), facts: canonicalJson({
       googleRegistrationEnabled: settings.googleRegistrationEnabled, emailRegistrationEnabled: settings.emailRegistrationEnabled }) };
   }
+  if (op === "deactivate_account" &&
+      (!isOwnerAccountDeactivationAccountId(actor) || !isOwnerAccountDeactivationAccountId(args.userId)))
+    throw new OwnerAccountLifecycleValidationError();
+  if (op === "create_measure") validateUserMeasureTargetId(args.userId);
+  if (op !== "deactivate_account") normalizeUserMeasureExplanation(op === "resolve_measure_appeal" ? args.explanation : args.reason);
+  const hasConfiguration = op === "create_measure" || op === "change_measure" ||
+    (op === "resolve_measure_appeal" && args.remedy === "change");
+  const restrictions = hasConfiguration ? normalizeUserMeasureRestrictions(args.restrictions) : null;
+  const expiresAt = hasConfiguration ? normalizeUserMeasureExpiry(args.expiresAt) : null;
   let targetId = String(args.userId ?? "");
-  let measure: Record<string, unknown> | null = null;
+  let measure: PreparedMeasure | null = null;
   if (op === "change_measure" || op === "lift_measure" || op === "resolve_measure_appeal") {
-    measure = (await db.query<{ value: Record<string, unknown> }>(`select jsonb_build_object('id',m.id,'targetUserId',m.target_user_id,
+    measure = (await db.query<{ value: PreparedMeasure }>(`select jsonb_build_object('id',m.id,'targetUserId',m.target_user_id,
       'version',m.version,'issuerFloor',m.issuer_authority_floor,'expiresAt',m.expires_at,
       'lifted',m.lifted_at is not null,'active',m.lifted_at is null and (m.expires_at is null or m.expires_at>clock_timestamp()),
       'restrictions',coalesce((select jsonb_agg(restriction_key order by restriction_key) from user_measure_restrictions where measure_id=m.id and enabled),'[]'::jsonb),
       'appeals',coalesce((select jsonb_agg(jsonb_build_object('id',id,'ordinal',ordinal,'status',status) order by ordinal)
         from user_measure_appeals where measure_id=m.id),'[]'::jsonb)) value from user_measures m where m.id=$1`, [args.measureId])).rows[0]?.value ?? null;
-    if (!measure) throw new AuthorizationNotFoundError();
-    if (!measure.active) throw new AccountCommandStale("measure-not-active");
+    if (!measure) return unavailableTarget(new AuthorizationNotFoundError());
+    if (!measure.active) inapplicable("measure-not-active");
     if (typeof measure.expiresAt === "string") measure.expiresAt = new Date(measure.expiresAt).toISOString();
     targetId = String(measure.targetUserId);
-    if (op === "resolve_measure_appeal" && !(measure.appeals as Array<Record<string, unknown>>).some(a => a.id === args.appealId && a.status === "pending"))
-      throw new AccountCommandStale("measure-appeal-not-pending");
+    if (op === "resolve_measure_appeal" && !measure.appeals.some(a => a.id === args.appealId && a.status === "pending"))
+      inapplicable("measure-appeal-not-pending");
+    if (op !== "resolve_measure_appeal" || args.outcome === "accepted") assertUserMeasureVersionCanAdvance(measure.version);
+    if (restrictions) userMeasureChangeNeeded(measure, { restrictions, expiresAt }, op === "resolve_measure_appeal");
   }
   if (targetId === actor || isBoundOwner(targetId, owner)) throw new AuthorizationForbiddenError();
   if (lock) await db.query('select id from "user" where id=$1 for no key update', [targetId]);
   const target = (await db.query<{ value: Record<string, unknown> }>(`select jsonb_build_object('id',id,'active',deactivated_at is null,
     'updatedAt',to_char(updated_at,'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) value from "user" where id=$1`, [targetId])).rows[0]?.value;
-  if (!target) throw new AuthorizationNotFoundError();
-  if (!target.active) throw new AccountCommandStale("target-account-not-active");
+  if (!target) return unavailableTarget(new AuthorizationNotFoundError());
+  if (!target.active) inapplicable("target-account-not-active");
   if (op === "deactivate_account") return { accountCommand: true, revision: "0", facts: canonicalJson({ target }) };
   const repository = new PostgresAuthorizationRepository(null, ownerId);
   const targetAuthorization = await repository.resolveUser(targetId, db);
   const actorAuthorization = await repository.resolveUser(actor, db);
-  assertUserMeasureAuthority({ actorId: actor, targetUserId: targetId, ownerUserId: ownerId,
+  const issuerLevel = assertUserMeasureAuthority({ actorId: actor, targetUserId: targetId, ownerUserId: ownerId,
     actorRawPermissions: rawUserMeasurePermissions(actorAuthorization), targetRawPermissions: rawUserMeasurePermissions(targetAuthorization),
-    ...(measure ? { issuerAuthorityFloor: Number(measure.issuerFloor) } : {}) });
+    ...(measure ? { issuerAuthorityFloor: measure.issuerFloor } : {}) });
+  if (restrictions) {
+    assertUserMeasureAdminRestrictionsAuthority(issuerLevel, restrictions);
+    await assertFutureUserMeasureExpiry(db, expiresAt);
+  }
   // Submission, resolution and explicit transitions all serialize on authz mutex.
   // Versions plus exact appeal identities protect consequences even when a
   // rejected appeal leaves the native measure version unchanged.
