@@ -177,8 +177,8 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     releases.push(unsubscribeDocument);
     syncDocument();
     const downloaded:{blob:Blob;url:string}[]=[];
-    const save=vi.fn((_url:string,_fileName:string)=>{});
-    const revoked=vi.fn((_url:string)=>{});
+    const save=vi.fn<(url:string,fileName:string)=>void>();
+    const revoked=vi.fn<(url:string)=>void>();
     const download=createP3ResourceDownload(origin,{
       fetch:(input,init)=>window.fetch(input,init),
       createObjectURL:blob=>{const url="blob:download/"+(downloaded.length+1);downloaded.push({blob,url});return url;},
@@ -204,7 +204,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
     return {baseline,flow,router,go,read,currentTopic,close,downloaded,save,revoked};
   }catch(error){
-    try{close();}catch(cleanupError){throw new AggregateError([error,cleanupError],"P3 mount and cleanup failed");}
+    try{close();}catch(cleanupError){throw new AggregateError([error,cleanupError],"P3 mount and cleanup failed",{cause:cleanupError});}
     throw error;
   }
 }
@@ -1187,7 +1187,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
   it("uses actual mention selection, clipboard commands, upload validation and the selected file in a published reply",async()=>{
     const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{attachments:"delayed-upload"});
     const clipboardText="const preview = 42;";
-    const readText=vi.fn(async()=>clipboardText),writeText=vi.fn(async (_text:string)=>{});
+    const readText=vi.fn(async()=>clipboardText),writeText=vi.fn<(text:string)=>Promise<void>>().mockResolvedValue(undefined);
     const originalClipboard=Object.getOwnPropertyDescriptor(navigator,"clipboard");
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{readText,writeText}});
     try{
@@ -2302,7 +2302,7 @@ describe("P3 cross-cutting original screens",()=>{
 
   it("resets transient publication and actor state by disposing and opening a new controller at the same deep link",async()=>{
     const first=await mount(topicPath(P0_TOPIC_ID),"member",false,{},undefined,undefined,{});
-    let postedId="";
+    let postedId:string;
     try{
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
@@ -2745,7 +2745,7 @@ describe("P3 real permalink, selected quote and editor commands",()=>{
   it("copies the permanent preview address, shows clipboard failure and quotes only the selected message text",async()=>{
     const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{},undefined,undefined,{});
     const prior=Object.getOwnPropertyDescriptor(navigator,"clipboard");
-    const writeText=vi.fn(async(_text:string)=>{});
+    const writeText=vi.fn<(text:string)=>Promise<void>>().mockResolvedValue(undefined);
     Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
     try{
       const post=await visible("#post-p0-first-post");
