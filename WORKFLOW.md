@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD after coordinator runtime pass.** Exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537` source-review PASS, but coordinator CI/acceptance confirmed two fixture/test blockers: G-F12 parity bigint ordering and G-F13 actual native OAuth token-bucket isolation. G-F01–G-F11 remain source-closed. Stage H blocked.
+**Stage G #411 — HOLD, G-F12–G-F13 correction handed off to Мира.** Stable exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; three fixture/test files changed, production unchanged, accepted F unchanged. Author self-check completed; native counter/runtime verification pending coordinator. G-F01–G-F11 remain source-closed. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправляет **единым correction package G-F12–G-F13** по `stages/G/REVIEW.md`: numeric/identity-stable History/lifecycle ordering in the 13-write parity proof; actual disposable Better Auth `/oauth2/token` bucket isolation for the final-session acceptance boundary without disabling native limiting or weakening final assertions. После полного author source self-check Лена передаёт один новый stable exact head #411. **Лена CI/acceptance не запускает.** После handoff Мира снова выполняет whole-Stage source/blast-radius review; coordinator CI/acceptance разрешены только после source-clean review. Stage H не начинать.
+Мира принимает единый G-F12–G-F13 correction package на exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. [Correction evidence](stages/G/CORRECTION.md). Полный whole-Stage source/blast-radius review, затем применимые CI/acceptance только после source-clean checkpoint. Лена CI/acceptance не запускает. Проверить all-13 parity и фактический native token counter/финальный OAuth tail; Stage H только после PASS G.
 
 ## Независимая финальная проверка
 
