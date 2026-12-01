@@ -36,3 +36,6 @@
 
 
 - 2026-12-01 — Лена, #409 F-F05: Stage-F browser acceptance расширен длинной последовательностью сценариев, но author self-check сохранил скрытую предпосылку, что deferred webhook execution обязательно завершится за 10/12 немедленных status-polls. Backend contract прямо допускает выполнение после HTTP 202 через `ctx.waitUntil`; на новом checkpoint suite дважды исчерпал polling в разных фазах, хотя все accepted rows затем были `finished/published`. Правильно: async acceptance ждёт terminal state по bounded elapsed-time deadline, не по скорости фиксированного числа tight polls; проверять все одинаковые polling paths и не менять production ради test-driver race. [Review](stages/F/REVIEW.md)
+
+
+- 2026-12-01 — Лёва, #411 G-F01: Stage-G source self-check подтвердил causal/ABA model, но не сопоставил measure frozen facts (`authorizationPosition` + `targetAuthorization`) с фактическим task dependency graph. Reducer умеет authorization→measure causal advance, однако role-level auth write и measure step не получают общий causal edge; текущая test matrix тоже не содержит этого cross-family случая. Правильно: для каждого frozen precondition прослеживать не только stale/live validation, но и достижимость causal reducer через task graph; отдельно проверять compound и bulk, не ломая read/read independence. [Review](stages/G/REVIEW.md)
