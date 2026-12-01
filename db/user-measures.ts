@@ -185,7 +185,7 @@ export class PostgresUserMeasuresRepository {
       await assertNoActiveUserMeasureRestrictionPg(client, input.actorId, "admin.usersAccess", ownerId);
       assertUserMeasureAdminRestrictionsAuthority(issuerLevel, input.restrictions);
 
-      await this.requireFutureExpiry(client, input.expiresAt);
+      await assertFutureUserMeasureExpiry(client, input.expiresAt);
       await client.query(`insert into user_measures
         (id, target_user_id, issuer_user_id, issuer_authority_floor, create_fingerprint, initial_reason, expires_at)
         values ($1,$2,$3,$4,$5,$6,$7::timestamptz)`,
@@ -380,18 +380,14 @@ export class PostgresUserMeasuresRepository {
     input: ValidatedChange | ValidatedLift, kind: "change" | "lift", requireChange = false,
   ): Promise<AppliedTransition> {
     await this.assertActive(client, current);
-    if (current.version !== input.expectedVersion || current.version >= 2147483647) {
-      throw new UserMeasureConflictError("measure version changed or exhausted");
-    }
+    if (current.version !== input.expectedVersion) throw new UserMeasureConflictError("measure version changed");
+    assertUserMeasureVersionCanAdvance(current.version);
     const before = await this.measureState(client, current);
     if (kind === "change") {
       const change = input as ValidatedChange;
       assertUserMeasureAdminRestrictionsAuthority(issuerLevel as 0 | 1 | 2 | 3, change.restrictions);
-      if (sameRestrictions(before.restrictions, change.restrictions) && before.expiresAt === change.expiresAt) {
-        if (requireChange) throw new UserMeasureConflictError("accepted change must modify the measure");
-        return { changed: false, before, after: before };
-      }
-      await this.requireFutureExpiry(client, change.expiresAt);
+      if (!userMeasureChangeNeeded(before, change, requireChange)) return { changed: false, before, after: before };
+      await assertFutureUserMeasureExpiry(client, change.expiresAt);
       const updated = await client.query(
         `update user_measures set expires_at=$2::timestamptz, latest_change_reason=$3,
            issuer_authority_floor=greatest(issuer_authority_floor,$4), version=version+1
@@ -516,14 +512,6 @@ export class PostgresUserMeasuresRepository {
     });
   }
 
-  private async requireFutureExpiry(client: Pick<PoolClient, "query">, value: string | null): Promise<void> {
-    if (value === null) return;
-    const result = await client.query<{ future: boolean }>(
-      "select $1::timestamptz > clock_timestamp() as future", [value],
-    );
-    if (!result.rows[0]?.future) throw new UserMeasureConflictError("expiry must be future at commit admission");
-  }
-
   private async withAuthorityTransaction<T>(
     actorId: string, operation: (client: Pick<PoolClient, "query">, ownerUserId: string) => Promise<T>,
   ): Promise<T> {
@@ -557,6 +545,29 @@ export class PostgresUserMeasuresRepository {
   }
 
 }
+
+/** Shared read-only applicability checks; the writer repeats them under its
+ * native locks. No preflight call creates a measure or an operation identity. */
+export function assertUserMeasureVersionCanAdvance(current: number): void {
+  if (current >= 2147483647) throw new UserMeasureConflictError("measure version exhausted");
+}
+export function userMeasureChangeNeeded(
+  before: { restrictions: readonly string[]; expiresAt: string | null },
+  next: { restrictions: readonly string[]; expiresAt: string | null }, requireChange = false,
+): boolean {
+  const changed = !sameRestrictions(before.restrictions, next.restrictions) || before.expiresAt !== next.expiresAt;
+  if (requireChange && !changed) throw new UserMeasureConflictError("accepted change must modify the measure");
+  return changed;
+}
+export async function assertFutureUserMeasureExpiry(client: Pick<PoolClient, "query">, value: string | null): Promise<void> {
+  if (value === null) return;
+  const result = await client.query<{ future: boolean }>(
+    "select $1::timestamptz > clock_timestamp() as future", [value],
+  );
+  if (!result.rows[0]?.future) throw new UserMeasureConflictError("expiry must be future at commit admission");
+}
+export { createTargetIdentity as validateUserMeasureTargetId, explanation as normalizeUserMeasureExplanation,
+  restrictionSet as normalizeUserMeasureRestrictions };
 
 function invalidAppealDecision(): never {
   throw new InvalidUserMeasureInputError("invalid appeal decision or remedy");
