@@ -1055,3 +1055,8 @@ After F07:
 6. do not run/analyze CI/acceptance.
 
 U4 not PASS. U5/U6 remain blocked and after U4 PASS belong to Business-Лёва.
+
+
+## U4 correction 3 — handoff
+
+F07 test-only correction published at `f93a602df6634285ab4960151f4fba09e72888cb` (47 cumulative paths / 28 commits). Independent exact-source red/green and five mutation counterexamples, isolated strict/noUnused TS and complete Git-tree/cumulative comparison; all production and F01–F06 blobs identical. Reverse static guard and Worker binding re-audit completed within available source access. [Evidence and limits](../stages/user-ai/U4-RESULT.md). Next: Business-Мира repeats full checkpoint. No CI/acceptance by Ada; U4 not PASS; U5/U6 blocked until PASS, then Business-Лёва.
