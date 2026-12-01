@@ -114,6 +114,7 @@ export function createP2SettingsState(baseline: PreviewRawBaseline) {
     }
     return { registrationSettings, userLocaleWriter, userPrivacy, recordPresence };
   }
-  return { readRegistration, projectUser, forRequest, readPresence, showOnline };
+  const clearPresence = (id: string) => { presence = readPresence().filter(row => row.userId !== id); };
+  return { readRegistration, projectUser, forRequest, readPresence, showOnline, clearPresence };
 }
 export type P2SettingsState = ReturnType<typeof createP2SettingsState>;

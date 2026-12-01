@@ -28,7 +28,8 @@ export const bodyRevision = (post: Post): ForumRevisionContent => ({
 export const blankProfile: ProfileFields = { bio: "", githubUrl: null, websiteUrl: null };
 
 /** One transient domain store per controller; no production transactions or infrastructure. */
-export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers: () => readonly AuthUser[] = () => []) {
+export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers: () => readonly AuthUser[] = () => [],
+  accountState: (id: string) => PreviewRawBaseline["users"][number]["state"] | undefined = () => undefined) {
   const started = Date.now();
   const clock = () => new Date(baseline.referenceTime.getTime() + Math.max(0, Date.now() - started));
   let lastTime = baseline.referenceTime.getTime();
@@ -79,7 +80,7 @@ export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers:
   };
   const allUsers = () => [
     ...baseline.users.map(row => ({ identity: row.identity, state: row.state })),
-    ...transientUsers().map(identity => ({ identity, state: { status: "active" as const, userId: identity.id } })),
+    ...transientUsers().map(identity => ({ identity, state: accountState(identity.id) ?? { status: "active" as const, userId: identity.id } })),
   ];
   const user = (id: string) => allUsers().find(row => row.identity.id === id);
   const publicUser = (id: string) => {

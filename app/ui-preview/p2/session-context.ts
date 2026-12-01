@@ -12,6 +12,9 @@ import { createP2OwnerSystem } from "./owner-system";
 import { ownerSystemMonitoringContext, ownerSa02MonitoringContext, ownerNativeMonitoringContext, ownerFilesMonitoringContext } from "../../super-admin/request-context";
 import { createP2OwnerNative } from "./owner-native";
 import { createP2OwnerFiles } from "./owner-files";
+import { createP2OwnerProfile } from "./owner-profile";
+import { ownerProfileContext, ownerAccountLifecycleContext } from "../../profile/request-context";
+import type { AccountState } from "../../../db/account-state";
 import { createP2LocalizationState, type P2LocalizationScenario } from "./localization-state";
 import {
   registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
@@ -125,11 +128,15 @@ export interface P2AuthRuntime extends AuthRuntime {
   transientForumUsers(): readonly AuthSession["user"][];
   /** Compare the request-bound session with the controller’s current session. */
   isCurrentAuthorizationSession(session: AuthSession | null): boolean;
+  previewAccounts(): readonly Pick<PreviewRawBaseline["users"][number], "identity" | "state" | "methods">[];
+  previewSessions(): PreviewRawBaseline["domains"]["sessions"];
+  setPreviewAccountState(state: AccountState): void;
 }
 
 export function createP2AuthRuntime(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
   settings: P2SettingsState = createP2SettingsState(baseline),
+  replaceBaselineState?: (state: AccountState) => void,
 ): P2AuthRuntime {
   let activeSession = sessionForActor(baseline, actor);
   // Registrations are transient to this preview flow; published seed users and
@@ -165,12 +172,14 @@ export function createP2AuthRuntime(
   // Revoke only from this preview controller; raw fixture sessions stay immutable.
   const revokedSessionIds = new Set<string>();
   const current = () => activeSession;
+  const establishedSessions = new Map<string, AuthSession["session"]>();
+  const rawAccounts = () => [...baseline.users, ...[...registered.values()].map(item => item.account), ...transientGoogle.values()];
   // Locale projection must not invalidate a still-current authenticated session
   // or allow an old request after a session transition.
   const projectedSessions = new WeakMap<AuthSession, AuthSession>();
   const projectedCurrent = (): AuthSession | null => {
     const session = current();
-    if (!session) return null;
+    if (!session || !rawAccounts().some(row => row.identity.id === session.user.id && row.state.status === "active")) return null;
     const user = settings.projectUser(session.user);
     if (user === session.user) return session;
     const projected = { ...session, user };
@@ -180,6 +189,7 @@ export function createP2AuthRuntime(
   const transientGoogle = new Map<string, PreviewRawBaseline["users"][number]>();
   const google = createP2GoogleSocialAdapter(baseline, actor, googleScenario, (session) => {
     activeSession = session;
+    establishedSessions.set(session.session.id, session.session);
     if (!baseline.users.some((item) => item.identity.id === session.user.id)) {
       transientGoogle.set(session.user.id, {
         identity: session.user,
@@ -187,7 +197,8 @@ export function createP2AuthRuntime(
         methods: ["google"], credentialPassword: null,
       });
     }
-  }, email => registered.has(email), settings.readRegistration);
+  }, email => registered.has(email), settings.readRegistration,
+    id => rawAccounts().find(row => row.identity.id === id)?.state.status !== "deactivated");
   const security = createP2AccountSecurityRuntime(baseline, current, (userId) =>
     [...registered.values()].find((item) => item.account.identity.id === userId)?.account
       ?? transientGoogle.get(userId), {
@@ -214,8 +225,38 @@ export function createP2AuthRuntime(
 
   return {
     security,
+    previewAccounts() {
+      return rawAccounts().map(account => ({
+        identity: settings.projectUser({ ...account.identity, emailVerified: verified(account) }),
+        state: account.state, methods: [...account.methods],
+      }));
+    },
+    previewSessions() {
+      const rows = new Map(baseline.domains.sessions.map(row => [row.id, row]));
+      for (const row of establishedSessions.values()) rows.set(row.id, {
+        id: row.id, userId: row.userId, issuedAt: row.createdAt, expiresAt: row.expiresAt,
+      });
+      return [...rows.values()].filter(row => !revokedSessionIds.has(row.id));
+    },
+    setPreviewAccountState(state) {
+      if (baseline.users.some(row => row.identity.id === state.userId)) {
+        if (!replaceBaselineState) throw new Error("P2 lifecycle is not configured outside the controller");
+        replaceBaselineState(state);
+        return;
+      }
+      const email = [...registered].find(([, item]) => item.account.identity.id === state.userId)?.[0];
+      if (email !== undefined) {
+        const account = registered.get(email)!.account;
+        registered.set(email, { account: { ...account, state } });
+        return;
+      }
+      const googleAccount = transientGoogle.get(state.userId);
+      if (!googleAccount) throw new AccountMissingError();
+      transientGoogle.set(state.userId, { ...googleAccount, state });
+    },
     isCurrentAuthorizationSession(session) {
-      return session !== null && (session === current() || projectedSessions.get(session) === current());
+      return session !== null && rawAccounts().some(row => row.identity.id === session.user.id && row.state.status === "active")
+        && (session === current() || projectedSessions.get(session) === current());
     },
     transientForumUsers() {
       return [...registered.values()].map(item => item.account.identity)
@@ -550,6 +591,8 @@ export function createP2AuthRuntime(
         // Registered fixture session records can be reused on sign-in, but
         // a prior request must never regain authority after a login transition.
         activeSession = { ...resolved };
+        establishedSessions.set(resolved.session.id, resolved.session);
+        revokedSessionIds.delete(resolved.session.id);
         const headers = new Headers(authResponseHeaders);
         headers.append("Set-Cookie", "better-auth.session_token="
           + encodeURIComponent(resolved.session.token) + "; Path=/; HttpOnly; SameSite=Lax"
@@ -580,6 +623,7 @@ export function createP2AuthRuntime(
             });
           }
         }
+        if (activeSession) revokedSessionIds.add(activeSession.session.id);
         activeSession = null;
         // Match the pinned Better Auth core sign-out envelope and expired cookie
         // names. The preview does not issue or accept any authentication token.
@@ -623,12 +667,20 @@ export function createP2AuthSessionFlow(
   complaintFault?: P2ComplaintFault,
   localizationScenario: P2LocalizationScenario = "baseline",
 ) {
+  // Each controller owns its account records; no mutation of the caller's seed.
+  const users = baseline.users.map(row => ({ ...row }));
+  baseline = { ...baseline, users };
   const settings = createP2SettingsState(baseline);
-  const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings);
+  const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings, state => {
+    const index = users.findIndex(row => row.identity.id === state.userId);
+    if (index < 0) throw new AccountMissingError();
+    users[index] = { ...users[index]!, state };
+  });
   const authorizationState = createP2AuthorizationState(baseline);
-  const forum = createP2ForumState(baseline, () => runtime.transientForumUsers());
+  const forum = createP2ForumState(baseline, () => runtime.transientForumUsers(),
+    id => runtime.previewAccounts().find(row => row.identity.id === id)?.state);
   const ownerHistory = createP2OwnerHistory(forum);
-  const ownerSystem = createP2OwnerSystem(forum, settings, ownerHistory);
+  const ownerSystem = createP2OwnerSystem(forum, settings, ownerHistory, runtime);
   const attachments = forum.attachments;
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
   const complaints = createP2ComplaintsState(forum, complaintFault);
@@ -636,12 +688,9 @@ export function createP2AuthSessionFlow(
   const ownerNative = createP2OwnerNative(forum, settings, authorizationState, measures, complaints, ownerHistory);
   const ownerFiles = createP2OwnerFiles(forum, complaints, ownerHistory);
   function assertActive(id: string) {
-    const account = baseline.users.find(user => user.identity.id === id);
-    if (account) {
-      if (account.state.status !== "active") throw new AccountInactiveError();
-    } else if (!runtime.transientAuthorizationUsers().some(user => user.id === id)) {
-      throw new AccountMissingError();
-    }
+    const account = runtime.previewAccounts().find(user => user.identity.id === id);
+    if (!account) throw new AccountMissingError();
+    if (account.state.status !== "active") throw new AccountInactiveError();
   }
   return {
     runtime,
@@ -661,6 +710,9 @@ export function createP2AuthSessionFlow(
       context.set(authorizationContext,
         createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
           authorizationState, currentActor, measures.isRestricted, forum.recordHistory));
+      const ownerProfile = createP2OwnerProfile(forum, settings, runtime, ownerHistory, currentActor);
+      context.set(ownerProfileContext, ownerProfile);
+      context.set(ownerAccountLifecycleContext, ownerProfile);
       const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
         if (currentActor() !== id) throw new AccountMissingError();
         assertActive(id);

@@ -4,10 +4,11 @@ import type { Sa02CurrentMonitor } from "../../../db/owner-sa02-current";
 import type { P2ForumState } from "./forum-state";
 import type { P2SettingsState } from "./settings-state";
 import type { P2OwnerHistory } from "./owner-history";
+import type { P2AuthRuntime } from "./session-context";
 import { ATTEMPT_GROUPS_PER_HOUR_PER_POOL } from "../../../db/owner-attempt-telemetry";
 
 const count = (rows: readonly unknown[]) => String(rows.length);
-export function createP2OwnerSystem(forum: P2ForumState, settings: P2SettingsState, history: P2OwnerHistory):
+export function createP2OwnerSystem(forum: P2ForumState, settings: P2SettingsState, history: P2OwnerHistory, runtime: P2AuthRuntime):
   OwnerSystemMonitoring & OwnerSa02Monitoring {
   return {
     async readSystem() {
@@ -28,7 +29,7 @@ export function createP2OwnerSystem(forum: P2ForumState, settings: P2SettingsSta
     recordRequestFailure: history.recordRequestFailure,
     async readSa02Current() {
       const now = forum.clock(), recent = now.getTime() - 86400000;
-      const accounts = forum.allUsers(), users = forum.baseline.users, sessions = forum.baseline.domains.sessions;
+      const accounts = runtime.previewAccounts(), users = accounts, sessions = runtime.previewSessions();
       const registration = settings.readRegistration();
       const monitor = (key: Sa02CurrentMonitor["key"], values: Sa02CurrentMonitor["values"]): Sa02CurrentMonitor => ({
         key, values, source: "database", quality: "measured", coverageFrom: null, lastObservedAt: null,
@@ -36,6 +37,7 @@ export function createP2OwnerSystem(forum: P2ForumState, settings: P2SettingsSta
       const telemetry = { attributedAttempts: "0", rateLimitedAttempts: "0", retainedPatterns: "0",
         unknownAttempts: "0", overflowAttempts: "0", gapAttempts: "0", lastSeenAt: null,
         currentHourAuthenticatedUsed: "0", currentHourAnonymousUsed: "0", hourlyCapacityPerPool: ATTEMPT_GROUPS_PER_HOUR_PER_POOL };
+      const evidence = forum.attachments.monitoring().securityEvents;
       const monitors = [
         monitor("accounts.users", { total: count(accounts), created24h: count(accounts.filter(row => row.identity.createdAt.getTime() >= recent && row.identity.createdAt <= now)),
           activeUsers: count(accounts.filter(row => row.state.status === "active")),
@@ -48,7 +50,8 @@ export function createP2OwnerSystem(forum: P2ForumState, settings: P2SettingsSta
         monitor("accounts.registration", { googleEnabled: registration.googleRegistrationEnabled,
           emailEnabled: registration.emailRegistrationEnabled, version: registration.version, updatedAt: registration.updatedAt }),
         monitor("security.auth", telemetry), monitor("security.access", telemetry),
-        monitor("security.attachments", { total: "0", evidence24h: "0", lastEventAt: null }),
+        monitor("security.attachments", { total: count(evidence), evidence24h: count(evidence.filter(row => row.createdAt.getTime() >= recent && row.createdAt <= now)),
+          lastEventAt: evidence.map(row => row.createdAt.toISOString()).sort().at(-1) ?? null }),
       ];
       return { observedAt: now.toISOString(), recording: "unavailable", monitors };
     },

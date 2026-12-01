@@ -69,6 +69,7 @@ export function createP2GoogleSocialAdapter(
   establishSession: (session: AuthSession) => void,
   hasTransientEmail: (email: string) => boolean = () => false,
   readRegistration: () => RegistrationSettings = () => baseline.domains.registrationSettings,
+  isActive: (id: string) => boolean = () => true,
 ) {
   if (!["existing", "new-account", "provider-denied"].includes(scenario)) {
     throw new Error("P2 unknown Google preview scenario");
@@ -143,7 +144,7 @@ export function createP2GoogleSocialAdapter(
         isNew = true;
       }
     }
-    if (!user) return redirect(failurePath(attempt.errorCallback,
+    if (!user || !isActive(user.id)) return redirect(failurePath(attempt.errorCallback,
       "account_unavailable", url.origin));
 
     establishSession(sessionForGoogleUser(baseline, user, ++sessionSequence));
