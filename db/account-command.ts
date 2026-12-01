@@ -10,7 +10,7 @@ import { PostgresUserMeasuresRepository, UserMeasuresService, normalizeUserMeasu
   userMeasureChangeNeeded, assertFutureUserMeasureExpiry } from "./user-measures";
 import { assertUserMeasureAuthority, assertUserMeasureAdminRestrictionsAuthority, rawUserMeasurePermissions } from "./user-measure-authority";
 import { createdIdReference, isValidInspectionInput } from "../app/forum-control/inspection-tool-contract";
-import { canonicalJson, isRecord } from "../app/forum-control/transport-wire.server";
+import { canonicalJson, isRecord, isTransportUuid } from "../app/forum-control/transport-wire.server";
 
 export const accountWriteTools = ["create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants",
   "assign_user_role", "set_user_permission_override", "create_measure", "change_measure", "lift_measure", "resolve_measure_appeal",
@@ -44,8 +44,10 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
   // The closed transport already validates shape; repeat it for direct
   // preparation callers and reuse the native validators before any lookup.
   if (!isValidInspectionInput(op, args) || createdIdReference(op, args)) throw new AccountCommandConflict("invalid-account-command");
-  if (planned && (lock || !isValidInspectionInput(planned.op, planned.args) ||
-      (planned.op === "create_custom_role" ? args.roleId !== planned.id : args.measureId !== planned.id)))
+  if (planned && (lock || !isTransportUuid(planned.id) || !isValidInspectionInput(planned.op, planned.args) ||
+      (planned.op === "create_custom_role"
+        ? !["rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role"].includes(op) || args.roleId !== planned.id
+        : !["change_measure", "lift_measure"].includes(op) || args.measureId !== planned.id)))
     throw new AccountCommandConflict("invalid-created-target");
   const unavailableTarget = (initial: Error): never => {
     if (lock) throw new AccountCommandStale();
