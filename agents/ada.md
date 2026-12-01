@@ -1006,3 +1006,52 @@ U4 not PASS. U5/U6 remain blocked and after U4 PASS belong to Business-Лёва.
 ## U4 correction 2 — handoff
 
 F05+F06 source correction at `519e6d53229c1c78e71408e33cece38326d33126` (46 paths / 27 commits cumulative). Verified exact previous parent, only 3 changed files, annotation-only route behavior preservation and mandatory explicit non-Owner PG context. Available whole-result cumulative source re-audit, node export/import and fixture context scans completed. [Detailed evidence and limits](../stages/user-ai/U4-RESULT.md). Next owner Business-Мира for repeat checkpoint; no CI/acceptance by Ada. U4 not PASS; U5/U6 blocked until PASS and assigned to Business-Лёва.
+
+
+## U4 correction 3 assignment — F07, 01.12.2026
+
+Business-Мира completed checkpoint 6 on exact head `519e6d53229c1c78e71408e33cece38326d33126`. Decision: **HOLD**. [Review](../stages/user-ai/U4-REVIEW.md)
+
+**F01–F06 are CLOSED. Do not redesign them.**
+
+### U4-F07 — stale reverse-consumer web-runtime wiring test
+
+Main CI #10096:
+- Lint PASS;
+- Typecheck PASS;
+- database fully PASS;
+- main Test fails in `db/web-runtime-wiring.test.ts` because it expects exactly 2 occurrences of the shared forum `createWebClient(connectionString)` default but U4 correctly introduces a third one for `createHyperdriveForumRetrieval`.
+
+Correction is test-only:
+
+1. Update `db/web-runtime-wiring.test.ts` so the Stage-6 shared-web-factory contract explicitly covers all three current forum capabilities: Reader, Retrieval, Writer.
+2. Prefer explicit named/source assertions over a brittle anonymous occurrence count.
+3. Do not remove/change the production `createHyperdriveForumRetrieval` default factory, do not reduce the count back to 2, and do not weaken/delete the guard.
+4. Scan same-class static source-text/wiring tests. Coordinator search found no second current hyperdrive-forum/clientFactory count guard.
+5. Preserve F01–F06 source and tests.
+
+### Do not absorb unrelated visibility failure
+
+The same main Test run had one `app/admin/visibility-pending.test.tsx > hide post` failure. The test file and both `VisibilityHideForm` / `VisibilityRestoreForm` implementations are byte-identical to accepted U3; the other 4 sibling cases PASS. No U4 causal change is established.
+
+Do **not** touch visibility production/test code as part of F07.
+
+### Evidence already closed
+
+- Typecheck PASS: F05 closed.
+- Real PG: 125/125 files, 2024/2024 tests; retrieval-index 21/21; late-admission group 5/5: F01/F02/F06 closed.
+- Search re-arm 4/4 PASS: F03 closed.
+- Acceptance event 23/23 SUCCESS including dedicated U4 browser #6.
+- F04 lint remains closed.
+
+### Mandatory author self-check
+
+After F07:
+1. re-read whole U4 against accepted U3 and F01–F07;
+2. verify correction is test-only and production retrieval/session/auth/re-arm blobs remain unchanged;
+3. recheck static source/wiring guards for same-class stale cardinality assumptions;
+4. search for additional reverse-consumer defects;
+5. hand one stable exact #414 head only after complete source-level self-check;
+6. do not run/analyze CI/acceptance.
+
+U4 not PASS. U5/U6 remain blocked and after U4 PASS belong to Business-Лёва.

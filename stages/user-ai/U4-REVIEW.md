@@ -299,3 +299,135 @@ Preserve the source-correct F01–F04 changes. After F05/F06:
 Business-Мира then repeats the full exact-head coordinator checkpoint. U4 is not PASS. U5/U6 remain blocked and, after U4 PASS, are assigned to Business-Лёва.
 
 **Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains a U6 prerequisite.
+
+
+## Checkpoint 6 — correction 2 exact head 519e6d53: HOLD
+
+Reviewed exact head: `519e6d53229c1c78e71408e33cece38326d33126`.  
+Previous reviewed head: `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`.  
+Accepted U3 base remains `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
+
+Итог: **HOLD**.
+
+Business-Мира independently reviewed correction 2 before runtime. Delta is one commit / three changed files only:
+
+1. `app/routes/consultant.ts`;
+2. `app/routes/search-related.ts`;
+3. `tests/database/forum-retrieval-index.test.ts`.
+
+The other 43 cumulative U4 blobs are byte-identical to checkpoint 5.
+
+### Source result
+
+1. **F05 source correction accepted.** Both resource loaders now explicitly return global `Response`; both actions return `Promise<Response>`; failure helpers are explicitly `Response`. No `undici-types` dependency/import, no tsconfig weakening, no unsafe cast, no HTTP behavior change.
+2. **F06 source correction accepted.** The real-PG fixture explicitly installs `authorizationOwnerContext = undefined`, matching the existing ordinary non-Owner Worker/test contract. It does not mock/bypass disclosure or grant Owner authority.
+3. Same-class mandatory-context scan found existing project fixtures that use the same explicit undefined Owner binding; no additional missing-context defect found in the correction class.
+4. F01–F04 production/test corrections remain unchanged and source-consistent.
+5. No additional source defect was found in the correction-2 delta before runtime.
+
+### Runtime closure F01–F06
+
+Main CI run: `46700922872` / #10096.
+
+1. Migration/history guards: PASS.
+2. Lint: PASS — F04 remains CLOSED.
+3. Typecheck: PASS — **F05 CLOSED**.
+4. Main U4 Search re-arm regression `app/forum/retrieval-navigation.test.tsx`: **4/4 PASS** — F03 remains runtime-supported.
+5. Database job: **SUCCESS**.
+6. Real PG suite: **125/125 files, 2024/2024 tests PASS**.
+7. `tests/database/forum-retrieval-index.test.ts`: **21/21 PASS**.
+8. U4 late-admission real-PG group: **5/5 PASS**, including Search/Help/Consultant exact-session revocation and Help/Editor persisted permission downgrade — **F01/F02/F06 CLOSED**.
+9. Production schema manifest parity: **77 public tables**.
+10. Runtime privilege probes, split-authority provisioning, credential diagnostics/recovery/bootstrap and all Worker smokes: PASS.
+11. F01–F06 are therefore CLOSED on this exact head.
+
+## U4-F07 — OPEN: pre-existing web-runtime wiring guard was not updated for the third U4 forum factory
+
+Main Test has one deterministic U4-related failure:
+
+```text
+db/web-runtime-wiring.test.ts
+expected ... to have a length of 2 but got 3
+```
+
+The test reads `db/hyperdrive-forum.ts` as source text and expects exactly two occurrences of:
+
+```text
+clientFactory: ClientFactory = () => createWebClient(connectionString)
+```
+
+Accepted U3 had two forum capabilities using that shared web client default: reader + writer. U4 correctly adds the third capability, `createHyperdriveForumRetrieval`, which intentionally uses the same shared `createWebClient(connectionString)` default. The production wiring is the desired one; the old static reverse-consumer assertion is stale.
+
+This is a **test-only reverse-consumer defect**, not a production factory defect.
+
+### Correction F07
+
+1. Update `db/web-runtime-wiring.test.ts` to include the U4 retrieval capability in the shared-web-factory contract.
+2. Prefer explicit assertions that Reader, Retrieval and Writer each use the expected shared factory rather than a brittle anonymous raw occurrence count.
+3. Do not remove/change `createHyperdriveForumRetrieval` default wiring, do not reduce the factory count back to two, and do not weaken/remove the Stage-6 shared-factory guard.
+4. Re-audit static source-text/wiring guards for the same class. Coordinator scan found no second current `hyperdrive-forum.ts` / clientFactory count guard.
+5. Preserve F01–F06 behavior and tests unchanged.
+
+## Unrelated main-test failure — not assigned to U4
+
+The same main Test run also had one failure in:
+
+`app/admin/visibility-pending.test.tsx > hide post`
+
+Facts:
+1. the entire test file is byte-identical to accepted U3;
+2. `VisibilityHideForm` and `VisibilityRestoreForm` are byte-identical to accepted U3;
+3. the test uses its own MemoryRouter/action fixture and does not traverse U4 retrieval;
+4. four sibling cases in the same file PASS; only `hide post` misses the expected second action call after explicit revalidation.
+
+No U4 causal change is established. This failure is **not** assigned to Ada and must not be “fixed” by touching visibility production/test code as part of U4-F07. The next stable U4 head still needs a normal full main-check PASS; if this unchanged failure repeats, it must be diagnosed separately rather than folded into U4 without evidence.
+
+### Main checks summary
+
+Run `46700922872` / #10096:
+- Lint PASS;
+- Typecheck PASS;
+- Test: **259/261 files PASS, 3472/3474 tests PASS**;
+- failures: U4-F07 + the unrelated unchanged visibility timing case above;
+- Build, UI preview, migration metadata and Drizzle parity were skipped because Test failed.
+
+### Connected acceptance
+
+The separate acceptance label cycle completed with **23/23 workflows SUCCESS**, active=0, failures=0.
+
+Including:
+- dedicated **User AI U4 retrieval connected acceptance** `46702187409` / #6;
+- User AI U2 Consultant regression;
+- AUTH-02b / AUTH-05;
+- AP-10;
+- SA-01 / SA-03;
+- SA04-J12/K5/L3/M2/N/S;
+- SA05/06/07/08;
+- Forum Structure;
+- Topic Watch / Bookmarks / Own title / Personal Mute-Block;
+- manual PR controls.
+
+The earlier CI-label event also had manual PR controls #386 SUCCESS; its acceptance workflows were skipped by label conditions. No extra label cycle is needed.
+
+## Decision / correction 3
+
+Checkpoint 6: **HOLD** on exact head `519e6d53229c1c78e71408e33cece38326d33126`.
+
+Status:
+- **U4-F01–U4-F06 CLOSED**.
+- **U4-F07 OPEN** — one test-only reverse-consumer wiring correction.
+
+Correction owner: Ада.
+
+After F07:
+1. recheck the whole U4 result against accepted U3 and all F01–F07 findings;
+2. verify no production retrieval/session/authorization/re-arm behavior changed;
+3. re-audit same-class static wiring/source-text guards;
+4. hand one stable exact #414 head only after complete author source self-check;
+5. Ада does not launch/analyze CI or acceptance.
+
+Business-Мира then repeats the exact-head coordinator checkpoint. Required: normal full main checks through Test/Build/UI-preview/metadata/Drizzle + database + dedicated U4 and applicable connected acceptance.
+
+U4 is not PASS. #414 no merge. U5/U6 remain blocked and after U4 PASS are assigned to Business-Лёва.
+
+**Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains a U6 prerequisite.

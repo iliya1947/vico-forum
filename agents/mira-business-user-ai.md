@@ -120,3 +120,23 @@ Reviewed correction-1 exact #414 head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`
 ### Active assignment
 
 Ада fixes F05+F06, preserves F01–F04 correction, re-audits whole U4 and same-class route-export/context-fixture contracts, then hands one stable exact #414 head. Ada does not run/analyze CI/acceptance.
+
+
+## U4 checkpoint 6 — HOLD / correction 3
+
+Reviewed correction-2 exact #414 head `519e6d53229c1c78e71408e33cece38326d33126`. [Review](../stages/user-ai/U4-REVIEW.md)
+
+1. Correction-2 source delta is only 3 files; F05 route annotations and F06 explicit non-Owner context are source-correct.
+2. **U4-F01–F06 CLOSED.**
+3. Main Lint PASS; Typecheck PASS (F05 closed).
+4. Real PG database full SUCCESS: 125/125 files, 2024/2024 tests; retrieval-index 21/21; U4 late-admission 5/5; manifest 77 tables; privileges/provisioning/credential/Worker smokes PASS (F01/F02/F06 closed).
+5. Search re-arm main regression 4/4 PASS (F03 remains closed).
+6. **U4-F07 OPEN:** unchanged `db/web-runtime-wiring.test.ts` still expects exactly two forum shared `createWebClient` defaults; U4 correctly added the third `createHyperdriveForumRetrieval` factory. Test-only reverse-consumer correction required; production retrieval wiring must not be reverted.
+7. Main Test also had one unchanged `app/admin/visibility-pending.test.tsx > hide post` timing failure. Test and both visibility form implementations are byte-identical to accepted U3, four sibling cases PASS, no U4 causal chain established. Do not assign/touch it in F07.
+8. Main #10096: 259/261 files, 3472/3474 tests; Build/UI-preview/metadata/Drizzle skipped because Test failed.
+9. Acceptance event: 23/23 workflows SUCCESS, active=0, including dedicated U4 browser #6.
+10. U4 not PASS. One correction only: F07.
+
+### Active assignment
+
+Ада updates the stale web-runtime wiring guard to explicitly cover Reader + Retrieval + Writer shared web factories, preserves F01–F06 and production code, scans same-class static wiring guards, then performs whole-U4 author self-check and hands one stable exact #414 head. Ada does not run/analyze CI/acceptance.
