@@ -16,6 +16,7 @@ import { AuthorizationService } from "../../db/authorization-service";
 import { PostgresAuthorizationRepository } from "../../db/authorization-repository";
 import { PostgresUserMeasuresRepository, UserMeasuresService } from "../../db/user-measures";
 import { PostgresRegistrationSettingsRepository } from "../../db/registration-settings";
+import { PostgresOwnerAccountLifecycleCommand } from "../../db/owner-account-lifecycle";
 
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test"))
@@ -112,8 +113,10 @@ function planning(planningGrant = grant) {
   return async (tool: string, args: Record<string, unknown>) => {
     const row = await store.register({ version: 1, tool, requestId: crypto.randomUUID(), arguments: args }, planningGrant);
     await receive(row);
-    const finished = await store.completeOverview(row.id,
-      (current, request) => preflight(request, current, store.readArtifact.bind(store)));
+    const context = await store.readClaimed(row.id);
+    if (!context) throw new Error("Claimed planning request missing");
+    const outcome = await preflight(context.request, context.grant, store.readArtifact.bind(store));
+    const finished = await store.completeOverview(row.id, async () => outcome);
     if (!finished?.finishedAt) throw new Error("Planning result missing");
     await store.recordReceiptPublication(row.id, planningGrant, row.receiptRef, "45");
     const result = await store.readPublished(row.id, planningGrant, row.receiptRef, "45", async () => true);
@@ -407,6 +410,30 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect((await db.query("select status from user_measure_appeals where id=$1", [appealId])).rows[0].status).toBe("pending");
     expect((await db.query("select version from user_measures where id=$1", [measureId])).rows[0].version).toBe(1);
     expect((await db.query("select count(*)::int n from admin_history")).rows[0].n).toBe(historyBefore);
+  });
+
+  it("keeps pre-deactivation snapshots stale without prohibiting canonical retained-target measure management", async () => {
+    const input = { userId: target, restrictions: ["replies.create"], expiresAt: null, reason: "Retained account measure" };
+    const frozen = await task([["create_measure", input]]);
+    const native = await new PostgresOwnerAccountLifecycleCommand(pool, owner).deactivate({
+      actorId: owner, targetId: target, operationId: crypto.randomUUID(),
+    });
+    expect(native.changed).toBe(true);
+    const before = (await db.query("select count(*)::int n from admin_history")).rows[0].n;
+    expect(await dispatch(frozen)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
+    expect((await db.query("select count(*)::int n from admin_history")).rows[0].n).toBe(before);
+    expect((await db.query("select id from user_measures where target_user_id=$1", [target])).rowCount).toBe(0);
+    const plan = planning();
+    const fresh = await plan("inspect_create_measure", input);
+    if (fresh.status !== "read-ok") throw new Error("Retained-target inspection unavailable");
+    expect(fresh.result.preconditions).toEqual(expect.arrayContaining([{ name: "targetActive", value: false }]));
+    const saved = await plan("prepare_task", { mode: "single", targets: [{ steps: [fresh.result.inspectionId] }] });
+    if (saved.status !== "read-ok") throw new Error("Retained-target task unavailable");
+    const taskId = String(saved.result.taskId);
+    const manifest = await readPreparedTask((await store.readArtifact(taskId, grant))?.artifact, grant.id, taskId);
+    if (!manifest) throw new Error("Retained-target manifest unavailable");
+    expect(await dispatch(manifest)).toMatchObject({ status: "committed", changed: true, version: "1" });
+    expect(await plan("inspect_deactivate_account", { userId: target })).toMatchObject({ status: "conflict" });
   });
 
   it("rejects exhausted version-changing operations at inspection but preserves applicable no-ops and rejected appeals", async () => {
