@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — HOLD, H-F01–H-F02 correction assigned to Лёва.** Reviewed exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`: exhaustive source review PASS; runtime completed with two confirmed test/fixture defects and no confirmed production defect. Stage I blocked.
+**Stage H #415 — HOLD on runtime blockers H-F01–H-F02; runtime review is NOT complete.** Exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` passed exhaustive source review, but Forum-control browser stopped in seed before Stage-H flow and all 10 new H DB tests stopped in setup. H-F01/H-F02 are blocker-unblocking corrections, not a proven final defect list. Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-Лёва исправляет **единый H-F01–H-F02 package** в #415: browser evidence fixture должен соответствовать актуальной attachment schema и достигать реального H browser flow; Stage-H DB fixture должен использовать штатную Complaint authorization capability, сохранять существующие UUID/type contracts и реально выполнять все 10 новых H DB scenarios. Production scope не расширять без доказанной необходимости. После полного author source self-check передать один stable exact head Мире; author не запускает/не анализирует CI/acceptance. Мира после handoff повторяет whole-Stage source review до любого CI. Stage I не начинать.
+Лёва исправляет **единый blocker-unblocking H-F01–H-F02 package** в #415. H-F01 включает все raw attachment timestamp schema drifts в browser seed и Stage-H DB evidence fixture: обязательные `created_at` нужны и для `forum_attachments`, и для `forum_post_attachments`. H-F02 исправляет Complaint authorization capability и UUID typing так, чтобы все 10 H DB tests действительно стартовали. После author source self-check Лёва передаёт один stable exact head без запуска coordinator CI. Мира затем повторяет whole-Stage source review и только после source-clean запускает runtime, который обязан фактически достигнуть ранее заблокированных H DB/browser сценариев. H-F01/H-F02 не считать окончательным defect list до завершения этого runtime. Stage I не начинать.
 
 ## Независимая финальная проверка
 
