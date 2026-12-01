@@ -451,6 +451,21 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(adapter.search).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps only the public catalog if the late discovery disclosure becomes unavailable", async () => {
+    const env = setup();
+    const adapter = withRetrieval(env, [source("public-topic")]);
+    env.freshAuthorization.mockRejectedValueOnce(new AuthorizationUnavailableError());
+    const result = await ask(env, "Find a topic about EPIPE");
+    expect(adapter.search).toHaveBeenCalledWith("EPIPE", 50);
+    expect(env.freshAuthorization).toHaveBeenCalledExactlyOnceWith(actor);
+    expect(env.freshSession).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ kind: "fallback", cards: [
+      { feature: "search", href: "/en/search" }, { feature: "help", href: "/en/categories/help-solutions" },
+    ] });
+    expect(result.moreHref).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain("public-topic");
+  });
+
   it("uses the Help scope and provides the ordinary full Search link for the same query", async () => {
     const env = setup();
     const adapter = withRetrieval(env, [source("ordinary")]);

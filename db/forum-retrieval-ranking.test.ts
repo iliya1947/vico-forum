@@ -136,7 +136,8 @@ describe("U4 shared retrieval orchestration", () => {
           if (failure === "lookup") throw new Error("fixture unavailable");
           return [proof.hit];
         } },
-        readSnapshot: async (_ids, _scope, modelId) => {
+        readSnapshot: async (batch, scope, modelId) => {
+          expect(scope).toBe("forum"); expect(batch).toContain(exact.id);
           calls.push(modelId);
           if (modelId) throw new Error("index unavailable");
           return { sources: [exact, weak], current: [] };
@@ -183,7 +184,8 @@ describe("U4 shared retrieval orchestration", () => {
       let seenModel: string | undefined;
       const result = await new ForumRetrievalService({ search: async () => [searchItem(exact)], searchHelpSolutionsSimilar: async () => [] }, {
         fixture: { modelId: "fixture:u4", lookup: async () => invalid === "oversized" ? Array.from({ length: 17 }, () => proof.hit) : [proof.hit] },
-        readSnapshot: async (_ids, _scope, modelId) => {
+        readSnapshot: async (batch, scope, modelId) => {
+          expect(scope).toBe("forum"); expect(batch).toContain(exact.id);
           seenModel = modelId;
           return { sources: [exact, related], current: [proof.identity, proof.identity] };
         },
@@ -214,8 +216,8 @@ describe("U4 shared retrieval orchestration", () => {
     const batches: number[] = [];
     const service = new ForumRetrievalService({ search: async () => lexical, searchHelpSolutionsSimilar: async () => [] }, {
       fixture: { modelId: "external", lookup: async () => { lookups++; return []; } },
-      readSnapshot: async (batch, _scope, modelId) => {
-        expect(modelId).toBeUndefined(); batches.push(batch.length);
+      readSnapshot: async (batch, scope, modelId) => {
+        expect(scope).toBe("forum"); expect(modelId).toBeUndefined(); batches.push(batch.length);
         return { sources: list.filter(item => batch.includes(item.id)), current: [] };
       },
     });
@@ -239,7 +241,8 @@ describe("U4 shared retrieval orchestration", () => {
     let started!: () => void;
     const ready = new Promise<void>(resolve => { started = resolve; });
     const service = new ForumRetrievalService({ search: async () => { calls++; return lexical; }, searchHelpSolutionsSimilar: async () => [] }, {
-      fixture: { modelId: "fixture:u4", lookup: (_scope, _query, signal) => {
+      fixture: { modelId: "fixture:u4", lookup: (scope, query, signal) => {
+        expect(scope).toBe("forum"); expect(query).toBe("EPIPE");
         observed = signal; started();
         return new Promise(() => undefined);
       } },

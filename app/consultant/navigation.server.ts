@@ -122,9 +122,17 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
         const term = consultantDiscoveryTerm(input);
         if (term) onU4?.();
         const found = term ? await discoverConsultantTopics(input, term, deps, signal) : null;
-        if (found) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
-          turnId: input.turnId, kind: found.cards.length ? "navigation" : "fallback",
-          cards: found.cards.length ? found.cards : fallback(), moreHref: found.moreHref };
+        if (found) {
+          // Even public discovery requires a complete current disclosure view.
+          // An unavailable late resolver permits only the known public catalog,
+          // not the already computed discovery evidence or submitted term.
+          const current = await deps.disclosure(actor, true);
+          if (!current.complete) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+            turnId: input.turnId, kind: "fallback", cards: fallback() };
+          return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+            turnId: input.turnId, kind: found.cards.length ? "navigation" : "fallback",
+            cards: found.cards.length ? found.cards : fallback(), moreHref: found.moreHref };
+        }
       }
     } catch (error) {
       if (!(error instanceof ForumStorageUnavailableError)) throw error;
