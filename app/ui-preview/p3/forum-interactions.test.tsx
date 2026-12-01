@@ -1778,6 +1778,7 @@ describe("P3 canonical Auth and mail interactions",()=>{
       expect(await session(f)).toBeNull();
       const resend=await visible('a[href*="resend-verification"]');
       fireEvent.click(resend);
+      await visible("#resend-heading");
       const resendForm=await visible<HTMLFormElement>("form.credential-form");
       fill(resendForm,{email});
       await clickSubmit(resendForm);
@@ -1842,6 +1843,7 @@ describe("P3 canonical Auth and mail interactions",()=>{
     const email=member.identity.email,newPassword="P3-recovered-2026!";
     try{
       fireEvent.click(await visible('a[href*="forgot-password"]'));
+      await visible("#forgot-password-heading");
       const forgot=await visible<HTMLFormElement>("form.credential-form");
       fill(forgot,{email});
       await clickSubmit(forgot);
@@ -1938,7 +1940,7 @@ describe("P3 canonical Auth and mail interactions",()=>{
         expect(account().sessionId).toBe(current);
       }
       const emailSection=await visible('section[aria-labelledby="account-email-heading"]');
-      expect(emailSection).toHaveTextContent(newEmail);
+      await waitFor(()=>expect(emailSection).toHaveTextContent(newEmail));
       const unlink=within(emailSection).getByRole("button",{name:"Disconnect Google",exact:true});
       await waitFor(()=>expect(unlink).toBeEnabled());
       fireEvent.click(unlink);
@@ -1971,9 +1973,11 @@ describe("P3 canonical Auth and mail interactions",()=>{
         expect(response.status).toBe(200);
         await f.router.revalidate();
       });
-      await waitFor(()=>expect(account().sessions.some(row=>!row.current)).toBe(true));
-      const id=account().sessionId;
-      expect((await session(f))?.session.id).toBe(id);
+      const id=(await session(f))!.session.id;
+      await waitFor(()=>{
+        expect(account().sessionId).toBe(id);
+        expect(account().sessions.some(row=>!row.current)).toBe(true);
+      });
       await clickSubmit(await visible<HTMLFormElement>(".settings-account-revoke-all"));
       await waitFor(()=>expect(account().sessions).toEqual([expect.objectContaining({id,current:true})]));
       expect(f.flow.runtime.previewSessions().filter(row=>row.userId===member.identity.id).map(row=>row.id)).toEqual([id]);
@@ -2004,6 +2008,35 @@ describe("P3 canonical Auth and mail interactions",()=>{
       await signOut(f);
       await f.go("/en/sign-in");
       const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+      await signIn(member.identity.email,member.credentialPassword!);
+      await visible('.auth-controls[data-state="signed-in"]');
+      expect((await session(f))?.user.id).toBe(member.identity.id);
+    }finally{f.close();}
+  },45_000);
+
+  it("presents password rate-limit failure without changing the active credential or session",async()=>{
+    const f=await authMount(accountPath,"member");
+    const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+    try{
+      await visible(".settings-account");
+      const before=(await session(f))!.session.id;
+      // Consume the existing local attempt budget through the real form.
+      // No fake action result or alternate UI is supplied.
+      for(let attempt=0;attempt<4;attempt++){
+        const form=intentForm("change-password");
+        fill(form,{currentPassword:"Wrong-preview-password!",newPassword:"Unused-preview-password!"});
+        await clickSubmit(form);
+        await waitFor(()=>{
+          expect(f.router.state.navigation.state).toBe("idle");
+          expect(f.router.state.actionData?.["routes/settings-account"]).toMatchObject({
+            error:attempt===3?"rate-limited":"invalid-password"
+          });
+        });
+      }
+      expect((await session(f))?.session.id).toBe(before);
+      expect(await visible(".settings-account > [role=alert]")).toBeVisible();
+      await signOut(f);
+      await f.go("/en/sign-in");
       await signIn(member.identity.email,member.credentialPassword!);
       await visible('.auth-controls[data-state="signed-in"]');
       expect((await session(f))?.user.id).toBe(member.identity.id);
