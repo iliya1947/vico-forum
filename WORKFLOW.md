@@ -42,7 +42,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 coordinator checkpoint — PASS на `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; активирован U2 в draft PR `#406`, base `feature/user-ai-u1`; координатор — Business-Мира, реализатор — Ада. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
+1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 и U2 coordinator checkpoints — PASS; U3 в draft PR `#410` на checkpoint 1 HOLD, активна bounded F01 correction у Ады. Координатор — Business-Мира. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -55,6 +55,7 @@
 - Accepted plan: `stages/user-ai/PLAN.md`; plan review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
 - Implementer: Ада.
+- First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; **PASS**.
 - U2 PR #406 accepted exact head: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; **PASS**.
 - U3 draft PR: `#410`, branch `feature/user-ai-u3`, base accepted U2.
