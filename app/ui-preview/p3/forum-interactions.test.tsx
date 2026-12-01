@@ -2295,4 +2295,20 @@ describe("P3 cross-cutting original screens",()=>{
       await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2));
     }finally{f.close();}
   },30_000);
+
+  it.each(["generation-disabled","generation-status-unavailable"] as const)("renders the actual disabled/unavailable generation presentation (%s)",async localization=>{
+    const f=await mount(reviewIn("ru"),"member",false,{},undefined,longFixture,{localization});
+    try{
+      const post=await visible("#post-"+postId);
+      expect(post.querySelector('input[name="intent"][value="generateExplicitPostBodyTranslation"]')).toBeNull();
+      if(localization==="generation-disabled"){
+        expect(topicData(f).generationUnits).toEqual([]);
+        expect(post.querySelector(".message-generation-status")).toBeNull();
+      }else{
+        expect(generation(f,postId)).toMatchObject({state:"unavailable",automatic:false,explicitRequired:false});
+        expect(element(".message-generation-status",post)).toHaveTextContent(t(f,"translationUnavailable"));
+      }
+      expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
+    }finally{f.close();}
+  },30_000);
 });
