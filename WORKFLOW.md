@@ -43,34 +43,38 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 checkpoint 6 HOLD on prior head `519e6d53229c1c78e71408e33cece38326d33126`; F01–F06 CLOSED; test-only F07 correction published at `f93a602df6634285ab4960151f4fba09e72888cb` and handed to Business-Мира. Repeat checkpoint pending; U4 not PASS. После U4 PASS **U5/U6 выполняет Business-Лёва**. [U4 review](stages/user-ai/U4-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U4 coordinator PASS. U4 accepted exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb`; F01–F07 CLOSED. **U5 active under Business-Лёва** in draft #416, base accepted U4, empty setup head `820a1923408df82f6a271058ae392d6c186beaba`; U6 blocked until independent PASS U5. [U4 review](stages/user-ai/U4-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U4 checkpoint 6 HOLD / correction 3
+## User AI — U4 PASS / U5 active
 
-**Самостоятельная задача №2: correction 2 reviewed end-to-end; F01–F06 CLOSED; U4 remains HOLD only on F07.**
+**Самостоятельная задача №2: U4 accepted; ownership transferred to Business-Лёва for U5/U6.**
 
-- Accepted U3 base unchanged: `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
-- Reviewed exact #414 head: `519e6d53229c1c78e71408e33cece38326d33126` (46 cumulative changed paths / 27 commits).
-- Correction-2 independent source-review completed before runtime; only 3 files changed from checkpoint 5.
-- F05 CLOSED: project Typecheck PASS with portable explicit Response annotations.
-- F06 CLOSED: real-PG fixture now has explicit non-Owner `authorizationOwnerContext`; full late-admission group 5/5 PASS.
-- F01/F02 CLOSED: exact-session revocation and persisted permission downgrade real-PG scenarios all PASS.
-- F03 remains CLOSED: Search re-arm main regression 4/4 PASS.
-- F04 remains CLOSED: Lint PASS.
-- Database job SUCCESS: 125/125 files, 2024/2024 tests; retrieval-index 21/21; 77-table manifest, privileges/provisioning/credential and Worker smokes PASS.
-- **F07 OPEN:** pre-existing `db/web-runtime-wiring.test.ts` still hard-codes 2 shared forum `createWebClient` defaults; U4 correctly adds the third Retrieval factory. Test-only reverse-consumer correction; production wiring must stay.
-- Main #10096 Test also had one unchanged visibility-pending hide-post timing failure. Test and forms are byte-identical to accepted U3, 4 sibling cases PASS, no U4 cause established; do not modify it in F07.
-- Main #10096: Lint/Typecheck PASS; Test 259/261 files and 3472/3474 tests; Build/UI-preview/metadata/Drizzle skipped after Test failure.
-- Acceptance label cycle: 23/23 workflows SUCCESS, active=0, including dedicated U4 retrieval browser #6.
+### U4 final
 
-### Next
+- Accepted U3 base: `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
+- U4 coordinator PASS exact #414 head: `f93a602df6634285ab4960151f4fba09e72888cb`.
+- F01–F07 CLOSED.
+- Main CI `46748731760` #10101: checks + database **SUCCESS**.
+- Main suite: **261/261 files, 3474/3474 tests PASS**; F07 wiring 2/2; unchanged visibility-pending 5/5; Lint/Typecheck/Build/UI-preview/migration metadata/Drizzle all PASS.
+- Real PG: **125/125 files, 2024/2024 tests PASS**; retrieval-index 21/21; retrieval-source 3/3; manifest 77 tables; runtime privileges/provisioning/credential/Worker smokes PASS.
+- Connected acceptance: **23/23 actually executing workflows SUCCESS**, active=0, failures=0; dedicated U4 browser #8 and U2 Consultant regression #32 included.
+- #414 remains intermediate stacked draft/no separate merge.
 
-Ада published F07 correction at stable exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb` and completed available whole-result author re-audit (complete cumulative diff/blob-tree identity checks, same-class reverse-consumer scan, independent red/green and mutation checks). **Handoff to Business-Мира for repeat checkpoint.** [Author result](stages/user-ai/U4-RESULT.md). Pinned project execution on the new head remains unverified.
+### U5
 
-Business-Мира then repeats the full exact-head checkpoint. U4 not PASS; #414 no merge. U5/U6 remain blocked until PASS U4 and then transfer to Business-Лёва. No external provider/production/tasks #1/#3.
+- Owner: **Business-Лёва**.
+- Draft implementation PR: **#416**.
+- Branch: `feature/user-ai-u5`.
+- Base: `feature/user-ai-u4` exact accepted U4 `f93a602df6634285ab4960151f4fba09e72888cb`.
+- Empty setup head: `820a1923408df82f6a271058ae392d6c186beaba`; changed files 0.
+- Scope: mockable Workers AI adapters, translation-priority/account-wide hard admission, bounded public evidence/provider input, grounded current-topic short explanation, stale/false-source rejection, privacy-safe egress and U4 fallback.
+- No production/external rollout authorization is implied. U6 remains blocked until independent coordinator PASS U5.
+- Business-Лёва cannot be the independent coordinator/final reviewer of his own U5/U6 work; reviewer must be assigned separately.
+
+Business-Мира's direct User AI assignment ended at U4 PASS unless explicitly reassigned. Ада has no U5/U6 assignment. Tasks #1/#3 remain separate.
 
 **Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains U6 prerequisite.
 
@@ -83,7 +87,7 @@ Business-Мира then repeats the full exact-head checkpoint. U4 not PASS; #414
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; U1–U3 приняты, U4 #414 F01–F06 CLOSED, test-only F07 correction передан Business-Мире, повторный checkpoint pending; после U4 PASS U5/U6 выполняет Business-Лёва. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI: U1–U4 приняты; U4 PASS на `f93a602df6634285ab4960151f4fba09e72888cb`. U5/U6 переданы Business-Лёве; U5 активен в draft #416 на empty setup head `820a1923408df82f6a271058ae392d6c186beaba`; независимый U5 reviewer ещё не назначен. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
 
 
 ## Admin/Moderation AI — product concept

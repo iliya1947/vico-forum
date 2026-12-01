@@ -140,3 +140,26 @@ Reviewed correction-2 exact #414 head `519e6d53229c1c78e71408e33cece38326d33126`
 ### Active assignment
 
 Ада updates the stale web-runtime wiring guard to explicitly cover Reader + Retrieval + Writer shared web factories, preserves F01–F06 and production code, scans same-class static wiring guards, then performs whole-U4 author self-check and hands one stable exact #414 head. Ada does not run/analyze CI/acceptance.
+
+
+## U4 final checkpoint — PASS / ownership transferred
+
+Business-Мира completed the full U4 checkpoint on exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb`. [Review](../stages/user-ai/U4-REVIEW.md)
+
+1. U4-F01–F07 CLOSED.
+2. Main CI `46748731760` #10101 SUCCESS: Lint, Typecheck, 261/261 files / 3474/3474 tests, Build, UI preview, migration metadata and Drizzle parity PASS.
+3. Database SUCCESS: 125/125 files / 2024/2024 tests; retrieval-index 21/21, retrieval-source 3/3; 77-table manifest, privileges/provisioning/credential and Worker smokes PASS.
+4. Exact-head acceptance: 23/23 actually executing workflows SUCCESS, active=0, including U4 browser #8 and U2 Consultant regression #32.
+5. The prior unchanged visibility-pending timing failure did not reproduce: the file is now 5/5 PASS without modification.
+6. U4 PASS exact head becomes the lower stage for U5; #414 remains stacked draft/no separate merge.
+
+### Transfer
+
+Per direct owner assignment:
+- U5/U6 owner: **Business-Лёва**;
+- U5 setup PR: **#416**;
+- branch: `feature/user-ai-u5`;
+- accepted base: U4 `f93a602df6634285ab4960151f4fba09e72888cb`;
+- empty setup head: `820a1923408df82f6a271058ae392d6c186beaba`.
+
+Business-Мира has no active U5/U6 implementation or coordinator assignment after this transfer unless explicitly reassigned. Business-Лёва cannot independently accept/review his own U5/U6; a different coordinator/reviewer must be assigned before acceptance.

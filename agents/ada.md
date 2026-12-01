@@ -1060,3 +1060,16 @@ U4 not PASS. U5/U6 remain blocked and after U4 PASS belong to Business-Лёва.
 ## U4 correction 3 — handoff
 
 F07 test-only correction published at `f93a602df6634285ab4960151f4fba09e72888cb` (47 cumulative paths / 28 commits). Independent exact-source red/green and five mutation counterexamples, isolated strict/noUnused TS and complete Git-tree/cumulative comparison; all production and F01–F06 blobs identical. Reverse static guard and Worker binding re-audit completed within available source access. [Evidence and limits](../stages/user-ai/U4-RESULT.md). Next: Business-Мира repeats full checkpoint. No CI/acceptance by Ada; U4 not PASS; U5/U6 blocked until PASS, then Business-Лёва.
+
+
+## User AI U4 accepted — assignment complete
+
+U4 coordinator PASS on exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb`.
+
+1. U4-F01–F07 CLOSED.
+2. Main CI #10101 fully SUCCESS; 261/261 files / 3474/3474 tests.
+3. Database 125/125 files / 2024/2024 tests; retrieval-index 21/21.
+4. Exact-head connected acceptance 23/23 SUCCESS.
+5. #414 remains intermediate stacked draft/no separate merge.
+6. Ада has no User AI U5/U6 assignment. Do not modify #416 unless directly reassigned.
+7. U5/U6 ownership transferred to Business-Лёва.
