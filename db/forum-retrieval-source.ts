@@ -12,7 +12,6 @@ export interface RetrievalSourcePost {
   readonly sourceLocale: string;
   readonly excerpt: string;
   readonly kind: "question" | "best-answer" | "reply";
-  readonly moderationStatus: "needs-review" | "outdated" | null;
 }
 
 export interface PublicRetrievalSource {
@@ -58,7 +57,7 @@ type RetrievalRow = {
 /**
  * Server-only bounded snapshot of current public source evidence. This is not
  * readTopicPage: no profiles, attachments, old revisions, private queues or
- * moderation explanations are fetched. The Search/Help readers remain the
+ * solution-moderation status/reasons are fetched. The Search/Help readers remain the
  * authoritative lexical paths.
  *
  * One SQL statement observes the topic, owner-matched current revisions,
@@ -109,8 +108,7 @@ export async function readPublicRetrievalSources(
       SELECT coalesce(jsonb_agg(jsonb_build_object(
         'id', p.id, 'revisionId', revision.id, 'sourceLocale', revision.source_locale,
         'excerpt', left(revision.original_content, CASE WHEN choice.priority < 2 THEN 640 ELSE 320 END),
-        'kind', CASE choice.priority WHEN 0 THEN 'question' WHEN 1 THEN 'best-answer' ELSE 'reply' END,
-        'moderationStatus', p.solution_moderation_status
+        'kind', CASE choice.priority WHEN 0 THEN 'question' WHEN 1 THEN 'best-answer' ELSE 'reply' END
       ) ORDER BY choice.priority, p.created_at, p.id), '[]'::jsonb) AS items
       FROM (
         SELECT root.id, 0 AS priority WHERE root.id IS NOT NULL
@@ -134,7 +132,15 @@ export async function readPublicRetrievalSources(
     title: row.title,
     sourceLocale: row.source_locale,
     tags: row.tags,
-    posts: row.posts,
+    // Explicitly allow only ordinary-public post evidence at the nested
+    // boundary as well as in the SQL projection. Never forward a raw row.
+    posts: row.posts.map(post => ({
+      id: post.id,
+      revisionId: post.revisionId,
+      sourceLocale: post.sourceLocale,
+      excerpt: post.excerpt,
+      kind: post.kind,
+    })),
     categoryId: row.category_id,
     sectionId: row.section_id === HELP_SOLUTIONS_SERVICE_SECTION_ID ? null : row.section_id,
     isSolved: row.is_solved,

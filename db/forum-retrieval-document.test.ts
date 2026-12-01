@@ -14,9 +14,9 @@ const source: PublicRetrievalSource = {
   isSolved: false, isClosed: false, bestAnswerPostId: "answer",
   posts: [
     { id: "question", revisionId: "q-1", kind: "question", sourceLocale: "ru",
-      excerpt: "Вызов fs.readFile", moderationStatus: null },
+      excerpt: "Вызов fs.readFile" },
     { id: "answer", revisionId: "a-1", kind: "best-answer", sourceLocale: "he",
-      excerpt: "בדיקת EPIPE", moderationStatus: null },
+      excerpt: "בדיקת EPIPE" },
   ],
 };
 
@@ -74,7 +74,7 @@ describe("bounded retrieval input", () => {
         ...source.posts.map((post) => ({ ...post, excerpt: long })),
         ...Array.from({ length: 4 }, (_, i) => ({
           id: String(i), revisionId: "r" + i, kind: "reply" as const,
-          excerpt: long, sourceLocale: "en", moderationStatus: null,
+          excerpt: long, sourceLocale: "en",
         })),
       ],
     });

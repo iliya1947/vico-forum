@@ -6,7 +6,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DrizzleForumRepository } from "../../db/forum-repository";
 import { ForumService } from "../../db/forum-service";
 import { ForumRetrievalIndex, RETRIEVAL_MAX_ATTEMPTS } from "../../db/forum-retrieval-index";
-import { RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
+import { buildRetrievalIndexDocument, RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
+import { readPublicRetrievalSources } from "../../db/forum-retrieval-source";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { createRowLockGate, settledResult } from "./pg-row-lock-test-tools";
 
 const url = process.env.DATABASE_URL;
@@ -25,10 +27,10 @@ const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
 const model = (modelId = "fixture:index", embed: (parts: readonly RetrievalInputPart[]) => Promise<readonly number[]> = async () => vector) =>
   new ForumRetrievalIndex(database, { modelId, embed });
 
-async function seed(topicId: string = randomUUID(), title = "retrieval topic " + topicId) {
+async function seed(topicId: string = randomUUID(), title = "retrieval topic " + topicId, sectionId = "index-section") {
   const postId = randomUUID(), titleRevisionId = randomUUID(), bodyRevisionId = randomUUID();
   await repository.createTopicWithInitialPost({
-    id: topicId, sectionId: "index-section", authorId: "index-author",
+    id: topicId, sectionId, authorId: "index-author",
     titleRevision: { id: titleRevisionId, originalContent: title, sourceLocale: "en" },
     initialPost: { id: postId, topicId, authorId: "index-author",
       bodyRevision: { id: bodyRevisionId, originalContent: "question body", sourceLocale: "en" } },
@@ -185,6 +187,69 @@ describe("U3 transactional retrieval index", () => {
     await repository.setTopicClosed({ topicId: f.topicId, actorId: "index-moderator", isClosed: true, expectedClosureVersion: 0 });
     expect((await row(f.topicId)).source_generation).toBe(stable);
     expect(await index.readCurrent([f.topicId])).toHaveLength(1);
+  });
+
+  it("never projects Help moderation facts into public source, provider input or ready index evidence", async () => {
+    const f = await seed(randomUUID(), "Help retrieval privacy", HELP_SOLUTIONS_SERVICE_SECTION_ID);
+    const answerId = randomUUID();
+    await repository.createPost({
+      id: answerId, topicId: f.topicId, authorId: "index-moderator",
+      bodyRevision: { id: randomUUID(), originalContent: "public solution", sourceLocale: "en" },
+    });
+    await repository.selectBestAnswer(f.topicId, answerId, "index-author");
+    await repository.markTopicSolved(f.topicId, "index-author");
+    const [before] = await readPublicRetrievalSources(database, [f.topicId], "help");
+    const document = await buildRetrievalIndexDocument(before);
+    expect(document).not.toBeNull();
+    expect(before.bestAnswerPostId).toBe(answerId);
+    expect(before.posts.map(post => post.kind)).toEqual(["question", "best-answer"]);
+    expect(before.posts[1]).toEqual({
+      id: answerId, revisionId: expect.any(String), sourceLocale: "en",
+      excerpt: "public solution", kind: "best-answer",
+    });
+
+    // Use the actual canonical moderation writer rather than only mocking
+    // a row or asserting absence on a fixture that was never marked.
+    await repository.setHelpSolutionModeration(f.topicId, "needs-review", null, "index-moderator", answerId);
+    const moderated = await repository.readTopicPage(f.topicId);
+    expect(moderated?.posts.find(post => post.id === answerId)?.solutionModerationStatus).toBe("needs-review");
+
+    for (const scope of ["forum", "help"] as const) {
+      const [source] = await readPublicRetrievalSources(database, [f.topicId], scope);
+      expect(source).toEqual(before);
+      expect(JSON.stringify(source)).not.toMatch(/needs-review|moderationStatus|solutionModerationStatus|solutionOutdatedReason/);
+      expect(await buildRetrievalIndexDocument(source)).toEqual(document);
+    }
+
+    const calls: (readonly RetrievalInputPart[])[] = [];
+    const index = model("fixture:privacy", async parts => { calls.push(parts); return vector; });
+    expect(await index.drainOne()).toBe("ready");
+    expect(calls).toEqual([document!.parts]);
+    expect(JSON.stringify(calls)).not.toContain("needs-review");
+    const current = await index.readCurrent([f.topicId], "help");
+    expect(current).toHaveLength(1);
+    expect(current[0]).toMatchObject({
+      source: before, sourceSignature: document!.sourceSignature, inputDigest: document!.inputDigest,
+    });
+    expect(JSON.stringify(current)).not.toContain("needs-review");
+    const ready = await row(f.topicId);
+
+    // The public forum's outdated status and reason remain canonical. They
+    // are deliberately not part of this narrower retrieval projection.
+    const outdatedReason = "synthetic outdated explanation";
+    await repository.setHelpSolutionModeration(f.topicId, "outdated", outdatedReason, "index-moderator", answerId);
+    const outdated = await repository.readTopicPage(f.topicId);
+    expect(outdated?.posts.find(post => post.id === answerId)).toMatchObject({
+      solutionModerationStatus: "outdated", solutionOutdatedReason: outdatedReason,
+    });
+    const [outdatedSource] = await readPublicRetrievalSources(database, [f.topicId], "help");
+    expect(outdatedSource).toEqual(before);
+    expect(JSON.stringify(outdatedSource)).not.toContain(outdatedReason);
+    expect(await buildRetrievalIndexDocument(outdatedSource)).toEqual(document);
+    expect(await row(f.topicId)).toEqual(ready);
+    expect(await index.readCurrent([f.topicId], "help")).toEqual(current);
+    expect(await index.drainOne()).toBe("idle");
+    expect(calls).toHaveLength(1);
   });
 
   it("clears embeddings immediately on Hide, restores lexical data first and rejects late completion", async () => {

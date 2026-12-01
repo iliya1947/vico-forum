@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import {
   createMemoryRouter,
   RouterProvider,
@@ -43,14 +43,16 @@ function pageUnit(locale: string, topicId: string): ContentGenerationUnitView {
 function TestPage() {
   const data = useLoaderData() as PageData;
   return (
-    <ContentGenerationNavigationBoundary
-      pageIdentity={JSON.stringify([data.locale, data.topicId])}
-      units={data.units}
-    >
-      {data.units.map((unit) => (
-        <ContentGenerationUnitStatus key={unit.key} unit={unit} />
-      ))}
-    </ContentGenerationNavigationBoundary>
+    <section aria-label={data.locale + ":" + data.topicId}>
+      <ContentGenerationNavigationBoundary
+        pageIdentity={JSON.stringify([data.locale, data.topicId])}
+        units={data.units}
+      >
+        {data.units.map((unit) => (
+          <ContentGenerationUnitStatus key={unit.key} unit={unit} />
+        ))}
+      </ContentGenerationNavigationBoundary>
+    </section>
   );
 }
 
@@ -75,83 +77,115 @@ function createRouter(
   });
 }
 
+async function waitForPageFeedback(page: string, feedback: string) {
+  await waitFor(() => {
+    const region = screen.getByRole("region", { name: page });
+    expect(within(region).getByText(feedback)).not.toBeNull();
+  });
+}
+
+function createDeferredRouter() {
+  const pending = new Map<string, {
+    resolve: (response: ContentGenerationActionResponse) => void;
+    promise: Promise<ContentGenerationActionResponse>;
+  }>();
+  const submissions: string[] = [];
+  const router = createRouter(async ({ request, params }) => {
+    const formData = await request.formData();
+    const identity = `${params.locale}:${params.topicId}:${String(formData.get("postId"))}`;
+    submissions.push(identity);
+    let resolve!: (response: ContentGenerationActionResponse) => void;
+    const promise = new Promise<ContentGenerationActionResponse>((complete) => {
+      resolve = complete;
+    });
+    pending.set(identity, { resolve, promise });
+    return promise;
+  });
+  async function finish(identity: string, outcome: "queued" | "unavailable") {
+    const request = pending.get(identity);
+    if (!request) throw new Error("Missing deferred submission: " + identity);
+    await act(async () => {
+      request.resolve({ operation: "contentGeneration", outcome });
+      await request.promise;
+    });
+  }
+  return { router, submissions, finish };
+}
+
 afterEach(() => {
   cleanup();
 });
 
 describe("content generation router navigation lifecycle", () => {
   it("starts a fresh automatic snapshot on topic and locale navigation but not same-location revalidation", async () => {
-    const submissions: string[] = [];
-    const router = createRouter(async ({ request, params }) => {
-      const formData = await request.formData();
-      submissions.push(`${params.locale}:${params.topicId}:${String(formData.get("postId"))}`);
-      return { operation: "contentGeneration", outcome: "queued" };
-    });
+    const { router, submissions, finish } = createDeferredRouter();
 
     render(<RouterProvider router={router} />);
 
     await waitFor(() => expect(submissions).toEqual(["he:topic-1:post-topic-1"]));
-
-    await router.revalidate();
+    await waitForPageFeedback("he:topic-1", "translationRequesting");
+    await finish("he:topic-1:post-topic-1", "queued");
+    await waitForPageFeedback("he:topic-1", "translationPending");
     await waitFor(() => expect(router.state.revalidation).toBe("idle"));
+
+    await act(async () => { await router.revalidate(); });
+    await waitFor(() => expect(router.state.revalidation).toBe("idle"));
+    await waitForPageFeedback("he:topic-1", "translationPending");
     expect(submissions).toEqual(["he:topic-1:post-topic-1"]);
 
-    await router.navigate("/he/topics/topic-2");
+    await act(async () => { await router.navigate("/he/topics/topic-2"); });
     await waitFor(() => expect(submissions).toEqual([
       "he:topic-1:post-topic-1",
       "he:topic-2:post-topic-2",
     ]));
+    await waitForPageFeedback("he:topic-2", "translationRequesting");
+    await finish("he:topic-2:post-topic-2", "queued");
+    await waitForPageFeedback("he:topic-2", "translationPending");
 
-    await router.navigate("/ru/topics/topic-2");
+    await act(async () => { await router.navigate("/ru/topics/topic-2"); });
     await waitFor(() => expect(submissions).toEqual([
       "he:topic-1:post-topic-1",
       "he:topic-2:post-topic-2",
       "ru:topic-2:post-topic-2",
     ]));
+    await waitForPageFeedback("ru:topic-2", "translationRequesting");
+    await finish("ru:topic-2:post-topic-2", "queued");
+    await waitForPageFeedback("ru:topic-2", "translationPending");
+    expect(submissions).toEqual([
+      "he:topic-1:post-topic-1",
+      "he:topic-2:post-topic-2",
+      "ru:topic-2:post-topic-2",
+    ]);
   });
 
   it("does not attach an old page in-flight result to the newly navigated page", async () => {
-    const pending = new Map<string, {
-      resolve: (response: ContentGenerationActionResponse) => void;
-      promise: Promise<ContentGenerationActionResponse>;
-    }>();
-    const submissions: string[] = [];
-
-    const router = createRouter(async ({ request, params }) => {
-      const formData = await request.formData();
-      const identity = `${params.locale}:${params.topicId}:${String(formData.get("postId"))}`;
-      submissions.push(identity);
-      let resolve!: (response: ContentGenerationActionResponse) => void;
-      const promise = new Promise<ContentGenerationActionResponse>((complete) => {
-        resolve = complete;
-      });
-      pending.set(identity, { resolve, promise });
-      return promise;
-    });
+    const { router, submissions, finish } = createDeferredRouter();
 
     render(<RouterProvider router={router} />);
 
     await waitFor(() => expect(submissions).toEqual(["he:topic-1:post-topic-1"]));
-    expect(screen.queryByText("translationRequesting")).not.toBeNull();
+    await waitForPageFeedback("he:topic-1", "translationRequesting");
 
-    await router.navigate("/he/topics/topic-2");
+    await act(async () => { await router.navigate("/he/topics/topic-2"); });
     await waitFor(() => expect(submissions).toEqual([
       "he:topic-1:post-topic-1",
       "he:topic-2:post-topic-2",
     ]));
+    // Submission is not a React commit. Observe the new page's requesting
+    // state before delivering the old result, not just the callback array.
+    await waitForPageFeedback("he:topic-2", "translationRequesting");
+    expect(screen.queryByRole("region", { name: "he:topic-1" })).toBeNull();
 
-    pending.get("he:topic-1:post-topic-1")!.resolve({
-      operation: "contentGeneration",
-      outcome: "unavailable",
-    });
-    await Promise.resolve();
+    await finish("he:topic-1:post-topic-1", "unavailable");
     expect(screen.queryByText("translationUnavailable")).toBeNull();
-    expect(screen.queryByText("translationRequesting")).not.toBeNull();
+    expect(within(screen.getByRole("region", { name: "he:topic-2" }))
+      .queryByText("translationRequesting")).not.toBeNull();
+    expect(screen.queryByText("translationPending")).toBeNull();
 
-    pending.get("he:topic-2:post-topic-2")!.resolve({
-      operation: "contentGeneration",
-      outcome: "queued",
-    });
-    await waitFor(() => expect(screen.queryByText("translationPending")).not.toBeNull());
+    await finish("he:topic-2:post-topic-2", "queued");
+    await waitForPageFeedback("he:topic-2", "translationPending");
+    expect(screen.queryByText("translationUnavailable")).toBeNull();
+    expect(screen.queryByText("translationRequesting")).toBeNull();
+    expect(submissions).toEqual(["he:topic-1:post-topic-1", "he:topic-2:post-topic-2"]);
   });
 });
