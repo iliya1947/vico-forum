@@ -8,6 +8,16 @@ import type { UiKey } from "./catalog";
  * translation stale until that translation is reviewed again.
  */
 export const reviewedCommonFingerprints = {
+  retrievalRelatedTopic: "dbe76c2a30962cd6a75486e65ab565b3733b396351ca66f1198ccac48df83394",
+  retrievalMatchSemantic: "47625c3cf2e284da24864ee27fc223147f0bd7daa1eb2e0c4412bb9e0e8f4315",
+  retrievalMatchBestAnswer: "0fa46b476784a04aa0486ccfc1b7ef42072cd445f5c175dd8061722bb675c3eb",
+  retrievalMoreResults: "968316ab6bd3915e4a6536c0b92b287efc9f1a421584a3831490677b17f22415",
+  retrievalRelatedHeading: "bf8ee0ec4d2b3da758e4094cfed343b6a45fd8e5b6905a6966db5b60538830aa",
+  retrievalUnsolved: "7cbed788bfa1f6d4bce2a7f9b2306c706641c28c9fd754fa405eb4a337d7898b",
+  retrievalSuggestedTitle: "604bbd33157c9d6364ce62099d2434cc50110ce7b62c9184a431a7d7565ef68f",
+  retrievalTitleReview: "39eb35136326ea279ee0873af2616b36a3ef341a30ae2f65fdba46f21947bb21",
+  retrievalSuggestedTag: "96090dc9e9f455352d72e2eae601f4e34c65551beeaa2ec92bb7bc0cee60d4d6",
+  retrievalSuggestedSection: "0da02f262913a6c432ef29854c6efe3987414d3d4a520523ec5c920898a2cabe",
   consultantChanged: "5d2cca045aa6a2ed23cb9aa30f2024e673f389fb5901df2ff567be65690eccd8",
   consultantTitle: "530a768f60b74ed1275def549edef00b4582e386f5b139019fdf399bc84f81d0",
   consultantClose: "5f4f9c3c3e40be097506b7649bb4d0eb08f48dae31ecb1be95dc3316ec1ec0c3",

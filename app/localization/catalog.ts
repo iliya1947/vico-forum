@@ -16,6 +16,16 @@ export interface UiMessageDescriptor {
 
 export const canonicalEnglishCatalog = {
   common: {
+    retrievalRelatedTopic: message("retrievalRelatedTopic", "Related topic", "Label for a current public topic found by forum retrieval."),
+    retrievalMatchSemantic: message("retrievalMatchSemantic", "Related by meaning", "Reason for a topic with a verified semantic match, not a claimed literal text match."),
+    retrievalMatchBestAnswer: message("retrievalMatchBestAnswer", "Found in the best answer", "Reason for a verified literal match in a current visible selected answer."),
+    retrievalMoreResults: message("retrievalMoreResults", "See all search results", "Link to the full ordinary forum search for the same submitted query."),
+    retrievalRelatedHeading: message("retrievalRelatedHeading", "Related topics", "Heading for additional verified related public topics in forum discovery."),
+    retrievalUnsolved: message("retrievalUnsolved", "Not marked solved", "Status for a public topic without the solved marker; not a claim about whether it is closed."),
+    retrievalSuggestedTitle: message("retrievalSuggestedTitle", "Suggested title", "Label for a deterministic title suggestion based only on the explicitly submitted authoring question."),
+    retrievalTitleReview: message("retrievalTitleReview", "Review and edit the title before publishing.", "Instruction for an advisory title suggestion; the forum never writes it automatically."),
+    retrievalSuggestedTag: message("retrievalSuggestedTag", "Suggested tag", "Label for a current public technology tag suggested from verified related topics."),
+    retrievalSuggestedSection: message("retrievalSuggestedSection", "Suggested section", "Label for a public forum section suggested from a verified related topic."),
     consultantChanged: message("consultantChanged", "The previous suggestion or request is no longer current. Ask again when you are ready.", "Consultant in-tab interface: consultantChanged."),
     consultantTitle: message("consultantTitle", "Consultant", "Consultant in-tab interface: consultantTitle."),
     consultantClose: message("consultantClose", "Close", "Consultant in-tab interface: consultantClose."),

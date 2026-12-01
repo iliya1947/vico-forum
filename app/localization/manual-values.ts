@@ -4,6 +4,16 @@ import type { ProviderTranslationValue } from "./translation-validation";
 type CommonTranslationValues = Readonly<Record<UiKey<"common">, ProviderTranslationValue>>;
 
 export const russianCommonValues = {
+  retrievalRelatedTopic: "Похожая тема",
+  retrievalMatchSemantic: "Похоже по смыслу",
+  retrievalMatchBestAnswer: "Найдено в лучшем ответе",
+  retrievalMoreResults: "Все результаты поиска",
+  retrievalRelatedHeading: "Похожие темы",
+  retrievalUnsolved: "Не отмечено как решённое",
+  retrievalSuggestedTitle: "Предлагаемый заголовок",
+  retrievalTitleReview: "Проверьте и отредактируйте заголовок перед публикацией.",
+  retrievalSuggestedTag: "Предлагаемый тег",
+  retrievalSuggestedSection: "Предлагаемый раздел",
   consultantChanged: "Предыдущая рекомендация или запрос больше не актуальны. Задайте вопрос снова, когда будете готовы.",
   consultantTitle: "Консультант",
   consultantClose: "Закрыть",
@@ -2035,6 +2045,16 @@ export const russianCommonValues = {
 } as const satisfies CommonTranslationValues;
 
 export const hebrewCommonValues = {
+  retrievalRelatedTopic: "נושא קשור",
+  retrievalMatchSemantic: "קשור מבחינת המשמעות",
+  retrievalMatchBestAnswer: "נמצא בתשובה המיטבית",
+  retrievalMoreResults: "כל תוצאות החיפוש",
+  retrievalRelatedHeading: "נושאים קשורים",
+  retrievalUnsolved: "לא סומן כפתור",
+  retrievalSuggestedTitle: "כותרת מוצעת",
+  retrievalTitleReview: "בדקו וערכו את הכותרת לפני הפרסום.",
+  retrievalSuggestedTag: "תגית מוצעת",
+  retrievalSuggestedSection: "מדור מוצע",
   consultantChanged: "ההמלצה או הבקשה הקודמת אינן עדכניות עוד. שאלו שוב כשתהיו מוכנים.",
   consultantTitle: "יועץ",
   consultantClose: "סגירה",
