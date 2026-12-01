@@ -1,3 +1,5 @@
+import { registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
+  contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext } from "../../localization/request-context";
 import { complaintSubmissionContext } from "../../complaints/request-context";
 import { complaintQueueContext } from "../../complaints/queue-context";
 import { complaintReviewContext } from "../../complaints/review-context";
@@ -69,7 +71,23 @@ describe("P2 production context contract inventory", () => {
     const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date("2026-11-24T10:00:00Z")), "owner");
     const { context } = await flow.createRequestContext(new Request("https://vico.test/en"));
     expect(() => context.get(authMailRuntimeContext)).toThrow();
+    const registry = context.get(registryLoaderContext);
+    expect(registry).toBeTypeOf("function");
+    expect((await registry()).health.status).toBe("healthy");
+    expect(context.get(contentTranslationPresentationContext).readCurrent).toBeTypeOf("function");
+    const ui = context.get(uiTranslationStoreContext);
+    const uiMethods = [
+      ...contractMethods("app/localization/persistent-sources.ts", ["UiTranslationStore"]),
+      ...contractMethods("app/localization/bundles.ts", ["TranslationBundleReader"]),
+    ];
+    expect(Object.keys(ui).sort()).toEqual(uiMethods.sort());
+    for (const method of uiMethods) expect(Reflect.get(ui, method)).toBeTypeOf("function");
+    const generation = context.get(contentGenerationActionContext);
+    if (!generation.enabled) throw new Error("B13 enabled generation scenario is missing");
     const capabilities = [
+      [generation.capability, "app/localization/content-generation-action.server.ts", ["ContentGenerationActionCapability"]],
+      [context.get(contentGenerationAdmissionContext), "app/localization/request-context.ts", ["ContentGenerationAdmission"]],
+      [context.get(contentGenerationStatusReaderContext), "app/localization/content-generation-status.ts", ["ContentGenerationStatusReader"]],
       [context.get(complaintSubmissionContext), "app/complaints/request-context.ts", ["ComplaintSubmission"]],
       [context.get(complaintQueueContext), "app/complaints/queue-context.ts", ["ComplaintQueue"]],
       [context.get(complaintReviewContext), "app/complaints/review-context.ts", ["ComplaintReview"]],

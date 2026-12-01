@@ -35,8 +35,8 @@ export function createP2LocalizationState(forum: P2ForumState, scenario: P2Local
   const { domains } = forum.baseline;
   const translationFor = (identity: ContentTranslationIdentity) =>
     domains.contentTranslations.find(row => matches(row, identity));
-  const statuses = new Map(domains.generationStatuses.map(({targetLocale, ...row}) =>
-    [contentGenerationUnitKey(row, targetLocale), { ...row } satisfies ContentGenerationTaskStatus]));
+  const statuses = new Map<string, ContentGenerationTaskStatus>(domains.generationStatuses.map(({targetLocale, ...row}) =>
+    [contentGenerationUnitKey(row, targetLocale), { ...row }]));
   const local = new LocalTranslationSource(manualTranslationPacks);
   const uiStore: RuntimeUiTranslationStore = {
     async readApproved(locale, namespaces) {
@@ -98,6 +98,10 @@ export function createP2LocalizationState(forum: P2ForumState, scenario: P2Local
       automatic: boolean): Promise<ContentGenerationActionResult> {
       if (input.revision.contentType !== type) throw new TypeError("wrong preview generation content type");
       await admission.assertAllowed(input.actorId);
+      // This is the same application threshold used by the real generation
+      // capability and view, before any simulated planning outcome.
+      if (automatic && countMarkdownTranslationSemanticCharacters(input.revision.originalContent)
+          > MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS) return { outcome: "explicit-required" };
       const loaded = await loadRegistry();
       // Do not commit a pending status using a request whose actor changed
       // while the real asynchronous registry load was in progress.
@@ -110,8 +114,6 @@ export function createP2LocalizationState(forum: P2ForumState, scenario: P2Local
         return { outcome: "no-op", reason: "target-ineligible" };
       }
       if (!currentRevision(input.revision)) return { outcome: "no-op", reason: "revision-not-current" };
-      if (automatic && countMarkdownTranslationSemanticCharacters(input.revision.originalContent)
-          > MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS) return { outcome: "explicit-required" };
       if (!input.revision.originalContent.trim() ||
           (type === "post-body" && countMarkdownTranslationSemanticCharacters(input.revision.originalContent) === 0)) {
         return { outcome: "no-op", reason: "no-translatable-content" };
@@ -121,6 +123,9 @@ export function createP2LocalizationState(forum: P2ForumState, scenario: P2Local
       const selection = selectCurrentContentTranslation(input.revision, input.targetLocale, translationFor(identity));
       if (selection.selected === "translation") return { outcome: "no-op", reason: "translation-current" };
       if (selection.reason === "same-locale") return { outcome: "no-op", reason: "same-locale" };
+      // No detector is configured in this fixture infrastructure. Do not infer
+      // an unknown source language from the interface locale.
+      if (input.revision.sourceLocale === "und") return { outcome: "no-op", reason: "source-unresolved" };
       if (scenario === "generation-budget-denied") return { outcome: "budget-denied", retryAfterSeconds: 60 };
       // Simulated acknowledgement only; the pending unit is shown by the next
       // loader, but no provider task is created or completed.
