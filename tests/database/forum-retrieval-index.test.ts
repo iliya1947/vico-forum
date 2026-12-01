@@ -7,6 +7,7 @@ import { DrizzleForumRepository } from "../../db/forum-repository";
 import { ForumService } from "../../db/forum-service";
 import { ForumRetrievalIndex, RETRIEVAL_MAX_ATTEMPTS } from "../../db/forum-retrieval-index";
 import { RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
+import { createRowLockGate, settledResult } from "./pg-row-lock-test-tools";
 
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test"))
@@ -14,16 +15,17 @@ if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new 
 const schema = "forum_retrieval_index_test";
 const options = "-c search_path=" + schema;
 const client = new Client({ connectionString: url, options });
-const pool = new Pool({ connectionString: url, options, max: 4 });
+const applicationName = "forum-retrieval-index-fixture";
+const pool = new Pool({ connectionString: url, options, application_name: applicationName, max: 4 });
 const database = drizzle(pool);
 let tick = Date.now();
 const repository = new DrizzleForumRepository(database, { cooldownMs: 0, now: () => new Date(++tick) });
 const service = new ForumService(repository);
 const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
-const model = (modelId = "fixture:index", embed = async (_parts: readonly RetrievalInputPart[]) => vector) =>
+const model = (modelId = "fixture:index", embed: (parts: readonly RetrievalInputPart[]) => Promise<readonly number[]> = async () => vector) =>
   new ForumRetrievalIndex(database, { modelId, embed });
 
-async function seed(topicId = randomUUID(), title = "retrieval topic " + topicId) {
+async function seed(topicId: string = randomUUID(), title = "retrieval topic " + topicId) {
   const postId = randomUUID(), titleRevisionId = randomUUID(), bodyRevisionId = randomUUID();
   await repository.createTopicWithInitialPost({
     id: topicId, sectionId: "index-section", authorId: "index-author",
@@ -89,6 +91,56 @@ describe("U3 transactional retrieval index", () => {
     expect(BigInt((await row(oldVisible.topicId)).source_generation)).toBe(BigInt(generation) + 1n);
     await expect(index.backfill(null, 17)).rejects.toBeInstanceOf(RangeError);
   });
+
+  it.each(["edit", "hide"] as const)(
+    "does not overwrite a concurrent canonical %s while backfilling missing work",
+    async mutation => {
+      const prefix = "zz-u3-backfill-" + mutation;
+      const f = await seed(prefix + "-1");
+      // Simulate a pre-index topic. No other writer is allowed to erase a
+      // canonical generation; this DELETE is confined to the owner fixture.
+      await client.query("delete from forum_retrieval_index where topic_id=$1", [f.topicId]);
+      const gate = createRowLockGate(pool, statement =>
+        statement.includes("FROM forum_topics t") && statement.includes("FOR KEY SHARE OF t"));
+      const backfill = new ForumRetrievalIndex(drizzle(gate.pool), {
+        modelId: "fixture:index", embed: async () => vector,
+      });
+      const pending = settledResult(backfill.backfill(prefix + "-0", 1));
+      try {
+        await Promise.race([
+          gate.acquired,
+          pending.then(result => { throw new Error("Backfill did not acquire its canonical page lock", { cause: result.error }); }),
+        ]);
+        // The backfill has acquired a real canonical key-share lock but
+        // has not inserted anything. The canonical writer must finish now,
+        // not after the backfill transaction or provider is released.
+        if (mutation === "edit") {
+          await repository.reviseTopicTitle(f.topicId, f.titleRevisionId,
+            { id: randomUUID(), originalContent: "concurrent edit", sourceLocale: "en" }, "index-author");
+        } else {
+          await topicVisibility(f, true, 0);
+        }
+        const changed = await row(f.topicId);
+        expect(changed).toMatchObject({ status: mutation === "hide" ? "terminal" : "dirty", embedding: null });
+        gate.resume();
+        const result = await pending;
+        expect(result.error).toBeUndefined();
+        expect(result.value).toEqual({ scanned: 1, inserted: 0, next: f.topicId });
+        expect(await row(f.topicId)).toEqual(changed);
+        const index = model();
+        if (mutation === "edit") {
+          expect(await index.drainOne()).toBe("ready");
+          expect((await index.readCurrent([f.topicId]))[0].source.title).toBe("concurrent edit");
+        } else {
+          expect(await index.drainOne()).toBe("idle");
+          expect(await index.readCurrent([f.topicId])).toEqual([]);
+        }
+      } finally {
+        gate.resume();
+        await pending;
+      }
+    },
+  );
 
   it("invalidates actual canonical title, body, tags and selected answer mutations; reuses identical bounded input", async () => {
     const f = await seed();
@@ -198,6 +250,22 @@ describe("U3 transactional retrieval index", () => {
     expect(await index.claim()).toBeNull();
   });
 
+  it("fences an active lease when a new model is selected", async () => {
+    const f = await seed(), old = model("fixture:old"), replacement = model("fixture:new");
+    const claim = (await old.claim())!;
+    const prepared = (await old.prepare(claim))!;
+    expect(await replacement.reconcile()).toMatchObject({ reset: 1 });
+    const current = (await replacement.claim())!;
+    expect(current.generation).not.toBe(claim.generation);
+    expect(current.token).not.toBe(claim.token);
+    expect(await old.complete(claim, prepared.document, vector)).toBe(false);
+    expect(await old.fail(claim, true)).toBe("lost");
+    const fresh = (await replacement.prepare(current))!;
+    expect(await replacement.complete(current, fresh.document, vector)).toBe(true);
+    expect(await old.readCurrent([f.topicId])).toEqual([]);
+    expect(await replacement.readCurrent([f.topicId])).toHaveLength(1);
+  });
+
   it("drops stale retained embeddings in bounded cleanup and fails closed on canonical drift", async () => {
     const f = await seed(), index = model();
     expect(await index.drainOne()).toBe("ready");
@@ -242,6 +310,13 @@ describe("U3 transactional retrieval index", () => {
   it("does not run a provider call inside an open index transaction; CAS rejects an intervening writer", async () => {
     const f = await seed();
     const index = model("fixture:write", async () => {
+      // Check actual PostgreSQL transaction state rather than assuming a
+      // successful concurrent writer alone proves no transaction is open.
+      const active = await client.query<{ count: string }>(
+        "select count(*)::text as count from pg_stat_activity where application_name=$1 and xact_start is not null",
+        [applicationName],
+      );
+      expect(active.rows[0]?.count).toBe("0");
       await repository.reviseTopicTitle(f.topicId, f.titleRevisionId,
         { id: randomUUID(), originalContent: "updated during fixture inference", sourceLocale: "en" }, "index-author");
       return vector;

@@ -37,3 +37,36 @@ test("ordinary indexes retain an explicit null predicate contract", async () => 
   const snapshot = await readProductionSchemaSnapshot(snapshotClient(null));
   assert.equal(snapshot.tables.relationships.indexes[0].predicateSha256, null);
 });
+
+const retrievalAuthority = {
+  owner_rights: true, same_owner: true, owner_only: true, extension_type: true,
+};
+
+function retrievalSnapshotClient(securityRows) {
+  const results = [
+    { rows: [{ table_name: "forum_retrieval_index", column_name: "embedding", type: "vector(256)",
+      nullable: true, default_expression: null, ordinal: 1 }] },
+    { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] },
+    { rows: securityRows },
+  ];
+  return { query: async () => results.shift() };
+}
+
+test("retrieval snapshot requires the exact extension and owner-only invalidation contract", async () => {
+  const snapshot = await readProductionSchemaSnapshot(retrievalSnapshotClient([retrievalAuthority]));
+  assert.equal(snapshot.tables.forum_retrieval_index.columns[0].type, "vector(256)");
+
+  for (const key of Object.keys(retrievalAuthority)) {
+    await assert.rejects(
+      readProductionSchemaSnapshot(retrievalSnapshotClient([{ ...retrievalAuthority, [key]: false }])),
+      /Retrieval index extension or invalidation authority/,
+      key,
+    );
+  }
+  for (const rows of [[], [retrievalAuthority, retrievalAuthority]]) {
+    await assert.rejects(
+      readProductionSchemaSnapshot(retrievalSnapshotClient(rows)),
+      /Retrieval index extension or invalidation authority/,
+    );
+  }
+});

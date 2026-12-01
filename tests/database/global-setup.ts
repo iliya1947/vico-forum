@@ -13,7 +13,7 @@ export default async function setup() {
     !url.pathname.endsWith("_test") || url.search !== "") {
     throw new Error("Disposable loopback *_test PostgreSQL without connection options is required");
   }
-  const client = new Client({ connectionString: databaseUrl });
+  const client = new Client({ connectionString: databaseUrl, options: "-c search_path=public" });
   await client.connect();
   try {
     const { rows } = await client.query<{ safe: boolean }>(
