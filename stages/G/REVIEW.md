@@ -665,3 +665,61 @@ Pinned Better Auth 1.7.7 и фактический browser driver сопоста
 **HOLD.** G-F01–G-F05 остаются CLOSED. G-F06 — единственный подтверждённый открытый blocker текущего Stage G на stable exact head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`.
 
 Correction scope не расширяется: Лена исправляет только disposable local token-bucket isolation, не меняя production OAuth/rate-limit semantics, и сохраняет весь fixed final-session tail. После нового stable head Мира повторяет whole-Stage coordinator checkpoint и запускает применимые CI/acceptance.
+
+## Exhaustive coordinator source review — `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`
+
+По новому правилу `AGENTS.md` перед CI выполнен полный доступный source/contract review всего cumulative Stage G, а не только G-F06. Проверены все 25 changed files, все 13 account-write operations, canonical writers и reverse consumers, task/causal/replay/receipt contracts, model-facing projections, fixture routing/OAuth budget correction и обязательные критерии `PLAN.md`. Exact head повторно подтверждён неизменным.
+
+G-F01–G-F06 остаются source-closed. G-F06 fixture-only token-budget correction по коду корректна: reset ограничен disposable loopback DB, точным allowlist buckets и единственной final-session boundary; native limiter и final assertions не ослаблены.
+
+Новых подтверждённых production/runtime фактов без запуска CI нет. Однако source/contract review подтвердил пять current-Stage-G blockers:
+
+### G-F07 — post-preparation authorization divergence ошибочно превращается в denied
+
+Initial inspection корректно различает неизвестную/запрещённую цель и допустимый snapshot. Но после подготовки задачи live `prepareAccountCommand(..., lock=true)` для authorization-команд может выбросить `AuthorizationNotFoundError` или `AuthorizationForbiddenError` до сравнения frozen/live baseline; общий `writeFailure()` превращает их в `denied / write-admission-denied`.
+
+Это неверно для уже подтверждённого snapshot divergence. Примеры: роль существовала при inspection, затем canonical web удалил её до `rename_custom_role`, `replace_role_grants` или `assign_user_role`; либо `delete_custom_role` был подготовлен на незанятой роли, а затем canonical web назначил эту роль пользователю. По `PLAN.md` изменение snapshot/version после подготовки — `stale`, а initial unknown/forbidden target остаётся `denied`.
+
+**Correction criterion:** сохранить initial denied semantics, но post-preparation disappearance/assignment/другое изменение frozen authorization state классифицировать как stale. Добавить regression на оба класса и доказать отсутствие эффекта/History.
+
+### G-F08 — Stage-G inspection не полностью повторяет canonical validation/applicability
+
+Account inspection подключает часть доменных проверок, но не все обязательные условия canonical writers. Поэтому некоторые заведомо невыполнимые команды получают `read-ok`, могут попасть в подтверждённую task и только при execution превращаются в conflict/stale без intervening state change.
+
+Подтверждённый пример: `resolve_measure_appeal` с `accepted + change`, где restrictions/expiry совпадают с текущей мерой. Inspection принимает команду; canonical AP-10 writer специально отклоняет её как `accepted change must modify the measure`.
+
+Тот же класс расхождения есть по canonical input limits: measure reason/explanation native validator запрещает NUL, create-measure target identity имеет trim/NUL/2048-byte bounds, Owner lifecycle target имеет canonical control-character bounds; Stage-G generic inspection schemas/preflight не везде применяют эти ограничения до state lookup/approval.
+
+**Correction criterion:** пройти все 13 Stage-G operations и выровнять inspection с canonical input validation и current-state applicability без второго domain backend. Детерминированно невалидная/невыполнимая команда должна быть отвергнута до `prepare_task`; stale резервируется для реально изменившегося после snapshot состояния. Regression должен покрыть no-op accepted-change и representative canonical input-boundary cases.
+
+### G-F09 — private AccountPreparation.facts выдаётся model-facing
+
+Stage-G account preflight делает `preconditions: Object.entries(state)`, где `state` — private `AccountPreparation { accountCommand, revision, facts }`. Затем `publicStep()` без фильтра отдаёт эти preconditions наружу и в inspection result, и в prepared-task page.
+
+В результате модель получает внутренний JSON `facts` и `accountCommand=true`. `facts` содержит CAS/causal snapshot: raw role/grants/overrides, measure/appeal state, authorization position, target authorization и account timestamps. Эти данные нужны серверу для immutable CAS, но не являются minimal model-facing projection.
+
+**Correction criterion:** сохранить полный exact snapshot только в private artifact/manifest для digest/CAS/causal execution; public inspection/task projection должна содержать только явно нужные target/revision/consequences/preconditions. Добавить отрицательные tests, что private `facts`/internal marker не выходят через tool result/status/task page.
+
+### G-F10 — отсутствуют ссылки на ID результата предыдущего шага
+
+`PreparedStep.args` содержит только concrete inspection args; result-reference формы нет. Для compound task `commandId` создающего шага назначается лишь при `registerWrite()` после task preparation. Поэтому шаг B нельзя заранее inspect/prepare, если его target ID создаётся шагом A.
+
+Текущие примеры Stage G: `create_custom_role → assign_user_role/rename/replace grants` и `create_measure → change_measure/lift_measure`. Они требуют второй task/второго подтверждения, хотя `PLAN.md §3.6` прямо требует, чтобы ожидаемый ID результата A был формализован ссылкой на exact committed receipt и использован B без динамической подмены цели.
+
+**Correction criterion:** реализовать закрытую typed result-reference semantics для заранее объявленной зависимости на created ID: ссылка входит в immutable manifest/digest до подтверждения, разрешается только из exact committed predecessor receipt и не допускает произвольной новой цели. Проверить positive create→dependent-step и forged/missing/wrong-receipt cases. Если correction затрагивает generic Stage-E/F task foundation, проверить его blast radius, не расширяя product scope.
+
+### G-F11 — обязательный per-write web parity proof неполон
+
+`PLAN.md §8`, критерий 2/7 требует: для каждого write tool сравнить result, native History и notifications с web на равном исходном состоянии.
+
+Stage-G tests исполняют account tools и отдельно проверяют ряд canonical web transitions/A→B→A. Существующие web acceptance suites подтверждают сами canonical routes. Но нет equal-initial-state parity matrix для всех 13 Stage-G tools; connected Stage-G browser path использует только выбранные web operations. Раздельное существование web-теста и Forum-control-теста не доказывает требуемое сравнение каждого tool.
+
+**Correction criterion:** добавить bounded parity evidence для всех 13 Stage-G writes на equal initial state: canonical resulting state/receipt semantics, native History и ожидаемые notifications либо доказанное отсутствие notification side effect. Production менять только если parity test выявит реальное расхождение.
+
+### Coordinator result
+
+**HOLD. CI/acceptance на `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822` НЕ ЗАПУСКАЛИСЬ.**
+
+Причина: по актуальному `AGENTS.md` CI разрешён только после завершённого самостоятельного review без открытых findings. Доступный source/contract pass завершён; сверх G-F07–G-F11 дополнительных current-Stage-G source blocker не подтверждено. Runtime остаётся непроверенным до нового correction head.
+
+Следующий correction owner — Лена по действующему назначению владельца. Все G-F07–G-F11 передаются одним package; после её полного self-check нужен один новый stable exact head. После handoff Мира заново проводит whole-Stage source review нового head; CI/acceptance запускаются только если этот review не оставит открытых findings.
