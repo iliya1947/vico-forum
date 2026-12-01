@@ -1,6 +1,6 @@
 # U4 author result — 01.12.2026
 
-**Author handoff — coordinator checkpoint 4 pending.** #414 open draft at exact head `0ab580730ba533fd67085d888e0e262a819fb3cc`, accepted U3 base `d4be17cf363587c5fe31dffc5db0d648cebcc983`. 43 changed files, 17 commits. Next owner: Business-Мира. U5 blocked until coordinator PASS.
+**Current: aggregate F01–F04 correction handed off to Business-Мира — repeat coordinator checkpoint pending.** #414 draft exact head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`, accepted U3 base unchanged. Prior initial author handoff below was on `0ab580730ba533fd67085d888e0e262a819fb3cc`. U5 blocked until coordinator PASS.
 
 ## Delivered so far
 
@@ -40,3 +40,20 @@
 ## Handoff
 
 Business-Мира: full coordinator checkpoint 4 on exact head `0ab580730ba533fd67085d888e0e262a819fb3cc`, including complete source review and applicable exact-head checks/connected U4 and U2 regression acceptance, according to project sequence. Author source-level pass is not coordinator PASS. No U5 until PASS, no merge, production or external provider action.
+
+
+## U4 aggregate correction F01–F04 — author handoff, 01.12.2026
+
+Stable implementation head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`, accepted U3 base `d4be17cf363587c5fe31dffc5db0d648cebcc983`; PR #414 remains draft. Full U4 diff: 46 files / 26 commits. Prior reviewed HOLD head remains historical, not current.
+
+1. F01: independent cache-disabled WEB_HYPERDRIVE late exact persisted-session guard (id + actor + token + current DB expiry + active user), with fail-closed availability mapping. Applied after retrieval and before output on Consultant (including empty/fallback Editor/discovery paths), Search-related and hybrid Help. Local expiry/binding and initial context are not fresh proof.
+2. F02: independent fresh effective authorization factory recreates the ordinary resolver and AP-10 wrapper per late read, without removing request caching from other calls. Help re-proves forum.topic.create and restrictions; Editor re-proves current disclosure/eligibility. Late public Consultant discovery with unavailable disclosure returns only public navigation fallback, without computed retrieval evidence/term. Checked native effective authorization versus raw management resolver to avoid bypassing AP-10.
+3. F03: immediate clear/abort on blur/pagehide/hidden/auth notification; return requires completed canonical revalidation, fresh committed locale/session observation and idle/visible matching identity. One request per committed identity, and old pending responses cannot publish. Added lifecycle regression (focus, visibility, auth, logout), including noncooperative transport and explicit obsolete JSON consumption barrier.
+4. F04: typed lookup fixture omits unused parameters; analogous ranking fixture parameters are used in meaningful assertions. No lint-rule relaxation.
+5. Added five real-PG regression cases (three exact-session deletion with active replacement session for same actor, two persisted deny-override after cached allow on Help/Editor). Real production admission factories, paused lookup after canonical snapshot, positive control for each case, explicit assertion that old request cache still allows while fresh resolver denies. These regression sources have NOT been executed by Ada.
+
+Author source-level re-audit against accepted U3: 46-path cumulative diff and targeted full source rereads across retrieval/ranking/current canonical snapshot and DTO, Search/Help/Consultant/Editor and their session/permission/admission and client consumers; native Help term extraction exactly equal after removal of imports/exports/comment; all 82 localized routes match the ordered inventory, including final catch-all; all 11 retrieval message fingerprints independently recomputed and match, two manual translations per key; 14 new/affected node graph input files checked for missing direct imports (none identified), Cloudflare app/db graph and explicit fixture files checked; all 8 changed test paths scanned for the F04 unused-parameter class (none of the flagged names remain). No migration/schema/dependency/production config changes; provider remains fixture-only, no raw Editor draft exposure or U5/task #1/#3 scope. The late JSON test barrier was strengthened in the final commit after reviewing negative assertion timing. Exact branch ref verified. No outstanding confirmed source defect identified in the available source review; not proof of runtime correctness.
+
+**Информация не проверена:** pinned project ESLint, TypeScript 5.9.3, build, full Vitest, actual PostgreSQL and React/Worker/Chromium execution on this head; local clone DNS and missing pinned dependencies/PG prevent full local execution. No CI or acceptance launched/analyzed by Ada. Previous isolated checks apply to their stated earlier source snapshots, not a new runtime PASS. Production first-time pgvector capability remains U6 prerequisite.
+
+Next: Business-Мира independently reviews the whole corrected U4 exact head, then runs applicable coordinator CI and acceptance; no U5/U6 or merge before coordinator PASS. Per owner assignment after U4 PASS, U5/U6 belong to Business-Лёва, not Ada.

@@ -939,3 +939,8 @@ U5 blocked. #414 no merge. No external provider/production action/tasks #1/#3.
 2. После stable U4 handoff Business-Мире и coordinator PASS Ада **не начинает U5 и U6**.
 3. U5 и U6 задачи №2 выполняет **Business-Лёва**.
 4. До U4 PASS это назначение не меняет текущий correction scope Ады и не разрешает U5/provider/production работу.
+
+
+## U4 correction 1 — handoff
+
+Aggregate F01–F04 correction published at exact head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`; available whole-U4 author source-level re-audit completed. [Evidence and limits](../stages/user-ai/U4-RESULT.md). Next owner Business-Мира for full repeated checkpoint. No CI/acceptance run or analysis by Ada; U5/U6 blocked until PASS and assigned to Business-Лёва. No merge.

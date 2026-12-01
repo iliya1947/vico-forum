@@ -64,7 +64,7 @@
 
 ### Next
 
-Ада performs one aggregate correction F01–F04. No partial handoff. Add cache-disabled late exact-session guard; fresh late authorization/disclosure without disabling ordinary request cache; safe Search re-arm only after fresh committed identity observation; fix lint. Add realistic paused-lookup session/permission regressions and client re-arm lifecycle coverage. Then re-audit the **whole U4** and same defect classes, fix all confirmed source defects, and hand off one stable exact #414 head.
+Ада published the aggregate F01–F04 correction and completed the available whole-U4 author source-level re-audit on stable exact #414 head `5d1bb518cc18cbc6e8edd33d7d38c055d38f353f`. **Handoff to Business-Мира; coordinator checkpoint pending on the corrected head.** [Author correction result](stages/user-ai/U4-RESULT.md). Source-level evidence and unexecuted runtime checks are separated there. Previous HOLD applies to the old reviewed head; U4 is not PASS.
 
 CI/acceptance remains Business-Мира responsibility. U5 blocked; #414 no merge; no external provider/production/tasks #1/#3.
 
@@ -87,7 +87,7 @@ CI/acceptance remains Business-Мира responsibility. U5 blocked; #414 no merg
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран; U1–U3 приняты, U4 #414 HOLD на correction F01–F04 у Ады. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран; U1–U3 приняты, U4 #414 correction F01–F04 передан Business-Мире для повторного coordinator checkpoint; PASS ещё не получен. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
 
 
 ## Admin/Moderation AI — product concept
