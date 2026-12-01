@@ -335,6 +335,34 @@ def run():
                     output = {**output, "status": status["status"], "code": status["code"]}
             return output
 
+        def observe_publication(token, name, arguments):
+            # Only existing receipt/task observation is retried. A task's
+            # genuinely undispatched steps (and terminal errors) are not
+            # publication delays and must reach the original assertions.
+            assert name in ("read_request_status", "read_task_status")
+            transient_codes = ("receipt-unavailable", "receipt-unverified", "receipt-state-changed")
+            def publication_pending(value):
+                if value.get("status") == "pending" and value.get("code") in transient_codes:
+                    return True
+                return any(step["status"] == "pending" and step["code"] in transient_codes
+                    for group in value.get("targets", []) for step in group["steps"])
+
+            deadline = monotonic() + 20
+            while True:
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    diagnostic("receipt-observation-timeout")
+                    raise AssertionError("Receipt observation deadline exceeded")
+                value = mcp(token, "tools/call", {"name": name, "arguments": arguments},
+                    timeout=max(1, int(remaining * 1000))).json()["result"]["structuredContent"]
+                remaining = deadline - monotonic()
+                if remaining <= 0:
+                    diagnostic("receipt-observation-timeout")
+                    raise AssertionError("Receipt observation deadline exceeded")
+                if not publication_pending(value):
+                    return value
+                sleep(min(1.0, remaining))
+
         owner = context()
         page = owner.new_page()
         # Start from a guest authorize navigation and continue the signed
@@ -376,8 +404,7 @@ def run():
         diagnostic("stage-b-receipt-marker")
         assert any(event["targetLabel"] == "stage-b-private-marker" and event["action"] == "category.created"
             for event in projection["recent"])
-        state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
-            "arguments": {"requestId": request_id}}).json()["result"]["structuredContent"]
+        state = observe_publication(both["access_token"], "read_request_status", {"requestId": request_id})
         assert state["transport"] == "published" and state["receipt"] == overview
         diagnostic("stage-b-foreign-grant-denial")
         # Same Owner, different admitted grant: no previous projection.
@@ -396,8 +423,7 @@ def run():
         # the saved result. DB scenarios separately exercise concurrent claims.
         diagnostic("stage-b-redelivery")
         deliver(original)
-        state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
-            "arguments": {"requestId": request_id}}).json()["result"]["structuredContent"]
+        state = observe_publication(both["access_token"], "read_request_status", {"requestId": request_id})
         assert state["transport"] == "published" and state["receipt"] == overview
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER canonical-overview-through-github-receipt", flush=True)
@@ -493,8 +519,7 @@ def run():
         deliver(original_write)
         duplicate = call_write("pin_topic", pin)
         assert duplicate == receipt
-        task_state = mcp(token, "tools/call", {"name": "read_task_status",
-            "arguments": {"taskId": pin["taskId"]}}).json()["result"]["structuredContent"]
+        task_state = observe_publication(token, "read_task_status", {"taskId": pin["taskId"]})
         assert task_state["transport"] == "published"
         assert task_state["targets"] == [{"targetIndex": 0, "steps": [{"stepIndex": 0, "op": "pin_topic",
             "commandId": receipt["commandId"], "status": "committed", "code": receipt["code"], "changed": True}]}]
@@ -539,8 +564,7 @@ def run():
         def coords(task, target, step):
             return {"taskId": task["taskId"], "targetIndex": target, "stepIndex": step}
         def progress(task, bearer=None):
-            return mcp(bearer or token, "tools/call", {"name": "read_task_status",
-                "arguments": {"taskId": task["taskId"]}}).json()["result"]["structuredContent"]
+            return observe_publication(bearer or token, "read_task_status", {"taskId": task["taskId"]})
         def states(value):
             return [[step["status"] for step in group["steps"]] for group in value["targets"]]
         def is_pinned(target):
@@ -1146,6 +1170,10 @@ def run():
         created, _ = g_write("create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})
         g_role = created["target"]["id"]
         assert created["changed"] and created["target"]["kind"] == "role"
+        occupied = mcp(token, "tools/call", {"name": "inspect_create_custom_role",
+            "arguments": {"slug": "stage-g-role", "displayName": "Occupied slug"}}).json()["result"]["structuredContent"]
+        occupied = await_terminal(token, occupied)
+        assert occupied["status"] == "conflict" and occupied["code"] == "role-slug-in-use" and "inspection" not in occupied
         group = prepare_group("compound", [[
             ("rename_custom_role", {"roleId": g_role, "displayName": "Stage G role B"}),
             ("replace_role_grants", {"roleId": g_role, "permissions": ["forum.reply.create"]}),
@@ -1171,6 +1199,30 @@ def run():
             value, _ = g_write("set_user_permission_override", {"userId": g_target, "permission": "forum.topic.pin", "effect": effect})
             assert value["changed"]
         assert not any(x["permission"] == "forum.topic.pin" for x in g_auth_state()["overrides"])
+        reset_introspection_budget()
+        rename_args = {"roleId": g_role, "displayName": "Stage G role C"}
+        causal_measure_args = {"userId": g_target, "reason": "Causal role then measure",
+            "restrictions": ["replies.create"], "expiresAt": None}
+        auth_inspection = completed_tool("inspect_rename_custom_role", rename_args)["inspection"]
+        measure_inspection = completed_tool("inspect_create_measure", causal_measure_args)["inspection"]
+        for pair in [(auth_inspection, measure_inspection), (measure_inspection, auth_inspection)]:
+            bulk_args = {"mode": "bulk", "targets": [{"steps": [i["inspectionId"]]} for i in pair]}
+            rejected = mcp(token, "tools/call", {"name": "prepare_task",
+                "arguments": bulk_args}).json()["result"]["structuredContent"]
+            rejected = await_terminal(token, rejected)
+            assert rejected["status"] == "conflict" and rejected["code"] == "dependent-bulk-targets"
+        reset_introspection_budget()
+        causal = completed_tool("prepare_task", {"mode": "compound", "targets": [{"steps": [
+            auth_inspection["inspectionId"], measure_inspection["inspectionId"]]}]})["task"]
+        assert causal["targets"][0]["steps"][1]["after"] == [0]
+        renamed = call_write("rename_custom_role", coords(causal, 0, 0))
+        measured = call_write("create_measure", coords(causal, 0, 1))
+        assert renamed["status"] == measured["status"] == "committed" and renamed["changed"] and measured["changed"]
+        assert states(progress(causal)) == [["committed", "committed"]]
+        assert g_auth_state()["role"]["id"] == g_role
+        reset_introspection_budget()
+        g_write("lift_measure", {"measureId": measured["target"]["id"], "reason": "Causal scenario cleanup"})
+        reset_introspection_budget()
         # Protected system roles and assigned custom role deletion are denied
         # during inspection, before creating an executable task.
         for op, fields in [("delete_custom_role", {"roleId": "builtin-user"}),
