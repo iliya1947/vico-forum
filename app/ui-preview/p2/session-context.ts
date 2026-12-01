@@ -198,7 +198,6 @@ export function createP2AuthRuntime(
   // Both the original Settings action and canonical Auth HTTP read this same overlay.
   const changedPasswords = new Map<string, string>();
   const createdPasswords = new Set<string>();
-  const credentialRevokedSessions = new Set<string>();
   const changedIdentities = new Map<string, AuthSession["user"]>();
   const googleMethods = new Map<string, boolean>();
   const effectiveAccount = (account: PreviewRawBaseline["users"][number]): PreviewRawBaseline["users"][number] => {
@@ -217,6 +216,14 @@ export function createP2AuthRuntime(
   const revokedSessionIds = new Set<string>();
   const current = () => activeSession;
   const establishedSessions = new Map<string, AuthSession["session"]>();
+  if (activeSession) establishedSessions.set(activeSession.session.id, activeSession.session);
+  function sessionRows(): PreviewRawBaseline["domains"]["sessions"] {
+    const rows = new Map(baseline.domains.sessions.map(row => [row.id, row]));
+    for (const row of establishedSessions.values()) rows.set(row.id, {
+      id: row.id, userId: row.userId, issuedAt: row.createdAt, expiresAt: row.expiresAt,
+    });
+    return [...rows.values()];
+  }
   const rawAccounts = () => [...baseline.users, ...[...registered.values()].map(item => item.account), ...transientGoogle.values()].map(effectiveAccount);
   // Locale projection must not invalidate a still-current authenticated session
   // or allow an old request after a session transition.
@@ -263,15 +270,13 @@ export function createP2AuthRuntime(
     && session.session.createdAt <= baseline.referenceTime
     && baseline.referenceTime.getTime() - session.session.createdAt.getTime() < 86_400_000;
   function revokeOtherSessions(id: string, keepSessionId?: string) {
-    for (const row of [...baseline.domains.sessions, ...establishedSessions.values()]) {
+    for (const row of sessionRows()) {
       if (row.userId === id && row.id !== keepSessionId) {
         revokedSessionIds.add(row.id);
-        credentialRevokedSessions.add(row.id);
       }
     }
     if (activeSession?.user.id === id && activeSession.session.id !== keepSessionId) {
       revokedSessionIds.add(activeSession.session.id);
-      credentialRevokedSessions.add(activeSession.session.id);
       activeSession = null;
     }
   }
@@ -314,7 +319,7 @@ export function createP2AuthRuntime(
     },
     unlinkGoogle(id) { googleMethods.set(id,false); },
   });
-  const security = createP2AccountSecurityRuntime(baseline, current, userId =>
+  const security = createP2AccountSecurityRuntime(baseline, projectedCurrent, userId =>
     rawAccounts().find(row => row.identity.id === userId), {
     passwordFor: (userId) => {
       return rawAccounts().find(item => item.identity.id === userId)?.credentialPassword ?? null;
@@ -337,7 +342,7 @@ export function createP2AuthRuntime(
       }
       passwordChangeAttempts.push(now);
     },
-  }, revokedSessionIds, accountLifecycle.pendingFor);
+  }, revokedSessionIds, accountLifecycle.pendingFor, sessionRows);
 
   return {
     security,
@@ -349,11 +354,7 @@ export function createP2AuthRuntime(
       }));
     },
     previewSessions() {
-      const rows = new Map(baseline.domains.sessions.map(row => [row.id, row]));
-      for (const row of establishedSessions.values()) rows.set(row.id, {
-        id: row.id, userId: row.userId, issuedAt: row.createdAt, expiresAt: row.expiresAt,
-      });
-      return [...rows.values()].filter(row => !revokedSessionIds.has(row.id));
+      return sessionRows().filter(row => !revokedSessionIds.has(row.id));
     },
     setPreviewAccountState(state) {
       if (baseline.users.some(row => row.identity.id === state.userId)) {
@@ -372,7 +373,8 @@ export function createP2AuthRuntime(
       transientGoogle.set(state.userId, { ...googleAccount, state });
     },
     isCurrentAuthorizationSession(session) {
-      return session !== null && rawAccounts().some(row => row.identity.id === session.user.id && row.state.status === "active")
+      return session !== null && !revokedSessionIds.has(session.session.id)
+        && rawAccounts().some(row => row.identity.id === session.user.id && row.state.status === "active")
         && (session === current() || projectedSessions.get(session) === current());
     },
     transientForumUsers() {
@@ -692,7 +694,7 @@ export function createP2AuthRuntime(
         if (created) {
           const id = account.identity.id;
           let session = registeredSessions.get(id);
-          if (!session || credentialRevokedSessions.has(session.session.id)) {
+          if (!session || revokedSessionIds.has(session.session.id) || establishedSessions.has(session.session.id)) {
             const sessionId = session ? "preview-session-" + crypto.randomUUID()
               : id.replace("preview-registered-", "preview-registered-session-");
             const now = new Date(baseline.referenceTime);
@@ -706,7 +708,7 @@ export function createP2AuthRuntime(
         } else {
           const session = baseline.users.some(row => row.identity.id === account.identity.id)
             ? sessionForUser(baseline, account.identity.id) : null;
-          if (session && !credentialRevokedSessions.has(session.session.id)) {
+          if (session && !revokedSessionIds.has(session.session.id) && !establishedSessions.has(session.session.id)) {
             resolved = { ...session, user: { ...account.identity, emailVerified: true } };
           } else {
             const id = "preview-session-" + crypto.randomUUID();
@@ -722,11 +724,10 @@ export function createP2AuthRuntime(
             status: 401, headers: authResponseHeaders,
           });
         }
-        // Registered fixture session records can be reused on sign-in, but
-        // a prior request must never regain authority after a login transition.
+        // Each subsequent login gets a distinct local session. Revoked
+        // fixture sessions must not regain authority through a new sign-in.
         activeSession = { ...resolved };
         establishedSessions.set(resolved.session.id, resolved.session);
-        revokedSessionIds.delete(resolved.session.id);
         const headers = new Headers(authResponseHeaders);
         headers.append("Set-Cookie", "better-auth.session_token="
           + encodeURIComponent(resolved.session.token) + "; Path=/; HttpOnly; SameSite=Lax"

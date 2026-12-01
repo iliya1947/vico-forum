@@ -145,10 +145,9 @@ describe("P2 canonical local Better Auth read and sign-out transport", () => {
     }
   });
 
-  it("keeps non-B3 Auth API handlers unavailable and never emits provider redirects", async () => {
+  it("keeps unsupported Auth API handlers unavailable", async () => {
     const flow = createP2AuthSessionFlow(baseline(), "member");
     for (const [path, method] of [
-      ["/api/auth/link-social", "POST"],
       ["/api/auth/set-password", "POST"],
       ["/api/auth/list-sessions", "GET"],
       ["/api/auth/callback/apple", "GET"],

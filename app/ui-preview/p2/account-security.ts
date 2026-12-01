@@ -38,6 +38,7 @@ export function createP2AccountSecurityRuntime(
   credentialMutation?: P2CredentialMutation,
   revokedSessionIds?: Set<string>,
   pendingEmailChange: (userId:string) => AccountSecuritySnapshot["pendingEmailChange"] = () => null,
+  sessionRows: () => PreviewRawBaseline["domains"]["sessions"] = () => baseline.domains.sessions,
 ): AccountSecurityRuntime {
   function verifyIdentity(identity: AccountSecurityIdentity): { selected: AuthSession; account: PreviewRawUser } {
       const selected = selectedSession();
@@ -68,7 +69,7 @@ export function createP2AccountSecurityRuntime(
   }
 
   function ownOtherSessions(userId: string, currentId: string, now: number) {
-    return baseline.domains.sessions.filter((entry) =>
+    return sessionRows().filter((entry) =>
       entry.userId === userId && entry.id !== currentId
       && entry.issuedAt.getTime() <= now && entry.expiresAt.getTime() > now
       && !revokedSessionIds?.has(entry.id));
