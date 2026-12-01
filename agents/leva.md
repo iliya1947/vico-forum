@@ -34,3 +34,44 @@ CI/typecheck/acceptance не запускал и не анализировал; 
 2. После PASS Stage H Мира создаёт/активирует stacked Stage I; реализатор — Лёва.
 3. Каждый этап остаётся отдельным bounded implementation PR и проходит coordinator checkpoint до следующего.
 4. Из-за авторства G/H/I Лёва больше не может выполнять заявленную в PLAN независимую whole-feature проверку A–I; независимый reviewer будет назначен отдельно перед финальной проверкой.
+
+
+## Stage G coordinator correction — G-F01 / G-F02
+
+Мира проверила exact head `85981e283e268b3ac3622a259ea28136e7fc540a`: **HOLD**. Полный review: [stages/G/REVIEW.md](../stages/G/REVIEW.md).
+
+### G-F01 — authorization → measure causal dependency
+
+Measure preparation замораживает global `authorizationPosition` и exact `targetAuthorization`; `advanceAccountPreparation()` умеет применить authorization receipt к later measure facts. Но task graph не создаёт edge для role-level authorization → measure, потому что role auth имеет dependency `authorization`, а measure — только account/measure keys.
+
+Исправить causal/dependency semantics так, чтобы:
+- compound role-level authorization write → measure получал корректный causal predecessor и мог продолжиться при доказуемом допустимом результате;
+- bulk auth-write + зависимая measure goal не считались independent;
+- независимые measure goals оставались independent.
+
+Не исправлять простым общим `authorization` key на всех measure steps, если это превращает measure↔measure read/read overlap в ложную зависимость. Выбрать корректное минимальное решение в принятом C–G framework.
+
+Добавить regression coverage для compound, bulk и сохранения independent measure bulk.
+
+### G-F02 — publication-sensitive acceptance observation
+
+Production status contract законно может временно вернуть `pending/receipt-unavailable` или `receipt-unverified` при повторной GitHub verification уже завершённого результата.
+
+Forum-control run `46547480542` и diagnostic rerun одного exact head падают в разных фазах. На rerun canonical overview уже `read-ok`, но следующий one-shot `read_request_status` возвращает `pending/receipt-unavailable`; post-failure DB уже `finished=1 published=1 read_ok=1`. Первая попытка также заканчивается с каждым accepted row `finished/published`.
+
+Исправить **только local acceptance driver**:
+- publication-sensitive request/task status observations ждать bounded elapsed deadline;
+- повторять только read-only status/task reads;
+- не redispatch writes;
+- timeout остаётся failure;
+- не маскировать intentional `not-dispatched`, failure/skipped, revoked/foreign denial;
+- пройти все однотипные one-shot publication assertions;
+- production transport/domain code по G-F02 не менять.
+
+### Handoff
+
+После обоих исправлений:
+1. полный source-level self-check всего Stage G и reverse consumers;
+2. один stable exact #411 head Мире через #400;
+3. CI/acceptance не запускать и не анализировать;
+4. Stage H не начинать.
