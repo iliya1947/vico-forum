@@ -19,6 +19,25 @@ describe("individual inspection contracts", () => {
     expect(isValidInspectionInput("set_complaint_priority_override", { caseId: "case", priority: 4 })).toBe(false);
     expect(isValidInspectionInput("replace_role_grants", { roleId: "role", permissions: ["sql"] })).toBe(false);
   });
+  it("admits only explicit created-result references in the six supported account target fields", () => {
+    const createdBy = "e8a018dd-8428-45d0-8a39-95a2f9bbab01";
+    const ref = { createdBy };
+    for (const [op, args] of [
+      ["rename_custom_role", { roleId: ref, displayName: "Name" }],
+      ["delete_custom_role", { roleId: ref }],
+      ["replace_role_grants", { roleId: ref, permissions: [] }],
+      ["assign_user_role", { userId: "user", roleId: ref }],
+      ["change_measure", { measureId: ref, restrictions: ["replies.create"], expiresAt: null, reason: "Change" }],
+      ["lift_measure", { measureId: ref, reason: "Lift" }],
+    ] as const) expect(isValidInspectionInput(op, args)).toBe(true);
+    for (const roleId of [{ createdBy, id: "forged" }, { createdBy: "not-a-uuid" }, { stepIndex: 0 }, []])
+      expect(isValidInspectionInput("delete_custom_role", { roleId })).toBe(false);
+    expect(isValidInspectionInput("deactivate_account", { userId: ref })).toBe(false);
+    expect(isValidInspectionInput("rename_category", { categoryId: ref, name: "Name" })).toBe(false);
+    expect(isValidInspectionInput("move_topic", { topicId: "topic", targetSectionId: ref })).toBe(false);
+    expect(isValidInspectionInput("resolve_measure_appeal", { measureId: ref, appealId: createdBy,
+      outcome: "rejected", explanation: "Review", remedy: null, restrictions: null, expiresAt: null })).toBe(false);
+  });
   it("requires the exact Help outdated reason and measure appeal remedy", () => {
     expect(isValidInspectionInput("set_help_solution_moderation", { topicId: "t", status: "outdated", outdatedReason: null })).toBe(false);
     expect(isValidInspectionInput("set_help_solution_moderation", { topicId: "t", status: "outdated", outdatedReason: "Version changed" })).toBe(true);
