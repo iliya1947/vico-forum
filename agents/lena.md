@@ -43,39 +43,6 @@ Owner-directed correction G-F01/G-F02/G-F03 completed at stable exact head `c17a
 
 Stable exact #411 head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`. Local fixture delegates five Stage G web POST route families to existing canonical createApplication with real browser session, fixture Owner binding, disposable web/localization DB guard and disabled mail. Remaining Stage G implementation/driver and accepted F unchanged. [Correction evidence](../stages/G/CORRECTION.md). Build and connected runtime not verified by author; Мира owns checkpoint. Stage H blocked until PASS.
 
-## G-F05 — current correction assignment
+## G-F05 — correction handed off
 
-Coordinator checkpoint exact head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`:
-- G-F01–G-F04 — CLOSED;
-- Main CI и все 11 applicable regression acceptance — SUCCESS;
-- targeted Forum-control `46558071665` — FAILURE на двух одинаковых attempts;
-- G-F05 — OPEN.
-
-Обе targeted attempts проходят Stage-G authorization/settings/measures/appeals markers и затем детерминированно падают в lifecycle segment. Exact tracing показывает: web lifecycle route выполнен; Forum-control `deactivate_account` inspection/preparation/write выполнены; replay alias выполнен без redispatch; `read_owner_user_private_profile` — четвёртая published request/receipt pair и завершена `read-ok`; public-profile request уже не достигается. Failure находится между получением private profile и следующим public read — в lifecycle parity assertions. Sanitized driver не раскрывает, какое конкретно сравнение не совпало. Production/domain defect пока не доказан.
-
-В одном bounded cycle:
-- локально локализовать failure безопасными fixed subphase diagnostics без private values;
-- установить причину до изменения production/domain code;
-- исправить только подтверждённую причину;
-- добавить regression coverage;
-- сохранить canonical web/native/replay/history/privacy boundaries;
-- добиться прохождения private lifecycle parity, public deleted identity/retained content и последующих Stage-G/session checks.
-
-После полного source-level self-check передать Мире новый stable exact #411 head. CI/acceptance не запускать и не анализировать. Stage H не начинать.
-
-## Superseding G-F05 assignment — confirmed root cause + exhaustive scope
-
-Предыдущий diagnostic-only handoff заменён.
-
-Confirmed blocker: `read_owner_user_private_profile` self-stales на final protected-read delivery. Первый canonical read сохраняет `observedAt`; после GitHub publication ingress повторяет canonical read и exact-сравнивает всю projection; второй `observedAt` новый, поэтому unchanged private profile возвращается как `stale/projection-changed`. Lifecycle command defect этим не подтверждён.
-
-Мира после этого завершила remaining-scope audit, а не остановилась на первом finding: все 13 account writes, Stage-G changed files/reverse consumers и недостигнутый session tail проверены. Других confirmed current-Stage-G defects на `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b` не найдено. Exact-head DB evidence: forum-control OAuth 7/7 PASS, Stage-G DB 13/13 PASS; Main CI + 11 other acceptance SUCCESS.
-
-Correction:
-- исправить volatile-observation vs meaningful-projection freshness semantics минимально;
-- не ослаблять detection реальных lifecycle/session/history изменений;
-- не менять lifecycle domain command без нового evidence;
-- regression должен доказать successive private-profile reads с разным observation time;
-- connected suite после handoff должен пройти lifecycle/retention marker и original-session-termination marker.
-
-После полного source-level self-check передать один stable exact head Мире. CI/acceptance не запускать и не анализировать.
+Stable exact #411 head `3dfcc6c393a336e600b2c59ea9c64eb217688660`. Private-profile freshness comparison excludes only its top-level observation clock, retains all meaningful projection fields and exact equality for other tools. Real PostgreSQL regression source covers successive observations, session creation/expiry, History, native deactivation/retention and privacy/denial. [Correction evidence](../stages/G/CORRECTION.md). Unrelated source and accepted F unchanged. Compilation/DB/connected runtime not verified by author; Мира owns next complete checkpoint. H/I remain assigned to Лёва after PASS.
