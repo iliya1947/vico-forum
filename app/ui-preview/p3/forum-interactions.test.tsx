@@ -1419,3 +1419,210 @@ describe("P3 real Help Signals and Security Attention",()=>{
     }finally{f.close();}
   },45_000);
 });
+
+describe("P3 real Owner interactions",()=>{
+  const root="/en/super-admin", monitoring=root+"/monitoring", events=root+"/events";
+  const profilePath=(id:string)=>"/en/users/"+encodeURIComponent(id);
+  type ProfileData=Awaited<ReturnType<typeof import("../../routes/profile").loader>>["data"];
+  type EventData=Awaited<ReturnType<typeof import("../../routes/super-admin-events").loader>>["data"];
+  type ScopedData=Awaited<ReturnType<typeof import("../../routes/super-admin-monitor-history").loader>>["data"];
+  type OverviewData=Awaited<ReturnType<typeof import("../../routes/super-admin").loader>>["data"];
+  async function link(path:string,selector=".super-admin-panel"){
+    const target=await visible(selector+' a[href='+JSON.stringify(path)+']');
+    fireEvent.click(target);
+  }
+
+  it("navigates the original Overview, all twelve Monitoring areas, adjacent History and canonical contextual links",async()=>{
+    const f=await mount("/en/admin","owner");
+    const {OWNER_MONITORS}=await import("../../../db/owner-monitor-catalog");
+    const overview=()=>f.router.state.loaderData["routes/super-admin"] as OverviewData;
+    try{
+      fireEvent.click(await visible('a[href="'+root+'"]'));
+      await visible("[data-owner-overview]");
+      expect(overview().state.areas).toHaveLength(13);
+      expect(document.querySelectorAll("[data-overview-area]")).toHaveLength(13);
+      const infra=element('[data-overview-area="infrastructure"]');
+      expect(infra).toHaveAttribute("data-status","placeholder");
+      expect(infra.querySelector("dl,details")).toBeNull();
+      fireEvent.click(await visible("[data-overview-refresh]"));
+      await waitFor(()=>expect(f.router.state.navigation.state).toBe("idle"));
+      const contexts:Record<string,string[]>={
+        accounts:[ "/en/admin/users","/en/settings/account","/en/settings/forum"],
+        security:["/en/attention?mode=security&group=attachments"],
+        forum:["/en/admin/forum"],
+        administration:["/en/admin/authorization","/en/admin/measures","/en/settings/forum"],
+        moderation:["/en/attention?mode=signals&group=mixed","/en/attention?mode=complaints&group=group1"],
+        notifications:["/en/notifications"],
+        background:[monitoring+"/localization",monitoring+"/files"],
+        files:["/en/attention?mode=security&group=attachments",monitoring+"/background"],
+        localization:[monitoring+"/background"],
+        integrations:[monitoring+"/system",monitoring+"/accounts",monitoring+"/files",monitoring+"/background"]
+      };
+      for(const [area,keys] of Object.entries(OWNER_MONITORS)){
+        const areaPath=monitoring+"/"+area;
+        await f.go(root);
+        const card=await visible<HTMLDetailsElement>('[data-overview-area="'+area+'"] details');
+        fireEvent.click(element("summary",card));
+        expect(card.open).toBe(true);
+        for(const key of keys)expect(element('a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']',card)).toBeVisible();
+        await link(areaPath,'[data-overview-area="'+area+'"]');
+        await visible(".super-admin-panel .super-admin-monitor");
+        expect(f.router.state.location.pathname).toBe(areaPath);
+        expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
+        const selected=keys[0]!;
+        await link(areaPath+"/"+selected+"/history");
+        const scoped=await visible<HTMLFormElement>("form.super-admin-history-filters");
+        const data=f.router.state.loaderData["routes/super-admin-monitor-history"] as ScopedData;
+        expect(data).toMatchObject({area,monitorKey:selected});
+        expect(scoped.querySelector('select[name="area"],select[name="monitor"]')).toBeNull();
+        await link(areaPath);
+        await visible(".super-admin-panel .super-admin-monitor");
+        // All context links remain real domain destinations; visit each
+        // distinct destination rather than inventing a Monitoring mutation.
+        for(const destination of contexts[area]??[]){
+          await link(destination);
+          await waitFor(()=>{
+            expect(f.router.state.navigation.state).toBe("idle");
+            expect(f.router.state.location.pathname+f.router.state.location.search).toBe(destination);
+            expect(f.router.state.errors).toBeNull();
+          });
+          await f.go(areaPath);
+          await visible(".super-admin-panel .super-admin-monitor");
+        }
+        const disclosure=document.querySelector<HTMLDetailsElement>(".super-admin-monitor details");
+        if(disclosure){
+          const wasOpen=disclosure.open;
+          fireEvent.click(element("summary",disclosure));
+          expect(disclosure.open).toBe(!wasOpen);
+        }
+        await link(areaPath);
+        await waitFor(()=>expect(f.router.state.navigation.state).toBe("idle"));
+      }
+      await link(monitoring,".super-admin-panel .admin-panel-nav");
+      await visible("#super-admin-monitoring-heading");
+      for(const area of Object.keys(OWNER_MONITORS))expect(element('.admin-destination[href="'+monitoring+"/"+area+'"]')).toBeVisible();
+      await link(root+"/infrastructure",".super-admin-panel .admin-panel-nav");
+      await visible(".super-admin-placeholder");
+      expect(document.querySelector(".super-admin-monitor")).toBeNull();
+      await link(root,".super-admin-panel .admin-panel-nav");
+      await visible("[data-owner-overview]");
+      await link(events+"?area=forum",'[data-overview-area="forum"]');
+      const filters=await visible<HTMLFormElement>("form.super-admin-history-filters");
+      expect(element<HTMLSelectElement>('select[name="area"]',filters).value).toBe("forum");
+      fireEvent.change(element('select[name="monitor"]',filters),{target:{value:"forum.content"}});
+      await clickSubmit(filters);
+      await waitFor(()=>{
+        const data=f.router.state.loaderData["routes/super-admin-events"] as EventData;
+        expect(data.filters).toMatchObject({area:"forum",monitorKey:"forum.content"});
+        expect(data.page.entries.every(row=>row.monitorKeys.includes("forum.content"))).toBe(true);
+      });
+      await link(events,".super-admin-history-filters");
+      await waitFor(()=>expect(f.router.state.location.search).toBe(""));
+      await act(async()=>{await f.router.navigate(monitoring+"/system/forum.content/history");});
+      await visible('.system-state[data-status="404"]');
+    }finally{f.close();}
+  },120_000);
+
+  it("uses the unified profile dialog, reads the same deactivation event in private/scoped/global History and keeps inactive public identity neutral",async()=>{
+    const f=await mount(root,"owner");
+    const profile=()=>f.router.state.loaderData["routes/profile"] as ProfileData;
+    const eventData=()=>f.router.state.loaderData["routes/super-admin-events"] as EventData;
+    const target=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.moderator)!;
+    const id=target.identity.id,path=profilePath(id);
+    const self=profilePath(f.baseline.ownerUserId);
+    const descriptors=["showModal","close"].map(name=>[name,Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype,name)] as const);
+    // jsdom lacks native dialog methods; only the presentation mechanics are
+    // shimmed, never the real resource transport, auth or lifecycle handler.
+    Object.defineProperty(HTMLDialogElement.prototype,"showModal",{configurable:true,value:function(this:HTMLDialogElement){this.open=true;}});
+    Object.defineProperty(HTMLDialogElement.prototype,"close",{configurable:true,value:function(this:HTMLDialogElement){this.open=false;}});
+    try{
+      await f.go(self);
+      await visible("#owner-account");
+      expect(document.querySelector(".owner-lifecycle-control")).toBeNull();
+      fireEvent.click(await visible('.profile-card a[href="'+root+'"]'));
+      await visible("[data-owner-overview]");
+      await link(monitoring+"/accounts",'[data-overview-area="accounts"]');
+      await visible('[data-monitor-key="accounts.users"]');
+      await link("/en/admin/users",'[data-monitor-key="accounts.users"]');
+      fireEvent.click(await visible('.admin-forum-objects h3 a[href='+JSON.stringify(path)+']'));
+      const account=await visible("#owner-account");
+      expect(account).toHaveTextContent(target.identity.email);
+      await visible("#owner-sessions");
+      await visible("#owner-history");
+      const opener=await visible(".owner-lifecycle-control > button");
+      fireEvent.click(opener);
+      const dialog=await visible<HTMLDialogElement>("dialog.owner-deactivation-dialog[open]");
+      expect(dialog).toHaveTextContent(target.identity.email);
+      expect(dialog).toHaveTextContent(id);
+      fireEvent.click(element('.owner-deactivation-form button[type="button"]',dialog));
+      expect(document.querySelector("dialog.owner-deactivation-dialog")).toBeNull();
+      expect(profile().privileged.owner?.account).toMatchObject({status:"ready",value:{lifecycle:{status:"active"}}});
+      fireEvent.click(await visible(".owner-lifecycle-control > button"));
+      const form=await visible<HTMLFormElement>("form.owner-deactivation-form");
+      const data=new FormData(form);
+      expect(data.get("expectedActorId")).toBe(f.baseline.ownerUserId);
+      expect(data.get("targetUserId")).toBe(id);
+      expect(data.get("operationId")).toMatch(/^[a-f0-9-]{36}$/);
+      fireEvent.submit(form);
+      expect(form).toHaveAttribute("aria-busy","true");
+      expect(element<HTMLButtonElement>('button[type="submit"]',form)).toBeDisabled();
+      fireEvent.submit(form);
+      await waitFor(()=>{
+        expect(profile().profile.identityKind).toBe("deleted");
+        expect(profile().privileged.owner?.account).toMatchObject({status:"ready",value:{lifecycle:{status:"deactivated"}}});
+      });
+      expect(document.querySelector(".owner-lifecycle-control")).toBeNull();
+      const history=profile().privileged.owner?.history;
+      if(!history||history.status!=="ready")throw new Error("Owner target History unavailable");
+      const deactivation=history.value.entries.filter(row=>row.kind==="account.deactivated"&&row.values.targetUserId===id);
+      expect(deactivation).toHaveLength(1);
+      const eventId=deactivation[0]!.id;
+      expect(await visible('#owner-history [data-history-kind="account.deactivated"]')).toHaveTextContent(eventId);
+      await f.go(monitoring+"/accounts");
+      const counts=(f.router.state.loaderData["routes/super-admin-accounts"] as Awaited<ReturnType<typeof import("../../routes/super-admin-accounts").loader>>["data"]).state.monitors.find(row=>row.key==="accounts.users");
+      expect(counts?.values).toMatchObject({activeUsers:"4",deactivatedUsers:"2"});
+      await link(monitoring+"/accounts/accounts.users/history",'[data-monitor-key="accounts.users"]');
+      const scoped=await visible<HTMLFormElement>("form.super-admin-history-filters");
+      fireEvent.change(element('select[name="origin"]',scoped),{target:{value:"account-event"}});
+      fireEvent.change(element('select[name="kind"]',scoped),{target:{value:"account.deactivated"}});
+      await clickSubmit(scoped);
+      await waitFor(()=>{
+        const history=f.router.state.loaderData["routes/super-admin-monitor-history"] as ScopedData;
+        expect(history.filters).toMatchObject({origin:"account-event",kind:"account.deactivated"});
+        expect(history.page.entries.filter(row=>row.id===eventId)).toHaveLength(1);
+      });
+      expect(await visible('[data-history-kind="account.deactivated"]')).toHaveTextContent(eventId);
+      await link(events,".super-admin-panel .admin-panel-nav");
+      const filters=await visible<HTMLFormElement>("form.super-admin-history-filters");
+      fireEvent.change(element('select[name="area"]',filters),{target:{value:"accounts"}});
+      fireEvent.change(element('select[name="monitor"]',filters),{target:{value:"accounts.users"}});
+      fireEvent.change(element('select[name="origin"]',filters),{target:{value:"account-event"}});
+      fireEvent.change(element('select[name="kind"]',filters),{target:{value:"account.deactivated"}});
+      await clickSubmit(filters);
+      await waitFor(()=>expect(eventData().page.entries.filter(row=>row.id===eventId)).toHaveLength(1));
+      expect(eventData().page.entries.every(row=>row.kind==="account.deactivated")).toBe(true);
+      const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:target.identity.email,password:target.credentialPassword})).status).toBe(401);
+        expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
+        await f.router.navigate(path);
+      });
+      await visible(".profile-card");
+      expect(profile().profile.identityKind).toBe("deleted");
+      expect(profile().privileged.owner).toBeUndefined();
+      expect(document.querySelector("#owner-account,#owner-history,.owner-lifecycle-control")).toBeNull();
+      expect(document.body).not.toHaveTextContent(target.identity.email);
+      await act(async()=>{await f.router.navigate(root);});
+      await visible('.system-state[data-status="403"]');
+    }finally{
+      try{f.close();}
+      finally{for(const [name,descriptor] of descriptors){
+        if(descriptor)Object.defineProperty(HTMLDialogElement.prototype,name,descriptor);
+        else Reflect.deleteProperty(HTMLDialogElement.prototype,name);
+      }}
+    }
+  },90_000);
+});
