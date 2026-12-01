@@ -372,6 +372,16 @@ export class PostgresOverviewRequests {
       const receipt = accountReceipt(predecessor.op, prior.result);
       if (!resolved || !before || !receipt || !verifyAccountEffect(predecessor.op, resolved.args, before, receipt, prior.commandId))
         throw new TopicFlagWriteRejected("stale", "causal-account-receipt-inconsistent");
+      if (predecessor.op === "create_custom_role" || predecessor.op === "create_measure") {
+        const role = predecessor.op === "create_custom_role";
+        // A creation receipt identifies its native event as well as its
+        // command. The identity is never taken from a fresh resource search.
+        if ((role && prior.result.accountPosition !== receipt.version) || !(await this.db.query(
+          "select 1 from admin_history where id=$1 and actor_id=$2 and action=$3 and target_type=$4 and target_id=$5 and position::text=$6",
+          [receipt.eventId, prior.ownerId, role ? "role.created" : "measure.created", role ? "role" : "user-measure",
+            receipt.target.id, prior.result.accountPosition])).rowCount)
+          throw new TopicFlagWriteRejected("stale", "causal-account-receipt-inconsistent");
+      }
       receipts.set(predecessor.inspectionId, receipt);
       effects.push({ op: predecessor.op, args: resolved.args, before, receipt, position: prior.result.accountPosition });
     }
