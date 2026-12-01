@@ -684,6 +684,7 @@ export function createP2AuthSessionFlow(
   const attachments = forum.attachments;
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
   const complaints = createP2ComplaintsState(forum, complaintFault);
+  ownerHistory.bindNativeSources(measures, complaints);
   const localization = createP2LocalizationState(forum, localizationScenario);
   const ownerNative = createP2OwnerNative(forum, settings, authorizationState, measures, complaints, ownerHistory);
   const ownerFiles = createP2OwnerFiles(forum, complaints, ownerHistory);

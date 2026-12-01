@@ -45,7 +45,7 @@ describe("P2 B14 Owner System and SA02 sources", () => {
     expect(second.entries[0]?.values.latencyMs).toBe(60000);
     const fresh = await f.flow.createRequestContext(request());
     expect((await fresh.context.get(ownerSystemMonitoringContext).readSystem()).monitors.find(row => row.key === "system.requests")?.values.count).toBe(2);
-    expect((await (await setup("owner")).context.get(ownerSystemMonitoringContext).readTimeline()).entries).toEqual([]);
+    expect((await (await setup("owner")).context.get(ownerSystemMonitoringContext).readTimeline({ monitorKey: "system.requests" })).entries).toEqual([]);
   });
   it("reads the synthetic registration and AccountState counts without inventing external observations", async () => {
     const f = await setup("owner");

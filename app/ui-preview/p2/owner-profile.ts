@@ -61,7 +61,7 @@ export function createP2OwnerProfile(forum: P2ForumState, settings: P2SettingsSt
         .sort((a,b) => cmp(b.occurredAt,a.occurredAt) || cmp(b.origin,a.origin) || cmp(b.id,a.id));
       const entries = rows.slice(0,25), last = entries.at(-1);
       return { entries, next: rows.length > 25 && last ? cursorText({ v: 1, resource: "profile-history",
-        targetId, at: last.occurredAt, origin: last.origin, id: last.id },1) : null };
+        targetId, at: last.occurredAt, origin: last.origin, id: last.id },1) : null, coverage: history.coverage(targetId) };
     },
     async deactivate(raw) {
       const input = validateOwnerAccountDeactivationInput(raw);
