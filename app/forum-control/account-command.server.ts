@@ -2,7 +2,7 @@ import { type AccountEffect, type AccountPreparation, type AccountWriteTool, isA
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { exactKeys, isRecord, isTransportUuid, canonicalJson } from "./transport-wire.server";
 import { isValidInspectionInput } from "./inspection-tool-contract";
-import { authorizationReadDependency, type PreparedManifest } from "./prepared-task.server";
+import { authorizationReadDependency, type PreparedManifest, type PreparedStep, type TaskCondition } from "./prepared-task.server";
 import type { WriteStepInput } from "./write-tool-contract";
 
 const counter = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v) <= 9223372036854775807n;
@@ -21,7 +21,11 @@ export function accountTarget(op: AccountWriteTool, args: Record<string, unknown
 }
 export function selectPreparedAccount(manifest: PreparedManifest, step: WriteStepInput, op: AccountWriteTool): AccountPreparation | null {
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
-  if (manifest.taskId !== step.taskId || !selected || selected.op !== op || !isValidInspectionInput(op, selected.args) || selected.preconditions.length !== 3) return null;
+  if (manifest.taskId !== step.taskId || !selected) return null;
+  return readAccountPreparation(selected, op);
+}
+function readAccountPreparation(selected: PreparedStep, op: AccountWriteTool): AccountPreparation | null {
+  if (selected.op !== op || !isValidInspectionInput(op, selected.args) || selected.preconditions.length !== 3) return null;
   const fields: Record<string, unknown> = Object.create(null);
   for (const entry of selected.preconditions) {
     if (Object.hasOwn(fields, entry.name)) return null;
@@ -37,6 +41,71 @@ export function selectPreparedAccount(manifest: PreparedManifest, step: WriteSte
         canonicalJson(selected.dependencies) !== canonicalJson(dependencies)) return null;
     return result;
   } catch { return null; }
+}
+/** Only the fields needed to explain this exact command cross the model
+ * boundary. Private CAS/causal facts remain in the immutable artifact. */
+export function publicAccountPreconditions(step: PreparedStep, op: AccountWriteTool): TaskCondition[] {
+  const state = readAccountPreparation(step, op);
+  if (!state) throw new Error("Invalid account preparation");
+  const f = JSON.parse(state.facts);
+  const list = (value: unknown): string => {
+    if (!Array.isArray(value) || !value.every(item => typeof item === "string"))
+      throw new Error("Invalid account projection");
+    return canonicalJson(value);
+  };
+  const values: Record<string, TaskCondition["value"]> = {};
+  switch (op) {
+    case "create_custom_role":
+      values.revision = state.revision;
+      values.slugAvailable = f.slugExists === false;
+      break;
+    case "rename_custom_role": case "delete_custom_role": case "replace_role_grants":
+      values.revision = state.revision;
+      values.roleSlug = f.role.slug;
+      values.currentDisplayName = f.role.displayName;
+      if (op !== "rename_custom_role") values.assignmentCount = f.assignments;
+      if (op === "replace_role_grants") values.currentGrants = list(f.role.grants);
+      break;
+    case "assign_user_role":
+      values.revision = state.revision;
+      values.currentRoleId = f.user.role.id;
+      values.currentRoleDisplayName = f.user.role.displayName;
+      values.currentExplicitAssignment = f.user.explicitAssignment;
+      values.newRoleDisplayName = f.role.displayName;
+      values.newRoleGrants = list(f.role.grants);
+      break;
+    case "set_user_permission_override":
+      values.revision = state.revision;
+      values.currentOverride = f.user.overrides[String(step.args.permission)] ?? null;
+      values.roleGrantsPermission = f.user.grants.includes(step.args.permission);
+      break;
+    case "set_google_registration": case "set_email_registration":
+      values.version = state.revision;
+      values.googleRegistrationEnabled = f.googleRegistrationEnabled;
+      values.emailRegistrationEnabled = f.emailRegistrationEnabled;
+      break;
+    case "create_measure":
+      values.revision = state.revision;
+      values.targetActive = f.target.active;
+      break;
+    case "change_measure": case "lift_measure": case "resolve_measure_appeal":
+      values.targetUserId = f.target.id;
+      values.measureVersion = f.measure.version;
+      values.currentRestrictions = list(f.measure.restrictions);
+      values.currentExpiry = f.measure.expiresAt;
+      values.pendingAppealId = f.measure.appeals.find((a: { status: string }) => a.status === "pending")?.id ?? null;
+      break;
+    case "deactivate_account":
+      values.targetActive = f.target.active;
+      break;
+  }
+  // Fail closed on malformed stored scalar values rather than serializing
+  // an arbitrary nested object or the private preparation as a fallback.
+  return Object.entries(values).map(([name, value]) => {
+    if (value !== null && typeof value !== "string" && typeof value !== "boolean" &&
+        !Number.isSafeInteger(value)) throw new Error("Invalid account projection");
+    return { name, value };
+  });
 }
 export function accountReceipt(op: AccountWriteTool, value: Record<string, unknown>): AccountEffect | null {
   const role = isAuthorizationWrite(op), registration = op === "set_google_registration" || op === "set_email_registration";
