@@ -2,7 +2,7 @@ import { type AccountEffect, type AccountPreparation, type AccountWriteTool, isA
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { exactKeys, isRecord, isTransportUuid, canonicalJson } from "./transport-wire.server";
 import { isValidInspectionInput } from "./inspection-tool-contract";
-import type { PreparedManifest } from "./prepared-task.server";
+import { authorizationReadDependency, type PreparedManifest } from "./prepared-task.server";
 import type { WriteStepInput } from "./write-tool-contract";
 
 const counter = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v) <= 9223372036854775807n;
@@ -10,7 +10,8 @@ export function accountDependencies(op: AccountWriteTool, args: Record<string, u
   const f = JSON.parse(before.facts);
   if (isAuthorizationWrite(op)) return ["authorization", ...(args.userId ? ["account:" + args.userId] : [])];
   if (op === "set_google_registration" || op === "set_email_registration") return ["registration-settings"];
-  return ["account:" + f.target.id, ...(f.measure ? ["measure:" + f.measure.id] : [])];
+  return ["account:" + f.target.id, ...(f.measure ? ["measure:" + f.measure.id] : []),
+    ...(f.targetAuthorization ? [authorizationReadDependency] : [])];
 }
 export function accountTarget(op: AccountWriteTool, args: Record<string, unknown>) {
   return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : "role", id: String(args.userId ?? args.roleId ?? args.slug) }
