@@ -9,7 +9,7 @@ import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
 import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
-import { decodeTransportJson, exactKeys, isRecord, InvalidTransportInput, isJsonPost, isTransportUuid,
+import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
