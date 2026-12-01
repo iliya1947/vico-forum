@@ -51,36 +51,6 @@ Stable exact #411 head `3dfcc6c393a336e600b2c59ea9c64eb217688660`. Private-profi
 
 Stable exact #411 head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`. Full final-tail and pinned Better Auth source traced; first failing runtime phase not established. Two test files only: safe markers across all six browser phases, stricter final refresh invalid_grant and actual native sign-out PostgreSQL regression (persisted original-session deletion, old access, distinct replacement session, old refresh). Existing SQL-delete regression retained. No speculative production or fixture mutation. [Evidence](../stages/G/CORRECTION.md). G-F06 remains OPEN; Мира owns exact-head verification and evidence-based return if necessary. Stage H blocked.
 
-## G-F06 — confirmed correction assignment
+## G-F06 — confirmed correction handed off
 
-Coordinator diagnostic on exact `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e` established the cause.
-
-Targeted browser reaches `stage-g-native-account-lifecycle-web-parity-retention`, then:
-`final-session-mint-start` → native code exchange HTTP **429** → failure. Sign-out is never reached.
-
-The long driver performs 21 `/oauth2/token` requests through the final mint. Better Auth OAuth Provider 1.7.7 native token endpoint is max 20 / 60s and the disposable fixture has no trusted client IP, so all calls share `no-trusted-ip|/oauth2/token`.
-
-The new real-PG actual `/sign-out` regression is PASS (OAuth 8/8), including physical original-session deletion, old-access denial before/after replacement login and exact `400 invalid_grant` refresh rejection. Stage-G DB 14/14 PASS. Production sign-out/token semantics are not the defect.
-
-Correction:
-- test/fixture budget isolation only; do not weaken/disable production OAuth token rate limiting;
-- isolate/reset the disposable token bucket at an intentional final-scenario boundary while keeping the native limiter active inside the scenario;
-- preserve all six fixed markers and strict assertions;
-- verify source-level that the final path can proceed through mint, sign-out, old access denial, replacement non-revival, old refresh rejection and no-external guard;
-- hand off one stable exact head after full Stage-G source self-check;
-- do not run/analyze CI/acceptance.
-
-Stage H remains blocked until coordinator PASS G.
-
-## G-F06 — exhaustive coordinator re-audit boundary
-
-На stable exact head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e` Мира повторно прошла весь Stage G: cumulative 24-file diff, все 13 write operations, canonical web parity, transaction locks/CAS/History/replay/negative outcomes, private-read reverse consumers, full OAuth/session tail и stateful fixture budgets.
-
-Дополнительных подтверждённых current-Stage-G defects не найдено. G-F01–G-F05 остаются CLOSED; единственный открытый blocker — G-F06.
-
-Budget evidence для correction:
-- `/oauth2/token`: 21 requests до final mint при native 20/60s;
-- после deliberate disposable token-bucket isolation перед final-session scenario внутри final scenario будет 2 token requests;
-- authorize 17/30; sign-in всего 3 при special 3/10s; introspection уже изолируется отдельным exact disposable bucket reset.
-
-Исправление остаётся узким fixture-only. Production/native token limiter не отключать и не ослаблять. Сохранить все final-session markers/assertions и выполнить полный Stage-G author source self-check перед новым stable-head handoff. CI/acceptance остаются за Мирой.
+Stable exact #411 head `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`. Confirmed local shared token-bucket exhaustion, corrected by an opt-in reset of the exact disposable token key together with existing introspection reset only at final-session scenario entry. Default 74 earlier resets remain introspection-only. Native limiter enabled; production and final-session markers/assertions unchanged. All six final subphases source-checked, previous unchanged Stage G review retained. [Correction evidence](../stages/G/CORRECTION.md). Runtime not verified by author. Мира owns full checkpoint; Stage H blocked pending PASS G.
