@@ -84,9 +84,11 @@ describe("P2 production context contract inventory", () => {
     for (const method of uiMethods) expect(Reflect.get(ui, method)).toBeTypeOf("function");
     const generation = context.get(contentGenerationActionContext);
     if (!generation.enabled) throw new Error("B13 enabled generation scenario is missing");
+    const admission = context.get(contentGenerationAdmissionContext);
+    if (!admission) throw new Error("B13 generation admission is missing");
     const capabilities = [
       [generation.capability, "app/localization/content-generation-action.server.ts", ["ContentGenerationActionCapability"]],
-      [context.get(contentGenerationAdmissionContext), "app/localization/request-context.ts", ["ContentGenerationAdmission"]],
+      [admission, "app/localization/request-context.ts", ["ContentGenerationAdmission"]],
       [context.get(contentGenerationStatusReaderContext), "app/localization/content-generation-status.ts", ["ContentGenerationStatusReader"]],
       [context.get(complaintSubmissionContext), "app/complaints/request-context.ts", ["ComplaintSubmission"]],
       [context.get(complaintQueueContext), "app/complaints/queue-context.ts", ["ComplaintQueue"]],

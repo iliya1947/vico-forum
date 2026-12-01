@@ -127,7 +127,7 @@ describe("P2 B13 localization through original route handlers", () => {
   });
 
   it("retains explicit-required and explicit generation outcomes for long source posts", async () => {
-    const base = seed(), body = "word ".repeat(MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS);
+    const base = seed(), body = "word ".repeat(Math.ceil(MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS / 5) + 2);
     const long: PreviewRawBaseline = { ...base,
       posts: base.posts.map(row => row.id === postId ? { ...row, body } : row),
       domains: { ...base.domains, revisions: base.domains.revisions.map(row =>
@@ -177,6 +177,11 @@ describe("P2 B13 localization through original route handlers", () => {
     const request = new Request(origin + "/api/auth/sign-out", { method: "POST", headers: { Origin: origin } });
     expect((await authAction({ request, context: (await f.flow.createRequestContext(request)).context })).status).toBe(200);
     await expect(admission.assertAllowed(base.actorIds.member)).rejects.toBeInstanceOf(AccountMissingError);
+    await expect(runtime.capability.generateTopicTitle({
+      actorId: base.actorIds.member, targetLocale: "he",
+      revision: { contentType: "topic-title", contentId: topicId, revisionId: "review-title-revision",
+        originalContent: "Feedback on a small project", sourceLocale: "en" },
+    })).rejects.toBeInstanceOf(AccountMissingError);
     expect((await f.topic("ru")).generationUnits).toEqual([]);
   });
 });
