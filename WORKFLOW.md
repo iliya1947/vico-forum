@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — coordinator HOLD на exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.** Main CI `46547476611` SUCCESS; generic/regression acceptance SUCCESS. Targeted Forum-control `46547480542` дважды FAIL из-за G-F02 local receipt-publication observation race; connected G markers не достигнуты. Source review подтвердил G-F01 authorization→measure causal dependency gap и G-F03 occupied custom-role slug conflict→stale regression. [Review](stages/G/REVIEW.md). Correction owner — Лена. Stage H заблокирован.
+**Stage G #411 — G-F01/G-F02/G-F03 correction handed off to Мира.** Stable exact head `c17adb3594856bdba4450120cf007ab9db8f2b04`, accepted F base unchanged. [Correction evidence](stages/G/CORRECTION.md). Coordinator checkpoint pending; Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправляет G-F01, G-F02 и G-F03 одним bounded correction cycle в #411, выполняет полный source-level self-check Stage G и передаёт Мире один новый stable exact head. CI/acceptance Лена не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира создаёт/активирует stacked Stage H для Лёвы, после PASS H — Stage I также для Лёвы.
+Лена завершила correction G-F01/G-F02/G-F03 одним package и передала Мире stable exact head `c17adb3594856bdba4450120cf007ab9db8f2b04`. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint #411, включая prescribed CI и local connected acceptance. [Correction evidence](stages/G/CORRECTION.md). CI/acceptance не проверены автором. До PASS G Stage H не начинать. После PASS G Мира создаёт/активирует stacked Stage H для Лёвы, после PASS H — Stage I также для Лёвы.
 
 ## Независимая финальная проверка
 
