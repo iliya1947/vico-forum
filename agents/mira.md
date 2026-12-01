@@ -1,9 +1,9 @@
 # agents/Миры.md — личная рабочая память Миры
 
 - Service PR #369; canonical PLAN.md; stacked P0→P5, then P6.
-- P0/P1 PASS. P2 bounded stages B1–B15 are now coordinator PASS; current stable #385 exact `57637a768ce71161289b20c7e088a9e54c19b015`.
-- B15 source review: 10 preview-only files / 4 commits; production AuthMailRuntime reused with fake/disabled local transport; production RequestAttemptCollector reused with local request sink/finalization; no provider/network/Hyperdrive/Queue/R2 activation or generic success/any.
-- B15 completeness: exact source registration inventory 38 Worker + 2 Auth + 2 support = 42 contexts, resolved across six actors; representative empty/storage/bucket/delay/mail outcomes; full endpoint interaction coverage remains P3 by PLAN.
-- B15 CI `46567840604`: checks/database SUCCESS; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and DB/Worker smokes PASS.
-- Active next subtask: **whole-P2 coordinator gate** on exact `57637a768ce71161289b20c7e088a9e54c19b015`. Verify assembled B1–B15 as one P2 foundation against PLAN P2 gate and accepted P1; do not start P3 until PASS.
-- First finding never ends diagnosis. No merge/deploy.
+- P0/P1 PASS. **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`.
+- Whole-P2 review checked the assembled P1→P2 boundary: 67 files (58 preview P2 + 9 narrow shared seams), single-state composition, raw/cross-domain integrity, stable ownership, six actor states, 42 exact current/support contexts, typed/fail-closed adapters, representative faults/delays, no external runtime/credentials and no generic success/any.
+- Existing same-head CI `46567840604` remains the final P2 evidence: checks/database SUCCESS; 291/291 files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds and DB/Worker smokes PASS.
+- P3 interaction matrix is the fixed next PLAN stage. Handoff is prepared for Lena; implementation not started. Separate P3 implementation PR must base on accepted P2 exact head and is developer-gated for creation.
+- After Lena P3 handoff: review full P2→P3 bounded diff and matrix completeness, verify stable exact head, run applicable coordinator CI/checks. First finding never ends diagnosis.
+- P4/P5/Stage 6 not active. No merge/deploy.
