@@ -30,12 +30,15 @@ type FixtureEnv = Env & BetterAuthEnvironment & { FORUM_CONTROL_FIXTURE_CLIENT_S
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 const webApplication = createApplication();
 
-// Only the canonical document POST routes exercised by Stage G enter the
-// actual application. Leave all other fixture routing unchanged.
-function isStageGWebPost(request: Request, pathname: string): boolean {
+// Canonical document actions and protected evidence routes exercised by the
+// local fixture enter the actual application, with the same DB guards.
+function isCanonicalWebRoute(request: Request, pathname: string): boolean {
+  if (request.method === "GET" && /^\/en\/attention\/complaints\/[^/]+\/(?:appeals\/[^/]+\/)?evidence\/[^/]+$/.test(pathname)) return true;
   return request.method === "POST" && (pathname === "/en/admin/authorization" ||
     pathname === "/en/settings/forum" || pathname === "/en/admin/measures" || /^\/en\/(?:admin|account)\/measures\/[^/]+$/.test(pathname) ||
-    /^\/en\/users\/[^/]+\/owner\/deactivate$/.test(pathname));
+    /^\/en\/users\/[^/]+\/owner\/deactivate$/.test(pathname) ||
+    /^\/en\/attention\/complaints\/(?:settings|[^/]+(?:\/review|\/appeals\/[^/]+)?)$/.test(pathname) ||
+    /^\/en\/complaints\/[^/]+\/result$/.test(pathname));
 }
 
 async function isDisposableDatabase(connectionString: string): Promise<boolean> {
@@ -57,7 +60,7 @@ export default {
     }
     const { webConnectionString, localizationConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
     if (!await isDisposableDatabase(webConnectionString)) return new Response(null, { status: 404, headers });
-    if (isStageGWebPost(request, url.pathname)) {
+    if (isCanonicalWebRoute(request, url.pathname)) {
       // The real application also loads localization through its own binding.
       // Never enter it on a different database or activate any mail transport.
       if (localizationConnectionString !== webConnectionString &&

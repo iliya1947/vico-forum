@@ -34,9 +34,12 @@ const strings = (value: unknown): value is string[] => Array.isArray(value) && v
 // Two measure reads of that revision are not a dependency on each other.
 export const authorizationReadDependency = "authorization:read";
 export function taskDependenciesConflict(left: Iterable<string>, right: readonly string[]): boolean {
-  return Array.from(left).some(key => key === authorizationReadDependency
-    ? right.includes("authorization")
-    : right.includes(key) || (key === "authorization" && right.includes(authorizationReadDependency)));
+  const pairs = [[authorizationReadDependency, "authorization"], ["complaint-priority-settings:read", "complaint-priority-settings"]] as const;
+  return Array.from(left).some(key => {
+    const read = pairs.find(([name]) => name === key);
+    if (read) return right.includes(read[1]);
+    return right.includes(key) || pairs.some(([readKey, writeKey]) => key === writeKey && right.includes(readKey));
+  });
 }
 
 function conditions(value: unknown): value is TaskCondition[] {

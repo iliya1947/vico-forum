@@ -10,14 +10,14 @@ const request = { version: 1, requestId: operationId, arguments: { taskId: opera
 const registration: AccountPreparation = { accountCommand: true, revision: "3", facts: canonicalJson({ googleRegistrationEnabled: true, emailRegistrationEnabled: true }) };
 
 describe("Stage G closed write and causal receipt contracts", () => {
-  it("accepts all thirteen individual operations, rejecting replacement args and future Stage H", () => {
+  it("accepts all thirteen individual operations, rejecting replacement args and unsupported operations", () => {
     expect(accountWriteTools).toHaveLength(13);
     for (const tool of accountWriteTools) {
       expect(isTopicFlagWriteRequest({ ...request, tool })).toBe(true);
       expect(isTopicFlagWriteRequest({ ...request, tool, confirmed: true })).toBe(false);
       expect(isTopicFlagWriteRequest({ ...request, tool, arguments: { ...request.arguments, userId: "another" } })).toBe(false);
     }
-    expect(isTopicFlagWriteRequest({ ...request, tool: "resolve_complaint_appeal" })).toBe(false);
+    expect(isTopicFlagWriteRequest({ ...request, tool: "reactivate_account" })).toBe(false);
   });
   it("advances a second registration flag only through the proven exact version", () => {
     const receipt = { target: { kind: "registration-settings" as const, id: "registration-settings" }, changed: true, version: "4", eventId };

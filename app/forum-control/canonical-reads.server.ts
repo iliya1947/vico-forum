@@ -1,3 +1,5 @@
+import { createComplaintPreparation } from "../../db/hyperdrive-complaint-command";
+import { ComplaintCommandStale } from "../../db/complaint-command";
 import { AccountCommandConflict, AccountCommandStale } from "../../db/account-command";
 import { InvalidAuthorizationInputError } from "../../db/authorization-service";
 import { OwnerAccountLifecycleValidationError } from "../../db/owner-account-lifecycle";
@@ -70,6 +72,7 @@ const missing = <T>(result: T | null | undefined): T => {
 
 export function classifyReadFailure(error: unknown): OverviewOutcome {
   if (error instanceof AuthorizationRoleSlugConflictError) return { status: "conflict", code: "role-slug-in-use" };
+  if (error instanceof ComplaintCommandStale) return { status: "stale", code: "complaint-command-baseline-changed" };
   if (error instanceof AccountCommandStale) return { status: "stale", code: "account-command-baseline-changed" };
   if (error instanceof AccountCommandConflict || error instanceof InvalidAuthorizationInputError ||
       error instanceof OwnerAccountLifecycleValidationError || error instanceof RegistrationSettingsConflictError || error instanceof RegistrationSettingsValidationError)
@@ -402,6 +405,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     return { reports: index("reports"), notes: index("notes"), evidence: index("evidence"), context: index("context") };
   }
   return {
+    complaintPreparation: createComplaintPreparation(db, owner),
     accountPreparation: createAccountPreparation(db, owner),
     authorization, forum, helpDuplicate, helpSignal, admin, adminHistory, structure, structurePreparation, hidden, users, measures, profile, queue, review, appeal, registrations,
     async read(name: ReadName, args: Args, grant: ForumControlGrant): Promise<OverviewOutcome> {

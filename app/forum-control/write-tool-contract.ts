@@ -98,6 +98,11 @@ function writeResultSchema(name: WriteToolName) {
   const account = ["create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role",
     "set_user_permission_override", "create_measure", "change_measure", "lift_measure", "resolve_measure_appeal", "deactivate_account",
     "set_google_registration", "set_email_registration"].includes(name);
+  const complaint = ["set_complaint_priority_override", "append_complaint_note", "decide_complaint", "resolve_complaint_appeal", "set_complaint_priority_weights"].includes(name);
+  const complaintWeights = name === "set_complaint_priority_weights";
+  const complaintNote = name === "append_complaint_note";
+  const complaintDecision = name === "decide_complaint";
+  const complaintAppeal = name === "resolve_complaint_appeal";
   const measureAppeal = name === "lift_measure" || name === "resolve_measure_appeal";
   const deactivation = name === "deactivate_account";
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
@@ -125,13 +130,18 @@ function writeResultSchema(name: WriteToolName) {
       },
       status: { enum: statuses },
       code: { type: "string", minLength: 1 },
-      changed: { type: "boolean" },
+      changed: complaint ? { const: true } : { type: "boolean" },
       ...(measureAppeal ? { appealId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
         appealOutcome: { enum: name === "lift_measure" ? ["moot", null] : ["accepted", "rejected"] } } : {}),
       ...(deactivation ? { deactivatedAt: { type: "string", format: "date-time" }, retainAtLeastUntil: { type: "string", format: "date-time" } } : {}),
       ...(localeCorrection ? { revisionId: { type: "string", minLength: 1 } }
-        : { version: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" } }),
-      eventId: { type: "string", minLength: 1, maxLength: 2048 },
+        : { version: { type: "string", pattern: complaint ? "^[1-9][0-9]{0,9}$" : "^(0|[1-9][0-9]{0,18})$" } }),
+      ...(!complaintWeights ? { eventId: complaint ? uuid : { type: "string", minLength: 1, maxLength: 2048 } } : {}),
+      ...(complaint ? { notificationCount: { type: "integer", minimum: 0, maximum: 2147483647 } } : {}),
+      ...(complaintNote ? { noteId: uuid } : {}),
+      ...(complaintDecision ? { decisionId: uuid, decisionOutcome: { enum: ["confirmed", "not-confirmed"] } } : {}),
+      ...(complaintAppeal ? { appealId: { type: "string", minLength: 1, maxLength: 200 },
+        appealOutcome: { enum: ["upheld", "overturned"] }, effectiveOutcome: { enum: ["confirmed", "not-confirmed"] } } : {}),
       ...((helpModeration || duplicate || signal || solution) ? { supersededSignalIds: { type: "array", maxItems: 100, uniqueItems: true,
         items: { type: "string", minLength: 1, maxLength: 2048 } } } : {}),
       ...(move ? { structureVersion: { type: "string", pattern: "^(0|[1-9][0-9]{0,18})$" },
@@ -156,7 +166,9 @@ function writeResultSchema(name: WriteToolName) {
     required: ["requestId", "taskId", "op", "status", "code"],
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
+      then: { required: ["commandId", "target", "changed", ...(complaint ? ["version", "notificationCount", ...(!complaintWeights ? ["eventId"] : []),
+        ...(complaintNote ? ["noteId"] : []), ...(complaintDecision ? ["decisionId", "decisionOutcome"] : []),
+        ...(complaintAppeal ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
     }, ...(account ? [{
       if: { properties: { status: { const: "committed" }, changed: { const: true } }, required: ["changed"] },

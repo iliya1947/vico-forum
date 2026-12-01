@@ -1,3 +1,4 @@
+import { isComplaintWriteTool } from "../../db/complaint-command";
 import { isAccountWriteTool } from "../../db/account-command";
 import { describe, expect, it } from "vitest";
 import {
@@ -40,6 +41,7 @@ describe("forum control write-tool contract", () => {
       expect(tool.inputSchema.additionalProperties).toBe(false);
       expect(tool.outputSchema.additionalProperties).toBe(false);
       expect(tool.outputSchema.properties.op.const).toBe(name);
+      const complaint = isComplaintWriteTool(name);
       const account = isAccountWriteTool(name);
       const measureAppeal = name === "lift_measure" || name === "resolve_measure_appeal";
       const deactivation = name === "deactivate_account";
@@ -51,15 +53,21 @@ describe("forum control write-tool contract", () => {
       const move = name === "move_topic";
       const structure = ["create_category","rename_category","reorder_category","create_section","rename_section","reorder_section","reparent_section"].includes(name);
       const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
-      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (moderation || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
+      expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(complaint ? ["version", "notificationCount", ...(name !== "set_complaint_priority_weights" ? ["eventId"] : []),
+        ...(name === "append_complaint_note" ? ["noteId"] : []), ...(name === "decide_complaint" ? ["decisionId", "decisionOutcome"] : []),
+        ...(name === "resolve_complaint_appeal" ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (moderation || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
       expect(Object.hasOwn(tool.outputSchema.properties, "supersededSignalIds")).toBe(moderation || duplicate || signal || solution);
       expect(Object.hasOwn(tool.outputSchema.properties, "relationshipId")).toBe(duplicate || signal);
       expect(Object.hasOwn(tool.outputSchema.properties, "signalOutcome")).toBe(signal);
       expect(Object.hasOwn(tool.outputSchema.properties, "sortPosition")).toBe(structure);
       expect(Object.hasOwn(tool.outputSchema.properties, "structureVersion")).toBe(move);
-      expect(Object.hasOwn(tool.outputSchema.properties, "appealOutcome")).toBe(duplicate || measureAppeal);
+      expect(Object.hasOwn(tool.outputSchema.properties, "appealOutcome")).toBe(duplicate || measureAppeal || name === "resolve_complaint_appeal");
       expect(Object.hasOwn(tool.outputSchema.properties, "revisionId")).toBe(locale);
       expect(Object.hasOwn(tool.outputSchema.properties, "version")).toBe(!locale);
+      expect(Object.hasOwn(tool.outputSchema.properties, "notificationCount")).toBe(complaint);
+      expect(Object.hasOwn(tool.outputSchema.properties, "eventId")).toBe(name !== "set_complaint_priority_weights");
+      expect(Object.hasOwn(tool.outputSchema.properties, "noteId")).toBe(name === "append_complaint_note");
+      expect(Object.hasOwn(tool.outputSchema.properties, "decisionId")).toBe(name === "decide_complaint");
       expect(tool.annotations.readOnlyHint).toBe(false);
       expect(tool.annotations.openWorldHint).toBe(false);
       expect(tool._meta.securitySchemes).toEqual([

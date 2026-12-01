@@ -1,3 +1,4 @@
+import { complaintWriteTools, isComplaintWriteTool, complaintWritePermission } from "../../db/complaint-command";
 import { accountWriteTools, isAccountWriteTool, isAuthorizationWrite } from "../../db/account-command";
 import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpDuplicatePreparation, HelpDuplicateOperation, HelpSignalPreparation, HelpSignalKind, HelpSignalTerminalOutcome, HelpSignalReviewEffect } from "../../db/forum-repository";
 import { isHelpSignalKind, helpSignalReviewPermission } from "../../db/forum-repository";
@@ -6,7 +7,7 @@ import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
 
-export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal", "resolve_help_signal", ...structureOperations, "move_topic", ...accountWriteTools] as const;
+export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal", "resolve_help_signal", ...structureOperations, "move_topic", ...accountWriteTools, ...complaintWriteTools] as const;
 export type TopicFlagWriteTool = typeof topicFlagWriteTools[number];
 export function isTopicFlagWriteTool(value: unknown): value is TopicFlagWriteTool {
   return topicFlagWriteTools.some(tool => tool === value);
@@ -35,7 +36,8 @@ export function topicWriteTargetKind(tool: string): "topic" | "post" | "help-dup
   if (isStructureOperation(tool)) return tool.endsWith("category") ? "category" : "section";
   return tool === "resolve_help_signal" ? "help-signal" : tool === "resolve_help_duplicate_appeal" ? "help-duplicate-appeal" : isPostTargetWrite(tool) ? "post" : "topic";
 }
-export function topicFlagPermission(tool: TopicFlagWriteTool, kind?: HelpSignalKind): "access.authorization.manage" | "admin.users.blocks.manage" | "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" | "forum.helpNeedsDetails.manage" | "forum.structure.manage" | "forum.topic.move" {
+export function topicFlagPermission(tool: TopicFlagWriteTool, kind?: HelpSignalKind): "forum.complaint.review" | "forum.complaint.appeal.review" | "forum.complaint.priority.manage" | "access.authorization.manage" | "admin.users.blocks.manage" | "forum.topic.pin" | "forum.topic.close" | "forum.solution.manageAny" | "forum.sourceLocale.correctAny" | "forum.content.visibility.manage" | "forum.helpDuplicate.manage" | "forum.helpNeedsDetails.manage" | "forum.structure.manage" | "forum.topic.move" {
+  if (isComplaintWriteTool(tool)) return complaintWritePermission(tool);
   if (isAccountWriteTool(tool)) return isAuthorizationWrite(tool) || tool === "deactivate_account" || tool === "set_google_registration" || tool === "set_email_registration" ? "access.authorization.manage" : "admin.users.blocks.manage";
   if (tool === "move_topic") return "forum.topic.move";
   if (isStructureOperation(tool)) return "forum.structure.manage";

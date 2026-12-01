@@ -448,7 +448,8 @@ def run():
         assert "move_topic" in names
         assert {"create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role",
             "set_user_permission_override", "create_measure", "change_measure", "lift_measure", "resolve_measure_appeal",
-            "deactivate_account", "set_google_registration", "set_email_registration"} <= set(names)
+            "deactivate_account", "set_google_registration", "set_email_registration", "set_complaint_priority_override",
+            "append_complaint_note", "decide_complaint", "resolve_complaint_appeal", "set_complaint_priority_weights"} <= set(names)
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         def completed_tool(name, tool_args):
@@ -512,7 +513,7 @@ def run():
                 data={"version": 1, "tool": op, "requestId": str(uuid.uuid4()), "arguments": fields}, max_redirects=0)
         assert direct_write(read_token, "pin_topic", pin).status == 401
         assert direct_write(token, "pin_topic", {**pin, "topicId": "forged-target"}).status == 400
-        assert direct_write(token, "append_complaint_note", pin).status == 400
+        assert direct_write(token, "reactivate_account", pin).status == 400
         mismatch = call_write("unpin_topic", pin)
         assert mismatch["status"] == "conflict"
         with fixture_lock:
@@ -1181,6 +1182,99 @@ def run():
             assert response.status == 200, "Canonical authorization web action failed"
         def g_auth_state():
             return completed_tool("read_user_authorization", {"userId": g_target})["result"]["projection"]
+        # Stage H shares this fresh native OAuth session. No direct fixture
+        # mutation endpoint replaces a Complaint web writer or MCP command.
+        def h_read(name, fields):
+            reset_introspection_budget()
+            return completed_tool(name, fields)["result"]["projection"]
+        def h_prepare(mode, groups):
+            reset_introspection_budget()
+            prepared = prepare_group(mode, groups)
+            for target in prepared["targets"]:
+                for step in target["steps"]:
+                    names = {p["name"] for p in step["preconditions"]}
+                    assert not names.intersection({"appeals", "reasons", "targetId", "recipientCount", "objectKey"})
+            return prepared
+        def h_call(op, prepared, target=0, step=0):
+            reset_introspection_budget()
+            result = call_write(op, coords(prepared, target, step))
+            assert "objectKey" not in result and "reporterId" not in result and "reasoning" not in result
+            return result
+        queue = h_read("list_complaint_cases", {})["cases"]
+        h_cases = {c["topicId"]: c["id"] for c in queue}
+        ha, hb, hw = (h_cases[k] for k in ["stage-h-case-a", "stage-h-case-b", "stage-h-web"])
+        settings = h_read("read_complaint_priority_settings", {})
+        chain = [("set_complaint_priority_weights", {"weights": settings["weights"]}),
+            ("set_complaint_priority_override", {"caseId": ha, "priority": None}),
+            ("append_complaint_note", {"caseId": ha, "body": " stage-h-private-note "}),
+            ("decide_complaint", {"caseId": ha, "outcome": "confirmed", "reasoning": " stage-h-private-decision "}),
+            ("append_complaint_note", {"caseId": ha, "body": "stage-h-private-resolved-note"})]
+        prepared = h_prepare("compound", [chain])
+        assert prepared["targets"][0]["steps"][2]["args"]["body"] == "stage-h-private-note"
+        h_results = []
+        for index, (op, _) in enumerate(chain):
+            result = h_call(op, prepared, step=index)
+            assert result["status"] == "committed" and result["changed"] is True
+            assert result["notificationCount"] == (2 if op == "decide_complaint" else 0)
+            if op == "set_complaint_priority_weights":
+                assert result["version"] == str(settings["version"] + 1) and "eventId" not in result
+            else:
+                assert isinstance(result["eventId"], str)
+            h_results.append(result)
+            assert h_call(op, prepared, step=index) == result
+        review = h_read("read_complaint_review", {"caseId": ha})
+        assert review["state"] == "resolved" and review["decision"]["id"] == h_results[3]["decisionId"]
+        assert [n["body"] for n in review["notes"]["items"]] == ["stage-h-private-note", "stage-h-private-resolved-note"]
+        initial_decision = review["decision"]
+        response = web_post("/en/complaints/" + ha + "/result", {"intent": "appeal", "decisionId": initial_decision["id"],
+            "operationId": str(uuid.uuid4()), "argument": "stage-h-private-appeal"}, other)
+        assert response.status == 200
+        appeal = next(a for a in h_read("list_pending_complaint_appeals", {})["appeals"] if a["caseId"] == ha)
+        appeal_task = h_prepare("single", [[("resolve_complaint_appeal", {"caseId": ha, "appealId": appeal["id"],
+            "outcome": "overturned", "reasoning": "stage-h-private-appeal-result"})]])
+        resolved = h_call("resolve_complaint_appeal", appeal_task)
+        assert resolved["status"] == "committed" and resolved["appealOutcome"] == "overturned" and resolved["effectiveOutcome"] == "not-confirmed"
+        assert resolved["version"] == str(review["version"]) and resolved["notificationCount"] == 2
+        assert h_call("resolve_complaint_appeal", appeal_task) == resolved
+        assert h_read("read_complaint_review", {"caseId": ha})["decision"] == initial_decision
+        evidence = h_read("read_complaint_evidence", {"caseId": ha, "attachmentId": "stage-h-evidence-a"})
+        assert evidence["fileName"] == "evidence.txt" and "stage-h-private-key" not in json.dumps(evidence)
+        reset_introspection_budget()
+        denied_asset = mcp(token, "tools/call", {"name": "read_complaint_evidence", "arguments": {"caseId": ha, "attachmentId": "stage-h-foreign-evidence"}}).json()["result"]["structuredContent"]
+        assert await_terminal(token, denied_asset)["status"] == "denied"
+        denied_web = other.request.get(origin + evidence["path"], max_redirects=0)
+        assert denied_web.status in [403, 404] and "stage-h-private-key" not in denied_web.text()
+        print("FORUM_CONTROL_BROWSER stage-h-native-compound-decisions-appeal-evidence-replay", flush=True)
+
+        # Every H web command executes its real route against an independent
+        # Case. Equal-value priority/weights keep the native version increments.
+        for _ in range(2):
+            state = h_read("read_complaint_triage", {"caseId": hw})
+            assert web_post("/en/attention/complaints/" + hw, {"operationId": str(uuid.uuid4()), "expectedVersion": state["version"], "priority": "2"}).status == 200
+            assert h_read("read_complaint_triage", {"caseId": hw})["version"] == state["version"] + 1
+        assert web_post("/en/attention/complaints/" + hw + "/review", {"intent": "note", "operationId": str(uuid.uuid4()), "body": " stage-h-private-web-note "}).status == 200
+        state = h_read("read_complaint_review", {"caseId": hw})
+        assert state["notes"]["items"][0]["body"] == "stage-h-private-web-note"
+        assert web_post("/en/attention/complaints/" + hw + "/review", {"intent": "decision", "operationId": str(uuid.uuid4()), "expectedVersion": state["version"], "outcome": "not-confirmed", "reasoning": "stage-h-private-web-decision"}).status == 200
+        web_decision = h_read("read_complaint_review", {"caseId": hw})["decision"]
+        assert web_post("/en/complaints/" + hw + "/result", {"intent": "appeal", "operationId": str(uuid.uuid4()), "decisionId": web_decision["id"], "argument": "stage-h-private-web-appeal"}).status == 200
+        web_appeal = next(a for a in h_read("list_pending_complaint_appeals", {})["appeals"] if a["caseId"] == hw)
+        assert web_post("/en/attention/complaints/" + hw + "/appeals/" + web_appeal["id"], {"intent": "resolve", "operationId": str(uuid.uuid4()), "outcome": "upheld", "reasoning": "stage-h-private-web-review"}).status == 200
+        assert h_read("read_complaint_appeal", {"caseId": hw, "appealId": web_appeal["id"]})["appeal"]["outcome"] == "upheld"
+        settings = h_read("read_complaint_priority_settings", {})
+        assert web_post("/en/attention/complaints/settings", {"expectedVersion": settings["version"], **settings["weights"]}).status == 200
+        assert h_read("read_complaint_priority_settings", {})["version"] == settings["version"] + 1
+        bulk = h_prepare("bulk", [[("append_complaint_note", {"caseId": hb, "body": "stage-h-must-not-append"}),
+            ("decide_complaint", {"caseId": hb, "outcome": "confirmed", "reasoning": "stage-h-must-not-decide"})],
+            [("append_complaint_note", {"caseId": ha, "body": "stage-h-independent-note"})]])
+        assert web_post("/en/attention/complaints/" + hb + "/review", {"intent": "note", "operationId": str(uuid.uuid4()), "body": "stage-h-intervening-note"}).status == 200
+        assert h_call("append_complaint_note", bulk)["status"] == "stale"
+        assert h_call("decide_complaint", bulk, step=1)["status"] == "skipped"
+        assert h_call("append_complaint_note", bulk, target=1)["status"] == "committed"
+        assert all("stage-h-private" not in c["body"] for c in comments)
+        assert not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-h-native-web-parity-stale-independent-bulk", flush=True)
+        reset_introspection_budget()
         creation = completed_tool("inspect_create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})["inspection"]
         role_ref = {"createdBy": creation["inspectionId"]}
         auth_ops = [("rename_custom_role", {"roleId": role_ref, "displayName": "Stage G role B"}),

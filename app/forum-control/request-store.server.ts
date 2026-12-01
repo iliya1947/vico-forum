@@ -1,3 +1,6 @@
+import { isComplaintWriteTool, prepareComplaintCommand, applyComplaintCommand, ComplaintCommandStale, type ComplaintPreparation } from "../../db/complaint-command";
+import { selectPreparedComplaint, complaintReceipt, verifyComplaintEffect, advanceComplaintPreparation, type ComplaintCausalEffect } from "./complaint-command.server";
+import { ComplaintConflictError, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
 import { isAccountWriteTool, isAuthorizationWrite, prepareAccountCommand, applyAccountCommand, AccountCommandStale, AccountCommandConflict, type AccountPreparation, type AccountEffect } from "../../db/account-command";
 import { createdIdReference } from "./inspection-tool-contract";
 import { selectPreparedAccount, accountReceipt, advanceAccountPreparation, verifyAccountEffect, resolveAccountStep, type AccountCausalEffect } from "./account-command.server";
@@ -40,6 +43,9 @@ export class TopicFlagWriteRejected extends Error {
 }
 function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
+  if (error instanceof ComplaintCommandStale || error instanceof ComplaintConflictError) return new TopicFlagWriteRejected("stale", "complaint-command-baseline-changed");
+  if (error instanceof ComplaintForbiddenError || error instanceof ComplaintNotFoundError) return new TopicFlagWriteRejected("denied", "complaint-admission-denied");
+  if (error instanceof ComplaintInputError) return new TopicFlagWriteRejected("conflict", "invalid-complaint-command");
   if (error instanceof AccountCommandStale || error instanceof UserMeasureConflictError || error instanceof RegistrationSettingsConflictError || error instanceof OwnerAccountLifecycleConflictError)
     return new TopicFlagWriteRejected("stale", "account-command-baseline-changed");
   if (error instanceof AccountCommandConflict || error instanceof AuthorizationRoleAssignedError || error instanceof AuthorizationRoleSlugConflictError || error instanceof InvalidAuthorizationInputError ||
@@ -328,6 +334,51 @@ export class PostgresOverviewRequests {
       throw new TopicFlagWriteRejected("conflict", "task-step-in-progress");
 
     return byStep;
+  }
+
+  private async complaintBaseline(manifest: PreparedManifest, request: TopicFlagWriteRequest,
+    rows: TaskCommandRow[], baseline: ComplaintPreparation): Promise<ComplaintPreparation> {
+    if (!isComplaintWriteTool(request.tool)) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
+    const step = request.arguments;
+    const selected = manifest.targets[step.targetIndex].steps[step.stepIndex];
+    const byStep = new Map(rows.map(row => [row.targetIndex + ":" + row.stepIndex, row]));
+    const ancestors = new Set<number>();
+    const collect = (index: number) => {
+      if (ancestors.has(index)) return;
+      for (const parent of manifest.targets[step.targetIndex].steps[index].after ?? []) collect(parent);
+      ancestors.add(index);
+    };
+    for (const index of selected.after ?? []) collect(index);
+    const effects: ComplaintCausalEffect[] = [];
+    for (const index of [...ancestors].sort((a, b) => a - b)) {
+      const predecessor = manifest.targets[step.targetIndex].steps[index];
+      const prior = byStep.get(step.targetIndex + ":" + index);
+      if (!prior || prior.taskId !== manifest.taskId || prior.manifestDigest !== manifest.digest || prior.taskMode !== manifest.mode ||
+          prior.replayOf !== null || prior.targetIndex !== step.targetIndex || prior.stepIndex !== index || prior.tool !== predecessor.op ||
+          !isTransportUuid(prior.commandId) || taskStepState(prior) !== "committed" || !isComplaintWriteTool(predecessor.op) || !isRecord(prior.result) ||
+          prior.result.status !== "committed" || prior.result.op !== predecessor.op || prior.result.commandId !== prior.commandId ||
+          prior.result.requestId !== prior.id || prior.result.taskId !== manifest.taskId)
+        throw new TopicFlagWriteRejected("stale", "causal-complaint-receipt-unavailable");
+      const original = selectPreparedComplaint(manifest, { ...step, stepIndex: index }, predecessor.op);
+      const before = original && advanceComplaintPreparation(predecessor.op, original, effects);
+      const receipt = complaintReceipt(predecessor.op, prior.result);
+      if (!before || !receipt || !verifyComplaintEffect(predecessor.op, predecessor.args, before, receipt))
+        throw new TopicFlagWriteRejected("stale", "causal-complaint-receipt-inconsistent");
+      if (predecessor.op !== "set_complaint_priority_weights" && !(await this.db.query(
+        `select 1 from forum_complaint_events e where e.id=$1 and e.case_id=$2 and e.actor_user_id=$3 and e.operation_id=$4
+          and e.kind=$5 and coalesce(e.note_id,e.decision_id,e.appeal_id,e.case_id)=$6
+          and ($5<>'decided' or exists(select 1 from forum_complaint_decisions d where d.id=e.decision_id and d.case_id=e.case_id and d.outcome=$7))
+          and ($5<>'appeal-resolved' or exists(select 1 from forum_complaint_appeals a where a.id=e.appeal_id and a.case_id=e.case_id and a.status='resolved' and a.outcome=$7))
+          and ($5<>'priority-changed' or e.priority_override is not distinct from $8::int)`,
+        [receipt.eventId, before.caseId, prior.ownerId, prior.commandId,
+          predecessor.op === "append_complaint_note" ? "noted" : predecessor.op === "decide_complaint" ? "decided" : predecessor.op === "resolve_complaint_appeal" ? "appeal-resolved" : "priority-changed",
+          receipt.noteId ?? receipt.decisionId ?? receipt.appealId ?? before.caseId, predecessor.args.outcome ?? null, predecessor.args.priority ?? null])).rowCount)
+        throw new TopicFlagWriteRejected("stale", "causal-complaint-event-unavailable");
+      effects.push({ op: predecessor.op, args: predecessor.args, before, receipt });
+    }
+    const advanced = advanceComplaintPreparation(request.tool, baseline, effects);
+    if (!advanced) throw new TopicFlagWriteRejected("stale", "causal-complaint-baseline-unavailable");
+    return advanced;
   }
 
   private async orderedAccountBaseline(manifest: PreparedManifest, request: TopicFlagWriteRequest,
@@ -1058,7 +1109,11 @@ export class PostgresOverviewRequests {
         if (!saved || saved.tool !== "prepare_task") throw new TopicFlagWriteRejected("denied", "prepared-task-unavailable");
         const manifest = await readPreparedTask(saved.artifact, grant.id, step.taskId);
         if (!manifest) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
-        const baseline = isAccountWriteTool(request.tool)
+        if (isComplaintWriteTool(request.tool)) {
+          if (!selectPreparedComplaint(manifest, step, request.tool)) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
+          await this.orderedCommands(manifest, request, grant);
+        }
+        const baseline = isComplaintWriteTool(request.tool) ? null : isAccountWriteTool(request.tool)
           ? (await this.orderedAccountBaseline(manifest, request, grant), null)
           : await this.orderedTopicFlagBaseline(manifest, request, grant);
         const signalKind = baseline && !isStructurePreparation(baseline) && !isMovePreparation(baseline) && isSignalPreparation(baseline) ? baseline.signalKind : undefined;
@@ -1188,7 +1243,7 @@ export class PostgresOverviewRequests {
   }
 
   private async writeReceipt(claimed: OverviewRequestRow, status: WriteTerminalStatus, code: string,
-    fields: { accountPosition?: string; deactivatedAt?: string; retainAtLeastUntil?: string; target?: { kind: "role" | "user" | "measure" | "measure-appeal" | "registration-settings" | "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string | null; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | "moot" | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null; structureVersion?: string; oldSectionId?: string; currentSectionId?: string; oldCategoryId?: string; targetCategoryId?: string; visibilityVersion?: number; isHidden?: boolean } = {}): Promise<OverviewRequestRow | null> {
+    fields: { noteId?: string; decisionId?: string; decisionOutcome?: "confirmed" | "not-confirmed"; effectiveOutcome?: "confirmed" | "not-confirmed"; notificationCount?: number; accountPosition?: string; deactivatedAt?: string; retainAtLeastUntil?: string; target?: { kind: "complaint-case" | "complaint-appeal" | "complaint-priority-settings" | "role" | "user" | "measure" | "measure-appeal" | "registration-settings" | "topic" | "post" | "help-duplicate-appeal" | "help-signal" | "category" | "section"; id: string }; changed?: boolean; eventId?: string; version?: string; revisionId?: string; supersededSignalIds?: string[]; relationshipId?: string | null; appealId?: string | null; appealOutcome?: HelpDuplicateAppealResolution | "moot" | "upheld" | "overturned" | null; signalKind?: HelpSignalKind; signalOutcome?: HelpSignalTerminalOutcome; signalEffect?: HelpSignalReviewEffect; sortPosition?: string; parentCategoryId?: string | null; neighborId?: string | null; neighborPosition?: string | null; structureVersion?: string; oldSectionId?: string; currentSectionId?: string; oldCategoryId?: string; targetCategoryId?: string; visibilityVersion?: number; isHidden?: boolean } = {}): Promise<OverviewRequestRow | null> {
     if (!claimed.taskId || !claimed.commandId || claimed.targetIndex === null || claimed.stepIndex === null) return null;
     const signalKind = await this.storedSignalKind(claimed);
     const moveVisibility = await this.storedMoveVisibility(claimed);
@@ -1228,6 +1283,44 @@ export class PostgresOverviewRequests {
           [request.arguments.taskId, initial.grantId, initial.ownerId, initial.sessionId])).rows[0]?.artifact;
         const manifest = isRecord(artifact) && artifact.digest === manifestDigest
           ? await readPreparedTask(artifact, initial.grantId, request.arguments.taskId) : null;
+        if (isComplaintWriteTool(request.tool)) {
+          if (!manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const op = request.tool;
+          const selected = manifest.targets[request.arguments.targetIndex]?.steps[request.arguments.stepIndex];
+          const frozen = selectPreparedComplaint(manifest, request.arguments, op);
+          if (!selected || !frozen) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+          const rows = (await this.db.query<TaskCommandRow>("select " + projection + ",result from forum_control_request where task_id=$1 and command_id is not null and replay_of is null", [manifest.taskId])).rows;
+          const before = await this.complaintBaseline(manifest, request, rows, frozen);
+          let admitted = false;
+          const applied = await applyComplaintCommand(client, initial.ownerId, this.binding.ownerUserId, op, selected.args, initial.commandId!, before, async () => {
+            const grant = await this.lockedGrant(initial.grantId, initial.ownerId, initial.sessionId, writeScope);
+            const locked = await this.row(initial.id, true);
+            if (!this.sameClaim(locked, claimed)) throw new TopicFlagWriteRejected("conflict", "claim-closed");
+            if (locked.expired) throw new TopicFlagWriteRejected("stale", "delivery-expired");
+            if (locked.code === "write-unconfirmed") throw new TopicFlagWriteRejected("not-committed", "uncertain-attempt-closed");
+            const current = await this.writeInput(locked);
+            const saved = await this.readArtifact(request.arguments.taskId, grant);
+            const fresh = saved?.tool === "prepare_task" && current.manifestDigest === manifestDigest && saved.artifact.digest === manifestDigest
+              ? await readPreparedTask(saved.artifact, grant.id, current.request.arguments.taskId) : null;
+            const source = fresh && selectPreparedComplaint(fresh, current.request.arguments, op);
+            if (!fresh || !source) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
+            const ordered = await this.orderedCommands(fresh, current.request, grant, locked.id);
+            const expected = await this.complaintBaseline(fresh, current.request, [...ordered.values()], source);
+            if (canonicalJson(before) !== canonicalJson(expected)) throw new TopicFlagWriteRejected("stale", "causal-complaint-baseline-changed");
+            // Automatic priority is explained from the global weights. Hold
+            // that read dependency through commit against other administrators.
+            if (op === "set_complaint_priority_override" && selected.args.priority === null)
+              await client.query("select id from forum_complaint_priority_settings where id=1 for share");
+            const live = await prepareComplaintCommand(client, grant.userId, this.binding.ownerUserId, op, selected.args);
+            if (canonicalJson(expected) !== canonicalJson(live)) throw new TopicFlagWriteRejected("stale", "complaint-command-baseline-changed");
+            admitted = true;
+          });
+          const fields = complaintReceipt(op, applied as unknown as Record<string, unknown>);
+          if (!admitted || !fields || !verifyComplaintEffect(op, selected.args, before, fields)) throw new Error("Missing canonical complaint effect");
+          const finished = await this.writeReceipt(claimed, "committed", "complaint-command-committed", fields);
+          if (!finished) throw new TopicFlagWriteRejected("stale", "delivery-expired");
+          return finished;
+        }
         if (isAccountWriteTool(request.tool)) {
           if (!manifest) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
           const op = request.tool;
@@ -1640,6 +1733,10 @@ export class PostgresOverviewRequests {
       const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
       if (row.outcome !== "committed") return receipt;
+      if (isComplaintWriteTool(row.tool)) {
+        const effect = complaintReceipt(row.tool, payload);
+        return effect ? { ...receipt, ...effect } : null;
+      }
       if (isAccountWriteTool(row.tool)) {
         const effect = accountReceipt(row.tool, payload);
         return effect ? { ...receipt, ...effect } : null;

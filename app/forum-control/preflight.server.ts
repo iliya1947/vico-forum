@@ -1,3 +1,5 @@
+import { isComplaintWriteTool, normalizeComplaintArguments } from "../../db/complaint-command";
+import { complaintDependencies, complaintTarget, publicComplaintPreconditions } from "./complaint-command.server";
 import { isAccountWriteTool, normalizeAccountInspectionArguments, type PlannedAccountCreation } from "../../db/account-command";
 import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
@@ -5,7 +7,6 @@ import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSi
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH, normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 
-import { complaintId, complaintText } from "../../db/complaints-domain";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson, inspectionOperation, isRecord, isTransportUuid, type ReadTransportRequest } from "./transport-wire.server";
 import { parseAffectedSignals, signalDependencies } from "./pin-command.server";
@@ -19,7 +20,6 @@ import { readPreparedTask, taskDependenciesConflict, type TaskSnapshot as Snapsh
 
 type Args = Record<string, unknown>;
 type GetArtifact = PostgresOverviewRequests["readArtifact"];
-const pages = { reports: 0, notes: 0, evidence: 0, context: 0 };
 const stale = (code: string) => new ReadRejected("stale", code);
 const denied = (code: string) => new ReadRejected("denied", code);
 const conflict = (code: string) => new ReadRejected("conflict", code);
@@ -59,7 +59,7 @@ function capture(kind: string, id: string, values: Record<string, string | numbe
 function publicStep(step: Step) {
   const { inspectionId, op, args, summary, observedAt, target, preconditions, consequences, after } = step;
   return { inspectionId, op, args, summary, observedAt, target,
-    preconditions: isAccountWriteTool(op) ? publicAccountPreconditions(step, op) : preconditions, consequences,
+    preconditions: isAccountWriteTool(op) ? publicAccountPreconditions(step, op) : isComplaintWriteTool(op) ? publicComplaintPreconditions(step, op) : preconditions, consequences,
     ...(after?.length ? { after } : {}) };
 }
 export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, cursorSecret: string) {
@@ -124,6 +124,21 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         consequences: reference ? ["Uses only the created ID from the committed receipt of inspection " + reference.inspectionId +
           "; the target does not yet exist. The displayed conditions describe the planned creation, not a live object.", ...consequences] : consequences,
         dependencies: accountDependencies(op, args, state) };
+    }
+    if (isComplaintWriteTool(op)) {
+      const state = await reads.complaintPreparation(actor, op, args);
+      const consequences = op === "decide_complaint" ? [
+        "Records the immutable initial Decision and closes this Case; no sanction or content action is performed.",
+        "Creates one result notification for each of " + state.recipientCount + " distinct actual reporters/affected author."]
+        : op === "resolve_complaint_appeal" ? ["Resolves only appeal " + args.appealId + " as " + args.outcome +
+          "; the immutable initial Decision is retained and overturned reverses the current effective outcome.",
+          "Creates one appeal-result notification for each of " + state.recipientCount + " distinct participants.",
+          "A different initial-decision reviewer is preferred; native permissions also allow the same reviewer."]
+        : op === "append_complaint_note" ? ["Appends one immutable private moderator note, including on a resolved Case. No participant notification."]
+        : op === "set_complaint_priority_weights" ? ["Saves the full reason-weight map and advances its version, even for equal values. Open Queue ordering updates; no Case event, Admin History or notification."]
+        : ["Records the exact manual priority or Automatic and advances Case version with a native event, even for the same value. No decision or sanction."];
+      return { target: complaintTarget(op, args), preconditions: Object.entries(state).map(([name, value]) => ({ name, value })),
+        consequences, dependencies: complaintDependencies(op, args) };
     }
     switch (op) {
       case "hide_topic": case "restore_topic": case "hide_post": case "restore_post": {
@@ -237,32 +252,6 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         if (!state.plannedChanged && !op.startsWith("reorder_")) consequences.push("Already in the requested state; no change.");
         return capture(op.endsWith("category") ? "category" : "section", state.resourceId, { ...state }, consequences, ["forum-structure"]);
       }
-      case "set_complaint_priority_override": case "append_complaint_note": case "decide_complaint": {
-        const id = complaintId(args.caseId);
-        if (op === "append_complaint_note") complaintText(args.body, 10000);
-        if (op === "decide_complaint") complaintText(args.reasoning, 10000);
-        const value = op === "set_complaint_priority_override"
-          ? await reads.queue.readTriage(actor, id) : await reads.review.read(actor, id, pages);
-        if (value.state !== "open") throw stale("case-no-longer-open");
-        return capture("complaint-case", id, { version: value.version, state: value.state, priorityOverride: value.priorityOverride },
-          op === "append_complaint_note" ? ["Adds an immutable private moderator note."] :
-            op === "decide_complaint" ? ["Records the initial decision and changes the Case from open to resolved."] : [], ["case:" + id]);
-      }
-      case "resolve_complaint_appeal": {
-        const id = complaintId(args.caseId);
-        complaintText(args.reasoning, 10000);
-        const record = await reads.appeal.review(actor, id, complaintId(args.appealId), pages);
-        if (record.appeal.status !== "pending") throw stale("complaint-appeal-not-pending");
-        return capture("complaint-appeal", record.appeal.id, { caseId: id, version: record.caseReview.version,
-          status: record.appeal.status, decisionId: record.appeal.decisionId, initialOutcome: record.appeal.initialOutcome,
-          effectiveOutcome: record.appeal.effectiveOutcome },
-        ["Records a final outcome for this appeal and can change the effective complaint outcome."], ["case:" + id]);
-      }
-      case "set_complaint_priority_weights": {
-        const value = await reads.queue.readPrioritySettings(actor);
-        return capture("complaint-priority-settings", "global", { version: value.version, weights: canonicalJson(value.weights) },
-          ["Changes default priorities across complaint triage."], ["complaint-priority-settings"]);
-      }
     }
   }
 
@@ -287,7 +276,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     try {
       const op = inspectionOperation(request.tool);
       if (op) {
-        const args = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, request.arguments) : request.arguments;
+        const args = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, request.arguments) : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, request.arguments) : request.arguments;
         const snapshot = await inspect(op, args, grant, get);
         const inspectionId = crypto.randomUUID();
         const step = { ...snapshot, inspectionId, op, args, observedAt: new Date().toISOString(),

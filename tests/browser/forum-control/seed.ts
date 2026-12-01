@@ -5,6 +5,10 @@ import { hashPassword, symmetricEncrypt } from "better-auth/crypto";
 import { config, databaseName, scopes } from "./config";
 import { DrizzleForumRepository } from "../../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
+import { DrizzleComplaintsRepository } from "../../../db/complaints-repository";
+import { ComplaintsService } from "../../../db/complaints-service";
+import { PostgresAuthorizationRepository } from "../../../db/authorization-repository";
+import { createAuthorizationCapability } from "../../../db/authorization-service";
 import { ForumService } from "../../../db/forum-service";
 
 const url = new URL(process.env.DATABASE_URL ?? "invalid:");
@@ -107,6 +111,24 @@ try {
   await client.query("insert into forum_help_signals(id,kind,topic_id,submitted_by_user_id,explanation) values($1,'needs-details','stage-f-signal-retained','fixture-nonowner','stage-f-private-retained-signal')", [crypto.randomUUID()]);
   await forum.setTopicVisibility({topicId:"stage-f-move-hidden",actorId:config.ownerUserId,hidden:true,
     reason:"stage-f-private-move-reason",expectedVisibilityVersion:0,expectedRevisionId:"stage-f-move-hidden-title"});
+  const complaints = new ComplaintsService(new DrizzleComplaintsRepository(drizzle(client)),
+    createAuthorizationCapability(new PostgresAuthorizationRepository(null, config.ownerUserId, undefined, { client, admit: async () => {} })));
+  for (const id of ["stage-h-case-a", "stage-h-case-b", "stage-h-web"]) {
+    seedTime = Math.max(seedTime, Date.now() + 6000);
+    await forum.createTopicWithInitialPost({ id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
+      titleRevision: { id: id + "-title", originalContent: id + "-private-title", sourceLocale: "en" },
+      initialPost: { id: id + "-post", topicId: id, authorId: "fixture-nonowner",
+        bodyRevision: { id: id + "-revision", originalContent: id + "-private-evidence", sourceLocale: "en" } } });
+    if (id === "stage-h-case-a") {
+      for (const asset of ["stage-h-evidence-a", "stage-h-foreign-evidence"]) await client.query(`insert into forum_attachments
+        (id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status)
+        values($1,'fixture-nonowner',$2,'evidence.txt','text/plain','text','text/plain',4,'type-checked')`, [asset, "stage-h-private-key/" + asset]);
+      await client.query("insert into forum_post_attachments(post_id,attachment_id) values('stage-h-case-a-post','stage-h-evidence-a')");
+    }
+    const target = { kind: "post" as const, topicId: id, postId: id + "-post", revisionId: id + "-revision" };
+    await complaints.submit(config.ownerUserId, { target, reason: "spam", explanation: "stage-h-private-report", operationId: crypto.randomUUID() });
+    if (id === "stage-h-case-a") await complaints.submit("fixture-nonowner", { target, reason: "spam", explanation: null, operationId: crypto.randomUUID() });
+  }
   // The Stage B overview shows the five newest events, not the full History.
   // Keep its independent marker newest after all Stage F seed mutations.
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
