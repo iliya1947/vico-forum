@@ -792,3 +792,9 @@ Coordinator evidence:
 6. CI/acceptance not launched or analyzed by Ada.
 
 U4 blocked; #410 no merge; no production/provider action.
+
+## U3 correction 2 — handoff (01.12.2026)
+
+U3-F03 исправлен test-only в #410 на stable exact head `d4be17cf363587c5fe31dffc5db0d648cebcc983`, accepted U2 `54d40d5bf052da48a24ae8c593f4fd0ff16563c9` сохранён. Explicit missing/hidden guard, actual canonical Help-writer proof and full F01/F02 assertions preserved. Whole-U3 source re-audit + exact trees and strict TS red/green + 8/8 isolated runtime cases complete; additional confirmed source defects not found. [Author result and explicit limits](../stages/user-ai/U3-RESULT.md). CI/acceptance не запускала и не анализировала. Следующий владелец — Business-Мира, checkpoint 3. U4 blocked; no merge/production/provider action.
+
+Урок F03: проверять фактический discriminated union нового теста, включая optional discriminator, missing/hidden negative cases и return type canonical reader, а не ограничиваться синтаксической транспиляцией или неполными stubs.

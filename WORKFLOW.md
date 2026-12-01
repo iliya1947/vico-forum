@@ -42,31 +42,27 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 и U2 coordinator checkpoints — PASS; U3 draft PR `#410` checkpoint 2 HOLD на `83cf92398ffb644b1345f1e97aca6d8e582036d9`; F01 real-PG regression PASS, новый test-only U3-F03 (TypeScript union narrowing) передан Аде. Координатор — Business-Мира. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
+1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1 и U2 coordinator checkpoints — PASS; U3 draft PR #410, correction 2 U3-F03 передана Business-Мире на stable exact head `d4be17cf363587c5fe31dffc5db0d648cebcc983`; checkpoint 3 pending, U4 blocked. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U3 checkpoint 2 HOLD / correction 2
+## User AI — U3 correction 2 handed off / checkpoint 3 pending
 
-**Самостоятельная задача №2: checkpoint 2 на #410 завершён HOLD; U3-F03 передан Аде.**
+**Самостоятельная задача №2: Ада исправила U3-F03 и передала весь U3 Business-Мире для coordinator checkpoint 3.**
 
-- Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; delivery stacked U1 → U6.
 - U1 PASS: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`.
 - U2 PASS: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.
-- U3 PR #410 reviewed head: `83cf92398ffb644b1345f1e97aca6d8e582036d9`.
-- F01 source correction + new real PG moderation-privacy regression: coordinator database PASS, retrieval-index 14/14, retrieval-source 3/3, total 125/125 files and 2017/2017 tests.
-- F02 source correction remains production-free; real main-suite execution is pending because Typecheck stops first.
-- U3-F03 OPEN: new PG regression accesses `solutionModerationStatus` on `ForumThreadPost` without narrowing visible vs hidden. Main CI `46566269799` and `46566292393` reproduce TS2339 at line 215.
-- All actually executing connected acceptance in the cycle PASS.
-- Build/UI preview/migration metadata/Drizzle parity remain unproven on this head.
+- #410 stable exact head: `d4be17cf363587c5fe31dffc5db0d648cebcc983`; previous HOLD `83cf92398ffb644b1345f1e97aca6d8e582036d9`.
+- F03: test-only explicit visible-post narrowing; canonical Help writer and all F01 privacy/currentness assertions preserved; F02 navigation test unchanged.
+- Author source re-audit of whole U3 (44-file delta), exact Git-tree comparison and isolated strict TypeScript 5.8.3 red/green + 8 runtime guard scenarios complete. No additional confirmed source defects identified. Evidence and limits: [U3-RESULT.md](stages/user-ai/U3-RESULT.md).
 
 ### Next
 
-Ада performs bounded test-only U3-F03 correction: type-safe visible-post narrowing, no production/public-type widening, preserve full F01 privacy proof, re-audit same-class accesses, full source-level author self-check, one stable exact head. CI/acceptance remains Business-Мира responsibility. U4 blocked; #410 no merge.
+Business-Мира выполняет полный coordinator checkpoint 3 #410 на указанном stable exact head, включая F01/F02/F03, main checks, PostgreSQL и applicable connected acceptance. Author CI/acceptance не запускались и не анализировались. U3 остаётся HOLD до coordinator PASS; U4 blocked; #410 no merge. Production/provider actions prohibited.
 
-**Информация не проверена:** F02 real React/Vitest execution and downstream main-check steps on a corrected head; production migrator first-time pgvector capability remains U6 prerequisite.
+**Информация не проверена автором:** полный pinned project typecheck/lint/build, реальные PG/RTL regressions и catalog/Drizzle parity на correction 2; production first-time pgvector capability остаётся U6 prerequisite.
 
 
 ## Зафиксированные три направления AI-блока
@@ -77,7 +73,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран; U1 и U2 приняты, U3 в #410 на checkpoint 1 HOLD с bounded F01 correction у Ады. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI ведётся отдельной Business-Мирой как самостоятельная задача №2; план Лёвы принят, stacked U1 → U6 выбран; U1 и U2 приняты, U3 в #410 на checkpoint 3 pending после correction 2 у Business-Миры. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
 
 
 ## Admin/Moderation AI — product concept
