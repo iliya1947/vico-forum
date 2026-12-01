@@ -118,6 +118,10 @@ function planning() {
     await store.recordReceiptPublication(row.id, grant, row.receiptRef, "45");
     const result = await store.readPublished(row.id, grant, row.receiptRef, "45", async () => true);
     if (!result) throw new Error("Published planning result missing");
+    if (result.status !== "read-ok") {
+      const stored = (await db.query("select artifact_id,artifact from forum_control_request where id=$1", [row.id])).rows[0];
+      expect(stored).toEqual({ artifact_id: null, artifact: null });
+    }
     return result;
   };
 }
