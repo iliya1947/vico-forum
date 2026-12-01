@@ -182,5 +182,5 @@ export function useHelpRelatedFence(locale: string, enabled: boolean, related: H
   }
   return { binding: identity ? binding ?? "" : "", begin, invalidate,
     show: !!(matched && idle && fence?.settled?.locationKey === location.key &&
-      fence.settled.observation === observation) };
+      fence?.settled?.observation === observation) };
 }

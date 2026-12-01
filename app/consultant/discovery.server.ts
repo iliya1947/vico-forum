@@ -58,7 +58,8 @@ export async function discoverConsultantTopics(input: ConsultantRequest, term: s
   const moreHref = forumSearchPath(locale) + "?" + new URLSearchParams({ q: term }).toString();
   try {
     const result = await retrieval.hybridSearch(request, (request.limit ?? 50) + 16, signal);
-    const cards: ConsultantCard[] = publicRetrievalCards(locale, result.ranked, 3).map(item => ({
+    const cards: ConsultantCard[] = publicRetrievalCards(locale, result.ranked, result.ranked.length)
+      .filter(item => boundedRetrievalLabel(item.title, 200).trim()).slice(0, 3).map(item => ({
       feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: item.reasonKey,
       href: item.href, resourceLabel: boundedRetrievalLabel(item.title, 200), evidence: item.evidence, isSolved: item.isSolved,
     }));

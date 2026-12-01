@@ -1,0 +1,158 @@
+"""U4 connected regression: real local Worker/PG and synthetic vectors only."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+from urllib.parse import quote, urlparse
+from uuid import uuid4
+from playwright.sync_api import sync_playwright, expect
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from verified_fixture import signup_verified_session
+
+base = "http://127.0.0.1:4242"
+assert os.environ.get("CI") == "true"
+database = urlparse(os.environ["DATABASE_URL"])
+assert database.hostname in ("localhost", "127.0.0.1")
+assert database.path == "/vico_user_ai_u4_browser_test"
+root = Path(__file__).resolve().parents[3]
+fixture = subprocess.Popen(
+    ["node", "--import", "tsx", str(Path(__file__).with_name("pg.mjs"))],
+    cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, bufsize=1,
+)
+
+
+def rpc(payload):
+    fixture.stdin.write(json.dumps(payload) + "\n")
+    fixture.stdin.flush()
+    response = json.loads(fixture.stdout.readline())
+    assert "error" not in response, response.get("error")
+    return response["result"]
+
+
+def sql(query, params=None):
+    return rpc({"operation": "sql", "sql": query, "params": params or []})
+
+
+def related(request):
+    return request.method == "POST" and urlparse(request.url).path.endswith("/search/related")
+
+
+def ask(page, question):
+    dialog = page.locator("dialog.consultant-panel")
+    expect(dialog).to_be_visible()
+    dialog.locator("textarea").fill(question)
+    with page.expect_response(lambda response: response.request.method == "POST" and
+                              urlparse(response.url).path.endswith("/consultant")) as observed:
+        dialog.locator(".consultant-question-form button[type=submit]").click()
+    response = observed.value
+    assert response.status == 200
+    assert "private" in response.headers.get("cache-control", "")
+    data = response.json()
+    expect(dialog.locator(".consultant-cards li")).to_have_count(len(data["cards"]))
+    return data, json.loads(response.request.post_data)
+
+
+try:
+    assert fixture.stdout.readline().strip() == "READY"
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome", headless=True, args=["--no-sandbox"])
+        external = []
+        page_errors = []
+
+        def make_context():
+            ctx = browser.new_context(service_workers="block", viewport={"width": 1280, "height": 900})
+            ctx.route("**/*", lambda route: route.continue_() if route.request.url.startswith(base + "/")
+                      else (external.append(urlparse(route.request.url).hostname), route.abort())[-1])
+            return ctx
+
+        signed = make_context()
+        account = signup_verified_session(sql, signed.request, base, headers={"Origin": base},
+            data={"name": "U4 fixture", "email": uuid4().hex + "@retrieval.test.invalid",
+                  "password": "Retrieval-test-password-123456"})
+        actor = account.json()["user"]["id"]
+        seeded = rpc({"operation": "seed", "author": actor, "prefix": "u4-" + uuid4().hex})
+        topics = seeded["topics"]
+        links = {name: "/en/topics/" + topic["id"] for name, topic in topics.items()}
+
+        guest = make_context()
+        guest_calls = []
+        guest.on("request", lambda request: guest_calls.append(request.url) if related(request) else None)
+        g = guest.new_page()
+        g.on("pageerror", lambda error: page_errors.append(type(error).__name__))
+        g.goto(base + "/en/search?q=EPIPE")
+        expect(g.locator('a[href="' + links["exact"] + '"]').first).to_be_visible()
+        expect(g.locator('a[href="' + links["related"] + '"]')).to_have_count(0)
+        g.wait_for_load_state("networkidle")
+        assert not guest_calls
+        guest.close()
+
+        page = signed.new_page()
+        page.on("pageerror", lambda error: page_errors.append(type(error).__name__))
+        calls = []
+        page.on("request", lambda request: calls.append(json.loads(request.post_data)) if related(request) else None)
+
+        def search(term):
+            with page.expect_response(lambda response: related(response.request)) as observed:
+                page.goto(base + "/en/search?q=" + quote(term))
+            response = observed.value
+            assert response.status == 200
+            assert "private" in response.headers.get("cache-control", "")
+            assert "no-store" in response.headers.get("cache-control", "")
+            assert json.loads(response.request.post_data) == {"query": term}
+            return response.json()["cards"]
+
+        # Native SSR does not expose semantic hits; hydration enhances it.
+        html = signed.request.get(base + "/en/search?q=EPIPE").text()
+        assert links["exact"] in html and links["related"] not in html
+        cards = search("EPIPE")
+        assert {card["id"] for card in cards} == {topics["related"]["id"], topics["help"]["id"]}
+        assert all(card["reasonKey"] == "retrievalMatchSemantic" for card in cards)
+        expect(page.locator('a[href="' + links["related"] + '"]').first).to_be_visible()
+        expect(page.locator('a[href="' + links["exact"] + '"]').first).to_be_visible()
+        before = len(calls)
+        page.locator('input[name="q"]').fill("not submitted")
+        expect(page.locator('a[href="' + links["related"] + '"]')).to_have_count(0)
+        page.wait_for_load_state("networkidle")
+        assert len(calls) == before
+        for term in ("обрыв потока", "צינור שבור"):
+            cards = search(term)
+            assert {card["id"] for card in cards} == {topics[key]["id"] for key in ("exact", "related", "help")}
+        assert search("fixture outage") == []
+        assert search("EPIPE")
+        page.locator(".search-heading .consultant-context-entry").click()
+        data, payload = ask(page, "Find a topic about EPIPE")
+        assert 1 <= len(data["cards"]) <= 3
+        assert data["cards"][0]["href"] == links["exact"]
+        assert data["moreHref"] == "/en/search?q=EPIPE"
+        assert payload["page"] == {"kind": "search", "term": "EPIPE"}
+        data, _ = ask(page, "Find more")
+        assert data["moreHref"] == "/en/search?q=EPIPE"
+
+        page.goto(base + "/en/categories/help-solutions")
+        page.locator(".help-solutions-ask-toggle").click()
+        form = page.locator("#help-question-create-form")
+        form.locator('input[name="title"]').fill("EPIPE")
+        form.locator(".help-similar-check").click()
+        result = form.locator(".help-similar-results")
+        expect(result.locator('a[href="' + links["help"] + '"]')).to_be_visible()
+        expect(result.locator('a[href="' + links["related"] + '"]')).to_have_count(0)
+        form.locator('input[name="title"]').fill("private unsent draft canary")
+        expect(result.locator('a[href="' + links["help"] + '"]')).to_have_count(0)
+        form.locator(".consultant-context-entry").click()
+        data, payload = ask(page, "Suggest a title for EPIPE")
+        assert any(card["labelKey"] == "retrievalSuggestedTitle" for card in data["cards"])
+        assert "private unsent draft canary" not in json.dumps(payload)
+        expect(form.locator('input[name="title"]')).to_have_value("private unsent draft canary")
+        data, _ = ask(page, "Suggest tags for EPIPE")
+        assert any(card["labelKey"] == "retrievalSuggestedTag" for card in data["cards"])
+        data, _ = ask(page, "Which section for EPIPE")
+        assert any(card["labelKey"] == "retrievalSuggestedSection" for card in data["cards"])
+        assert not external, "Unexpected browser egress"
+        assert not page_errors, page_errors
+        browser.close()
+        print("PASS: U4 connected retrieval surfaces")
+finally:
+    fixture.stdin.close()
+    fixture.wait(timeout=10)
