@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — coordinator HOLD on `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`.** G-F01–G-F04 CLOSED. Main CI and all 11 applicable regression acceptance SUCCESS. Targeted Forum-control fails deterministically in the final lifecycle parity segment after successful private-profile read; **G-F05 OPEN**. [Review](stages/G/REVIEW.md). Correction owner — Лена. Stage H blocked.
+**Stage G #411 — coordinator HOLD on `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`.** G-F01–G-F04 CLOSED; **G-F05 root cause confirmed** after exhaustive remaining-scope review. Protected `read_owner_user_private_profile` self-stales because volatile `observedAt` participates in exact post-publication freshness comparison. Main CI + all 11 other applicable acceptance SUCCESS; no other confirmed current-Stage-G defect found. [Review](stages/G/REVIEW.md). Correction owner — Лена. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправляет **G-F05** в #411 одним bounded correction cycle: локализует deterministic lifecycle parity failure безопасными fixed diagnostics, устанавливает реальную причину и исправляет её без speculative production/domain changes. Connected contract должен пройти private lifecycle parity, public deleted identity/retained content и финальные Stage-G/session markers. После полного source-level self-check Лена передаёт Мире новый stable exact head; CI/acceptance Лена не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
+Лена исправляет **G-F05** в #411 одним bounded correction cycle: устранить self-stale private-profile freshness из-за volatile `observedAt`, сохранив fail-closed detection реальных lifecycle/session/history изменений и privacy boundary. Добавить regression на successive private-profile reads с разным observation time. Connected contract после correction должен пройти lifecycle parity/retention и `original-session-termination`. После полного source-level self-check Лена передаёт Мире один stable exact head; CI/acceptance Лена не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
 
 ## Независимая финальная проверка
 
