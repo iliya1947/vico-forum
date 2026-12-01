@@ -2447,3 +2447,200 @@ describe("P3 Help discovery controls",()=>{
     }finally{guest.close();}
   },45_000);
 });
+
+describe("P3 positive pagination through actual list controls",()=>{
+  type Baseline=ReturnType<typeof createP2RawBaseline>;
+  type Mounted=Awaited<ReturnType<typeof mount>>;
+  const suffix=(index:number)=>String(index).padStart(3,"0");
+  // All added records have unique identities, current revisions and legitimate
+  // post/notification relationships. No per-page loader data is fabricated.
+  function pagingBaseline(base:Baseline):Baseline{
+    const member=base.actorIds.member,moderator=base.actorIds.moderator;
+    const template=base.users.find(row=>row.identity.id===moderator)!;
+    const original=base.topics.find(row=>row.id===P0_TOPIC_ID)!;
+    const users:Baseline["users"][number][]=[],topics:Baseline["topics"][number][]=[];
+    const posts:Baseline["posts"][number][]=[],revisions:Baseline["domains"]["revisions"][number][]=[];
+    const notifications:Baseline["domains"]["notifications"][number][]=[];
+    const at=new Date(base.referenceTime.getTime()-3600_000);
+    for(let index=0;index<51;index++){
+      const key=suffix(index),userId="p3-paging-user-"+key,topicId="p3-paging-topic-"+key;
+      const firstId=topicId+"-first",replyId=topicId+"-reply";
+      users.push({...template,identity:{...template.identity,id:userId,name:"P3 paging user "+key,email:userId+"@preview.invalid"},
+        state:{status:"active",userId}});
+      const title="P3 paging topic "+key;
+      topics.push({...original,id:topicId,authorId:member,titleRevisionId:topicId+"-title",
+        title,createdAt:at});
+      const first:Baseline["posts"][number]={id:firstId,topicId,authorId:member,parentPostId:null,
+        visibilityVersion:0,bodyRevisionId:firstId+"-body",body:"P3 question "+key,
+        sourceLocale:"en",createdAt:at,solutionModerationStatus:null,solutionOutdatedReason:null,solutionOutdatedReasonKind:null};
+      const reply:Baseline["posts"][number]={...first,id:replyId,authorId:moderator,parentPostId:firstId,
+        bodyRevisionId:replyId+"-body",body:"P3 answer "+key,createdAt:new Date(at.getTime()+1)};
+      posts.push(first,reply);
+      revisions.push({id:topicId+"-title",kind:"topic-title",contentId:topicId,originalContent:title,sourceLocale:"en",createdAt:at},
+        ...[first,reply].map(post=>({id:post.bodyRevisionId,kind:"post-body" as const,contentId:post.id,
+          originalContent:post.body,sourceLocale:post.sourceLocale,createdAt:post.createdAt})));
+      notifications.push({id:"p3-paging-notice-"+key,recipientId:member,actorId:moderator,kind:"reply",
+        topicId,postId:replyId,caseId:null,createdAt:reply.createdAt,readAt:null});
+    }
+    return {...base,users:[...base.users,...users],
+      assignments:[...base.assignments,...users.map(row=>({userId:row.identity.id,roleId:"user" as const}))],
+      topics:[...base.topics,...topics],posts:[...base.posts,...posts],
+      bookmarks:[...base.bookmarks,...topics.map(row=>({userId:member,topicId:row.id,savedAt:at}))],
+      mutes:[...base.mutes,...topics.map(row=>({userId:member,topicId:row.id}))],
+      blocks:[...base.blocks,...users.map(row=>({userId:member,blockedUserId:row.identity.id}))],
+      domains:{...base.domains,revisions:[...base.domains.revisions,...revisions],
+        notifications:[...base.domains.notifications,...notifications]}};
+  }
+  async function follow(f:Mounted,selector:string){
+    const link=await visible<HTMLAnchorElement>(selector);
+    const href=link.getAttribute("href")!;
+    const target=new URL(href,origin+f.router.state.location.pathname);
+    fireEvent.click(link);
+    await waitFor(()=>{
+      expect(f.router.state.navigation.state).toBe("idle");
+      expect(f.router.state.location.pathname+f.router.state.location.search).toBe(target.pathname+target.search);
+      expect(f.router.state.errors).toBeNull();
+    });
+  }
+  async function assertTwoPages(f:Mounted,base:string,paging:string,olderSelector:string,
+    read:()=>{ids:string[];next:unknown},total:number){
+    await f.go(base);
+    const first=read();
+    expect(first.ids).toHaveLength(50);
+    expect(first.next).toBeTruthy();
+    await follow(f,paging+" "+olderSelector);
+    const second=read();
+    expect(second.ids).toHaveLength(total-50);
+    expect(second.next).toBeNull();
+    expect(new Set([...first.ids,...second.ids]).size).toBe(total);
+    await follow(f,paging+' a[href='+JSON.stringify(base)+']');
+    expect(read().ids).toEqual(first.ids);
+  }
+  it("pages saved topics and both filter tabs without duplicate rows, and removes a second-page entry",async()=>{
+    const f=await mount("/en/bookmarks","member",false,{},undefined,pagingBaseline);
+    type Bookmarks=Awaited<ReturnType<typeof import("../../routes/bookmarks").loader>>;
+    type Filters=Awaited<ReturnType<typeof import("../../routes/filters").loader>>["data"];
+    const bookmarks=()=>f.router.state.loaderData["routes/bookmarks"] as Bookmarks;
+    const filters=()=>f.router.state.loaderData["routes/filters"] as Filters;
+    try{
+      await assertTwoPages(f,"/en/bookmarks",".bookmarks-pagination",'a[href*="beforeSavedAt="]',
+        ()=>({ids:bookmarks().items.map(row=>row.id),next:bookmarks().next}),52);
+      await assertTwoPages(f,"/en/filters",".bookmarks-pagination",'a[href*="beforeCreatedAt="]',
+        ()=>({ids:filters().items.map(row=>row.id),next:filters().next}),51);
+      await follow(f,'.bookmarks-pagination a[href="/en/filters?tab=users"]');
+      await assertTwoPages(f,"/en/filters?tab=users",".bookmarks-pagination",'a[href*="beforeCreatedAt="]',
+        ()=>({ids:filters().items.map(row=>row.id),next:filters().next}),52);
+      await follow(f,'.bookmarks-pagination a[href*="beforeCreatedAt="]');
+      const target=filters().items[0]!.id;
+      const row=await visible<HTMLAnchorElement>('.bookmarks-list-row a[href="/en/users/'+target+'"]');
+      await clickSubmit(element("form",row.closest("li")!));
+      await waitFor(()=>expect(filters().items.map(item=>item.id)).not.toContain(target));
+      expect(await f.read(reader=>reader.readUserBlock(f.baseline.actorIds.member,target))).toBe(false);
+      await act(async()=>{await f.router.navigate("/en/bookmarks?beforeSavedAt=invalid");});
+      await visible('.system-state[data-status="400"]');
+      await act(async()=>{await f.router.navigate("/en/filters?tab=users&beforeTargetId=broken");});
+      await visible('.system-state[data-status="400"]');
+    }finally{f.close();}
+  },45_000);
+
+  it("opens the actual older notification page and marks its selected notification read at the canonical anchor",async()=>{
+    const f=await mount("/en/notifications","member",false,{},undefined,pagingBaseline);
+    const data=()=>f.router.state.loaderData["routes/notifications"] as NotificationsData;
+    try{
+      await visible(".notifications-list");
+      const first=data().notifications.map(row=>row.id);
+      expect(first).toHaveLength(50);
+      expect(data()).toMatchObject({page:0,total:52,hasMore:true});
+      await follow(f,'.attention-case-pagination a[href*="page=1"]');
+      expect(data()).toMatchObject({page:1,total:52,hasMore:false});
+      const older=data().notifications;
+      expect(older).toHaveLength(2);
+      expect(new Set([...first,...older.map(row=>row.id)]).size).toBe(52);
+      await follow(f,'.attention-case-pagination a[href*="page=0"]');
+      expect(data().notifications.map(row=>row.id)).toEqual(first);
+      await follow(f,'.attention-case-pagination a[href*="page=1"]');
+      const target=data().notifications[0]!;
+      const input=element<HTMLInputElement>('input[name="notificationId"][value='+JSON.stringify(target.id)+']');
+      await clickSubmit(input.closest("form")!);
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname).toBe(topicPath(target.topicId!));
+        expect(f.router.state.location.hash).toBe("#post-"+target.postId);
+      });
+      await visible("#post-"+target.postId);
+      const read=(await f.read(reader=>reader.readNotifications(f.baseline.actorIds.member,1))).items.find(row=>row.id===target.id);
+      expect(read?.readAt).toBeInstanceOf(Date);
+    }finally{f.close();}
+  },30_000);
+
+  it("pages matching Admin users and topics, and pages real category creation History",async()=>{
+    const f=await mount("/en/admin/users","owner",false,{},undefined,pagingBaseline);
+    type Users=Awaited<ReturnType<typeof import("../../routes/admin-users").loader>>["data"];
+    type Forum=Awaited<ReturnType<typeof import("../../routes/admin-forum").loader>>["data"];
+    const users=()=>f.router.state.loaderData["routes/admin-users"] as Users;
+    const section=()=>f.router.state.loaderData["routes/admin-section"] as SectionData;
+    const forum=()=>f.router.state.loaderData["routes/admin-forum"] as Forum;
+    const history=()=>f.router.state.loaderData["routes/admin-history"] as HistoryData;
+    async function search(value:string){
+      const form=await visible<HTMLFormElement>("form.admin-forum-search");
+      fireEvent.change(element('input[name="q"]',form),{target:{value}});
+      await clickSubmit(form);
+      await waitFor(()=>{
+        expect(f.router.state.navigation.state).toBe("idle");
+        expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe(value);
+      });
+    }
+    async function adminPages(read:()=>{items:readonly {id:string}[];total:number;next:string|null},base:string,total:number){
+      const first=read().items.map(row=>row.id);
+      expect(first).toHaveLength(25);
+      expect(read().total).toBe(total);
+      const seen=[...first];
+      while(seen.length<total){
+        expect(read().next).toBeTruthy();
+        await follow(f,'.admin-forum-paging a[href*="after="]');
+        expect(read().total).toBe(total);
+        const current=read().items.map(row=>row.id);
+        expect(current).toHaveLength(Math.min(total-seen.length,25));
+        seen.push(...current);
+      }
+      expect(new Set(seen).size).toBe(total);
+      expect(read().next).toBeNull();
+      await follow(f,'.admin-forum-paging a[href='+JSON.stringify(base)+']');
+      expect(read().items.map(row=>row.id)).toEqual(first);
+    }
+    try{
+      await search("P3 paging user");
+      await adminPages(()=>users().page,"/en/admin/users?q=P3+paging+user",51);
+      await f.go("/en/admin/forum/sections/sample-section");
+      await search("P3 paging topic");
+      await adminPages(()=>section().topics,"/en/admin/forum/sections/sample-section?q=P3+paging+topic",51);
+
+      // Seed the History through the actual action and capability rather than
+      // inventing persisted audit records or mocking loader responses.
+      const {action}=await import("../../routes/admin-forum");
+      for(let i=0;i<26;i++){
+        const request=new Request(origin+"/en/admin/forum",{method:"POST",headers:{Origin:origin,
+          "Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({
+          intent:"createCategory",editorActorId:f.baseline.ownerUserId,
+          expectedStructureVersion:String(i),name:"P3 paging category "+suffix(i)
+        })});
+        const result=await f.flow.runRequest(request,async({context})=>action({request,context}));
+        expect(result.data).toMatchObject({ok:true,changed:true,structureVersion:String(i+1)});
+      }
+      await f.go("/en/admin/forum");
+      await search("P3 paging category");
+      await adminPages(()=>forum().page,"/en/admin/forum?q=P3+paging+category",26);
+      await f.go("/en/admin/history");
+      await visible(".admin-history-events");
+      const first=history().page.events.map(row=>row.id);
+      expect(first).toHaveLength(25);
+      expect(history().page.next).toEqual({position:"2"});
+      await follow(f,'.admin-history-paging a[href*="before="]');
+      expect(history().page.events).toHaveLength(1);
+      expect(history().page.events[0]?.change).toMatchObject({action:"category.created",targetLabel:"P3 paging category 000"});
+      expect(new Set([...first,...history().page.events.map(row=>row.id)]).size).toBe(26);
+      expect(history().page.next).toBeNull();
+      await follow(f,'.admin-history-paging a[href="/en/admin/history"]');
+      expect(history().page.events.map(row=>row.id)).toEqual(first);
+    }finally{f.close();}
+  },60_000);
+});
