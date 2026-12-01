@@ -72,6 +72,8 @@ import {
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { ConsultantEntry } from "../consultant/panel";
+import { RelatedTopicCards, SearchRelatedResults } from "./retrieval-view";
+import type { SearchRelatedAdmission } from "./retrieval-contract";
 import { attributedQuoteMarkdown } from "./quote-markdown";
 
 export function HomeView({
@@ -472,14 +474,17 @@ export function SearchView({
   query,
   results,
   queryTooLong = false,
+  hybridAdmission,
 }: {
   locale: string;
   query: string;
+  hybridAdmission?: SearchRelatedAdmission;
   results: readonly (ForumSearchResult & { titleDirection: "ltr" | "rtl" | "auto" })[];
   queryTooLong?: boolean;
 }) {
   const { t } = useTranslation("common");
   const location = useLocation();
+  const [editedLocation, setEditedLocation] = useState<string | null>(null);
 
   return (
     <ForumShell locale={locale} variant="search">
@@ -500,6 +505,7 @@ export function SearchView({
             type="search"
             key={location.key}
             defaultValue={query}
+            onChange={() => setEditedLocation(location.key)}
             maxLength={200}
             autoComplete="off"
             dir="auto"
@@ -562,6 +568,8 @@ export function SearchView({
           </ul>
         </section>
       )}
+      {!queryTooLong && hybridAdmission ? <SearchRelatedResults locale={locale} query={query} admission={hybridAdmission}
+        edited={editedLocation === location.key} lexicalIds={results.map(item => item.id)} /> : null}
     </ForumShell>
   );
 }
@@ -1425,6 +1433,7 @@ export function HelpSolutionsView({
                         </li>
                       ))}
                     </ul>
+                    {similarAction.related?.length ? <RelatedTopicCards cards={similarAction.related} /> : null}
                   </>
                 ) : (
                   <p>

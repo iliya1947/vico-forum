@@ -368,13 +368,14 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
               <p>{t(consultation.result.kind === "fallback" ? "consultantFallback" : "consultantResult")}</p>
               <ul className="consultant-cards">
                 {consultation.result.cards.map((card, index) => <li key={card.feature + ":" + index}>
-                  <Link to={card.href}>{t(card.labelKey)}{card.resourceLabel ? <>: <bdi dir="auto">{card.resourceLabel}</bdi></> : null}</Link>
+                  {card.labelKey === "retrievalSuggestedTitle" ? <strong>{t(card.labelKey)}: <bdi dir="auto">{card.resourceLabel}</bdi></strong>
+                    : <Link to={card.href}>{t(card.labelKey)}{card.resourceLabel ? <>: <bdi dir="auto">{card.resourceLabel}</bdi></> : null}</Link>}
                   <p>{t(card.instructionKey)}</p>
                   {card.evidence ? <p><bdi dir="auto">{card.evidence}</bdi></p> : null}
                   {card.isSolved !== undefined ? <p>{t(card.isSolved ? "solved" : "retrievalUnsolved")}</p> : null}
                 </li>)}
               </ul>
-              {consultation.result.moreHref ? <Link to={consultation.result.moreHref}>{t("retrievalMoreResults")}</Link> : null}
+              {consultation.result.moreHref ? <Link to={consultation.result.moreHref}>{t(consultation.result.moreHref === forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID) ? "helpSolutionsHeading" : "retrievalMoreResults")}</Link> : null}
             </> : null}
           </div>
           {consultation?.error ? <div className="consultant-links">

@@ -25,6 +25,8 @@ import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest, forumRetrievalForRequest } from "./request-context";
+import { publicRetrievalCards } from "./retrieval-presentation";
+import { HELP_SIMILAR_LIMIT } from "./retrieval-contract";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
@@ -93,16 +95,29 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       return helpSimilarQuestionsResult("invalid", draft, [], 400);
     }
     try {
-      const { items: results } = await forumRetrievalForRequest(context).lexicalSearch({
-        scope: "help",
+      const retrieval = forumRetrievalForRequest(context);
+      const searchRequest = {
+        scope: "help" as const,
         query: {
           title: normalizedTitle,
           body: draft.body,
           tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
         },
-        limit: 5,
-      });
-      return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
+        limit: HELP_SIMILAR_LIMIT,
+      };
+      if (!retrieval.semanticEnabled) {
+        const { items: results } = await retrieval.lexicalSearch(searchRequest);
+        return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
+      }
+      const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT * 2);
+      if (hybrid.lexical.scope !== "help") throw new Error("unexpected retrieval scope");
+      const results = hybrid.lexical.items;
+      const lexicalIds = new Set(results.map(item => item.id));
+      const related = publicRetrievalCards(locale, hybrid.ranked.filter(item => !lexicalIds.has(item.source.id)),
+        Math.max(0, HELP_SIMILAR_LIMIT - results.length));
+      // Native body/tag lexical checking remains under its original guard;
+      // only the explicit bounded title crosses the fixture query boundary.
+      return helpSimilarQuestionsResult(results.length || related.length ? "results" : "empty", draft, results, 200, related);
     } catch (error) {
       if (error instanceof ForumStorageUnavailableError) {
         return helpSimilarQuestionsResult("unavailable", draft, [], 503);
@@ -154,9 +169,10 @@ function helpSimilarQuestionsResult(
   draft: HelpQuestionDraft,
   results: HelpSimilarQuestionsActionData["results"],
   status: number,
+  related: HelpSimilarQuestionsActionData["related"] = [],
 ) {
   return data<HelpSimilarQuestionsActionData>(
-    { operation: "helpSimilarQuestions", outcome, draft, results },
+    { operation: "helpSimilarQuestions", outcome, draft, results, ...(related.length ? { related } : {}) },
     { status },
   );
 }

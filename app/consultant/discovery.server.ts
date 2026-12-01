@@ -41,7 +41,7 @@ export function consultantDiscoveryTerm(input: ConsultantRequest): string | null
 function helpScope(input: ConsultantRequest) {
   return input.page.kind === "category" && input.page.categoryId === HELP_SOLUTIONS_CATEGORY_ID ||
     input.page.kind === "editor" && input.page.destination === "help" ||
-    /^(?:similar questions?|похожие вопросы|שאלות דומות)\b/iu.test(input.question);
+    /^(?:similar questions?|похожие вопросы|שאלות דומות)(?:\s|$)/iu.test(input.question);
 }
 function requestFor(input: ConsultantRequest, term: string): ForumRetrievalRequest {
   return helpScope(input) ? { scope: "help", query: { title: term, body: "", tags: [] }, limit: 5 }

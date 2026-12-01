@@ -38,7 +38,8 @@ export function protectFrameworkFailure(request: Request, response: Response): R
   const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
     || isOwnerMonitoringPath(new URL(request.url).pathname)
     || isPrivateForumReadPath(new URL(request.url).pathname)
-    || isConsultantPath(new URL(request.url).pathname);
+    || isConsultantPath(new URL(request.url).pathname)
+    || isSearchRelatedPath(new URL(request.url).pathname);
   if (!privateBoundary && (response.status < 500 || response.status > 599)) return response;
   const privateAttachmentRead = (request.method === "GET" || request.method === "HEAD")
     && isPrivateAttachmentPath(new URL(request.url).pathname);
@@ -51,7 +52,7 @@ export function protectFrameworkFailure(request: Request, response: Response): R
     headers: new Headers(response.headers),
   });
   protectedResponse.headers.set("Cache-Control", "private, no-store");
-  if (isConsultantPath(new URL(request.url).pathname)) {
+  if (isConsultantPath(new URL(request.url).pathname) || isSearchRelatedPath(new URL(request.url).pathname)) {
     protectedResponse.headers.set("Referrer-Policy", "no-referrer");
     if (response.status >= 500) {
       // Preserve the real failure status and private headers; never let a
@@ -95,6 +96,16 @@ export function isConsultantPath(pathname: string): boolean {
   while (parts.at(-1) === "") parts.pop();
   try {
     return parts.length === 3 && !!parts[1] && ["consultant", "consultant.data"].includes(decodeURIComponent(parts[2]).toLowerCase());
+  } catch { return false; }
+}
+
+/** The progressive related-search resource is private even on errors and aliases. */
+export function isSearchRelatedPath(pathname: string): boolean {
+  const parts = pathname.split("/");
+  while (parts.at(-1) === "") parts.pop();
+  try {
+    return parts.length === 4 && !!parts[1] && decodeURIComponent(parts[2]).toLowerCase() === "search" &&
+      ["related", "related.data"].includes(decodeURIComponent(parts[3]).toLowerCase());
   } catch { return false; }
 }
 

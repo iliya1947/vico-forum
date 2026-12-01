@@ -68,6 +68,7 @@ export type HelpSimilarQuestionsActionData = {
   outcome: "results" | "empty" | "invalid" | "unavailable";
   draft: HelpQuestionDraft;
   results: readonly HelpSimilarQuestionResult[];
+  related?: readonly import("./retrieval-presentation").PublicRetrievalCard[];
 };
 
 export type HelpQuestionActionData = ForumMutationError | HelpSimilarQuestionsActionData;

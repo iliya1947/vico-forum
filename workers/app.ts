@@ -86,7 +86,7 @@ import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { consultantDependenciesContext, createConsultantDependencies } from "../app/consultant/dependencies.server";
 import { createHyperdriveConsultantAdmission } from "../db/hyperdrive-consultant-admission";
-import { protectAuthenticatedFrameworkData, isConsultantPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
+import { protectAuthenticatedFrameworkData, isConsultantPath, isSearchRelatedPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -233,7 +233,8 @@ export function createApplication(createMailRuntime: RequestMailFactory = create
       const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
         || isOwnerMonitoringPath(new URL(request.url).pathname)
         || isPrivateForumReadPath(new URL(request.url).pathname)
-        || isConsultantPath(new URL(request.url).pathname);
+        || isConsultantPath(new URL(request.url).pathname)
+        || isSearchRelatedPath(new URL(request.url).pathname);
       const guestVerification = isGuestEmailVerificationRequest(request);
       const protect = (response: Response): Response => {
         if (!guestVerification) return privateBoundary ? protectFrameworkFailure(request, response) : response;
