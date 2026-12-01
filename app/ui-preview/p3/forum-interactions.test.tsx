@@ -180,6 +180,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       await f.go(firstPath);
       expect(section().topics.items.map(row=>row.id)).toContain(P0_TOPIC_ID);
       await f.go("/en/admin/history");
+      await visible(".admin-history-events");
       const history=()=> (f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events;
       expect(history().map(row=>row.change.action)).toEqual(expect.arrayContaining([
         "category.created","category.renamed","category.reordered","section.created","section.renamed",
@@ -220,11 +221,17 @@ describe("P3 administrative interactions through original product forms",()=>{
       await waitFor(async()=>expect(await readTopic()).toMatchObject({isClosed:false,closureVersion:2}));
       await visible("form.topic-reply-form");
       await f.go(adminPath);
+      await openTools(".topic-admin-tools");
+      const titleCorrection=intentForm("correctTitleSourceLocale");
+      fireEvent.change(element('input[name="sourceLocale"]',titleCorrection),{target:{value:"ru"}});
+      await clickSubmit(titleCorrection);
+      await waitFor(async()=>expect((await readTopic())?.title.sourceLocale).toBe("ru"));
       await openTools("#post-p0-first-post .message-admin-tools");
       const correction=intentForm("correctPostSourceLocale");
       fireEvent.change(element('input[name="sourceLocale"]',correction),{target:{value:"ru"}});
       await clickSubmit(correction);
       await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({body:{sourceLocale:"ru"}}));
+      await waitFor(()=>expect(element('input[name="sourceLocale"]',intentForm("correctPostSourceLocale"))).toHaveValue("ru"));
       const messages=await openTools("#post-p0-first-post .message-admin-tools");
       fireEvent.click(element(".message-history-action > button",messages));
       const revision=await visible(".message-history-source");
@@ -251,10 +258,25 @@ describe("P3 administrative interactions through original product forms",()=>{
       await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",body:{sourceLocale:"ru"}}));
       await f.go("/en/admin/forum/content?kind=post");
       expect(document.querySelector('.admin-forum-objects a[href='+JSON.stringify(inspectorPath)+']')).toBeNull();
+      await f.go(topicPath(P0_TOPIC_ID));
+      await openTools(".topic-admin-tools");
+      const hideTopic=intentForm("setTopicVisibility");
+      fireEvent.change(element('textarea[name="reason"]',hideTopic),{target:{value:"P3 hide whole topic"}});
+      await clickSubmit(hideTopic);
+      await visible("#admin-hidden-inspector-heading");
+      expect(f.router.state.location.pathname).toBe(adminPath+"/inspect");
+      expect(await readTopic()).toBeUndefined();
+      const restoreTopic=intentForm("setTopicVisibility");
+      fireEvent.change(element('textarea[name="reason"]',restoreTopic),{target:{value:"P3 restore whole topic"}});
+      await clickSubmit(restoreTopic);
+      await waitFor(async()=>expect((await readTopic())?.id).toBe(P0_TOPIC_ID));
+      await f.go(adminPath);
+      await visible("#post-p0-first-post:not(.moderation-hidden-post)");
       await f.go("/en/admin/history");
+      await visible(".admin-history-events");
       const events=(f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events;
-      expect(events.map(row=>row.change.action)).toEqual(expect.arrayContaining(["topic.closed","topic.reopened",
-        "post.sourceLocaleCorrected","post.hidden","post.restored"]));
+      expect(events.map(row=>row.change.action)).toEqual(expect.arrayContaining(["topic.pinned","topic.unpinned","topic.closed","topic.reopened",
+        "topic.sourceLocaleCorrected","post.sourceLocaleCorrected","post.hidden","post.restored","topic.hidden","topic.restored"]));
       expect(f.router.state.errors).toBeNull();
     }finally{f.close();}
   },45_000);
@@ -294,9 +316,14 @@ describe("P3 administrative interactions through original product forms",()=>{
       await clickSubmit(override());
       await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBe("deny"));
       expect(member().authorization.effectivePermissions).not.toContain("forum.topic.pin");
+      fireEvent.change(element('select[name="effect"]',override()),{target:{value:"allow"}});
+      await clickSubmit(override());
+      await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBe("allow"));
+      expect(member().authorization.effectivePermissions).toContain("forum.topic.pin");
       fireEvent.change(element('select[name="effect"]',override()),{target:{value:"inherit"}});
       await clickSubmit(override());
-      await waitFor(()=>expect(member().authorization.effectivePermissions).toContain("forum.topic.pin"));
+      await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBeUndefined());
+      expect(member().authorization.effectivePermissions).toContain("forum.topic.pin");
       const restore=intentForm("assignRole",document,{userId:memberId});
       fireEvent.change(element('select[name="roleId"]',restore),{target:{value:"builtin-user"}});
       await clickSubmit(restore);
@@ -372,7 +399,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       fireEvent.click(checkbox);
       fireEvent.click(element(".settings-privacy-form button[type=submit]"));
       await waitFor(()=>expect(f.router.state.loaderData["routes/settings-privacy"]).toMatchObject({showOnline:true,accountId}));
-      const heartbeat=()=>window.fetch("/api/presence",{method:"POST",
+      const heartbeat=()=>window.fetch("/en/presence",{method:"POST",
         body:new URLSearchParams({intent:"heartbeat",expectedUserId:accountId})});
       expect((await heartbeat()).status).toBe(204);
       expect((await f.read(reader=>reader.readOnlinePresence())).members.map(row=>row.id)).toContain(accountId);
