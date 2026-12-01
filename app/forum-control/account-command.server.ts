@@ -1,4 +1,4 @@
-import { type AccountEffect, type AccountPreparation, type AccountWriteTool, isAuthorizationWrite } from "../../db/account-command";
+import { type AccountEffect, type AccountPreparation, type AccountWriteTool, isAuthorizationWrite, normalizeAccountInspectionArguments } from "../../db/account-command";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { exactKeys, isRecord, isTransportUuid, canonicalJson } from "./transport-wire.server";
 import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
@@ -26,7 +26,8 @@ export function selectPreparedAccount(manifest: PreparedManifest, step: WriteSte
   return readAccountPreparation(selected, op);
 }
 function readAccountPreparation(selected: PreparedStep, op: AccountWriteTool): AccountPreparation | null {
-  if (selected.op !== op || !isValidInspectionInput(op, selected.args) || selected.preconditions.length !== 3) return null;
+  if (selected.op !== op || !isValidInspectionInput(op, selected.args) || selected.preconditions.length !== 3 ||
+      canonicalJson(normalizeAccountInspectionArguments(op, selected.args)) !== canonicalJson(selected.args)) return null;
   const fields: Record<string, unknown> = Object.create(null);
   for (const entry of selected.preconditions) {
     if (Object.hasOwn(fields, entry.name)) return null;
