@@ -1,4 +1,4 @@
-import { isAccountWriteTool, isAuthorizationWrite, prepareAccountCommand, applyAccountCommand, AccountCommandStale, type AccountPreparation } from "../../db/account-command";
+import { isAccountWriteTool, isAuthorizationWrite, prepareAccountCommand, applyAccountCommand, AccountCommandStale, AccountCommandConflict, type AccountPreparation } from "../../db/account-command";
 import { selectPreparedAccount, accountReceipt, advanceAccountPreparation, verifyAccountEffect, type AccountCausalEffect } from "./account-command.server";
 import { AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import { InvalidAuthorizationInputError } from "../../db/authorization-service";
@@ -41,7 +41,7 @@ function writeFailure(error: unknown, tool: string): TopicFlagWriteRejected {
   if (error instanceof TopicFlagWriteRejected) return error;
   if (error instanceof AccountCommandStale || error instanceof UserMeasureConflictError || error instanceof RegistrationSettingsConflictError || error instanceof OwnerAccountLifecycleConflictError)
     return new TopicFlagWriteRejected("stale", "account-command-baseline-changed");
-  if (error instanceof AuthorizationRoleAssignedError || error instanceof AuthorizationRoleSlugConflictError || error instanceof InvalidAuthorizationInputError ||
+  if (error instanceof AccountCommandConflict || error instanceof AuthorizationRoleAssignedError || error instanceof AuthorizationRoleSlugConflictError || error instanceof InvalidAuthorizationInputError ||
       error instanceof InvalidUserMeasureInputError || error instanceof RegistrationSettingsValidationError || error instanceof OwnerAccountLifecycleValidationError)
     return new TopicFlagWriteRejected("conflict", "invalid-account-command");
   if (error instanceof AuthorizationForbiddenError || error instanceof AuthorizationNotFoundError || error instanceof UserMeasureNotFoundError ||
