@@ -63,3 +63,19 @@ Coordinator checkpoint exact head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`:
 
 После полного source-level self-check передать Мире новый stable exact #411 head. CI/acceptance не запускать и не анализировать. Stage H не начинать.
 
+## Superseding G-F05 assignment — confirmed root cause + exhaustive scope
+
+Предыдущий diagnostic-only handoff заменён.
+
+Confirmed blocker: `read_owner_user_private_profile` self-stales на final protected-read delivery. Первый canonical read сохраняет `observedAt`; после GitHub publication ingress повторяет canonical read и exact-сравнивает всю projection; второй `observedAt` новый, поэтому unchanged private profile возвращается как `stale/projection-changed`. Lifecycle command defect этим не подтверждён.
+
+Мира после этого завершила remaining-scope audit, а не остановилась на первом finding: все 13 account writes, Stage-G changed files/reverse consumers и недостигнутый session tail проверены. Других confirmed current-Stage-G defects на `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b` не найдено. Exact-head DB evidence: forum-control OAuth 7/7 PASS, Stage-G DB 13/13 PASS; Main CI + 11 other acceptance SUCCESS.
+
+Correction:
+- исправить volatile-observation vs meaningful-projection freshness semantics минимально;
+- не ослаблять detection реальных lifecycle/session/history изменений;
+- не менять lifecycle domain command без нового evidence;
+- regression должен доказать successive private-profile reads с разным observation time;
+- connected suite после handoff должен пройти lifecycle/retention marker и original-session-termination marker.
+
+После полного source-level self-check передать один stable exact head Мире. CI/acceptance не запускать и не анализировать.
