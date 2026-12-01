@@ -1,4 +1,4 @@
-import type { RouteObject } from "react-router";
+import { RouterContextProvider, type RouteObject } from "react-router";
 import type { createP2AuthSessionFlow } from "../p2/session-context";
 
 /** One composition root for the real screen Data Router and local HTTP
@@ -17,6 +17,7 @@ export function attachP3RequestLifecycle(
     middleware: [
       async ({ request, context }, next) => {
         request.signal.throwIfAborted();
+        if (!(context instanceof RouterContextProvider)) throw new Error("P3 requires a RouterContextProvider");
         // Memory Router can use an internal URL origin. Context construction
         // needs the hosted origin, but must not consume/lock the real form body.
         const url = new URL(request.url);

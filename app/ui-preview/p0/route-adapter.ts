@@ -38,6 +38,7 @@ export function createPreviewDataRoutes(
   manifest: PreviewRouteDescriptor,
   modules: ReadonlyMap<string, Record<string, unknown>>,
   normalizeScreenActions = false,
+  origin: () => string = () => window.location.origin,
 ): RouteObject[] {
   const used = new Set<string>();
 
@@ -76,7 +77,7 @@ export function createPreviewDataRoutes(
     const serverAction = module.action;
     const screenAction = typeof serverAction === "function" && normalizeScreenActions && hasComponent
       ? (args: ActionFunctionArgs) => {
-        const request = normalizePreviewActionRequest(args.request, window.location.origin);
+        const request = normalizePreviewActionRequest(args.request, origin());
         return serverAction({ ...args, request, url: new URL(request.url) });
       }
       : serverAction;
@@ -91,7 +92,7 @@ export function createPreviewDataRoutes(
       } : {}),
       ...(typeof module.loader === "function" ? { loader: module.loader } : {}),
       ...(typeof module.clientAction === "function"
-        ? { action: previewAction(descriptor.id, module) }
+        ? { action: previewAction(descriptor.id, module, origin) }
         : typeof screenAction === "function" ? { action: screenAction } : {}),
       ...(module.middleware ? { middleware: module.middleware } : {}),
       ...(typeof module.ErrorBoundary === "function"

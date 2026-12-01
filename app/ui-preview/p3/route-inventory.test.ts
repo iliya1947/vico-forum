@@ -1,6 +1,6 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
-import { createStaticHandler, matchRoutes } from "react-router";
+import { createMemoryRouter, createStaticHandler, matchRoutes, RouterContextProvider } from "react-router";
 import routeConfig from "../../routes";
 import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "../build/route-manifest";
 import { createPreviewDataRoutes } from "../p0/route-adapter";
@@ -10,6 +10,11 @@ import { P0_TOPIC_ID } from "../p0/fixture";
 import { P0_ATTACHMENT_ID } from "../p0/attachment-fixture";
 import { createP2AuthSessionFlow } from "../p2/session-context";
 import { P3_ROUTE_PROBES } from "./route-inventory";
+import { attachP3RequestLifecycle } from "./request-lifecycle";
+import { authSessionForRequest } from "../../auth/request-context";
+import { requestAttemptCollectorContext } from "../../observability/attempt-collector.server";
+import { draftAttachmentReference, publishedAttachmentReference } from "../../forum/attachment-url";
+import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
 
 const manifest = createPreviewRouteManifest(routeConfig, resolve(process.cwd(), "app"));
 function flatten(route: PreviewRouteDescriptor): PreviewRouteDescriptor[] {
@@ -18,7 +23,6 @@ function flatten(route: PreviewRouteDescriptor): PreviewRouteDescriptor[] {
 const descriptors = flatten(manifest);
 const imports = import.meta.glob<Record<string, unknown>>(["../../root.tsx", "../../routes/*.ts", "../../routes/*.tsx"]);
 const modules = new Map<string, Record<string, unknown>>();
-let handler: ReturnType<typeof createStaticHandler>;
 let routes: ReturnType<typeof createPreviewDataRoutes>;
 const origin = "https://vico.test";
 
@@ -28,32 +32,31 @@ beforeAll(async () => {
     if (!load) throw new Error("P3 missing actual route import: " + descriptor.id);
     modules.set(descriptor.id, await load());
   }
-  routes = createPreviewDataRoutes(manifest, modules);
-  handler = createStaticHandler(routes);
+  routes = createPreviewDataRoutes(manifest, modules, true, () => origin);
 }, 60_000);
 
 type Flow = ReturnType<typeof createP2AuthSessionFlow>;
 async function dispatch(flow: Flow, request: Request, routeId: string): Promise<Response> {
-  return flow.runRequest(request, async ({ context }) => {
-    try {
-      const value: unknown = await handler.queryRoute(request, {
-        routeId,
-        requestContext: context,
-        async generateMiddlewareResponse(queryRoute) {
-          try { return resourceResponse(await queryRoute(request)); }
-          catch (error) {
-            if (error instanceof Response) return error;
-            throw error;
-          }
-        },
-      });
-      return resourceResponse(value);
-    } catch (error) {
-      if (error instanceof Response) return error;
-      throw error;
-    }
-  });
+  const handler = createStaticHandler(attachP3RequestLifecycle(routes, flow, origin));
+  try {
+    const value: unknown = await handler.queryRoute(request, {
+      routeId,
+      requestContext: new RouterContextProvider(),
+      async generateMiddlewareResponse(queryRoute) {
+        try { return resourceResponse(await queryRoute(request)); }
+        catch (error) {
+          if (error instanceof Response) return error;
+          throw error;
+        }
+      },
+    });
+    return resourceResponse(value);
+  } catch (error) {
+    if (error instanceof Response) return error;
+    throw error;
+  }
 }
+
 function post(path: string, fields: Record<string, string>): Request {
   return new Request(new URL(path, origin), {
     method: "POST", headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" },
@@ -144,8 +147,9 @@ describe("P3 source-driven route-entry inventory", () => {
       hidden: "true", expectedVisibilityVersion: "0", expectedRevisionId: "p0-topic-title-revision",
       reason: "Representative hidden content inspection",
     }), "routes/topic");
-    expect(hidden.status).toBe(200);
-    expect(await hidden.json()).toMatchObject({ operation: "contentVisibility", ok: true, hidden: true });
+    // The real clientAction navigates from a now-hidden topic to its protected inspector.
+    expect(hidden.status).toBe(302);
+    expect(hidden.headers.get("Location")).toBe("/en/admin/forum/topics/" + P0_TOPIC_ID + "/inspect");
     const privatePath = "/en/admin/forum/topics/" + P0_TOPIC_ID + "/posts/p0-first-post/attachments/" + P0_ATTACHMENT_ID;
     const resource = await dispatch(flow, new Request(origin + privatePath), "routes/admin-forum-hidden-attachment");
     expect(resource.status).toBe(200);
@@ -153,5 +157,97 @@ describe("P3 source-driven route-entry inventory", () => {
     const publicResource = await dispatch(flow,
       new Request(origin + "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post"), "routes/attachment-download");
     expect(publicResource.status).toBe(404);
+  });
+
+  it("shares one P2 controller across screen navigation, HTTP sign-out and fresh protected revalidation", async () => {
+    const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), "member");
+    const contexts: RouterContextProvider[] = [];
+    const scopes: Awaited<ReturnType<Flow["createRequestContext"]>>[] = [];
+    const original = flow.createRequestContext;
+    const initialize = vi.spyOn(flow, "createRequestContext").mockImplementation(async (request, supplied) => {
+      const scope = await original(request, supplied);
+      expect(scope.context).toBe(supplied);
+      contexts.push(scope.context);
+      scopes.push(scope);
+      vi.spyOn(scope, "finalize");
+      return scope;
+    });
+    const router = createMemoryRouter(attachP3RequestLifecycle(routes, flow, origin), {
+      initialEntries: ["/en"],
+      getContext: () => new RouterContextProvider(),
+    });
+    try {
+      await vi.waitFor(() => expect(router.state.initialized).toBe(true), { timeout: 10_000 });
+      await router.navigate("/en/settings");
+      expect(router.state.errors).toBeNull();
+      expect(authSessionForRequest(contexts.at(-1)!)?.user.id).toBe("p0-preview-user");
+      const response = await dispatch(flow, new Request(origin + "/api/auth/sign-out", {
+        method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: "{}",
+      }), "routes/auth-api");
+      expect(response.status).toBe(200);
+      await router.navigate("/en/notifications");
+      expect(router.state.errors).not.toBeNull();
+      expect(authSessionForRequest(contexts.at(-1)!)).toBeNull();
+      expect(contexts.length).toBeGreaterThanOrEqual(4);
+      for (const scope of scopes) {
+        expect(scope.finalize).toHaveBeenCalledTimes(1);
+      }
+      const collectors = scopes.map(scope => scope.context.get(requestAttemptCollectorContext));
+      expect(new Set(collectors).size).toBe(collectors.length);
+    } finally { router.dispose(); initialize.mockRestore(); }
+  }, 30_000);
+
+  it("uses current admitted draft and published bytes for Blob presentation, not a frozen P0 list", async () => {
+    const baseline = createP2RawBaseline(new Date());
+    const flow = createP2AuthSessionFlow(baseline, "member");
+    const created: Blob[] = [];
+    const revokeObjectURL = vi.fn();
+    const urls = createPreviewAttachmentUrls(flow.readAttachmentAsset, {
+      createObjectURL: blob => { created.push(blob); return "blob:preview/" + created.length; },
+      revokeObjectURL,
+    });
+    const published = publishedAttachmentReference("p0-first-post", P0_ATTACHMENT_ID);
+    const publicBytes = flow.readAttachmentAsset(published);
+    expect(publicBytes?.bytes.length).toBe(baseline.attachments[0]!.byteSize);
+    const image = urls.resolve(published, "inline");
+    expect(image).toBe(urls.resolve(published, "inline"));
+    expect(created[0]?.type).toBe("image/png");
+    const operationId = crypto.randomUUID(), attachmentId = crypto.randomUUID();
+    const contextKey = "topic:" + P0_TOPIC_ID + ":reply";
+    const headers = {
+      Origin: origin, "Content-Type": "text/plain",
+      "X-Vico-Editor-Context": encodeURIComponent(contextKey),
+      "X-Vico-Operation-Id": operationId,
+      "X-Vico-Attachment-Id": attachmentId,
+      "X-Vico-Attachment-Name": "p3-notes.txt", "X-Vico-Attachment-Size": "5",
+    };
+    const draft = draftAttachmentReference(operationId, contextKey, attachmentId);
+    expect(urls.resolveIfAvailable(draft, "text")).toBeNull();
+    const upload = await dispatch(flow, new Request(origin + "/api/attachments", {
+      method: "POST", headers, body: "hello",
+    }), "routes/attachment-upload");
+    expect(upload.status).toBe(201);
+    expect(new TextDecoder().decode(flow.readAttachmentAsset(draft)?.bytes)).toBe("hello");
+    const text = urls.resolve(draft, "text");
+    expect(text).not.toBe(image);
+    expect(created[1]?.type).toBe("text/plain; charset=utf-8");
+    const cancellation = await dispatch(flow, new Request(origin + "/api/attachments", {
+      method: "DELETE", headers,
+    }), "routes/attachment-upload");
+    expect(cancellation.status).toBe(200);
+    expect(urls.resolveIfAvailable(draft, "text")).toBeNull();
+    const fresh = createP2AuthSessionFlow(baseline, "member");
+    expect(fresh.readAttachmentAsset(draft)).toBeNull();
+    expect(fresh.readAttachmentAsset(published)?.bytes).toEqual(publicBytes?.bytes);
+    urls.dispose();
+    expect(revokeObjectURL).toHaveBeenCalledTimes(2);
+  });
+
+  it.each(["bucket-unavailable", "storage-unavailable"] as const)("does not fabricate native bytes in %s", async attachments => {
+    const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), "member", "existing", undefined, "baseline", { attachments });
+    const reference = publishedAttachmentReference("p0-first-post", P0_ATTACHMENT_ID);
+    expect(flow.readAttachmentAsset(reference)).toBeNull();
+    const result = await dispatch(flow, new Request(origin + "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post"), "routes/attachment-download");
+    expect(result.status).toBe(503);
   });
 });
