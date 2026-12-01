@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — coordinator HOLD on `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`.** G-F01–G-F05 CLOSED; **G-F06 OPEN with confirmed root cause**: final browser scenario inherits an exhausted disposable Better Auth `/oauth2/token` rate-limit bucket and its 21st token request receives 429 before sign-out. New real-PG canonical `/sign-out` regression PASS; production OAuth/sign-out defect not confirmed. Correction owner — Лена; test/fixture budget isolation only. [Review](stages/G/REVIEW.md). Stage H blocked.
+**Stage G #411 — coordinator HOLD on `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`.** Exhaustive whole-Stage pre-correction re-audit completed: no additional confirmed current-Stage-G defects. G-F01–G-F05 CLOSED; **G-F06 OPEN with confirmed root cause**: final browser scenario inherits an exhausted disposable Better Auth `/oauth2/token` rate-limit bucket and its 21st token request receives 429 before sign-out. New real-PG canonical `/sign-out` regression PASS; production OAuth/sign-out defect not confirmed. Correction owner — Лена; test/fixture budget isolation only. [Review](stages/G/REVIEW.md). Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправляет **только G-F06 local fixture budget isolation**: независимый final-session scenario не должен наследовать уже исчерпанный `no-trusted-ip|/oauth2/token` bucket предыдущих сценариев, при этом native OAuth token limiter остаётся включённым и production semantics не меняются. После correction final connected path обязан пройти live mint → canonical `/sign-out` → old access 401 → replacement Owner non-revival → exact `400 invalid_grant` old refresh → no-external guard → `original-session-termination`. После одного stable exact head — полный coordinator checkpoint Миры. CI/acceptance Лена не запускает и не анализирует. Stage H не начинать до PASS G; после PASS G Мира активирует H для Лёвы, после PASS H — I для Лёвы.
+Лена исправляет **только G-F06 local fixture budget isolation**. Exhaustive re-audit confirms this is the sole current Stage-G blocker; Better Auth budget ledger leaves token as the only overflow (21 requests against 20/60s; final scenario after deliberate reset uses 2 token requests).  независимый final-session scenario не должен наследовать уже исчерпанный `no-trusted-ip|/oauth2/token` bucket предыдущих сценариев, при этом native OAuth token limiter остаётся включённым и production semantics не меняются. После correction final connected path обязан пройти live mint → canonical `/sign-out` → old access 401 → replacement Owner non-revival → exact `400 invalid_grant` old refresh → no-external guard → `original-session-termination`. После одного stable exact head — полный coordinator checkpoint Миры. CI/acceptance Лена не запускает и не анализирует. Stage H не начинать до PASS G; после PASS G Мира активирует H для Лёвы, после PASS H — I для Лёвы.
 
 ## Независимая финальная проверка
 
