@@ -14,6 +14,7 @@ export const P3_ACTORS: readonly PreviewActor[] = ["guest", "member", "moderator
 const scenarios: Readonly<Record<string, Scenario>> = {
   baseline: {},
   empty: { profile: { empty: true } },
+  measures: { profile: { measures: "active-and-expired" } },
   "google-new": { google: "new-account" },
   "google-denied": { google: "provider-denied" },
   "mail-accepted": { profile: { mail: "accepted" } },

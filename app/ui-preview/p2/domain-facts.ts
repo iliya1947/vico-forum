@@ -337,9 +337,9 @@ export function assertP2DomainFactsIntegrity(core: Core, facts: PreviewRawDomain
     requireRef(users, measure.targetUserId, "measure target");
     requireRef(users, measure.issuerId, "measure issuer");
     if (![1, 2, 3].includes(measure.issuerAuthorityFloor) || !measure.restrictions.length || new Set(measure.restrictions).size !== measure.restrictions.length
-      || measure.createdAt >= core.referenceTime
-      || (measure.expiresAt !== null && measure.expiresAt <= core.referenceTime)) {
-      throw new Error("P2 domain invalid active measure");
+      || !Number.isFinite(measure.createdAt.getTime()) || measure.createdAt >= core.referenceTime
+      || (measure.expiresAt !== null && (!Number.isFinite(measure.expiresAt.getTime()) || measure.expiresAt <= measure.createdAt))) {
+      throw new Error("P2 domain invalid measure");
     }
   }
   ids(facts.measureAppeals, (row) => row.id, "measure appeal");
