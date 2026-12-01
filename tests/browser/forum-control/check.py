@@ -1224,7 +1224,7 @@ def run():
         # synthetic fixture writer. Equal-state result/History comparison
         # for all thirteen operations is in the isolated PG parity matrix.
         web_auth("createRole", slug="stage-g-web-role", displayName="Web role A")
-        web_roles = completed_tool("read_authorization_roles", {})["result"]["projection"]
+        web_roles = completed_tool("read_authorization_settings", {})["result"]["projection"]["roles"]
         web_role = next(r["id"] for r in web_roles if r["slug"] == "stage-g-web-role")
         web_auth("renameRole", roleId=web_role, displayName="Web role B")
         web_auth("roleGrants", roleId=web_role, permission=["forum.reply.create"])
@@ -1236,7 +1236,7 @@ def run():
         web_auth("override", userId=g_target, permission="forum.topic.pin", effect="inherit")
         web_auth("assignRole", userId=g_target, roleId=g_role)
         web_auth("deleteRole", roleId=web_role)
-        assert all(r["id"] != web_role for r in completed_tool("read_authorization_roles", {})["result"]["projection"])
+        assert all(r["id"] != web_role for r in completed_tool("read_authorization_settings", {})["result"]["projection"]["roles"])
         reset_introspection_budget()
         rename_args = {"roleId": g_role, "displayName": "Stage G role C"}
         causal_measure_args = {"userId": g_target, "reason": "Causal role then measure",
