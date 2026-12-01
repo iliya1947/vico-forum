@@ -5,7 +5,8 @@ import {
   type AccountSecuritySnapshot, type AuthSession,
 } from "../../auth/request-context";
 import { authorizationOwnerContext } from "../../authorization/request-context";
-import { loader as settingsAccountLoader } from "../../routes/settings-account";
+import { action as settingsAccountAction, loader as settingsAccountLoader } from "../../routes/settings-account";
+import { action as authAction } from "../../routes/auth-api";
 import { createP2RawBaseline } from "./raw-baseline";
 import { createP2AccountSecurityRuntime } from "./account-security";
 import { createP2AuthSessionFlow } from "./session-context";
@@ -235,4 +236,44 @@ describe("P2-B7a typed AccountSecurity.read via original settings-account loader
     const snapshot: AccountSecuritySnapshot = await security.read(new Headers(), accountIdentity(selected));
     expect(snapshot.sessionAccess).toBe("ready");
   });
+});
+
+it("lists and revokes established sessions through the original Settings route without resurrecting retired IDs", async () => {
+  const seed = baseline(), flow = createP2AuthSessionFlow(seed,"member");
+  const member = seed.users.find(row => row.identity.id === seed.actorIds.member)!;
+  const original = (await flow.runtime.getSession(new Headers())).session!;
+  const signIn = async () => {
+    const request = new Request(baseURL+"/api/auth/sign-in/email",{method:"POST",
+      headers:{Origin:baseURL,"Content-Type":"application/json"},
+      body:JSON.stringify({email:member.identity.email,password:member.credentialPassword})});
+    const response = await flow.runRequest(request, ({context})=>authAction({request,context}));
+    expect(response.status).toBe(200);
+    return (await flow.runtime.getSession(new Headers())).session!;
+  };
+  const second = await signIn(), third = await signIn();
+  expect(new Set([original.session.id,second.session.id,third.session.id]).size).toBe(3);
+  const snapshot = (await accountPage(flow)).data;
+  expect(snapshot.sessions.map(row=>row.id).sort()).toEqual([original.session.id,second.session.id,third.session.id].sort());
+  expect(snapshot.sessions.filter(row=>row.current).map(row=>row.id)).toEqual([third.session.id]);
+  const revoke = async (intent:"revoke-one"|"revoke-others",sessionId?:string,expectedSessionId=third.session.id) => {
+    const request = new Request(baseURL+"/en/settings/account",{method:"POST",headers:{Origin:baseURL},
+      body:new URLSearchParams({intent,expectedUserId:member.identity.id,expectedSessionId,
+        ...(sessionId===undefined?{}:{sessionId})})});
+    return flow.runRequest(request,({context})=>settingsAccountAction({request,context,params:{locale:"en"}}));
+  };
+  expect(await revoke("revoke-one",third.session.id)).toMatchObject({data:{error:"current-session"},init:{status:409}});
+  expect(await revoke("revoke-one","preview-session-owner")).toMatchObject({data:{error:"session-not-found"},init:{status:409}});
+  expect(await revoke("revoke-one",second.session.id,original.session.id)).toMatchObject({data:{error:"account-changed"},init:{status:409}});
+  expect(await revoke("revoke-one",second.session.id)).toMatchObject({data:{saved:"revoke-one"}});
+  expect((await accountPage(flow)).data.sessions.map(row=>row.id)).not.toContain(second.session.id);
+  expect(await revoke("revoke-others")).toMatchObject({data:{saved:"revoke-others"}});
+  expect((await accountPage(flow)).data.sessions.map(row=>row.id)).toEqual([third.session.id]);
+  expect(flow.runtime.previewSessions().filter(row=>row.userId===member.identity.id).map(row=>row.id)).toEqual([third.session.id]);
+  expect(flow.runtime.previewSessions().some(row=>row.id==="preview-session-owner")).toBe(true);
+  const signOut=new Request(baseURL+"/api/auth/sign-out",{method:"POST",headers:{Origin:baseURL}});
+  expect((await flow.runRequest(signOut,({context})=>authAction({request:signOut,context}))).status).toBe(200);
+  const fourth=await signIn();
+  expect([original.session.id,second.session.id,third.session.id]).not.toContain(fourth.session.id);
+  expect((await accountPage(flow)).data.sessions.map(row=>row.id)).toEqual([fourth.session.id]);
+  expect(await revoke("revoke-others")).toMatchObject({data:{error:"account-changed"},init:{status:409}});
 });

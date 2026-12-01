@@ -96,6 +96,131 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
 }
 
 describe("P3 original forum screens with P2 controller and real route actions",()=>{
+
+  it("saves personal preferences through the real Settings controls and applies them in editor and privacy views",async()=>{
+    const f=await mount("/en/settings/user");
+    const savedStorage=new Map(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)!]));
+    try{
+      const dark=await visible<HTMLInputElement>('input[name="themePreference"][value="dark"]');
+      await waitFor(()=>expect(dark).toBeEnabled());
+      fireEvent.click(dark);
+      expect(document.documentElement.dataset.theme).toBe("dark");
+      expect(localStorage.getItem("vico-theme")).toBe("dark");
+      const mode=element<HTMLSelectElement>("#settings-editor-mode");
+      await waitFor(()=>expect(mode).toBeEnabled());
+      fireEvent.change(mode,{target:{value:"advanced"}});
+      fireEvent.change(element("#settings-editor-spellcheck"),{target:{value:"false"}});
+      for(const checkbox of document.querySelectorAll<HTMLInputElement>(".settings-editor-checkbox input")){
+        if(!checkbox.checked)fireEvent.click(checkbox);
+      }
+      const accountId=f.baseline.actorIds.member;
+      expect(localStorage.getItem("vico:editor:mode:"+accountId)).toBe("advanced");
+      expect(localStorage.getItem("vico:editor:spellcheck:"+accountId)).toBe("false");
+      expect(localStorage.getItem("vico:editor:code-wrap:"+accountId)).toBe("true");
+      expect(localStorage.getItem("vico:editor:code-lines:"+accountId)).toBe("true");
+      const locale=element<HTMLSelectElement>("#settings-preferred-locale");
+      fireEvent.change(locale,{target:{value:"he"}});
+      fireEvent.click(element(".settings-locale-form button[type=submit]"));
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname).toBe("/he/settings/user");
+        expect(f.router.state.location.search).toBe("?localeSaved=1");
+      },{timeout:10_000});
+      expect((await f.flow.runtime.getSession(new Headers())).session?.user.locale).toBe("he");
+      await f.go(topicPath(P0_TOPIC_ID));
+      const editor=await visible(".topic-reply-form .markdown-editor");
+      expect(editor.dataset.authoring).toBe("advanced");
+      await f.go("/en/settings/privacy");
+      const checkbox=await visible<HTMLInputElement>(".settings-privacy-choice input");
+      expect(checkbox).toBeChecked();
+      fireEvent.click(checkbox);
+      fireEvent.click(element(".settings-privacy-form button[type=submit]"));
+      await waitFor(()=>{
+        expect(f.router.state.loaderData["routes/settings-privacy"]).toMatchObject({showOnline:false,accountId});
+        expect(element(".settings-privacy > p[role=status]")).toBeInTheDocument();
+      },{timeout:10_000});
+      await f.go("/en");
+      expect((await f.read(reader=>reader.readOnlinePresence())).members.map(row=>row.id)).not.toContain(accountId);
+      await f.go("/en/settings/privacy");
+      const restored=await visible<HTMLInputElement>(".settings-privacy-choice input");
+      expect(restored).not.toBeChecked();
+      fireEvent.click(restored);
+      fireEvent.click(element(".settings-privacy-form button[type=submit]"));
+      await waitFor(()=>expect(f.router.state.loaderData["routes/settings-privacy"]).toMatchObject({showOnline:true}));
+      expect(f.router.state.errors).toBeNull();
+    }finally{
+      try{f.close();}finally{
+        localStorage.clear();
+        for(const [key,value] of savedStorage)localStorage.setItem(key,value);
+      }
+    }
+  },30_000);
+
+  it("uses the real Account session controls for a newly established session and refuses stale session forms",async()=>{
+    const f=await mount("/en/settings/account");
+    try{
+      await visible(".settings-account");
+      const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+      const first=(await f.flow.runtime.getSession(new Headers())).session!;
+      await act(async()=>{
+        expect((await window.fetch("/api/auth/sign-in/email",{method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({email:member.identity.email,password:member.credentialPassword})})).status).toBe(200);
+        await f.router.revalidate();
+      });
+      const current=(await f.flow.runtime.getSession(new Headers())).session!;
+      expect(current.session.id).not.toBe(first.session.id);
+      const other=await waitFor(()=>element<HTMLInputElement>('.settings-account-revoke-form input[name="sessionId"][value='+JSON.stringify(first.session.id)+']'));
+      fireEvent.click(element("button[type=submit]",other.closest("form")!));
+      await waitFor(()=>{
+        expect(document.querySelector(".settings-account-revoke-form")).toBeNull();
+        expect(f.router.state.loaderData["routes/settings-account"]).toMatchObject({sessionId:current.session.id,
+          sessions:[expect.objectContaining({id:current.session.id,current:true})]});
+      },{timeout:10_000});
+      expect(f.flow.runtime.previewSessions().some(row=>row.id===first.session.id)).toBe(false);
+      const password=await visible<HTMLFormElement>(".settings-account-form");
+      fireEvent.change(element("#settings-current-password",password),{target:{value:"wrong-preview-password"}});
+      fireEvent.change(element("#settings-new-password",password),{target:{value:"New-preview-password!"}});
+      fireEvent.click(element("button[type=submit]",password));
+      await waitFor(()=>expect(f.router.state.actionData?.["routes/settings-account"]).toMatchObject({error:"invalid-password"}));
+      expect(f.router.state.errors).toBeNull();
+      expect((await f.flow.runtime.getSession(new Headers())).session?.session.id).toBe(current.session.id);
+    }finally{f.close();}
+  },30_000);
+
+  it("changes Owner registration policy and actual administrator presentation preferences",async()=>{
+    const f=await mount("/en/settings/forum","owner");
+    const savedStorage=new Map(Object.keys(localStorage).map(key=>[key,localStorage.getItem(key)!]));
+    try{
+      const form=await visible<HTMLFormElement>(".settings-registration-form");
+      const version=Number(element<HTMLInputElement>('input[name="expectedVersion"]',form).value);
+      for(const name of ["googleRegistrationEnabled","emailRegistrationEnabled"]){
+        const checkbox=element<HTMLInputElement>('input[name="'+name+'"]',form);
+        expect(checkbox).toBeChecked();
+        fireEvent.click(checkbox);
+      }
+      fireEvent.click(element("button[type=submit]",form));
+      await waitFor(()=>{
+        expect(f.router.state.loaderData["routes/settings-forum"]).toMatchObject({registration:{
+          googleRegistrationEnabled:false,emailRegistrationEnabled:false,version:version+1}});
+        expect(element(".settings-registration > p[role=status]")).toBeInTheDocument();
+      },{timeout:10_000});
+      fireEvent.click(await visible('.settings-panel-nav a[href="/en/settings/administrator"]'));
+      const density=await visible<HTMLSelectElement>("#settings-admin-density");
+      await waitFor(()=>expect(density).toBeEnabled());
+      fireEvent.change(density,{target:{value:"compact"}});
+      fireEvent.change(element("#settings-admin-default"),{target:{value:"forum"}});
+      const link=element<HTMLAnchorElement>(".settings-workspace-entry");
+      expect(link.getAttribute("href")).toBe("/en/admin/forum");
+      fireEvent.click(link);
+      await visible('.admin-panel[data-density="compact"]');
+      expect(f.router.state.location.pathname).toBe("/en/admin/forum");
+      expect(f.router.state.errors).toBeNull();
+    }finally{
+      try{f.close();}finally{
+        localStorage.clear();
+        for(const [key,value] of savedStorage)localStorage.setItem(key,value);
+      }
+    }
+  },30_000);
   it("follows actual public discovery links, search form and unread anchor; handles missing topics and recovery", async()=>{
     const f=await mount("/en");
     const topic=topicPath(P0_TOPIC_ID);
