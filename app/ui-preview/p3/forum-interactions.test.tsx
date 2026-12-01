@@ -2381,3 +2381,69 @@ describe("P3 own profile and personal filter controls",()=>{
     }finally{f.close();}
   },30_000);
 });
+
+describe("P3 Help discovery controls",()=>{
+  const base="/en/categories/help-solutions";
+  const openId="preview-help-open",solvedId="preview-help-solved";
+  type CategoryData=Awaited<ReturnType<typeof import("../../routes/category").loader>>["data"];
+  function help(f:Awaited<ReturnType<typeof mount>>){
+    const data=f.router.state.loaderData["routes/category"] as CategoryData;
+    if(data.kind!=="help-solutions")throw new Error("Expected Help loader");
+    return data;
+  }
+  it("follows all seven real Help modes, applies all four filters and resets them",async()=>{
+    const f=await mount(base,"member");
+    try{
+      await visible(".help-solutions-page");
+      const expected=[
+        ["open",[openId]],
+        ["help",[]],
+        ["active",[solvedId]],
+        ["solutions",[solvedId]],
+        ["for-me",[]],
+        ["mine",[openId]],
+        ["all",[openId,solvedId]],
+      ] as const;
+      for(const [mode,ids] of expected){
+        const path=mode==="all"?base:base+"?mode="+mode;
+        fireEvent.click(await visible('.help-solutions-modes a[href='+JSON.stringify(path)+']'));
+        await waitFor(()=>{
+          expect(help(f).mode).toBe(mode);
+          expect(help(f).page.questions.map(row=>row.id).sort()).toEqual([...ids].sort());
+          expect(element('.help-solutions-modes a[href='+JSON.stringify(path)+']')).toHaveAttribute("aria-current","page");
+        });
+      }
+      const filter=await visible<HTMLFormElement>("form.help-solutions-filters");
+      expect(element('select[name="solution"]',filter).querySelector('option[value="needs-review"]')).toBeNull();
+      const apply={solution:"open",answers:"none",quality:"normal",relation:"standalone"};
+      for(const [name,value] of Object.entries(apply))fireEvent.change(element('select[name='+JSON.stringify(name)+']',filter),{target:{value}});
+      await clickSubmit(filter);
+      await waitFor(()=>{
+        expect(help(f).filters).toEqual(apply);
+        expect(help(f).page.questions.map(row=>row.id)).toEqual([openId]);
+      });
+      fireEvent.click(await visible('.help-solutions-filter-actions a[href="'+base+'"]'));
+      await waitFor(()=>{
+        expect(help(f).filters).toEqual({});
+        expect(help(f).page.questions.map(row=>row.id).sort()).toEqual([openId,solvedId].sort());
+      });
+      fireEvent.click(await visible(".help-solutions-ask-toggle"));
+      await visible("#help-question-create-form");
+      fireEvent.click(await visible('#help-question-create-form [data-editor-cancel]'));
+      await waitFor(()=>expect(document.querySelector("#help-question-create-form")).toBeNull());
+      await act(async()=>{await f.router.navigate(base+"?solution=needs-review");});
+      await visible('.system-state[data-status="403"]');
+    }finally{f.close();}
+    const guest=await mount(base,"guest");
+    try{
+      await visible(".help-solutions-page");
+      for(const mode of ["mine","for-me","help"]){
+        expect(document.querySelector('.help-solutions-modes a[href="'+base+'?mode='+mode+'"]')).toBeNull();
+        await act(async()=>{await guest.router.navigate(base+"?mode="+mode);});
+        await visible('.system-state[data-status="401"]');
+        await guest.go(base);
+        await visible(".help-solutions-page");
+      }
+    }finally{guest.close();}
+  },45_000);
+});
