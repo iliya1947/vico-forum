@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — G-F06 fixture-budget correction handed off to Мира; HOLD pending checkpoint.** Stable exact head `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`; G-F01–G-F05 CLOSED, G-F06 corrected in local fixture only, pending connected verification. [Correction evidence](stages/G/CORRECTION.md). Stage H blocked.
+**Stage G #411 — HOLD after exhaustive coordinator source review.** Reviewed exact head `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`; G-F01–G-F06 source-closed, G-F07–G-F11 OPEN as one correction package. CI/acceptance intentionally not launched under current `AGENTS.md`. Stage H blocked.
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
-- Coordinator checkpoint G — HOLD на `85981e283e268b3ac3622a259ea28136e7fc540a`; по новой прямой команде владельца correction G-F01/G-F02/G-F03 передан Лене одним package. Лёва correction #411 не выполняет.
+- Coordinator checkpoint G — HOLD on `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`; exhaustive source/contract review completed before CI. Five current blockers G-F07–G-F11 are handed to Lena as one correction package. CI/acceptance not launched.
 - По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена завершила G-F06 local fixture budget isolation: one opt-in disposable token-bucket reset at the independent final scenario boundary; native limiter, all six final subphases and strict assertions unchanged. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint #411 на `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`, включая все applicable checks и connected final mint → canonical sign-out → old access 401 → replacement non-revival → 400 invalid_grant → no-external → original-session-termination. [Correction evidence](stages/G/CORRECTION.md). Runtime/CI/acceptance не проверены автором. Stage H до PASS G не начинать; после PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
+Лена исправляет **единым correction package G-F07–G-F11** по `stages/G/REVIEW.md`: post-snapshot authorization stale semantics; full canonical inspection validation/applicability parity; private/public AccountPreparation projection split; declared predecessor-result ID references for compound tasks; complete 13-tool equal-state web parity proof. После полного source-level author self-check Лена передаёт один новый stable exact head #411. **CI/acceptance остаются запрещены до нового полного source-review Миры без открытых findings.** Stage H не начинать.
 
 ## Независимая финальная проверка
 
