@@ -3,6 +3,34 @@
 # Лена — текущее назначение
 
 1. Stage F #409 завершён и принят Мирой: PASS на exact head `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
-2. По прямой команде владельца Stage G, H и I переданы Лёве.
-3. Лена не реализует и не изменяет #411 или последующие Stage H/I без нового прямого назначения.
-4. Возможная будущая проверка определяется отдельно; текущее назначение на independent whole-feature review не установлено.
+2. Исходную реализацию Stage G #411 выполнил Лёва; coordinator checkpoint Миры на exact head `85981e283e268b3ac3622a259ea28136e7fc540a` — **HOLD**.
+3. По новой прямой команде владельца **Лена выполняет correction Stage G #411: G-F01/G-F02/G-F03 одним bounded package**. Лёва эти исправления не выполняет.
+4. Полный источник требований correction — [stages/G/REVIEW.md](../stages/G/REVIEW.md).
+5. После исправлений Лена выполняет полный source-level self-check всего Stage G и reverse consumers и передаёт Мире один новый stable exact head через #400.
+6. CI/acceptance Лена не запускает и не анализирует; повторный exact-head coordinator checkpoint и применимые проверки выполняет Мира.
+7. Stage H не начинать до PASS G. После PASS G Stage H и затем Stage I остаются назначенными Лёве по прежней прямой команде владельца.
+
+## Correction scope
+
+### G-F01 — authorization → measure causal dependency
+
+Исправить task dependency semantics так, чтобы:
+- compound role-level authorization write → measure получал корректный causal predecessor;
+- bulk authorization write + зависимая measure goal не считались independent;
+- независимые measure goals оставались допустимыми.
+
+Не достаточно механически добавить общий `authorization` dependency всем measure steps, если это ломает independent measure bulk. Добавить regression coverage для compound, bulk и independent measure goals.
+
+### G-F02 — publication-sensitive local acceptance observation
+
+Исправить только local Forum-control acceptance driver:
+- publication-sensitive request/task status reads boundedly ждут observable receipt state по elapsed deadline;
+- повторяются только read-only status/task reads;
+- write dispatch не повторяется;
+- timeout остаётся failure;
+- intentional pending/denied/skipped cases не маскируются;
+- production transport/domain implementation по этому finding не менять.
+
+### G-F03 — occupied custom-role slug classification
+
+Сохранить при initial inspection current conflict `role-slug-in-use` для уже занятого custom-role slug вместо generic `stale/account-command-baseline-changed`, при этом настоящая post-preparation race остаётся fail-closed. Добавить regression coverage и сохранить parity с canonical web writer.
