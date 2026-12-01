@@ -380,7 +380,7 @@ export class PostgresUserMeasuresRepository {
     input: ValidatedChange | ValidatedLift, kind: "change" | "lift", requireChange = false,
   ): Promise<AppliedTransition> {
     await this.assertActive(client, current);
-    if (current.version !== input.expectedVersion) throw new UserMeasureConflictError("measure version changed");
+    if (current.version !== input.expectedVersion) throw new UserMeasureConflictError("measure version changed or exhausted");
     assertUserMeasureVersionCanAdvance(current.version);
     const before = await this.measureState(client, current);
     if (kind === "change") {
@@ -549,7 +549,7 @@ export class PostgresUserMeasuresRepository {
 /** Shared read-only applicability checks; the writer repeats them under its
  * native locks. No preflight call creates a measure or an operation identity. */
 export function assertUserMeasureVersionCanAdvance(current: number): void {
-  if (current >= 2147483647) throw new UserMeasureConflictError("measure version exhausted");
+  if (current >= 2147483647) throw new UserMeasureConflictError("measure version changed or exhausted");
 }
 export function userMeasureChangeNeeded(
   before: { restrictions: readonly string[]; expiresAt: string | null },
