@@ -1,7 +1,7 @@
 import { type AccountEffect, type AccountPreparation, type AccountWriteTool, isAuthorizationWrite } from "../../db/account-command";
 import { normalizeUserMeasureExpiry } from "../../db/user-measures";
 import { exactKeys, isRecord, isTransportUuid, canonicalJson } from "./transport-wire.server";
-import { isValidInspectionInput } from "./inspection-tool-contract";
+import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { authorizationReadDependency, type PreparedManifest, type PreparedStep, type TaskCondition } from "./prepared-task.server";
 import type { WriteStepInput } from "./write-tool-contract";
 
@@ -14,10 +14,11 @@ export function accountDependencies(op: AccountWriteTool, args: Record<string, u
     ...(f.targetAuthorization ? [authorizationReadDependency] : [])];
 }
 export function accountTarget(op: AccountWriteTool, args: Record<string, unknown>) {
-  return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : "role", id: String(args.userId ?? args.roleId ?? args.slug) }
+  const reference = createdIdReference(op, args);
+  return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : "role", id: String(args.userId ?? reference?.inspectionId ?? args.roleId ?? args.slug) }
     : op.startsWith("set_") ? { kind: "registration-settings", id: "registration-settings" }
     : { kind: op === "resolve_measure_appeal" ? "measure-appeal" : op === "create_measure" || op === "deactivate_account" ? "user" : "measure",
-      id: String(op === "resolve_measure_appeal" ? args.appealId : args.userId ?? args.measureId) };
+      id: String(op === "resolve_measure_appeal" ? args.appealId : args.userId ?? reference?.inspectionId ?? args.measureId) };
 }
 export function selectPreparedAccount(manifest: PreparedManifest, step: WriteStepInput, op: AccountWriteTool): AccountPreparation | null {
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
@@ -41,6 +42,22 @@ function readAccountPreparation(selected: PreparedStep, op: AccountWriteTool): A
         canonicalJson(selected.dependencies) !== canonicalJson(dependencies)) return null;
     return result;
   } catch { return null; }
+}
+/** Resolve only the typed target field and its matching frozen identity.
+ * Callers supply exclusively verified earlier receipts from the same goal. */
+export function resolveAccountStep(step: PreparedStep, baseline: AccountPreparation,
+  receipts: ReadonlyMap<string, AccountEffect>): { args: Record<string, unknown>; baseline: AccountPreparation } | null {
+  const reference = createdIdReference(step.op, step.args);
+  if (!reference) return { args: step.args, baseline };
+  const receipt = receipts.get(reference.inspectionId);
+  if (!receipt || !receipt.changed || !isTransportUuid(receipt.target.id) ||
+      receipt.target.kind !== (reference.key === "roleId" ? "role" : "measure")) return null;
+  const facts = JSON.parse(baseline.facts);
+  const target = reference.key === "roleId" ? facts.role : facts.measure;
+  if (!target || target.id !== reference.inspectionId) return null;
+  target.id = receipt.target.id;
+  return { args: { ...step.args, [reference.key]: receipt.target.id },
+    baseline: { ...baseline, facts: canonicalJson(facts) } };
 }
 /** Only the fields needed to explain this exact command cross the model
  * boundary. Private CAS/causal facts remain in the immutable artifact. */
