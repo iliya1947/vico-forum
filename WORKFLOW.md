@@ -8,7 +8,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 #385 принят через **B13** exact `203c1083e03d93183775dff763d11d016e3d39f5`.
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
-- Активно: **P2-B14 Owner → Лена: correction required**. B15/P3 не начинать до B14 coordinator PASS.
+- Активно: **P2-B14 Owner → Мира: corrected-head review pending**. B15/P3 не начинать до B14 coordinator PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -21,7 +21,7 @@
 | PASS | B11 Administration / Structure / Measures | Admin/Structure/Measures contexts | B10 |
 | PASS | B12 Complaints | 4 Complaints contexts | B11 |
 | **PASS** | **B13 Localization** | registry/UI/content/generation contexts | B12 |
-| **CORRECTION** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
+| **REVIEW** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
 | queued | B15 Auth-mail / Observability / P2 closeout | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
 
 **Переход фиксирован:** B14 → B15 → whole-P2 coordinator gate → P3.
@@ -35,7 +35,7 @@
 - Диагностический same-head rerun `46546182527` полностью SUCCESS: checks/database, 287/287 files, 3627/3627 tests, оба build и DB/Worker smokes. Первый run классифицирован как timing-flake существующего DB-теста.
 - **B13 coordinator PASS.**
 
-## 4. B14 — Owner / correction required
+## 4. B14 — Owner / corrected-head review pending
 
 Current `main` exact `35693100f6b10876933e016c4f0933ae6c34b492`; delta from the B14 assignment base changes only `AGENT_LOGIC_ERRORS.md`, so Owner/P2 contracts are unchanged. Source-driven current inventory: **10 Owner contexts / 16 methods**:
 
@@ -59,28 +59,13 @@ Current `main` exact `35693100f6b10876933e016c4f0933ae6c34b492`; delta from the 
 5. Owner profile/private History и deactivation используют текущие profile/account-lifecycle contracts. Для связного preview flow разрешён минимальный transient lifecycle result/state, но не production transaction/audit/session-revocation backend parity.
 6. Existing Admin/Settings/Attention actions остаются canonical destinations; Monitoring links не получают новую write authority.
 
-### Handoff Лена → Мира
+### Correction handoff Лена → Мира
 
-- Implementation exact #385 head `172344ae9b17a7a4241fed17b9181899c7ac991b`; accepted B13 base `203c1083e03d93183775dff763d11d016e3d39f5`. Bounded comparison: 24 files, six commits, no divergence from B13.
-- Source review: all ten bindings and sixteen typed methods; real route test coverage of 17 Owner loaders, canonical profile/deactivation, shared History/current state/reset, unavailable localization source; no external calls in preview Owner adapters. Shared session-cursor and overview-field helpers extracted without changing canonical routes.
-- No runtime tests, lint, typecheck or build executed by Лена: full checkout/dependencies unavailable; PR CI reserved for Мира. **Not coordinator PASS.** Inspect complete exact diff and execute coordinator gate. Unmodeled telemetry, durable queue, SQL compatibility and external bindings remain explicitly unmeasured/unavailable/unchecked, not live production observations.
-
-### Coordinator checkpoint exact `172344ae9b17a7a4241fed17b9181899c7ac991b` — HOLD
-
-Full B13→B14 bounded source review completed before handoff. Shared production extraction (Overview field catalog and profile-session cursor helper) preserves existing production semantics; no second backend/provider/Queue/R2/cleanup runtime found. Two current B14 blockers remain:
-
-1. **CI/typecheck blocker.** CI `46558976317`: database **SUCCESS** including PG17 and Worker/Better Auth/Owner smokes; checks lint PASS, then Typecheck FAIL. Exact errors:
-   - `app/ui-preview/p2/owner-capabilities.test.ts:87,91,97` — parsed response `changed` is `unknown` (TS18046);
-   - `app/ui-preview/p2/owner-history.ts:69` — unsafe direct conversion of typed structure-history state to `Record<string, unknown>` (TS2352).
-   Downstream checks/tests/builds were skipped after Typecheck.
-2. **Truth/coherence defect in Owner Integrations.** `owner-integrations.ts` hard-codes `generationEnabled:false` and `generationAdmissionWired:false`. In the same baseline preview controller B13 wires an enabled `contentGenerationActionContext` and a non-null generation admission capability. Production derives these two Integration facts from those actual request contexts, and the Owner UI labels/rendering expose them literally. Owner Monitoring therefore contradicts the current preview runtime. Provider/enqueuer/consumer remain unwired; this finding does not require external execution.
-
-Correction acceptance:
-- typecheck clean with the Owner tests/history projection remaining type-safe;
-- Integrations/Overview report translation action/admission wiring coherently with the selected B13 localization runtime (including the disabled scenario), without claiming provider/Queue/consumer wiring;
-- add/adjust targeted regression coverage for this cross-domain coherence;
-- recheck the full B13→corrected-B14 diff and hand the new exact #385 head to Mira;
-- **do not launch PR CI** and do not start B15/P3.
+- Reviewed predecessor `172344ae9b17a7a4241fed17b9181899c7ac991b` — coordinator HOLD: four Typecheck findings and contradictory Integrations generation configuration.
+- Corrected #385 exact head `5bd3e245dda077938c0b352becce275b8dc423cd`; 4-file corrective commit, full accepted-B13→B14 scope remains 24 files / 7 commits, no divergence.
+- TS18046: validate the returned event identity as unknown before using it. TS2352: project only allowlisted string fields from typed structure history via checked entries; no unchecked casts.
+- Integrations and Overview now derive generation action/admission flags from the actual initialized request contexts. Enabled, disabled and admission-unavailable scenarios have original-loader regression cases; provider/enqueuer/consumer stay false. No change to B13 domain runtime or production routes.
+- Rechecked the corrective diff and its affected consumers against the previously reviewed full bounded diff; no additional source blocker identified in the correction. **Typecheck, tests and build execution not verified by author.** No PR CI launched. Coordinator must run applicable verification on the corrected exact head.
 
 B14 readiness:
 - 10/10 bindings и 16/16 current methods закрыты typed implementation;
