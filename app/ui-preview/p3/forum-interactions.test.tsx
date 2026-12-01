@@ -1241,6 +1241,12 @@ describe("P3 real Help Signals and Security Attention",()=>{
       expect(card.querySelector('a[href="/en/users/'+f.baseline.actorIds.member+'"]')).not.toBeNull();
       await resolveCase(details.id,"acceptHelpSignal");
       expect((await f.read(reader=>reader.readTopicPage(openId)))?.needsDetails).toBe(true);
+      const stale=new FormData();
+      stale.set("intent","acceptHelpSignal");stale.set("topicId",openId);stale.set("caseId",details.id);
+      await act(async()=>{await f.router.navigate(queuePath("needs-details"),{formMethod:"post",formData:stale});});
+      await visible(".attention-case-error");
+      expect(f.router.state.actionData?.["routes/attention"]).toMatchObject({error:"conflict"});
+      expect((await f.read(reader=>reader.readHelpSignal(details.id)))?.status).toBe("accepted");
       await group("solution-outdated");
       const outdated=attention().queue!.cases[0]!;
       await resolveCase(outdated.id,"rejectHelpSignal");
@@ -1288,6 +1294,23 @@ describe("P3 real Help Signals and Security Attention",()=>{
         if(intent==="acceptHelpDuplicateAppeal")expect(current?.duplicateOf).toBeNull();
         else expect(current?.duplicateOf?.id).toBe(solvedId);
       }
+      await f.go(topicPath(openId));
+      await openTools(".topic-admin-tools");
+      const confirm=intentForm("confirmHelpDuplicate");
+      fireEvent.change(element('input[name="originalTopicId"]',confirm),{target:{value:solvedId}});
+      await clickSubmit(confirm);
+      await waitFor(()=>expect(f.currentTopic().duplicateOf?.id).toBe(solvedId));
+      await openTools(".topic-admin-tools");
+      await clickSubmit(intentForm("removeHelpDuplicate"));
+      await waitFor(()=>expect(f.currentTopic().duplicateOf).toBeNull());
+      await f.go(topicPath(solvedId));
+      await openTools(".topic-admin-tools");
+      await clickSubmit(intentForm("markSolutionNeedsReview"));
+      await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:"needs-review"}));
+      await openTools(".topic-admin-tools");
+      await clickSubmit(intentForm("clearSolutionModeration"));
+      await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:null}));
+      await f.go(queuePath("appeals"));
       await group("mixed");
       expect(attention().queue?.cases).toEqual([]);
       await f.go(queuePath("needs-details")+"&page=1");
@@ -1351,6 +1374,30 @@ describe("P3 real Help Signals and Security Attention",()=>{
       fireEvent.click(await visible('.attention-case-pagination a[href="'+securityPath+'"]'));
       await visible(".attention-security-attachment-event");
       expect(attention().securityQueue?.events[0]?.id).toBe(event.id);
+      // Security has independent admission: grant only that permission to
+      // the member, then verify that the Help queue stays forbidden.
+      await f.go("/en/admin/authorization");
+      const memberId=f.baseline.actorIds.member;
+      const override=await waitFor(()=>intentForm("override",document,{userId:memberId,permission:"forum.attachmentSecurity.read"}));
+      fireEvent.change(element('select[name="effect"]',override),{target:{value:"allow"}});
+      await clickSubmit(override);
+      await waitFor(()=>{
+        const snapshot=f.router.state.loaderData["routes/authorization-admin"] as AuthorizationData;
+        expect(snapshot.users.find(row=>row.id===memberId)?.authorization.effectivePermissions).toContain("forum.attachmentSecurity.read");
+      });
+      const member=f.baseline.users.find(row=>row.identity.id===memberId)!;
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
+        await f.router.navigate(securityPath);
+      });
+      await visible(".attention-security-attachment-event");
+      expect(attention().securityQueue?.events[0]?.id).toBe(event.id);
+      expect(document.querySelector('.attention-mode-nav a[href="/en/attention?mode=signals"]')).toBeNull();
+      await act(async()=>{await f.router.navigate(queuePath("mixed"));});
+      await visible('.system-state[data-status="403"]');
     }finally{f.close();}
   },45_000);
 });
