@@ -1796,7 +1796,7 @@ describe("P3 canonical Auth and mail interactions",()=>{
       expect(await session(f)).toBeNull();
       expect(f.flow.runtime.verificationProofFor(email)).toBe(latest);
       fireEvent.click(confirm);
-      await visible("main.credential-page p.credential-hint");
+      await waitFor(()=>expect(element("main.credential-page p[role=status]")).toHaveTextContent("Email confirmed."));
       expect(f.flow.runtime.verificationProofFor(email)).toBeUndefined();
       expect(await session(f)).toBeNull();
       expect(document.body).not.toHaveTextContent(latest);
@@ -1909,7 +1909,8 @@ describe("P3 canonical Auth and mail interactions",()=>{
       await waitFor(()=>expect(account()).toMatchObject({accountId:id,hasPassword:false,linkedMethods:["google"]}));
       const create=await visible<HTMLFormElement>('section[aria-labelledby="settings-account-methods"] form');
       await clickSubmit(create);
-      await waitFor(()=>expect(f.flow.runtime.credentialProofFor(id,"password-create")).toBeTruthy());
+      await waitFor(()=>expect(element('section[aria-labelledby="settings-account-methods"] [role="status"]')).toHaveTextContent("Check your email."));
+      expect(f.flow.runtime.credentialProofFor(id,"password-create")).toBeTruthy();
       const token=proof(f.flow.runtime.credentialProofFor(id,"password-create"));
       await f.go(accountPath+"#token="+encodeURIComponent(token));
       const form=await visible<HTMLFormElement>('section[aria-labelledby="settings-account-methods"] form');
@@ -1928,17 +1929,19 @@ describe("P3 canonical Auth and mail interactions",()=>{
         expect(account().pendingEmailChange?.phase).toBe(phase);
         const token=proof(f.flow.runtime.emailChangeProofFor(id));
         await f.go(accountPath+"#"+new URLSearchParams({purpose:"email-change",token}));
-        const confirm=await visible<HTMLFormElement>('section[aria-labelledby="account-email-heading"] form:not(.settings-email-form)');
+        const confirm=await waitFor(()=>within(element('section[aria-labelledby="account-email-heading"]')).getByRole("button",{name:"Confirm email change",exact:true}));
         expect(browserAddress().read().hash).toBe("");
-        await clickSubmit(confirm);
+        await waitFor(()=>expect(confirm).toBeEnabled());
+        fireEvent.click(confirm);
         await waitFor(()=>expect(account().pendingEmailChange?.phase??null).toBe(phase==="old-address"?"new-address":null));
         expect(account().email).toBe(phase==="old-address"?email:newEmail);
         expect(account().sessionId).toBe(current);
       }
       const emailSection=await visible('section[aria-labelledby="account-email-heading"]');
       expect(emailSection).toHaveTextContent(newEmail);
-      const unlink=element<HTMLFormElement>("form:not(.settings-email-form)",emailSection);
-      await clickSubmit(unlink);
+      const unlink=within(emailSection).getByRole("button",{name:"Disconnect Google",exact:true});
+      await waitFor(()=>expect(unlink).toBeEnabled());
+      fireEvent.click(unlink);
       await waitFor(()=>expect(account().linkedMethods).toEqual(["password"]));
       expect(account().sessionId).toBe(current);
       await signOut(f);
@@ -1968,11 +1971,42 @@ describe("P3 canonical Auth and mail interactions",()=>{
         expect(response.status).toBe(200);
         await f.router.revalidate();
       });
+      await waitFor(()=>expect(account().sessions.some(row=>!row.current)).toBe(true));
       const id=account().sessionId;
+      expect((await session(f))?.session.id).toBe(id);
       await clickSubmit(await visible<HTMLFormElement>(".settings-account-revoke-all"));
       await waitFor(()=>expect(account().sessions).toEqual([expect.objectContaining({id,current:true})]));
       expect(f.flow.runtime.previewSessions().filter(row=>row.userId===member.identity.id).map(row=>row.id)).toEqual([id]);
       expect((await session(f))?.session.id).toBe(id);
+    }finally{f.close();}
+  },45_000);
+
+  it("honors both closed signup flags on real screens without disabling existing sign-in",async()=>{
+    const f=await authMount("/en/settings/forum","owner");
+    try{
+      const form=await visible<HTMLFormElement>(".settings-registration-form");
+      for(const name of ["googleRegistrationEnabled","emailRegistrationEnabled"]){
+        const checkbox=element<HTMLInputElement>('input[name='+JSON.stringify(name)+']',form);
+        if(checkbox.checked)fireEvent.click(checkbox);
+      }
+      await clickSubmit(form);
+      await waitFor(()=>expect(f.router.state.loaderData["routes/settings-forum"]).toMatchObject({registration:{
+        googleRegistrationEnabled:false,emailRegistrationEnabled:false}}));
+      await signOut(f);
+      await f.go("/en/sign-up");
+      await visible("#credential-heading");
+      expect(document.querySelector("form.credential-form,.credential-google")).toBeNull();
+      await f.go("/en/sign-in");
+      await visible("form.credential-form");
+      fireEvent.click(await visible(".credential-google"));
+      await visible('.auth-controls[data-state="signed-in"]');
+      expect((await session(f))?.user.id).toBe(f.baseline.ownerUserId);
+      await signOut(f);
+      await f.go("/en/sign-in");
+      const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
+      await signIn(member.identity.email,member.credentialPassword!);
+      await visible('.auth-controls[data-state="signed-in"]');
+      expect((await session(f))?.user.id).toBe(member.identity.id);
     }finally{f.close();}
   },45_000);
 });
