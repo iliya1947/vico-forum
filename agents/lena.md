@@ -1,11 +1,16 @@
 # Лена — UI progress preview
 
-## B15 — coordinator PASS
+## P3 interaction matrix — assignment prepared
 
-- B15 exact #385 head: `57637a768ce71161289b20c7e088a9e54c19b015`.
-- Mira completed full B14→B15 source review and coordinator CI `46567840604`: checks/database SUCCESS; 291/291 test files, 3655/3655 tests; lint/typecheck, browser import proofs, production/UI-preview builds and DB/Worker smokes PASS.
-- AuthMailRuntime remains local fake/disabled only; RequestAttemptCollector remains request-scoped/local; context inventory and P2 fault/delay profiles passed the B15 checkpoint.
-- **B15 coordinator PASS.**
-- Next is Mira's separate whole-P2 gate. P3 is not active.
+Accepted base: P2 whole-stage coordinator PASS exact `57637a768ce71161289b20c7e088a9e54c19b015`.
 
-No action for Lena until a new explicit assignment.
+Take the complete P3 bounded stage from PLAN §14–16 once activated:
+
+- build/complete the route/action interaction coverage inventory over the accepted P2 foundation;
+- give every current route and visible action a representative path/actor/scenario and a verifiable input/result/error or expected refusal;
+- fix only obstacles that prevent the real shared routes/UI/client handlers from working with P2 test infrastructure;
+- keep success/pending/error driven by typed infrastructure outcomes or real client-only behavior, not duplicate preview product logic.
+
+Boundaries: no P4 browser acceptance/anti-drift, P5 cutover or Stage 6 work. P3 must use a separate implementation PR based on the accepted P2 head when PR creation is authorized by the developer.
+
+Perform author/source self-check, do not run PR CI, and hand the stable exact P3 head to Mira.
