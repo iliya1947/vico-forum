@@ -1,5 +1,5 @@
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
-import { unsuitableText } from "../../db/forum-retrieval-document";
+import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
 import type { ForumRetrievalRequest } from "../../db/forum-retrieval";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath } from "../forum/paths";
@@ -11,13 +11,16 @@ import type { Disclosure } from "./disclosure.server";
 const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/gu, " ");
 function safeTerm(value: string): string | null {
   const term = normalize(value).replace(/[?!]+$/u, "").trim();
-  return term && term.length <= 200 && !unsuitableText(term) ? term : null;
+  return boundedRetrievalQuery(term);
 }
 
 export function consultantDiscoveryTerm(input: ConsultantRequest): string | null {
   // Explicit discovery and narrowly recognized technical-question forms.
   // Never send the raw page model, selected profile, session or permissions.
   const value = normalize(input.question);
+  if (input.page.kind === "search" && /^(?:similar topics|related topics|find more|похожие темы|найди ещё|נושאים דומים|מצא עוד)[.!?]?$/iu.test(value)) {
+    return safeTerm(input.page.term);
+  }
   const patterns = [
     /^(?:please\s+)?(?:find|search(?: for)?|look for)\s+(?:(?:a|the|existing)\s+)?(?:topics?|discussions?)\s+(?:about|on)\s+(.+)$/iu,
     /^(?:find|search for|look for)\s+(.+)$/iu,
@@ -29,9 +32,6 @@ export function consultantDiscoveryTerm(input: ConsultantRequest): string | null
   for (const pattern of patterns) {
     const match = pattern.exec(value);
     if (match) return safeTerm(match[1]);
-  }
-  if (input.page.kind === "search" && /^(?:similar topics|related topics|find more|похожие темы|найди ещё|נושאים דומים|מצא עוד)[.!?]?$/iu.test(value)) {
-    return safeTerm(input.page.term);
   }
   // A submitted standalone technical identifier is useful without inference.
   return /^[A-Za-z0-9_.:/#+@-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
@@ -48,15 +48,16 @@ function requestFor(input: ConsultantRequest, term: string): ForumRetrievalReque
     : { scope: "forum", query: term, limit: 50 };
 }
 
-export async function discoverConsultantTopics(input: ConsultantRequest, term: string, deps: ConsultantDependencies) {
+export async function discoverConsultantTopics(input: ConsultantRequest, term: string, deps: ConsultantDependencies, signal?: AbortSignal) {
   const retrieval = deps.retrieval();
   if (!retrieval) return null;
   const request = requestFor(input, term);
   const locale = deps.locale();
-  const moreHref = request.scope === "help" ? forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID)
-    : forumSearchPath(locale) + "?" + new URLSearchParams({ q: term }).toString();
+  // Cards keep their requested corpus. The explicit full-results link is the
+  // ordinary forum Search for the same term, not an unfiltered Help landing page.
+  const moreHref = forumSearchPath(locale) + "?" + new URLSearchParams({ q: term }).toString();
   try {
-    const result = await retrieval.hybridSearch(request, 3);
+    const result = await retrieval.hybridSearch(request, (request.limit ?? 50) + 16, signal);
     const cards: ConsultantCard[] = publicRetrievalCards(locale, result.ranked, 3).map(item => ({
       feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: item.reasonKey,
       href: item.href, resourceLabel: boundedRetrievalLabel(item.title, 200), evidence: item.evidence, isSolved: item.isSolved,
@@ -87,7 +88,7 @@ function editorIntent(question: string): EditorIntent | null {
  * A proposed title is the user's explicit topic phrase, not an invented
  * summary or copied title. Tags and placement require verified public evidence. */
 export async function suggestConsultantEditor(input: ConsultantRequest, actor: string, disclosure: Disclosure,
-  deps: ConsultantDependencies): Promise<ConsultantCard[] | null> {
+  deps: ConsultantDependencies, signal?: AbortSignal): Promise<ConsultantCard[] | null> {
   if (input.page.kind !== "editor") return null;
   const intent = editorIntent(input.question);
   if (!intent) return null;
@@ -107,7 +108,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
     destination = forumSectionPath(locale, encodeURIComponent(section.id));
   }
   const finalize = async (cards: ConsultantCard[]) => {
-    if (!cards.length) return cards;
+    if (!cards.length || signal?.aborted) return [];
     const current = await deps.disclosure(actor);
     return current.complete && current.permissions.has("forum.topic.create") &&
       !(await deps.restrictions(actor)).has("topics.create") ? cards : [];
@@ -119,7 +120,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
   const request = intent.kind === "placement"
     ? { scope: "forum" as const, query: intent.term, limit: 50 }
     : requestFor(input, intent.term);
-  const { ranked } = await retrieval.hybridSearch(request, 16);
+  const { ranked } = await retrieval.hybridSearch(request, 16, signal);
   const cards: ConsultantCard[] = [];
   const seen = new Set<string>();
   const selectedTags = new Set(page.tagIds ?? []);

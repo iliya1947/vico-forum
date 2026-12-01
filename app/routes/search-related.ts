@@ -9,7 +9,7 @@ import { consultantSessionBinding } from "../consultant/identity.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
 import { publicRetrievalCards } from "../forum/retrieval-presentation";
 import { SEARCH_NATIVE_LIMIT, SEARCH_RELATED_LIMIT, type SearchRelatedResponse } from "../forum/retrieval-contract";
-import { unsuitableText } from "../../db/forum-retrieval-document";
+import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 export function headers() { return privacy; }
@@ -34,8 +34,7 @@ async function readQuery(request: Request): Promise<string | null> {
     const value: unknown = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(0, offset)));
     if (!value || typeof value !== "object" || Array.isArray(value) || Object.keys(value).length !== 1 ||
       !("query" in value) || typeof value.query !== "string") return null;
-    const query = value.query.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    return query && query.length <= 200 && !/[\p{Cc}\p{Cs}]/u.test(query) && !unsuitableText(query) ? query : null;
+    return boundedRetrievalQuery(value.query);
   } catch { return null; }
   finally { reader.releaseLock(); }
 }
@@ -64,7 +63,7 @@ export async function action({ request, params, context }: {
   try {
     await assertActive(session.user.id);
     if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
-    const result = await retrieval.hybridSearch({ scope: "forum", query, limit: SEARCH_NATIVE_LIMIT }, SEARCH_NATIVE_LIMIT + SEARCH_RELATED_LIMIT);
+    const result = await retrieval.hybridSearch({ scope: "forum", query, limit: SEARCH_NATIVE_LIMIT }, SEARCH_NATIVE_LIMIT + SEARCH_RELATED_LIMIT, request.signal);
     // Native lexical items retain their full presentation and priority. Only
     // non-overlapping verified related topics enrich that existing result list.
     const lexicalIds = new Set(result.lexical.items.map(item => item.id));

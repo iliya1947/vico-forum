@@ -5,7 +5,7 @@ import {
   type PublicRetrievalSource, type RetrievalScope,
 } from "./forum-retrieval-source";
 import {
-  buildRetrievalIndexDocument, fixtureModelId, isRetrievalFixtureModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, unsuitableText,
+  buildRetrievalIndexDocument, fixtureModelId, isRetrievalFixtureModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, boundedRetrievalQuery,
   type RetrievalFixtureProvider, type RetrievalIndexDocument,
 } from "./forum-retrieval-document";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "./forum-identifiers";
@@ -157,8 +157,8 @@ export function createForumFixtureSemanticLookup(database: NodePgDatabase, fixtu
   if (!isRetrievalFixtureModelId(modelId)) throw new RangeError("U4 requires a local fixture model identifier");
   return { modelId, async lookup(scope, query, signal): Promise<SemanticRetrievalHit[]> {
     if (scope !== "forum" && scope !== "help") throw new RangeError("invalid retrieval scope");
-    const normalized = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
-    if (signal.aborted || !normalized || normalized.length > 200 || unsuitableText(normalized)) return [];
+    const normalized = boundedRetrievalQuery(query);
+    if (signal.aborted || !normalized) return [];
     // As with U3 document inference, fixture execution is outside the DB transaction.
     const vector = normalizeRetrievalVector(await fixture.embedQuery(normalized, signal));
     if (!vector || signal.aborted) return [];

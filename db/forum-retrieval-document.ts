@@ -52,6 +52,12 @@ export function unsuitableText(value: string): boolean {
     || /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/iu.test(value);
 }
 
+/** Query-only guard, deliberately separate from the native lexical input. */
+export function boundedRetrievalQuery(value: string): string | null {
+  const query = value.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  return query && query.length <= 200 && !/[\p{Cc}\p{Cs}\p{Cf}]/u.test(query) && !unsuitableText(query) ? query : null;
+}
+
 async function digest(value: unknown): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(JSON.stringify(value)));
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");

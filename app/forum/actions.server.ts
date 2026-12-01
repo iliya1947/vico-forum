@@ -27,7 +27,7 @@ import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext } from "./request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { publicRetrievalCards } from "./retrieval-presentation";
-import { HELP_SIMILAR_LIMIT } from "./retrieval-contract";
+import { HELP_SIMILAR_LIMIT, SEARCH_RELATED_LIMIT } from "./retrieval-contract";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
@@ -116,7 +116,7 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       const expiresAt = session.session.expiresAt;
       if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || request.signal.aborted) return mutationFailure("unauthenticated", 401);
       await assertActive(session.user.id);
-      const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT * 2);
+      const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT + SEARCH_RELATED_LIMIT, request.signal);
       if (hybrid.lexical.scope !== "help") throw new Error("unexpected retrieval scope");
       const results = hybrid.lexical.items;
       const lexicalIds = new Set(results.map(item => item.id));
