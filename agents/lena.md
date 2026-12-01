@@ -54,3 +54,7 @@ Stable exact #411 head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`. Full final-ta
 ## G-F06 — confirmed correction handed off
 
 Stable exact #411 head `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`. Confirmed local shared token-bucket exhaustion, corrected by an opt-in reset of the exact disposable token key together with existing introspection reset only at final-session scenario entry. Default 74 earlier resets remain introspection-only. Native limiter enabled; production and final-session markers/assertions unchanged. All six final subphases source-checked, previous unchanged Stage G review retained. [Correction evidence](../stages/G/CORRECTION.md). Runtime not verified by author. Мира owns full checkpoint; Stage H blocked pending PASS G.
+
+## Current G-F07–G-F11 correction — WIP, supersedes earlier handoffs
+
+Exact head `3217193b910cf005119e5591d80534b755d65fe4` on #411, F base unchanged. First implementation block G-F07–G-F09 added, not coordinator-closed. [Progress and outstanding F08 parity boundaries](../stages/G/CORRECTION.md). Lena remains owner. Next explicit continuation: G-F10 typed predecessor-result references; then G-F11 13-tool canonical parity matrix, remaining F08 parity questions and full author source self-check. No handoff/CI/acceptance before entire package complete. H/I remain Leva after G PASS.
