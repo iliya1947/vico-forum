@@ -167,3 +167,104 @@ Connected Stage-G markers на этом head не достигнуты из-за
 Correction owner — **Лена** по новой прямой команде владельца. Исходную реализацию Stage G выполнил Лёва; correction этого checkpoint он не выполняет.
 
 Исправить все три одним bounded correction cycle, выполнить полный source-level self-check Stage G и передать Мире один новый stable exact head #411. Лена не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS G.
+
+## Correction checkpoint — `c17adb3594856bdba4450120cf007ab9db8f2b04`
+
+### Correction source review
+
+Fresh whole-Stage rereview выполнен на exact correction head после handoff Лены.
+
+G-F01–G-F03 по реализации закрыты:
+
+1. **G-F01 CLOSED.** Task dependency model теперь различает authorization write `authorization` и authorization read `authorization:read`: write↔read конфликтует в обоих направлениях, read↔read не конфликтует. Тот же predicate используется при построении compound `after` и при bulk-independence validation. DB/browser regression покрывает authorization→measure causal continuation, оба порядка dependent bulk и сохранение independent measure bulk.
+2. **G-F02 CLOSED.** Local acceptance driver использует bounded elapsed-time observation только для publication-sensitive `read_request_status` / `read_task_status`; write redispatch не добавлен, intentional pending/denied/skipped не маскируются. На correction checkpoint все Stage B–F markers проходят до начала Stage G в обеих попытках, поэтому прежний early receipt-publication blocker не воспроизводится.
+3. **G-F03 CLOSED.** Initial occupied custom-role slug снова классифицируется как `conflict / role-slug-in-use`; competing creation после preparation под lock остаётся `stale / account-command-baseline-changed`. Regression покрывает обе стороны.
+
+Новый production/domain defect из этих correction changes не подтверждён.
+
+### Exact-head CI / regression evidence
+
+Main CI `46555381548` — **SUCCESS**:
+- `checks` — SUCCESS;
+- `database` — SUCCESS.
+
+Все остальные реально запущенные applicable acceptance на correction head — **SUCCESS**:
+- AUTH-05 `46555385755`;
+- Manual PR controls `46555385972`;
+- SA04-S `46555385932`;
+- SA04-M2 `46555386061`;
+- SA04-L3 authorization Owner `46555385804`;
+- SA05 `46555386059`;
+- SA06 `46555385795`;
+- SA07 `46555386015`;
+- SA08 `46555385802`;
+- AUTH-02b `46555386039`;
+- AP-10 `46555385859`.
+
+Targeted Forum-control `46555386013` — **FAILURE** на attempt 1 и diagnostic attempt 2 одного exact head.
+
+Обе попытки:
+- проходят все Stage B–F browser markers вплоть до `stage-f-native-topic-move`;
+- после этого публикуют ровно 16 Stage-G request/receipt pairs;
+- не достигают первого Stage-G success marker;
+- post-failure aggregate DB state одинаков: `registered=270 accepted=250 started=250 finished=250 published=250 read_ok=179 denied=2 unavailable=0`.
+
+Следовательно прежний G-F02 publication race не является причиной этого failure.
+
+## G-F04 — Forum-control browser fixture не маршрутизирует canonical Stage-G web writes
+
+### Факты
+
+Stage-G connected driver проверяет web parity через обычные application POST routes, начиная с:
+
+- `POST /en/admin/authorization` для authorization A→B→A;
+- далее registration Settings;
+- user-measure / appeal routes;
+- account lifecycle route.
+
+Но exact local entry `tests/browser/forum-control/worker-entry.ts` после собственных fixture endpoints обрабатывает только:
+- Better Auth/OAuth;
+- MCP;
+- Forum-control ingress;
+- несколько fixture GET pages.
+
+Для любого другого non-GET request он выполняет:
+
+`if (request.method !== "GET") return new Response(null, { status: 405, headers });`
+
+Поэтому первый Stage-G `web_auth("renameRole", ...)` не может попасть в canonical `app/routes/authorization-admin.tsx`: fixture возвращает 405 до application route.
+
+Граница подтверждается обеими попытками: после frozen rename preparation имеется ровно 16 опубликованных Forum-control requests; следующий Forum-control dispatch не появляется, а driver останавливается внутри web A→B→A участка.
+
+Отдельный AP-10 acceptance `46555385859` на том же exact head — SUCCESS и реально выполняет `tests/browser/admin-history/check.py`, где `renameRole` проходит через `/en/admin/authorization`. Поэтому targeted failure не подтверждает defect canonical production authorization writer; он подтверждает несовместимость Stage-G local browser fixture с заявленным web-parity сценарием.
+
+### Последствия
+
+1. Stage G не имеет connected proof обязательного PLAN-критерия «веб-путь … проверен».
+2. Все последующие Stage-G web-parity сценарии в этом driver фактически недостижимы через текущий fixture entry, не только authorization rename.
+3. Два одинаковых runtime failure на correction head детерминированы; повторный rerun без изменения fixture не является meaningful verification.
+4. Production/domain implementation нельзя менять на основании этого failure.
+
+### Correction criterion
+
+Исправить **local Forum-control acceptance fixture / routing boundary**, чтобы Stage-G web-parity POST requests действительно проходили через существующие canonical application routes/writers на том же disposable built-Worker + Better Auth + PostgreSQL 17 test surface.
+
+Обязательные границы:
+- не имитировать web success и не вызывать domain services вместо canonical HTTP routes;
+- сохранить fixture-only OAuth/MCP/private-GitHub seams и запрет внешней сети;
+- production routing/domain authorization semantics не менять без отдельного доказанного production defect;
+- Stage-G A→B→A authorization, registration, measures/appeals и lifecycle web parity должны реально достигаться;
+- после correction повторить полный exact-head coordinator cycle.
+
+### Correction checkpoint result
+
+**HOLD.**
+
+На exact head `c17adb3594856bdba4450120cf007ab9db8f2b04`:
+- G-F01 — CLOSED;
+- G-F02 — CLOSED;
+- G-F03 — CLOSED;
+- **G-F04 — OPEN**, current Stage-G local connected acceptance blocker.
+
+Correction owner остаётся **Лена** по прямому назначению владельца. Stage H заблокирован до нового coordinator PASS G.
+
