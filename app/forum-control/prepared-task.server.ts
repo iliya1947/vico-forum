@@ -30,6 +30,15 @@ export interface PreparedManifest {
 const nonempty = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(nonempty);
 
+// Authorization writes invalidate the global revision read by measure preparation.
+// Two measure reads of that revision are not a dependency on each other.
+export const authorizationReadDependency = "authorization:read";
+export function taskDependenciesConflict(left: Iterable<string>, right: readonly string[]): boolean {
+  return Array.from(left).some(key => key === authorizationReadDependency
+    ? right.includes("authorization")
+    : right.includes(key) || (key === "authorization" && right.includes(authorizationReadDependency)));
+}
+
 function conditions(value: unknown): value is TaskCondition[] {
   return Array.isArray(value) && value.length <= 50 && value.every(condition =>
     exactKeys(condition, ["name", "value"]) && nonempty(condition.name) &&
@@ -76,12 +85,10 @@ export async function readPreparedTask(value: unknown, grantId: string, taskId: 
       if (identities.has(identity)) return null;
       identities.add(identity);
       const after = steps.flatMap((previous, index) =>
-        previous.dependencies.some(key => step.dependencies.includes(key)) ? [index] : []);
+        taskDependenciesConflict(previous.dependencies, step.dependencies) ? [index] : []);
       if (canonicalJson(step.after ?? []) !== canonicalJson(after)) return null;
-      for (const resource of step.dependencies) {
-        if (value.mode === "bulk" && priorResources.has(resource)) return null;
-        groupResources.add(resource);
-      }
+      if (value.mode === "bulk" && taskDependenciesConflict(priorResources, step.dependencies)) return null;
+      step.dependencies.forEach(resource => groupResources.add(resource));
       steps.push(step);
     }
     groupResources.forEach(key => priorResources.add(key));
