@@ -46,7 +46,7 @@
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U2 accepted / U3 implementation
+## User AI — U2 accepted / U3 coordinator checkpoint
 
 **Самостоятельная задача №2: U2 PASS; активирован stacked U3.**
 
@@ -59,7 +59,7 @@
 - U2 PR: `#406`, branch `feature/user-ai-u2`; accepted exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; coordinator checkpoint **PASS**. Review: `stages/user-ai/U2-REVIEW.md`.
 - U3 draft PR: `#410`, branch `feature/user-ai-u3`, base `feature/user-ai-u2` exactly at accepted U2 head.
 - U3 setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`.
-- U3 WIP head: `3b3da12689b6ae2c3b2bb67d2f0f43709f5a88fe`. Ада продолжает author self-check; **не handoff**. Retrieval foundation, transactional index migration/lifecycle/lease/CAS/backfill/reconcile/cleanup, ACL, disposable PG17/pgvector fixture changes and integration tests committed. Real PostgreSQL catalog and migration verification unavailable locally; reverse-consumer audit remains. [WIP evidence and limitations](stages/user-ai/U3-RESULT.md).
+- U3 author handoff exact head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`. Source-level author review and available independent checks completed; no acceptance PASS claimed. [Author result, verification and explicit limitations](stages/user-ai/U3-RESULT.md). Business-Мира owns the exact-head coordinator checkpoint now.
 
 U2 final evidence: main CI `46530422211` PASS, direct U2 `46530421977` PASS all 15 groups, all exact-head generic/regression acceptance PASS; F01–F09 CLOSED. #406 remains intermediate draft and is not merged.
 
@@ -83,7 +83,7 @@ U2 final evidence: main CI `46530422211` PASS, direct U2 `46530421977` PASS all 
 
 ### Next
 
-Ада реализует U3 в #410, выполняет полный source-level author self-check всего result, включая migration/schema/grants, readers/writers, lifecycle, backfill/lease/cleanup и reverse consumers, затем передаёт один stable exact head Business-Мире. Ада не запускает и не анализирует CI/acceptance. Business-Мира после handoff выполняет полный exact-head coordinator checkpoint. U4 не начинать до PASS U3.
+Business-Мира выполняет полный coordinator checkpoint #410 на переданном exact head, включая actual PG17/pgvector migration, Drizzle generation/schema manifest parity, full typecheck/CI и все требуемые direct/generic/regression acceptance. Непроверенные автором runtime условия перечислены в U3-RESULT.md; не считать их PASS на основании mock-проверок. При FAIL — конкретные findings Аде, correction на U3. Ада не запускает и не анализирует CI/acceptance. U4 не начинать до PASS U3.
 
 ## Зафиксированные три направления AI-блока
 
