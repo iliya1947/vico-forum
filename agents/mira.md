@@ -19,3 +19,6 @@
 15. Account-specific Site/OAuth/write-approval behavior остаётся Stage-6 gate; production/external activation не выполнять без отдельного разрешения владельца.
 
 16. Следствие назначения: Лёва как автор G/H/I не может быть независимым whole-feature reviewer A–I. Перед final review Мира должна отдельно назначить независимого reviewer; технический PLAN и его stage scope не меняются.
+
+
+17. Stage G #411 coordinator checkpoint на exact head `85981e283e268b3ac3622a259ea28136e7fc540a` — **HOLD**. Main CI `46547476611` полностью SUCCESS; generic/regression acceptance SUCCESS. G-F01: role-level authorization→measure causal relation отсутствует в task dependency graph, хотя measure facts зависят от global authorization History и reducer умеет этот переход. G-F02: targeted Forum-control `46547480542` + diagnostic rerun FAIL в разных фазах из-за one-shot receipt-publication status observation; production/domain defect не подтверждён. Correction owner — Лёва; Stage H blocked.
