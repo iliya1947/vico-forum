@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — G-F04 correction handed off to Мира.** Stable exact head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`; accepted F unchanged. [Correction evidence](stages/G/CORRECTION.md). Coordinator checkpoint pending; Stage H blocked.
+**Stage G #411 — coordinator HOLD on `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`.** G-F01–G-F04 CLOSED. Main CI and all 11 applicable regression acceptance SUCCESS. Targeted Forum-control fails deterministically in the final lifecycle parity segment after successful private-profile read; **G-F05 OPEN**. [Review](stages/G/REVIEW.md). Correction owner — Лена. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправила G-F04: local fixture routes five Stage G canonical web POST families to the actual application, with real session/Owner admission and disposable DB guards. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint на `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`, включая prescribed CI и connected Forum-control acceptance. [Correction evidence](stages/G/CORRECTION.md). Runtime/CI/acceptance не проверены автором. Stage H не начинать до PASS G. После PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
+Лена исправляет **G-F05** в #411 одним bounded correction cycle: локализует deterministic lifecycle parity failure безопасными fixed diagnostics, устанавливает реальную причину и исправляет её без speculative production/domain changes. Connected contract должен пройти private lifecycle parity, public deleted identity/retained content и финальные Stage-G/session markers. После полного source-level self-check Лена передаёт Мире новый stable exact head; CI/acceptance Лена не запускает и не анализирует. До PASS G Stage H не начинать. После PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
 
 ## Независимая финальная проверка
 
