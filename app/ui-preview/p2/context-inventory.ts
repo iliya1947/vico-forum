@@ -4,7 +4,8 @@
  * initializeAuthContext, so additions fail instead of falling through a
  * permissive "all capabilities succeeded" preview adapter.
  *
- * This is a contract inventory, NOT a claim that P2 has provided every value.
+ * B15 compares this inventory to explicit preview registrations and resolves
+ * every context in fresh actor/scenario instances.
  */
 export const P2_WORKER_CONTEXTS = [
   "authMailRuntimeContext",
@@ -65,3 +66,7 @@ export const P2_B2_CONFIGURED_CONTEXTS = [
   "authRuntimeContext",
   "authSessionContext",
 ] as const satisfies readonly P2ProductionContextName[];
+
+/** Additional required reads when the preview enables B13 generation and mail. */
+export const P2_SUPPORT_CONTEXTS = ["contentGenerationStatusReaderContext", "uiGenerationPolicyContext"] as const;
+export type P2ContextName = P2ProductionContextName | (typeof P2_SUPPORT_CONTEXTS)[number];

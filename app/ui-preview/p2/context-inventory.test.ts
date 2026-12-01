@@ -1,7 +1,7 @@
 import { ownerSystemMonitoringContext, ownerSa02MonitoringContext, ownerNativeMonitoringContext, ownerDataMonitoringContext, ownerFilesMonitoringContext, ownerLocalizationMonitoringContext, ownerIntegrationsMonitoringContext, ownerOverviewMonitoringContext } from "../../super-admin/request-context";
 import { ownerProfileContext, ownerAccountLifecycleContext } from "../../profile/request-context";
 import { registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
-  contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext } from "../../localization/request-context";
+  contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext, uiGenerationPolicyContext } from "../../localization/request-context";
 import { complaintSubmissionContext } from "../../complaints/request-context";
 import { complaintQueueContext } from "../../complaints/queue-context";
 import { complaintReviewContext } from "../../complaints/review-context";
@@ -21,7 +21,16 @@ import { readFileSync } from "node:fs";
 import ts from "typescript";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { P2_WORKER_CONTEXTS, P2_AUTH_CONTEXTS, P2_B1_CONFIGURED_CONTEXTS, P2_B2_CONFIGURED_CONTEXTS } from "./context-inventory";
+import { P2_WORKER_CONTEXTS, P2_AUTH_CONTEXTS, P2_B1_CONFIGURED_CONTEXTS, P2_B2_CONFIGURED_CONTEXTS,
+  P2_SUPPORT_CONTEXTS, type P2ContextName } from "./context-inventory";
+import { authRuntimeContext, authSessionContext } from "../../auth/request-context";
+import { requestAttemptCollectorContext } from "../../observability/attempt-collector.server";
+import { forumReaderContext, forumWriterContext } from "../../forum/request-context";
+import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../../forum/attachment-request-context";
+import { authorizationContext, authorizationOwnerContext } from "../../authorization/request-context";
+import { registrationSettingsContext } from "../../settings/request-context";
+import { userLocaleWriterContext } from "../../settings/user-locale-context";
+import { userPrivacyContext } from "../../settings/user-privacy-context";
 
 const contextRegistrations = (source: string) =>
   [...source.matchAll(/context\.set\s*\(\s*([A-Za-z_][A-Za-z_0-9]*)\s*,/g)]
@@ -144,4 +153,68 @@ it("binds all ten B14 Owner contexts and sixteen production methods", async () =
   }
   expect(capabilities.length+1).toBe(10);
   expect(count).toBe(16);
+});
+
+it("matches every required production and supporting registration against actual P2 bindings", async () => {
+  const required = [...P2_WORKER_CONTEXTS, ...P2_AUTH_CONTEXTS, ...P2_SUPPORT_CONTEXTS].sort();
+  const registered = ["app/ui-preview/p2/session-context.ts","app/ui-preview/p2/public-read-context.ts","app/auth/session-context.ts"]
+    .flatMap(path => contextRegistrations(readFileSync(resolve(process.cwd(), path), "utf8")));
+  expect([...new Set(registered)].sort()).toEqual(required);
+  const baseline = createP2RawBaseline(new Date("2026-11-24T10:00:00Z"));
+  for (const actor of ["guest","member","moderator","admin","owner","inactive"] as const) {
+    const flow = createP2AuthSessionFlow(baseline, actor);
+    await flow.runRequest(new Request("https://vico.test/en"), async ({context}) => {
+      const actual = {
+        authMailRuntimeContext: context.get(authMailRuntimeContext),
+        requestAttemptCollectorContext: context.get(requestAttemptCollectorContext),
+        forumReaderContext: context.get(forumReaderContext),
+        forumWriterContext: context.get(forumWriterContext),
+        forumAttachmentStoreContext: context.get(forumAttachmentStoreContext),
+        privateAttachmentBucketContext: context.get(privateAttachmentBucketContext),
+        registryLoaderContext: context.get(registryLoaderContext),
+        uiTranslationStoreContext: context.get(uiTranslationStoreContext),
+        contentTranslationPresentationContext: context.get(contentTranslationPresentationContext),
+        adminForumContext: context.get(adminForumContext),
+        adminUsersContext: context.get(adminUsersContext),
+        adminHistoryContext: context.get(adminHistoryContext),
+        authorizationOwnerContext: context.get(authorizationOwnerContext),
+        registrationSettingsContext: context.get(registrationSettingsContext),
+        userLocaleWriterContext: context.get(userLocaleWriterContext),
+        userPrivacyContext: context.get(userPrivacyContext),
+        ownerSystemMonitoringContext: context.get(ownerSystemMonitoringContext),
+        ownerSa02MonitoringContext: context.get(ownerSa02MonitoringContext),
+        ownerNativeMonitoringContext: context.get(ownerNativeMonitoringContext),
+        ownerDataMonitoringContext: context.get(ownerDataMonitoringContext),
+        ownerFilesMonitoringContext: context.get(ownerFilesMonitoringContext),
+        ownerLocalizationMonitoringContext: context.get(ownerLocalizationMonitoringContext),
+        ownerProfileContext: context.get(ownerProfileContext),
+        ownerAccountLifecycleContext: context.get(ownerAccountLifecycleContext),
+        authorizationContext: context.get(authorizationContext),
+        forumStructureReaderContext: context.get(forumStructureReaderContext),
+        forumStructureWriterContext: context.get(forumStructureWriterContext),
+        topicMoveWriterContext: context.get(topicMoveWriterContext),
+        hiddenQueueContext: context.get(hiddenQueueContext),
+        userMeasureContext: context.get(userMeasureContext),
+        complaintSubmissionContext: context.get(complaintSubmissionContext),
+        complaintQueueContext: context.get(complaintQueueContext),
+        complaintReviewContext: context.get(complaintReviewContext),
+        complaintAppealContext: context.get(complaintAppealContext),
+        contentGenerationAdmissionContext: context.get(contentGenerationAdmissionContext),
+        contentGenerationActionContext: context.get(contentGenerationActionContext),
+        ownerIntegrationsMonitoringContext: context.get(ownerIntegrationsMonitoringContext),
+        ownerOverviewMonitoringContext: context.get(ownerOverviewMonitoringContext),
+        authRuntimeContext: context.get(authRuntimeContext),
+        authSessionContext: context.get(authSessionContext),
+        contentGenerationStatusReaderContext: context.get(contentGenerationStatusReaderContext),
+        uiGenerationPolicyContext: context.get(uiGenerationPolicyContext),
+      } satisfies Record<P2ContextName, unknown>;
+      expect(Object.keys(actual).sort()).toEqual(required);
+      for (const [name,value] of Object.entries(actual)) {
+        if (name === "uiGenerationPolicyContext") expect(value).toBeNull();
+        else if (name === "authSessionContext" && (actor === "guest" || actor === "inactive")) expect(value).toBeNull();
+        else expect(value).not.toBeNull();
+        expect(value).not.toBeUndefined();
+      }
+    });
+  }
 });

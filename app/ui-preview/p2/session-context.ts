@@ -2,7 +2,9 @@ import { safeMailAddress } from "../../auth/auth-mail-contract.server";
 import { authMailRuntimeContext, type AuthMailRuntime } from "../../auth/auth-mail.server";
 import { requestAttemptCollectorContext, withAttemptObservation } from "../../observability/attempt-collector.server";
 import { createP2RequestAttempts } from "./request-attempts";
-import { createP2RequestMail, type P2MailScenario } from "./request-mail";
+import { createP2RequestMail } from "./request-mail";
+import { delayPreviewOperation, p2ProfileBaseline, type P2ScenarioProfile } from "./scenario-profile";
+import { ForumAttachmentStorageUnavailableError } from "../../../db/forum-attachment-errors";
 import { verificationMailDestination } from "../../auth/auth-mail-urls.server";
 import type { RouterContextProvider } from "react-router";
 import {
@@ -27,7 +29,7 @@ import type { AccountState } from "../../../db/account-state";
 import { createP2LocalizationState, type P2LocalizationScenario } from "./localization-state";
 import {
   registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
-  contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext,
+  contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext, uiGenerationPolicyContext,
 } from "../../localization/request-context";
 import { createP2StructureCapabilities } from "./structure-state";
 import { createP2HiddenQueue } from "./hidden-queue";
@@ -689,8 +691,10 @@ export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
   complaintFault?: P2ComplaintFault,
   localizationScenario: P2LocalizationScenario = "baseline",
-  mailScenario: P2MailScenario = "disabled",
+  profile: P2ScenarioProfile = {},
 ) {
+  baseline = p2ProfileBaseline(baseline, profile);
+  const mailScenario = profile.mail ?? "disabled", attachmentScenario = profile.attachments;
   // Each controller owns its account records; no mutation of the caller's seed.
   const users = baseline.users.map(row => ({ ...row }));
   baseline = { ...baseline, users };
@@ -737,64 +741,86 @@ export function createP2AuthSessionFlow(
         ...runtime, handle: request => runtime.handle(request, mail),
       }, attempts.collector);
       try {
-      const authHeaders = await initializeAuthContext(context, request, observedRuntime);
-      attempts.collector.setResolvedActor(authSessionForRequest(context)?.user.id);
-      // Account existence is independent of the selected session: management
-      // reads include registered identities even after sign-out or actor switch.
-      const session = authSessionForRequest(context);
-      const currentActor = () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null;
-      context.set(authorizationContext,
-        createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
-          authorizationState, currentActor, measures.isRestricted, forum.recordHistory));
-      const ownerProfile = createP2OwnerProfile(forum, settings, runtime, ownerHistory, currentActor);
-      context.set(ownerProfileContext, ownerProfile);
-      context.set(ownerAccountLifecycleContext, ownerProfile);
-      const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
-        if (currentActor() !== id) throw new AccountMissingError();
-        assertActive(id);
-        if (restriction) measures.assertRestriction(id, restriction);
-      };
-      const localizationCapabilities = localization.forRequest(admit, context.get(registryLoaderContext));
-      context.set(uiTranslationStoreContext, localizationCapabilities.uiStore);
-      context.set(contentTranslationPresentationContext, localizationCapabilities.presentation);
-      context.set(contentGenerationAdmissionContext, localizationCapabilities.admission);
-      context.set(contentGenerationActionContext, localizationCapabilities.generation);
-      // Derive configuration from the actual request contexts, not worker
-      // availability or the success/failure scenario of a simulated action.
-      const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem, {
-        generationEnabled: context.get(contentGenerationActionContext).enabled,
-        generationAdmissionWired: context.get(contentGenerationAdmissionContext) !== null,
-      }, mailScenario === "disabled" ? "disabled" : "fake");
-      context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
-      context.set(ownerOverviewMonitoringContext, createP2OwnerOverview(forum, ownerHistory, ownerSystem,
-        ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations));
-      // Enabled preview generation makes the otherwise dormant topic-loader
-      // status dependency mandatory; production Worker still leaves generation disabled.
-      context.set(contentGenerationStatusReaderContext, localizationCapabilities.statusReader);
-      const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit, currentActor);
-      context.set(adminForumContext, structure.adminForum);
-      context.set(adminUsersContext, structure.adminUsers);
-      context.set(adminHistoryContext, structure.adminHistory);
-      context.set(forumStructureReaderContext, structure.reader);
-      context.set(forumStructureWriterContext, structure.writer);
-      context.set(topicMoveWriterContext, structure.move);
-      context.set(hiddenQueueContext, createP2HiddenQueue(forum, context.get(authorizationContext), admit));
-      context.set(userMeasureContext, measures.forRequest(admit));
-      const complaintCapabilities = complaints.forRequest(context.get(authorizationContext), admit, currentActor());
-      context.set(complaintSubmissionContext, complaintCapabilities.submission);
-      context.set(complaintQueueContext, complaintCapabilities.queue);
-      context.set(complaintReviewContext, complaintCapabilities.review);
-      context.set(complaintAppealContext, complaintCapabilities.appeal);
-      const capabilities = settings.forRequest(currentActor,
-        id => runtime.transientAuthorizationUsers().some(user => user.id === id), forum.recordHistory);
-      context.set(registrationSettingsContext, capabilities.registrationSettings);
-      context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
-      context.set(userPrivacyContext, capabilities.userPrivacy);
-      context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence, complaints.isParticipant, context.get(authorizationContext), measures.assertRestriction));
-      const attachmentCapabilities = attachments.forRequest(currentActor, assertActive, measures.assertRestriction);
-      context.set(forumAttachmentStoreContext, attachmentCapabilities.store);
-      context.set(privateAttachmentBucketContext, attachmentCapabilities.bucket);
-      return { context, authHeaders, attempts: attempts.snapshot, finalize: attempts.finalize };
+        const authHeaders = await initializeAuthContext(context, request, observedRuntime);
+        attempts.collector.setResolvedActor(authSessionForRequest(context)?.user.id);
+        // Account existence is independent of the selected session: management
+        // reads include registered identities even after sign-out or actor switch.
+        const session = authSessionForRequest(context);
+        const currentActor = () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null;
+        context.set(authorizationContext,
+          createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
+            authorizationState, currentActor, measures.isRestricted, forum.recordHistory));
+        const ownerProfile = createP2OwnerProfile(forum, settings, runtime, ownerHistory, currentActor);
+        context.set(ownerProfileContext, ownerProfile);
+        context.set(ownerAccountLifecycleContext, ownerProfile);
+        const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
+          if (currentActor() !== id) throw new AccountMissingError();
+          assertActive(id);
+          if (restriction) measures.assertRestriction(id, restriction);
+        };
+        const localizationCapabilities = localization.forRequest(admit, context.get(registryLoaderContext));
+        context.set(uiTranslationStoreContext, localizationCapabilities.uiStore);
+        context.set(uiGenerationPolicyContext, null);
+        context.set(contentTranslationPresentationContext, localizationCapabilities.presentation);
+        context.set(contentGenerationAdmissionContext, localizationCapabilities.admission);
+        context.set(contentGenerationActionContext, localizationCapabilities.generation);
+        // Derive configuration from the actual request contexts, not worker
+        // availability or the success/failure scenario of a simulated action.
+        const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem, {
+          generationEnabled: context.get(contentGenerationActionContext).enabled,
+          generationAdmissionWired: context.get(contentGenerationAdmissionContext) !== null,
+        }, mailScenario === "disabled" ? "disabled" : "fake");
+        context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
+        context.set(ownerOverviewMonitoringContext, createP2OwnerOverview(forum, ownerHistory, ownerSystem,
+          ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations));
+        // Enabled preview generation makes the otherwise dormant topic-loader
+        // status dependency mandatory; production Worker still leaves generation disabled.
+        context.set(contentGenerationStatusReaderContext, localizationCapabilities.statusReader);
+        const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit, currentActor);
+        context.set(adminForumContext, structure.adminForum);
+        context.set(adminUsersContext, structure.adminUsers);
+        context.set(adminHistoryContext, structure.adminHistory);
+        context.set(forumStructureReaderContext, structure.reader);
+        context.set(forumStructureWriterContext, structure.writer);
+        context.set(topicMoveWriterContext, structure.move);
+        context.set(hiddenQueueContext, createP2HiddenQueue(forum, context.get(authorizationContext), admit));
+        context.set(userMeasureContext, measures.forRequest(admit));
+        const complaintCapabilities = complaints.forRequest(context.get(authorizationContext), admit, currentActor());
+        context.set(complaintSubmissionContext, complaintCapabilities.submission);
+        context.set(complaintQueueContext, complaintCapabilities.queue);
+        context.set(complaintReviewContext, complaintCapabilities.review);
+        context.set(complaintAppealContext, complaintCapabilities.appeal);
+        const capabilities = settings.forRequest(currentActor,
+          id => runtime.transientAuthorizationUsers().some(user => user.id === id), forum.recordHistory);
+        context.set(registrationSettingsContext, capabilities.registrationSettings);
+        context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
+        context.set(userPrivacyContext, capabilities.userPrivacy);
+        context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence, complaints.isParticipant, context.get(authorizationContext), measures.assertRestriction));
+        const attachmentCapabilities = attachments.forRequest(currentActor, assertActive, measures.assertRestriction);
+        const store = attachmentCapabilities.store;
+        context.set(forumAttachmentStoreContext, {
+          ...store,
+          async admitUpload(...args: Parameters<typeof store.admitUpload>) {
+            if (attachmentScenario === "storage-unavailable") throw new ForumAttachmentStorageUnavailableError();
+            if (attachmentScenario === "delayed-upload") await delayPreviewOperation(request.signal);
+            request.signal.throwIfAborted();
+            return store.admitUpload(...args);
+          },
+          async readPublishedAttachment(...args: Parameters<typeof store.readPublishedAttachment>) {
+            if (attachmentScenario === "storage-unavailable") throw new ForumAttachmentStorageUnavailableError();
+            return store.readPublishedAttachment(...args);
+          },
+          async readDraftAttachment(...args: Parameters<typeof store.readDraftAttachment>) {
+            if (attachmentScenario === "storage-unavailable") throw new ForumAttachmentStorageUnavailableError();
+            return store.readDraftAttachment(...args);
+          },
+          async listDraftAttachments(...args: Parameters<typeof store.listDraftAttachments>) {
+            if (attachmentScenario === "storage-unavailable") throw new ForumAttachmentStorageUnavailableError();
+            return store.listDraftAttachments(...args);
+          },
+        });
+        context.set(privateAttachmentBucketContext, attachmentScenario === "bucket-unavailable" ? null : attachmentCapabilities.bucket);
+        return { context, authHeaders, attempts: attempts.snapshot, finalize: attempts.finalize };
       } catch (error) {
         await attempts.finalize();
         throw error;
