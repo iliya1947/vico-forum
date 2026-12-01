@@ -71,3 +71,16 @@ Correction:
 - do not run/analyze CI/acceptance.
 
 Stage H remains blocked until coordinator PASS G.
+
+## G-F06 — exhaustive coordinator re-audit boundary
+
+На stable exact head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e` Мира повторно прошла весь Stage G: cumulative 24-file diff, все 13 write operations, canonical web parity, transaction locks/CAS/History/replay/negative outcomes, private-read reverse consumers, full OAuth/session tail и stateful fixture budgets.
+
+Дополнительных подтверждённых current-Stage-G defects не найдено. G-F01–G-F05 остаются CLOSED; единственный открытый blocker — G-F06.
+
+Budget evidence для correction:
+- `/oauth2/token`: 21 requests до final mint при native 20/60s;
+- после deliberate disposable token-bucket isolation перед final-session scenario внутри final scenario будет 2 token requests;
+- authorize 17/30; sign-in всего 3 при special 3/10s; introspection уже изолируется отдельным exact disposable bucket reset.
+
+Исправление остаётся узким fixture-only. Production/native token limiter не отключать и не ослаблять. Сохранить все final-session markers/assertions и выполнить полный Stage-G author source self-check перед новым stable-head handoff. CI/acceptance остаются за Мирой.
