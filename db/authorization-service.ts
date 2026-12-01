@@ -89,6 +89,8 @@ export function createAuthorizationCapability(repository: PostgresAuthorizationR
   } };
 }
 
+export { text as validateAuthorizationText, slug as validateAuthorizationSlug };
+
 function text(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim() === "") invalid(`${field} must not be blank`);
   return value as string;
