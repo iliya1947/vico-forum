@@ -5,9 +5,12 @@ import {
   type PublicRetrievalSource, type RetrievalScope,
 } from "./forum-retrieval-source";
 import {
-  buildRetrievalIndexDocument, fixtureModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError,
+  buildRetrievalIndexDocument, fixtureModelId, isRetrievalFixtureModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, unsuitableText,
   type RetrievalFixtureProvider, type RetrievalIndexDocument,
 } from "./forum-retrieval-document";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "./forum-identifiers";
+import type { FixtureSemanticLookup, ForumRetrievalSnapshot } from "./forum-retrieval";
+import { HYBRID_MIN_SIMILARITY, HYBRID_SEMANTIC_LIMIT, type SemanticRetrievalHit } from "./forum-retrieval-ranking";
 
 export const RETRIEVAL_MAX_ATTEMPTS = 3;
 export const RETRIEVAL_LEASE_SECONDS = 30;
@@ -87,6 +90,105 @@ function leasePredicate(claim: RetrievalClaim) {
 function storedColumns() {
   return sql`i.topic_id, i.source_generation::text AS generation, i.indexed_generation::text AS indexed_generation, i.model_id,
     i.projection_version, i.source_signature, i.input_digest, i.embedding::text AS embedding`;
+}
+
+/** One canonical snapshot for both U3 index reads and U4 hybrid hydration. */
+async function readRetrievalEvidenceSnapshot(database: NodePgDatabase, ids: readonly string[],
+  scope: RetrievalScope, modelId: string | undefined, includeAllSources: boolean):
+  Promise<{ sources: PublicRetrievalSource[]; evidence: CurrentRetrievalEvidence[] }> {
+  const uniqueIds = validateRetrievalIds(ids);
+  if (scope !== "forum" && scope !== "help") throw new RangeError("invalid retrieval scope");
+  if (modelId !== undefined && !isRetrievalFixtureModelId(modelId)) throw new RangeError("invalid fixture model");
+  if (!uniqueIds.length) return { sources: [], evidence: [] };
+  return database.transaction(async tx => {
+    await deadlines(tx);
+    const byId = new Map<string, StoredRow>();
+    if (modelId !== undefined) {
+      const idList = sql.join(uniqueIds.map(id => sql`${id}`), sql`, `);
+      const result = await tx.execute<StoredRow>(sql`
+        SELECT ${storedColumns()} FROM forum_retrieval_index i
+        JOIN forum_topics t ON t.id = i.topic_id AND NOT t.is_hidden
+        WHERE i.topic_id IN (${idList}) AND i.status = 'ready'
+          AND i.indexed_generation = i.source_generation AND i.model_id = ${modelId}
+          AND i.projection_version = ${RETRIEVAL_PROJECTION_VERSION}
+      `);
+      for (const row of result.rows) byId.set(row.topic_id, row);
+    }
+    const sources = await readPublicRetrievalSources(tx, includeAllSources ? uniqueIds : uniqueIds.filter(id => byId.has(id)), scope);
+    const evidence: CurrentRetrievalEvidence[] = [];
+    for (const source of sources) {
+      const row = byId.get(source.id);
+      if (!row) continue;
+      const document = await buildRetrievalIndexDocument(source);
+      const embedding = parseVector(row.embedding);
+      if (document && embedding && row.source_signature === document.sourceSignature && row.input_digest === document.inputDigest) {
+        evidence.push({ source, generation: row.generation, sourceSignature: document.sourceSignature,
+          inputDigest: document.inputDigest, embedding });
+      }
+    }
+    return { sources, evidence };
+  }, { isolationLevel: "repeatable read", accessMode: "read only" });
+}
+
+/** Canonical-only mode never reads the derived table. When a fixture model is
+ * supplied, ready identities and sources come from the same MVCC snapshot. */
+export async function readForumRetrievalSnapshot(database: NodePgDatabase, ids: readonly string[],
+  scope: RetrievalScope, modelId?: string): Promise<ForumRetrievalSnapshot> {
+  const { sources, evidence } = await readRetrievalEvidenceSnapshot(database, ids, scope, modelId, true);
+  return { sources, current: modelId === undefined ? [] : evidence.map(item => ({
+    topicId: item.source.id, generation: item.generation, modelId, projectionVersion: RETRIEVAL_PROJECTION_VERSION,
+    sourceSignature: item.sourceSignature, inputDigest: item.inputDigest,
+  })) };
+}
+
+// U4 uses an exact, explicitly bounded fixture corpus. Refuse an oversized
+// corpus rather than silently claiming that a sampled prefix is the best match.
+export const RETRIEVAL_FIXTURE_CORPUS_LIMIT = 1024;
+export interface RetrievalQueryFixture {
+  readonly modelId: string;
+  embedQuery(query: string, signal: AbortSignal): Promise<readonly number[]>;
+}
+type SemanticHitRow = { topic_id: string; generation: string; source_signature: string; input_digest: string; similarity: number };
+
+/** Read-only query adapter. No actual provider implementation is installed in
+ * U4. The query vector is transient and never written to PostgreSQL. */
+export function createForumFixtureSemanticLookup(database: NodePgDatabase, fixture: RetrievalQueryFixture): FixtureSemanticLookup {
+  const modelId = fixture.modelId;
+  if (!isRetrievalFixtureModelId(modelId)) throw new RangeError("U4 requires a local fixture model identifier");
+  return { modelId, async lookup(scope, query, signal): Promise<SemanticRetrievalHit[]> {
+    if (scope !== "forum" && scope !== "help") throw new RangeError("invalid retrieval scope");
+    const normalized = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
+    if (signal.aborted || !normalized || normalized.length > 200 || unsuitableText(normalized)) return [];
+    // As with U3 document inference, fixture execution is outside the DB transaction.
+    const vector = normalizeRetrievalVector(await fixture.embedQuery(normalized, signal));
+    if (!vector || signal.aborted) return [];
+    const result = await database.transaction(async tx => {
+      await deadlines(tx);
+      const helpOnly = scope === "help" ? sql`AND t.section_id = ${HELP_SOLUTIONS_SERVICE_SECTION_ID}` : sql``;
+      const rows = await tx.execute<SemanticHitRow>(sql`
+        WITH corpus AS MATERIALIZED (
+          SELECT topic_id, source_generation, indexed_generation, status, model_id, projection_version,
+            source_signature, input_digest, embedding
+          FROM forum_retrieval_index ORDER BY topic_id LIMIT ${RETRIEVAL_FIXTURE_CORPUS_LIMIT + 1}
+        ), scored AS (
+          SELECT c.topic_id, c.source_generation::text AS generation, c.source_signature, c.input_digest,
+            1 - (c.embedding OPERATOR(public.<=>) ${JSON.stringify(vector)}::public.vector(256)) AS similarity
+          FROM corpus c JOIN forum_topics t ON t.id = c.topic_id AND NOT t.is_hidden
+          WHERE (SELECT count(*) FROM corpus) <= ${RETRIEVAL_FIXTURE_CORPUS_LIMIT}
+            AND c.status = 'ready' AND c.indexed_generation = c.source_generation
+            AND c.model_id = ${modelId} AND c.projection_version = ${RETRIEVAL_PROJECTION_VERSION}
+            AND c.embedding IS NOT NULL ${helpOnly}
+        )
+        SELECT topic_id, generation, source_signature, input_digest, similarity FROM scored
+        WHERE similarity >= ${HYBRID_MIN_SIMILARITY} AND similarity <= 1
+        ORDER BY similarity DESC, topic_id LIMIT ${HYBRID_SEMANTIC_LIMIT}
+      `);
+      return rows.rows;
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+    if (signal.aborted) return [];
+    return result.map(row => ({ topicId: row.topic_id, generation: row.generation, sourceSignature: row.source_signature,
+      inputDigest: row.input_digest, similarity: row.similarity }));
+  } };
 }
 
 const clearEmbedding = sql`indexed_generation = NULL, model_id = NULL,
@@ -282,36 +384,9 @@ export class ForumRetrievalIndex {
   }
 
   /** Read only selected IDs; canonical source and generation are verified in
-   * the same snapshot. No ranking/query embedding/route exposure in U3. */
+   * the same snapshot. No route exposure or provider calls. */
   async readCurrent(ids: readonly string[], scope: RetrievalScope = "forum"): Promise<CurrentRetrievalEvidence[]> {
-    const uniqueIds = validateRetrievalIds(ids);
-    if (scope !== "forum" && scope !== "help") throw new RangeError("invalid retrieval scope");
-    if (!uniqueIds.length) return [];
-    return this.database.transaction(async tx => {
-      await deadlines(tx);
-      const idList = sql.join(uniqueIds.map(id => sql`${id}`), sql`, `);
-      const result = await tx.execute<StoredRow>(sql`
-        SELECT ${storedColumns()} FROM forum_retrieval_index i
-        JOIN forum_topics t ON t.id = i.topic_id AND NOT t.is_hidden
-        WHERE i.topic_id IN (${idList}) AND i.status = 'ready'
-          AND i.indexed_generation = i.source_generation AND i.model_id = ${this.modelId}
-          AND i.projection_version = ${RETRIEVAL_PROJECTION_VERSION}
-      `);
-      const byId = new Map(result.rows.map(row => [row.topic_id, row]));
-      const sources = await readPublicRetrievalSources(tx, uniqueIds.filter(id => byId.has(id)), scope);
-      const evidence: CurrentRetrievalEvidence[] = [];
-      for (const source of sources) {
-        const row = byId.get(source.id)!;
-        const document = await buildRetrievalIndexDocument(source);
-        const embedding = parseVector(row.embedding);
-        if (document && embedding && row.source_signature === document.sourceSignature &&
-          row.input_digest === document.inputDigest) {
-          evidence.push({ source, generation: row.generation, sourceSignature: document.sourceSignature,
-            inputDigest: document.inputDigest, embedding });
-        }
-      }
-      return evidence;
-    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+    return (await readRetrievalEvidenceSnapshot(this.database, ids, scope, this.modelId, false)).evidence;
   }
 
   /** Bounded CAS cleanup of exhausted leases. A healthy active claim cannot

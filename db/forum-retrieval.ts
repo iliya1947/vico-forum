@@ -4,7 +4,7 @@ import type {
   ForumHelpSimilarQuestionQuery,
   ForumHelpSimilarQuestionSummary,
 } from "./forum-repository";
-import { buildRetrievalIndexDocument, unsuitableText } from "./forum-retrieval-document";
+import { buildRetrievalIndexDocument, isRetrievalFixtureModelId, unsuitableText } from "./forum-retrieval-document";
 import { isRetrievalId, RETRIEVAL_SOURCE_LIMIT, type PublicRetrievalSource, type RetrievalScope } from "./forum-retrieval-source";
 import { HYBRID_MIN_SIMILARITY, HYBRID_SEMANTIC_LIMIT, rankForumRetrieval, type RankedRetrievalTopic, type SemanticRetrievalHit } from "./forum-retrieval-ranking";
 
@@ -100,7 +100,7 @@ export class ForumRetrievalService {
     if (!query || query.length > 200 || unsuitableText(query)) return { lexical, ranked: [] };
     const fixture = deps.fixture;
     let hits: readonly SemanticRetrievalHit[] = [];
-    if (fixture && /^fixture:[a-z0-9][a-z0-9._-]{0,63}$/u.test(fixture.modelId)) {
+    if (fixture && isRetrievalFixtureModelId(fixture.modelId)) {
       try { hits = await boundedFixtureLookup(fixture, request.scope, query); }
       catch { /* The fixture is optional; native search is still authoritative. */ }
       // Canonical failure propagates; never substitute an earlier lexical

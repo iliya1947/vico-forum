@@ -5,7 +5,8 @@ import { Client, Pool } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { DrizzleForumRepository } from "../../db/forum-repository";
 import { ForumService } from "../../db/forum-service";
-import { ForumRetrievalIndex, RETRIEVAL_MAX_ATTEMPTS } from "../../db/forum-retrieval-index";
+import { ForumRetrievalIndex, RETRIEVAL_MAX_ATTEMPTS, createForumFixtureSemanticLookup, readForumRetrievalSnapshot } from "../../db/forum-retrieval-index";
+import { ForumRetrievalService } from "../../db/forum-retrieval";
 import { buildRetrievalIndexDocument, RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
 import { readPublicRetrievalSources } from "../../db/forum-retrieval-source";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
@@ -430,5 +431,77 @@ describe("U3 transactional retrieval index", () => {
     } finally { await client.query("rollback"); }
     expect(await row(f.topicId)).toEqual(before);
     expect(await index.readCurrent([f.topicId])).toHaveLength(1);
+  });
+});
+
+describe("U4 exact fixture retrieval with current PostgreSQL evidence", () => {
+  it("uses current lexical and ready semantic candidates without leaking hidden, stale or out-of-corpus sources", async () => {
+    const marker = "EPIPE-" + randomUUID();
+    const exact = await seed(randomUUID(), marker);
+    const related = await seed(randomUUID(), "Broken stream fixture");
+    const weak = await seed(randomUUID(), "Unrelated fixture");
+    const help = await seed(randomUUID(), "Help stream solution fixture", HELP_SOLUTIONS_SERVICE_SECTION_ID);
+    const index = model("fixture:hybrid", async parts => parts[0].text === weak.title
+      ? Array.from({ length: 256 }, (_, i) => i === 1 ? 1 : 0) : vector);
+    for (let i = 0; i < 4; i++) expect(await index.drainOne()).toBe("ready");
+    let queryCalls = 0;
+    const fixture = createForumFixtureSemanticLookup(database, {
+      modelId: "fixture:hybrid",
+      embedQuery: async query => {
+        queryCalls++;
+        expect(query).toBe(marker);
+        const active = await client.query<{ count: string }>(
+          "select count(*)::text as count from pg_stat_activity where application_name=$1 and xact_start is not null",
+          [applicationName],
+        );
+        expect(active.rows[0]?.count).toBe("0");
+        return vector;
+      },
+    });
+    const signal = new AbortController().signal;
+    const hits = await fixture.lookup("forum", marker, signal);
+    expect(hits.map(hit => hit.topicId).sort()).toEqual([exact.topicId, related.topicId, help.topicId].sort());
+    expect(hits.every(hit => hit.similarity > 0.99)).toBe(true);
+    expect((await fixture.lookup("help", marker, signal)).map(hit => hit.topicId)).toEqual([help.topicId]);
+
+    const readSnapshot = (ids: readonly string[], scope: "forum" | "help", modelId?: string) =>
+      readForumRetrievalSnapshot(database, ids, scope, modelId);
+    const retrieval = new ForumRetrievalService(repository, { fixture, readSnapshot });
+    const result = await retrieval.hybridSearch({ scope: "forum", query: marker }, 3);
+    expect(result.lexical.items.map(item => item.id)).toEqual([exact.topicId]);
+    expect(result.ranked[0].source.id).toBe(exact.topicId);
+    expect(result.ranked[0].reason.kind).toBe("title");
+    expect(result.ranked.slice(1).map(item => item.source.id).sort()).toEqual([related.topicId, help.topicId].sort());
+    expect(result.ranked.slice(1).every(item => item.reason.kind === "semantic")).toBe(true);
+    expect(queryCalls).toBe(3);
+
+    await repository.reviseTopicTitle(related.topicId, related.titleRevisionId,
+      { id: randomUUID(), originalContent: "Changed current stream fixture", sourceLocale: "en" }, "index-author");
+    await topicVisibility(help, true, 0);
+    const snapshot = await readSnapshot([exact.topicId, related.topicId, help.topicId], "forum", fixture.modelId);
+    expect(snapshot.sources.map(source => source.id)).toEqual([exact.topicId, related.topicId]);
+    expect(snapshot.current.map(identity => identity.topicId)).toEqual([exact.topicId]);
+    // A delayed candidate response is not a proof of readiness or visibility.
+    const delayed = new ForumRetrievalService(repository, { readSnapshot, fixture: { ...fixture, lookup: async () => hits } });
+    expect((await delayed.hybridSearch({ scope: "forum", query: marker }, 3)).ranked.map(item => item.source.id)).toEqual([exact.topicId]);
+    const canonical = await readSnapshot([related.topicId, help.topicId], "forum");
+    expect(canonical.sources.map(source => source.title)).toEqual(["Changed current stream fixture"]);
+    expect(canonical.current).toEqual([]);
+  });
+
+  it("rejects nonfixture models, credential queries, malformed vectors and aborted requests", async () => {
+    expect(() => createForumFixtureSemanticLookup(database, { modelId: "external", embedQuery: async () => vector })).toThrow(RangeError);
+    let calls = 0;
+    const fixture = createForumFixtureSemanticLookup(database, {
+      modelId: "fixture:hybrid",
+      embedQuery: async () => { calls++; return [NaN]; },
+    });
+    const controller = new AbortController();
+    expect(await fixture.lookup("forum", "password=fixture", controller.signal)).toEqual([]);
+    expect(await fixture.lookup("forum", "stream", controller.signal)).toEqual([]);
+    expect(calls).toBe(1);
+    controller.abort();
+    expect(await fixture.lookup("forum", "stream", controller.signal)).toEqual([]);
+    expect(calls).toBe(1);
   });
 });

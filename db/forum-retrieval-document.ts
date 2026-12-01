@@ -101,8 +101,12 @@ export async function buildRetrievalIndexDocument(
   };
 }
 
+export function isRetrievalFixtureModelId(value: unknown): value is string {
+  return typeof value === "string" && /^fixture:[a-z0-9][a-z0-9._-]{0,63}$/u.test(value);
+}
+
 export function fixtureModelId(provider: RetrievalFixtureProvider): string {
-  if (typeof provider.modelId !== "string" || !/^fixture:[a-z0-9][a-z0-9._-]{0,63}$/u.test(provider.modelId)) {
+  if (!isRetrievalFixtureModelId(provider.modelId)) {
     throw new RangeError("U3 requires a local fixture model identifier");
   }
   return provider.modelId;
