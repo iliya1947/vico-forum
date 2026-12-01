@@ -2115,9 +2115,9 @@ describe("P3 cross-cutting original screens",()=>{
       expect(element(".translation-original-content",original)).toHaveAttribute("lang","en");
       await switchLocale("he");
       expect(document.documentElement.dir).toBe("rtl");
-      expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en");
+      await waitFor(()=>expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en"));
       expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr");
-      expect(element<HTMLSelectElement>(".language-switcher select").value).toBe("he");
+      await waitFor(()=>expect(element<HTMLSelectElement>(".language-switcher select").value).toBe("he"));
       const link=element<HTMLAnchorElement>(".topic-breadcrumb-row a[href]");
       const publicUrl=new URL(link.href);
       expect(publicUrl.pathname).toBe("/preview/");
@@ -2238,4 +2238,61 @@ describe("P3 cross-cutting original screens",()=>{
       await visible('.system-state[data-status="401"]');
     }finally{fresh.close();}
   },45_000);
+
+  it("retains the real reply target, focus and mobile menu state across cancel/resume",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"member");
+    try{
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      const textarea=element<HTMLTextAreaElement>("#reply-body",reply);
+      fireEvent.click(within(reply).getByRole("button",{name:"Cancel",exact:true}));
+      const resume=await visible<HTMLButtonElement>(".forum-composer-resume");
+      expect(resume).toHaveFocus();
+      expect(reply).not.toBeVisible();
+      fireEvent.click(resume);
+      await waitFor(()=>expect(reply).toBeVisible());
+      expect(textarea).toHaveFocus();
+      const first=element("#post-p0-first-post");
+      const toggle=element<HTMLButtonElement>(".topic-message-mobile-actions-toggle",first);
+      expect(toggle).toHaveAttribute("aria-expanded","false");
+      // jsdom exercises the real responsive branch's event handlers; actual
+      // viewport visibility and native keyboard traversal belong to P4.
+      fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded","true");
+      const menu=element(".topic-message-mobile-actions-menu",first);
+      const target=Array.from(menu.querySelectorAll("button")).find(button=>button.textContent==="Reply");
+      if(!target)throw new Error("Missing mobile reply action");
+      fireEvent.click(target);
+      expect(element<HTMLInputElement>('input[name="parentPostId"]',reply).value).toBe("p0-first-post");
+      expect(textarea).toHaveFocus();
+      fireEvent.click(within(reply).getByRole("button",{name:"Reply to topic instead",exact:true}));
+      expect(reply.querySelector('input[name="parentPostId"]')).toBeNull();
+      expect(textarea).toHaveFocus();
+      if(toggle.getAttribute("aria-expanded")==="true")fireEvent.click(toggle);
+      expect(toggle).toHaveAttribute("aria-expanded","false");
+      expect(first.querySelector(".topic-message-mobile-actions-menu")).toBeNull();
+    }finally{f.close();}
+  },30_000);
+
+  it.each(["bucket-unavailable","storage-unavailable"] as const)("shows the original attachment failure rather than a successful image or draft (%s)",async attachments=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{attachments});
+    try{
+      const existing=await visible(".topic-message-attachments .forum-attachment-display");
+      expect(existing.querySelector("a,img")).toBeNull();
+      expect(element('[role="status"]',existing)).toHaveTextContent("Attachment storage is temporarily unavailable.");
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      const input=element<HTMLInputElement>('input[type="file"]',reply);
+      await waitFor(()=>expect(input).toBeEnabled());
+      fireEvent.change(input,{target:{files:[new NativeFile(["P3 outage"],"outage.txt",{type:"text/plain"})]}});
+      const error=await visible(".markdown-editor-attachment.is-error");
+      expect(error).toHaveTextContent("Attachment storage is temporarily unavailable.");
+      expect(submit(reply,"Post reply")).toBeDisabled();
+      fireEvent.click(within(error).getByRole("button",{name:"Remove",exact:true}));
+      await waitFor(()=>expect(reply.querySelector(".markdown-editor-attachment.is-error")).toBeNull());
+      source(reply,"reply-body","P3 text remains usable during attachment outage");
+      await pressSubmit(reply,"Post reply");
+      await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2));
+    }finally{f.close();}
+  },30_000);
 });
