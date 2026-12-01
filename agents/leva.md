@@ -36,7 +36,7 @@ CI/typecheck/acceptance не запускал и не анализировал; 
 4. Из-за авторства G/H/I Лёва больше не может выполнять заявленную в PLAN независимую whole-feature проверку A–I; независимый reviewer будет назначен отдельно перед финальной проверкой.
 
 
-## Stage G coordinator correction — G-F01 / G-F02
+## Stage G coordinator correction — G-F01 / G-F02 / G-F03
 
 Мира проверила exact head `85981e283e268b3ac3622a259ea28136e7fc540a`: **HOLD**. Полный review: [stages/G/REVIEW.md](../stages/G/REVIEW.md).
 
@@ -68,9 +68,21 @@ Forum-control run `46547480542` и diagnostic rerun одного exact head па
 - пройти все однотипные one-shot publication assertions;
 - production transport/domain code по G-F02 не менять.
 
+### G-F03 — occupied custom-role slug conflict classification
+
+Accepted preflight до Stage G возвращал `conflict("role-slug-in-use")`, если `create_custom_role` уже при initial inspection видел занятый slug. Новый общий `accountPreparation` бросает для этого `AccountCommandStale`, а общий classifier превращает его в `stale/account-command-baseline-changed`.
+
+Исправить этот current-stage regression так, чтобы:
+- уже занятый slug при initial inspection оставался current conflict с причиной `role-slug-in-use`;
+- настоящая гонка после подготовки по-прежнему fail-closed;
+- canonical web semantics не расходились с Forum-control;
+- regression coverage фиксировал occupied-slug classification.
+
+Не расширять scope и не добавлять отдельный authorization backend.
+
 ### Handoff
 
-После обоих исправлений:
+После всех трёх исправлений:
 1. полный source-level self-check всего Stage G и reverse consumers;
 2. один stable exact #411 head Мире через #400;
 3. CI/acceptance не запускать и не анализировать;
