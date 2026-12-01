@@ -29,3 +29,55 @@ Accepted Stage G base: `0fb128d554cd22b95ef0f33f71f1a162f4030c97`.
 **SOURCE REVIEW PASS** на exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
 
 Дополнительных подтверждённых current-Stage-H source blocker'ов после полного доступного прохода нет. Это ещё не runtime PASS; coordinator CI/acceptance разрешены только на этом неизменном exact head.
+
+
+## Coordinator runtime checkpoint — `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`
+
+После SOURCE REVIEW PASS Мира запустила coordinator-only CI/acceptance на неизменном exact head и дождалась завершения **всех** реально запущенных runs до формирования correction handoff.
+
+### Успешные проверки
+
+- SA04-N Complaints `46751452329` — **SUCCESS**.
+- AUTH-05 `46751452189` — **SUCCESS**.
+- AUTH-02b `46751452585` — **SUCCESS**.
+- Topic Watch `46751452296` — **SUCCESS**.
+- Topic Bookmarks `46751452448` — **SUCCESS**.
+- Personal Mute/Block `46751452174` — **SUCCESS**.
+- Own topic title `46751452097` — **SUCCESS**.
+- Manual PR controls `46751451313` и `46751452140` — **SUCCESS**.
+
+### H-F01 — browser evidence fixture нарушает актуальную schema
+
+Forum-control acceptance `46751452092` завершился **FAILURE до запуска Worker/Stage-H сценария**. Новый Stage-H seed вставляет `forum_attachments` без обязательного `created_at`, PostgreSQL отклоняет строку:
+
+`null value in column "created_at" of relation "forum_attachments" violates not-null constraint`.
+
+Это подтверждённый fixture/test defect. Production Complaints implementation этим failure не обвиняется.
+
+**Correction criterion:** disposable browser seed должен создавать Stage-H evidence attachment по актуальной schema и довести реальный Forum-control acceptance до Stage-H complaint/evidence/notification сценариев без ослабления membership/privacy assertions.
+
+### H-F02 — Stage-H DB test fixture не использует каноническую authorization capability
+
+Main CI `46751451651` завершился **FAILURE**.
+
+`checks`:
+- Typecheck падает на `tests/database/forum-control-stage-h.test.ts`:
+  - переданный `AuthorizationService` не совместим с требуемой `AuthorizationCapability`;
+  - сохранённый transport `row.id: string` передаётся туда, где требуется существующий UUID-тип.
+
+`database`:
+- 126 прежних test files / 2102 tests прошли;
+- новый `forum-control-stage-h.test.ts` не выполнил ни одного из 10 сценариев: **10 skipped** из-за setup failure;
+- корневая runtime ошибка: `TypeError: this.authorization.forUser is not a function` при создании Complaint fixture.
+
+Это один test-fixture finding: тест собран с неправильной authorization зависимостью и одновременно не проходит TypeScript contract.
+
+**Correction criterion:** Stage-H database fixture должен использовать штатную Complaint authorization capability и существующие transport UUID contracts без ослабления типов; все 10 Stage-H DB scenarios должны реально выполняться. Сохранить заявленные проверки five-write parity, causal/bulk, stale/ABA, rollback/fanout, late grant/expiry, evidence privacy, replay и lost-COMMIT reconciliation.
+
+### Coordinator result
+
+**STAGE H — HOLD. H-F01 и H-F02 OPEN единым correction package.**
+
+Полный runtime pass этого exact head завершён. Других подтверждённых current-Stage-H runtime defects в реально запущенных workflows не найдено. Production defect не установлен: оба открытых finding относятся к новым Stage-H fixture/tests, а профильный SA04-N Complaints acceptance и inherited regressions прошли.
+
+Лёва исправляет H-F01–H-F02 одним пакетом, выполняет полный author source self-check и передаёт один stable exact head. Лёва не запускает и не анализирует coordinator CI/acceptance. После handoff Мира заново делает whole-Stage exact-head source/blast-radius review; CI допускается только после нового source-clean checkpoint. Stage I остаётся blocked.
