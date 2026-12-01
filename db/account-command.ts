@@ -20,6 +20,19 @@ export function isAccountWriteTool(value: unknown): value is AccountWriteTool {
   return accountWriteTools.some(op => op === value);
 }
 export function isAuthorizationWrite(op: AccountWriteTool): boolean { return accountWriteTools.indexOf(op) < 6; }
+
+/** Match the authorization web form's requiredFormText normalization before
+ * freezing an approved command. Never trim an AP-10 or lifecycle target ID:
+ * those canonical inputs have their own exact identity validators. A typed
+ * created-ID reference is an object, not text to normalize. */
+export function normalizeAccountInspectionArguments(op: AccountWriteTool, args: Record<string, unknown>): Record<string, unknown> {
+  if (!isAuthorizationWrite(op)) return args;
+  const normalized = { ...args };
+  for (const field of ["slug", "displayName", "roleId", "userId"]) {
+    if (typeof normalized[field] === "string") normalized[field] = normalized[field].trim();
+  }
+  return normalized;
+}
 export interface AccountPreparation {
   readonly accountCommand: true;
   readonly revision: string;
@@ -43,7 +56,9 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
   const ownerId = actor;
   // The closed transport already validates shape; repeat it for direct
   // preparation callers and reuse the native validators before any lookup.
-  if (!isValidInspectionInput(op, args) || createdIdReference(op, args)) throw new AccountCommandConflict("invalid-account-command");
+  if (!isValidInspectionInput(op, args) || createdIdReference(op, args) ||
+      canonicalJson(normalizeAccountInspectionArguments(op, args)) !== canonicalJson(args))
+    throw new AccountCommandConflict("invalid-account-command");
   if (planned && (lock || !isTransportUuid(planned.id) || !isValidInspectionInput(planned.op, planned.args) ||
       (planned.op === "create_custom_role"
         ? !["rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role"].includes(op) || args.roleId !== planned.id
@@ -133,8 +148,15 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
   const target = (await db.query<{ value: Record<string, unknown> }>(`select jsonb_build_object('id',id,'active',deactivated_at is null,
     'updatedAt',to_char(updated_at,'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')) value from "user" where id=$1`, [targetId])).rows[0]?.value;
   if (!target) return unavailableTarget(new AuthorizationNotFoundError());
-  if (!target.active) inapplicable("target-account-not-active");
-  if (op === "deactivate_account") return { accountCommand: true, revision: "0", facts: canonicalJson({ target }) };
+  if (op === "deactivate_account") {
+    if (!target.active) inapplicable("target-account-not-active");
+    return { accountCommand: true, revision: "0", facts: canonicalJson({ target }) };
+  }
+  // AP-10 operates on a retained measure/target identity, not on the target's
+  // authenticated authority. The native writer admits the active actor and
+  // the current target hierarchy/measure, even for an inactive target.
+  // Retain the actual account state in CAS: a later deactivation must still
+  // invalidate an inspection prepared while the target was active.
   const repository = new PostgresAuthorizationRepository(null, ownerId);
   const targetAuthorization = await repository.resolveUser(targetId, db);
   const actorAuthorization = await repository.resolveUser(actor, db);
