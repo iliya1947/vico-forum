@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix → Лена (handoff prepared; implementation not started)**.
+- Активно: **P3 interaction matrix → Лена (ACTIVE, Draft #412)**.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -135,9 +135,9 @@ Coordinator whole-P2 review:
 
 **P2 coordinator PASS.** Full route/action interaction coverage, actual click matrix and complete pending/error/success coverage remain P3 by PLAN and are not missing P2 work.
 
-## 7. P3 — interaction matrix — handoff prepared
+## 7. P3 — interaction matrix — ACTIVE
 
-P3 is the already-defined PLAN stage, not a newly determined slice. Assign the complete P3 bounded stage to Lena once activated.
+P3 is the already-defined PLAN stage, not a newly determined slice. Lena owns the complete P3 bounded stage.
 
 Required result:
 - complete PLAN §14 interaction/route-action coverage inventory against the accepted P2 foundation;
@@ -152,3 +152,12 @@ Boundary:
 - use a separate P3 implementation PR based on the accepted P2 head when creation is authorized by the developer;
 - Lena performs author/source self-check and hands the stable exact P3 head to Mira; PR CI is run only by Mira.
 
+### P3 initial route-entry matrix — implementation in progress
+
+- Draft #412, branch `feature/ui-progress-preview-p3`, based exactly on accepted P2 `57637a768ce71161289b20c7e088a9e54c19b015`.
+- Current exact head `e46fcba70239607777baf5110b999f67efa1e7f8`, 2 preview-only files / 2 commits.
+- `app/ui-preview/p3/route-inventory.ts`: 87/87 generated IDs, concrete representative path/actor/expected status; redirects and attachment MIME explicitly specified.
+- Independent source comparison against current app/routes.ts: 87 IDs, no missing/duplicate/extra paths or pattern mismatches.
+- `route-inventory.test.ts`: imports actual route modules via generated manifest; executes original loader/action through createStaticHandler.queryRoute + P2 runRequest (fresh context + finalization). Four additional connected resource cases exercise successful complaint/activity/presence, deactivation/read-after-write, own active measure, hidden attachment/public refusal.
+- These are authored checks, **not executed**. Source inventory checked; actual route outcomes and runtime integration not yet proven. No PR CI or typecheck/build run by Lena.
+- Continue the same P3 bounded stage: integrate P2 request-scoped composition with generic screen/resource transport and original UI; inventory and exercise every visible action, including remaining Auth lifecycle canonical endpoints, private native resources and client-only controls, with real input/result/pending/error and actor/scenario isolation. No P4 anti-drift/browser acceptance gate or P5 cutover. No handoff until full P3 author self-check.
