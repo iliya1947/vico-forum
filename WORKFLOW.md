@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — G-F05 correction handed off to Мира.** Stable exact head `3dfcc6c393a336e600b2c59ea9c64eb217688660`; G-F01–G-F04 CLOSED, G-F05 pending coordinator checkpoint. [Correction evidence](stages/G/CORRECTION.md). Accepted F unchanged. Stage H blocked.
+**Stage G #411 — coordinator HOLD on `3dfcc6c393a336e600b2c59ea9c64eb217688660`.** G-F01–G-F05 CLOSED; **G-F06 OPEN** in the final `original-session-termination` tail. Main CI and all other applicable acceptance SUCCESS; targeted Forum-control fails deterministically twice only after lifecycle parity/retention marker. Full remaining-tail review completed; correction owner — Лена. [Review](stages/G/REVIEW.md). Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена завершила G-F05: narrow private-profile freshness comparator and real PostgreSQL regression source; existing lifecycle/session/history/privacy boundaries preserved. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint #411 на `3dfcc6c393a336e600b2c59ea9c64eb217688660`, включая prescribed CI, new DB regression, all applicable acceptance and connected lifecycle parity/retention + original-session-termination markers. [Correction evidence](stages/G/CORRECTION.md). CI/acceptance не проверены автором. Stage H не начинать до PASS G; после PASS G Мира активирует H для Лёвы, после PASS H — I для Лёвы.
+Лена выполняет **G-F06 одним bounded correction/diagnostic cycle** на всём оставшемся final tail: genuine final mint → canonical Better Auth `/sign-out` → old access denial → replacement Owner non-revival → old refresh rejection → no-external guard. Добавить safe fixed markers для всех subphases и real-PG regression с настоящим runtime `/sign-out` вместо прямого SQL delete; production code менять только по доказанному integration defect, иначе исправить подтверждённый fixture/driver cause. Не останавливаться после первого исправленного assertion: весь tail должен быть source-level проверен до handoff. После одного stable exact head — полный coordinator checkpoint Миры. CI/acceptance Лена не запускает и не анализирует. Stage H не начинать до PASS G; после PASS G Мира активирует H для Лёвы, после PASS H — I для Лёвы.
 
 ## Независимая финальная проверка
 
