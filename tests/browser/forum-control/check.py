@@ -53,15 +53,20 @@ def diagnostic(label):
     print("FORUM_CONTROL_DIAG " + label, flush=True)
 
 
+def oauth_budget_command(*flags):
+    script = Path(__file__).with_name("reset-introspection-budget.ts")
+    command = ["node", "--import", "tsx", str(script), *flags]
+    result = run_process(command, timeout=10, stdout=None if flags else DEVNULL, stderr=DEVNULL)
+    assert result.returncode == 0, "Disposable fixture OAuth budget operation failed"
+
+
 def reset_introspection_budget(*, include_token=False):
     # Keep the native limiter active within each scenario. Reset only the
-    # disposable introspection bucket, plus token at the final boundary.
-    script = Path(__file__).with_name("reset-introspection-budget.ts")
-    command = ["node", "--import", "tsx", str(script)]
+    # exact disposable introspection path, plus token at the final boundary.
     if include_token:
-        command.append("--include-token")
-    result = run_process(command, timeout=10, stdout=DEVNULL, stderr=DEVNULL)
-    assert result.returncode == 0, "Disposable fixture OAuth budget reset failed"
+        oauth_budget_command("--include-token")
+    else:
+        oauth_budget_command()
 
 
 def safe_state(value, allowed):
@@ -1453,6 +1458,7 @@ def run():
         diagnose = True
         live = mint(page, [read, write, "offline_access"])
         diagnose = False
+        oauth_budget_command("--verify-token")
         assert isinstance(live["refresh_token"], str) and live["refresh_token"]
         assert mcp(live["access_token"], "tools/list", {}).status == 200
         diagnostic("final-session-mint-ok")
