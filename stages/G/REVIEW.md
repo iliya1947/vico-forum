@@ -631,3 +631,37 @@ Required boundaries:
 **HOLD** on `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`.
 
 G-F01–G-F05 CLOSED. G-F06 root cause confirmed as local token-bucket exhaustion; correction owner remains Lena. Stage H stays blocked until coordinator PASS G.
+
+## Exhaustive pre-correction re-audit — `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`
+
+По прямой команде владельца выполнен новый полный coordinator source/contract pass текущей работы Stage G, не ограниченный G-F06 и не завершающийся на первом подозрении.
+
+Проверено:
+- полный cumulative Stage-G diff от accepted F: 24 changed files;
+- все 13 Authorization / Registration / Measures / Account lifecycle write operations;
+- canonical web writers и их reuse из Forum-control;
+- Owner/session/active-account/permission/AP-10/issuer-floor/CAS/History admission;
+- transaction/lock order, causal task graph, compound/bulk independence, replay/receipt/rollback и negative classifications;
+- private-profile freshness/reverse consumers, fixture application routing и весь final OAuth/session tail;
+- актуальные `PROJECT.md`, `PROJECT_STATE.md`, `AUTHORIZATION.md`, `ADMIN_PANEL.md`, `SETTINGS.md`, `SUPER_ADMIN.md` и pinned Better Auth 1.7.7 rate-limit implementation.
+
+Отдельно проверена возможная measure TOCTOU между live preparation и native effect. Finding снят: caller transaction удерживает authorization mutex, live preparation с `lock=true` блокирует target user, а native measure/appeal writer продолжает на том же transaction/client до общего COMMIT.
+
+Повторный проход не подтвердил дополнительных current-Stage-G production/domain/fixture defects поверх уже открытого G-F06.
+
+### Stateful acceptance budget ledger
+
+Pinned Better Auth 1.7.7 и фактический browser driver сопоставлены до следующего возможного limiter failure:
+- sign-in: 3 фактических login submissions на весь run; native special limit 3 / 10s;
+- authorize: 17 фактических authorization flows; OAuth limit 30 / 60s;
+- token: 21 фактический `/oauth2/token` request к final mint; OAuth limit 20 / 60s — единственный подтверждённый overflow;
+- introspection: native limit 100 / 60s; disposable exact introspection bucket уже изолируется между bounded scenarios;
+- revoke/register/userinfo не создают следующего budget blocker в этом driver.
+
+После корректной fixture-only изоляции token bucket непосредственно перед независимым final-session scenario внутри него остаются два token requests: final authorization-code exchange и ожидаемо отвергнутый old-refresh request. Native limiter остаётся включённым.
+
+### Result
+
+**HOLD.** G-F01–G-F05 остаются CLOSED. G-F06 — единственный подтверждённый открытый blocker текущего Stage G на stable exact head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`.
+
+Correction scope не расширяется: Лена исправляет только disposable local token-bucket isolation, не меняя production OAuth/rate-limit semantics, и сохраняет весь fixed final-session tail. После нового stable head Мира повторяет whole-Stage coordinator checkpoint и запускает применимые CI/acceptance.
