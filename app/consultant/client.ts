@@ -1,4 +1,5 @@
-import { RETRIEVAL_PUBLIC_EVIDENCE_LIMIT } from "../forum/retrieval-presentation";
+import { forumSearchPath } from "../forum/paths";
+import { RETRIEVAL_PUBLIC_EVIDENCE_LIMIT, isRetrievalReasonKey, isRetrievalTopicHref } from "../forum/retrieval-presentation";
 import {
   CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, consultantPath, type ConsultantCard,
   type ConsultantRequest, type ConsultantResult,
@@ -19,6 +20,14 @@ function sameLocalePath(href: unknown, locale: string): href is string {
       (url.pathname === root || url.pathname.startsWith(root + "/"));
   } catch { return false; }
 }
+function fullSearchHref(href: unknown, locale: string): href is string {
+  if (!sameLocalePath(href, locale)) return false;
+  const url = new URL(href, "https://consultant.invalid");
+  const query = url.searchParams.get("q");
+  return url.pathname === forumSearchPath(locale) && !url.hash && url.searchParams.size === 1 &&
+    !!query?.trim() && query.length <= 200 && !/[\p{Cc}\p{Cs}\p{Cf}]/u.test(query);
+}
+
 export function decodeConsultantResult(value: unknown, request: ConsultantRequest, locale: string,
   hasMessage: (key: string) => boolean): ConsultantResult | null {
   const result = record(value, ["catalogVersion", "consultationId", "turnId", "kind", "cards", "moreHref"]);
@@ -26,7 +35,7 @@ export function decodeConsultantResult(value: unknown, request: ConsultantReques
     result.consultationId !== request.consultationId || result.turnId !== request.turnId ||
     (result.kind !== "navigation" && result.kind !== "fallback") ||
     !Array.isArray(result.cards) || result.cards.length < 1 || result.cards.length > 3 ||
-    (result.moreHref !== undefined && !sameLocalePath(result.moreHref, locale))) return null;
+    (result.moreHref !== undefined && !fullSearchHref(result.moreHref, locale))) return null;
   const cards: ConsultantCard[] = [];
   for (const item of result.cards) {
     const card = record(item, ["feature", "labelKey", "instructionKey", "href", "resourceLabel", "evidence", "isSolved"]);
@@ -35,9 +44,12 @@ export function decodeConsultantResult(value: unknown, request: ConsultantReques
         typeof card.instructionKey !== "string" || !/^[A-Za-z][A-Za-z0-9]*$/.test(card.instructionKey) || !hasMessage(card.instructionKey) ||
         !sameLocalePath(card.href, locale) || (card.resourceLabel !== undefined &&
           (typeof card.resourceLabel !== "string" || card.resourceLabel.length > 200)) ||
-        (card.evidence !== undefined && (card.feature !== "search" || typeof card.evidence !== "string" ||
-          !card.evidence.trim() || card.evidence.length > RETRIEVAL_PUBLIC_EVIDENCE_LIMIT || typeof card.isSolved !== "boolean")) ||
-        (card.isSolved !== undefined && (typeof card.isSolved !== "boolean" || typeof card.evidence !== "string"))) return null;
+        (card.labelKey === "retrievalRelatedTopic" || card.evidence !== undefined || card.isSolved !== undefined
+          ? card.labelKey !== "retrievalRelatedTopic" || card.feature !== "search" || !isRetrievalReasonKey(card.instructionKey) ||
+            !isRetrievalTopicHref(locale, card.href) || typeof card.resourceLabel !== "string" || !card.resourceLabel.trim() ||
+            typeof card.evidence !== "string" || !card.evidence.trim() || card.evidence.length > RETRIEVAL_PUBLIC_EVIDENCE_LIMIT ||
+            typeof card.isSolved !== "boolean"
+          : false)) return null;
     // The server is the feature/permission authority. The client has no
     // executable registry of privileged features. Display only decoded data.
     cards.push({ feature: card.feature as ConsultantCard["feature"],

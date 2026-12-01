@@ -54,6 +54,7 @@
     "app/admin/access.ts",
     "app/admin/user-measure-restrictions.ts",
     "app/measures/request-context.ts",
+    "app/measures/presentation.server.ts",
     "app/admin/access.server.ts",
     "app/admin/history.server.ts",
     "app/admin/forum.server.ts",

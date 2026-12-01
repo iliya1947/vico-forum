@@ -375,7 +375,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
                   {card.isSolved !== undefined ? <p>{t(card.isSolved ? "solved" : "retrievalUnsolved")}</p> : null}
                 </li>)}
               </ul>
-              {consultation.result.moreHref ? <Link to={consultation.result.moreHref}>{t(consultation.result.moreHref === forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID) ? "helpSolutionsHeading" : "retrievalMoreResults")}</Link> : null}
+              {consultation.result.moreHref ? <Link to={consultation.result.moreHref}>{t("retrievalMoreResults")}</Link> : null}
             </> : null}
           </div>
           {consultation?.error ? <div className="consultant-links">

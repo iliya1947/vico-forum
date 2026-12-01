@@ -4,6 +4,7 @@ import type { ProviderTranslationValue } from "./translation-validation";
 type CommonTranslationValues = Readonly<Record<UiKey<"common">, ProviderTranslationValue>>;
 
 export const russianCommonValues = {
+  retrievalNoTextMatches: "Нет текстовых совпадений.",
   retrievalRelatedTopic: "Похожая тема",
   retrievalMatchSemantic: "Похоже по смыслу",
   retrievalMatchBestAnswer: "Найдено в лучшем ответе",
@@ -2045,6 +2046,7 @@ export const russianCommonValues = {
 } as const satisfies CommonTranslationValues;
 
 export const hebrewCommonValues = {
+  retrievalNoTextMatches: "לא נמצאו התאמות טקסטואליות.",
   retrievalRelatedTopic: "נושא קשור",
   retrievalMatchSemantic: "קשור מבחינת המשמעות",
   retrievalMatchBestAnswer: "נמצא בתשובה המיטבית",

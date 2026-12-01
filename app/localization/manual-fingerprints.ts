@@ -8,6 +8,7 @@ import type { UiKey } from "./catalog";
  * translation stale until that translation is reviewed again.
  */
 export const reviewedCommonFingerprints = {
+  retrievalNoTextMatches: "238856e7fe54f9b52c675d9962a7ee58810ee6fa0a3d835bdaad30e9a9751db0",
   retrievalRelatedTopic: "dbe76c2a30962cd6a75486e65ab565b3733b396351ca66f1198ccac48df83394",
   retrievalMatchSemantic: "47625c3cf2e284da24864ee27fc223147f0bd7daa1eb2e0c4412bb9e0e8f4315",
   retrievalMatchBestAnswer: "0fa46b476784a04aa0486ccfc1b7ef42072cd445f5c175dd8061722bb675c3eb",

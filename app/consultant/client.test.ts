@@ -61,14 +61,20 @@ describe("Consultant resource client", () => {
 });
 
 it("decodes current public evidence and rejects oversized or incomplete evidence and unsafe full-result links", () => {
-  const evidence = { ...card, feature: "search", evidence: "EPIPE", isSolved: false };
+  const evidence = { feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: "helpSolutionsSimilarMatchTitle",
+    href: "/en/topics/epipe", resourceLabel: "EPIPE", evidence: "EPIPE", isSolved: false };
+  const messages = (key: string) => known(key) || key === evidence.labelKey || key === evidence.instructionKey;
   const result = { ...valid, cards: [evidence], moreHref: "/en/search?q=EPIPE" };
-  expect(decodeConsultantResult(result, request, "en", known)).toEqual(result);
+  expect(decodeConsultantResult(result, request, "en", messages)).toEqual(result);
   for (const invalid of [
     { ...result, moreHref: "https://other.invalid/en/search" },
+    { ...result, moreHref: "/en/admin/history?q=EPIPE" },
+    { ...result, moreHref: "/en/search?q=EPIPE&other=x" },
+    { ...result, cards: [{ ...evidence, href: "/en/settings" }] },
+    { ...result, cards: [{ ...evidence, href: "/en/topics/..%2Fhidden" }] },
     { ...result, cards: [{ ...evidence, evidence: "x".repeat(1281) }] },
     { ...result, cards: [{ ...evidence, isSolved: undefined }] },
     { ...result, cards: [{ ...evidence, feature: "help" }] },
     { ...result, cards: [{ ...evidence, evidence: undefined }] },
-  ]) expect(decodeConsultantResult(invalid, request, "en", known)).toBeNull();
+  ]) expect(decodeConsultantResult(invalid, request, "en", messages)).toBeNull();
 });

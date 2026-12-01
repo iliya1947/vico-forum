@@ -4,13 +4,9 @@ import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { subscribeAuthSessionChanged } from "../auth/session-change";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
-import { forumTopicPath } from "./paths";
 import { SEARCH_RELATED_LIMIT, searchRelatedPath, HELP_RETRIEVAL_REQUEST_FIELD, type SearchRelatedAdmission } from "./retrieval-contract";
 import type { HelpSimilarQuestionsActionData } from "./mutations.server";
-import { isRetrievalRouteId, RETRIEVAL_PUBLIC_EVIDENCE_LIMIT, type PublicRetrievalCard } from "./retrieval-presentation";
-
-const reasonKeys = new Set<string>(["helpSolutionsSimilarMatchTitle", "helpSolutionsSimilarMatchTags",
-  "helpSolutionsSimilarMatchBody", "retrievalMatchBestAnswer", "retrievalMatchSemantic"]);
+import { isRetrievalRouteId, isRetrievalTopicHref, isRetrievalReasonKey, RETRIEVAL_PUBLIC_EVIDENCE_LIMIT, type PublicRetrievalCard } from "./retrieval-presentation";
 
 /** Decode the resource independently of any loader trust. Only canonical
  * topic links, bounded literal evidence and known UI reason keys are accepted. */
@@ -28,20 +24,12 @@ export function decodeSearchRelated(value: unknown, locale: string, query: strin
       typeof card.id !== "string" || !isRetrievalRouteId(card.id) || seen.has(card.id) ||
       typeof card.title !== "string" || !card.title.trim() || card.title.length > 640 ||
       typeof card.evidence !== "string" || !card.evidence.trim() || card.evidence.length > RETRIEVAL_PUBLIC_EVIDENCE_LIMIT ||
-      typeof card.reasonKey !== "string" || !reasonKeys.has(card.reasonKey) || typeof card.isSolved !== "boolean" ||
+      !isRetrievalReasonKey(card.reasonKey) || typeof card.isSolved !== "boolean" ||
       typeof card.href !== "string") return null;
-    const base = forumTopicPath(locale, encodeURIComponent(card.id));
-    if (card.href !== base) {
-      if (!card.href.startsWith(base + "#post-")) return null;
-      const fragment = card.href.slice((base + "#post-").length);
-      try {
-        const postId = decodeURIComponent(fragment);
-        if (!isRetrievalRouteId(postId) || encodeURIComponent(postId) !== fragment) return null;
-      } catch { return null; }
-    }
+    if (!isRetrievalTopicHref(locale, card.href, card.id)) return null;
     seen.add(card.id);
     cards.push({ id: card.id, title: card.title, href: card.href, evidence: card.evidence,
-      reasonKey: card.reasonKey as PublicRetrievalCard["reasonKey"], isSolved: card.isSolved });
+      reasonKey: card.reasonKey, isSolved: card.isSolved });
   }
   return cards;
 }
@@ -67,14 +55,18 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
 }) {
   const { t } = useTranslation("common");
   const actor = useHeaderAuthUser()?.id;
+  const boundary = useMatches().find(match => match.id === "routes/locale-boundary")?.loaderData as
+    { authUser?: { id: string } | null; consultantIdentity?: { binding: string | null; observation: string } } | undefined;
+  const observation = boundary?.consultantIdentity?.observation;
   const location = useLocation();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const actorId = admission?.actorId;
   const binding = admission?.binding;
   const attemptKey = JSON.stringify([location.key, locale, query]);
-  const key = JSON.stringify([attemptKey, actorId, binding]);
-  const ready = !!query && !!actorId && !!binding && actor === actorId && !edited &&
+  const key = JSON.stringify([attemptKey, actorId, binding, observation]);
+  const ready = !!query && !!actorId && !!binding && actor === actorId && actorId === boundary?.authUser?.id &&
+    binding === boundary?.consultantIdentity?.binding && !!observation && !edited &&
     navigation.state === "idle" && revalidator.state === "idle";
   const attempted = useRef<string | null>(null);
   const active = useRef<AbortController | null>(null);
@@ -110,14 +102,16 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
     });
     return () => { controller.abort(); if (active.current === controller) active.current = null; };
   }, [ready, key, attemptKey, locale, query, actorId, binding]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const invalidate = () => { attempted.current = attemptKey; active.current?.abort(); setResult(null); };
     const visibility = () => { if (document.visibilityState === "hidden") invalidate(); };
     const unsubscribe = subscribeAuthSessionChanged(invalidate);
     window.addEventListener("blur", invalidate);
+    window.addEventListener("pagehide", invalidate);
     document.addEventListener("visibilitychange", visibility);
     return () => {
       unsubscribe(); window.removeEventListener("blur", invalidate);
+      window.removeEventListener("pagehide", invalidate);
       document.removeEventListener("visibilitychange", visibility);
     };
   }, [attemptKey]);

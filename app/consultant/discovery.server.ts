@@ -3,7 +3,7 @@ import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
 import type { ForumRetrievalRequest } from "../../db/forum-retrieval";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath } from "../forum/paths";
-import { boundedRetrievalLabel, isRetrievalRouteId, publicRetrievalCards } from "../forum/retrieval-presentation";
+import { boundedRetrievalLabel, isRetrievalRouteId, isRetrievalTagKey, publicRetrievalCards } from "../forum/retrieval-presentation";
 import type { ConsultantCard, ConsultantRequest } from "./contract";
 import type { ConsultantDependencies } from "./dependencies.server";
 import type { Disclosure } from "./disclosure.server";
@@ -129,7 +129,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
     if (intent.kind === "tags") {
       for (const tag of source.tags) {
         if (cards.length >= 3) break;
-        if (seen.has(tag) || selectedTags.has(tag) || !tag.trim() || tag.length > 64) continue;
+        if (seen.has(tag) || selectedTags.has(tag) || !isRetrievalTagKey(tag)) continue;
         seen.add(tag);
         cards.push({ feature: "tags", labelKey: "retrievalSuggestedTag", instructionKey: "consultantTags",
           href: forumTagPath(locale, tag), resourceLabel: boundedRetrievalLabel(tag, 64) });

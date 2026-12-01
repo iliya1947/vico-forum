@@ -429,6 +429,8 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(env.assertActive).toHaveBeenCalledTimes(2);
     expect((await ask(env, "Where are my bookmarks?")).cards[0]?.href).toBe("/en/bookmarks");
     expect(adapter.search).toHaveBeenCalledTimes(1);
+    expect((await ask(env, "Find more", { kind: "search", term: "EPIPE" })).moreHref).toBe("/en/search?q=EPIPE");
+    expect(adapter.search).toHaveBeenLastCalledWith("EPIPE", 50);
   });
 
   it("does not pad missing current matches or bypass account admission", async () => {
@@ -444,11 +446,11 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(adapter.search).toHaveBeenCalledTimes(1);
   });
 
-  it("uses the Help scope and provides only the Help link for an empty Help result", async () => {
+  it("uses the Help scope and provides the ordinary full Search link for the same query", async () => {
     const env = setup();
     const adapter = withRetrieval(env, [source("ordinary")]);
     const result = await ask(env, "Find a topic about EPIPE", { kind: "category", categoryId: HELP_SOLUTIONS_CATEGORY_ID });
-    expect(result.moreHref).toBe("/en/categories/help-solutions");
+    expect(result.moreHref).toBe("/en/search?q=EPIPE");
     expect(adapter.helpSearch).toHaveBeenCalledWith({ title: "EPIPE", body: "", tags: [] }, 5);
     expect(adapter.search).not.toHaveBeenCalled();
   });

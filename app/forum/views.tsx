@@ -520,7 +520,7 @@ export function SearchView({
       ) : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>
       ) : results.length === 0 ? (
-        <div className="search-empty"><EmptyState>{t("searchNoResults", { query })}</EmptyState></div>
+        <div className="search-empty"><EmptyState>{hybridAdmission ? t("retrievalNoTextMatches") : t("searchNoResults", { query })}</EmptyState></div>
       ) : (
         <section className="search-results" aria-label={t("searchResultsHeading", { query })}>
           <header className="search-results-heading">

@@ -1,19 +1,24 @@
-import type { UiKey } from "../localization/catalog";
 import type { RankedRetrievalTopic, RetrievalReason } from "../../db/forum-retrieval-ranking";
 import { forumTopicPath } from "./paths";
 
 export const RETRIEVAL_PUBLIC_EVIDENCE_LIMIT = 1280;
+const reasonKeys = ["helpSolutionsSimilarMatchTitle", "helpSolutionsSimilarMatchTags",
+  "helpSolutionsSimilarMatchBody", "retrievalMatchBestAnswer", "retrievalMatchSemantic"] as const;
+export type RetrievalReasonKey = typeof reasonKeys[number];
+export function isRetrievalReasonKey(value: unknown): value is RetrievalReasonKey {
+  return typeof value === "string" && reasonKeys.some(key => key === value);
+}
 export interface PublicRetrievalCard {
   readonly id: string;
   readonly title: string;
   readonly href: string;
-  readonly reasonKey: UiKey<"common">;
+  readonly reasonKey: RetrievalReasonKey;
   readonly evidence: string;
   readonly isSolved: boolean;
 }
 
 /** No query, vector, digest, score, revision id, account or source object in this DTO. */
-export function retrievalReasonKey(kind: RetrievalReason["kind"]): UiKey<"common"> {
+export function retrievalReasonKey(kind: RetrievalReason["kind"]): RetrievalReasonKey {
   switch (kind) {
     case "title": return "helpSolutionsSimilarMatchTitle";
     case "tag": return "helpSolutionsSimilarMatchTags";
@@ -39,6 +44,28 @@ export function boundedRetrievalLabel(value: string, limit: number): string {
  * are admitted to new discovery links; legacy unusual IDs stay searchable. */
 export function isRetrievalRouteId(id: string): boolean {
   return id !== "." && id !== ".." && /^[\p{L}\p{N}_.:-]{1,200}$/u.test(id);
+}
+
+export function isRetrievalTagKey(value: string): boolean {
+  return !!value.trim() && value.length <= 64 && value !== "." && value !== ".." &&
+    !/[/\\\p{Cc}\p{Cs}\p{Cf}]/u.test(value);
+}
+
+export function isRetrievalTopicHref(locale: string, href: string, expectedId?: string): boolean {
+  const prefix = "/" + encodeURIComponent(locale) + "/topics/";
+  if (!href.startsWith(prefix)) return false;
+  const [path, fragment, ...rest] = href.slice(prefix.length).split("#");
+  if (rest.length) return false;
+  try {
+    const topicId = decodeURIComponent(path);
+    if (!isRetrievalRouteId(topicId) || encodeURIComponent(topicId) !== path ||
+        (expectedId !== undefined && topicId !== expectedId)) return false;
+    if (fragment === undefined) return true;
+    if (!fragment.startsWith("post-")) return false;
+    const post = fragment.slice(5);
+    const postId = decodeURIComponent(post);
+    return isRetrievalRouteId(postId) && encodeURIComponent(postId) === post;
+  } catch { return false; }
 }
 
 export function publicRetrievalCards(locale: string, ranked: readonly RankedRetrievalTopic[], limit: number): PublicRetrievalCard[] {

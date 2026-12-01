@@ -16,6 +16,7 @@ export interface UiMessageDescriptor {
 
 export const canonicalEnglishCatalog = {
   common: {
+    retrievalNoTextMatches: message("retrievalNoTextMatches", "No text matches.", "Search empty lexical baseline when related semantic matches may be available."),
     retrievalRelatedTopic: message("retrievalRelatedTopic", "Related topic", "Label for a current public topic found by forum retrieval."),
     retrievalMatchSemantic: message("retrievalMatchSemantic", "Related by meaning", "Reason for a topic with a verified semantic match, not a claimed literal text match."),
     retrievalMatchBestAnswer: message("retrievalMatchBestAnswer", "Found in the best answer", "Reason for a verified literal match in a current visible selected answer."),

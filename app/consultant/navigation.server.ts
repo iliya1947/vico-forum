@@ -102,7 +102,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
   const continued = followup ? permitted.find(entry => entry.feature === input.continuation?.selectedFeature) : undefined;
   // Explicit topic discovery takes the existing Search path, not a Settings
   // feature with the same word in its description (for example "find a topic about passwords").
-  const discovery = /\b(?:find|search(?: for)?|look for)\s+(?:a |the |existing )?(?:topics?|discussions?)\s+(?:about|on)\b|(?:найди|найти|ищу|поиск).*тем[уыа].*(?:про|об? )|(?:חפש|למצוא|מצא).*נושא.*(?:על|בנושא)/iu.test(question);
+  const discovery = /\b(?:find|search(?: for)?|look for)\s+(?:a |the |existing )?(?:topics?|discussions?)\s+(?:about|on)\b|(?:найди|найти|ищу|поиск).*тем[уыа].*(?:про|об? )|(?:חפש|למצוא|מצא).*נושא.*(?:על|בנושא)|^(?:similar questions? about|похожие вопросы (?:про|об?)|שאלות דומות (?:על|בנושא))\s+/iu.test(question);
   const selected = continued ?? (discovery ? permitted.find(entry => entry.feature === "search") : undefined)
     ?? priority.map(feature => specific.find(entry => entry.feature === feature)).find(Boolean)
     ?? specific.at(-1) ?? matches.find(entry => entry.feature !== "search") ?? matches[0];
