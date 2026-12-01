@@ -9,7 +9,7 @@
 - P2 #385 принят через **B14** exact `5bd3e245dda077938c0b352becce275b8dc423cd`.
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
-- Активно: **P2-B15 Auth-mail / Observability / P2 closeout → Лена**. P3 не начинать до B15 coordinator PASS и whole-P2 gate.
+- Активно: **P2-B15 Auth-mail / Observability / P2 closeout → Мира (coordinator review)**. P3 не начинать до B15 coordinator PASS и whole-P2 gate.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -23,7 +23,7 @@
 | PASS | B12 Complaints | 4 Complaints contexts | B11 |
 | **PASS** | **B13 Localization** | registry/UI/content/generation contexts | B12 |
 | **PASS** | **B14 Owner** | Owner monitoring/profile/account-lifecycle contexts | B13 |
-| **ACTIVE** | **B15 Auth-mail / Observability / P2 closeout** | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
+| **REVIEW** | **B15 Auth-mail / Observability / P2 closeout** | `authMailRuntimeContext`, `requestAttemptCollectorContext` + remaining P2 profiles/completeness checks | B14 |
 
 **Переход фиксирован:** B14 → B15 → whole-P2 coordinator gate → P3.
 
@@ -81,7 +81,7 @@ B14 readiness:
 
 Не входят в B14: auth-mail/attempt collector/P2 closeout (B15), P3 interaction matrix, Stage 6 external infrastructure.
 
-## 5. B15 — Auth-mail / Observability / P2 closeout — ACTIVE
+## 5. B15 — Auth-mail / Observability / P2 closeout — REVIEW
 
 Current main exact `915460d7ca5e06c3209d36748b055513f5435815`. This group is already fixed by PLAN/WORKFLOW; do not rediscover or split it into a new plan.
 
@@ -99,6 +99,17 @@ B15 acceptance:
 5. A source-driven completeness check proves every current P2-required context is deliberately supplied or deliberately nullable/disabled.
 6. Лена source-checks the full B14→B15 bounded diff and hands the new exact #385 head to Мира. **Do not run PR CI.**
 7. After B15 coordinator PASS, Мира performs the already-fixed whole-P2 gate before P3.
+
+### B15 implementation handoff — Лена → Мира
+
+- Exact #385 head `57637a768ce71161289b20c7e088a9e54c19b015`; accepted B14→B15 diff: 10 preview-only files, 4 commits, no divergence.
+- Real request-local AuthMailRuntime factory, canonical URL validation/rendering and local fake transport; verification signup/resend invokes mail without changing public outcomes. Disabled, accepted, rejected, unavailable and uncertain profiles; no provider egress or credentials. Owner Integrations reflects the actual mail mode.
+- Original RequestAttemptCollector and withAttemptObservation; resolved actor only, unknown ingress, local bounded snapshot/gaps, canonical policy denial deduplication including Google callback, finalization in runRequest finally. No persistent/external telemetry.
+- Empty raw fixture, attachment storage/bucket unavailable and abort-aware delayed upload profiles; existing actor, complaint and localization scenarios retained.
+- Source registration inventory: 38 Worker + 2 Auth + 2 supporting localization contexts = 42; exact source set matched, no missing or extra bindings. Added explicit all-actor runtime inventory and boundary/scenario regression cases.
+- Full bounded diff source-reviewed. CI/tests/typecheck/build were **not executed by Lena**. No checkout available for local execution. Runtime assertions await coordinator verification.
+- This is B15 implementation handoff, **not B15/P2 PASS**. P3 browser transport/interaction matrix and additional endpoint interaction coverage are not claimed; P3 not started.
+- Mira: verify exact head, bounded diff and complete applicable B15 readiness; run coordinator CI, then whole-P2 gate before P3.
 
 ## 6. Правило движения
 

@@ -1,17 +1,18 @@
 # Лена — UI progress preview
 
-## P2-B15 Auth-mail / Observability / P2 closeout — ACTIVE
+## B15 — implementation handoff complete; coordinator review pending
 
-- Accepted base: B14 coordinator PASS exact `5bd3e245dda077938c0b352becce275b8dc423cd`.
-- B14 CI `46563369426`: checks/database SUCCESS; 289/289 test files, 3638/3638 tests; lint/typecheck, browser import proofs, production/UI-preview builds and DB/Worker smokes PASS.
-- Current main: `915460d7ca5e06c3209d36748b055513f5435815`; intervening main change is only `AGENT_LOGIC_ERRORS.md`, not runtime contracts.
+Accepted B14 base `5bd3e245dda077938c0b352becce275b8dc423cd`. B15 exact #385 head `57637a768ce71161289b20c7e088a9e54c19b015`.
 
-Implement the already-fixed B15 group as one bounded block per WORKFLOW/PLAN:
+### B15 implementation handoff — Лена → Мира
 
-- `authMailRuntimeContext` / `AuthMailRuntime`: `sendAuthMail`, `buildActionURL`. Use existing real auth lifecycle/application boundaries with local/fake test infrastructure only. No provider egress, credentials or Stage-6 activation.
-- `requestAttemptCollectorContext`: request-scoped canonical bounded collector. Preserve resolved-session attribution, auth/Owner-guard observations, capped records/gaps and single finalization/flush without Hyperdrive/external telemetry.
-- Finish remaining P2 scenario/fault/delay profiles and source-driven context-completeness coverage needed for the P2 gate.
-- Preserve reset/actor isolation and typed outcomes; do not create a second auth/mail/telemetry backend or generic success adapter.
-- Do not begin P3.
+- Exact #385 head `57637a768ce71161289b20c7e088a9e54c19b015`; accepted B14→B15 diff: 10 preview-only files, 4 commits, no divergence.
+- Real request-local AuthMailRuntime factory, canonical URL validation/rendering and local fake transport; verification signup/resend invokes mail without changing public outcomes. Disabled, accepted, rejected, unavailable and uncertain profiles; no provider egress or credentials. Owner Integrations reflects the actual mail mode.
+- Original RequestAttemptCollector and withAttemptObservation; resolved actor only, unknown ingress, local bounded snapshot/gaps, canonical policy denial deduplication including Google callback, finalization in runRequest finally. No persistent/external telemetry.
+- Empty raw fixture, attachment storage/bucket unavailable and abort-aware delayed upload profiles; existing actor, complaint and localization scenarios retained.
+- Source registration inventory: 38 Worker + 2 Auth + 2 supporting localization contexts = 42; exact source set matched, no missing or extra bindings. Added explicit all-actor runtime inventory and boundary/scenario regression cases.
+- Full bounded diff source-reviewed. CI/tests/typecheck/build were **not executed by Lena**. No checkout available for local execution. Runtime assertions await coordinator verification.
+- This is B15 implementation handoff, **not B15/P2 PASS**. P3 browser transport/interaction matrix and additional endpoint interaction coverage are not claimed; P3 not started.
+- Mira: verify exact head, bounded diff and complete applicable B15 readiness; run coordinator CI, then whole-P2 gate before P3.
 
-Source-check the complete B14→B15 bounded diff and hand the new exact #385 head to Мира. Do not run PR CI; Mira owns the coordinator gate and subsequent whole-P2 gate.
+Лена не начинает P3 и не запускает CI.

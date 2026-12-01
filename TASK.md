@@ -14,7 +14,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - P2 принят через **B14** exact `5bd3e245dda077938c0b352becce275b8dc423cd`; B14 same-head CI `46563369426` — checks/database SUCCESS, 289/289 test files, 3638/3638 tests, production/UI-preview builds PASS.
-- Активно: **P2-B15 Auth-mail / Observability / P2 closeout → Лена**; base #385 exact `5bd3e245dda077938c0b352becce275b8dc423cd`.
+- Активно: **P2-B15 Auth-mail / Observability / P2 closeout → Мира (coordinator review)**; implementation #385 exact `57637a768ce71161289b20c7e088a9e54c19b015`. B15/P2 gate pending; CI not run by Лена.
 - Оставшаяся последовательность P2 фиксирована в [WORKFLOW.md](WORKFLOW.md): B15 → whole-P2 gate → P3.
 - P3 не начат. Production/deploy/Stage 6 в эту задачу не входят.
 
