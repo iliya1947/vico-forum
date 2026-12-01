@@ -127,6 +127,143 @@ function planning() {
 }
 
 describe("Stage G canonical commands and transactional request receipts", () => {
+  it("prepares one immutable creation-to-role chain before any domain write and resolves only its committed ID", async () => {
+    const plan = planning();
+    const slug = "g-" + crypto.randomUUID();
+    async function inspect(op: AccountWriteTool, args: Record<string, unknown>) {
+      const value = await plan("inspect_" + op, args);
+      if (value.status !== "read-ok") throw new Error("Inspection missing");
+      expect(typeof value.result.inspectionId).toBe("string");
+      return String(value.result.inspectionId);
+    }
+    const createdBy = await inspect("create_custom_role", { slug, displayName: "Planned role" });
+    const roleId = { createdBy };
+    const rename = await inspect("rename_custom_role", { roleId, displayName: "Final role" });
+    const grants = await inspect("replace_role_grants", { roleId, permissions: ["forum.reply.create"] });
+    const assignment = await inspect("assign_user_role", { roleId, userId: target });
+    const steps = [createdBy, rename, grants, assignment];
+    expect((await db.query("select id from authz_roles where slug=$1", [slug])).rowCount).toBe(0);
+    expect(await plan("prepare_task", { mode: "single", targets: [{ steps: [rename] }] })).toMatchObject({ status: "conflict", code: "created-target-predecessor-required" });
+    expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [rename, createdBy] }] })).toMatchObject({ status: "conflict" });
+    expect(await plan("prepare_task", { mode: "bulk", targets: [{ steps: [createdBy] }, { steps: [rename] }] })).toMatchObject({ status: "conflict" });
+    expect(await plan("inspect_lift_measure", { measureId: roleId, reason: "Wrong producer" })).toMatchObject({ status: "denied" });
+    expect(await plan("inspect_delete_custom_role", { roleId: { createdBy: crypto.randomUUID() } })).toMatchObject({ status: "denied" });
+    const prepared = await plan("prepare_task", { mode: "compound", targets: [{ steps }] });
+    if (prepared.status !== "read-ok") throw new Error("Preparation missing");
+    const taskId = String(prepared.result.taskId);
+    const saved = await store.readArtifact(taskId, grant);
+    const manifest = await readPreparedTask(saved?.artifact, grant.id, taskId);
+    if (!manifest) throw new Error("Manifest missing");
+    expect(manifest.targets[0].steps[1]).toMatchObject({ args: { roleId }, after: [0], target: { kind: "role-from-receipt", id: createdBy } });
+    expect(JSON.stringify(prepared.result)).not.toContain('"name":"facts"');
+    expect((await db.query("select id from authz_roles where slug=$1", [slug])).rowCount).toBe(0);
+    await expect(dispatch(manifest, 0, 1)).rejects.toMatchObject({ code: "previous-step-pending" });
+    const first = await dispatch(manifest);
+    expect(first).toMatchObject({ status: "committed", changed: true, target: { kind: "role", id: first.commandId } });
+    const actual = String(first.commandId);
+    expect(actual).not.toBe(createdBy);
+    expect(await dispatch(manifest, 0, 1)).toMatchObject({ status: "committed", target: { kind: "role", id: actual } });
+    expect(await dispatch(manifest, 0, 2)).toMatchObject({ status: "committed", target: { kind: "role", id: actual } });
+    const assigned = await dispatch(manifest, 0, 3);
+    expect(assigned).toMatchObject({ status: "committed", target: { kind: "user", id: target } });
+    expect(await dispatch(manifest, 0, 3)).toEqual(assigned);
+    const current = await new PostgresAuthorizationRepository(pool, owner).resolveUser(target);
+    expect(current.role).toMatchObject({ id: actual, slug, displayName: "Final role" });
+    expect(current.grants).toEqual(["forum.reply.create"]);
+    expect((await db.query("select action from admin_history where target_id=$1 order by position", [actual])).rows.map(row => row.action))
+      .toEqual(["role.created", "role.renamed", "role.grantsChanged"]);
+    expect((await db.query("select id from authz_roles where id=$1", [createdBy])).rowCount).toBe(0);
+
+    // A second, independently approved creation can be deleted by its result
+    // without choosing an existing role from live state.
+    const disposable = await inspect("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Disposable" });
+    const deletion = await inspect("delete_custom_role", { roleId: { createdBy: disposable } });
+    const removal = await plan("prepare_task", { mode: "compound", targets: [{ steps: [disposable, deletion] }] });
+    if (removal.status !== "read-ok") throw new Error("Deletion preparation missing");
+    const removeId = String(removal.result.taskId);
+    const removeManifest = await readPreparedTask((await store.readArtifact(removeId, grant))?.artifact, grant.id, removeId);
+    if (!removeManifest) throw new Error("Deletion manifest missing");
+    const made = await dispatch(removeManifest);
+    expect(await dispatch(removeManifest, 0, 1)).toMatchObject({ status: "committed", target: made.target });
+    expect((await db.query("select id from authz_roles where id=$1", [made.commandId])).rowCount).toBe(0);
+  });
+
+  it("prepares a new measure and its exact future changes and lift in one task", async () => {
+    const plan = planning();
+    const creation = await plan("inspect_create_measure", { userId: target, restrictions: ["replies.create"], expiresAt: null, reason: "Planned create" });
+    if (creation.status !== "read-ok") throw new Error("Creation inspection missing");
+    const createdBy = String(creation.result.inspectionId), measureId = { createdBy };
+    const changed = await plan("inspect_change_measure", { measureId, restrictions: ["topics.create"], expiresAt: null, reason: "Planned change" });
+    const lifted = await plan("inspect_lift_measure", { measureId, reason: "Planned lift" });
+    if (changed.status !== "read-ok" || lifted.status !== "read-ok") throw new Error("Dependent inspection missing");
+    const prepared = await plan("prepare_task", { mode: "compound", targets: [{ steps: [createdBy, changed.result.inspectionId, lifted.result.inspectionId] }] });
+    if (prepared.status !== "read-ok") throw new Error("Preparation missing");
+    const taskId = String(prepared.result.taskId);
+    const manifest = await readPreparedTask((await store.readArtifact(taskId, grant))?.artifact, grant.id, taskId);
+    if (!manifest) throw new Error("Manifest missing");
+    expect(manifest.targets[0].steps.map(step => step.after ?? [])).toEqual([[], [0], [0, 1]]);
+    expect((await db.query("select id from user_measures where target_user_id=$1", [target])).rowCount).toBe(0);
+    const first = await dispatch(manifest);
+    expect(first).toMatchObject({ status: "committed", version: "1", target: { kind: "measure", id: first.commandId } });
+    const actual = String(first.commandId);
+    expect(await dispatch(manifest, 0, 1)).toMatchObject({ status: "committed", version: "2", target: first.target });
+    const final = await dispatch(manifest, 0, 2);
+    expect(final).toMatchObject({ status: "committed", version: "3", target: first.target, appealId: null, appealOutcome: null });
+    expect(await dispatch(manifest, 0, 2)).toEqual(final);
+    expect((await db.query("select version,lifted_at from user_measures where id=$1", [actual])).rows[0])
+      .toMatchObject({ version: 3, lifted_at: expect.any(Date) });
+    expect((await db.query("select action from admin_history where target_id=$1 order by position", [actual])).rows.map(row => row.action))
+      .toEqual(["measure.created", "measure.changed", "measure.lifted"]);
+  });
+
+  it("rejects a forged creation receipt or intervening web mutation rather than retargeting a dependent step", async () => {
+    const plan = planning();
+    const creation = await plan("inspect_create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Original" });
+    if (creation.status !== "read-ok") throw new Error("Creation inspection missing");
+    const createdBy = String(creation.result.inspectionId);
+    const rename = await plan("inspect_rename_custom_role", { roleId: { createdBy }, displayName: "Should not execute" });
+    if (rename.status !== "read-ok") throw new Error("Rename inspection missing");
+    const prepared = await plan("prepare_task", { mode: "compound", targets: [{ steps: [createdBy, rename.result.inspectionId] }] });
+    if (prepared.status !== "read-ok") throw new Error("Preparation missing");
+    const taskId = String(prepared.result.taskId);
+    const saved = await store.readArtifact(taskId, grant);
+    const manifest = await readPreparedTask(saved?.artifact, grant.id, taskId);
+    if (!manifest) throw new Error("Manifest missing");
+    const forged = structuredClone(manifest);
+    forged.targets[0].steps[1].args.roleId = { createdBy: crypto.randomUUID() };
+    forged.digest = await sha256Text(canonicalJson({ version: 1, grantId: grant.id, mode: forged.mode, targets: forged.targets }));
+    expect(await readPreparedTask(forged, grant.id, taskId)).toBeNull();
+    const first = await dispatch(manifest);
+    expect(first.status).toBe("committed");
+    const prior = (await db.query("select result from forum_control_request where id=$1", [first.requestId])).rows[0].result;
+    const historyCount = async () => (await db.query("select count(*)::int n from admin_history")).rows[0].n;
+    const before = await historyCount();
+    const wrongId = crypto.randomUUID();
+    for (const altered of [
+      { ...prior, target: { kind: "role", id: wrongId } },
+      { ...prior, target: { kind: "measure", id: first.commandId } },
+      { ...prior, commandId: wrongId },
+      { ...prior, eventId: wrongId },
+      { ...prior, taskId: wrongId },
+      { ...prior, op: "create_measure" },
+      { ...prior, target: undefined },
+    ]) {
+      await db.query("update forum_control_request set result=$2::jsonb where id=$1", [first.requestId, JSON.stringify(altered)]);
+      try {
+        await expect(dispatch(manifest, 0, 1)).rejects.toMatchObject({ status: "stale" });
+        expect((await db.query("select count(*)::int n from forum_control_request where task_id=$1 and step_index=1", [taskId])).rows[0].n).toBe(0);
+        expect(await historyCount()).toBe(before);
+      } finally {
+        await db.query("update forum_control_request set result=$2::jsonb where id=$1", [first.requestId, JSON.stringify(prior)]);
+      }
+    }
+    await webAuthorization.renameCustomRole(owner, String(first.commandId), { displayName: "Intervening web change" });
+    const webCount = await historyCount();
+    expect(await dispatch(manifest, 0, 1)).toMatchObject({ status: "stale" });
+    expect(await historyCount()).toBe(webCount);
+    expect((await db.query("select display_name from authz_roles where id=$1", [first.commandId])).rows[0].display_name).toBe("Intervening web change");
+  });
+
   it("runs every authorization command through the native writer, advancing compound facts and preserving no-op/replay", async () => {
     const created = await single("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Role A" });
     const roleId = (created.target as { id: string }).id;
