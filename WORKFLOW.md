@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD, G-F12–G-F13 correction handed off to Мира.** Stable exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; three fixture/test files changed, production unchanged, accepted F unchanged. Author self-check completed; native counter/runtime verification pending coordinator. G-F01–G-F11 remain source-closed. Stage H blocked.
+**Stage G #411 — exhaustive source review PASS; coordinator CI/acceptance authorized.** Exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97` прошёл новый whole-Stage source/contract review после G-F12/G-F13 correction без открытых confirmed source findings. Runtime PASS ещё не заявлен. Stage H blocked до итогового checkpoint.
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
-- Coordinator checkpoint G — HOLD on `6b32c1bcc539e0a23822e76c5956c8b2a01be537`: source review PASS; runtime found G-F12–G-F13. CI checks SUCCESS; CI database FAILURE only on G-F12; 10/10 sibling connected/regression acceptance SUCCESS; Forum-control acceptance FAILURE only at G-F13 final token mint.
+- Coordinator checkpoint G — exhaustive source review PASS on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; G-F01–G-F13 source-closed. Coordinator CI/acceptance разрешены на этом exact head; итоговый PASS/HOLD только после проверки всех реально запущенных runs.
 - По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Мира принимает единый G-F12–G-F13 correction package на exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. [Correction evidence](stages/G/CORRECTION.md). Полный whole-Stage source/blast-radius review, затем применимые CI/acceptance только после source-clean checkpoint. Лена CI/acceptance не запускает. Проверить all-13 parity и фактический native token counter/финальный OAuth tail; Stage H только после PASS G.
+Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #411 exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`, затем проверяет все реально запущенные workflow/job/acceptance результаты и обязательные Stage-G/final-session markers. При failure сначала завершить диагностику всего runtime pass и собрать единый correction package; при clean exact-head evidence — итоговый coordinator checkpoint Stage G. Stage H до этого не начинать.
 
 ## Независимая финальная проверка
 
