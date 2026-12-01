@@ -48,10 +48,12 @@ export async function action({ request, context }: { request: Request; context: 
     if (session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     await deps.assertActive(session.user.id);
     const disclosure = await deps.disclosure(session.user.id);
-    const result = await navigateConsultant(input, session.user.id, disclosure, deps, request.signal);
+    let usedU4 = false;
+    const result = await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; });
     if (request.signal.aborted) return failure(401, "unauthenticated");
-    if (result.moreHref !== undefined || result.cards.some(card => card.evidence !== undefined || card.labelKey.startsWith("retrievalSuggested"))) {
+    if (usedU4) {
       await deps.assertActive(session.user.id);
+      if (!await deps.freshSession(session)) return failure(401, "unauthenticated");
     }
     if (request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     return Response.json(result, { headers: privacy });

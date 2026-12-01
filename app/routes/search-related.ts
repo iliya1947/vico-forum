@@ -3,7 +3,7 @@ import { authSessionForRequest } from "../auth/request-context";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { requireSameOrigin } from "../forum/mutations.server";
-import { forumRetrievalForRequest, forumRetrievalAdmissionContext } from "../forum/request-context";
+import { forumRetrievalForRequest, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext } from "../forum/request-context";
 import { localeContext } from "../localization/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
@@ -58,7 +58,8 @@ export async function action({ request, params, context }: {
   const query = await readQuery(request);
   if (!query || !params.locale) return failure(400, "invalid");
   const assertActive = context.get(forumRetrievalAdmissionContext);
-  if (!assertActive) return failure(503, "unavailable");
+  const freshSession = context.get(forumRetrievalSessionFreshnessContext);
+  if (!assertActive || !freshSession) return failure(503, "unavailable");
   const locale = context.get(localeContext).translationLocale;
   try {
     await assertActive(session.user.id);
@@ -69,7 +70,7 @@ export async function action({ request, params, context }: {
     const lexicalIds = new Set(result.lexical.items.map(item => item.id));
     const cards = publicRetrievalCards(locale, result.ranked.filter(item => !lexicalIds.has(item.source.id)), SEARCH_RELATED_LIMIT);
     await assertActive(session.user.id);
-    if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
+    if (!await freshSession(session) || request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     return Response.json({ query, cards } satisfies SearchRelatedResponse, { headers: privacy });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return failure(401, "unauthenticated");

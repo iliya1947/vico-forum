@@ -5,7 +5,7 @@ import { isBoundOwner } from "../authorization/owner";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { AuthorizationNotFoundError } from "../../db/authorization-repository";
 import { AccountMissingError } from "../../db/account-state";
-import { forumReaderForRequest, forumRetrievalContext } from "../forum/request-context";
+import { forumReaderForRequest, forumRetrievalContext, forumRetrievalFreshAuthorizationContext, forumRetrievalSessionFreshnessContext } from "../forum/request-context";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { localeContext } from "../localization/request-context";
 import { administrativeRoutingForRequest } from "../administrative-routing/request-context";
@@ -17,14 +17,19 @@ export function createConsultantDependencies(context: RouterContextProvider,
   return {
     enabled, assertActive,
     session: () => authSessionForRequest(context),
+    async freshSession(session: NonNullable<ReturnType<typeof authSessionForRequest>>) {
+      const read = context.get(forumRetrievalSessionFreshnessContext);
+      return read ? read(session) : false;
+    },
     locale: () => context.get(localeContext).translationLocale,
     routing: () => administrativeRoutingForRequest(context),
     reader: () => forumReaderForRequest(context),
     retrieval: () => context.get(forumRetrievalContext),
     restrictions: (actor: string) => measureRestrictionsForPresentation(context, actor),
-    async disclosure(actor: string) {
+    async disclosure(actor: string, fresh = false) {
       try {
-        const snapshot = await authorizationForRequest(context).forUser(actor).resolve();
+        const read = context.get(forumRetrievalFreshAuthorizationContext);
+        const snapshot = fresh ? (read ? await read(actor) : null) : await authorizationForRequest(context).forUser(actor).resolve();
         return projectDisclosure(snapshot, isBoundOwner(actor, context.get(authorizationOwnerContext)));
       } catch (error) {
         if (error instanceof AuthorizationUnavailableError) return projectDisclosure(null, false);

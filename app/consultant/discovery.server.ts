@@ -89,12 +89,13 @@ function editorIntent(question: string): EditorIntent | null {
  * A proposed title is the user's explicit topic phrase, not an invented
  * summary or copied title. Tags and placement require verified public evidence. */
 export async function suggestConsultantEditor(input: ConsultantRequest, actor: string, disclosure: Disclosure,
-  deps: ConsultantDependencies, signal?: AbortSignal): Promise<ConsultantCard[] | null> {
+  deps: ConsultantDependencies, signal?: AbortSignal, onU4?: () => void): Promise<ConsultantCard[] | null> {
   if (input.page.kind !== "editor") return null;
   const intent = editorIntent(input.question);
   if (!intent) return null;
   const retrieval = deps.retrieval();
   if (!retrieval) return null;
+  onU4?.();
   if (!disclosure.complete || !disclosure.permissions.has("forum.topic.create") ||
     (await deps.restrictions(actor)).has("topics.create") || !intent.term) return [];
   const page = input.page;
@@ -110,7 +111,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
   }
   const finalize = async (cards: ConsultantCard[]) => {
     if (!cards.length || signal?.aborted) return [];
-    const current = await deps.disclosure(actor);
+    const current = await deps.disclosure(actor, true);
     return current.complete && current.permissions.has("forum.topic.create") &&
       !(await deps.restrictions(actor)).has("topics.create") ? cards : [];
   };

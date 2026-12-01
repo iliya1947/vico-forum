@@ -84,7 +84,7 @@ export function permittedNavigationCatalog(actor: string, disclosure: Disclosure
   return entries.filter(entry => entry.allowed && admitsLayer(disclosure, entry.layer) && (disclosure.complete || entry.public));
 }
 
-export async function navigateConsultant(input: ConsultantRequest, actor: string, disclosure: Disclosure, deps: ConsultantDependencies, signal?: AbortSignal): Promise<ConsultantResult> {
+export async function navigateConsultant(input: ConsultantRequest, actor: string, disclosure: Disclosure, deps: ConsultantDependencies, signal?: AbortSignal, onU4?: () => void): Promise<ConsultantResult> {
   const locale = deps.locale();
   const has = (key: PermissionKey) => disclosure.permissions.has(key);
   const permitted = permittedNavigationCatalog(actor, disclosure, deps);
@@ -112,7 +112,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
 
   if (disclosure.complete && deps.retrieval()) {
     try {
-      const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps, signal);
+      const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps, signal, onU4);
       if (editorCards !== null) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
         turnId: input.turnId, kind: editorCards.length ? "navigation" : "fallback",
         cards: editorCards.length ? editorCards : fallback() };
@@ -120,6 +120,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
       // through the existing U1 discovery classifier; ordinary private navigation stays local.
       if (!followup && (discovery || !selected || selected.feature === "search")) {
         const term = consultantDiscoveryTerm(input);
+        if (term) onU4?.();
         const found = term ? await discoverConsultantTopics(input, term, deps, signal) : null;
         if (found) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
           turnId: input.turnId, kind: found.cards.length ? "navigation" : "fallback",

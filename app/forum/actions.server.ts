@@ -24,7 +24,7 @@ import { visibilityActionFailure, visibilityTopicAction } from "./visibility-act
 import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
-import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext } from "./request-context";
+import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext } from "./request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { publicRetrievalCards } from "./retrieval-presentation";
 import { HELP_SIMILAR_LIMIT, SEARCH_RELATED_LIMIT, HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, isHelpRetrievalRequestId } from "./retrieval-contract";
@@ -109,6 +109,7 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       };
       const session = authSessionForRequest(context);
       const assertActive = context.get(forumRetrievalAdmissionContext);
+      const freshSession = context.get(forumRetrievalSessionFreshnessContext);
       const requestId = formData.get(HELP_RETRIEVAL_REQUEST_FIELD);
       const expectedBinding = formData.get(HELP_RETRIEVAL_BINDING_FIELD);
       const binding = retrieval.semanticEnabled && session && assertActive && isHelpRetrievalRequestId(requestId)
@@ -119,6 +120,7 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
         const { items: results } = await retrieval.lexicalSearch(searchRequest);
         return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
       }
+      if (!freshSession) return mutationFailure("unavailable", 503);
       if (expectedBinding !== binding) return mutationFailure("conflict", 409);
       const expiresAt = session.session.expiresAt;
       if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || request.signal.aborted) return mutationFailure("unauthenticated", 401);
@@ -135,11 +137,11 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       // only the explicit bounded title crosses the fixture query boundary.
       await assertActive(session.user.id);
       if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
-      const forbiddenNow = await requireForumPermission(context, "forum.topic.create");
+      const forbiddenNow = await requireForumPermission(context, "forum.topic.create", true);
       if (forbiddenNow) return forbiddenNow;
       if ((await measureRestrictionsForPresentation(context, session.user.id)).has("topics.create"))
         return mutationFailure("forbidden", 403);
-      if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
+      if (!await freshSession(session) || request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
       return helpSimilarQuestionsResult(results.length || related.length ? "results" : "empty", draft, results, 200,
         related.length ? { requestId, cards: related, actorId: session.user.id, binding, locale } : undefined);
     } catch (error) {

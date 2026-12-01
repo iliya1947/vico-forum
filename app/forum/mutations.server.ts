@@ -14,7 +14,8 @@ import { ForumWriteRateLimitError } from "../../db/forum-write-policy";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
-import { forumWriterForRequest } from "./request-context";
+import { forumWriterForRequest, forumRetrievalFreshAuthorizationContext } from "./request-context";
+import { AuthorizationNotFoundError } from "../../db/authorization-repository";
 import { authorizationForRequest } from "../authorization/request-context";
 import type { PermissionKey } from "../authorization/catalog";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
@@ -189,14 +190,17 @@ export async function runSourceLocaleCorrection<T>(
   }
 }
 
-export async function requireForumPermission(context: RouterContextProvider, permission: PermissionKey) {
+export async function requireForumPermission(context: RouterContextProvider, permission: PermissionKey, fresh = false) {
   const session = authSessionForRequest(context);
   if (!session) return mutationFailure("unauthenticated", 401);
   try {
-    if (!(await authorizationForRequest(context).forUser(session.user.id).has(permission))) {
-      return mutationFailure("forbidden", 403);
-    }
+    const read = context.get(forumRetrievalFreshAuthorizationContext);
+    if (fresh && !read) return mutationFailure("unavailable", 503);
+    const allowed = fresh && read ? (await read(session.user.id)).effectivePermissions.includes(permission)
+      : await authorizationForRequest(context).forUser(session.user.id).has(permission);
+    if (!allowed) return mutationFailure("forbidden", 403);
   } catch (error) {
+    if (fresh && error instanceof AuthorizationNotFoundError && error.message === "user does not exist") return mutationFailure("unauthenticated", 401);
     if (error instanceof AuthorizationUnavailableError) return mutationFailure("unavailable", 503);
     throw error;
   }
