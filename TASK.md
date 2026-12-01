@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Лена (coordinator HOLD correction)**, Draft #412 exact `985fc58b12659c1e4058c30bafb0f7cef7135009`. Full source review found no other blocker; CI `46737231591` database SUCCESS, checks stopped at 10 P3 lint errors. Downstream checks pending correction/rerun.
+- Активно: **P3 interaction matrix → Мира (corrected-head coordinator checkpoint)**, Draft #412 exact `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`; all ten returned lint findings addressed; author source self-check complete; corrected-head coordinator review/checks pending.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD pending Lena correction and full same-head CI rerun; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD pending corrected-head coordinator review and full CI rerun; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
