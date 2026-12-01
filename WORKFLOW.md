@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD, correction in progress (Лена).** G-F01–G-F06 source-closed on reviewed `90b50e87`; G-F07–G-F11 remain one open package. WIP exact head `9e493e8377092b6d811bb84fe08f4145d15753af`: implementation blocks G-F07–G-F11 recorded, including remaining F08 parity; whole-stage author self-check pending. No handoff or CI/acceptance. Stage H blocked.
+**Stage G #411 — HOLD, correction package handed off to Мира.** G-F07–G-F11 implementation and cumulative author source self-check completed by Лена at stable exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`; accepted F base unchanged. All G requirements remain subject to coordinator exact-head review; no CI/acceptance launched by Лена. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена продолжает **единый correction package G-F07–G-F11** по `stages/G/REVIEW.md`. Implementation blocks G-F07–G-F11 recorded in [CORRECTION.md](stages/G/CORRECTION.md). Следующая подзадача по команде владельца — полный cumulative Stage G author source self-check against PLAN/product/current source of truth, including all 11 findings, changed files and reverse consumers, regression/fixture/schema/type contracts, receipt/replay/reference/privacy boundaries and browser budget ledger. Исправить все подтверждённые дефекты до handoff. Один final stable exact head передаётся Мире только после завершения всего пакета. CI/acceptance запрещены до полного source-review Миры без открытых findings; Stage H не начинать.
+Мира принимает единый correction package G-F07–G-F11 на exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`. [Author correction and self-check evidence](stages/G/CORRECTION.md). Следующий переход — полный coordinator source review всего Stage G против PLAN/product/current source of truth, всех 11 findings, изменённых файлов, reverse consumers, regression/fixture/schema/type contracts, receipt/replay/reference/privacy boundaries и browser budget ledger. CI/acceptance запускает Мира только после полного source-review без открытых findings. Stage H не начинать до PASS G; H/I остаются назначением Лёвы.
 
 ## Независимая финальная проверка
 
