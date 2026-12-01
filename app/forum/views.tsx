@@ -16,8 +16,7 @@ import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { subscribeAuthSessionChanged } from "../auth/session-change";
+import { useEffect, useRef, useState } from "react";
 import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -73,8 +72,8 @@ import {
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { ConsultantEntry } from "../consultant/panel";
-import { RelatedTopicCards, SearchRelatedResults } from "./retrieval-view";
-import type { SearchRelatedAdmission } from "./retrieval-contract";
+import { RelatedTopicCards, SearchRelatedResults, useHelpRelatedFence } from "./retrieval-view";
+import { HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, type SearchRelatedAdmission } from "./retrieval-contract";
 import { attributedQuoteMarkdown } from "./quote-markdown";
 
 export function HomeView({
@@ -1113,35 +1112,11 @@ export function HelpSolutionsView({
   const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
-  const questionActor = useHeaderAuthUser()?.id ?? null;
-  const questionScope = JSON.stringify([locale, questionActor]);
-  const boundary = useMatches().find(match => match.id === "routes/locale-boundary")?.loaderData as
-    { consultantIdentity?: { binding?: string | null } } | undefined;
-  const helpRevalidator = useRevalidator();
+  const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
   const related = similarAction?.related;
-  const [invalidatedRelated, setInvalidatedRelated] = useState<HelpSimilarQuestionsActionData | undefined>();
-  const invalidateRelated = () => { if (related) setInvalidatedRelated(similarAction); };
-  useLayoutEffect(() => {
-    if (related && (helpRevalidator.state !== "idle" || !canAskQuestion || related.actorId !== questionActor ||
-      related.binding !== boundary?.consultantIdentity?.binding || related.locale !== locale)) {
-      setInvalidatedRelated(similarAction);
-    }
-  }, [similarAction, related, helpRevalidator.state, canAskQuestion, questionActor, boundary?.consultantIdentity?.binding, locale]);
-  useEffect(() => {
-    if (!related) return;
-    const invalidate = () => setInvalidatedRelated(similarAction);
-    const visibility = () => { if (document.visibilityState === "hidden") invalidate(); };
-    const unsubscribe = subscribeAuthSessionChanged(invalidate);
-    window.addEventListener("blur", invalidate);
-    document.addEventListener("visibilitychange", visibility);
-    return () => {
-      unsubscribe(); window.removeEventListener("blur", invalidate);
-      document.removeEventListener("visibilitychange", visibility);
-    };
-  }, [similarAction, related]);
-  const showRelated = !!related && similarAction !== invalidatedRelated && canAskQuestion &&
-    related.actorId === questionActor && related.binding === boundary?.consultantIdentity?.binding &&
-    related.locale === locale && navigation.state === "idle" && helpRevalidator.state === "idle";
+  const relatedFence = useHelpRelatedFence(locale, canAskQuestion && questionComposerOpen, related);
+  const retrievalRequestField = useRef<HTMLInputElement>(null);
+  const showRelated = relatedFence.show;
   const [retainedQuestionScope, setRetainedQuestionScope] = useState<string | null>(
     canAskQuestion && questionComposerOpen ? questionScope : null,
   );
@@ -1357,13 +1332,22 @@ export function HelpSolutionsView({
           <Form
             id="help-question-create-form"
             method="post"
-            onInput={invalidateRelated}
-            onChange={invalidateRelated}
-            onSubmit={event => { if (!canAskQuestion) event.preventDefault(); }}
+            onInput={relatedFence.invalidate}
+            onChange={relatedFence.invalidate}
+            onSubmit={event => {
+              if (!canAskQuestion) { event.preventDefault(); return; }
+              const submitter = (event.nativeEvent as SubmitEvent).submitter;
+              const check = submitter instanceof HTMLButtonElement && submitter.name === "intent" &&
+                submitter.value === "checkSimilarHelpQuestions";
+              if (!check) relatedFence.invalidate();
+              if (retrievalRequestField.current) retrievalRequestField.current.value = check ? relatedFence.begin() : "";
+            }}
             className="forum-write-form help-question-create-form"
             aria-labelledby="help-question-create-heading"
             aria-busy={isQuestionFormBusy}
           >
+            <input type="hidden" name={HELP_RETRIEVAL_REQUEST_FIELD} ref={retrievalRequestField} defaultValue="" />
+            <input type="hidden" name={HELP_RETRIEVAL_BINDING_FIELD} value={relatedFence.binding} />
             <header className="forum-write-header">
               <div>
                 <p className="eyebrow">{t("authoringLabel")}</p>

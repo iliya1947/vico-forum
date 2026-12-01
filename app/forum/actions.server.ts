@@ -27,7 +27,8 @@ import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext } from "./request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { publicRetrievalCards } from "./retrieval-presentation";
-import { HELP_SIMILAR_LIMIT, SEARCH_RELATED_LIMIT } from "./retrieval-contract";
+import { HELP_SIMILAR_LIMIT, SEARCH_RELATED_LIMIT, HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, isHelpRetrievalRequestId } from "./retrieval-contract";
+import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
@@ -108,14 +109,22 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       };
       const session = authSessionForRequest(context);
       const assertActive = context.get(forumRetrievalAdmissionContext);
-      const binding = retrieval.semanticEnabled && session && assertActive ? await consultantSessionBinding(session) : null;
-      if (!retrieval.semanticEnabled || !session || !assertActive || !binding) {
+      const requestId = formData.get(HELP_RETRIEVAL_REQUEST_FIELD);
+      const expectedBinding = formData.get(HELP_RETRIEVAL_BINDING_FIELD);
+      const binding = retrieval.semanticEnabled && session && assertActive && isHelpRetrievalRequestId(requestId)
+        ? await consultantSessionBinding(session) : null;
+      // Old/no-JS forms retain the native Help contract. A correlated hybrid
+      // request must match the actual admitted session, not merely the actor.
+      if (!retrieval.semanticEnabled || !session || !assertActive || !binding || !isHelpRetrievalRequestId(requestId)) {
         const { items: results } = await retrieval.lexicalSearch(searchRequest);
         return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
       }
+      if (expectedBinding !== binding) return mutationFailure("conflict", 409);
       const expiresAt = session.session.expiresAt;
       if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || request.signal.aborted) return mutationFailure("unauthenticated", 401);
       await assertActive(session.user.id);
+      if ((await measureRestrictionsForPresentation(context, session.user.id)).has("topics.create"))
+        return mutationFailure("forbidden", 403);
       const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT + SEARCH_RELATED_LIMIT, request.signal);
       if (hybrid.lexical.scope !== "help") throw new Error("unexpected retrieval scope");
       const results = hybrid.lexical.items;
@@ -128,8 +137,11 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
       const forbiddenNow = await requireForumPermission(context, "forum.topic.create");
       if (forbiddenNow) return forbiddenNow;
+      if ((await measureRestrictionsForPresentation(context, session.user.id)).has("topics.create"))
+        return mutationFailure("forbidden", 403);
+      if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
       return helpSimilarQuestionsResult(results.length || related.length ? "results" : "empty", draft, results, 200,
-        related.length ? { cards: related, actorId: session.user.id, binding, locale } : undefined);
+        related.length ? { requestId, cards: related, actorId: session.user.id, binding, locale } : undefined);
     } catch (error) {
       if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return mutationFailure("unauthenticated", 401);
       if (error instanceof ForumStorageUnavailableError || error instanceof AccountStateUnavailableError) {
@@ -186,7 +198,7 @@ function helpSimilarQuestionsResult(
 ) {
   return data<HelpSimilarQuestionsActionData>(
     { operation: "helpSimilarQuestions", outcome, draft, results, ...(related?.cards.length ? { related } : {}) },
-    { status },
+    { status, ...(related?.cards.length ? { headers: { "Cache-Control": "private, no-store" } } : {}) },
   );
 }
 

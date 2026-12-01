@@ -69,6 +69,7 @@ export type HelpSimilarQuestionsActionData = {
   draft: HelpQuestionDraft;
   results: readonly HelpSimilarQuestionResult[];
   related?: {
+    requestId: string;
     cards: readonly import("./retrieval-presentation").PublicRetrievalCard[];
     actorId: string;
     binding: string;

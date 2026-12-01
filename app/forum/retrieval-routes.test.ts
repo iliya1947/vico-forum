@@ -3,6 +3,8 @@ import { RouterContextProvider } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { action as searchRelated, loader as searchRelatedLoader } from "../routes/search-related";
 import { authSessionContext, type AuthSession } from "../auth/request-context";
+import { userMeasureContext } from "../measures/request-context";
+import type { UserMeasureRestrictionId } from "../admin/user-measure-restrictions";
 import { authorizationContext } from "../authorization/request-context";
 import { localeContext } from "../localization/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
@@ -37,6 +39,8 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
   context.set(forumRetrievalAdmissionContext, assertActive);
   const has = vi.fn(async () => options.permission !== false);
   context.set(authorizationContext, { forUser: () => ({ has }) } as never);
+  const restrictions = vi.fn<() => Promise<UserMeasureRestrictionId[]>>(async () => []);
+  context.set(userMeasureContext, { activeRestrictions: restrictions } as never);
   const native = source("native", "EPIPE", "section");
   const related = source("related", "Broken stream", "section");
   const help = source("help", "Broken pipe in Help", null);
@@ -61,7 +65,7 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     }),
   });
   context.set(forumRetrievalContext, service);
-  return { context, lookup, search, helpSearch, assertActive, has, binding: await consultantSessionBinding(signed) };
+  return { context, lookup, search, helpSearch, assertActive, has, restrictions, binding: await consultantSessionBinding(signed) };
 }
 function relatedRequest(binding: string | null, body: unknown = { query: "EPIPE" }, overrides: Record<string, string> = {}) {
   return new Request(origin + "/en/search/related", { method: "POST",
@@ -69,10 +73,12 @@ function relatedRequest(binding: string | null, body: unknown = { query: "EPIPE"
       [CONSULTANT_EXPECTED_ACTOR_HEADER]: "actor", [CONSULTANT_EXPECTED_SESSION_HEADER]: binding ?? "", ...overrides },
     body: JSON.stringify(body) });
 }
-function checkHelp() {
+const helpRequestId = "12345678-1234-4234-9234-123456789abc";
+function checkHelp(binding?: string | null) {
   const body = new FormData();
   body.set("intent", "checkSimilarHelpQuestions"); body.set("title", " EPIPE ");
   body.set("body", "private draft canary"); body.set("tags", "node");
+  if (binding !== undefined) { body.set("retrievalRequestId", helpRequestId); body.set("retrievalSessionBinding", binding ?? ""); }
   return new Request(origin + "/en/categories/help-solutions", { method: "POST", headers: { Origin: origin }, body });
 }
 
@@ -132,9 +138,9 @@ describe("U4 signed-in progressive retrieval resource", () => {
 describe("U4 guarded Help similarity", () => {
   it("preserves the draft only for native lexical checking and returns no ordinary forum candidate", async () => {
     const env = await setup();
-    const result = await helpSolutionsCategoryAction({ request: checkHelp(), params: { locale: "en", categoryId: "help-solutions" }, context: env.context });
+    const result = await helpSolutionsCategoryAction({ request: checkHelp(env.binding), params: { locale: "en", categoryId: "help-solutions" }, context: env.context });
     expect(result).toMatchObject({ data: { outcome: "results", results: [],
-      related: { actorId: "actor", binding: env.binding, locale: "en", cards: [{ id: "help", href: "/en/topics/help" }] } }, init: { status: 200 } });
+      related: { requestId: helpRequestId, actorId: "actor", binding: env.binding, locale: "en", cards: [{ id: "help", href: "/en/topics/help" }] } }, init: { status: 200 } });
     expect(env.lookup).toHaveBeenCalledWith("help", "EPIPE", expect.any(AbortSignal));
     expect(env.helpSearch).toHaveBeenCalledWith({ title: "EPIPE", body: "private draft canary", tags: ["node"] }, 5);
     expect(env.search).not.toHaveBeenCalled();
@@ -149,7 +155,22 @@ describe("U4 guarded Help similarity", () => {
     expect(disabled.assertActive).not.toHaveBeenCalled();
     const env = await setup();
     env.has.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
-    expect(await helpSolutionsCategoryAction({ request: checkHelp(), params: { locale: "en", categoryId: "help-solutions" }, context: env.context }))
+    expect(await helpSolutionsCategoryAction({ request: checkHelp(env.binding), params: { locale: "en", categoryId: "help-solutions" }, context: env.context }))
       .toMatchObject({ data: { error: "forbidden" }, init: { status: 403 } });
+  });
+
+  it("requires a current explicit similarity submission and checks authoring restrictions before and after lookup", async () => {
+    const env = await setup();
+    const action = (binding?: string | null) => helpSolutionsCategoryAction({
+      request: checkHelp(binding), params: { locale: "en", categoryId: "help-solutions" }, context: env.context,
+    });
+    expect(await action()).toMatchObject({ data: { outcome: "empty", results: [] }, init: { status: 200 } });
+    expect(await action("obsolete-session")).toMatchObject({ data: { error: "conflict" }, init: { status: 409 } });
+    env.restrictions.mockResolvedValueOnce(["topics.create"]);
+    expect(await action(env.binding)).toMatchObject({ data: { error: "forbidden" }, init: { status: 403 } });
+    expect(env.lookup).not.toHaveBeenCalled();
+    env.restrictions.mockResolvedValueOnce([]).mockResolvedValueOnce(["topics.create"]);
+    expect(await action(env.binding)).toMatchObject({ data: { error: "forbidden" }, init: { status: 403 } });
+    expect(env.lookup).toHaveBeenCalledTimes(1);
   });
 });

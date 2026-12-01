@@ -1,11 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Link, useLocation, useNavigation, useRevalidator } from "react-router";
+import { Link, useLocation, useMatches, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { subscribeAuthSessionChanged } from "../auth/session-change";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
 import { forumTopicPath } from "./paths";
-import { SEARCH_RELATED_LIMIT, searchRelatedPath, type SearchRelatedAdmission } from "./retrieval-contract";
+import { SEARCH_RELATED_LIMIT, searchRelatedPath, HELP_RETRIEVAL_REQUEST_FIELD, type SearchRelatedAdmission } from "./retrieval-contract";
+import type { HelpSimilarQuestionsActionData } from "./mutations.server";
 import { isRetrievalRouteId, RETRIEVAL_PUBLIC_EVIDENCE_LIMIT, type PublicRetrievalCard } from "./retrieval-presentation";
 
 const reasonKeys = new Set<string>(["helpSolutionsSimilarMatchTitle", "helpSolutionsSimilarMatchTags",
@@ -127,4 +128,65 @@ export function SearchRelatedResults({ locale, query, admission, edited, lexical
   return cards.length ? <section className="search-results" aria-label={t("retrievalRelatedHeading")}>
     <h2>{t("retrievalRelatedHeading")}</h2><RelatedTopicCards cards={cards} />
   </section> : null;
+}
+
+type HelpFence = {
+  requestId: string; actorId: string; binding: string; locale: string;
+  settled?: { locationKey: string; observation: string };
+};
+/** Only the current explicit Help similarity submit may publish supplementary
+ * evidence. Native lexical form and draft state are independent of this fence. */
+export function useHelpRelatedFence(locale: string, enabled: boolean, related: HelpSimilarQuestionsActionData["related"]) {
+  const actorId = useHeaderAuthUser()?.id;
+  const boundary = useMatches().find(match => match.id === "routes/locale-boundary")?.loaderData as
+    { authUser?: { id: string } | null; consultantIdentity?: { binding: string | null; observation: string } } | undefined;
+  const binding = boundary?.consultantIdentity?.binding;
+  const observation = boundary?.consultantIdentity?.observation;
+  const location = useLocation();
+  const navigation = useNavigation();
+  const revalidator = useRevalidator();
+  const idle = navigation.state === "idle" && revalidator.state === "idle";
+  const [fence, setFence] = useState<HelpFence | null>(null);
+  const identity = !!actorId && actorId === boundary?.authUser?.id && !!binding && !!observation;
+  const valid = !!fence && enabled && identity && fence.actorId === actorId && fence.binding === binding && fence.locale === locale;
+  const matched = valid && related?.requestId === fence?.requestId && related?.actorId === actorId &&
+    related?.binding === binding && related?.locale === locale;
+  const invalidate = () => setFence(null);
+  useLayoutEffect(() => {
+    if (!fence) return;
+    if (!valid || revalidator.state !== "idle" || (fence.settled &&
+      (!idle || fence.settled.locationKey !== location.key || fence.settled.observation !== observation))) {
+      setFence(null);
+    } else if (!fence.settled && navigation.state !== "idle" &&
+      navigation.formData?.get(HELP_RETRIEVAL_REQUEST_FIELD) !== fence.requestId && !matched) {
+      setFence(null);
+    } else if (!fence.settled && idle && matched && observation) {
+      setFence({ ...fence, settled: { locationKey: location.key, observation } });
+    }
+  }, [fence, valid, matched, idle, revalidator.state, navigation.state, navigation.formData, location.key, observation]);
+  useLayoutEffect(() => {
+    const clear = () => setFence(null);
+    const visibility = () => { if (document.visibilityState === "hidden") clear(); };
+    const unsubscribe = subscribeAuthSessionChanged(clear);
+    window.addEventListener("blur", clear);
+    window.addEventListener("pagehide", clear);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      unsubscribe(); window.removeEventListener("blur", clear); window.removeEventListener("pagehide", clear);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
+  function begin(): string {
+    if (!enabled || !identity || !actorId || !binding || !idle || document.visibilityState === "hidden" ||
+      typeof crypto.randomUUID !== "function") {
+      invalidate();
+      return "";
+    }
+    const requestId = crypto.randomUUID();
+    setFence({ requestId, actorId, binding, locale });
+    return requestId;
+  }
+  return { binding: identity ? binding ?? "" : "", begin, invalidate,
+    show: !!(matched && idle && fence?.settled?.locationKey === location.key &&
+      fence.settled.observation === observation) };
 }
