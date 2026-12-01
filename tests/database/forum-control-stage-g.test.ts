@@ -5,7 +5,8 @@ import { PostgresOverviewRequests, type OverviewRequestRow } from "../../app/for
 import type { ForumControlOAuthConfig } from "../../app/forum-control/oauth-provider.server";
 import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
 import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
-import { canonicalJson, isRecord } from "../../app/forum-control/transport-wire.server";
+import { canonicalJson, isRecord, isReadTransportRequest } from "../../app/forum-control/transport-wire.server";
+import { createPreflight } from "../../app/forum-control/preflight.server";
 import { sha256Text } from "../../app/localization/fingerprint";
 import { readPreparedTask, taskDependenciesConflict, type PreparedManifest, type PreparedStep } from "../../app/forum-control/prepared-task.server";
 import { classifyReadFailure, createCanonicalReads, sameReadProjection } from "../../app/forum-control/canonical-reads.server";
@@ -103,6 +104,24 @@ async function createMeasure() {
   return (value.target as { id: string }).id;
 }
 
+function planning() {
+  const scopedUrl = new URL(url!);
+  scopedUrl.searchParams.set("options", "-c search_path=" + schema);
+  const reads = createCanonicalReads({ connectionString: scopedUrl.href, ownerUserId: owner, cursorSecret: "g-planning-fixture" });
+  const preflight = createPreflight(reads, "g-planning-fixture");
+  return async (tool: string, args: Record<string, unknown>) => {
+    const row = await store.register({ version: 1, tool, requestId: crypto.randomUUID(), arguments: args }, grant);
+    await receive(row);
+    const finished = await store.completeOverview(row.id,
+      (current, request) => preflight(request, current, store.readArtifact.bind(store)));
+    if (!finished?.finishedAt) throw new Error("Planning result missing");
+    await store.recordReceiptPublication(row.id, grant, row.receiptRef, "45");
+    const result = await store.readPublished(row.id, grant, row.receiptRef, "45", async () => true);
+    if (!result) throw new Error("Published planning result missing");
+    return result;
+  };
+}
+
 describe("Stage G canonical commands and transactional request receipts", () => {
   it("runs every authorization command through the native writer, advancing compound facts and preserving no-op/replay", async () => {
     const created = await single("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Role A" });
@@ -170,6 +189,148 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(await dispatch(frozen)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
     const rows = (await db.query("select display_name from authz_roles where slug=$1", [slug])).rows;
     expect(rows).toEqual([{ display_name: "Existing role" }]);
+  });
+
+  it("distinguishes missing or assigned authorization targets at inspection from post-preparation stale state", async () => {
+    const plan = planning();
+    const created = await single("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Vanishing role" });
+    const roleId = (created.target as { id: string }).id;
+    const inputs: Input[] = [
+      ["rename_custom_role", { roleId, displayName: "Never applied" }],
+      ["replace_role_grants", { roleId, permissions: ["forum.reply.create"] }],
+      ["assign_user_role", { roleId, userId: target }],
+    ];
+    const frozen: PreparedManifest[] = [];
+    for (const input of inputs) frozen.push(await task([input]));
+    await webAuthorization.deleteCustomRole(owner, roleId);
+    const historyCount = async () => (await db.query("select count(*)::int n from admin_history")).rows[0].n;
+    const before = await historyCount();
+    for (const [index, [op, args]] of inputs.entries()) {
+      expect(await plan("inspect_" + op, args)).toMatchObject({ status: "denied" });
+      expect(await dispatch(frozen[index])).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
+    }
+    expect(await historyCount()).toBe(before);
+    expect((await db.query("select id from authz_roles where id=$1", [roleId])).rowCount).toBe(0);
+    expect((await db.query("select role_id from authz_user_roles where user_id=$1", [target])).rowCount).toBe(0);
+
+    const replacement = await single("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Assigned later" });
+    const assignedId = (replacement.target as { id: string }).id;
+    const deletion = await task([["delete_custom_role", { roleId: assignedId }]]);
+    await webAuthorization.assignUserRole(owner, target, assignedId);
+    const assignedHistory = await historyCount();
+    expect(await plan("inspect_delete_custom_role", { roleId: assignedId })).toMatchObject({ status: "denied" });
+    expect(await dispatch(deletion)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
+    expect(await historyCount()).toBe(assignedHistory);
+    expect((await db.query("select id from authz_roles where id=$1", [assignedId])).rowCount).toBe(1);
+    expect((await db.query("select role_id from authz_user_roles where user_id=$1", [target])).rows[0].role_id).toBe(assignedId);
+  });
+
+  it("rejects canonically invalid account commands before any executable preparation", async () => {
+    const plan = planning(), measureId = await createMeasure(), appealId = crypto.randomUUID();
+    await webMeasures.submitAppeal({ actorId: target, measureId, id: appealId, body: "Pending appeal" });
+    const base = { userId: target, restrictions: ["replies.create"], expiresAt: null, reason: "Reason" };
+    const appeal = { measureId, appealId, outcome: "accepted", remedy: "change", explanation: "No actual change",
+      restrictions: ["replies.create"], expiresAt: null };
+    const invalid: Input[] = [
+      ["create_measure", { ...base, userId: " " + target }],
+      ["create_measure", { ...base, userId: "界".repeat(683) }],
+      ["create_measure", { ...base, expiresAt: "2000-01-01T00:00:00Z" }],
+      ["create_measure", { ...base, expiresAt: "2026-02-31T00:00:00Z" }],
+      ["rename_custom_role", { roleId: "   ", displayName: "Name" }],
+      ["deactivate_account", { userId: target + "\u0001" }],
+      ["deactivate_account", { userId: "😀".repeat(101) }],
+      ["resolve_measure_appeal", appeal],
+    ];
+    const historyBefore = (await db.query("select count(*)::int n from admin_history")).rows[0].n;
+    for (const [op, args] of invalid) {
+      const result = await plan("inspect_" + op, args);
+      expect(result).toMatchObject({ status: "conflict" });
+      expect(result).not.toHaveProperty("artifact");
+      expect(result).not.toHaveProperty("result");
+    }
+    // The closed wire already rejects NUL; the native preparation also
+    // refuses it for direct callers instead of reaching PostgreSQL text.
+    const nul = { ...base, reason: "bad\0reason" };
+    expect(isReadTransportRequest({ version: 1, tool: "inspect_create_measure", requestId: crypto.randomUUID(), arguments: nul })).toBe(false);
+    await expect(prepareAccountCommand(db, owner, owner, "create_measure", nul)).rejects.toThrow();
+    const valid = await plan("inspect_resolve_measure_appeal", { ...appeal, restrictions: ["topics.create"] });
+    expect(valid.status).toBe("read-ok");
+    const sameChange = await plan("inspect_change_measure", { measureId, restrictions: ["replies.create"], expiresAt: null, reason: "Admitted no-op" });
+    expect(sameChange.status).toBe("read-ok");
+    expect((await db.query("select status from user_measure_appeals where id=$1", [appealId])).rows[0].status).toBe("pending");
+    expect((await db.query("select version from user_measures where id=$1", [measureId])).rows[0].version).toBe(1);
+    expect((await db.query("select count(*)::int n from admin_history")).rows[0].n).toBe(historyBefore);
+  });
+
+  it("rejects exhausted version-changing operations at inspection but preserves applicable no-ops and rejected appeals", async () => {
+    const plan = planning(), measureId = await createMeasure(), appealId = crypto.randomUUID();
+    await webMeasures.submitAppeal({ actorId: target, measureId, id: appealId, body: "Pending appeal" });
+    // Boundary fixture: exercising billions of native updates is not needed.
+    await db.query("update user_measures set version=2147483647 where id=$1", [measureId]);
+    expect(await plan("inspect_change_measure", { measureId, restrictions: ["replies.create"], expiresAt: null, reason: "Exhausted" })).toMatchObject({ status: "conflict" });
+    expect(await plan("inspect_lift_measure", { measureId, reason: "Exhausted" })).toMatchObject({ status: "conflict" });
+    const appeal = { measureId, appealId, explanation: "Review", restrictions: null, expiresAt: null };
+    expect(await plan("inspect_resolve_measure_appeal", { ...appeal, outcome: "accepted", remedy: "lift" })).toMatchObject({ status: "conflict" });
+    expect(await plan("inspect_resolve_measure_appeal", { ...appeal, outcome: "rejected", remedy: null })).toMatchObject({ status: "read-ok" });
+    const registration = await new PostgresRegistrationSettingsRepository(pool).read();
+    await db.query("update forum_registration_settings set version=2147483647 where id=1");
+    try {
+      expect(await plan("inspect_set_google_registration", { enabled: !registration.googleRegistrationEnabled })).toMatchObject({ status: "conflict" });
+      expect(await plan("inspect_set_email_registration", { enabled: !registration.emailRegistrationEnabled })).toMatchObject({ status: "conflict" });
+      expect(await plan("inspect_set_google_registration", { enabled: registration.googleRegistrationEnabled })).toMatchObject({ status: "read-ok" });
+      expect(await plan("inspect_set_email_registration", { enabled: registration.emailRegistrationEnabled })).toMatchObject({ status: "read-ok" });
+    } finally {
+      await db.query("update forum_registration_settings set version=$1 where id=1", [registration.version]);
+    }
+  });
+
+  it("keeps every account preparation private across inspection, saved receipt and undispatched task pages", async () => {
+    const plan = planning(), measureId = await createMeasure(), appealId = crypto.randomUUID();
+    await webMeasures.submitAppeal({ actorId: target, measureId, id: appealId, body: "Private appeal body" });
+    await webAuthorization.setUserOverride(owner, target, "forum.topic.pin", "allow");
+    const created = await single("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Public preparation role" });
+    const roleId = (created.target as { id: string }).id;
+    const inputs: Input[] = [
+      ["create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "New role" }],
+      ["rename_custom_role", { roleId, displayName: "Rename" }],
+      ["delete_custom_role", { roleId }],
+      ["replace_role_grants", { roleId, permissions: ["forum.reply.create"] }],
+      ["assign_user_role", { roleId, userId: target }],
+      ["set_user_permission_override", { userId: target, permission: "forum.topic.close", effect: "deny" }],
+      ["create_measure", { userId: target, restrictions: ["topics.create"], expiresAt: null, reason: "New measure" }],
+      ["change_measure", { measureId, restrictions: ["topics.create"], expiresAt: null, reason: "Change" }],
+      ["lift_measure", { measureId, reason: "Lift" }],
+      ["resolve_measure_appeal", { measureId, appealId, outcome: "rejected", remedy: null, explanation: "Review", restrictions: null, expiresAt: null }],
+      ["deactivate_account", { userId: target }],
+      ["set_google_registration", { enabled: true }],
+      ["set_email_registration", { enabled: false }],
+    ];
+    for (const [op, args] of inputs) {
+      const inspection = await plan("inspect_" + op, args);
+      if (inspection.status !== "read-ok") throw new Error("Expected public inspection");
+      const value = inspection.result;
+      expect(value.op).toBe(op);
+      expect(value.preconditions).not.toEqual([]);
+      expect(JSON.stringify(value.preconditions)).not.toMatch(/"name":"(?:facts|accountCommand|authorizationPosition|targetAuthorization|updatedAt|issuerFloor)"/);
+      expect(value).not.toHaveProperty("dependencies");
+      expect(typeof value.inspectionId).toBe("string");
+      const saved = await store.readArtifact(String(value.inspectionId), grant);
+      expect(saved?.artifact.preconditions).toEqual(expect.arrayContaining([
+        { name: "accountCommand", value: true }, { name: "facts", value: expect.any(String) },
+      ]));
+      if (op === "create_measure" || op === "set_user_permission_override") {
+        expect(JSON.stringify(saved?.artifact.preconditions)).toContain("forum.topic.pin");
+        expect(JSON.stringify(value.preconditions)).not.toContain("forum.topic.pin");
+      }
+      const prepared = await plan("prepare_task", { mode: "single", targets: [{ steps: [value.inspectionId] }] });
+      if (prepared.status !== "read-ok") throw new Error("Expected public task");
+      expect(prepared.result.targets).toEqual([{ targetIndex: 0, steps: [value] }]);
+      const internal = await store.readArtifact(String(prepared.result.taskId), grant);
+      const manifest = await readPreparedTask(internal?.artifact, grant.id, String(prepared.result.taskId));
+      expect(manifest?.targets[0].steps[0].preconditions).toEqual(saved?.artifact.preconditions);
+      const status = await plan("read_task_status", { taskId: prepared.result.taskId });
+      expect(status).toMatchObject({ status: "read-ok", result: prepared.result });
+    }
   });
 
   it("keeps both registration flags, handles compound own versions and rejects web ABA", async () => {
