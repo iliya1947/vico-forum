@@ -47,44 +47,45 @@
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U2 accepted / U3 coordinator checkpoint
+## User AI — U2 accepted / U3 checkpoint 1 HOLD
 
-**Самостоятельная задача №2: U2 PASS; активирован stacked U3.**
+**Самостоятельная задача №2: U2 PASS; U3 checkpoint 1 HOLD; F01 correction возвращена Аде.**
 
 - Coordinator: Business-Мира.
 - Accepted plan: `stages/user-ai/PLAN.md`; plan review: `stages/user-ai/REVIEW.md`.
 - Delivery mode: stacked U1 → U6.
 - Implementer: Ада.
-- First/final assembly PR: `#403`, branch `feature/user-ai-u1`.
 - U1 accepted exact head: `fb1495a26ad6acfcf6e3da87fe8aeaa05c3f6712`; **PASS**.
-- U2 PR: `#406`, branch `feature/user-ai-u2`; accepted exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; coordinator checkpoint **PASS**. Review: `stages/user-ai/U2-REVIEW.md`.
-- U3 draft PR: `#410`, branch `feature/user-ai-u3`, base `feature/user-ai-u2` exactly at accepted U2 head.
-- U3 setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`.
-- U3 author handoff exact head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`. Source-level author review and available independent checks completed; no acceptance PASS claimed. [Author result, verification and explicit limitations](stages/user-ai/U3-RESULT.md). Business-Мира owns the exact-head coordinator checkpoint now.
+- U2 PR #406 accepted exact head: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`; **PASS**.
+- U3 draft PR: `#410`, branch `feature/user-ai-u3`, base accepted U2.
+- Reviewed U3 exact head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`.
+- Coordinator checkpoint 1: **HOLD**. [Review](stages/user-ai/U3-REVIEW.md)
 
-U2 final evidence: main CI `46530422211` PASS, direct U2 `46530421977` PASS all 15 groups, all exact-head generic/regression acceptance PASS; F01–F09 CLOSED. #406 remains intermediate draft and is not merged.
+### Checkpoint 1 result
 
-### Active U3 scope
+1. Full 43-file source review completed before decision.
+2. **U3-F01 OPEN:** public retrieval projection currently contains protected `needs-review` solution-moderation state through `posts[].moderationStatus`; canonical public UI hides this state without moderation permission.
+3. Actual PG17/pgvector database suite PASS: 125 files / 2016 tests; U3 index 13/13, source 3/3.
+4. Migration execution, production manifest parity, runtime privilege probes, split-authority provisioning and Worker smokes PASS.
+5. All actually running exact-head generic/regression acceptance PASS.
+6. Main checks had two distinct single-test timing failures across initial attempt and one diagnostic rerun, both in unchanged non-U3 surfaces. No causal U3 regression reproduced; do not change those unrelated features under U3. The new correction head must still obtain a full normal CI PASS.
+7. **Информация не проверена:** ability of current production `vico_forum_migrator` with actual Neon memberships to perform first-time `CREATE EXTENSION vector`. Production role changes/migration remain out of U3 and require later production authorization.
+8. U4 remains blocked.
 
-1. bounded canonical forum projections/readers for retrieval;
-2. derived source/index schema + migrations in existing PostgreSQL web DB;
-3. lexical Search/Help fallback foundation;
-4. fake/mock provider boundary only; no real external inference;
-5. source generation/version, leases, cleanup and bounded backfill;
-6. create/edit/hide/restore/best-answer lifecycle integration;
-7. current visibility/revision/permission semantics and fail-closed stale/hidden source behavior.
+### Active correction
 
-### U3 boundaries
+Ада corrects F01 in #410:
 
-- No U4 hybrid Search/Consultant discovery wiring.
-- No U5 Workers AI/embeddings/generation/external provider.
-- No U6 rollout/production resources/secrets/paid activation.
-- No persistent consultation transcript.
-- Do not touch ChatGPT-control or Admin/Moderation AI.
+1. remove protected moderation state from `PublicRetrievalSource`; removal of `moderationStatus` is preferred because no current U3 document/index consumer uses it;
+2. prove with PostgreSQL integration coverage that `needs-review` cannot appear in retrieval source serialization or embedding input;
+3. preserve canonical public `outdated` behavior and existing moderation permissions;
+4. re-audit the complete retrieval DTO/query for other permission-only/internal fields;
+5. preserve migration/index/lease/backfill/provider boundaries;
+6. do not touch unrelated Settings/content-generation code;
+7. do not add U4/U5 or external provider behavior;
+8. complete full U3 author self-check and hand one stable exact head to Business-Мира; no CI/acceptance by Ada.
 
-### Next
-
-Business-Мира выполняет полный coordinator checkpoint #410 на переданном exact head, включая actual PG17/pgvector migration, Drizzle generation/schema manifest parity, full typecheck/CI и все требуемые direct/generic/regression acceptance. Непроверенные автором runtime условия перечислены в U3-RESULT.md; не считать их PASS на основании mock-проверок. При FAIL — конкретные findings Аде, correction на U3. Ада не запускает и не анализирует CI/acceptance. U4 не начинать до PASS U3.
+U4 не начинать до coordinator PASS U3.
 
 ## Зафиксированные три направления AI-блока
 
