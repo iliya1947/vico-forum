@@ -5,6 +5,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
 import { File as NativeFile } from "node:buffer";
 import type { P2ScenarioProfile } from "../p2/scenario-profile";
+import type { P2ComplaintFault } from "../p2/complaints-state";
 import { installBrowserAddress, browserAddress } from "../../browser-address";
 import { publishedMentionRecipients } from "../../forum/mentions";
 import { applyThemePreference } from "../../theme";
@@ -64,9 +65,9 @@ async function pressSubmit(form:HTMLElement,label:string){
   await waitFor(()=>expect(submit(form,label)).toBeEnabled());
   fireEvent.click(submit(form,label));
 }
-async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={}){
+async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault){
   const baseline=createP2RawBaseline(new Date());
-  const flow=createP2AuthSessionFlow(baseline,actor,"existing",undefined,"baseline",{...profile,empty});
+  const flow=createP2AuthSessionFlow(baseline,actor,"existing",complaintFault,"baseline",{...profile,empty});
   const originalFetch=window.fetch;
   const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
   window.fetch=unexpectedFetch;
@@ -121,6 +122,184 @@ async function openTools(selector:string){
   expect(details.open).toBe(true);
   return details;
 }
+
+type AttentionData=Awaited<ReturnType<typeof import("../../routes/attention").loader>>;
+type ComplaintReviewData=Awaited<ReturnType<typeof import("../../routes/complaint-review").loader>>["data"];
+type ComplaintTriageData=Awaited<ReturnType<typeof import("../../routes/complaint-triage").loader>>;
+type ComplaintResultData=Awaited<ReturnType<typeof import("../../routes/complaint-result").loader>>;
+type AppealReviewData=Awaited<ReturnType<typeof import("../../routes/complaint-appeal-review").loader>>["data"];
+type ComplaintHistoryData=Awaited<ReturnType<typeof import("../../routes/complaint-history").loader>>;
+type PrioritySettingsData=Awaited<ReturnType<typeof import("../../routes/complaint-priority-settings").loader>>["data"];
+type NotificationsData=Awaited<ReturnType<typeof import("../../routes/notifications").loader>>;
+
+const complaintQueue=(group:"group1"|"group2"|"group3"="group1")=>"/en/attention?mode=complaints&group="+group;
+
+describe("P3 real Complaint and Attention interactions",()=>{
+  it("reports a title, follows the reviewer queue, triages, records a note and decision, and opens the reporter appeal result",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID));
+    const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
+    const review=()=> (f.router.state.loaderData["routes/complaint-review"] as ComplaintReviewData).item;
+    const triage=()=> (f.router.state.loaderData["routes/complaint-triage"] as ComplaintTriageData).item;
+    const participant=()=> (f.router.state.loaderData["routes/complaint-result"] as ComplaintResultData).result;
+    const appealReview=()=> (f.router.state.loaderData["routes/complaint-appeal-review"] as AppealReviewData).result;
+    async function switchTo(actor:"member"|"moderator",destination:string){
+      const user=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds[actor])!;
+      await act(async()=>{
+        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await auth("sign-in/email",{email:user.identity.email,password:user.credentialPassword})).status).toBe(200);
+        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(user.identity.id);
+        await f.router.navigate(destination);
+      });
+      expect(f.router.state.errors).toBeNull();
+    }
+    async function openNotice(caseId:string,kind:"complaint-decision"|"complaint-appeal-result",appealId?:string){
+      await f.go("/en/notifications");
+      const data=f.router.state.loaderData["routes/notifications"] as NotificationsData;
+      const item=data.notifications.find(row=>row.caseId===caseId&&row.kind===kind);
+      expect(item).toBeDefined();
+      const form=intentForm("open",document,{notificationId:item!.id});
+      expect(element(".notification-card",form)).toHaveClass("is-unread");
+      await clickSubmit(form);
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname).toBe("/en/complaints/"+caseId+"/result");
+        expect(f.router.state.location.hash).toBe(appealId?"#appeal-"+appealId:"");
+      });
+    }
+    try{
+      const opener=await visible<HTMLButtonElement>("button.complaint-open");
+      fireEvent.click(opener);
+      const report=await visible<HTMLFormElement>("form.complaint-form");
+      expect(element<HTMLInputElement>('input[name="kind"]',report).value).toBe("topic-title");
+      expect(element<HTMLInputElement>('input[name="revisionId"]',report).value).toBe(f.currentTopic().title.id);
+      fireEvent.change(element('select[name="reason"]',report),{target:{value:"other"}});
+      const explanation=element<HTMLTextAreaElement>('textarea[name="explanation"]',report);
+      expect(explanation).toBeRequired();
+      fireEvent.change(explanation,{target:{value:"P3 title report"}});
+      await clickSubmit(report);
+      await visible(".complaint-confirmation");
+      expect(f.router.state.location.pathname).toBe(topicPath(P0_TOPIC_ID));
+      await switchTo("moderator",complaintQueue());
+      await visible(".complaint-queue");
+      const item=attention().complaintQueue!.cases.find(row=>row.topicId===P0_TOPIC_ID&&row.kind==="topic-title")!;
+      expect(item).toMatchObject({reportCount:1,priority:1,version:1});
+      const caseId=item.id,casePath="/en/attention/complaints/"+caseId;
+      fireEvent.click(await visible('.complaint-case[data-case-id='+JSON.stringify(caseId)+'] .complaint-open-case'));
+      await visible(".complaint-review");
+      expect(review().reports.items[0]).toMatchObject({explanation:"P3 title report"});
+      expect(review().reports.items[0]).not.toHaveProperty("reporter");
+      const contextPost=await visible(".complaint-context-post");
+      fireEvent.click(element("button",contextPost));
+      await waitFor(()=>expect(element(".complaint-review-source pre",contextPost).textContent).toBe(f.baseline.posts[0]!.body));
+      fireEvent.click(await visible('a[href='+JSON.stringify(casePath)+']'));
+      await visible(".complaint-triage");
+      async function priority(value:string,version:number){
+        const form=await visible<HTMLFormElement>(".complaint-priority-form");
+        fireEvent.change(element('select[name="priority"]',form),{target:{value}});
+        await clickSubmit(form);
+        await waitFor(()=>expect(triage()).toMatchObject({version,priorityOverride:value==="auto"?null:Number(value)}));
+      }
+      await priority("3",2);
+      await priority("auto",3);
+      expect(triage().priority).toBe(1);
+      // Exercise the actual activity resource independent of document visibility in jsdom.
+      const activity=()=>window.fetch(casePath+"/activity",{method:"POST",body:new URLSearchParams({active:"true"})});
+      expect((await activity()).status).toBe(204);
+      expect((await activity()).status).toBe(204);
+      fireEvent.click(await visible('a[href='+JSON.stringify(casePath+"/review")+']'));
+      const decision=await waitFor(()=>intentForm("decision"));
+      fireEvent.change(element('select[name="outcome"]',decision),{target:{value:"not-confirmed"}});
+      fireEvent.change(element('textarea[name="reasoning"]',decision),{target:{value:"P3 public reasoning"}});
+      const note=intentForm("note");
+      fireEvent.change(element('textarea[name="body"]',note),{target:{value:"P3 confidential note"}});
+      await clickSubmit(note);
+      await waitFor(()=>expect(review()).toMatchObject({version:4,notes:{total:1}}));
+      const stale=await waitFor(()=>intentForm("decision"));
+      expect(element("button[type=submit]",stale)).toBeDisabled();
+      expect(element('textarea[name="reasoning"]',stale)).toHaveValue("P3 public reasoning");
+      fireEvent.click(element('[role="alert"] button',stale));
+      await clickSubmit(stale);
+      await waitFor(()=>expect(review()).toMatchObject({state:"resolved",version:5,decision:{outcome:"not-confirmed"}}));
+      await f.go(complaintQueue());
+      expect(attention().complaintQueue!.cases.some(row=>row.id===caseId)).toBe(false);
+      await f.go(complaintQueue("group3"));
+      fireEvent.click(await visible('a[href='+JSON.stringify(casePath+"/history")+']'));
+      await visible(".complaint-review");
+      const timeline=()=> (f.router.state.loaderData["routes/complaint-history"] as ComplaintHistoryData).timeline;
+      expect(timeline().events.map(row=>row.kind)).toEqual(expect.arrayContaining(["submitted","priority-changed","review-started","noted","decided"]));
+      expect(timeline().events.filter(row=>row.kind==="priority-changed").map(row=>row.priorityOverride)).toEqual([3,null]);
+      expect(timeline().events.find(row=>row.kind==="submitted")?.reporterId).toBeNull();
+      await switchTo("member","/en/notifications");
+      await openNotice(caseId,"complaint-decision");
+      await visible(".complaint-review");
+      expect(participant()).toMatchObject({initialOutcome:"not-confirmed",effectiveOutcome:"not-confirmed",reporter:true,canAppeal:true});
+      expect(element(".complaint-review")).not.toHaveTextContent("P3 confidential note");
+      const appeal=intentForm("appeal");
+      fireEvent.change(element('textarea[name="argument"]',appeal),{target:{value:"P3 participant appeal"}});
+      await clickSubmit(appeal);
+      await waitFor(()=>expect(participant()).toMatchObject({pending:true,canAppeal:false,appeals:[{ownArgument:"P3 participant appeal"}]}));
+      const appealId=participant().appeals[0]!.id;
+      await switchTo("moderator",complaintQueue("group2"));
+      fireEvent.click(await visible('a[href='+JSON.stringify(casePath+"/appeals/"+appealId)+']'));
+      const resolution=await waitFor(()=>intentForm("resolve"));
+      expect(appealReview().appeal).toMatchObject({status:"pending",argument:"P3 participant appeal"});
+      expect(appealReview().appeal).not.toHaveProperty("appellant");
+      fireEvent.change(element('select[name="outcome"]',resolution),{target:{value:"overturned"}});
+      fireEvent.change(element('textarea[name="reasoning"]',resolution),{target:{value:"P3 appeal result"}});
+      await clickSubmit(resolution);
+      await waitFor(()=>expect(appealReview().appeal).toMatchObject({status:"resolved",outcome:"overturned"}));
+      await f.go(complaintQueue("group2"));
+      expect(attention().complaintAppeals!.appeals.some(row=>row.id===appealId)).toBe(false);
+      await f.go(casePath+"/history");
+      expect(timeline().events.map(row=>row.kind)).toEqual(expect.arrayContaining(["appealed","appeal-resolved"]));
+      await switchTo("member","/en/notifications");
+      await openNotice(caseId,"complaint-appeal-result",appealId);
+      await visible("[id="+JSON.stringify("appeal-"+appealId)+"]");
+      expect(participant()).toMatchObject({initialOutcome:"not-confirmed",effectiveOutcome:"confirmed",canAppeal:false});
+      expect(document.querySelector('input[name="intent"][value="appeal"]')).toBeNull();
+      await act(async()=>{await f.router.navigate(casePath+"/review");});
+      await visible('.system-state[data-status="403"]');
+    }finally{f.close();}
+  },60_000);
+
+  it("updates all-reason priority settings through the real Owner form and re-reads automatic queue priority",async()=>{
+    const f=await mount(complaintQueue(),"owner");
+    try{
+      fireEvent.click(await visible('a[href="/en/attention/complaints/settings"]'));
+      const form=await visible<HTMLFormElement>(".complaint-priority-form");
+      const settings=()=> (f.router.state.loaderData["routes/complaint-priority-settings"] as PrioritySettingsData).settings;
+      const original=settings();
+      expect(form.querySelectorAll("select")).toHaveLength(8);
+      fireEvent.change(element('select[name="other"]',form),{target:{value:"3"}});
+      await clickSubmit(form);
+      await waitFor(()=>expect(settings()).toEqual({version:original.version+1,weights:{...original.weights,other:3}}));
+      fireEvent.click(await visible('a[href='+JSON.stringify(complaintQueue())+']'));
+      await visible(".complaint-queue");
+      const queue=(f.router.state.loaderData["routes/attention"] as AttentionData).complaintQueue!;
+      expect(queue.cases.find(row=>row.id==="preview-case-open")).toMatchObject({automaticPriority:3,priority:3,version:1});
+    }finally{f.close();}
+  },30_000);
+
+  it.each(["conflict","unavailable"] as const)("retains the actual report form on %s",async outcome=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{}, {operation:"submit",outcome});
+    try{
+      fireEvent.click(await visible("button.complaint-open"));
+      const form=await visible<HTMLFormElement>("form.complaint-form");
+      const nonce=element<HTMLInputElement>('input[name="operationId"]',form).value;
+      fireEvent.change(element('textarea[name="explanation"]',form),{target:{value:"P3 retained report input"}});
+      await clickSubmit(form);
+      await visible(".complaint-form [role=alert]");
+      expect(element('input[name="operationId"]',form)).toHaveValue(nonce);
+      expect(element('textarea[name="explanation"]',form)).toHaveValue("P3 retained report input");
+      expect(document.querySelector(".complaint-confirmation")).toBeNull();
+      expect(f.router.state.location.pathname).toBe(topicPath(P0_TOPIC_ID));
+      fireEvent.click(element('.complaint-form-actions button[type="button"]',form));
+      await visible("button.complaint-open");
+      expect(document.querySelector(".complaint-form")).toBeNull();
+    }finally{f.close();}
+  },30_000);
+});
 
 type OwnMeasureData=Awaited<ReturnType<typeof import("../../routes/account-measure").loader>>["data"];
 type AdminMeasureData=Awaited<ReturnType<typeof import("../../routes/admin-measure").loader>>["data"];
