@@ -1,4 +1,5 @@
 import { STORAGE_SLOTS } from "../../observability/storage-observations";
+import type { IntegrationRuntimeFacts } from "../../observability/integration-runtime";
 import { INTEGRATION_MONITOR_KEYS, type OwnerIntegrationsCurrent, type IntegrationCurrentMonitor, type IntegrationValues } from "../../../db/owner-integration-catalog";
 import type { OwnerIntegrationsMonitoring } from "../../../db/hyperdrive-owner-integrations";
 import type { OwnerSystemMonitoring } from "../../../db/owner-system-monitoring";
@@ -8,7 +9,8 @@ import type { P2AuthRuntime } from "./session-context";
 import type { P2OwnerHistory } from "./owner-history";
 
 export function createP2OwnerIntegrations(forum:P2ForumState,settings:P2SettingsState,runtime:P2AuthRuntime,
-  history:P2OwnerHistory,system:OwnerSystemMonitoring):OwnerIntegrationsMonitoring {
+  history:P2OwnerHistory,system:OwnerSystemMonitoring,
+  generation:Pick<IntegrationRuntimeFacts,"generationEnabled"|"generationAdmissionWired">):OwnerIntegrationsMonitoring {
   return {
     async readCurrent() {
       const state = await system.readSystem(), dependency = state.monitors.find(row=>row.key==="system.dependencies");
@@ -20,7 +22,7 @@ export function createP2OwnerIntegrations(forum:P2ForumState,settings:P2Settings
         "integrations.authentication":{googleParametersPresent:false,googleCallbackCoverageMeasured:false,genericSessionProviderKnown:false,
           mailModeRequested:"disabled",mailProviderParametersPresent:false},
         "integrations.storage":{bucketBound:false,fixedSampleSlots:STORAGE_SLOTS.length,recordingBestEffort:true,allCallsMeasured:false},
-        "integrations.translation":{generationEnabled:false,generationAdmissionWired:false,providerWired:false,enqueuerWired:false,consumerWired:false,codeAvailable:true},
+        "integrations.translation":{...generation,providerWired:false,enqueuerWired:false,consumerWired:false,codeAvailable:true},
       };
       const monitors: IntegrationCurrentMonitor[] = INTEGRATION_MONITOR_KEYS.map(key=>({
         key,schemaVersion:1,source:"application",quality:"measured",observedAt,values:config[key],

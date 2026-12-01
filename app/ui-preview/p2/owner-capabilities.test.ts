@@ -4,6 +4,7 @@ import { createP2AuthSessionFlow } from "./session-context";
 import { loader as profileLoader } from "../../routes/profile";
 import { action as deactivateAction } from "../../routes/owner-deactivate";
 import { ownerSa02MonitoringContext, ownerOverviewMonitoringContext } from "../../super-admin/request-context";
+import { contentGenerationActionContext, contentGenerationAdmissionContext } from "../../localization/request-context";
 import { loader as load0 } from "../../routes/super-admin";
 import { loader as load1 } from "../../routes/super-admin-monitoring";
 import { loader as load2 } from "../../routes/super-admin-system";
@@ -82,19 +83,24 @@ describe("P2 B14 canonical Owner capabilities", () => {
     const response = await deactivate();
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    const changed = await response.json();
+    const changed: unknown = await response.json();
+    if (!changed || typeof changed !== "object" || !("eventId" in changed) ||
+        typeof changed.eventId !== "string" || !changed.eventId) {
+      throw new Error("Deactivation response lacks a retained event identity");
+    }
+    const eventId = changed.eventId;
     expect(changed).toMatchObject({targetUserId:userId,state:"deactivated",changed:true});
-    expect(await (await deactivate()).json()).toMatchObject({changed:false,eventId:changed.eventId});
+    expect(await (await deactivate()).json()).toMatchObject({changed:false,eventId});
     const result = await profile();
     expect(result.data).toMatchObject({profile:{identityKind:"deleted"},privileged:{owner:{
       account:{status:"ready",value:{lifecycle:{status:"deactivated",deactivatedByUserId:actorId}}},
-      history:{status:"ready",value:{entries:expect.arrayContaining([expect.objectContaining({id:changed.eventId,kind:"account.deactivated"})])}},
+      history:{status:"ready",value:{entries:expect.arrayContaining([expect.objectContaining({id:eventId,kind:"account.deactivated"})])}},
     }}});
     const {context} = await flow.createRequestContext(page);
     const sa02 = context.get(ownerSa02MonitoringContext);
     expect((await sa02.readSa02Current()).monitors.find(row=>row.key==="accounts.users")?.values).toMatchObject({activeUsers:"4",deactivatedUsers:"2"});
     const history = await sa02.readSa02History({area:"accounts",monitorKey:"accounts.users",kind:"account.deactivated"});
-    expect(history.entries.filter(row=>row.id===changed.eventId)).toHaveLength(1);
+    expect(history.entries.filter(row=>row.id===eventId)).toHaveLength(1);
     const original = base.users.find(row=>row.identity.id===userId)!;
     expect(original.state.status).toBe("active");
     const signIn = await flow.runtime.handle(new Request(origin+"/api/auth/sign-in/email",{
@@ -107,6 +113,27 @@ describe("P2 B14 canonical Owner capabilities", () => {
     expect((await profileLoader({request:profileRequest,params:{locale:"en",userId},context:fresh.context})).data.privileged.owner?.account)
       .toMatchObject({status:"ready",value:{lifecycle:{status:"active"}}});
   });
+  it.each(["baseline", "generation-disabled", "admission-unavailable"] as const)(
+    "reports actual generation wiring in Integrations and Overview for %s", async scenario => {
+      const flow = createP2AuthSessionFlow(seed(), "owner", "existing", undefined, scenario);
+      const {context} = await flow.createRequestContext(page);
+      const enabled = context.get(contentGenerationActionContext).enabled;
+      const admissionWired = context.get(contentGenerationAdmissionContext) !== null;
+      expect(enabled).toBe(scenario !== "generation-disabled");
+      expect(admissionWired).toBe(true);
+      const integration = await load12({request:page,params,context});
+      const translation = integration.data.state.monitors.find(row => row.key === "integrations.translation");
+      expect(translation?.values).toMatchObject({
+        generationEnabled: enabled, generationAdmissionWired: admissionWired,
+        providerWired: false, enqueuerWired: false, consumerWired: false,
+      });
+      expect(integration.data.state.translation.providerExecution).toBeNull();
+      const overview = await load0({request:page,params,context});
+      const figures = overview.data.state.areas.find(row => row.area === "integrations")?.figures;
+      for (const [field, value] of [["generationEnabled", enabled], ["providerWired", false], ["consumerWired", false]] as const) {
+        expect(figures?.find(row => row.monitorKey === "integrations.translation" && row.field === field)?.value).toBe(value);
+      }
+    }, 30000);
   it("isolates an unavailable localization source in Overview", async () => {
     const flow = createP2AuthSessionFlow(seed(),"owner","existing",undefined,"registry-unavailable");
     const {context} = await flow.createRequestContext(page);

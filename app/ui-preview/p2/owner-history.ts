@@ -65,15 +65,18 @@ export function createP2OwnerHistory(forum: P2ForumState) {
           const before = change.context.before, after = "after" in change.context ? change.context.after : null;
           values.beforeExists = before !== null;
           for (const [prefix, state] of [["before", before], ["after", after]] as const) {
-            if (state && typeof state === "object") for (const key of ["name","sortPosition","categoryId","categoryName","sectionId","sectionName"] as const) {
-              const value = (state as Record<string, unknown>)[key];
-              if (typeof value === "string") values[prefix + key[0]!.toUpperCase() + key.slice(1)] = value;
+            if (!state || typeof state !== "object") continue;
+            const fields: [string, unknown][] = Object.entries(state);
+            for (const [key, value] of fields) {
+              if (["name","sortPosition","categoryId","categoryName","sectionId","sectionName"].includes(key) && typeof value === "string") {
+                values[prefix + key[0]!.toUpperCase() + key.slice(1)] = value;
+              }
             }
           }
         }
-        for (const key of ["neighborId", "neighborBeforePosition", "neighborAfterPosition"] as const) {
-          const value = (change.context as Record<string, unknown>)[key];
-          if (typeof value === "string") values[key] = value;
+        const fields: [string, unknown][] = Object.entries(change.context);
+        for (const [key, value] of fields) {
+          if (["neighborId", "neighborBeforePosition", "neighborAfterPosition"].includes(key) && typeof value === "string") values[key] = value;
         }
       }
       fact("admin-history", row.id, row.at, adminScopes(change.action), change.action, "admin_history", values);

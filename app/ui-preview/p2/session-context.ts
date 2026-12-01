@@ -695,8 +695,6 @@ export function createP2AuthSessionFlow(
   const ownerFiles = createP2OwnerFiles(forum, complaints, ownerHistory);
   const ownerLocalization = createP2OwnerLocalization(forum, localization, ownerHistory);
   const ownerData = createP2OwnerData(forum, settings, runtime, authorizationState, measures, complaints, localization, ownerHistory);
-  const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem);
-  const ownerOverview = createP2OwnerOverview(forum, ownerHistory, ownerSystem, ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations);
   function assertActive(id: string) {
     const account = runtime.previewAccounts().find(user => user.identity.id === id);
     if (!account) throw new AccountMissingError();
@@ -714,8 +712,6 @@ export function createP2AuthSessionFlow(
       context.set(ownerFilesMonitoringContext, ownerFiles);
       context.set(ownerLocalizationMonitoringContext, ownerLocalization);
       context.set(ownerDataMonitoringContext, ownerData);
-      context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
-      context.set(ownerOverviewMonitoringContext, ownerOverview);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.
@@ -737,6 +733,15 @@ export function createP2AuthSessionFlow(
       context.set(contentTranslationPresentationContext, localizationCapabilities.presentation);
       context.set(contentGenerationAdmissionContext, localizationCapabilities.admission);
       context.set(contentGenerationActionContext, localizationCapabilities.generation);
+      // Derive configuration from the actual request contexts, not worker
+      // availability or the success/failure scenario of a simulated action.
+      const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem, {
+        generationEnabled: context.get(contentGenerationActionContext).enabled,
+        generationAdmissionWired: context.get(contentGenerationAdmissionContext) !== null,
+      });
+      context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
+      context.set(ownerOverviewMonitoringContext, createP2OwnerOverview(forum, ownerHistory, ownerSystem,
+        ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations));
       // Enabled preview generation makes the otherwise dormant topic-loader
       // status dependency mandatory; production Worker still leaves generation disabled.
       context.set(contentGenerationStatusReaderContext, localizationCapabilities.statusReader);
