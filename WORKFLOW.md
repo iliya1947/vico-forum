@@ -42,7 +42,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — technical plan принят: PASS; stacked U1 → U6. U1–U3 coordinator checkpoints — PASS; U4 активирован в draft PR #414 на accepted U3 head `d4be17cf363587c5fe31dffc5db0d648cebcc983`, setup `af2a47b485bd6217c7253a08080aa05e3b469c6f`, changed files 0 до реализации. Координатор — Business-Мира. Задача ведётся отдельно от ChatGPT-control и Admin/Moderation AI.
+1. **User AI / Vico Consultant** — U1–U3 coordinator PASS; U4 draft #414 remains active with Ада, current WIP exact head `bd5d74c8bb07c3d00ef90e0af8ca02d28ffbfd15`, accepted U3 base unchanged. Shared retrieval core + fixture DB adapter implemented; surface integration and full author self-check pending. [U4 progress](stages/user-ai/U4-RESULT.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -58,11 +58,13 @@
 - Project suite: 257/257 files, 3440/3440 tests; F02 navigation 2/2; build/db:check/Drizzle parity PASS.
 - Real PG17+pgvector: 125/125 files, 2017/2017 tests; retrieval-index 14/14, retrieval-source 3/3; manifest/privileges/provisioning/Worker smokes PASS.
 - U3-F01–F03 CLOSED; all actually executing exact-head connected acceptance SUCCESS; after duplicate coordinator trigger cycle active/failing runs = 0.
-- U4 draft PR: **#414**, branch `feature/user-ai-u4`, base accepted U3 exact head, setup `af2a47b485bd6217c7253a08080aa05e3b469c6f`, changed files 0.
+- U4 draft PR: **#414**, branch `feature/user-ai-u4`, base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, WIP head `bd5d74c8bb07c3d00ef90e0af8ca02d28ffbfd15` (3 commits including empty setup, 8 changed files). Not a handoff. [Implementation progress](stages/user-ai/U4-RESULT.md).
 
 ### Next
 
 Ада реализует bounded U4: one shared hybrid retrieval path for Search/Help/Consultant; lexical fallback preserved; deterministic bounded fusion and no weak padding; Consultant <=3 current public cards while Search keeps fuller results; current visibility/revision revalidation and truthful evidence reasons; Editor placement/tag/title suggestions through existing panel with typed bounded context only. No real provider/Workers AI/external inference, no U5 generation, no U6 production/resources/secrets, no tasks #1/#3.
+
+Текущий WIP: общий ranking/orchestration, canonical lexical delegation Search/Help, bounded fixture cosine lookup и shared same-snapshot canonical/ready evidence reader добавлены. Следующий незавершённый блок: request-local runtime integration; signed-in progressive Search POST, existing guarded Help similarity, Consultant discovery + Editor typed placement/tag/title suggestions, localized result/client validation, full reverse-consumer and regression coverage. No coordinator handoff until whole U4 self-check.
 
 После полного source-level author self-check Ада передаёт один stable exact head #414 Business-Мире; CI/acceptance Ада не запускает и не анализирует. U5 blocked until U4 coordinator PASS.
 

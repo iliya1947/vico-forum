@@ -846,3 +846,7 @@ Initial changed files: 0.
 U5 blocked; #414 no merge.
 
 **Информация не проверена:** production first-time pgvector extension capability remains U6 prerequisite; U4 не изменяет production roles/resources.
+
+## U4 implementation WIP — 01.12.2026
+
+Current #414 head `bd5d74c8bb07c3d00ef90e0af8ca02d28ffbfd15`, accepted U3 base `d4be17cf363587c5fe31dffc5db0d648cebcc983`, 8 changed files. Shared lexical/hybrid orchestration and fixture-only PostgreSQL adapter published; strict isolated TS + 11 test groups / 16 ranking cases / 46 adapter mock assertions (not PG execution). [Progress and limitations](../stages/user-ai/U4-RESULT.md). U4 remains Ада; not handed off. Next: runtime context and surface integrations Search/Help/Consultant/Editor, localization/client contract, all acceptance-source fixtures and complete author self-check. CI/acceptance not launched/analyzed; U5 blocked. No external provider or production action.
