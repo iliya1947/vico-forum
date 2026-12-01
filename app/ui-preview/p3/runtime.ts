@@ -4,6 +4,8 @@ import { completeLocalProviderNavigation } from "./provider-navigation";
 import { createRoot } from "react-dom/client";
 import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
 import { AttachmentUrlProvider } from "../../forum/attachment-url";
+import { ResourceDownloadProvider } from "../../forum/resource-download-link";
+import { createP3ResourceDownload } from "./resource-download";
 import { importRoute, routeManifest } from "virtual:vico-ui-preview-routes";
 import { createPreviewDataRoutes } from "../p0/route-adapter";
 import { createPreviewDocumentAdapter } from "../p0/document";
@@ -36,6 +38,21 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
   const routes = attachP3RequestLifecycle(
     createPreviewDataRoutes(routeManifest, modules, true), flow, url.origin);
   const attachmentUrls = createPreviewAttachmentUrls(flow.readAttachmentAsset);
+  const resourceDownload = createP3ResourceDownload(url.origin, {
+    fetch: (input,init) => window.fetch(input,init),
+    createObjectURL: blob => URL.createObjectURL(blob),
+    revokeObjectURL: value => URL.revokeObjectURL(value),
+    save(value,fileName) {
+      const link = document.createElement("a");
+      link.href = value;
+      link.download = fileName;
+      document.body.append(link);
+      try { link.click(); } finally { link.remove(); }
+    },
+  }, async () => {
+    const {session} = await flow.runtime.getSession(new Headers());
+    return session ? JSON.stringify([session.user.id,session.session.id]) : null;
+  });
   const documentAdapter = createPreviewDocumentAdapter(modules);
   let router: ReturnType<typeof createMemoryRouter> | undefined;
   let pages: ReturnType<typeof installPagesLocationAdapter> | undefined;
@@ -55,6 +72,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
     root?.unmount();
     transport.dispose();
     attachmentUrls.dispose();
+    resourceDownload.dispose();
     documentAdapter.dispose();
   };
   try {
@@ -76,7 +94,8 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
     sync();
     root = createRoot(mount);
     root.render(createElement(AttachmentUrlProvider, { resolve: attachmentUrls.resolveIfAvailable },
-      createElement(RouterProvider, { router })));
+      createElement(ResourceDownloadProvider, { download: resourceDownload.download },
+        createElement(RouterProvider, { router }))));
     window.addEventListener("pagehide", dispose);
     mount.dataset.status = "router-mounted";
     return { router, dispose };
