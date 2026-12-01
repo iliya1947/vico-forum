@@ -8,6 +8,9 @@ const text = (maxLength: number, minLength = 1) => ({ type: "string", minLength,
 const id = text(2048);
 const complaintId = text(200);
 const uuid = { ...text(36, 36), pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" } as const;
+const createdId = fields({ createdBy: uuid });
+const roleReference = { anyOf: [id, createdId] } as const;
+const measureReference = { anyOf: [uuid, createdId] } as const;
 const reason = text(2000);
 const name = text(200);
 const enumString = <T extends string>(values: readonly T[]) =>
@@ -56,14 +59,14 @@ const inspect = {
   reparent_section: fields({ sectionId: id, targetCategoryId: id }),
   move_topic: fields({ topicId: id, targetSectionId: id }),
   create_custom_role: fields({ slug: { ...text(63), pattern: "^[a-z][a-z0-9-]{0,62}$" }, displayName: name }),
-  rename_custom_role: fields({ roleId: id, displayName: name }),
-  delete_custom_role: fields({ roleId: id }),
-  replace_role_grants: fields({ roleId: id, permissions }),
-  assign_user_role: fields({ userId: id, roleId: id }),
+  rename_custom_role: fields({ roleId: roleReference, displayName: name }),
+  delete_custom_role: fields({ roleId: roleReference }),
+  replace_role_grants: fields({ roleId: roleReference, permissions }),
+  assign_user_role: fields({ userId: id, roleId: roleReference }),
   set_user_permission_override: fields({ userId: id, permission: enumString(PERMISSION_CATALOG), effect: nullable(enumString(["allow", "deny"])) }),
   create_measure: fields({ userId: id, restrictions, expiresAt, reason }),
-  change_measure: fields({ measureId: uuid, restrictions, expiresAt, reason }),
-  lift_measure: fields({ measureId: uuid, reason }),
+  change_measure: fields({ measureId: measureReference, restrictions, expiresAt, reason }),
+  lift_measure: fields({ measureId: measureReference, reason }),
   resolve_measure_appeal: fields({
     measureId: uuid, appealId: uuid, outcome: resolution, explanation: reason,
     remedy: nullable(enumString(["change", "lift"])), restrictions: nullable(restrictions), expiresAt,
@@ -103,6 +106,17 @@ export function isValidInspectionInput(operation: WriteToolName, input: unknown)
   return true;
 }
 
+/** A result reference names a previously inspected creation, not a live ID.
+ * The schema admits it only in these exact target fields. */
+export function createdIdReference(operation: WriteToolName, args: Record<string, unknown>) {
+  const key = operation === "rename_custom_role" || operation === "delete_custom_role" ||
+    operation === "replace_role_grants" || operation === "assign_user_role" ? "roleId"
+    : operation === "change_measure" || operation === "lift_measure" ? "measureId" : null;
+  if (!key || !matchesInputSchema(createdId, args[key])) return null;
+  return { key, inspectionId: (args[key] as { createdBy: string }).createdBy,
+    producer: key === "roleId" ? "create_custom_role" as const : "create_measure" as const };
+}
+
 /** A distinct inspection descriptor for every canonical write. The schema
  * is intentionally not a generic op + args object. Not registered in the
  * fixture until the canonical inspection implementation is connected. */
@@ -111,6 +125,8 @@ export function inspectionToolDescriptor(operation: WriteToolName) {
     name: `inspect_${operation}` as const,
     description: "Inspect applicability and current state before requesting approval. " +
       writeToolDescriptor(operation).description.split(" Call only")[0] +
+      (["rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role", "change_measure", "lift_measure"].includes(operation)
+        ? " The target ID may instead be {createdBy: inspectionId} of an earlier matching create inspection in the same prepared goal; the actual ID comes only from its committed receipt." : "") +
       " This inspection never executes the domain write. The private transport records the inspection request.",
     inputSchema: inspect[operation],
     outputSchema: inspectionResultSchema(operation),
