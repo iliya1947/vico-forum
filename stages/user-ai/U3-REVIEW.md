@@ -372,3 +372,26 @@ Required bounded correction:
 F01 source correction and real-PG behavior are supported by coordinator evidence, but U3 remains HOLD until one correction head obtains normal full main checks + database and applicable acceptance. F02 runtime remains pending because Typecheck prevented the main test suite from starting.
 
 No U4, no merge #410, no production/provider action. The production first-time pgvector migrator capability remains the unchanged U6 prerequisite.
+
+
+## 12. Exhaustive correction-1 re-audit after F03 discovery
+
+The coordinator review was continued after discovering U3-F03 instead of treating the first confirmed defect as the end of review.
+
+Scope rechecked:
+1. the complete correction commit `83cf92398ffb644b1345f1e97aca6d8e582036d9` against parent `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`;
+2. all four changed files in full;
+3. direct contracts in `forum-retrieval-document.ts`, `forum-retrieval-index.ts`, `forum-repository.ts`, `content-generation-controls.tsx`, and migration 0079;
+4. F01 privacy/currentness/reuse consequences, including the fact that moderation state was never part of sourceSignature/inputDigest or durable embedding input;
+5. F02 navigation/fetcher lifecycle, page-scoped render synchronization, late old-result isolation, and absence of production changes;
+6. same-class visible/hidden union accesses inside the new F01 regression;
+7. correction-scope contradiction search: protected moderation fields, stale raw-row forwarding, sleeps/skips/bare microtask synchronization, removed lifecycle assertions, and unintended U4/U5/production changes.
+
+Result:
+- **U3-F03 is the only additional confirmed correction defect found in this exhaustive re-audit.**
+- F01 correction itself remains technically consistent with the accepted U3 contract.
+- F02 correction remains test-only and preserves the intended navigation lifecycle contract; no additional confirmed F02 source defect was found.
+- The second `readTopicPage(...).posts.find(...)` use for the `outdated` assertion is a runtime matcher and does not create the TS2339 access that exists at line 215.
+- No further correction finding is being withheld for a later one-by-one handoff.
+
+This does not convert unexecuted downstream checks into evidence; it records the completed independent source/coordinator re-audit. The correction package returned to Ada remains a single package containing U3-F03 plus the requirement to repeat her complete author self-check before the next handoff.
