@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
 import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
@@ -51,7 +51,7 @@ const advanced=(form:HTMLElement)=>{
   return editor;
 };
 function source(form:HTMLElement,id:string,value:string){
-  const input=element<HTMLTextAreaElement>("textarea#"+CSS.escape(id),form);
+  const input=element<HTMLTextAreaElement>("textarea[id="+JSON.stringify(id)+"]",form);
   fireEvent.change(input,{target:{value}});
   return input;
 }
@@ -100,12 +100,23 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       const text="Original P3 message\n\n"+String.fromCharCode(96).repeat(3)+"ts\nconst n = 1;\n"+String.fromCharCode(96).repeat(3)+"\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n:::spoiler\nHidden P3 detail\n:::";
       expect(submit(form,"Create topic")).toBeDisabled();
       const textarea=source(form,"create-topic-body",text);
-      fireEvent.click(element(".markdown-editor-preview-menu summary",form));
-      fireEvent.click(within(form).getByRole("button",{name:"Split",exact:true}));
+      function presentation(mode:"Preview"|"Split"|"Markdown"){
+        const menu=element<HTMLDetailsElement>(".markdown-editor-preview-menu",form);
+        if(!menu.open)fireEvent.click(element("summary",menu));
+        fireEvent.click(within(menu).getByRole("button",{name:mode,exact:true}));
+      }
+      presentation("Preview");
+      expect(editor).toHaveAttribute("data-mode","preview");
+      presentation("Split");
       expect(editor).toHaveAttribute("data-mode","split");
       expect(element(".markdown-editor-preview pre code",form)).toHaveTextContent("const n = 1;");
       expect(element(".markdown-editor-preview table",form)).toBeInTheDocument();
-      expect(element(".markdown-editor-preview details.forum-markdown-spoiler",form)).toBeInTheDocument();
+      const spoiler=element<HTMLDetailsElement>(".markdown-editor-preview details.forum-markdown-spoiler",form);
+      expect(spoiler.open).toBe(false);
+      fireEvent.click(element("summary",spoiler));
+      expect(spoiler.open).toBe(true);
+      presentation("Markdown");
+      expect(editor).toHaveAttribute("data-mode","write");
       fireEvent.click(within(form).getByRole("button",{name:"Full screen",exact:true}));
       expect(editor).toHaveClass("is-fullscreen");
       fireEvent.keyDown(editor,{key:"Escape"});
@@ -127,7 +138,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       fireEvent.change(element<HTMLInputElement>('input[name="title"]',titleEditor),{target:{value:"P3 revised title"}});
       await pressSubmit(element("form",titleEditor),"Save changes");
       await waitFor(()=>expect(f.currentTopic().title.originalContent).toBe("P3 revised title"),{timeout:10_000});
-      const original=element("#"+CSS.escape("post-"+first.id));
+      const original=element("[id="+JSON.stringify("post-"+first.id)+"]");
       fireEvent.click(within(original).getByRole("button",{name:"Quote entire message",exact:true}));
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
@@ -143,7 +154,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(published.parentPostId).toBe(first.id);
       expect(f.router.state.location.hash).toBe("#post-"+encodeURIComponent(published.id));
       expect(published.body.originalContent).toContain("P3 quoted response");
-      fireEvent.click(within(element("#"+CSS.escape("post-"+published.id))).getByRole("button",{name:"Edit",exact:true}));
+      fireEvent.click(within(element("[id="+JSON.stringify("post-"+published.id)+"]")).getByRole("button",{name:"Edit",exact:true}));
       const edit=await visible<HTMLFormElement>("form.topic-post-edit-form");
       advanced(edit);
       source(edit,"edit-post-"+published.id,"P3 edited response");
