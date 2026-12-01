@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — coordinator HOLD on `3dfcc6c393a336e600b2c59ea9c64eb217688660`.** G-F01–G-F05 CLOSED; **G-F06 OPEN** in the final `original-session-termination` tail. Main CI and all other applicable acceptance SUCCESS; targeted Forum-control fails deterministically twice only after lifecycle parity/retention marker. Full remaining-tail review completed; correction owner — Лена. [Review](stages/G/REVIEW.md). Stage H blocked.
+**Stage G #411 — G-F06 diagnostic package handed off to Мира; HOLD.** Stable exact head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`; G-F01–G-F05 CLOSED, G-F06 OPEN. [Author evidence](stages/G/CORRECTION.md). Root cause not confirmed; Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена выполняет **G-F06 одним bounded correction/diagnostic cycle** на всём оставшемся final tail: genuine final mint → canonical Better Auth `/sign-out` → old access denial → replacement Owner non-revival → old refresh rejection → no-external guard. Добавить safe fixed markers для всех subphases и real-PG regression с настоящим runtime `/sign-out` вместо прямого SQL delete; production code менять только по доказанному integration defect, иначе исправить подтверждённый fixture/driver cause. Не останавливаться после первого исправленного assertion: весь tail должен быть source-level проверен до handoff. После одного stable exact head — полный coordinator checkpoint Миры. CI/acceptance Лена не запускает и не анализирует. Stage H не начинать до PASS G; после PASS G Мира активирует H для Лёвы, после PASS H — I для Лёвы.
+Лена завершила доступную source-level диагностику G-F06: all six final subphase markers + native sign-out real-PG regression, no speculative production change. **Следующий владелец — Мира:** полный exact-head coordinator checkpoint #411 на `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`; проверить new OAuth regression и targeted final tail, при failure собрать первый нарушенный subphase и evidence для correction Лене. [Author evidence](stages/G/CORRECTION.md). Root cause/runtime not verified by author. До PASS G Stage H не начинать; после PASS G Мира активирует H для Лёвы; после PASS H — I для Лёвы.
 
 ## Независимая финальная проверка
 
