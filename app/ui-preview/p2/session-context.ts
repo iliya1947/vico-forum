@@ -9,7 +9,12 @@ import { createP2PublicReadContext } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
 import { createP2OwnerHistory } from "./owner-history";
 import { createP2OwnerSystem } from "./owner-system";
-import { ownerSystemMonitoringContext, ownerSa02MonitoringContext, ownerNativeMonitoringContext, ownerFilesMonitoringContext } from "../../super-admin/request-context";
+import { ownerSystemMonitoringContext, ownerSa02MonitoringContext, ownerNativeMonitoringContext, ownerFilesMonitoringContext,
+  ownerDataMonitoringContext, ownerLocalizationMonitoringContext, ownerIntegrationsMonitoringContext, ownerOverviewMonitoringContext } from "../../super-admin/request-context";
+import { createP2OwnerLocalization } from "./owner-localization";
+import { createP2OwnerData } from "./owner-data";
+import { createP2OwnerIntegrations } from "./owner-integrations";
+import { createP2OwnerOverview } from "./owner-overview";
 import { createP2OwnerNative } from "./owner-native";
 import { createP2OwnerFiles } from "./owner-files";
 import { createP2OwnerProfile } from "./owner-profile";
@@ -686,8 +691,12 @@ export function createP2AuthSessionFlow(
   const complaints = createP2ComplaintsState(forum, complaintFault);
   ownerHistory.bindNativeSources(measures, complaints);
   const localization = createP2LocalizationState(forum, localizationScenario);
-  const ownerNative = createP2OwnerNative(forum, settings, authorizationState, measures, complaints, ownerHistory);
+  const ownerNative = createP2OwnerNative(forum, settings, authorizationState, measures, complaints, ownerHistory, localization);
   const ownerFiles = createP2OwnerFiles(forum, complaints, ownerHistory);
+  const ownerLocalization = createP2OwnerLocalization(forum, localization, ownerHistory);
+  const ownerData = createP2OwnerData(forum, settings, runtime, authorizationState, measures, complaints, localization, ownerHistory);
+  const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem);
+  const ownerOverview = createP2OwnerOverview(forum, ownerHistory, ownerSystem, ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations);
   function assertActive(id: string) {
     const account = runtime.previewAccounts().find(user => user.identity.id === id);
     if (!account) throw new AccountMissingError();
@@ -703,6 +712,10 @@ export function createP2AuthSessionFlow(
       context.set(ownerSa02MonitoringContext, ownerSystem);
       context.set(ownerNativeMonitoringContext, ownerNative);
       context.set(ownerFilesMonitoringContext, ownerFiles);
+      context.set(ownerLocalizationMonitoringContext, ownerLocalization);
+      context.set(ownerDataMonitoringContext, ownerData);
+      context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
+      context.set(ownerOverviewMonitoringContext, ownerOverview);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.

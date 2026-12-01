@@ -11,7 +11,7 @@ export function createP2OwnerFiles(forum: P2ForumState, complaints: ReturnType<t
   history: P2OwnerHistory): OwnerFilesMonitoring {
   function snapshot() {
     const at = forum.clock().toISOString();
-    const { assets, drafts, journal, published, completed } = forum.attachments.monitoring();
+    const { assets, drafts, journal, published } = forum.attachments.monitoring();
     const evidence = complaints.monitoring().evidence;
     const publishedIds = new Set(published.flatMap(ids => [...ids]));
     const draftIds = new Set(drafts.flatMap(row => [...row.ids]));
@@ -37,7 +37,7 @@ export function createP2OwnerFiles(forum: P2ForumState, complaints: ReturnType<t
       uploadJournal: count(journal), uploadPreparing: count(journal.filter(row => row.etag === null)),
       uploadReady: count(journal.filter(row => row.etag !== null)), uploadClaimed: "0", oldestUploadAgeMs: null,
       draftOperationsActive: null, draftOperationsStale: null, draftRefsActive: null, draftRefsStale: null,
-      retainedDraftContexts: String(drafts.length + completed), publicationReferences: String(published.reduce((sum, ids) => sum + ids.size, 0)),
+      retainedDraftContexts: null, publicationReferences: String(published.reduce((sum, ids) => sum + ids.size, 0)),
       evidenceReferences: count(evidence), recordingBestEffort: true,
     });
     const cleanup = monitor("background.attachments", {

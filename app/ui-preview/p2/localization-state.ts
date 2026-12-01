@@ -142,5 +142,6 @@ export function createP2LocalizationState(forum: P2ForumState, scenario: P2Local
       ? { enabled: false } : { enabled: true, capability };
     return { uiStore, presentation, statusReader, admission, generation };
   }
-  return { forRequest };
+  const monitoring = () => ({ uiStore, scenario, statuses: [...statuses.values()] });
+  return { forRequest, monitoring };
 }

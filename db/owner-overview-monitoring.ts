@@ -13,7 +13,7 @@ import {NATIVE_MONITORS,OWNER_MONITORS,type OwnerMonitorKey,type OwnerMonitorAre
 import {isPostgresAvailabilityFailure,RegistryIntegrityError} from "../app/localization/persistent-registry";
 import {isPostgresConnectionTimeout,isPostgresQueryTimeout} from "./postgres-deadlines";
 import type {IntegrationRuntimeFacts,RequiredLocalizationRead} from "../app/observability/integration-runtime";
-import type {OwnerOverview,OverviewSource,OverviewValues,OverviewArea,OverviewFigure} from "./owner-overview-catalog";
+import {OWNER_OVERVIEW_FIELDS,type OwnerOverview,type OverviewSource,type OverviewValues,type OverviewArea,type OverviewFigure} from "./owner-overview-catalog";
 import {recordOwnerSnapshotBatch,type OwnerSnapshotCandidate} from "./owner-overview-observations";
 
 class OverviewBudgetError extends Error {}
@@ -34,23 +34,6 @@ function unavailable(error:unknown):SourceCode|null{
   return null;
 }
 const instant=(at:Date)=>{if(!(at instanceof Date)||!Number.isFinite(at.getTime()))throw Error("Invalid Overview source clock");return at.toISOString();};
-const fields:Partial<Record<OwnerMonitorKey,readonly string[]>>={
-  "system.runtime":["state"],"system.dependencies":["state","version"],"system.requests":["count"],
-  "accounts.users":["total","deactivatedUsers","retentionPendingUsers"],"accounts.methods":["googleUsers"],"accounts.sessions":["active"],
-  "security.auth":["attributedAttempts","gapAttempts"],"security.access":["attributedAttempts","gapAttempts"],"security.attachments":["total"],
-  "forum.structure":["topics","posts"],"forum.content":["missingCurrentTitles","missingCurrentBodies"],
-  "administration.authorization":["roles"],"administration.measures":["effective","appealsPending","mootTimeUnproven"],"administration.registration":["googleEnabled","emailEnabled"],
-  "moderation.complaints":["open","pendingAppeals"],"moderation.help":["pending"],
-  "notifications.inbox":["unread","missingTargets"],
-  "background.translation":["pending","processingExpired","failed","runtimeEnabled"],"background.attachments":["eligibleUnreferenced","cleanupClaimsExpired","schedulerEnabled"],
-  "files.assets":["assets","assetBytes"],"files.operations":["uploadJournal"],
-  "localization.registry":["activeLocales"],"localization.ui":["missingUnits"],"localization.budget":["usedUnits","limitsConfigured"],
-  "data.retention":["retainedOwnerEvents","retainedObservations","minimumBoundaryFuture"],
-  "integrations.database":["webBindingPresent","localizationBindingPresent","actualWebState","actualWebVersion"],
-  "integrations.authentication":["googleParametersPresent","genericSessionProviderKnown","linkedGoogleUsers","genericActiveSessions","googleRegistrationEnabled"],
-  "integrations.storage":["fixedSampleSlots","retainedSlots","allCallsMeasured"],
-  "integrations.translation":["generationEnabled","providerWired","consumerWired","actualPending","actualFailed"],
-};
 const areaSources:Record<OwnerMonitorArea,readonly string[]>={
   system:["system"],accounts:["accounts"],security:["security"],forum:["forum"],
   administration:["administration","accounts"],moderation:["moderation"],notifications:["notifications"],
@@ -179,7 +162,7 @@ export class PostgresOwnerOverview {
       const area=name as OwnerMonitorArea,parts=areaSources[area].map(id=>sources.get(id)??{id,connection:"web-database" as const,status:"unavailable" as const,observedAt:null,code:"dependency-unavailable" as const});
       const successful=parts.filter(s=>s.status==="measured").length;
       const figures:OverviewFigure[]=[];
-      for(const key of OWNER_MONITORS[area])for(const field of fields[key]??[]){
+      for(const key of OWNER_MONITORS[area])for(const field of OWNER_OVERVIEW_FIELDS[key]??[]){
         const value=values[key]?.[field];if(value!==undefined&&value!==null)figures.push({monitorKey:key,field,value});
       }
       return {area,status:successful===parts.length?"measured":successful?"partial":"unavailable",sources:parts,figures};

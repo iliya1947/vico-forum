@@ -10,6 +10,7 @@ import type { createP2ComplaintsState } from "./complaints-state";
 import type { P2ForumState } from "./forum-state";
 import type { P2SettingsState } from "./settings-state";
 import type { P2OwnerHistory } from "./owner-history";
+import type { createP2LocalizationState } from "./localization-state";
 
 const count = (rows: readonly unknown[]) => String(rows.length);
 const restrictions = USER_MEASURE_RESTRICTION_IDS;
@@ -20,7 +21,8 @@ type Values = NativeCurrentMonitor["values"];
 
 export function createP2OwnerNative(forum: P2ForumState, settings: P2SettingsState,
   authorization: ReturnType<typeof createP2AuthorizationState>, measures: ReturnType<typeof createP2MeasureState>,
-  complaints: ReturnType<typeof createP2ComplaintsState>, history: P2OwnerHistory): OwnerNativeMonitoring {
+  complaints: ReturnType<typeof createP2ComplaintsState>, history: P2OwnerHistory,
+  localization: ReturnType<typeof createP2LocalizationState>): OwnerNativeMonitoring {
   function values(now: Date): Record<NativeMonitorKey, Values> {
     const topics = [...forum.topics.values()], posts = [...forum.posts.values()];
     const revisions = [...forum.revisions.values()];
@@ -97,8 +99,8 @@ export function createP2OwnerNative(forum: P2ForumState, settings: P2SettingsSta
     },
     async readTaskCurrent() {
       // P2 generation acknowledgements do not create a durable worker task.
-      // Only retained fixture statuses are known; claim/allowance ages are unknown.
-      const rows = forum.baseline.domains.generationStatuses;
+      // The local status overlay represents planned work, not a running provider.
+      const rows = localization.monitoring().statuses;
       const values = {
         pending: count(rows.filter(row => row.state === "pending")), processing: count(rows.filter(row => row.state === "processing")),
         stale: null, completed: count(rows.filter(row => row.state === "completed")), failed: count(rows.filter(row => row.state === "failed")),
