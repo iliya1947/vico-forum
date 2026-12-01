@@ -27,6 +27,12 @@ import { installPagesLocationAdapter } from "../p0/pages-location";
 import { installProviderNavigation } from "../../auth/provider-navigation";
 import { completeLocalProviderNavigation } from "./provider-navigation";
 import type { P2GoogleScenario } from "../p2/google-auth";
+import type { P2LocalizationScenario } from "../p2/localization-state";
+import { createPreviewDocumentAdapter } from "../p0/document";
+import { createP3ResourceDownload } from "./resource-download";
+import { ResourceDownloadProvider } from "../../forum/resource-download-link";
+import { MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS } from "../../localization/content-generation-policy";
+import { createTranslationRuntime } from "../../localization/runtime";
 
 const manifest=createPreviewRouteManifest(routeConfig,resolve(process.cwd(),"app"));
 function flatten(route:PreviewRouteDescriptor):PreviewRouteDescriptor[]{
@@ -72,11 +78,11 @@ async function pressSubmit(form:HTMLElement,label:string){
 }
 async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault,
   augmentBaseline?:(baseline:ReturnType<typeof createP2RawBaseline>)=>ReturnType<typeof createP2RawBaseline>,
-  authScenario?:{google?:P2GoogleScenario}){
+  authScenario?:{google?:P2GoogleScenario;localization?:P2LocalizationScenario;document?:boolean;downloads?:boolean}){
   const raw=createP2RawBaseline(new Date());
   const baseline=augmentBaseline?augmentBaseline(raw):raw;
   if(augmentBaseline)assertP2RawBaselineIntegrity(baseline);
-  const flow=createP2AuthSessionFlow(baseline,actor,authScenario?.google??"existing",complaintFault,"baseline",{...profile,empty,
+  const flow=createP2AuthSessionFlow(baseline,actor,authScenario?.google??"existing",complaintFault,authScenario?.localization??"baseline",{...profile,empty,
     ...(authScenario?{deferGoogleRedirect:true}:{})});
   const originalFetch=window.fetch;
   const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
@@ -98,7 +104,26 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     :installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
   const restoreProvider=authScenario?installProviderNavigation(target=>completeLocalProviderNavigation(target,origin,
     (input,init)=>window.fetch(input,init),async path=>{await router.navigate(path,{replace:true});router.revalidate();})):()=>{};
-  const view=render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}><RouterProvider router={router}/></AttachmentUrlProvider>);
+  const savedLang=document.documentElement.lang,savedDir=document.documentElement.dir;
+  const documentAdapter=authScenario?.document?createPreviewDocumentAdapter(modules):null;
+  const syncDocument=()=>{if(router.state.initialized)documentAdapter?.sync(router.state);};
+  const unsubscribeDocument=router.subscribe(syncDocument);
+  syncDocument();
+  const downloaded:{blob:Blob;url:string}[]=[];
+  const save=vi.fn((_url:string,_fileName:string)=>{});
+  const revoked=vi.fn((_url:string)=>{});
+  const download=createP3ResourceDownload(origin,{
+    fetch:(input,init)=>window.fetch(input,init),
+    createObjectURL:blob=>{const url="blob:download/"+(downloaded.length+1);downloaded.push({blob,url});return url;},
+    revokeObjectURL:revoked,save,
+  },async()=>{
+    const {session}=await flow.runtime.getSession(new Headers());
+    return session?()=>flow.runtime.isCurrentAuthorizationSession(session):null;
+  });
+  const screen=<RouterProvider router={router}/>;
+  const view=render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}>
+    {authScenario?.downloads?<ResourceDownloadProvider download={download.download}>{screen}</ResourceDownloadProvider>:screen}
+  </AttachmentUrlProvider>);
   async function go(target:string){
     await act(async()=>{await router.navigate(target);});
     expect(router.state.errors).toBeNull();
@@ -108,10 +133,12 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   }
   function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
   function close(){
-    view.unmount();restoreProvider();restoreAddress();router.dispose();transport.dispose();urls.dispose();window.fetch=originalFetch;
+    view.unmount();unsubscribeDocument();documentAdapter?.dispose();
+    if(documentAdapter){document.documentElement.lang=savedLang;document.documentElement.dir=savedDir;}
+    restoreProvider();restoreAddress();router.dispose();transport.dispose();urls.dispose();download.dispose();window.fetch=originalFetch;
     expect(unexpectedFetch).not.toHaveBeenCalled();
   }
-  return {baseline,flow,router,go,read,currentTopic,close};
+  return {baseline,flow,router,go,read,currentTopic,close,downloaded,save,revoked};
 }
 
 type HistoryData=Awaited<ReturnType<typeof import("../../routes/admin-history").loader>>["data"];
@@ -2041,5 +2068,174 @@ describe("P3 canonical Auth and mail interactions",()=>{
       await visible('.auth-controls[data-state="signed-in"]');
       expect((await session(f))?.user.id).toBe(member.identity.id);
     }finally{f.close();}
+  },45_000);
+});
+
+describe("P3 cross-cutting original screens",()=>{
+  type TopicData=Awaited<ReturnType<typeof import("../../routes/topic").loader>>["data"];
+  type LocaleData=Awaited<ReturnType<typeof import("../../routes/locale-boundary").loader>>;
+  const topicData=(f:Awaited<ReturnType<typeof mount>>)=>f.router.state.loaderData["routes/topic"] as TopicData;
+  const t=(f:Awaited<ReturnType<typeof mount>>,key:string,options?:{seconds:number})=>createTranslationRuntime(
+    f.router.state.loaderData["routes/locale-boundary"] as LocaleData).t(key,options??{});
+  const reviewTopic="preview-review-topic",postId="preview-review-post";
+  const reviewIn=(locale:string)=>"/"+locale+"/topics/"+reviewTopic;
+  const generation=(f:Awaited<ReturnType<typeof mount>>,id:string)=>topicData(f).generationUnits.find(row=>row.contentId===id);
+  const longBody="word ".repeat(Math.ceil(MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS/5)+2);
+  const longFixture=(base:ReturnType<typeof createP2RawBaseline>)=>({...base,
+    posts:base.posts.map(row=>row.id===postId?{...row,body:longBody}:row),
+    domains:{...base.domains,revisions:base.domains.revisions.map(row=>row.id==="preview-review-body-revision"?{...row,originalContent:longBody}:row)}
+  });
+
+  it("changes EN/RU/HE through the real header, preserves the anchor, discloses the original and round-trips Pages history",async()=>{
+    const anchor="#post-"+postId;
+    const f=await mount(reviewIn("en")+anchor,"guest",false,{},undefined,undefined,{document:true});
+    const path=()=>browserAddress().read().pathname+browserAddress().read().hash;
+    try{
+      await visible("main.topic-shell");
+      expect(document.documentElement.lang).toBe("en");
+      expect(document.documentElement.dir).toBe("ltr");
+      const switchLocale=async(locale:string)=>{
+        const select=await visible<HTMLSelectElement>(".language-switcher select");
+        fireEvent.change(select,{target:{value:locale}});
+        await waitFor(()=>{
+          expect(f.router.state.location.pathname).toBe(reviewIn(locale));
+          expect(f.router.state.location.hash).toBe(anchor);
+          expect(document.documentElement.lang).toBe(locale);
+          expect(path()).toBe(reviewIn(locale)+anchor);
+        });
+      };
+      await switchLocale("ru");
+      const title=await visible(".topic-question-heading h1");
+      expect(title).toHaveTextContent("Обратная связь по проекту");
+      expect(title).toHaveAttribute("lang","ru");
+      const original=await visible<HTMLDetailsElement>(".translation-original");
+      fireEvent.click(element("summary",original));
+      expect(original.open).toBe(true);
+      expect(element(".translation-original-content",original)).toHaveTextContent("Feedback on a small project");
+      expect(element(".translation-original-content",original)).toHaveAttribute("lang","en");
+      await switchLocale("he");
+      expect(document.documentElement.dir).toBe("rtl");
+      expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en");
+      expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr");
+      expect(element<HTMLSelectElement>(".language-switcher select").value).toBe("he");
+      const link=element<HTMLAnchorElement>(".topic-breadcrumb-row a[href]");
+      const publicUrl=new URL(link.href);
+      expect(publicUrl.pathname).toBe("/preview/");
+      expect(publicUrl.searchParams.get("actor")).toBe("guest");
+      expect(publicUrl.searchParams.get("path")).toMatch(/^\/he\//);
+      await act(async()=>{await f.router.navigate(-1);});
+      await waitFor(()=>expect(path()).toBe(reviewIn("ru")+anchor));
+      expect(document.documentElement.dir).toBe("ltr");
+      await act(async()=>{await f.router.navigate(1);});
+      await waitFor(()=>expect(path()).toBe(reviewIn("he")+anchor));
+      expect(document.documentElement.dir).toBe("rtl");
+      await f.go("/iw/topics/"+reviewTopic);
+      expect(f.router.state.location.pathname).toBe(reviewIn("he"));
+      await f.go("/xx/topics/"+reviewTopic+"?view=latest");
+      expect(f.router.state.location.pathname+f.router.state.location.search).toBe(reviewIn("en")+"?view=latest");
+      expect(document.documentElement.dir).toBe("ltr");
+    }finally{f.close();}
+  },45_000);
+
+  it("renders registry and content-storage fallback through the original route and UI",async()=>{
+    const degraded=await mount(reviewIn("he"),"guest",false,{},undefined,undefined,{localization:"registry-unavailable",document:true});
+    try{
+      await visible("main.topic-shell");
+      expect(degraded.router.state.location.pathname).toBe(reviewIn("en"));
+      expect(document.querySelector(".language-switcher")).toBeNull();
+      expect(document.documentElement.lang).toBe("en");
+    }finally{degraded.close();}
+    const unavailable=await mount(reviewIn("ru"),"guest",false,{},undefined,undefined,{localization:"content-storage-unavailable"});
+    try{
+      await visible("main.topic-shell");
+      expect(topicData(unavailable).titlePresentation).toMatchObject({selected:"original",fallbackReason:"storage-unavailable"});
+      expect(element(".topic-question-heading h1")).toHaveTextContent("Feedback on a small project");
+      expect(document.querySelector(".translation-original")).toBeNull();
+    }finally{unavailable.close();}
+  },30_000);
+
+  it.each(["baseline","generation-unavailable","generation-budget-denied","admission-unavailable"] as const)(
+    "submits the actual explicit long-post translation form with %s capability",async localization=>{
+      const f=await mount(reviewIn("ru"),"member",false,{},undefined,longFixture,{localization});
+      try{
+        const post=await visible("#post-"+postId);
+        const form=await waitFor(()=>intentForm("generateExplicitPostBodyTranslation",post,{postId}));
+        expect(generation(f,postId)).toMatchObject({state:"idle",explicitRequired:true,automatic:false});
+        await clickSubmit(form);
+        if(localization==="baseline"){
+          await waitFor(()=>expect(generation(f,postId)).toMatchObject({state:"pending"}));
+          await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(t(f,"translationPending")));
+        }else{
+          await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(
+            localization==="generation-budget-denied"?t(f,"translationRetryAfter",{seconds:60}):t(f,"translationUnavailable")));
+          expect(generation(f,postId)?.state).toBe("idle");
+          expect(element("button[type=submit]",form)).toBeEnabled();
+        }
+        expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
+      }finally{f.close();}
+    },45_000);
+
+  it("queues short translations through the real mounted automatic manager without manufacturing a completed translation",async()=>{
+    const f=await mount(reviewIn("ru"),"member",false,{},undefined,undefined,{localization:"baseline"});
+    try{
+      await visible("main.topic-shell");
+      await waitFor(()=>expect(generation(f,postId)?.state).toBe("pending"),{timeout:10_000});
+      expect(topicData(f).titlePresentation.selected).toBe("translation");
+      expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
+      expect(element("#post-"+postId+" .message-generation-status")).toHaveTextContent(t(f,"translationPending"));
+    }finally{f.close();}
+  },30_000);
+
+  it.each(["baseline","bucket-unavailable"] as const)("clicks guarded evidence controls on both original Complaint screens (%s)",async scenario=>{
+    const f=await mount("/en/attention/complaints/preview-case-resolved/review","owner",false,
+      scenario==="baseline"?{}:{attachments:scenario},undefined,undefined,{downloads:true});
+    const asset=f.baseline.attachments[0]!;
+    try{
+      for(const path of ["/en/attention/complaints/preview-case-resolved/review",
+        "/en/attention/complaints/preview-case-resolved/appeals/preview-case-appeal"]){
+        await f.go(path);
+        const button=await visible<HTMLButtonElement>(".virtual-resource-download");
+        const previous=f.downloaded.length;
+        expect(button).toHaveTextContent(asset.fileName);
+        fireEvent.click(button);
+        await waitFor(()=>expect(button).toBeEnabled());
+        if(scenario==="baseline"){
+          await waitFor(()=>expect(f.downloaded).toHaveLength(previous+1));
+          expect(f.downloaded[previous]!.blob.type).toBe("application/octet-stream");
+          expect(f.downloaded[previous]!.blob.size).toBe(asset.byteSize);
+          expect(f.save).toHaveBeenLastCalledWith(f.downloaded[previous]!.url,asset.fileName);
+        }else{
+          await waitFor(()=>expect(button.parentElement?.querySelector('[role="alert"]')).toBeVisible());
+          expect(f.downloaded).toHaveLength(0);
+          expect(f.save).not.toHaveBeenCalled();
+        }
+      }
+    }finally{f.close();}
+    expect(f.revoked).toHaveBeenCalledTimes(scenario==="baseline"?2:0);
+  },45_000);
+
+  it("resets transient publication and actor state by disposing and opening a new controller at the same deep link",async()=>{
+    const first=await mount(topicPath(P0_TOPIC_ID),"member",false,{},undefined,undefined,{});
+    let postedId="";
+    try{
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      source(reply,"reply-body","Transient P3 reset proof");
+      await pressSubmit(reply,"Post reply");
+      await waitFor(()=>expect(first.currentTopic().posts).toHaveLength(2));
+      postedId=first.currentTopic().posts[1]!.id;
+      expect(first.router.state.location.hash).toBe("#post-"+postedId);
+      expect(browserAddress().read().hash).toBe("#post-"+postedId);
+    }finally{first.close();}
+    const fresh=await mount(topicPath(P0_TOPIC_ID)+"#post-"+postedId,"inactive",false,{},undefined,undefined,{});
+    try{
+      await visible("main.topic-shell");
+      expect(fresh.currentTopic().posts).toHaveLength(1);
+      expect(document.getElementById("post-"+postedId)).toBeNull();
+      expect((await fresh.flow.runtime.getSession(new Headers())).session).toBeNull();
+      expect(document.querySelector("form.topic-reply-form")).toBeNull();
+      await act(async()=>{await fresh.router.navigate("/en/settings/account");});
+      await visible('.system-state[data-status="401"]');
+    }finally{fresh.close();}
   },45_000);
 });
