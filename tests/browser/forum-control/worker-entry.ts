@@ -1,5 +1,6 @@
 /** Local acceptance entry only; not imported by production. */
 import { Client } from "pg";
+import { createApplication } from "../../../workers/app";
 import { createHyperdriveAuthRuntime, type BetterAuthEnvironment } from "../../../app/auth/auth.server";
 import { resolveRuntimeDatabaseConnectionStrings } from "../../../workers/database-bindings";
 import { createOAuthForumControlMcpFixture } from "../../fixtures/forum-control-oauth";
@@ -27,6 +28,24 @@ const fixtureGitHubFetch: typeof fetch = (input, init) => {
 
 type FixtureEnv = Env & BetterAuthEnvironment & { FORUM_CONTROL_FIXTURE_CLIENT_SECRET?: string };
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
+const webApplication = createApplication();
+
+// Only the canonical document POST routes exercised by Stage G enter the
+// actual application. Leave all other fixture routing unchanged.
+function isStageGWebPost(request: Request, pathname: string): boolean {
+  return request.method === "POST" && (pathname === "/en/admin/authorization" ||
+    pathname === "/en/settings/forum" || /^\/en\/(?:admin|account)\/measures\/[^/]+$/.test(pathname) ||
+    /^\/en\/users\/[^/]+\/owner\/deactivate$/.test(pathname));
+}
+
+async function isDisposableDatabase(connectionString: string): Promise<boolean> {
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    const result = await db.query("select current_database() db,current_schema() schema");
+    return result.rows[0]?.db === databaseName && result.rows[0]?.schema === "public";
+  } finally { await db.end(); }
+}
 const page = (body: string) => new Response("<!doctype html><html lang=en><meta charset=utf-8><title>Local OAuth fixture</title>" + body,
   { headers: { ...headers, "Content-Type": "text/html; charset=utf-8" } });
 
@@ -37,14 +56,17 @@ export default {
       return new Response(null, { status: 404, headers });
     }
     const { webConnectionString, localizationConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
-    const db = new Client({ connectionString: webConnectionString });
-    await db.connect();
-    try {
-      const result = await db.query("select current_database() db,current_schema() schema");
-      if (result.rows[0]?.db !== databaseName || result.rows[0]?.schema !== "public") {
+    if (!await isDisposableDatabase(webConnectionString)) return new Response(null, { status: 404, headers });
+    if (isStageGWebPost(request, url.pathname)) {
+      // The real application also loads localization through its own binding.
+      // Never enter it on a different database or activate any mail transport.
+      if (localizationConnectionString !== webConnectionString &&
+          !await isDisposableDatabase(localizationConnectionString)) {
         return new Response(null, { status: 404, headers });
       }
-    } finally { await db.end(); }
+      const webEnv = { ...env, VICO_OWNER_USER_ID: config.ownerUserId, AUTH_MAIL_MODE: "disabled" };
+      return webApplication.fetch(request, webEnv, ctx);
+    }
     const runtime = createHyperdriveAuthRuntime(webConnectionString, env, undefined, undefined, undefined, undefined, config);
     if (url.pathname.startsWith("/api/auth/") || url.pathname === "/.well-known/oauth-authorization-server/api/auth") {
       return runtime.handle(request);
