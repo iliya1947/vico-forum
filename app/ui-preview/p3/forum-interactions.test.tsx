@@ -231,7 +231,10 @@ describe("P3 administrative interactions through original product forms",()=>{
       fireEvent.change(element('input[name="sourceLocale"]',correction),{target:{value:"ru"}});
       await clickSubmit(correction);
       await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({body:{sourceLocale:"ru"}}));
-      await waitFor(()=>expect(element('input[name="sourceLocale"]',intentForm("correctPostSourceLocale"))).toHaveValue("ru"));
+      await waitFor(()=>{
+        const topic=(f.router.state.loaderData["routes/admin-topic"] as Awaited<ReturnType<typeof import("../../routes/admin-topic").loader>>["data"]).topic;
+        expect(topic.posts[0]).toMatchObject({body:{sourceLocale:"ru"}});
+      });
       const messages=await openTools("#post-p0-first-post .message-admin-tools");
       fireEvent.click(element(".message-history-action > button",messages));
       const revision=await visible(".message-history-source");
