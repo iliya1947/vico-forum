@@ -36,54 +36,9 @@ CI/typecheck/acceptance не запускал и не анализировал; 
 4. Из-за авторства G/H/I Лёва больше не может выполнять заявленную в PLAN независимую whole-feature проверку A–I; независимый reviewer будет назначен отдельно перед финальной проверкой.
 
 
-## Stage G coordinator correction — G-F01 / G-F02 / G-F03
+## Stage G correction — передан Лене
 
-Мира проверила exact head `85981e283e268b3ac3622a259ea28136e7fc540a`: **HOLD**. Полный review: [stages/G/REVIEW.md](../stages/G/REVIEW.md).
+По новой прямой команде владельца исправления G-F01/G-F02/G-F03 в #411 выполняет **Лена**. Лёва не изменяет correction implementation Stage G без нового прямого назначения.
 
-### G-F01 — authorization → measure causal dependency
+Исходный Stage G head Лёвы остаётся `85981e283e268b3ac3622a259ea28136e7fc540a`; coordinator review — [stages/G/REVIEW.md](../stages/G/REVIEW.md). Stage H и I остаются назначенными Лёве после соответствующих coordinator PASS; Stage H до PASS G не начинать.
 
-Measure preparation замораживает global `authorizationPosition` и exact `targetAuthorization`; `advanceAccountPreparation()` умеет применить authorization receipt к later measure facts. Но task graph не создаёт edge для role-level authorization → measure, потому что role auth имеет dependency `authorization`, а measure — только account/measure keys.
-
-Исправить causal/dependency semantics так, чтобы:
-- compound role-level authorization write → measure получал корректный causal predecessor и мог продолжиться при доказуемом допустимом результате;
-- bulk auth-write + зависимая measure goal не считались independent;
-- независимые measure goals оставались independent.
-
-Не исправлять простым общим `authorization` key на всех measure steps, если это превращает measure↔measure read/read overlap в ложную зависимость. Выбрать корректное минимальное решение в принятом C–G framework.
-
-Добавить regression coverage для compound, bulk и сохранения independent measure bulk.
-
-### G-F02 — publication-sensitive acceptance observation
-
-Production status contract законно может временно вернуть `pending/receipt-unavailable` или `receipt-unverified` при повторной GitHub verification уже завершённого результата.
-
-Forum-control run `46547480542` и diagnostic rerun одного exact head падают в разных фазах. На rerun canonical overview уже `read-ok`, но следующий one-shot `read_request_status` возвращает `pending/receipt-unavailable`; post-failure DB уже `finished=1 published=1 read_ok=1`. Первая попытка также заканчивается с каждым accepted row `finished/published`.
-
-Исправить **только local acceptance driver**:
-- publication-sensitive request/task status observations ждать bounded elapsed deadline;
-- повторять только read-only status/task reads;
-- не redispatch writes;
-- timeout остаётся failure;
-- не маскировать intentional `not-dispatched`, failure/skipped, revoked/foreign denial;
-- пройти все однотипные one-shot publication assertions;
-- production transport/domain code по G-F02 не менять.
-
-### G-F03 — occupied custom-role slug conflict classification
-
-Accepted preflight до Stage G возвращал `conflict("role-slug-in-use")`, если `create_custom_role` уже при initial inspection видел занятый slug. Новый общий `accountPreparation` бросает для этого `AccountCommandStale`, а общий classifier превращает его в `stale/account-command-baseline-changed`.
-
-Исправить этот current-stage regression так, чтобы:
-- уже занятый slug при initial inspection оставался current conflict с причиной `role-slug-in-use`;
-- настоящая гонка после подготовки по-прежнему fail-closed;
-- canonical web semantics не расходились с Forum-control;
-- regression coverage фиксировал occupied-slug classification.
-
-Не расширять scope и не добавлять отдельный authorization backend.
-
-### Handoff
-
-После всех трёх исправлений:
-1. полный source-level self-check всего Stage G и reverse consumers;
-2. один stable exact #411 head Мире через #400;
-3. CI/acceptance не запускать и не анализировать;
-4. Stage H не начинать.
