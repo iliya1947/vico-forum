@@ -24,7 +24,7 @@ it.each(["existing","provider-denied"] as const)("consumes the local provider re
     expect(new URL(callback.url).origin).toBe(origin);
     return flow.runRequest(callback,async ({context})=>loader({request:callback,context}));
   };
-  const navigate=vi.fn(async (_path:string)=>{});
+  const navigate=vi.fn<(path:string)=>Promise<void>>().mockResolvedValue(undefined);
   const restore=installProviderNavigation(url=>completeLocalProviderNavigation(url,origin,fetcher,navigate));
   try{
     expect(await completeProviderNavigation(data)).toBe(scenario==="existing");
@@ -39,7 +39,7 @@ it.each(["existing","provider-denied"] as const)("consumes the local provider re
 });
 
 it("refuses external callbacks and redirects without invoking virtual navigation",async()=>{
-  const navigate=vi.fn(async (_path:string)=>{});
+  const navigate=vi.fn<(path:string)=>Promise<void>>().mockResolvedValue(undefined);
   const fetcher=vi.fn(async ()=>new Response(null,{status:302,headers:{Location:"https://foreign.test"}}));
   await expect(completeLocalProviderNavigation("https://foreign.test/api/auth/callback/google",origin,fetcher,navigate)).rejects.toThrow();
   expect(fetcher).not.toHaveBeenCalled();
