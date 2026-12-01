@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — exhaustive source review PASS; coordinator CI/acceptance authorized.** Exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97` прошёл новый whole-Stage source/contract review после G-F12/G-F13 correction без открытых confirmed source findings. Runtime PASS ещё не заявлен. Stage H blocked до итогового checkpoint.
+**Stage H — ACTIVATED, implementation not started.** Stage G #411 coordinator PASS on exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Stage H scope is the accepted PLAN Complaints slice: triage/notes/decisions/appeals/weights with native History/events, protected evidence access and one-time notification semantics. Stage H implementation owner remains Лёва under the existing assignment; Stage I remains blocked.
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - Stage F implementation PR — #409, ветка `feature/chatgpt-forum-control-stage-f`, base `feature/chatgpt-forum-control-stage-e`; coordinator PASS на `e0a022f7acd07aeefc3d632a135e530fa32b4b11`.
 - Stage G implementation PR — #411, ветка `feature/chatgpt-forum-control-stage-g`, base `feature/chatgpt-forum-control-stage-f`; setup head `adcb94ac63a9554425822c4e10bda9fb6e6f01a7`.
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
-- Coordinator checkpoint G — exhaustive source review PASS on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; G-F01–G-F13 source-closed. Coordinator CI/acceptance разрешены на этом exact head; итоговый PASS/HOLD только после проверки всех реально запущенных runs.
+- Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
 - По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #411 exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`, затем проверяет все реально запущенные workflow/job/acceptance результаты и обязательные Stage-G/final-session markers. При failure сначала завершить диагностику всего runtime pass и собрать единый correction package; при clean exact-head evidence — итоговый coordinator checkpoint Stage G. Stage H до этого не начинать.
+Активировать Лёву на **Stage H (Complaints)** по принятому `PLAN.md`. Требуемый результат: реализовать bounded Stage-H write surface поверх уже принятых C–E/G механизмов и канонических Complaints writers, без расширения product scope. Готовность: все Stage-H complaint operations из PLAN проходят author self-check на одном stable exact head с нативными History/events, evidence access, replay/stale/unknown и notification-once semantics. Реализацию Stage H Мира сейчас не начинает; после handoff ждёт implementation head для coordinator review.
 
 ## Независимая финальная проверка
 
