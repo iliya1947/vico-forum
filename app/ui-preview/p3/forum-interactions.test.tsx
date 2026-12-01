@@ -2320,7 +2320,7 @@ describe("P3 own profile and personal filter controls",()=>{
     type ProfileData=Awaited<ReturnType<typeof import("../../routes/profile").loader>>["data"];
     const data=()=>f.router.state.loaderData["routes/profile"] as ProfileData;
     try{
-      const before=await visible(".profile-about");
+      await visible(".profile-about");
       const original=data().profile.bio;
       const edit=async()=>{
         fireEvent.click(await visible('a.profile-button[href="'+path+'?edit=1"]'));
@@ -2331,7 +2331,7 @@ describe("P3 own profile and personal filter controls",()=>{
       fireEvent.click(element('a[href="'+path+'"]',form));
       await waitFor(()=>expect(document.querySelector("form.profile-form")).toBeNull());
       expect(data().profile.bio).toBe(original);
-      expect(before).not.toHaveTextContent("Discarded P3 biography");
+      expect(await visible(".profile-about")).not.toHaveTextContent("Discarded P3 biography");
       form=await edit();
       const tooLong="x".repeat(501);
       fireEvent.change(element("#profile-bio",form),{target:{value:tooLong}});
@@ -2371,7 +2371,7 @@ describe("P3 own profile and personal filter controls",()=>{
       await waitFor(()=>expect(element(".personal-filter-control button[type=submit]")).toHaveAttribute("aria-pressed","true"));
       expect(await f.read(reader=>reader.readUserBlock(actor,target))).toBe(true);
       await f.go("/en/filters?tab=users");
-      const link=await visible('a[href="/en/users/'+target+'"]');
+      const link=await visible('.bookmarks-topic-link[href="/en/users/'+target+'"]');
       const item=link.closest("li");
       if(!item)throw new Error("Missing blocked user list entry");
       const button=element<HTMLButtonElement>("button[type=submit]",item);
