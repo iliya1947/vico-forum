@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — exhaustive source review PASS; coordinator CI/acceptance authorized.** Exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` прошёл whole-Stage source/contract review без открытых confirmed source findings. Runtime PASS ещё не заявлен. Stage I blocked.
+**Stage H #415 — HOLD, H-F01–H-F02 correction assigned to Лёва.** Reviewed exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`: exhaustive source review PASS; runtime completed with two confirmed test/fixture defects and no confirmed production defect. Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #415 exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, затем проверяет весь реально запущенный runtime pass, включая Stage-H database parity/rollback/replay и connected complaint/evidence/notification markers. При failure сначала завершить диагностику всех runs и собрать единый correction package. Stage I до итогового H PASS не начинать.
+Лёва исправляет **единый H-F01–H-F02 package** в #415: browser evidence fixture должен соответствовать актуальной attachment schema и достигать реального H browser flow; Stage-H DB fixture должен использовать штатную Complaint authorization capability, сохранять существующие UUID/type contracts и реально выполнять все 10 новых H DB scenarios. Production scope не расширять без доказанной необходимости. После полного author source self-check передать один stable exact head Мире; author не запускает/не анализирует CI/acceptance. Мира после handoff повторяет whole-Stage source review до любого CI. Stage I не начинать.
 
 ## Независимая финальная проверка
 
