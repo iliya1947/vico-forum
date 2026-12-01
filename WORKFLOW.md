@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage G #411 — HOLD after exhaustive coordinator source review.** Reviewed exact head `90b50e87ab55c6a9fc3144620eedb4c6fd7e3822`; G-F01–G-F06 source-closed, G-F07–G-F11 OPEN as one correction package. CI/acceptance intentionally not launched under current `AGENTS.md`. Stage H blocked.
+**Stage G #411 — HOLD, correction in progress (Лена).** G-F01–G-F06 source-closed on reviewed `90b50e87`; G-F07–G-F11 remain one open package. WIP exact head `3217193b910cf005119e5591d80534b755d65fe4`: first implementation block G-F07–G-F09 recorded, G-F10/G-F11 and remaining final parity/self-check pending. No handoff, CI/acceptance not launched. Stage H blocked.
 
 ## Назначение
 
@@ -34,7 +34,7 @@
 
 ## Следующий переход
 
-Лена исправляет **единым correction package G-F07–G-F11** по `stages/G/REVIEW.md`: post-snapshot authorization stale semantics; full canonical inspection validation/applicability parity; private/public AccountPreparation projection split; declared predecessor-result ID references for compound tasks; complete 13-tool equal-state web parity proof. После полного source-level author self-check Лена передаёт один новый stable exact head #411. **CI/acceptance остаются запрещены до нового полного source-review Миры без открытых findings.** Stage H не начинать.
+Лена продолжает **единый correction package G-F07–G-F11** по `stages/G/REVIEW.md`. Первый блок implementation G-F07–G-F09 зафиксирован в [CORRECTION.md](stages/G/CORRECTION.md). Следующая подзадача по команде владельца — G-F10 (typed predecessor-result ID references); затем G-F11 (all 13 writes equal-state canonical web parity) и полный author self-check включая оставшиеся F08 parity boundaries. Один final stable exact head передаётся Мире только после завершения всего пакета. CI/acceptance запрещены до полного source-review Миры без открытых findings; Stage H не начинать.
 
 ## Независимая финальная проверка
 
