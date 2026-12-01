@@ -25,7 +25,7 @@
 6. Account receipt public projection не выдаёт private `facts`/internal `accountPosition`; retained status повторно проходит live grant/permission admission.
 7. Constructor changes для canonical repositories обратно совместимы с существующими web/hyperdrive callers; новых migration/schema/dependency package изменений нет.
 8. TypeScript project graph покрывает новые `db/**/*.ts`, `app/forum-control/**/*.ts`, `tests/database/**/*.ts` и browser fixture imports.
-9. Подтверждён один Stage-G causal dependency defect G-F01; отдельный runtime blocker G-F02 относится к local acceptance driver, а не production domain path.
+9. Подтверждены Stage-G defects G-F01 и G-F03; отдельный runtime blocker G-F02 относится к local acceptance driver, а не production domain path.
 
 ## G-F01 — authorization → measure causal dependency отсутствует в task graph
 
@@ -103,6 +103,29 @@ F-F05 ранее сделал bounded elapsed polling для execution terminal 
 6. пройти все одинаковые publication-sensitive assertion sites, а не только место второй попытки;
 7. production transport/domain implementation по этому finding не менять.
 
+## G-F03 — occupied custom-role slug ошибочно классифицируется как stale
+
+### Факты
+
+Accepted Stage-F preflight для `create_custom_role` при уже занятом `slug` возвращал `conflict("role-slug-in-use")`.
+
+Stage G заменяет этот authorization preflight общим `accountPreparation`. В `db/account-command.ts` уже существующий `slug` приводит к `AccountCommandStale("role-slug-in-use")`, а `classifyReadFailure()` сводит любой `AccountCommandStale` к `stale / account-command-baseline-changed`.
+
+Это не post-preparation race: конфликт существует уже в момент initial inspection. Canonical web authorization writer также трактует duplicate slug как конфликт текущего входа/состояния через `AuthorizationRoleSlugConflictError`, а не как устаревший ранее подготовленный baseline.
+
+### Последствия
+
+1. Initial inspection постоянного occupied slug возвращает generic `stale`, хотя никакой ранее подготовленный snapshot не устарел.
+2. Повтор inspection без изменения состояния снова вернёт `stale`; такой исход не сообщает владельцу реальную причину невозможности команды.
+3. Это регрессия принятой preflight/web parity для одной из 13 обязательных Stage-G команд.
+4. Текущая Stage-G test matrix не проверяет classification occupied custom-role slug.
+
+### Correction criterion
+
+Сохранить current-state conflict semantics для уже занятого slug при initial inspection, включая конкретную причину `role-slug-in-use`, не ослабляя защиту от настоящей гонки после подготовки.
+
+Добавить regression coverage как минимум для occupied-slug inspection classification; если correction затрагивает post-preparation race, отдельно сохранить fail-closed поведение этой гонки. Архитектуру и scope Stage G не расширять.
+
 ## Exact-head verification
 
 Main CI `46547476611` — **SUCCESS** полностью:
@@ -134,10 +157,13 @@ Targeted Forum-control `46547480542` — **FAILURE** на обеих attempts и
 
 **HOLD.**
 
-Открыты ровно два подтверждённых current-checkpoint findings:
+Открыты три подтверждённых current-checkpoint findings:
 - **G-F01** — Stage-G causal/dependency model;
-- **G-F02** — local connected acceptance publication observation.
+- **G-F02** — local connected acceptance publication observation;
+- **G-F03** — occupied custom-role slug regression: current conflict ошибочно превращён в generic stale.
+
+Connected Stage-G markers на этом head не достигнуты из-за G-F02, поэтому этот checkpoint не утверждает, что иных runtime-дефектов Stage G не существует; после correction требуется полный новый exact-head cycle.
 
 Correction owner — **Лёва** по прямому назначению владельца.
 
-Исправить оба одним bounded correction cycle, выполнить полный source-level author self-check Stage G и передать Мире один новый stable exact head #411. Лёва не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS G.
+Исправить все три одним bounded correction cycle, выполнить полный source-level author self-check Stage G и передать Мире один новый stable exact head #411. Лёва не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS G.
