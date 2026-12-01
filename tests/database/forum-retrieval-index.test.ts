@@ -11,6 +11,23 @@ import { buildRetrievalIndexDocument, RetrievalFixtureRetryableError, type Retri
 import { readPublicRetrievalSources } from "../../db/forum-retrieval-source";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { createRowLockGate, settledResult } from "./pg-row-lock-test-tools";
+import { RouterContextProvider } from "react-router";
+import { authSessionContext, type AuthSession } from "../../app/auth/request-context";
+import { authorizationContext } from "../../app/authorization/request-context";
+import { localeContext } from "../../app/localization/request-context";
+import { forumReaderContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../../app/forum/request-context";
+import { userMeasureContext, type UserMeasureCapability } from "../../app/measures/request-context";
+import { createHyperdriveConsultantAdmission, createHyperdriveConsultantSessionFreshness } from "../../db/hyperdrive-consultant-admission";
+import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization";
+import { createFreshForumAuthorization, withForumAdministrativeRestrictions } from "../../db/user-measure-admin-forum";
+import { PostgresUserMeasureReader } from "../../db/user-measure-read";
+import { consultantDependenciesContext, createConsultantDependencies } from "../../app/consultant/dependencies.server";
+import { consultantSessionBinding } from "../../app/consultant/identity.server";
+import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, type ConsultantRequest } from "../../app/consultant/contract";
+import { HELP_RETRIEVAL_BINDING_FIELD, HELP_RETRIEVAL_REQUEST_FIELD } from "../../app/forum/retrieval-contract";
+import { action as searchRelated } from "../../app/routes/search-related";
+import { action as consultantAction } from "../../app/routes/consultant";
+import { helpSolutionsCategoryAction } from "../../app/forum/actions.server";
 
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test"))
@@ -504,4 +521,173 @@ describe("U4 exact fixture retrieval with current PostgreSQL evidence", () => {
     expect(await fixture.lookup("forum", "stream", controller.signal)).toEqual([]);
     expect(calls).toBe(1);
   });
+});
+
+
+// Use the production admission factories against persisted rows. Pause the
+// actual U4 retrieval at its final canonical snapshot (outside any open
+// transaction), not a mocked second call to an already cached resolver.
+type LateSurface = "search" | "help" | "consultant" | "editor";
+function deferredLookup() {
+  let resolve!: () => void;
+  const promise = new Promise<void>(complete => { resolve = complete; });
+  return { promise, resolve };
+}
+
+describe("U4 late admission over persisted session and permission changes", () => {
+  async function fixture(surface: LateSurface, mutation: "session" | "permission") {
+    const actor = randomUUID();
+    const sessionId = randomUUID();
+    const token = randomUUID();
+    const marker = "U4EPIPE-" + randomUUID();
+    const date = new Date();
+    const session: AuthSession = {
+      user: { id: actor, name: "Retrieval actor", email: actor + "@example.invalid", emailVerified: true, createdAt: date, updatedAt: date },
+      session: { id: sessionId, token, userId: actor, createdAt: date, updatedAt: date,
+        expiresAt: new Date(date.getTime() + 600_000) },
+    };
+    const binding = await consultantSessionBinding(session);
+    if (!binding) throw Error("missing fixture binding");
+    const connection = url!;
+    const newClient = (connectionString: string) => new Client({ connectionString, options });
+    const newPool = (connectionString: string) => new Pool({ connectionString, options, max: 1 });
+    const freshSession = createHyperdriveConsultantSessionFreshness(connection, newClient);
+    const freshAuthorization = createFreshForumAuthorization(connection, newPool);
+    const assertActive = createHyperdriveConsultantAdmission(connection, newClient);
+    const reader = new PostgresUserMeasureReader(pool, undefined);
+    const origin = "https://forum.example";
+    await client.query('insert into "user"(id,name,email) values ($1,$2,$3)', [actor, session.user.name, session.user.email]);
+    try {
+      await client.query(`insert into "session"(id,token,user_id,expires_at,updated_at)
+        values ($1,$2,$3,timezone('UTC',clock_timestamp())+interval '10 minutes',timezone('UTC',clock_timestamp()))`,
+        [sessionId, token, actor]);
+      expect(await freshSession(session)).toBe(true);
+      expect((await freshAuthorization(actor)).effectivePermissions).toContain("forum.topic.create");
+      const exact = await seed(randomUUID(), marker, HELP_SOLUTIONS_SERVICE_SECTION_ID);
+      const related = await seed(randomUUID(), "Related transport " + randomUUID(), HELP_SOLUTIONS_SERVICE_SECTION_ID);
+      const index = model("fixture:late-admission");
+      expect(await index.drainOne()).toBe("ready");
+      expect(await index.drainOne()).toBe("ready");
+      const semantic = createForumFixtureSemanticLookup(database, { modelId: "fixture:late-admission", embedQuery: async () => vector });
+      const entered = deferredLookup();
+      const release = deferredLookup();
+      function makeContext(paused: boolean) {
+        const context = new RouterContextProvider();
+        const authorization = withForumAdministrativeRestrictions(createHyperdriveAuthorization(connection, newPool), connection, newPool);
+        context.set(authSessionContext, session);
+        context.set(localeContext, { translationLocale: "en", fallbackLocales: [], direction: "ltr",
+          formatting: { locale: "en", timeZone: "UTC" }, nativeName: "English", presentationMetadata: {} });
+        context.set(authorizationContext, authorization);
+        context.set(forumRetrievalFreshAuthorizationContext, freshAuthorization);
+        context.set(forumRetrievalSessionFreshnessContext, freshSession);
+        context.set(forumRetrievalAdmissionContext, assertActive);
+        context.set(forumReaderContext, repository);
+        context.set(userMeasureContext, { activeRestrictions: (id: string) => reader.activeRestrictions(id) } as UserMeasureCapability);
+        context.set(forumRetrievalContext, new ForumRetrievalService(repository, {
+          fixture: semantic,
+          readSnapshot: async (ids, scope, modelId) => {
+            const result = await readForumRetrievalSnapshot(database, ids, scope, modelId);
+            if (paused) {
+              entered.resolve();
+              await release.promise;
+            }
+            return result;
+          },
+        }));
+        context.set(consultantDependenciesContext, createConsultantDependencies(context, assertActive, true));
+        return { context, authorization };
+      }
+      function invoke(context: RouterContextProvider) {
+        const headers = { Origin: origin, "Content-Type": "application/json",
+          [CONSULTANT_EXPECTED_ACTOR_HEADER]: encodeURIComponent(actor), [CONSULTANT_EXPECTED_SESSION_HEADER]: binding! };
+        if (surface === "search") {
+          return searchRelated({ context, params: { locale: "en" }, request: new Request(origin + "/en/search/related", {
+            method: "POST", headers, body: JSON.stringify({ query: marker }),
+          }) });
+        }
+        if (surface === "help") {
+          const body = new FormData();
+          body.set("intent", "checkSimilarHelpQuestions"); body.set("title", marker);
+          body.set("body", ""); body.set("tags", "");
+          body.set(HELP_RETRIEVAL_REQUEST_FIELD, randomUUID()); body.set(HELP_RETRIEVAL_BINDING_FIELD, binding!);
+          return helpSolutionsCategoryAction({ context, params: { locale: "en", categoryId: "help-solutions" },
+            request: new Request(origin + "/en/categories/help-solutions", { method: "POST", headers: { Origin: origin }, body }) });
+        }
+        const input: ConsultantRequest = {
+          consultationId: randomUUID(), turnId: randomUUID(),
+          question: surface === "editor" ? "Which section for " + marker : "Find a topic about " + marker,
+          page: surface === "editor" ? { kind: "editor", destination: "help" } : { kind: "none" },
+        };
+        return consultantAction({ context, request: new Request(origin + "/en/consultant", {
+          method: "POST", headers, body: JSON.stringify(input),
+        }) });
+      }
+      // Positive control: the real route must return the protected U4 output
+      // before mutation. A broken or empty fixture cannot make a deny test pass.
+      const control = await invoke(makeContext(false).context);
+      if (surface === "help") {
+        expect(control).toMatchObject({ data: { related: { cards: expect.arrayContaining([{ id: related.topicId,
+          href: "/en/topics/" + related.topicId, title: related.title, evidence: related.title,
+          reasonKey: "retrievalMatchSemantic", isSolved: false }]) } }, init: { status: 200 } });
+      } else {
+        if (!(control instanceof Response)) throw Error("expected resource response");
+        expect(control.status).toBe(200);
+        const data = await control.json();
+        if (surface === "search") expect(data).toMatchObject({ cards: expect.arrayContaining([expect.objectContaining({ id: related.topicId })]) });
+        else if (surface === "editor") expect(data).toMatchObject({ cards: expect.arrayContaining([expect.objectContaining({ labelKey: "retrievalSuggestedSection" })]) });
+        else expect(data).toMatchObject({ cards: expect.arrayContaining([expect.objectContaining({ href: "/en/topics/" + exact.topicId })]) });
+      }
+      const { context, authorization } = makeContext(true);
+      const pending = invoke(context);
+      try {
+        await Promise.race([entered.promise, pending.then(() => { throw Error("route returned before paused snapshot"); })]);
+        if (mutation === "session") {
+          const deleted = await client.query('delete from "session" where id=$1 and user_id=$2', [sessionId, actor]);
+          expect(deleted.rowCount).toBe(1);
+          // A different valid session for the same user must not rescue the
+          // already admitted request. The actor remains active throughout.
+          await client.query(`insert into "session"(id,token,user_id,expires_at,updated_at)
+            values ($1,$2,$3,timezone('UTC',clock_timestamp())+interval '10 minutes',timezone('UTC',clock_timestamp()))`,
+            [randomUUID(), randomUUID(), actor]);
+          await expect(assertActive(actor)).resolves.toBeUndefined();
+          expect(await freshSession(session)).toBe(false);
+        } else {
+          expect(await authorization.forUser(actor).has("forum.topic.create")).toBe(true);
+          await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values ($1,'forum.topic.create','deny')", [actor]);
+          // Prove the original cached resolver still says allow, exactly as
+          // production does. Only the independently fresh capability sees deny.
+          expect(await authorization.forUser(actor).has("forum.topic.create")).toBe(true);
+          expect((await freshAuthorization(actor)).effectivePermissions).not.toContain("forum.topic.create");
+          expect(await freshSession(session)).toBe(true);
+        }
+      } finally {
+        release.resolve();
+        await pending.catch(() => undefined);
+      }
+      const result = await pending;
+      if (surface === "help") {
+        expect(result).toMatchObject({ data: { error: mutation === "session" ? "unauthenticated" : "forbidden" },
+          init: { status: mutation === "session" ? 401 : 403 } });
+        expect(JSON.stringify(result)).not.toContain(related.topicId);
+      } else {
+        if (!(result instanceof Response)) throw Error("expected resource response");
+        expect(result.headers.get("Cache-Control")).toBe("private, no-store");
+        if (mutation === "session") {
+          expect(result.status).toBe(401);
+          expect(await result.json()).toEqual({ error: "unauthenticated" });
+        } else {
+          expect(result.status).toBe(200);
+          const data = await result.json();
+          expect(data).toMatchObject({ kind: "fallback" });
+          expect(JSON.stringify(data)).not.toContain("retrievalSuggested");
+          expect(JSON.stringify(data)).not.toContain(related.topicId);
+        }
+      }
+    } finally {
+      await client.query('delete from "user" where id=$1', [actor]);
+    }
+  }
+
+  it.each(["search", "help", "consultant"] as const)("rejects a revoked exact session on %s after retrieval", surface => fixture(surface, "session"));
+  it.each(["help", "editor"] as const)("rejects a persisted permission downgrade on %s despite the cached initial allow", surface => fixture(surface, "permission"));
 });
