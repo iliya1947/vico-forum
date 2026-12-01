@@ -41,39 +41,41 @@ U2 coordinator checkpoint: **PASS** на exact head `54d40d5bf052da48a24ae8c593f
 7. `main` независимо сдвинулся до `b02a6ca2443285201e5890cef4794e60b6a46420`; это не изменяет accepted stacked base U1→U2 и не является основанием ребейзить промежуточный U3.
 8. Физическая mobile OS keyboard и literal desktop zoom не воспроизводятся automation; passing evidence использует reduced viewport/reflow + real CDP 2x proxy.
 
-## Активное назначение — U3
+## U3 — coordinator HOLD, checkpoint 1 complete
 
 Implementation PR: **#410**  
 Branch: `feature/user-ai-u3`  
 Base: accepted U2 exact head `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`  
-Setup head: `4a689abd47610961b213e8cc05f71f53bfb9504f`  
-Implementer: **Ада**
+Reviewed exact head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`  
+[Coordinator review](../stages/user-ai/U3-REVIEW.md)
 
-U3 scope по принятому `PLAN.md`:
+Checkpoint result: **HOLD** after full source + runtime cycle.
 
-1. bounded canonical forum projections/readers для общего retrieval;
-2. derived source/index schema и миграции в существующей PostgreSQL web-БД;
-3. lexical fallback Search/Help foundation;
-4. fake/mock provider boundary только для тестов/архитектуры, без external inference;
-5. source versions/generations, lease, cleanup и bounded backfill;
-6. create/edit/hide/restore/best-answer source lifecycle;
-7. current visibility/revision/permission semantics и fail-closed stale/hidden sources.
+1. Full 43-file U3 review completed: projection/document/index, migration/schema/manifest/grants, trigger/writer closure, lifecycle, lease/CAS, stale fencing, backfill/cleanup, Help/Search fallback and provider boundary.
+2. **U3-F01 OPEN:** `PublicRetrievalSource.posts[].moderationStatus` directly exposes `forum_posts.solution_moderation_status`; canonical public forum hides `needs-review` unless the reader has solution-moderation permission. The public retrieval projection must not contain that protected state.
+3. Actual PostgreSQL 17 + pgvector database job PASS fully. Database Vitest: 125 files / 2016 tests PASS; retrieval-index 13/13 and retrieval-source 3/3 PASS.
+4. Production schema manifest parity, runtime privilege probes, split-authority provisioning and Worker smokes PASS.
+5. All actually executing exact-head generic/regression acceptance PASS; no acceptance failure/active run remains.
+6. Main `checks` is not clean: attempt 1 failed one unchanged Settings timing test; the single diagnostic same-head rerun passed Settings 9/9 but failed a different unchanged content-generation navigation timing test. Both test + production blobs are identical to accepted U2, so no causal U3 regression is reproduced. Do not modify those unrelated features under U3.
+7. Because Test failed in both attempts, Build/UI preview/migration-metadata/Drizzle-parity steps in `checks` were skipped; the correction head must obtain a normal full CI PASS.
+8. **Информация не проверена:** может ли current production `vico_forum_migrator` with its actual Neon role memberships perform first-time `CREATE EXTENSION vector`. This is a U6/production prerequisite; do not change production memberships or run production migration in U3.
+9. U4 remains blocked.
 
-Не входит в U3:
+## Активное назначение — U3 correction 1 / F01
 
-1. U4 hybrid Search + Consultant discovery wiring;
-2. U5 Workers AI/embeddings/generation/external provider;
-3. U6 rollout, production resources, secrets, paid activation;
-4. persistent consultation transcript;
-5. задачи №1 ChatGPT-control и №3 Admin/Moderation AI.
+Ада performs one bounded correction cycle in #410.
 
-Порядок:
-
-1. Ада реализует весь bounded U3 scope в #410.
-2. Перед handoff выполняет полный source-level author self-check всего U3 result, включая migrations/schema/grants, lifecycle writers/readers, backfill/lease/cleanup и reverse consumers.
-3. Ада не запускает и не анализирует CI/acceptance.
-4. Передаёт Business-Мире один stable exact head #410 и author evidence.
-5. Business-Мира делает полный exact-head coordinator checkpoint U3.
-6. U4 заблокирован до PASS U3.
+1. Keep `PublicRetrievalSource` ordinary-public only.
+2. Remove `moderationStatus` from the retrieval source unless a demonstrated U3 consumer requires an already-public subset. No current U3 document/index consumer uses it, so removal is preferred.
+3. `needs-review` must never cross the public retrieval projection boundary.
+4. Add real PostgreSQL integration coverage: public topic/best answer with `needs-review` → retrieval source/serialized projection and embedding input contain no protected moderation state.
+5. Preserve canonical public `outdated` UI behavior; do not alter moderation permission rules.
+6. Re-search the entire retrieval DTO/query for permission-only/internal fields after correction, not just this property.
+7. Recheck document/index source signatures and fixture expectations for accidental dependency on the removed field.
+8. Do not change unrelated Settings/content-generation tests or production code to chase the two differing CI timing failures.
+9. Do not add U4/U5 behavior or external provider egress.
+10. Do not alter production role memberships or activate pgvector in production.
+11. Full author self-check of the entire U3 result on the new exact head; CI/acceptance not launched/analyzed by Ada.
+12. Handoff one stable correction head to Business-Мира. U4 blocked.
 
 External provider, production resources, secrets и Stage 6 не активированы.
