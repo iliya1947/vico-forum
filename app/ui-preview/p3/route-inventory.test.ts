@@ -15,6 +15,7 @@ import { authSessionForRequest } from "../../auth/request-context";
 import { requestAttemptCollectorContext } from "../../observability/attempt-collector.server";
 import { draftAttachmentReference, publishedAttachmentReference } from "../../forum/attachment-url";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
+import { createP3ResourceDownload } from "./resource-download";
 
 const manifest = createPreviewRouteManifest(routeConfig, resolve(process.cwd(), "app"));
 function flatten(route: PreviewRouteDescriptor): PreviewRouteDescriptor[] {
@@ -249,5 +250,62 @@ describe("P3 source-driven route-entry inventory", () => {
     expect(flow.readAttachmentAsset(reference)).toBeNull();
     const result = await dispatch(flow, new Request(origin + "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post"), "routes/attachment-download");
     expect(result.status).toBe(503);
+  });
+
+  it.each([
+    { path: "/en/attention/complaints/preview-case-resolved/evidence/" + P0_ATTACHMENT_ID,
+      routeId: "routes/complaint-review-evidence" },
+    { path: "/en/attention/complaints/preview-case-resolved/appeals/preview-case-appeal/evidence/" + P0_ATTACHMENT_ID,
+      routeId: "routes/complaint-appeal-evidence" },
+  ])("downloads the actual guarded bytes, refusing guest/member/unavailable resource $routeId", async ({path,routeId}) => {
+    const baseline = createP2RawBaseline(new Date());
+    const asset = baseline.attachments.find(row => row.id === P0_ATTACHMENT_ID)!;
+    const payload = baseline.domains.attachmentPayloads.find(row => row.attachmentId === asset.id)!;
+    for (const actor of ["owner","member","guest"] as const) {
+      const flow = createP2AuthSessionFlow(baseline,actor);
+      const blobs: Blob[] = [];
+      const save = vi.fn(), revokeObjectURL = vi.fn();
+      const download = createP3ResourceDownload(origin,{
+        fetch: (input,init) => dispatch(flow,new Request(input,init),routeId),
+        createObjectURL: blob => {blobs.push(blob);return "blob:fixture";},
+        revokeObjectURL,save,
+      },async () => (await flow.runtime.getSession(new Headers())).session?.session.id ?? null);
+      try {
+        const success = await download.download(path,asset.fileName,new AbortController().signal);
+        expect(success).toBe(actor==="owner");
+        if(actor==="owner") {
+          expect(save).toHaveBeenCalledExactlyOnceWith("blob:fixture",asset.fileName);
+          expect(blobs[0]?.type).toBe("application/octet-stream");
+          expect(new Uint8Array(await blobs[0]!.arrayBuffer()))
+            .toEqual(Uint8Array.from(atob(payload.bytesBase64),ch=>ch.charCodeAt(0)));
+        } else {
+          expect(save).not.toHaveBeenCalled();
+          expect(blobs).toEqual([]);
+        }
+      } finally { download.dispose(); }
+      expect(revokeObjectURL).toHaveBeenCalledTimes(actor==="owner"?1:0);
+    }
+    const fault = createP2AuthSessionFlow(baseline,"owner","existing",undefined,"baseline",{attachments:"bucket-unavailable"});
+    const unavailable = await dispatch(fault,new Request(origin+path),routeId);
+    expect(unavailable.status).toBe(503);
+  });
+
+  it("discards an admitted binary response when the initiating preview session has changed", async () => {
+    let session: string | null = "fixture-session";
+    const save = vi.fn(), createObjectURL = vi.fn(()=> "blob:fixture");
+    const download = createP3ResourceDownload(origin,{
+      fetch: async () => {
+        session = null;
+        return new Response(new Uint8Array([1,2,3]),{headers:{
+          "Content-Type":"application/octet-stream","Content-Disposition":'attachment; filename="fixture.txt"',
+        }});
+      },
+      createObjectURL, revokeObjectURL: vi.fn(),save,
+    },async()=>session);
+    try {
+      expect(await download.download("/en/fixture","fixture.txt",new AbortController().signal)).toBe(false);
+      expect(save).not.toHaveBeenCalled();
+      expect(createObjectURL).not.toHaveBeenCalled();
+    } finally {download.dispose();}
   });
 });
