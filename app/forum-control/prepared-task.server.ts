@@ -1,5 +1,5 @@
 import { sha256Text } from "../localization/fingerprint";
-import { isValidInspectionInput } from "./inspection-tool-contract";
+import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { isValidPrepareTaskInput } from "./read-tool-contract";
 import { canonicalJson, exactKeys, isRecord, isTransportUuid } from "./transport-wire.server";
 import { isWriteToolName, type WriteToolName } from "./write-tool-contract";
@@ -84,8 +84,10 @@ export async function readPreparedTask(value: unknown, grantId: string, taskId: 
       const identity = canonicalJson([step.op, step.args]);
       if (identities.has(identity)) return null;
       identities.add(identity);
+      const reference = createdIdReference(step.op, step.args);
+      if (reference && !steps.some(previous => previous.inspectionId === reference.inspectionId && previous.op === reference.producer)) return null;
       const after = steps.flatMap((previous, index) =>
-        taskDependenciesConflict(previous.dependencies, step.dependencies) ? [index] : []);
+        taskDependenciesConflict(previous.dependencies, step.dependencies) || reference?.inspectionId === previous.inspectionId ? [index] : []);
       if (canonicalJson(step.after ?? []) !== canonicalJson(after)) return null;
       if (value.mode === "bulk" && taskDependenciesConflict(priorResources, step.dependencies)) return null;
       step.dependencies.forEach(resource => groupResources.add(resource));
