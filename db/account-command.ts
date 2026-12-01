@@ -9,7 +9,7 @@ import { PostgresUserMeasuresRepository, UserMeasuresService, normalizeUserMeasu
   normalizeUserMeasureExplanation, normalizeUserMeasureRestrictions, assertUserMeasureVersionCanAdvance,
   userMeasureChangeNeeded, assertFutureUserMeasureExpiry } from "./user-measures";
 import { assertUserMeasureAuthority, assertUserMeasureAdminRestrictionsAuthority, rawUserMeasurePermissions } from "./user-measure-authority";
-import { isValidInspectionInput } from "../app/forum-control/inspection-tool-contract";
+import { createdIdReference, isValidInspectionInput } from "../app/forum-control/inspection-tool-contract";
 import { canonicalJson, isRecord } from "../app/forum-control/transport-wire.server";
 
 export const accountWriteTools = ["create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants",
@@ -29,6 +29,7 @@ export class AccountCommandStale extends Error {}
 export class AccountCommandConflict extends Error {}
 type Database = Pick<Client, "query">;
 type Args = Record<string, unknown>;
+export type PlannedAccountCreation = { id: string; op: "create_custom_role" | "create_measure"; args: Args };
 type PreparedMeasure = { id: string; targetUserId: string; version: number; issuerFloor: number;
   expiresAt: string | null; lifted: boolean; active: boolean; restrictions: string[];
   appeals: { id: string; ordinal: number; status: string }[] };
@@ -37,12 +38,15 @@ type PreparedMeasure = { id: string; targetUserId: string; version: number; issu
  * full user directory. The existing immutable History position is the authz
  * revision; every canonical web authz writer already advances it under mutex. */
 export async function prepareAccountCommand(db: Database, actor: string, owner: unknown,
-  op: AccountWriteTool, args: Args, lock = false): Promise<AccountPreparation> {
+  op: AccountWriteTool, args: Args, lock = false, planned?: PlannedAccountCreation): Promise<AccountPreparation> {
   if (!isBoundOwner(actor, owner)) throw new AuthorizationForbiddenError();
   const ownerId = actor;
   // The closed transport already validates shape; repeat it for direct
   // preparation callers and reuse the native validators before any lookup.
-  if (!isValidInspectionInput(op, args)) throw new AccountCommandConflict("invalid-account-command");
+  if (!isValidInspectionInput(op, args) || createdIdReference(op, args)) throw new AccountCommandConflict("invalid-account-command");
+  if (planned && (lock || !isValidInspectionInput(planned.op, planned.args) ||
+      (planned.op === "create_custom_role" ? args.roleId !== planned.id : args.measureId !== planned.id)))
+    throw new AccountCommandConflict("invalid-created-target");
   const unavailableTarget = (initial: Error): never => {
     if (lock) throw new AccountCommandStale();
     throw initial;
@@ -58,7 +62,8 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
     if (args.userId !== undefined) validateAuthorizationText(args.userId, "user id");
     const roleId = String(args.roleId ?? ""), userId = String(args.userId ?? "");
     const repository = new PostgresAuthorizationRepository(null, ownerId);
-    const role = roleId ? (await db.query<{ value: Record<string, unknown> }>(`select jsonb_build_object(
+    const role = planned?.op === "create_custom_role" ? { id: planned.id, slug: planned.args.slug,
+      displayName: planned.args.displayName, isSystem: false, grants: [] } : roleId ? (await db.query<{ value: Record<string, unknown> }>(`select jsonb_build_object(
       'id',r.id,'slug',r.slug,'displayName',r.display_name,'isSystem',r.is_system,
       'grants',coalesce((select jsonb_agg(permission_key order by permission_key) from authz_role_permissions where role_id=r.id),'[]'::jsonb)) value
       from authz_roles r where r.id=$1`, [roleId])).rows[0]?.value : null;
@@ -68,7 +73,7 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
     if (userId && !(await db.query('select 1 from "user" where id=$1', [userId])).rowCount)
       unavailableTarget(new AuthorizationNotFoundError());
     const user = userId ? await repository.resolveUser(userId, db) : null;
-    const assignments = roleId ? (await db.query<{ count: number }>(
+    const assignments = planned?.op === "create_custom_role" ? 0 : roleId ? (await db.query<{ count: number }>(
       "select count(*)::int count from authz_user_roles where role_id=$1", [roleId])).rows[0].count : 0;
     if (op === "delete_custom_role" && assignments) unavailableTarget(new AuthorizationForbiddenError());
     const slugExists = op === "create_custom_role" && (await db.query("select 1 from authz_roles where slug=$1", [args.slug])).rowCount !== 0;
@@ -102,7 +107,10 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
   let targetId = String(args.userId ?? "");
   let measure: PreparedMeasure | null = null;
   if (op === "change_measure" || op === "lift_measure" || op === "resolve_measure_appeal") {
-    measure = (await db.query<{ value: PreparedMeasure }>(`select jsonb_build_object('id',m.id,'targetUserId',m.target_user_id,
+    measure = planned?.op === "create_measure" ? { id: planned.id, targetUserId: validateUserMeasureTargetId(planned.args.userId),
+      version: 1, issuerFloor: 3, expiresAt: normalizeUserMeasureExpiry(planned.args.expiresAt),
+      lifted: false, active: true, restrictions: normalizeUserMeasureRestrictions(planned.args.restrictions), appeals: [] }
+      : (await db.query<{ value: PreparedMeasure }>(`select jsonb_build_object('id',m.id,'targetUserId',m.target_user_id,
       'version',m.version,'issuerFloor',m.issuer_authority_floor,'expiresAt',m.expires_at,
       'lifted',m.lifted_at is not null,'active',m.lifted_at is null and (m.expires_at is null or m.expires_at>clock_timestamp()),
       'restrictions',coalesce((select jsonb_agg(restriction_key order by restriction_key) from user_measure_restrictions where measure_id=m.id and enabled),'[]'::jsonb),
@@ -110,6 +118,7 @@ export async function prepareAccountCommand(db: Database, actor: string, owner: 
         from user_measure_appeals where measure_id=m.id),'[]'::jsonb)) value from user_measures m where m.id=$1`, [args.measureId])).rows[0]?.value ?? null;
     if (!measure) return unavailableTarget(new AuthorizationNotFoundError());
     if (!measure.active) inapplicable("measure-not-active");
+    if (planned) await assertFutureUserMeasureExpiry(db, measure.expiresAt);
     if (typeof measure.expiresAt === "string") measure.expiresAt = new Date(measure.expiresAt).toISOString();
     targetId = String(measure.targetUserId);
     if (op === "resolve_measure_appeal" && !measure.appeals.some(a => a.id === args.appealId && a.status === "pending"))
