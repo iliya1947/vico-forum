@@ -96,7 +96,7 @@ export function createP2GoogleSocialAdapter(
     return account.identity;
   }
 
-  function callbackResult(url: URL): Response {
+  function callbackResult(url: URL, observeRegistrationDenied?: () => void): Response {
     const state = url.searchParams.get("state");
     if (!pending || !state || state !== pending.state || url.origin !== pending.origin) {
       return json({ code: "INVALID_OAUTH_STATE" }, 400);
@@ -123,6 +123,7 @@ export function createP2GoogleSocialAdapter(
           throw new Error("P2 Google registration settings are missing or invalid");
         }
         if (!settings.googleRegistrationEnabled) {
+          observeRegistrationDenied?.();
           return redirect(failurePath(attempt.errorCallback,
             "vico_google_registration_closed", url.origin));
         }
@@ -156,7 +157,7 @@ export function createP2GoogleSocialAdapter(
   }
 
   return {
-    async handle(request: Request): Promise<Response | null> {
+    async handle(request: Request, observeRegistrationDenied?: () => void): Promise<Response | null> {
       const url = new URL(request.url);
       if (url.pathname === "/api/auth/sign-in/social") {
         if (request.method !== "POST") return json({ code: "METHOD_NOT_ALLOWED" }, 405, { Allow: "POST" });
@@ -227,7 +228,7 @@ export function createP2GoogleSocialAdapter(
           return redirect(target.pathname + target.search);
         }
         if (request.method !== "GET") return json({ code: "METHOD_NOT_ALLOWED" }, 405, { Allow: "GET, POST" });
-        return callbackResult(url);
+        return callbackResult(url, observeRegistrationDenied);
       }
       return null;
     },

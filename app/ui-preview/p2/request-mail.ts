@@ -8,7 +8,7 @@ export type P2MailScenario = "disabled" | "accepted" | "rejected" | "unavailable
  * configuration nor a network function is passed to it. */
 export function createP2RequestMail(request: Request, context: RouterContextProvider, scenario: P2MailScenario) {
   const mode = scenario === "disabled" ? "disabled" : "fake";
-  return createRequestAuthMailRuntime({
+  const runtime = createRequestAuthMailRuntime({
     BETTER_AUTH_URL: new URL(request.url).origin, AUTH_MAIL_MODE: mode,
   }, context, "test", {
     fakeTransport: { async send() {
@@ -16,4 +16,5 @@ export function createP2RequestMail(request: Request, context: RouterContextProv
       return { status };
     } },
   });
+  return { runtime, mode };
 }

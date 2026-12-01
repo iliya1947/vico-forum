@@ -132,7 +132,7 @@ const authResponseHeaders = {
 
 /** Local fixture-only Auth endpoints; provider result is selected by trusted preview scenario. */
 export interface P2AuthRuntime extends AuthRuntime {
-  handle(request: Request, mail?: AuthMailRuntime): Promise<Response>;
+  handle(request: Request, mail?: AuthMailRuntime, observeRegistrationDenied?: () => void): Promise<Response>;
   /** Controller-only synthetic mail proof, never a product HTTP response. */
   verificationProofFor(email: string): string | undefined;
   /** Read controller-local account identities, not sessions, methods or credentials. */
@@ -296,8 +296,8 @@ export function createP2AuthRuntime(
       void headers; // Only the trusted preview actor is authoritative.
       return { session: projectedCurrent(), headers: new Headers() };
     },
-    async handle(request: Request, mail?: AuthMailRuntime): Promise<Response> {
-      const googleResponse = await google.handle(request);
+    async handle(request: Request, mail?: AuthMailRuntime, observeRegistrationDenied?: () => void): Promise<Response> {
+      const googleResponse = await google.handle(request, observeRegistrationDenied);
       if (googleResponse) return googleResponse;
       const url = new URL(request.url);
       if (url.pathname === "/api/auth/get-session") {
@@ -494,6 +494,7 @@ export function createP2AuthRuntime(
         // This is the current server-side creation gate, not a UI flag. Do not
         // cache it at runtime creation or default an invalid setting to open.
         if (!settings.readRegistration().emailRegistrationEnabled) {
+          observeRegistrationDenied?.();
           return new Response(JSON.stringify({
             code: "vico_email_registration_closed", message: "New email registrations are closed.",
           }), { status: 403, headers: authResponseHeaders });
@@ -736,9 +737,9 @@ export function createP2AuthSessionFlow(
       const attempts = createP2RequestAttempts();
       context.set(requestAttemptCollectorContext, attempts.collector);
       const mail = createP2RequestMail(request, context, mailScenario);
-      context.set(authMailRuntimeContext, mail);
+      context.set(authMailRuntimeContext, mail.runtime);
       const observedRuntime = withAttemptObservation({
-        ...runtime, handle: request => runtime.handle(request, mail),
+        ...runtime, handle: request => runtime.handle(request, mail.runtime, () => attempts.collector.recordRegistrationDenied()),
       }, attempts.collector);
       try {
         const authHeaders = await initializeAuthContext(context, request, observedRuntime);
@@ -769,7 +770,7 @@ export function createP2AuthSessionFlow(
         const ownerIntegrations = createP2OwnerIntegrations(forum, settings, runtime, ownerHistory, ownerSystem, {
           generationEnabled: context.get(contentGenerationActionContext).enabled,
           generationAdmissionWired: context.get(contentGenerationAdmissionContext) !== null,
-        }, mailScenario === "disabled" ? "disabled" : "fake");
+        }, mail.mode);
         context.set(ownerIntegrationsMonitoringContext, ownerIntegrations);
         context.set(ownerOverviewMonitoringContext, createP2OwnerOverview(forum, ownerHistory, ownerSystem,
           ownerNative, ownerFiles, ownerLocalization, ownerData, ownerIntegrations));
