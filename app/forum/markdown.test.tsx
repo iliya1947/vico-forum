@@ -633,11 +633,15 @@ it("maps a canonical quote permalink at presentation only, without rewriting ext
   const href = vi.fn((path:string)=>"/preview/?"+new URLSearchParams({path,embed:"1",actor:"member",scenario:"baseline"}));
   const restore = installBrowserAddress({...native,href});
   try {
-    const {container} = renderMarkdown(source + "\n[External](https://example.org/en/topics/x#post-y)\n\n[Other](/asset.txt)");
+    const mention = "/en/users/preview-member";
+    const {container} = renderMarkdown(source + "\n[External](https://example.org/en/topics/x#post-y)\n\n[Other](/asset.txt)\n\n[Member]("+mention+")");
     const quote = container.querySelector("blockquote a")!;
     expect(new URL(quote.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(permalink);
     expect(quote).toHaveAttribute("target","_blank");
-    expect(href).toHaveBeenCalledExactlyOnceWith(permalink);
+    expect(href.mock.calls).toEqual([[permalink],[mention]]);
+    const profile = screen.getByRole("link",{name:"Member",exact:true});
+    expect(new URL(profile.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(mention);
+    expect(publishedMentionRecipients("[Member]("+mention+")")).toEqual(["preview-member"]);
     expect(screen.getByRole("link",{name:"External"})).toHaveAttribute("href","https://example.org/en/topics/x#post-y");
     expect(screen.getByRole("link",{name:"Other"})).toHaveAttribute("href","/asset.txt");
     expect(source).toContain("("+permalink+")");

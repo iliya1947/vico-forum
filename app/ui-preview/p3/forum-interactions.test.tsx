@@ -3,6 +3,10 @@ import "@testing-library/jest-dom/vitest";
 import { act, cleanup, fireEvent, render, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
+import { File as NativeFile } from "node:buffer";
+import type { P2ScenarioProfile } from "../p2/scenario-profile";
+import { installBrowserAddress, browserAddress } from "../../browser-address";
+import { publishedMentionRecipients } from "../../forum/mentions";
 import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
 import routeConfig from "../../routes";
 import type { ForumTopicPage } from "../../../db/forum-repository";
@@ -59,9 +63,9 @@ async function pressSubmit(form:HTMLElement,label:string){
   await waitFor(()=>expect(submit(form,label)).toBeEnabled());
   fireEvent.click(submit(form,label));
 }
-async function mount(path:string,actor:PreviewActor="member",empty=false){
+async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={}){
   const baseline=createP2RawBaseline(new Date());
-  const flow=createP2AuthSessionFlow(baseline,actor,"existing",undefined,"baseline",{empty});
+  const flow=createP2AuthSessionFlow(baseline,actor,"existing",undefined,"baseline",{...profile,empty});
   const originalFetch=window.fetch;
   const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
   window.fetch=unexpectedFetch;
@@ -73,6 +77,8 @@ async function mount(path:string,actor:PreviewActor="member",empty=false){
   const urls=createPreviewAttachmentUrls(flow.readAttachmentAsset,{
     createObjectURL:()=> "blob:preview/"+(++blobSequence),revokeObjectURL:()=>{},
   });
+  const nativeAddress=browserAddress();
+  const restoreAddress=installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
   const view=render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}><RouterProvider router={router}/></AttachmentUrlProvider>);
   async function go(target:string){
     await act(async()=>{await router.navigate(target);});
@@ -83,7 +89,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false){
   }
   function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
   function close(){
-    view.unmount();router.dispose();transport.dispose();urls.dispose();window.fetch=originalFetch;
+    view.unmount();router.dispose();transport.dispose();urls.dispose();restoreAddress();window.fetch=originalFetch;
     expect(unexpectedFetch).not.toHaveBeenCalled();
   }
   return {baseline,flow,router,go,read,currentTopic,close};
@@ -229,5 +235,107 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(document.querySelector(".section-topic-card")).toBeNull();
       expect(document.querySelector("form.section-create-form")).toBeNull();
     }finally{empty.close();}
+  },30_000);
+
+  it("uses actual mention selection, clipboard commands, upload validation and the selected file in a published reply",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{attachments:"delayed-upload"});
+    const clipboardText="const preview = 42;";
+    const readText=vi.fn(async()=>clipboardText),writeText=vi.fn(async (_text:string)=>{});
+    const originalClipboard=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{readText,writeText}});
+    try{
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      const input=source(reply,"reply-body","@moderator");
+      input.focus();input.setSelectionRange(input.value.length,input.value.length);
+      fireEvent.select(input);
+      const suggestions=await visible(".markdown-editor-mentions");
+      fireEvent.click(within(suggestions).getByRole("button",{name:"Preview moderator",exact:true}));
+      const mention=element<HTMLInputElement>('input[name="body"]',reply).value;
+      expect(publishedMentionRecipients(mention)).toEqual([f.baseline.actorIds.moderator]);
+      input.focus();input.setSelectionRange(input.value.length,input.value.length);
+      fireEvent.select(input);
+      const extra=element<HTMLDetailsElement>('.markdown-editor-extra-menu:has(summary[aria-label="More tools"])',reply);
+      fireEvent.click(element("summary",extra));
+      fireEvent.click(within(extra).getByRole("button",{name:"Paste as code",exact:true}));
+      await waitFor(()=>expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText));
+      expect(readText).toHaveBeenCalledTimes(1);
+      const body=element<HTMLInputElement>('input[name="body"]',reply).value;
+      expect(publishedMentionRecipients(body)).toEqual([f.baseline.actorIds.moderator]);
+      const fileInput=element<HTMLInputElement>('input[type="file"]',reply);
+      await waitFor(()=>expect(fileInput).toBeEnabled());
+      const file=new NativeFile(["Preview attachment bytes"],"preview-notes.txt",{type:"text/plain"});
+      fireEvent.change(fileInput,{target:{files:[file]}});
+      expect(element(".markdown-editor-attachment.is-uploading",reply)).toBeInTheDocument();
+      expect(submit(reply,"Post reply")).toBeDisabled();
+      await visible(".markdown-editor-attachment.is-stored");
+      const selected=JSON.parse(element<HTMLInputElement>('input[name="editorAttachmentIds"]',reply).value) as string[];
+      expect(selected).toHaveLength(1);
+      const invalid=new NativeFile(["not a PNG"],"invalid.png",{type:"image/png"});
+      fireEvent.change(fileInput,{target:{files:[invalid]}});
+      const failed=await visible(".markdown-editor-attachment.is-error");
+      expect(failed).toHaveTextContent("The file contents do not match a valid supported file of this type.");
+      expect(submit(reply,"Post reply")).toBeDisabled();
+      fireEvent.click(within(failed).getByRole("button",{name:"Retry",exact:true}));
+      const again=await visible(".markdown-editor-attachment.is-error");
+      fireEvent.click(within(again).getByRole("button",{name:"Remove",exact:true}));
+      expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText);
+      await pressSubmit(reply,"Post reply");
+      await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2),{timeout:10_000});
+      const post=f.currentTopic().posts[1]!;
+      if(post.kind==="hidden")throw new Error("Unexpected hidden reply");
+      expect(post.attachments).toEqual([{id:selected[0],fileName:file.name,byteSize:file.size,detectedType:"text"}]);
+      expect(publishedMentionRecipients(post.body.originalContent)).toEqual([f.baseline.actorIds.moderator]);
+      const rendered=element("[id="+JSON.stringify("post-"+post.id)+"]");
+      const link=within(rendered).getByRole("link",{name:"Preview moderator",exact:true}) as HTMLAnchorElement;
+      expect(new URL(link.href).searchParams.get("path")).toBe("/en/users/"+f.baseline.actorIds.moderator);
+      fireEvent.click(within(rendered).getByRole("button",{name:"Copy code",exact:true}));
+      await waitFor(()=>expect(writeText).toHaveBeenCalledWith(clipboardText));
+      const asset=await f.flow.readAttachmentAsset({kind:"published",postId:post.id,attachmentId:selected[0]!});
+      expect(asset?.bytes).toEqual(new TextEncoder().encode("Preview attachment bytes"));
+      expect(f.router.state.errors).toBeNull();
+    }finally{
+      f.close();
+      if(originalClipboard)Object.defineProperty(navigator,"clipboard",originalClipboard);
+      else Reflect.deleteProperty(navigator,"clipboard");
+    }
+  },30_000);
+
+  it("opens the actual Help form, checks similar questions, publishes and completes the selected-answer confirmation",async()=>{
+    const f=await mount("/en/categories/help-solutions");
+    try{
+      fireEvent.click(await visible(".help-solutions-ask-toggle"));
+      const form=await visible<HTMLFormElement>("form.help-question-create-form");
+      advanced(form);
+      fireEvent.change(element<HTMLInputElement>("#help-question-title",form),{target:{value:"How to handle a failed request?"}});
+      source(form,"help-question-body","P3 question about retrying a failed request.");
+      fireEvent.change(element<HTMLInputElement>("#help-question-tags",form),{target:{value:"typescript"}});
+      await pressSubmit(form,"Check similar questions");
+      const results=await visible(".help-similar-results");
+      expect(results.querySelector('a[href="/en/topics/preview-help-open"]')).not.toBeNull();
+      expect(element<HTMLInputElement>("#help-question-title",form).value).toBe("How to handle a failed request?");
+      await pressSubmit(form,"Ask question");
+      await visible("main.topic-shell");
+      const created=f.currentTopic();
+      expect(created.sectionId).toBe(f.baseline.topics.find(row=>row.id==="preview-help-open")!.sectionId);
+      expect(created.authorId).toBe(f.baseline.actorIds.member);
+      expect((await f.read(reader=>reader.readHelpSolutionsMine(f.baseline.actorIds.member)))?.questions.map(row=>row.id)).toContain(created.id);
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      source(reply,"reply-body","A bounded retry solved the issue.");
+      await pressSubmit(reply,"Post reply");
+      await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2),{timeout:10_000});
+      const answer=f.currentTopic().posts[1]!;
+      const best=await visible<HTMLDetailsElement>(".topic-best-answer-tools");
+      fireEvent.click(element("summary",best));
+      fireEvent.click(within(best).getByRole("button",{name:"Message #2",exact:true}));
+      const prompt=await visible(".solution-confirmation");
+      expect(f.currentTopic().bestAnswerPostId).toBe(answer.id);
+      expect(f.currentTopic().isSolved).toBe(false);
+      fireEvent.click(within(prompt).getByRole("button",{name:"Yes, mark as solved",exact:true}));
+      await waitFor(()=>expect(f.currentTopic().isSolved).toBe(true),{timeout:10_000});
+      expect((await f.read(reader=>reader.readHelpSolutionsSolved()))?.questions.map(row=>row.id)).toContain(created.id);
+      expect(f.router.state.errors).toBeNull();
+    }finally{f.close();}
   },30_000);
 });

@@ -323,11 +323,12 @@ const markdownComponents: Components = {
   h6: ({ children, dir }) => <h6 dir={dir === "ltr" || dir === "rtl" ? dir : "auto"}>{children}</h6>,
   img: ({ src }) => <ForumInlineImage src={src} />,
   a: ({ children: linkChildren, href, title }) => {
-    // Source Markdown stores the canonical message permalink, never a
-    // preview bootstrap URL. Adapt only its native presentation address.
-    const localMessage = href && /^\/[^/?#\\]+\/topics\/[^/?#\\]+#post-[^?#\\]+$/u.test(href)
-      && !/[\u0000-\u001f\u007f]/u.test(href);
-    return <a href={localMessage ? browserAddress().href(href) : href} title={title}
+    // Authorship/mention Markdown stores canonical forum paths, not
+    // preview bootstrap URLs. Adapt only their native presentation.
+    const localForumLink = href && !/[\u0000-\u001f\u007f]/u.test(href) &&
+      (/^\/[^/?#\\]+\/topics\/[^/?#\\]+#post-[^?#\\]+$/u.test(href)
+        || /^\/[^/?#\\]+\/users\/[^/?#\\]+\/?$/u.test(href));
+    return <a href={localForumLink ? browserAddress().href(href) : href} title={title}
       rel="nofollow noopener noreferrer ugc" target="_blank">{linkChildren}</a>;
   },
   pre: ({ children: preChildren }) => <>{preChildren}</>,

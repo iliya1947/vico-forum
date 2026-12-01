@@ -232,7 +232,7 @@ export function installPreviewResourceTransport({
       if (resourceIds === undefined) throw new Error("P1 resource transport disposed");
       return originalBoundFetch(input, init);
     }
-    const request = new Request(input, init);
+    const request = new Request(typeof input === "string" ? new URL(input, host.document.baseURI) : input, init);
     const suppliedOrigin = init?.headers ? new Headers(init.headers).get("Origin")
       : input instanceof Request ? input.headers.get("Origin") : null;
     if (resourceIds !== undefined) {
