@@ -1,5 +1,8 @@
 import { readFile, readdir } from "node:fs/promises";
 import { Client, Pool } from "pg";
+import { drizzle } from "drizzle-orm/node-postgres";
+import { DrizzleForumRepository } from "../../db/forum-repository";
+import { ForumService } from "../../db/forum-service";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { accountWriteTools, type AccountWriteTool } from "../../db/account-command";
 import { AuthorizationService } from "../../db/authorization-service";
@@ -60,6 +63,30 @@ beforeAll(async () => {
       await db.query("insert into session(id,user_id,token,expires_at,created_at,updated_at) values($1,$2,$3,$4,$5,$5)",
         [id, userId, token, "2099-01-01T00:00:00Z", "2026-01-01T00:00:00Z"]);
     await db.query("insert into forum_online_presence(user_id,last_seen_at) values($1,$2)", [subject, "2026-01-01T00:00:00Z"]);
+    await db.query("insert into forum_categories(id,name,sort_position) values('parity-category','Parity category',100)");
+    await db.query("insert into forum_sections(id,category_id,name,sort_position) values('parity-section','parity-category','Parity section',100)");
+    let clock = Date.parse("2026-01-01T00:00:00Z");
+    const forum = new ForumService(new DrizzleForumRepository(drizzle(db), {
+      cooldownMs: 5000, now: () => new Date(clock += 5001),
+    }, undefined, undefined, owner));
+    await forum.createTopicWithInitialPost({
+      id: "parity-topic", sectionId: "parity-section", authorId: owner,
+      titleRevision: { id: "parity-title", originalContent: "Parity topic", sourceLocale: "en" },
+      initialPost: { id: "parity-first", topicId: "parity-topic", authorId: owner,
+        bodyRevision: { id: "parity-first-revision", originalContent: "Initial post", sourceLocale: "en" } },
+    });
+    for (const id of ["parity-reply", "parity-suppressed"]) await forum.createPost({
+      id, topicId: "parity-topic", authorId: subject,
+      bodyRevision: { id: id + "-revision", originalContent: "Retained reply", sourceLocale: "en" },
+    });
+    // Seed the same existing valid notification/suppression tuples on both
+    // sides, with deterministic IDs/clocks independent of native random IDs.
+    // The compared administrative writers below do not touch this fixture.
+    await db.query("delete from forum_reply_notifications where topic_id='parity-topic'");
+    await db.query("delete from forum_post_notification_suppressions where post_id in ('parity-reply','parity-suppressed')");
+    await db.query(`insert into forum_reply_notifications(id,recipient_user_id,actor_user_id,topic_id,post_id,kind,created_at)
+      values('parity-notification',$1,$2,'parity-topic','parity-reply','reply',$3)`, [owner, subject, "2026-01-01T00:00:10Z"]);
+    await db.query("insert into forum_post_notification_suppressions(recipient_user_id,post_id) values($1,'parity-suppressed')", [owner]);
     // Establish identical native starting states, including an existing
     // appeal and an unassigned role. Neither side uses a fake domain writer.
     await side.authorization.createCustomRole(owner, { slug: "parity-disposable", displayName: "Disposable" }, disposableRole);
@@ -144,6 +171,8 @@ async function snapshot(db: Client) {
       from "user" order by id`),
     sessions: await rows("select id,user_id,expires_at from session order by id"),
     presence: await rows("select user_id,last_seen_at from forum_online_presence order by user_id"),
+    topics: await rows("select id,section_id,author_id,current_title_revision_id from forum_topics order by id"),
+    posts: await rows("select id,topic_id,author_id,current_revision_id from forum_posts order by id"),
     history: await rows("select position::text,actor_id,actor_label,action,target_type,target_id,target_label,context,reason from admin_history order by position"),
     lifecycle: await rows(`select position::text,source,occurrence_key,kind,monitor_key,entity_type,entity_id,actor_user_id,target_user_id,
       correlation_id,payload - 'retainAtLeastUntil' as payload from owner_events order by position`),
@@ -154,6 +183,9 @@ async function snapshot(db: Client) {
 
 describe("Stage G equal-state native web-command parity", () => {
   it("compares each of the thirteen writes against its standalone web writer, including native History and notification effects", async () => {
+    const initial = await snapshot(web.db);
+    expect(initial.notifications).toHaveLength(1);
+    expect(initial.notificationSuppressions).toHaveLength(1);
     const covered = new Set<AccountWriteTool>();
     async function compare(op: AccountWriteTool, args: Record<string, unknown>, action: string,
       native: (operationId: string) => Promise<unknown>, target: (operationId: string) => { kind: string; id: string },
