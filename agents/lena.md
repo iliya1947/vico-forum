@@ -50,3 +50,24 @@ Stable exact #411 head `3dfcc6c393a336e600b2c59ea9c64eb217688660`. Private-profi
 ## G-F06 — diagnostic handoff
 
 Stable exact #411 head `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e`. Full final-tail and pinned Better Auth source traced; first failing runtime phase not established. Two test files only: safe markers across all six browser phases, stricter final refresh invalid_grant and actual native sign-out PostgreSQL regression (persisted original-session deletion, old access, distinct replacement session, old refresh). Existing SQL-delete regression retained. No speculative production or fixture mutation. [Evidence](../stages/G/CORRECTION.md). G-F06 remains OPEN; Мира owns exact-head verification and evidence-based return if necessary. Stage H blocked.
+
+## G-F06 — confirmed correction assignment
+
+Coordinator diagnostic on exact `21ac81d6dd5b14e8cc993e3bdcba73e946ec010e` established the cause.
+
+Targeted browser reaches `stage-g-native-account-lifecycle-web-parity-retention`, then:
+`final-session-mint-start` → native code exchange HTTP **429** → failure. Sign-out is never reached.
+
+The long driver performs 21 `/oauth2/token` requests through the final mint. Better Auth OAuth Provider 1.7.7 native token endpoint is max 20 / 60s and the disposable fixture has no trusted client IP, so all calls share `no-trusted-ip|/oauth2/token`.
+
+The new real-PG actual `/sign-out` regression is PASS (OAuth 8/8), including physical original-session deletion, old-access denial before/after replacement login and exact `400 invalid_grant` refresh rejection. Stage-G DB 14/14 PASS. Production sign-out/token semantics are not the defect.
+
+Correction:
+- test/fixture budget isolation only; do not weaken/disable production OAuth token rate limiting;
+- isolate/reset the disposable token bucket at an intentional final-scenario boundary while keeping the native limiter active inside the scenario;
+- preserve all six fixed markers and strict assertions;
+- verify source-level that the final path can proceed through mint, sign-out, old access denial, replacement non-revival, old refresh rejection and no-external guard;
+- hand off one stable exact head after full Stage-G source self-check;
+- do not run/analyze CI/acceptance.
+
+Stage H remains blocked until coordinator PASS G.
