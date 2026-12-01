@@ -18,7 +18,7 @@ import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "../buil
 import { createPreviewDataRoutes } from "../p0/route-adapter";
 import { installPreviewResourceTransport } from "../p0/resource-transport";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
-import { createP2RawBaseline, type PreviewActor } from "../p2/raw-baseline";
+import { assertP2RawBaselineIntegrity, createP2RawBaseline, type PreviewActor } from "../p2/raw-baseline";
 import { createP2AuthSessionFlow } from "../p2/session-context";
 import { P0_TOPIC_ID } from "../p0/fixture";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
@@ -69,6 +69,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
   augmentBaseline?:(baseline:ReturnType<typeof createP2RawBaseline>)=>ReturnType<typeof createP2RawBaseline>){
   const raw=createP2RawBaseline(new Date());
   const baseline=augmentBaseline?augmentBaseline(raw):raw;
+  if(augmentBaseline)assertP2RawBaselineIntegrity(baseline);
   const flow=createP2AuthSessionFlow(baseline,actor,"existing",complaintFault,"baseline",{...profile,empty});
   const originalFetch=window.fetch;
   const unexpectedFetch=vi.fn(async()=>{throw new Error("Unexpected native network request");});
