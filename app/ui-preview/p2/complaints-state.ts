@@ -80,8 +80,8 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
   const ownReports = (c: Case) => reports.filter(row => row.caseId === c.id).sort(ascending);
   const ownNotes = (c: Case) => notes.filter(row => row.caseId === c.id).sort(ascending);
   const ownAppeals = (c: Case) => appeals.filter(row => row.caseId === c.id).sort((a,b) => a.ordinal-b.ordinal);
-  // Read-only timeline projection from fixture events and visible case facts.
-  // No write-side event journal or operation receipts.
+  // Project report/note/decision/appeal facts together with explicit transient
+  // priority and activity events, which cannot be reconstructed from current state.
   function ownEvents(c: Case): Event[] {
     const rows = events.filter(row => row.caseId === c.id);
     const project = (kind: Event["kind"], entityId: string, actorId: string | null, createdAt: Date) => {
@@ -220,13 +220,20 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
     throw new ComplaintStorageUnavailableError("preview complaint storage unavailable");
   }
 
-  // A single representative inbox entry lets the affected author open the
-  // actual result screen. No recipient enumeration or delivery guarantees.
+  // One local inbox row per distinct participant. This is transient UI state,
+  // not proof of transactional delivery.
   function previewResultNotice(c: Case, kind: "complaint-decision" | "complaint-appeal-result", at: Date, appealId: string | null = null) {
-    const id = crypto.randomUUID();
-    forum.notifications.set(id,{id,recipientId:content(c.target).authorId,actorId:null,kind,
-      topicId:null,postId:null,caseId:c.id,createdAt:at,readAt:null,appealId});
+    for (const recipientId of new Set([content(c.target).authorId,...ownReports(c).map(row=>row.reporterId)])) {
+      const id = crypto.randomUUID();
+      forum.notifications.set(id,{id,recipientId,actorId:null,kind,
+        topicId:null,postId:null,caseId:c.id,createdAt:at,readAt:null,appealId});
+    }
   }
+  function recordTriage(c:Case,actorId:string,kind:"priority-changed"|"review-started",priorityOverride:number|null=null) {
+    events.push({id:crypto.randomUUID(),caseId:c.id,actorId,kind,createdAt:now(),entityId:null,priorityOverride});
+  }
+  const sameUnit=(left:ComplaintTarget,right:ComplaintTarget)=>left.topicId===right.topicId
+    && (left.kind==="post"?right.kind==="post"&&left.postId===right.postId:right.kind==="topic-title");
 
   function forRequest(authorization: AuthorizationCapability, admit: PreviewAdmission, requestActor: string | null) {
     function guard() {
@@ -237,8 +244,9 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
       async readPrioritySettings(){guard();return {version:settings.version,weights:{...settings.weights}};},
       async savePrioritySettings(actor,input){guard();
         admit(actor,"admin.complaints");
+        if(settings.version!==input.expectedVersion)conflict("priority settings changed");
         simulatedResult("settings");
-        settings={version:settings.version,weights:{...input.weights}};
+        settings={version:settings.version+1,weights:{...input.weights}};
       },
       async readQueue(actor,index){guard();
         const result=page(cases.filter(c=>c.state==="open").map(c=>queueCase(c,actor)).sort((a,b)=>
@@ -258,9 +266,11 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
       async changePriority(actor,input){guard();
         admit(actor,"admin.complaints");
         const c=findCase(input.caseId);
-        if(c.state!=="open")return missing("open case not found");
+        if(c.state!=="open"||c.version!==input.expectedVersion)conflict("case changed");
         simulatedResult("priority");
         c.priorityOverride=input.priority as ComplaintPriority|null;
+        c.version++;
+        recordTriage(c,actor,"priority-changed",c.priorityOverride);
       },
       async activity(actor,id,active){guard();
         admit(actor,"admin.complaints");
@@ -268,8 +278,11 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
         if(c.state!=="open")return missing("open case not found");
         simulatedResult("activity");
         const key=JSON.stringify([id,actor]);
-        if(active)activity.set(key,{caseId:id,reviewerId:actor,expiresAt:new Date(clock().getTime()+COMPLAINT_ACTIVITY_SECONDS*1000)});
-        else activity.delete(key);
+        if(active){
+          const previous=activity.get(key),at=clock();
+          if(!previous||previous.expiresAt<=at)recordTriage(c,actor,"review-started");
+          activity.set(key,{caseId:id,reviewerId:actor,expiresAt:new Date(at.getTime()+COMPLAINT_ACTIVITY_SECONDS*1000)});
+        }else activity.delete(key);
       },
       async submit(actor,input){guard();
         admit(actor,"complaints.submit");
@@ -277,14 +290,29 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
         // The source reference must describe this content; the fixture never
         // silently substitutes another revision for the one the UI reported.
         if(current.revisionId!==input.target.revisionId)conflict("reported revision changed");
+        const unit=cases.filter(row=>sameUnit(row.target,input.target));
+        const exact=unit.filter(row=>row.target.revisionId===input.target.revisionId);
+        const duplicate=reports.find(row=>row.reporterId===actor&&exact.some(c=>c.id===row.caseId));
+        if(duplicate){
+          if(duplicate.reason!==input.reason||duplicate.explanation!==input.explanation)conflict("report already submitted");
+          return {complaintId:duplicate.id,caseId:duplicate.caseId};
+        }
         simulatedResult("submit");
-        const at=now(),id=crypto.randomUUID(),caseId=crypto.randomUUID();
-        const c:Case={id:caseId,target:{...input.target},targetId:"preview-target:"+caseId,
-          previousCaseId:null,createdAt:at,state:"open",version:1,initialDecisionId:null,priorityOverride:null};
-        cases.push(c);
-        evidence.set(c.targetId,current.post?forum.attachments.publishedAttachments(current.post.id):[]);
-        reports.push({id,caseId,reporterId:actor,reason:input.reason,explanation:input.explanation,createdAt:at});
-        return {complaintId:id,caseId};
+        const at=now(),id=crypto.randomUUID();
+        let c=exact.find(row=>row.state==="open");
+        if(c)c.version++;
+        else{
+          const previous=exact.filter(row=>row.state==="resolved").sort((a,b)=>
+            resolved(b).createdAt.getTime()-resolved(a).createdAt.getTime()||ascending(b,a))[0]
+            ?? unit.sort((a,b)=>ascending(b,a))[0];
+          const caseId=crypto.randomUUID();
+          c={id:caseId,target:{...input.target},targetId:exact[0]?.targetId??"preview-target:"+caseId,
+            previousCaseId:previous?.id??null,createdAt:at,state:"open",version:1,initialDecisionId:null,priorityOverride:null};
+          cases.push(c);
+          if(!evidence.has(c.targetId))evidence.set(c.targetId,current.post?forum.attachments.publishedAttachments(current.post.id):[]);
+        }
+        reports.push({id,caseId:c.id,reporterId:actor,reason:input.reason,explanation:input.explanation,createdAt:at});
+        return {complaintId:id,caseId:c.id};
       },
       async addNote(actor,input){guard();
         admit(actor,"admin.complaints");
@@ -292,16 +320,17 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
         simulatedResult("note");
         const id=crypto.randomUUID();
         notes.push({id,caseId:c.id,authorId:actor,body:input.body,createdAt:now()});
+        c.version++;
         return id;
       },
       async decide(actor,input){guard();
         admit(actor,"admin.complaints");
         const c=findCase(input.caseId);
-        if(c.state!=="open")return conflict("case already resolved");
+        if(c.state!=="open"||c.version!==input.expectedVersion)return conflict("case changed");
         simulatedResult("decision");
         const id=crypto.randomUUID(),at=now();
         decisions.push({id,caseId:c.id,reviewerId:actor,outcome:input.outcome,reasoning:input.reasoning,createdAt:at});
-        c.initialDecisionId=id;c.state="resolved";
+        c.initialDecisionId=id;c.state="resolved";c.version++;
         previewResultNotice(c,"complaint-decision",at);
         return id;
       },
