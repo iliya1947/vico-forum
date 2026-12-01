@@ -1,4 +1,7 @@
-import { AccountCommandStale } from "../../db/account-command";
+import { AccountCommandConflict, AccountCommandStale } from "../../db/account-command";
+import { InvalidAuthorizationInputError } from "../../db/authorization-service";
+import { OwnerAccountLifecycleValidationError } from "../../db/owner-account-lifecycle";
+import { RegistrationSettingsConflictError, RegistrationSettingsValidationError } from "../../db/registration-settings";
 import { createAccountPreparation } from "../../db/hyperdrive-account-command";
 import { requireAdminActorAccess } from "../admin/access.server";
 import { parseHistoryCursor } from "../admin/history.server";
@@ -68,6 +71,9 @@ const missing = <T>(result: T | null | undefined): T => {
 export function classifyReadFailure(error: unknown): OverviewOutcome {
   if (error instanceof AuthorizationRoleSlugConflictError) return { status: "conflict", code: "role-slug-in-use" };
   if (error instanceof AccountCommandStale) return { status: "stale", code: "account-command-baseline-changed" };
+  if (error instanceof AccountCommandConflict || error instanceof InvalidAuthorizationInputError ||
+      error instanceof OwnerAccountLifecycleValidationError || error instanceof RegistrationSettingsConflictError || error instanceof RegistrationSettingsValidationError)
+    return { status: "conflict", code: "invalid-account-command" };
   if (error instanceof ReadRejected) return { status: error.status, code: error.code };
   if (error instanceof StructureConflictError) return { status: error.reason === "stale" || error.reason === "parent-changed" ? "stale" : "conflict", code: "structure-" + error.reason };
   if (error instanceof StructureValidationError || error instanceof ComplaintInputError || error instanceof InvalidUserMeasureInputError || error instanceof UserMeasureConflictError || error instanceof RangeError)
