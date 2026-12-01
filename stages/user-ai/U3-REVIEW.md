@@ -1,0 +1,229 @@
+# User AI U3 — Coordinator Review
+
+## Checkpoint 1 — exact head 76dd67c
+
+Reviewed exact head: `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`.  
+Accepted U2 base: `54d40d5bf052da48a24ae8c593f4fd0ff16563c9`.  
+PR: #410, branch `feature/user-ai-u3`.
+
+Итог: **HOLD**.
+
+Business-Мира завершила полный доступный U3 review до конца до формирования handoff: весь diff 43 files, projection/document/index code, migration/schema/manifest/grants, trigger/writer closure, lifecycle/concurrency/backfill/cleanup, Help/Search fallback, provider boundary, actual PostgreSQL 17/pgvector database suite, generic/regression acceptance и обе available attempts main checks. Проверка не остановлена после первого finding или первого CI failure.
+
+## 1. Scope / diff
+
+#410 остаётся stacked прямо на accepted U2. На reviewed head 4 commits / 43 changed files.
+
+U3 implementation surfaces:
+
+1. `db/forum-retrieval-source.ts`;
+2. `db/forum-retrieval-document.ts` + tests;
+3. `db/forum-retrieval-index.ts`;
+4. `db/forum-retrieval.ts`;
+5. `db/schema.ts`;
+6. migration `drizzle/0079_forum_retrieval_index.sql` + snapshot/journal;
+7. PostgreSQL integration tests;
+8. production schema manifest/runtime privilege probes;
+9. 23 workflow PostgreSQL service-image changes to `pgvector/pgvector:0.8.2-pg17-trixie`.
+
+No U4 hybrid Search/Consultant wiring, no U5 real provider/external inference and no production rollout were added.
+
+## 2. Full source review
+
+### Projection / document
+
+Reviewed bounded source query and document shaping.
+
+1. topic/title/post revisions are current owner-matched revisions in one PG statement;
+2. hidden topics are excluded;
+3. hidden posts are excluded from selected evidence;
+4. selected evidence is bounded: root question, visible selected answer and at most four visible replies;
+5. tags use an over-limit sentinel and document builder rejects incomplete >10 inventory;
+6. embedding input is byte-bounded and contains no durable raw source text;
+7. suspicious obvious credential/contact evidence fails closed to lexical fallback;
+8. fixture provider is restricted to local `fixture:*` model IDs; no external egress exists in U3.
+
+### Lifecycle / lease / concurrency
+
+Reviewed complete `ForumRetrievalIndex` flow.
+
+1. backfill is bounded/keyset and uses canonical row locking;
+2. work claims use `SKIP LOCKED`, bounded attempts and leases;
+3. provider invocation is outside the DB transaction;
+4. completion locks the exact lease/generation and re-reads current canonical evidence before CAS;
+5. stale/late completions cannot restore a previous generation;
+6. hide clears semantic readiness immediately; restore is lexical-current before regeneration;
+7. identical bounded input may reuse embedding only after fresh canonical signature/digest checks;
+8. cleanup/reconcile are bounded.
+
+### Writer closure / migration / grants
+
+Reviewed `0079_forum_retrieval_index.sql`, Drizzle schema and privilege contract.
+
+1. topic title, topic visibility, selected answer, post create/revision/visibility/move/delete and topic-tag membership paths invalidate the derived generation through fixed triggers;
+2. security-definer trigger uses fixed qualified relations, exact TG_RELID guard, locked `pg_catalog, pg_temp` search path and no dynamic SQL;
+3. PUBLIC function EXECUTE is revoked;
+4. old web binaries do not require direct retrieval-index authority for canonical writes;
+5. web runtime gets only required INSERT/SELECT/UPDATE on the derived table; DELETE and direct invalidation-function EXECUTE remain denied;
+6. hard topic deletion remains FK-cascade derived cleanup;
+7. accepted migrations through 0078 were not modified.
+
+### Lexical fallback / stage boundary
+
+`ForumRetrievalService` delegates forum and Help fallback to existing canonical readers without changing their rank/corpus/visibility semantics.
+
+Absence of U4 hybrid/semantic query orchestration is **not** treated as a U3 defect: current accepted stage assignment leaves Search/Help/Consultant semantic orchestration to U4.
+
+## 3. U3-F01 — OPEN: privileged Help moderation state crosses the public projection boundary
+
+Confirmed source defect.
+
+`db/forum-retrieval-source.ts` declares:
+
+```ts
+moderationStatus: "needs-review" | "outdated" | null
+```
+
+and directly projects `forum_posts.solution_moderation_status` into `PublicRetrievalSource.posts[]`.
+
+The canonical public presentation contract is stricter:
+
+1. `outdated` is public;
+2. `needs-review` is hidden from an ordinary public reader;
+3. `needs-review` is shown only with solution-moderation permission.
+
+This is already asserted by `app/forum/public-read.test.tsx` and implemented in `app/forum/views.tsx`.
+
+Therefore the server-side type named `PublicRetrievalSource` currently contains a permission-protected moderation fact. It does not enter the current U3 embedding parts and is not currently sent to an external provider, but it violates the public projection boundary and creates a future U4/U5 disclosure hazard.
+
+### F01 correction requirements
+
+1. Keep `PublicRetrievalSource` strictly ordinary-public.
+2. Do not expose `needs-review` through this projection.
+3. Safest bounded correction: remove `moderationStatus` from the retrieval source entirely because no current U3 document/index consumer uses it.
+4. If a public moderation field is retained for a demonstrated U3 reason, it may only represent state already public to an ordinary reader (for example `outdated`); `needs-review` must be mapped out before the public projection boundary.
+5. Add a PostgreSQL integration regression: seed a public topic/best answer with `needs-review`, read the retrieval projection, and prove the protected status is absent from the projection/serialized result and embedding input.
+6. Preserve public `outdated` behavior in canonical forum UI; do not change moderation authorization/presentation semantics.
+7. Search the whole retrieval source DTO for any other permission-only/internal fields after correction, not only this property.
+
+## 4. Actual PostgreSQL / pgvector evidence
+
+CI run `46553128905` database job completed **SUCCESS**.
+
+Real disposable PG17 + pgvector evidence includes:
+
+1. clean migrations/constraints PASS;
+2. actual `0079` extension/table/function/trigger migration PASS;
+3. production schema manifest parity PASS;
+4. runtime privilege probes PASS;
+5. split-authority web relation provisioning PASS;
+6. credential diagnostic/recovery/bootstrap compensation PASS;
+7. Worker build and split-Hyperdrive smoke PASS;
+8. Better Auth Complaints HTTP smoke PASS;
+9. AccountState late-deactivation smoke PASS;
+10. protected Owner resource/alias smoke PASS.
+
+Database Vitest result: **125 files / 2016 tests PASS**.
+
+U3-specific evidence:
+
+1. `tests/database/forum-retrieval-index.test.ts`: **13/13 PASS**;
+2. `tests/database/forum-retrieval-source.test.ts`: **3/3 PASS**.
+
+Thus migration execution, pgvector availability in the disposable fixture, manifest hashes, trigger/lease/CAS/backfill behavior and tested runtime grants are independently proven on the coordinator runner.
+
+## 5. Generic / regression acceptance
+
+All actually executing exact-head acceptance runs completed **SUCCESS**; no active/failing acceptance remains.
+
+PASS includes:
+
+1. User AI U2 Consultant;
+2. Forum Structure whole-feature;
+3. AUTH-02b;
+4. AUTH-05;
+5. AP-10;
+6. SA-01;
+7. SA-03;
+8. SA04-J12/K5/L3/M2/N/S;
+9. SA05;
+10. SA06;
+11. SA07;
+12. SA08;
+13. Topic Watch;
+14. Topic Bookmarks;
+15. Own topic title;
+16. Personal Mute/Block;
+17. Manual PR controls.
+
+## 6. Main checks instability — checkpoint evidence gap, not a confirmed U3 source regression
+
+The exact-head CI run does **not** have a clean `checks` conclusion.
+
+### Attempt 1
+
+Job `142321363847`:
+
+- Lint PASS;
+- Typecheck PASS;
+- Test: 3439 PASS / 1 FAIL;
+- failure: `app/settings/shell.test.tsx:215`, stale registration-policy 409 UI expected the transient conflict message.
+
+Both `app/settings/shell.test.tsx` and `app/routes/settings-forum.tsx` have the **same Git blob SHAs as accepted U2**. U3 changes neither surface.
+
+### One diagnostic same-head rerun
+
+Job `142324379473`:
+
+- the previous `app/settings/shell.test.tsx` file passed **9/9**;
+- Test again ended 3439 PASS / 1 FAIL, but at a different unchanged test:
+  `app/forum/content-generation-navigation.test.tsx:155`,
+  `does not attach an old page in-flight result to the newly navigated page`;
+- its test blob and `app/forum/content-generation-controls.tsx` production blob are also identical to accepted U2.
+
+Therefore there is no reproduced causal U3 regression in either unrelated feature. The two attempts instead expose nondeterministic existing unit-suite scheduling/timing. No unrelated Settings or content-generation correction is assigned to Ada under U3.
+
+However, because Test failed in both attempts, downstream `Build`, `Build UI preview`, `Validate migration metadata` and `Verify Drizzle schema parity` steps in the `checks` job were skipped. U3 cannot receive coordinator PASS until a later exact-head full checks job reaches those steps successfully.
+
+Do not spend another rerun on this HOLD head. The F01 correction creates a new exact head; Business-Мира will run the normal full checkpoint there.
+
+## 7. Production pgvector installation prerequisite
+
+Specific unresolved rollout fact, outside this intermediate U3 execution:
+
+**Информация не проверена:** может ли текущий production role `vico_forum_migrator` с его фактическими Neon role memberships выполнить first-time `CREATE EXTENSION vector`.
+
+Evidence:
+
+1. repo production contract requires the migrator itself to be non-superuser;
+2. latest accessible prior production migration evidence showed no extra configured migration-role memberships;
+3. pgvector v0.8.2 `vector.control` does not mark the extension `trusted`;
+4. PostgreSQL 17 requires superuser for an extension with default `superuser=true` unless it is trusted;
+5. Neon documents `CREATE EXTENSION vector` availability, but the checked primary documentation does not establish permission for this project's separate least-privilege migrator role.
+
+This is a production/U6 prerequisite. Do not broaden production privileges, add managed-role membership, or perform a production migration in U3 without owner authorization.
+
+Primary references checked:
+- https://www.postgresql.org/docs/17/extend-extensions.html
+- https://www.postgresql.org/docs/17/sql-createextension.html
+- https://raw.githubusercontent.com/pgvector/pgvector/v0.8.2/vector.control
+- https://neon.com/blog/building-a-rag-application-with-llama-3-1-and-pgvector
+
+## 8. Decision
+
+U3 checkpoint 1: **HOLD** on exact head `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`.
+
+Correction owner: Ада.
+
+Required U3 correction is bounded to **F01 public-projection privacy boundary** plus complete source-level recheck of its class.
+
+Do not:
+
+1. modify unrelated Settings/content-generation code to chase the two nondeterministic CI failures;
+2. add U4 hybrid Search/Consultant wiring;
+3. add real provider/Workers AI/external egress;
+4. alter production role memberships or run production migration;
+5. merge #410;
+6. start U4.
+
+After Ada hands one stable correction head, Business-Мира repeats the full exact-head U3 checkpoint: source review, full CI, actual PG17/pgvector database suite and applicable acceptance.
