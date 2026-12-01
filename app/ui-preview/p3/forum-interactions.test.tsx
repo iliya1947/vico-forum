@@ -2483,6 +2483,9 @@ describe("P3 positive pagination through actual list controls",()=>{
         topicId,postId:replyId,caseId:null,createdAt:reply.createdAt,readAt:null});
     }
     return {...base,users:[...base.users,...users],
+      sections:[...base.sections,...Array.from({length:26},(_,index)=>({
+        id:"p3-paging-section-"+suffix(index),categoryId:"sample-category",name:"P3 paging section "+suffix(index)
+      }))],
       assignments:[...base.assignments,...users.map(row=>({userId:row.identity.id,roleId:"user" as const}))],
       topics:[...base.topics,...topics],posts:[...base.posts,...posts],
       bookmarks:[...base.bookmarks,...topics.map(row=>({userId:member,topicId:row.id,savedAt:at}))],
@@ -2610,6 +2613,13 @@ describe("P3 positive pagination through actual list controls",()=>{
     try{
       await search("P3 paging user");
       await adminPages(()=>users().page,"/en/admin/users?q=P3+paging+user",51);
+      const selectedUser=users().page.items[0]!.id;
+      await follow(f,'.admin-forum-objects h3 a[href="/en/users/'+selectedUser+'"]');
+      await visible("#profile-name");
+      await f.go("/en/admin/forum/categories/sample-category");
+      await search("P3 paging section");
+      await adminPages(()=> (f.router.state.loaderData["routes/admin-category"] as CategoryData).sections,
+        "/en/admin/forum/categories/sample-category?q=P3+paging+section",26);
       await f.go("/en/admin/forum/sections/sample-section");
       await search("P3 paging topic");
       await adminPages(()=>section().topics,"/en/admin/forum/sections/sample-section?q=P3+paging+topic",51);
@@ -2643,4 +2653,108 @@ describe("P3 positive pagination through actual list controls",()=>{
       expect(history().page.events.map(row=>row.id)).toEqual(first);
     }finally{f.close();}
   },60_000);
+});
+
+describe("P3 real permalink, selected quote and editor commands",()=>{
+  it("copies the permanent preview address, shows clipboard failure and quotes only the selected message text",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{},undefined,undefined,{});
+    const prior=Object.getOwnPropertyDescriptor(navigator,"clipboard");
+    const writeText=vi.fn(async(_text:string)=>{});
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText}});
+    try{
+      const post=await visible("#post-p0-first-post");
+      const desktop=element(".topic-message-desktop-actions",post);
+      const copy=element<HTMLButtonElement>(".topic-message-copy-link",desktop);
+      fireEvent.click(copy);
+      await waitFor(()=>expect(element(".message-link-status",desktop)).toHaveTextContent("Copied"));
+      const expected=topicPath(P0_TOPIC_ID)+"#post-p0-first-post";
+      const address=new URL(writeText.mock.calls[0]![0]);
+      expect(address.origin).toBe(origin);
+      expect(address.pathname).toBe("/preview/");
+      expect(address.searchParams.get("path")).toBe(expected);
+      expect(address.searchParams.get("actor")).toBe("member");
+      writeText.mockRejectedValueOnce(new Error("Clipboard denied"));
+      fireEvent.click(copy);
+      await waitFor(()=>expect(element(".message-link-status.is-error",desktop)).toHaveTextContent("Could not copy link."));
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      advanced(reply);
+      const quote=within(desktop).getByRole("button",{name:"Quote",exact:true});
+      const selected=window.getSelection();
+      if(!selected)throw new Error("Selection unavailable");
+      selected.removeAllRanges();
+      fireEvent.click(quote);
+      expect(element(".topic-message-quote-feedback",desktop)).toHaveTextContent("Select text in this message to quote it.");
+      expect(element<HTMLInputElement>('input[name="body"]',reply).value).toBe("");
+      const body=element("[data-message-body] p",post);
+      const node=body.firstChild;
+      if(!node||node.nodeType!==Node.TEXT_NODE)throw new Error("Expected original message text");
+      const range=document.createRange();
+      range.setStart(node,0);range.setEnd(node,10);
+      selected.addRange(range);
+      const expectedQuote=selected.toString();
+      expect(expectedQuote).toBe("P0 message");
+      fireEvent.click(quote);
+      const source=element<HTMLInputElement>('input[name="body"]',reply).value;
+      expect(source).toContain("> "+expectedQuote);
+      expect(source).toContain(expected);
+      expect(source).not.toContain("rendered by the real forum");
+      expect(element<HTMLInputElement>('input[name="parentPostId"]',reply).value).toBe("p0-first-post");
+      expect(desktop.querySelector(".topic-message-quote-feedback")).toBeNull();
+      selected.removeAllRanges();
+    }finally{
+      window.getSelection()?.removeAllRanges();
+      try{f.close();}finally{
+        if(prior)Object.defineProperty(navigator,"clipboard",prior);
+        else Reflect.deleteProperty(navigator,"clipboard");
+      }
+    }
+  },30_000);
+
+  it("formats actual Markdown through keyboard and toolbar, preserves Undo/Redo across modes and submits through Ctrl+Enter",async()=>{
+    const f=await mount(topicPath(P0_TOPIC_ID),"member");
+    try{
+      const reply=await visible<HTMLFormElement>("form.topic-reply-form");
+      const editor=advanced(reply);
+      const input=source(reply,"reply-body","alpha alpha");
+      const body=()=>element<HTMLInputElement>('input[name="body"]',reply).value;
+      input.focus();input.setSelectionRange(0,5);fireEvent.select(input);
+      fireEvent.keyDown(input,{key:"b",ctrlKey:true});
+      expect(body()).toBe("**alpha** alpha");
+      fireEvent.click(within(reply).getByRole("button",{name:"Simple",exact:true}));
+      expect(editor).toHaveAttribute("data-authoring","simple");
+      expect(body()).toBe("**alpha** alpha");
+      fireEvent.click(within(reply).getByRole("button",{name:"Undo",exact:true}));
+      expect(body()).toBe("alpha alpha");
+      advanced(reply);
+      fireEvent.click(within(reply).getByRole("button",{name:"Redo",exact:true}));
+      expect(body()).toBe("**alpha** alpha");
+      const sourceInput=element<HTMLTextAreaElement>("#reply-body",reply);
+      sourceInput.focus();sourceInput.setSelectionRange(0,0);
+      fireEvent.keyDown(sourceInput,{key:"f",ctrlKey:true});
+      const find=await visible(".markdown-editor-find");
+      fireEvent.change(element('input[aria-label="Find"]',find),{target:{value:"alpha"}});
+      fireEvent.click(within(find).getByRole("button",{name:"Find next",exact:true}));
+      expect(sourceInput.value.slice(sourceInput.selectionStart,sourceInput.selectionEnd)).toBe("alpha");
+      fireEvent.change(element('input[aria-label="Replace with"]',find),{target:{value:"beta"}});
+      fireEvent.click(within(find).getByRole("button",{name:"Replace all",exact:true}));
+      expect(body()).toBe("**beta** beta");
+      fireEvent.click(within(find).getByRole("button",{name:"Cancel",exact:true}));
+      expect(reply.querySelector(".markdown-editor-find")).toBeNull();
+      sourceInput.focus();sourceInput.setSelectionRange(0,0);
+      fireEvent.select(sourceInput);
+      const tools=element<HTMLDetailsElement>('.markdown-editor-extra-menu:has(summary[aria-label="More tools"])',reply);
+      if(!tools.open)fireEvent.click(element("summary",tools));
+      fireEvent.click(within(tools).getByRole("button",{name:"Right to left",exact:true}));
+      expect(body()).toContain("{:vico-dir=rtl}");
+      fireEvent.click(within(tools).getByRole("button",{name:"Automatic",exact:true}));
+      expect(body()).toBe("**beta** beta");
+      await waitFor(()=>expect(submit(reply,"Post reply")).toBeEnabled());
+      fireEvent.keyDown(sourceInput,{key:"Enter",ctrlKey:true});
+      await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2));
+      const post=f.currentTopic().posts[1]!;
+      if(post.kind==="hidden")throw new Error("Unexpected hidden reply");
+      expect(post.body.originalContent).toBe("**beta** beta");
+      expect(f.router.state.location.hash).toBe("#post-"+post.id);
+    }finally{f.close();}
+  },30_000);
 });
