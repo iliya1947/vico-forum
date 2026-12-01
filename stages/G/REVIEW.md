@@ -377,3 +377,69 @@ Source review показывает, что:
 Все CI/regression evidence кроме targeted Forum-control — SUCCESS. Stage H остаётся blocked до нового PASS G.
 Correction owner — **Лена** по действующему прямому назначению владельца.
 
+## Superseding exhaustive Stage-G review — G-F05 root cause
+
+Этот раздел заменяет прежний вывод checkpoint, будто DB `read_ok` доказывал успешный model-facing
+`read_owner_user_private_profile`. Это было слишком сильное заключение.
+
+### Подтверждённая причина G-F05
+
+На exact head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b` current protected-read delivery делает два canonical read:
+
+1. первый результат сохраняется и публикуется;
+2. после GitHub IO `overview-ingress.server.ts` заново читает защищённую projection и требует
+   `canonicalJson(fresh.result.projection) === canonicalJson(outcome.result.projection)`.
+
+Для `read_owner_user_private_profile` это условие структурно неверно:
+- `PostgresOwnerUserProfile.readTarget()` на каждом чтении создаёт новый `observedAt` из
+  `transaction_timestamp()`;
+- `read-projections.ts` включает `observedAt` в model-facing private-profile projection;
+- freshness-check сравнивает **всю** projection, включая этот observation timestamp.
+
+Следовательно сохранённый private-profile row может быть корректным `read-ok`, но delivery повторно
+читает другой `observedAt` и возвращает `stale / projection-changed`. Это полностью объясняет две
+одинаковые targeted failures: private-profile request существует и публикуется, но следующий
+`read_user_profile` уже не запускается.
+
+Классификация: defect существовал до Stage G, но является **external current-stage blocker** — без его
+исправления обязательный Stage-G lifecycle connected proof завершить нельзя. Это не основание менять
+lifecycle domain command.
+
+### Полный remaining-scope audit
+
+После установления причины review **не остановлен на G-F05**. Проверены весь оставшийся Stage-G scope,
+все 22 changed files/relevant reverse consumers и недостигнутый browser tail.
+
+- Все 13 Stage-G account write operations присутствуют и имеют browser + real-PG regression coverage.
+- Authorization/settings/measures/appeals connected markers на exact head пройдены.
+- Lifecycle canonical web route, native command, replay/event/retention source paths и PG regressions проверены.
+- Public deleted identity + retained-content tail source paths проверены; отдельного confirmed defect не найдено.
+- Финальный original-session termination path прослежен через access-token admission, original persisted
+  `sessionId`, refresh insertion admission и replacement-session denial.
+- Exact-head DB CI отдельно выполнил `tests/database/forum-control-oauth.test.ts` **7/7 PASS**, включая
+  deletion original session → old access token inactive/401 → old refresh rejected даже при replacement Owner
+  session; `tests/database/forum-control-stage-g.test.ts` — **13/13 PASS**.
+- Main CI и все 11 applicable regression acceptance остаются SUCCESS.
+
+**Других подтверждённых current-Stage-G defects на текущем exact head не найдено.**
+
+Остаётся ровно одно runtime условие, которое невозможно фактически закрыть на этом head: browser marker
+`original-session-termination` расположен после G-F05 и поэтому targeted suite до него не доходит.
+Его source + exact-head DB integration path проверены, но connected-browser proof будет получен только
+после correction G-F05. Если он опровергнет source/DB evidence, это будет новое runtime evidence, а не
+непроверенный участок текущего source audit.
+
+### Updated correction criterion
+
+Лена исправляет **подтверждённую self-stale protected-read freshness semantics** минимально, без изменения
+lifecycle domain behavior:
+
+- volatile observation metadata не должно само по себе инвалидировать неизменившийся private profile;
+- meaningful lifecycle/session/history changes между stored result и final delivery по-прежнему должны
+  fail closed / требовать fresh result;
+- private projection не должна терять privacy boundary;
+- добавить regression, который воспроизводит два successive private-profile reads с разным observation time
+  и доказывает корректную delivery freshness semantics;
+- connected suite должен пройти lifecycle parity/retention и затем `original-session-termination`.
+
+После correction — один новый stable exact head и полный coordinator checkpoint.
