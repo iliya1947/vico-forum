@@ -56,6 +56,7 @@ function accountId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 200
     && ![...value].some(char => { const code = char.codePointAt(0)!; return code < 32 || code === 127; });
 }
+export { accountId as isOwnerAccountDeactivationAccountId };
 export function validateOwnerAccountDeactivationInput(input: DeactivateOwnerAccountInput): DeactivateOwnerAccountInput {
   if (!input || typeof input !== "object" || Array.isArray(input)
     || Object.keys(input).sort().join(",") !== "actorId,operationId,targetId"
