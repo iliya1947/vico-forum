@@ -9,7 +9,9 @@ import { createP2PublicReadContext } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
 import { createP2OwnerHistory } from "./owner-history";
 import { createP2OwnerSystem } from "./owner-system";
-import { ownerSystemMonitoringContext, ownerSa02MonitoringContext } from "../../super-admin/request-context";
+import { ownerSystemMonitoringContext, ownerSa02MonitoringContext, ownerNativeMonitoringContext, ownerFilesMonitoringContext } from "../../super-admin/request-context";
+import { createP2OwnerNative } from "./owner-native";
+import { createP2OwnerFiles } from "./owner-files";
 import { createP2LocalizationState, type P2LocalizationScenario } from "./localization-state";
 import {
   registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
@@ -631,6 +633,8 @@ export function createP2AuthSessionFlow(
   const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
   const complaints = createP2ComplaintsState(forum, complaintFault);
   const localization = createP2LocalizationState(forum, localizationScenario);
+  const ownerNative = createP2OwnerNative(forum, settings, authorizationState, measures, complaints, ownerHistory);
+  const ownerFiles = createP2OwnerFiles(forum, complaints, ownerHistory);
   function assertActive(id: string) {
     const account = baseline.users.find(user => user.identity.id === id);
     if (account) {
@@ -647,6 +651,8 @@ export function createP2AuthSessionFlow(
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       context.set(ownerSystemMonitoringContext, ownerSystem);
       context.set(ownerSa02MonitoringContext, ownerSystem);
+      context.set(ownerNativeMonitoringContext, ownerNative);
+      context.set(ownerFilesMonitoringContext, ownerFiles);
       const authHeaders = await initializeAuthContext(context, request, runtime);
       // Account existence is independent of the selected session: management
       // reads include registered identities even after sign-out or actor switch.

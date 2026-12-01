@@ -396,5 +396,9 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
     };
     return {submission,queue,review:reviewCapability,appeal:appealCapability};
   }
-  return {forRequest, isParticipant};
+  const monitoring = () => ({
+    cases, reports, notes, decisions, appeals, activity: [...activity.values()], settings,
+    priorities, events: cases.flatMap(ownEvents), evidence: [...evidence.values()].flat(),
+  });
+  return {forRequest, isParticipant, monitoring};
 }

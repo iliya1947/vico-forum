@@ -305,5 +305,9 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
     return { bucket, store };
   }
 
-  return { forRequest, publish, selection, publishedAttachments };
+  const monitoring = () => ({
+    assets: [...metadata.values()], drafts: [...drafts.values()], journal: [...journal.values()],
+    published: [...published.values()], completed: completed.size, securityEvents: [...events.values()],
+  });
+  return { forRequest, publish, selection, publishedAttachments, monitoring };
 }

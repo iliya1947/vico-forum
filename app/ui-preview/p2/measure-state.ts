@@ -229,5 +229,12 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
       submitAppeal:input=>service.submitAppeal(input),resolveAppeal:input=>service.resolveAppeal(input),
     };
   }
-  return {forRequest,assertRestriction,isRestricted,restrictions};
+  function monitoring() {
+    const rows = [...measures.values()], appealRows = [...appeals.values()];
+    const effective = (row: Measure, restriction: UserMeasureRestrictionId) => active(row)
+      && row.targetUserId !== ownerId && row.restrictions.includes(restriction)
+      && (!administrative.has(restriction) || row.floor > level(row.targetUserId));
+    return { rows, appealRows, effective, status };
+  }
+  return {forRequest,assertRestriction,isRestricted,restrictions,monitoring};
 }
