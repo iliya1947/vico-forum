@@ -1,5 +1,5 @@
 import { isAccountWriteTool } from "../../db/account-command";
-import { accountDependencies, accountTarget } from "./account-command.server";
+import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
@@ -56,8 +56,10 @@ function capture(kind: string, id: string, values: Record<string, string | numbe
   return { target: { kind, id }, preconditions: Object.entries(values).flatMap(([name, value]) =>
     value === undefined ? [] : [{ name, value }]), consequences, dependencies };
 }
-function publicStep({ inspectionId, op, args, summary, observedAt, target, preconditions, consequences, after }: Step) {
-  return { inspectionId, op, args, summary, observedAt, target, preconditions, consequences,
+function publicStep(step: Step) {
+  const { inspectionId, op, args, summary, observedAt, target, preconditions, consequences, after } = step;
+  return { inspectionId, op, args, summary, observedAt, target,
+    preconditions: isAccountWriteTool(op) ? publicAccountPreconditions(step, op) : preconditions, consequences,
     ...(after?.length ? { after } : {}) };
 }
 export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, cursorSecret: string) {
