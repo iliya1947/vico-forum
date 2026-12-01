@@ -1,5 +1,6 @@
-import { isAccountWriteTool, isAuthorizationWrite, prepareAccountCommand, applyAccountCommand, AccountCommandStale, AccountCommandConflict, type AccountPreparation } from "../../db/account-command";
-import { selectPreparedAccount, accountReceipt, advanceAccountPreparation, verifyAccountEffect, type AccountCausalEffect } from "./account-command.server";
+import { isAccountWriteTool, isAuthorizationWrite, prepareAccountCommand, applyAccountCommand, AccountCommandStale, AccountCommandConflict, type AccountPreparation, type AccountEffect } from "../../db/account-command";
+import { createdIdReference } from "./inspection-tool-contract";
+import { selectPreparedAccount, accountReceipt, advanceAccountPreparation, verifyAccountEffect, resolveAccountStep, type AccountCausalEffect } from "./account-command.server";
 import { AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import { InvalidAuthorizationInputError } from "../../db/authorization-service";
 import { UserMeasureConflictError, UserMeasureNotFoundError, InvalidUserMeasureInputError } from "../../db/user-measures";
@@ -25,7 +26,7 @@ import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGr
 import { loadForumControlGrant, requireRegisteredClientResource } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
-import { exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
+import { canonicalJson, exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
 import { forumControlScopes, type WriteToolName, type WriteStepInput } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
@@ -162,6 +163,7 @@ const isMovePreparation = (value: CommandPreparation): value is TopicMovePrepara
 function selectPreparedCommand(manifest: PreparedManifest, step: WriteStepInput, tool: TopicFlagWriteRequest["tool"]): CommandPreparation | null {
   return tool === "move_topic" ? selectPreparedMove(manifest, step) : isStructureOperation(tool) ? selectPreparedStructure(manifest, step, tool) : selectPreparedTopicFlag(manifest, step, tool);
 }
+type ResolvedAccountCommand = { args: Record<string, unknown>; baseline: AccountPreparation };
 function sameBaselineAccount(a: AccountPreparation, b: AccountPreparation): boolean { return a.revision === b.revision && a.facts === b.facts; }
 function sameBaseline(a: CommandPreparation, b: CommandPreparation): boolean {
   return Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([key, value]) =>
@@ -329,23 +331,25 @@ export class PostgresOverviewRequests {
   }
 
   private async orderedAccountBaseline(manifest: PreparedManifest, request: TopicFlagWriteRequest,
-    grant: ForumControlGrant, currentId?: string): Promise<AccountPreparation> {
+    grant: ForumControlGrant, currentId?: string): Promise<ResolvedAccountCommand> {
     if (!isAccountWriteTool(request.tool)) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
     const step = request.arguments;
     const baseline = selectPreparedAccount(manifest, step, request.tool);
     if (!baseline) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
     const byStep = await this.orderedCommands(manifest, request, grant, currentId);
-    if (!currentId) return baseline;
+    if (!currentId && !createdIdReference(request.tool, manifest.targets[step.targetIndex].steps[step.stepIndex].args))
+      return { args: manifest.targets[step.targetIndex].steps[step.stepIndex].args, baseline };
     return this.accountBaselineBeforeAdmission(manifest, request, [...byStep.values()], baseline);
   }
 
   private async accountBaselineBeforeAdmission(manifest: PreparedManifest, request: TopicFlagWriteRequest,
-    rows: TaskCommandRow[], baseline: AccountPreparation): Promise<AccountPreparation> {
+    rows: TaskCommandRow[], baseline: AccountPreparation): Promise<ResolvedAccountCommand> {
     if (!isAccountWriteTool(request.tool)) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
     const step = request.arguments;
     const byStep = new Map(rows.map(row => [row.targetIndex + ":" + row.stepIndex, row]));
     const selected = manifest.targets[step.targetIndex].steps[step.stepIndex];
     const effects: AccountCausalEffect[] = [];
+    const receipts = new Map<string, AccountEffect>();
     const ancestors = new Set<number>();
     const collect = (index: number) => {
       if (ancestors.has(index)) return;
@@ -356,20 +360,25 @@ export class PostgresOverviewRequests {
     for (const index of [...ancestors].sort((a, b) => a - b)) {
       const predecessor = manifest.targets[step.targetIndex].steps[index];
       const prior = byStep.get(step.targetIndex + ":" + index);
-      if (!prior || taskStepState(prior) !== "committed" || !isAccountWriteTool(predecessor.op) || !isRecord(prior.result) ||
+      if (!prior || prior.taskId !== manifest.taskId || prior.manifestDigest !== manifest.digest || prior.taskMode !== manifest.mode ||
+          prior.replayOf !== null || prior.targetIndex !== step.targetIndex || prior.stepIndex !== index || prior.tool !== predecessor.op ||
+          !isTransportUuid(prior.commandId) || taskStepState(prior) !== "committed" || !isAccountWriteTool(predecessor.op) || !isRecord(prior.result) ||
           prior.result.status !== "committed" || prior.result.op !== predecessor.op || prior.result.commandId !== prior.commandId ||
           prior.result.requestId !== prior.id || prior.result.taskId !== manifest.taskId || typeof prior.result.accountPosition !== "string")
         throw new TopicFlagWriteRejected("stale", "causal-account-receipt-unavailable");
       const original = selectPreparedAccount(manifest, { ...step, stepIndex: index }, predecessor.op);
-      const before = original && advanceAccountPreparation(predecessor.op, predecessor.args, original, effects);
+      const resolved = original && resolveAccountStep(predecessor, original, receipts);
+      const before = resolved && advanceAccountPreparation(predecessor.op, resolved.args, resolved.baseline, effects);
       const receipt = accountReceipt(predecessor.op, prior.result);
-      if (!before || !receipt || !verifyAccountEffect(predecessor.op, predecessor.args, before, receipt, prior.commandId!))
+      if (!resolved || !before || !receipt || !verifyAccountEffect(predecessor.op, resolved.args, before, receipt, prior.commandId))
         throw new TopicFlagWriteRejected("stale", "causal-account-receipt-inconsistent");
-      effects.push({ op: predecessor.op, args: predecessor.args, before, receipt, position: prior.result.accountPosition });
+      receipts.set(predecessor.inspectionId, receipt);
+      effects.push({ op: predecessor.op, args: resolved.args, before, receipt, position: prior.result.accountPosition });
     }
-    const advanced = advanceAccountPreparation(request.tool, selected.args, baseline, effects);
-    if (!advanced) throw new TopicFlagWriteRejected("stale", "causal-account-baseline-unavailable");
-    return advanced;
+    const resolved = resolveAccountStep(selected, baseline, receipts);
+    const advanced = resolved && advanceAccountPreparation(request.tool, resolved.args, resolved.baseline, effects);
+    if (!resolved || !advanced) throw new TopicFlagWriteRejected("stale", "causal-account-baseline-unavailable");
+    return { args: resolved.args, baseline: advanced };
   }
 
   private async orderedTopicFlagBaseline(manifest: PreparedManifest, request: TopicFlagWriteRequest,
@@ -1218,9 +1227,9 @@ export class PostgresOverviewRequests {
           // Compute only from immutable snapshots and earlier receipts. Native
           // admission repeats this under domain/account/session/grant locks.
           const rows = (await this.db.query<TaskCommandRow>("select " + projection + ",result from forum_control_request where task_id=$1 and command_id is not null and replay_of is null", [manifest.taskId])).rows;
-          const before = await this.accountBaselineBeforeAdmission(manifest, request, rows, frozen);
+          const { args, baseline: before } = await this.accountBaselineBeforeAdmission(manifest, request, rows, frozen);
           let admitted = false;
-          const applied = await applyAccountCommand(client, initial.ownerId, this.binding.ownerUserId, op, selected.args,
+          const applied = await applyAccountCommand(client, initial.ownerId, this.binding.ownerUserId, op, args,
             initial.commandId!, before, async () => {
               const grant = await this.lockedGrant(initial.grantId, initial.ownerId, initial.sessionId, writeScope);
               const locked = await this.row(initial.id, true);
@@ -1233,13 +1242,14 @@ export class PostgresOverviewRequests {
                 ? await readPreparedTask(saved.artifact, grant.id, current.request.arguments.taskId) : null;
               if (!fresh) throw new TopicFlagWriteRejected("stale", "prepared-step-unavailable");
               const expected = await this.orderedAccountBaseline(fresh, current.request, grant, locked.id);
-              if (!sameBaselineAccount(before, expected)) throw new TopicFlagWriteRejected("stale", "causal-account-baseline-changed");
-              const live = await prepareAccountCommand(client, grant.userId, this.binding.ownerUserId, op, selected.args, true);
-              if (!sameBaselineAccount(expected, live)) throw new TopicFlagWriteRejected("stale", "account-command-baseline-changed");
+              if (!sameBaselineAccount(before, expected.baseline) || canonicalJson(args) !== canonicalJson(expected.args))
+                throw new TopicFlagWriteRejected("stale", "causal-account-baseline-changed");
+              const live = await prepareAccountCommand(client, grant.userId, this.binding.ownerUserId, op, args, true);
+              if (!sameBaselineAccount(expected.baseline, live)) throw new TopicFlagWriteRejected("stale", "account-command-baseline-changed");
               admitted = true;
             });
           const fields = accountReceipt(op, applied as unknown as Record<string, unknown>);
-          if (!admitted || !fields || !verifyAccountEffect(op, selected.args, before, fields, initial.commandId!)) throw new Error("Missing canonical account effect");
+          if (!admitted || !fields || !verifyAccountEffect(op, args, before, fields, initial.commandId!)) throw new Error("Missing canonical account effect");
           const accountPosition = isAuthorizationWrite(op) ? fields.version : op === "set_google_registration" || op === "set_email_registration" || op === "deactivate_account" ? fields.version
             : (await this.db.query<{ position: string }>("select coalesce(max(position),0)::text position from admin_history where action in ('measure.created','measure.changed','measure.lifted','measure.appealResolved') and context->>'targetUserId'=$1", [JSON.parse(before.facts).target.id])).rows[0].position;
           const finished = await this.writeReceipt(claimed, "committed", fields.changed ? "account-command-changed" : "account-command-already-set", { ...fields, accountPosition });
