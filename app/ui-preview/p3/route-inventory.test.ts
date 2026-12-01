@@ -9,9 +9,10 @@ import { assertP2RawBaselineIntegrity, createP2RawBaseline } from "../p2/raw-bas
 import { P0_TOPIC_ID } from "../p0/fixture";
 import { P0_ATTACHMENT_ID } from "../p0/attachment-fixture";
 import { createP2AuthSessionFlow } from "../p2/session-context";
-import { P3_ROUTE_PROBES } from "./route-inventory";
+import { P3_ROUTE_PROBES, P3_ACTION_INVENTORY } from "./route-inventory";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
 import { authSessionForRequest } from "../../auth/request-context";
+import { forumReaderForRequest } from "../../forum/request-context";
 import { requestAttemptCollectorContext } from "../../observability/attempt-collector.server";
 import { draftAttachmentReference, publishedAttachmentReference } from "../../forum/attachment-url";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
@@ -76,6 +77,24 @@ describe("P3 source-driven route-entry inventory", () => {
       expect(matches?.some(match => match.route.id === target), target).toBe(true);
       expect(modules.get(target)?.loader, target).toBeTypeOf("function");
     }
+  });
+
+  it("inventories every actual action and clientAction export exactly once", () => {
+    const actionIds = descriptors.filter(row => typeof modules.get(row.id)?.action === "function").map(row => row.id);
+    const clientActionIds = descriptors.filter(row => typeof modules.get(row.id)?.clientAction === "function").map(row => row.id);
+    expect(P3_ACTION_INVENTORY.map(row => row.id).sort()).toEqual(actionIds.sort());
+    expect(P3_ACTION_INVENTORY.filter(row => row.clientAction).map(row => row.id).sort()).toEqual(clientActionIds.sort());
+    for (const row of P3_ACTION_INVENTORY) {
+      expect(row.commands.length, row.id).toBeGreaterThan(0);
+      expect(new Set(row.commands).size, row.id).toBe(row.commands.length);
+      expect(row.evidence.trim(), row.id).not.toBe("");
+    }
+  });
+
+  it("refuses an unknown API mutation in the original catch-all action", async () => {
+    const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), "member");
+    const result = await dispatch(flow, post("/api/p3-unknown", { intent: "unknown" }), "routes/api");
+    expect(result.status).toBe(404);
   });
 
   it.each(P3_ROUTE_PROBES)("$id — $actor $path → $expectedStatus", async probe => {
@@ -314,5 +333,43 @@ describe("P3 source-driven route-entry inventory", () => {
       expect(save).not.toHaveBeenCalled();
       expect(createObjectURL).not.toHaveBeenCalled();
     } finally {download.dispose();}
+  });
+
+  it("exercises the direct topic rejection branches independently of the Attention queue forms", async () => {
+    const baseline = createP2RawBaseline(new Date());
+    const flow = createP2AuthSessionFlow(baseline, "moderator");
+    const member = baseline.users.find(row => row.identity.id === baseline.actorIds.member)!;
+    const moderator = baseline.users.find(row => row.identity.id === baseline.actorIds.moderator)!;
+    const path = "/en/topics/preview-help-open";
+    async function switchTo(user: typeof member) {
+      const auth = (endpoint: string, body: object) => dispatch(flow, new Request(origin + "/api/auth/" + endpoint, {
+        method: "POST", headers: { Origin: origin, "Content-Type": "application/json" }, body: JSON.stringify(body),
+      }), "routes/auth-api");
+      expect((await auth("sign-out", {})).status).toBe(200);
+      expect((await auth("sign-in/email", {email: user.identity.email, password: user.credentialPassword})).status).toBe(200);
+      expect((await flow.runtime.getSession(new Headers())).session?.user.id).toBe(user.identity.id);
+    }
+    const submit = (actor: string, intent: string, fields: Record<string,string> = {}) =>
+      dispatch(flow, post(path, {intent, editorActorId:actor, inlineQuickAction:"1", ...fields}), "routes/topic");
+    const reader = async <T>(read: (reader: ReturnType<typeof forumReaderForRequest>) => Promise<T>) =>
+      flow.runRequest(new Request(origin + path), async ({context}) => read(forumReaderForRequest(context)));
+    await switchTo(member);
+    const signalResponse = await submit(member.identity.id, "submitHelpSignal", {kind:"needs-details",explanation:"P3 direct rejection"});
+    expect(signalResponse.status).toBe(200);
+    const signal = (await reader(r => r.readHelpAttentionCases("needs-details", {signalKinds:["needs-details"],appeals:false}))).cases[0]!;
+    expect(signal.topicId).toBe("preview-help-open");
+    await switchTo(moderator);
+    expect((await submit(moderator.identity.id,"rejectHelpSignal",{signalId:signal.id})).status).toBe(200);
+    expect((await reader(r => r.readHelpSignal(signal.id)))?.status).toBe("rejected");
+    expect((await submit(moderator.identity.id,"rejectHelpSignal",{signalId:signal.id})).status).toBe(409);
+    expect((await submit(moderator.identity.id,"confirmHelpDuplicate",{originalTopicId:"preview-help-solved"})).status).toBe(200);
+    const relationship = (await reader(r => r.readTopicPage("preview-help-open")))!.duplicateRelationshipId!;
+    await switchTo(member);
+    expect((await submit(member.identity.id,"appealHelpDuplicate",{expectedRelationshipId:relationship,explanation:"P3 distinct question"})).status).toBe(200);
+    const appeal = (await reader(r => r.readPendingHelpDuplicateAppeal("preview-help-open")))!;
+    await switchTo(moderator);
+    expect((await submit(moderator.identity.id,"rejectHelpDuplicateAppeal",{expectedAppealId:appeal.id})).status).toBe(200);
+    expect(await reader(r => r.readPendingHelpDuplicateAppeal("preview-help-open"))).toBeUndefined();
+    expect((await reader(r => r.readTopicPage("preview-help-open")))?.duplicateOf?.id).toBe("preview-help-solved");
   });
 });
