@@ -73,7 +73,17 @@ function setup() {
   async function complete(index: number, id: string) {
     const item = requests[index];
     if (!item) throw Error("Missing related request " + index);
-    await act(async () => { item.gate.resolve(result(id)); await item.gate.promise; });
+    const response = result(id);
+    const decoded = deferred<void>();
+    const readJson = response.json.bind(response);
+    vi.spyOn(response, "json").mockImplementation(async () => {
+      const payload: unknown = await readJson();
+      decoded.resolve();
+      return payload;
+    });
+    // A negative DOM assertion must follow consumption of the obsolete body,
+    // not merely resolution of its transport promise.
+    await act(async () => { item.gate.resolve(response); await decoded.promise; });
   }
   function pause() {
     const gate = deferred<void>();
