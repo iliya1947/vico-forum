@@ -65,7 +65,7 @@ Measure preparation в `db/account-command.ts` замораживает:
 - bulk authorization write + зависимая measure goal: не классифицируется independent;
 - independent measure goals остаются допустимыми.
 
-Способ реализации выбирает Лёва в рамках принятой архитектуры; generic executor/second RBAC не добавлять.
+Способ реализации выбирает Лена в рамках принятой архитектуры; generic executor/second RBAC не добавлять.
 
 ## G-F02 — local acceptance driver требует мгновенной receipt publication visibility
 
@@ -164,6 +164,6 @@ Targeted Forum-control `46547480542` — **FAILURE** на обеих attempts и
 
 Connected Stage-G markers на этом head не достигнуты из-за G-F02, поэтому этот checkpoint не утверждает, что иных runtime-дефектов Stage G не существует; после correction требуется полный новый exact-head cycle.
 
-Correction owner — **Лёва** по прямому назначению владельца.
+Correction owner — **Лена** по новой прямой команде владельца. Исходную реализацию Stage G выполнил Лёва; correction этого checkpoint он не выполняет.
 
-Исправить все три одним bounded correction cycle, выполнить полный source-level author self-check Stage G и передать Мире один новый stable exact head #411. Лёва не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS G.
+Исправить все три одним bounded correction cycle, выполнить полный source-level self-check Stage G и передать Мире один новый stable exact head #411. Лена не запускает и не анализирует CI/acceptance. Stage H не начинать до coordinator PASS G.
