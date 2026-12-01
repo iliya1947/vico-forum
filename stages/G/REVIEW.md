@@ -752,3 +752,62 @@ Stage-G tests исполняют account tools и отдельно провер�
 **SOURCE REVIEW PASS на exact head `6b32c1bcc539e0a23822e76c5956c8b2a01be537`.**
 
 По `AGENTS.md` coordinator CI/acceptance теперь разрешены. Runtime/connected PASS пока не заявляется до фактического завершения и проверки workflow runs на этом exact head.
+
+
+## Coordinator exact-head runtime checkpoint — `6b32c1bcc539e0a23822e76c5956c8b2a01be537`
+
+После source-review PASS Мира самостоятельно запустила `run:ci` и `run:acceptance` на неизменном exact head. Два label-events дали ожидаемые duplicate skipped runs; ниже учитываются только реально исполнявшиеся runs.
+
+### Clean evidence
+
+- CI `checks` job `142759704372` — **SUCCESS**: accepted migration protection, lint, typecheck, ordinary test suite, build, UI preview build, migration metadata, Drizzle schema parity.
+- Connected/regression acceptance — **10/10 SUCCESS**:
+  - SA04-L3 authorization Owner — `46680367882`;
+  - SA04-M2 AP-10 AccountState — `46680367766`;
+  - SA04-S complete AccountState — `46680368339`;
+  - SA05 Owner deactivation — `46680368649`;
+  - SA06 native monitoring — `46680367872`;
+  - SA07 background/localization/files/data/integrations — `46680368266`;
+  - SA08 Overview/whole-program entry — `46680367940`;
+  - AUTH-02b email verification — `46680367796`;
+  - AUTH-05 anti-abuse — `46680367929`;
+  - AP-10 isolated browser — `46680368334`.
+- Manual PR controls `46680367378` и `46680368030` — **SUCCESS**.
+
+### G-F12 — parity snapshot сортирует text position вместо numeric position
+
+Main CI `46680367339` завершился **FAILURE** только из-за database job `142759703497`; `checks` при этом SUCCESS. В database suite: 125 files / 2101 tests PASS и **1 test FAIL** — `tests/database/forum-control-stage-g-parity.test.ts`.
+
+Падение на `set_google_registration`:
+- ожидаем новый `settings.registrationChanged`;
+- parity delta получил прежний `role.deleted` position `9`.
+
+Причина подтверждена по коду теста. Snapshot выбирает `position::text` под output-name `position`, затем делает `ORDER BY position`. После появления position `10` PostgreSQL сортирует output text лексикографически (`1,10,2,...,9`). Дальнейший `slice(before.history.length)` поэтому берёт старую строку №9 вместо новой №10. Это **fixture/test defect**, не доказанный production writer defect. Тот же latent ordering defect есть у `owner_events` snapshot, где `position::text` также сортируется через неоднозначный output-name.
+
+**Correction criterion:** parity snapshot/delta должен использовать устойчивый numeric ordering/identity исходной bigint position для `admin_history` и `owner_events`, не зависеть от десятичной строковой сортировки и продолжать доказывать ровно один ожидаемый native event, exact receipt eventId и отсутствие лишних событий для всех 13 Stage-G writes. Не ослаблять equal-state comparison или History/notification assertions.
+
+### G-F13 — final OAuth token-bucket reset очищает не фактический native bucket
+
+Forum-control local OAuth Chromium acceptance `46680367737` завершился **FAILURE** в единственном финальном scenario:
+- все Stage D/E/F markers прошли;
+- Stage G прошли:
+  - `stage-g-native-authorization-causal-web-aba`;
+  - `stage-g-native-registration-causal-web-aba`;
+  - `stage-g-native-measures-overlap-web-aba-appeal-stale`;
+  - `stage-g-native-measure-appeal-outcomes-replay`;
+  - `stage-g-native-account-lifecycle-web-parity-retention`;
+- `terminal-status-timeout` и `receipt-observation-timeout` отсутствуют;
+- сразу после `reset_introspection_budget(include_token=True)` финальный authorization-code exchange вернул **HTTP 429**;
+- `original-session-termination` не был достигнут.
+
+Текущий helper при `--include-token` удаляет только literal key `no-trusted-ip|/oauth2/token`. Runtime доказывает, что это **не фактический native token bucket данного built-Worker fixture**. Следовательно прежний G-F06 source conclusion о точном ключе был неверен. Production rate-limit semantics не обвиняются: failure относится к disposable acceptance isolation.
+
+**Correction criterion:** в disposable loopback fixture определить/очистить фактически используемый native Better Auth bucket для exact `/oauth2/token` boundary, не выключая limiter и не очищая production/неотносящиеся budgets. Final scenario должен после isolation успешно получить token, затем сохранить все исходные проверки: sign-out, old access 401, replacement session не оживляет старый access, old refresh возвращает `invalid_grant`, external calls отсутствуют, marker `original-session-termination` достигается. Добавить явное fixture evidence, исключающее повторное молчаливое предположение о неверном prefix/key.
+
+### Runtime result
+
+**HOLD. G-F12 и G-F13 OPEN как единый correction package.**
+
+Это полный runtime pass текущего exact head: кроме этих двух failures, других реально исполнявшихся workflow/acceptance failures нет. Старый head не rerun-ить: оба failures детерминированы и требуют изменения fixture/test source.
+
+Лена исправляет G-F12–G-F13 одним пакетом и после полного author source self-check передаёт один новый stable exact head. CI/acceptance Лена не запускает. После handoff Мира снова делает whole-Stage source/blast-radius review нового exact head; только при source-clean результате Мира повторно запускает применимые coordinator CI/acceptance.
