@@ -42,3 +42,24 @@ Owner-directed correction G-F01/G-F02/G-F03 completed at stable exact head `c17a
 ## G-F04 — correction handed off
 
 Stable exact #411 head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`. Local fixture delegates five Stage G web POST route families to existing canonical createApplication with real browser session, fixture Owner binding, disposable web/localization DB guard and disabled mail. Remaining Stage G implementation/driver and accepted F unchanged. [Correction evidence](../stages/G/CORRECTION.md). Build and connected runtime not verified by author; Мира owns checkpoint. Stage H blocked until PASS.
+
+## G-F05 — current correction assignment
+
+Coordinator checkpoint exact head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`:
+- G-F01–G-F04 — CLOSED;
+- Main CI и все 11 applicable regression acceptance — SUCCESS;
+- targeted Forum-control `46558071665` — FAILURE на двух одинаковых attempts;
+- G-F05 — OPEN.
+
+Обе targeted attempts проходят Stage-G authorization/settings/measures/appeals markers и затем детерминированно падают в lifecycle segment. Exact tracing показывает: web lifecycle route выполнен; Forum-control `deactivate_account` inspection/preparation/write выполнены; replay alias выполнен без redispatch; `read_owner_user_private_profile` — четвёртая published request/receipt pair и завершена `read-ok`; public-profile request уже не достигается. Failure находится между получением private profile и следующим public read — в lifecycle parity assertions. Sanitized driver не раскрывает, какое конкретно сравнение не совпало. Production/domain defect пока не доказан.
+
+В одном bounded cycle:
+- локально локализовать failure безопасными fixed subphase diagnostics без private values;
+- установить причину до изменения production/domain code;
+- исправить только подтверждённую причину;
+- добавить regression coverage;
+- сохранить canonical web/native/replay/history/privacy boundaries;
+- добиться прохождения private lifecycle parity, public deleted identity/retained content и последующих Stage-G/session checks.
+
+После полного source-level self-check передать Мире новый stable exact #411 head. CI/acceptance не запускать и не анализировать. Stage H не начинать.
+
