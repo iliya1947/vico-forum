@@ -3,6 +3,7 @@ import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 
 import { forumReaderForRequest } from "../forum/request-context";
+import { ForumRetrievalService } from "../../db/forum-retrieval";
 import { registryForRequest } from "../localization/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { SearchView } from "../forum/views";
@@ -29,7 +30,7 @@ export const loader = forumReadLoader(async function loader({ request, params, c
   const query = queryTooLong ? normalizedQuery.slice(0, 200) : normalizedQuery;
 
   const results = query && !queryTooLong
-    ? await forumReaderForRequest(context).search(query)
+    ? (await new ForumRetrievalService(forumReaderForRequest(context)).lexicalSearch({ scope: "forum", query })).items
     : [];
   const registry = results.length > 0 ? (await registryForRequest(context)).registry : null;
 

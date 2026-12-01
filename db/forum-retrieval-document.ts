@@ -43,7 +43,7 @@ function bytePrefix(value: string, maximum: number): string {
 // Conservative exclusion for obvious credentials/PII in the bounded public
 // text. This is not a complete detector and does not authorize external egress.
 // A suspicious source is left to canonical lexical search, not partially sent.
-function unsuitableText(value: string): boolean {
+export function unsuitableText(value: string): boolean {
   return /-----BEGIN [A-Z ]*PRIVATE KEY-----/iu.test(value)
     || /\b(?:bearer|basic)\s+[a-z0-9+/=_-]{8,}/iu.test(value)
     || /\beyJ[a-z0-9_-]+\.[a-z0-9_-]+\.[a-z0-9_-]+/iu.test(value)

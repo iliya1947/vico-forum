@@ -25,6 +25,7 @@ import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest } from "./request-context";
+import { ForumRetrievalService } from "../../db/forum-retrieval";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
@@ -93,11 +94,15 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       return helpSimilarQuestionsResult("invalid", draft, [], 400);
     }
     try {
-      const results = await forumReaderForRequest(context).searchHelpSolutionsSimilar({
-        title: normalizedTitle,
-        body: draft.body,
-        tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
-      }, 5);
+      const { items: results } = await new ForumRetrievalService(forumReaderForRequest(context)).lexicalSearch({
+        scope: "help",
+        query: {
+          title: normalizedTitle,
+          body: draft.body,
+          tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        },
+        limit: 5,
+      });
       return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
     } catch (error) {
       if (error instanceof ForumStorageUnavailableError) {
