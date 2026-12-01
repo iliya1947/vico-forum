@@ -2312,3 +2312,72 @@ describe("P3 cross-cutting original screens",()=>{
     }finally{f.close();}
   },30_000);
 });
+
+describe("P3 own profile and personal filter controls",()=>{
+  it("cancels and validates the original profile editor, saves a valid draft and rereads the public profile",async()=>{
+    const f=await mount("/en/users/p0-preview-user","member");
+    const path="/en/users/"+f.baseline.actorIds.member;
+    type ProfileData=Awaited<ReturnType<typeof import("../../routes/profile").loader>>["data"];
+    const data=()=>f.router.state.loaderData["routes/profile"] as ProfileData;
+    try{
+      const before=await visible(".profile-about");
+      const original=data().profile.bio;
+      const edit=async()=>{
+        fireEvent.click(await visible('a.profile-button[href="'+path+'?edit=1"]'));
+        return visible<HTMLFormElement>("form.profile-form");
+      };
+      let form=await edit();
+      fireEvent.change(element("#profile-bio",form),{target:{value:"Discarded P3 biography"}});
+      fireEvent.click(element('a[href="'+path+'"]',form));
+      await waitFor(()=>expect(document.querySelector("form.profile-form")).toBeNull());
+      expect(data().profile.bio).toBe(original);
+      expect(before).not.toHaveTextContent("Discarded P3 biography");
+      form=await edit();
+      const tooLong="x".repeat(501);
+      fireEvent.change(element("#profile-bio",form),{target:{value:tooLong}});
+      fireEvent.change(element("#profile-github",form),{target:{value:"https://github.com/preview-profile"}});
+      fireEvent.change(element("#profile-website",form),{target:{value:"https://example.invalid"}});
+      await clickSubmit(form);
+      await visible(".profile-feedback.is-error");
+      expect(f.router.state.actionData?.["routes/profile"]).toMatchObject({error:"invalid",draft:{bio:tooLong}});
+      expect(data().profile.bio).toBe(original);
+      form=await visible<HTMLFormElement>("form.profile-form");
+      expect(element("#profile-bio",form)).toHaveValue(tooLong);
+      const bio="P3 public biography";
+      fireEvent.change(element("#profile-bio",form),{target:{value:bio}});
+      await clickSubmit(form);
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname+f.router.state.location.search).toBe(path+"?saved=1");
+        expect(data().profile).toMatchObject({bio,githubUrl:"https://github.com/preview-profile",websiteUrl:"https://example.invalid/"});
+      });
+      await visible(".profile-feedback[role=status]");
+      expect(await visible(".profile-bio")).toHaveTextContent(bio);
+      expect(element('.profile-links a[href="https://github.com/preview-profile"]')).toHaveAttribute("rel","nofollow ugc noreferrer");
+      await f.go(path);
+      expect(await visible(".profile-bio")).toHaveTextContent(bio);
+      await f.go("/en/users/"+f.baseline.actorIds.moderator);
+      expect(document.querySelector("a.profile-button,form.profile-form")).toBeNull();
+    }finally{f.close();}
+  },30_000);
+
+  it("blocks a user from the actual profile, then removes the block in the Filters user list",async()=>{
+    const f=await mount("/en/users/preview-moderator","member");
+    const actor=f.baseline.actorIds.member,target=f.baseline.actorIds.moderator;
+    try{
+      await f.go("/en/users/"+target);
+      const block=await visible<HTMLButtonElement>(".personal-filter-control button[type=submit]");
+      expect(block).toHaveAttribute("aria-pressed","false");
+      fireEvent.click(block);
+      await waitFor(()=>expect(element(".personal-filter-control button[type=submit]")).toHaveAttribute("aria-pressed","true"));
+      expect(await f.read(reader=>reader.readUserBlock(actor,target))).toBe(true);
+      await f.go("/en/filters?tab=users");
+      const link=await visible('a[href="/en/users/'+target+'"]');
+      const item=link.closest("li");
+      if(!item)throw new Error("Missing blocked user list entry");
+      const button=element<HTMLButtonElement>("button[type=submit]",item);
+      fireEvent.click(button);
+      await waitFor(()=>expect(document.querySelector('.bookmarks-topic-link[href="/en/users/'+target+'"]')).toBeNull());
+      expect(await f.read(reader=>reader.readUserBlock(actor,target))).toBe(false);
+    }finally{f.close();}
+  },30_000);
+});
