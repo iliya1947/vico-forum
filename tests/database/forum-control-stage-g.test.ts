@@ -436,6 +436,19 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(await plan("inspect_deactivate_account", { userId: target })).toMatchObject({ status: "conflict" });
   });
 
+  it("advances only the declared own deactivation into a retained-target measure", async () => {
+    const id = await createMeasure();
+    const compound = await task([
+      ["deactivate_account", { userId: target }],
+      ["lift_measure", { measureId: id, reason: "Lift retained measure" }],
+    ]);
+    expect(compound.targets[0].steps[1].after).toEqual([0]);
+    expect(await dispatch(compound)).toMatchObject({ status: "committed", changed: true });
+    expect(await dispatch(compound, 0, 1)).toMatchObject({ status: "committed", changed: true, version: "2" });
+    expect((await db.query("select lifted_at,version from user_measures where id=$1", [id])).rows[0])
+      .toMatchObject({ lifted_at: expect.any(Date), version: 2 });
+  });
+
   it("rejects exhausted version-changing operations at inspection but preserves applicable no-ops and rejected appeals", async () => {
     const plan = planning(), measureId = await createMeasure(), appealId = crypto.randomUUID();
     await webMeasures.submitAppeal({ actorId: target, measureId, id: appealId, body: "Pending appeal" });
