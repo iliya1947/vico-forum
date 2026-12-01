@@ -227,3 +227,84 @@ Do not:
 6. start U4.
 
 After Ada hands one stable correction head, Business-Мира repeats the full exact-head U3 checkpoint: source review, full CI, actual PG17/pgvector database suite and applicable acceptance.
+
+
+## 9. Supplemental exact-head evidence — U3-F02
+
+The previous checkpoint text classified the two different unit-suite failures as nondeterministic and did not assign an unrelated correction. That classification is **superseded for the content-generation test** by later same-head coordinator evidence.
+
+Reviewed exact head remains `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`; #410 did not move.
+
+### Repeated main-checks failure
+
+A fresh coordinator CI run `46555309004` / #10071 executed on the same exact U3 head.
+
+Results:
+
+1. migration-history guards PASS;
+2. Lint PASS;
+3. Typecheck PASS;
+4. Test FAIL;
+5. database job PASS fully;
+6. all actually executing exact-head generic/regression acceptance PASS;
+7. no active acceptance runs remain.
+
+The Test failure is the **same test and same observable assertion** as the prior diagnostic attempt:
+
+- file: `app/forum/content-generation-navigation.test.tsx`;
+- case: `does not attach an old page in-flight result to the newly navigated page`;
+- observable failure: current-page `translationRequesting` is absent when the test performs its synchronous assertion after resolving the old-page promise;
+- suite result again: 3439 PASS / 1 FAIL.
+
+Thus this is now reproduced twice on the unchanged exact head. It is no longer valid to classify this specific failure as a one-off nondeterministic event.
+
+### U3-F02 — OPEN: existing test synchronizes on submission side effect, not rendered current-page state
+
+U3 does not modify either:
+
+- `app/forum/content-generation-navigation.test.tsx`;
+- `app/forum/content-generation-controls.tsx`.
+
+Source diagnosis of the existing test:
+
+1. after navigating to topic 2, the test waits only until the action callback appends the new identity to the plain `submissions` array;
+2. production `ContentGenerationManager` separately performs React state update `setAutomaticFeedback(... requesting ...)`;
+3. observing the action callback does not prove that the new-page `translationRequesting` state has committed to the DOM;
+4. the test then resolves the old-page promise, awaits only one `Promise.resolve()`, and synchronously requires `translationRequesting`;
+5. under the full suite this ordering reproduced twice.
+
+This evidence does **not** justify a production content-generation change. The bounded correction is test synchronization while preserving the original race/lifecycle contract.
+
+### F02 correction requirements
+
+1. Keep `app/forum/content-generation-controls.tsx` production behavior unchanged unless new independent source/runtime evidence proves a production defect.
+2. In `app/forum/content-generation-navigation.test.tsx`, after observing the new topic-2 submission, also wait for the new page's rendered `translationRequesting` state before resolving the old topic-1 promise.
+3. Resolve the old promise through React Testing Library/Vitest supported async synchronization (for example `act` plus a rendered-state wait), not a single bare `Promise.resolve()`.
+4. Preserve the substantive assertions:
+   - the old topic-1 `unavailable` result must not appear on topic 2;
+   - topic 2 must remain in its current requesting state until its own promise resolves;
+   - after the topic-2 result resolves, `translationPending` must appear.
+5. Do not skip the test, remove the old-response isolation assertion, add arbitrary sleeps, or broaden production code.
+6. Recheck the complete navigation-lifecycle test file for the same callback-vs-render synchronization assumption, not only the failing line.
+
+## 10. Updated correction package and decision
+
+Checkpoint decision remains **HOLD** on exact head `76dd67c111e38080c2527a0e6b4752f4c7df8c0a`.
+
+The correction owner remains Ада, but the bounded package is now:
+
+1. **U3-F01** — public retrieval projection privacy: protected `needs-review` moderation state must not cross `PublicRetrievalSource`.
+2. **U3-F02** — existing content-generation navigation test must synchronize on the new page's committed rendered state, without changing production behavior.
+
+All other checkpoint conclusions remain:
+
+1. actual PostgreSQL 17 + pgvector database job PASS;
+2. U3 migration/manifest/privilege/lease/CAS/backfill integration evidence PASS;
+3. all actually executing exact-head generic/regression acceptance PASS;
+4. no additional confirmed U3 production defect found in the completed 43-file source review;
+5. Build/UI preview/migration-metadata/Drizzle-parity in the main checks job remain unproven on this head because Test fails first;
+6. the correction head must obtain one normal full checks + database PASS;
+7. U4 remains blocked;
+8. #410 remains draft and must not be merged.
+
+Production pgvector installation prerequisite from section 7 remains unchanged and outside this correction.
