@@ -1188,6 +1188,9 @@ def run():
         group = completed_tool("prepare_task", {"mode": "compound", "targets": [{"steps": [step["inspectionId"] for step in auth_steps]}]})["task"]
         assert group["targets"][0]["steps"][1]["args"]["roleId"] == role_ref
         assert group["targets"][0]["steps"][1]["after"] == [0]
+        # Separate read-only preparation and confirmed dispatch budgets in
+        # the disposable fixture; each phase keeps the real limiter enabled.
+        reset_introspection_budget()
         assert call_write("rename_custom_role", coords(group, 0, 1))["status"] == "conflict"
         created = call_write("create_custom_role", coords(group, 0, 0))
         assert created["status"] == "committed"
@@ -1223,9 +1226,11 @@ def run():
         # Exercise the remaining real authorization form actions, not a
         # synthetic fixture writer. Equal-state result/History comparison
         # for all thirteen operations is in the isolated PG parity matrix.
-        web_auth("createRole", slug="stage-g-web-role", displayName="Web role A")
+        web_auth("createRole", slug="stage-g-web-role", displayName="  Web role A  ")
         web_roles = completed_tool("read_authorization_settings", {})["result"]["projection"]["roles"]
-        web_role = next(r["id"] for r in web_roles if r["slug"] == "stage-g-web-role")
+        web_created_role = next(r for r in web_roles if r["slug"] == "stage-g-web-role")
+        assert web_created_role["displayName"] == "Web role A"
+        web_role = web_created_role["id"]
         web_auth("renameRole", roleId=web_role, displayName="Web role B")
         web_auth("roleGrants", roleId=web_role, permission=["forum.reply.create"])
         web_auth("assignRole", userId=g_target, roleId=web_role)
@@ -1310,6 +1315,7 @@ def run():
         # was a valid intermediate state and existing sessions stayed valid.
         for op in ("set_google_registration", "set_email_registration"):
             g_write(op, {"enabled": True})
+        reset_introspection_budget()
         flags = completed_tool("read_registration_settings", {})["result"]["projection"]
         web_registration({**flags, "emailRegistrationEnabled": False})
         web_registration({**flags, "version": flags["version"] + 1})
