@@ -46,3 +46,36 @@ Stable exact #411 head `4873f2cbb940940ce27bf2594a70d2ac8fc2e29b`. Local fixture
 ## G-F05 — correction handed off
 
 Stable exact #411 head `3dfcc6c393a336e600b2c59ea9c64eb217688660`. Private-profile freshness comparison excludes only its top-level observation clock, retains all meaningful projection fields and exact equality for other tools. Real PostgreSQL regression source covers successive observations, session creation/expiry, History, native deactivation/retention and privacy/denial. [Correction evidence](../stages/G/CORRECTION.md). Unrelated source and accepted F unchanged. Compilation/DB/connected runtime not verified by author; Мира owns next complete checkpoint. H/I remain assigned to Лёва after PASS.
+
+## G-F06 — current bounded correction / diagnostic assignment
+
+Exact head under review: `3dfcc6c393a336e600b2c59ea9c64eb217688660`.
+
+G-F05 runtime CLOSED: both targeted attempts reach
+`stage-g-native-account-lifecycle-web-parity-retention`.
+
+Remaining deterministic failure is only after that marker and before
+`original-session-termination`. Мира reviewed the whole remaining tail:
+
+1. final genuine OAuth mint;
+2. canonical Better Auth `POST /api/auth/sign-out`;
+3. old access-token MCP denial;
+4. replacement Owner login without revival;
+5. old refresh-token rejection;
+6. no external network.
+
+Existing `forum-control-oauth.test.ts` post-session-deletion test uses direct SQL delete and therefore
+does not test the failing canonical sign-out boundary.
+
+One bounded cycle:
+- add sanitized fixed markers for **all six** subphases;
+- add real-PG regression using genuine OAuth grant + actual runtime `/sign-out`, not SQL delete;
+- prove old access denial, replacement-session non-substitution and old refresh rejection in that regression;
+- establish the first failing boundary before production change;
+- if production sign-out integration is proven broken, fix only that confirmed seam; otherwise fix only the
+  confirmed fixture/driver cause;
+- continue through the rest of the tail in the same self-check instead of handing off after the first repaired assertion;
+- preserve no-secret diagnostics, same-origin/no-external guard, original-session binding and accepted F/G-F01–F05 behavior.
+
+After full Stage-G source-level self-check, hand off one stable exact #411 head to Мира.
+Do not run/analyze CI or acceptance. Stage H remains blocked.
