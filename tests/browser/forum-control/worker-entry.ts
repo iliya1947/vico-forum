@@ -34,7 +34,7 @@ const webApplication = createApplication();
 // actual application. Leave all other fixture routing unchanged.
 function isStageGWebPost(request: Request, pathname: string): boolean {
   return request.method === "POST" && (pathname === "/en/admin/authorization" ||
-    pathname === "/en/settings/forum" || /^\/en\/(?:admin|account)\/measures\/[^/]+$/.test(pathname) ||
+    pathname === "/en/settings/forum" || pathname === "/en/admin/measures" || /^\/en\/(?:admin|account)\/measures\/[^/]+$/.test(pathname) ||
     /^\/en\/users\/[^/]+\/owner\/deactivate$/.test(pathname));
 }
 
