@@ -1176,22 +1176,33 @@ def run():
             assert response.status == 200, "Canonical authorization web action failed"
         def g_auth_state():
             return completed_tool("read_user_authorization", {"userId": g_target})["result"]["projection"]
-        created, _ = g_write("create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})
+        creation = completed_tool("inspect_create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})["inspection"]
+        role_ref = {"createdBy": creation["inspectionId"]}
+        auth_ops = [("rename_custom_role", {"roleId": role_ref, "displayName": "Stage G role B"}),
+            ("replace_role_grants", {"roleId": role_ref, "permissions": ["forum.reply.create"]}),
+            ("assign_user_role", {"userId": g_target, "roleId": role_ref}),
+            ("set_user_permission_override", {"userId": g_target, "permission": "forum.topic.pin", "effect": "allow"})]
+        auth_steps = [creation] + [completed_tool("inspect_" + op, fields)["inspection"] for op, fields in auth_ops]
+        for step in auth_steps:
+            g_assert_public_step(step)
+        group = completed_tool("prepare_task", {"mode": "compound", "targets": [{"steps": [step["inspectionId"] for step in auth_steps]}]})["task"]
+        assert group["targets"][0]["steps"][1]["args"]["roleId"] == role_ref
+        assert group["targets"][0]["steps"][1]["after"] == [0]
+        assert call_write("rename_custom_role", coords(group, 0, 1))["status"] == "conflict"
+        created = call_write("create_custom_role", coords(group, 0, 0))
+        assert created["status"] == "committed"
         g_role = created["target"]["id"]
+        assert g_role == created["commandId"] and g_role != creation["inspectionId"]
         assert created["changed"] and created["target"]["kind"] == "role"
         occupied = mcp(token, "tools/call", {"name": "inspect_create_custom_role",
             "arguments": {"slug": "stage-g-role", "displayName": "Occupied slug"}}).json()["result"]["structuredContent"]
         occupied = await_terminal(token, occupied)
         assert occupied["status"] == "conflict" and occupied["code"] == "role-slug-in-use" and "inspection" not in occupied
-        group = prepare_group("compound", [[
-            ("rename_custom_role", {"roleId": g_role, "displayName": "Stage G role B"}),
-            ("replace_role_grants", {"roleId": g_role, "permissions": ["forum.reply.create"]}),
-            ("assign_user_role", {"userId": g_target, "roleId": g_role}),
-            ("set_user_permission_override", {"userId": g_target, "permission": "forum.topic.pin", "effect": "allow"})]])
-        auth_receipts = [call_write(op, coords(group, 0, i)) for i, op in enumerate([
-            "rename_custom_role", "replace_role_grants", "assign_user_role", "set_user_permission_override"])]
+        auth_receipts = [call_write(op, coords(group, 0, i + 1)) for i, (op, _) in enumerate(auth_ops)]
         assert all(r["status"] == "committed" and r["changed"] for r in auth_receipts)
-        assert call_write("set_user_permission_override", coords(group, 0, 3)) == auth_receipts[3]
+        assert call_write("set_user_permission_override", coords(group, 0, 4)) == auth_receipts[3]
+        assert auth_receipts[0]["target"]["id"] == auth_receipts[1]["target"]["id"] == g_role
+        assert states(progress(group)) == [["committed"] * 5]
         state = g_auth_state()
         assert state["role"]["id"] == g_role and state["grants"] == ["forum.reply.create"]
         assert {"permission": "forum.topic.pin", "effect": "allow"} in state["overrides"]
@@ -1287,6 +1298,24 @@ def run():
         g_refresh()
 
         create_args = {"userId": g_target, "reason": "stage-g-private-measure-reason", "restrictions": ["replies.create"], "expiresAt": None}
+        creation = completed_tool("inspect_create_measure", {**create_args, "reason": "Planned measure"})["inspection"]
+        measure_ref = {"createdBy": creation["inspectionId"]}
+        change = completed_tool("inspect_change_measure", {"measureId": measure_ref, "restrictions": ["topics.create"],
+            "expiresAt": None, "reason": "Planned change"})["inspection"]
+        lift = completed_tool("inspect_lift_measure", {"measureId": measure_ref, "reason": "Planned lift"})["inspection"]
+        planned = completed_tool("prepare_task", {"mode": "compound", "targets": [{"steps": [creation["inspectionId"], change["inspectionId"], lift["inspectionId"]]}]})["task"]
+        assert planned["targets"][0]["steps"][2]["after"] == [0, 1]
+        assert planned["targets"][0]["steps"][2]["args"]["measureId"] == measure_ref
+        created_measure = call_write("create_measure", coords(planned, 0, 0))
+        changed_measure = call_write("change_measure", coords(planned, 0, 1))
+        lifted_measure = call_write("lift_measure", coords(planned, 0, 2))
+        assert all(r["status"] == "committed" and r["changed"] for r in (created_measure, changed_measure, lifted_measure))
+        assert [r["version"] for r in (created_measure, changed_measure, lifted_measure)] == ["1", "2", "3"]
+        assert created_measure["target"] == changed_measure["target"] == lifted_measure["target"]
+        assert created_measure["target"]["id"] == created_measure["commandId"] != creation["inspectionId"]
+        assert call_write("lift_measure", coords(planned, 0, 2)) == lifted_measure
+        assert states(progress(planned)) == [["committed"] * 3]
+        reset_introspection_budget()
         measure, measure_task = g_write("create_measure", create_args)
         assert call_write("create_measure", coords(measure_task, 0, 0)) == measure
         measure_id = measure["target"]["id"]
