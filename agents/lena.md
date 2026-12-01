@@ -11,3 +11,9 @@
 - Проверить guest/non-Owner/inactive/Owner boundaries, current/history/source coverage, reset и cross-domain consequences.
 - После реализации проверить полный B13→B14 bounded diff. **Не запускать PR CI**; передать новый exact #385 head Мире.
 - B15/P3 не начинать.
+
+### Resume — partial implementation, not a gate
+
+- #385 current implementation head `5ac63eaa2c2a917bd1957028d87cd97f5ae34929`: System/SA02/native/files registered (4/10 contexts, 9/16 methods); two commits after accepted B13. No CI launched, no coordinator handoff. Source/build readiness not established.
+- Continue the same B14: Data, Localization, Integrations, Overview, canonical profile reader/history and lifecycle (6 contexts / 7 methods). Share current P2 facts; no second domain backend. Extend history with actual P2 admin/native/security facts and correct scope, cursor, coverage; reconcile SA02 account/session counts with lifecycle and attachment security facts. Check file draft-context counts and task status provenance rather than claiming unmodeled production facts.
+- Complete real-route tests including guards, all sources/current/history, lifecycle cross-domain/reset; inspect full exact B13→B14 diff. No CI, no B15/P3 until handoff and coordinator gate.
