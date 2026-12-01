@@ -357,6 +357,11 @@ describe("P3 real Complaint and Attention interactions",()=>{
       const resolution=await waitFor(()=>intentForm("resolve"));
       expect(appealReview().appeal).toMatchObject({status:"pending",argument:"P3 participant appeal"});
       expect(appealReview().appeal).not.toHaveProperty("appellant");
+      const expand=within(await visible(".complaint-review")).getByRole("button",{name:"Show full message",exact:true});
+      const appealContext=expand.closest("li")!;
+      expect(appealContext.querySelector(".complaint-review-source")).toBeNull();
+      fireEvent.click(expand);
+      await waitFor(()=>expect(element(".complaint-review-source pre",appealContext).textContent).toBe(f.baseline.posts[0]!.body));
       fireEvent.change(element('select[name="outcome"]',resolution),{target:{value:"overturned"}});
       fireEvent.change(element('textarea[name="reasoning"]',resolution),{target:{value:"P3 appeal result"}});
       await clickSubmit(resolution);
