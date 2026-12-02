@@ -95,3 +95,14 @@ Before handoff:
 5. Return one new stable exact #412 head and summarize the complete corrective diff/blast radius.
 
 **Do not run PR CI or browser acceptance. Do not start P4/P5.** Coordinator execution remains Mira's responsibility after the new exact head is source-reviewed.
+
+## Author correction handoff — Лена → Мира
+
+- Draft #412 stable exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`; accepted P2 base unchanged. Increment from `d949644d32b0fce119f76262778899d577d15f03`: 2 test files, 5 commits, +243 −170.
+- F22…F28: centralized direct synthetic cross-actor switches in mount.switchTo, using the existing Measures public non-home route lifecycle. Assert guest session, guest locale loader/header and idle; preserve canonical email/Google callback result and rejected deactivated-target login; assert exact new runtime session, locale loader/header before protected destination and again after navigation. Complaint appeal ID is captured with its current rendered row and detached submission form. Notification form matches its current ID.
+- F29…F31: exact answer/relationship-bound Help forms, current outdated control remount/reason before clear, resulting loader state and detached obsolete forms. Additional queue case, selected-answer and discovery result identities are checked against committed DOM.
+- F32: contextual navigation awaits route identity plus destination-specific committed UI; all twelve Monitoring areas use canonical per-monitor history links and exact counts, with Overview absent. Attention checks selected group; other contextual destinations require actual page controls. Filtered/reset History proves exact rendered row IDs.
+- F33: bounded real explicit queued/pending feedback plus fresh pending loader and current rendered status; rejected cases retain idle, feedback and enabled retry controls. Automatic generation F17 and production code unchanged.
+- X01: SET-02 initial version-7 form, exactly one stale write with original checkbox values, actual 409 alert, reads [7,8], detached old form, refreshed version-8 checkbox state and enabled save, no replay; cleanup in finally.
+- Self-check: scanned complete interaction test for raw identity changes and state-to-DOM boundaries; remaining direct new-session calls are same-actor rotations, not cross-actor transitions. Checked all five commit diffs, exact source contracts and corrective scope. Additional current-stage DOM checks cover Security empty pagination and Help results. No sleeps, global timeout changes, product changes, or removed semantic assertions.
+- **Execution unverified:** no lint/typecheck/tests/build/CI/browser run by Lena. Source-level correction only; P3 HOLD pending Mira's independent whole-diff/blast-radius review and applicable CI. Lena STOP; P4/P5/Stage 6 not started.
