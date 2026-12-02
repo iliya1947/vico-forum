@@ -1,12 +1,20 @@
 # Лена — UI progress preview
 
-## Author correction handoff — Лена → Мира
+## P3 — third consolidated correction / active
 
-- #412 stable exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Compared to `ab5d77c859e63428b4f4794c39479f1cf81497db`: four files, five commits, +112 −40.
-- P3-F01: current decision form must be disabled and preserve reasoning before stale-state recovery. F02: target monitoring route, Overview unmount, exact monitor count and all canonical history links. F03: global form must contain area and monitor controls. F04: current rendered row identities and exact virtual cursor-bearing links, both independent cursors retained. F05: rendered pending translation feedback is the barrier.
-- F06: direct synthetic Auth switch explicitly revalidates locale/header on the public route after successful session change before entering the protected destination.
-- F07–F09: read acknowledgement explicitly targets canonical topic URL, binds the actor through existing editorActorId guard, deduplicates by actor/topic/delivered post, waits for idle navigation/fetcher and uses React Router per-submit defaultShouldRevalidate:false. Read acknowledgement changes the read marker, not topic body/notification count. Other mutations retain normal revalidation. Hide submit availability matches its existing revalidation guard; existing CAS and authorization preserved. Original edit read-after-write assertion retained and strengthened with shared reader and rendered body checks. Existing delivered-post regression additionally asserts canonical path, actor and no loader rerun.
-- F10: compare exact byte values independently of typed-array realm. F11: assert canonical Hebrew Home /he.
-- Source-reviewed the full corrective diff and affected action/writer/read-state, actor/header, Hide, pagination, Pages URL and rendered DOM contracts. No changes to route action handlers, authorization, CAS, P2 adapters or delivery scope. Both error journals updated.
-- **Execution unverified:** Lena did not run lint, typecheck, tests, CI, build or browser. F07–F09 runtime convergence in particular remains to be demonstrated by corrected-head checks; no runtime closure or P3 PASS claimed.
-- **Next: Мира** — whole corrective-diff/blast-radius review and full applicable CI on this exact head. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
+Reviewed #412 exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`; accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015`.
+
+Mira completed independent source/blast-radius review and coordinator CI `46890452664`. Lint, Typecheck, P0/P1 browser-import proofs and the complete database job are SUCCESS. Test has **6 failures / 3827 passes**, all in `forum-interactions.test.tsx`; Build and UI-preview Build were skipped behind Test.
+
+Mira did not stop at the six red assertions. The complete interaction test was scanned for the same proven router/controller-state → React-DOM commit race, yielding four additional current-P3 latent findings. The full package is `stages/P3-THIRD-CORRECTION.md`, explicitly enumerated as **P3-F12…P3-F21**.
+
+Correct **all ten findings in one bounded pass**. Do not return after the first failure, first shared cause, or first green local scenario.
+
+Important boundaries:
+- test/harness corrections must wait for actual current rendered evidence, not arbitrary sleeps and not weakened assertions;
+- P3-F17 is a real automatic-generation convergence issue: preserve P3-F07 canonical `markTopicRead` target/actor fencing and its no-loader-revalidation behavior; automatic generation must own its own refresh/convergence;
+- preserve original routes/actions/authorization/CAS/shared P2 controller and do not start P4.
+
+After implementation, source-check the complete corrective diff **and the whole remaining `forum-interactions.test.tsx` against the established state→DOM rule**, then return one stable exact #412 head to Mira.
+
+**Do not run CI. Do not start P4/P5.**
