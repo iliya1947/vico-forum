@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — correction source checkpoint PASS; coordinator checks pending.** Stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. C3 correction/source blast-radius verification — **PASS**: I-F08/I-F09 source-closed, I-F01…I-F07 remain closed, no new source finding. Stage I is not yet PASS because pinned typecheck/CI and Forum-control acceptance have not been rerun on this head. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
+**Stage I #417 — coordinator PASS.** Stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. I-F01…I-F09 closed. Main CI `46957673938` — SUCCESS; all 12 path-applicable sibling acceptance workflows — SUCCESS; Forum-control `46957682207` failed once during a non-reproduced local verification interruption, then the targeted same-head rerun job `143742974312` — SUCCESS with all Stage-I markers and final session termination. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -23,7 +23,7 @@
 - Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
 - Stage H implementation PR — #415, ветка `feature/chatgpt-forum-control-stage-h`, base `feature/chatgpt-forum-control-stage-g`; author handoff head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
 - Исходную реализацию Stage H выполнил Лёва, correction — Лена; coordinator PASS H на `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`.
-- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва, correction head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, повторный coordinator review выполняет Мира.
+- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва; coordinator PASS на `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -33,10 +33,11 @@
 3. Delivery mode — stacked A → I по этапам принятого `PLAN.md`; первый implementation PR — `#399`.
 4. Account-specific Site/OAuth/write-approval behavior остаётся обязательным Stage-6 gate. Информация не проверена до разрешённой внешней проверки.
 5. Stage A coordinator checkpoint: **PASS**. CI run `46148681007` — success; Forum control local OAuth Chromium acceptance run `46149123687` — success; оба на exact head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`.
+6. Stage I coordinator checkpoint: **PASS** на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Main CI `46957673938` — SUCCESS; Forum-control same-head rerun job `143742974312` — SUCCESS; все 12 фактически запущенных sibling acceptance — SUCCESS. Первый Forum-control attempt не воспроизвёлся; его точная нижележащая причина secret-safe harness не раскрывает.
 
 ## Следующий переход
 
-Мира запускает и анализирует применимые coordinator checks только на неизменном exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`: общий CI с pinned typecheck/tests/build/database/manifest/ACL probes и Forum-control built-Worker acceptance; затем проверяет все фактически запущенные path-applicable regressions. При движении implementation head сначала повторить source validation. До I PASS не собирать stack; external Stage 6 требует отдельного owner authorization.
+Stage I завершён coordinator PASS. Следующий переход ChatGPT-control — stacked finalization A→I: собрать итоговый head в первом PR `#399` по правилам `AGENTS.md`, не меняя принятый scope; затем final author self-check → whole-feature review Миры → независимый whole-feature review того же stable exact head. До отдельного owner authorization не выполнять external Stage 6.
 
 ## Независимая финальная проверка
 
