@@ -1132,7 +1132,7 @@ Aggregate F04–F06 и два дополнительных исправлени�
 
 Business-Мира checkpoint 3: **HOLD** on #416 exact head `b13dd259b555bdff5b046df9b581889d941aa5af`. [Review](../stages/user-ai/U5-REVIEW.md)
 
-Ада выполняет один aggregate correction package **U5-F07–F09**. Не передавать работу после исправления отдельного finding.
+Изначально Ада выполняла один aggregate correction package **U5-F07–F09**; это назначение superseded технической эскалацией к Business-Лёве от 03.12.2026 ниже. Пакет остаётся неделимым.
 
 1. **F07 — document retry vs durable occurrence.** A known-settled retryable document provider failure must be able to perform the later bounded index retry; the current deterministic completed occurrence makes every later claim a duplicate/defer. Preserve no-retry fail-closed behavior while a physical call is unknown/unsettled, preserve charges/dedupe, lease/source gates and bounded attempts. Add real-PG known-failure→due-retry→second-call→ready plus unknown-timeout→no-second-call regressions.
 2. **F08 — lint.** Exact head fails `no-useless-assignment` at `workers-ai.server.ts:300`. Remove the useless vector initialization without weakening abort/invalid-vector/F06 endTurn suppression. Final pinned lint is mandatory before handoff.
