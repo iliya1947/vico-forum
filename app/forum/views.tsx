@@ -2345,9 +2345,13 @@ export function TopicView({
   const hasBlockSnapshot = blockedAuthorIds !== undefined;
   const blockSnapshotIsStale = hasBlockSnapshot && headerActorId !== (blockedActorId ?? null);
   const blockedAuthorSet = new Set(blockedAuthorIds ?? []);
-  const blockScope = JSON.stringify([headerActorId ?? blockedActorId, topic.id, [...(blockedAuthorIds ?? [])].sort()]);
-  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
-  useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
+  const blockScope = JSON.stringify([headerActorId, blockedActorId ?? null, topic.id, [...(blockedAuthorIds ?? [])].sort(), blockSnapshotIsStale]);
+  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>(() => ({ scope: blockScope, ids: [] }));
+  // Discard the old scope before rendering children, not in a delayed effect
+  // that could erase a reveal from the new scope.
+  if (revealedBlockedPosts.scope !== blockScope) {
+    setRevealedBlockedPosts({ scope: blockScope, ids: [] });
+  }
   const replyScope = JSON.stringify([topic.id, headerActorId]);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
@@ -2971,16 +2975,16 @@ export function TopicView({
                         <div className="topic-question-heading-main">
                           <TopicTitlePresentation presentation={titlePresentation} />
                           {headerActorId && headerActorId === watchActorId && topicWatchState &&
-                            <TopicWatchControl key={JSON.stringify([topic.id, headerActorId])}
+                            <TopicWatchControl key={JSON.stringify(["watch", topic.id, headerActorId])}
                               topicId={topic.id} actorId={headerActorId} locale={locale} state={topicWatchState} />}
                           {headerActorId && headerActorId === bookmarkActorId && topicBookmarkState &&
-                            <TopicBookmarkControl key={JSON.stringify([topic.id, headerActorId])}
+                            <TopicBookmarkControl key={JSON.stringify(["bookmark", topic.id, headerActorId])}
                               topicId={topic.id} actorId={headerActorId} locale={locale} state={topicBookmarkState} />}
                           {headerActorId && headerActorId === muteActorId && topicMuteState &&
                             <PersonalFilterControl key={JSON.stringify(["topic", topic.id, headerActorId])}
                               kind="topic" targetId={topic.id} actorId={headerActorId} locale={locale} state={topicMuteState} />}
                           {headerActorId && <TopicTitleEditor
-                            key={JSON.stringify([topic.id, headerActorId])}
+                            key={JSON.stringify(["title", topic.id, headerActorId])}
                             topicId={topic.id} actorId={headerActorId} locale={locale}
                             title={topic.title} canEdit={canEditOwnTitle}
                           />}
