@@ -78,16 +78,23 @@ describe("Workers AI hard boundary", () => {
     expect(t.run).not.toHaveBeenCalled();
   });
 
-  it("uses the stable pseudonymization namespace for every interactive key, independent of the binding", async () => {
+  it("uses stable interactive keys across binding replacement and UUID spelling", async () => {
     const t = setup();
-    t.provider.bindTurn("consultation", "turn");
+    const consultationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const turnId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    t.provider.bindTurn(consultationId, turnId);
+    await t.provider.observeBoundTurn();
     await t.provider.embedQuery("OAuth", new AbortController().signal);
     await t.provider.endTurn();
     const other = new WorkersAiProvider({ run: async () => ({ data: [{ embedding: vector }] }) },
       policy, "synthetic-secret-that-is-at-least-32-bytes", t.admission, "actor", t.authorize);
-    other.bindTurn("consultation", "turn");
+    other.bindTurn(consultationId.toUpperCase(), turnId.toUpperCase());
+    await other.observeBoundTurn();
     await other.embedQuery("OAuth", new AbortController().signal);
     await other.endTurn();
+    const observed = vi.mocked(t.admission.observeTurn).mock.calls;
+    expect(observed).toHaveLength(2);
+    expect(observed[0]).toEqual(observed[1]);
     const calls = vi.mocked(t.admission.reserve).mock.calls;
     for (const key of ["accountKey", "identityKeyProof", "subjectKey", "consultationKey", "turnKey", "occurrenceKey", "purpose", "microNeurons"] as const) {
       expect(calls[0][0][key]).toEqual(calls[1][0][key]);
@@ -95,7 +102,7 @@ describe("Workers AI hard boundary", () => {
     expect(calls[0][0].ownerToken).not.toBe(calls[1][0].ownerToken);
     expect(calls[0][0].turnOwnerToken).not.toBe(calls[1][0].turnOwnerToken);
     const replacement = new WorkersAiProvider({ run: t.run }, policy, "different-stable-identity-key-at-least-32-bytes", t.admission, "actor", t.authorize);
-    replacement.bindTurn("consultation", "turn");
+    replacement.bindTurn(consultationId, turnId);
     await replacement.embedQuery("OAuth", new AbortController().signal);
     await replacement.endTurn();
     expect(calls[0][0].accountKey).toBe(calls[2][0].accountKey);

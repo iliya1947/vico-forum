@@ -56,7 +56,10 @@ export class WorkersAiProvider {
 
   bindTurn(consultationId: string, turnId: string): void {
     if (this.turnClosed || this.turn || this.turnPromise || !this.actor) throw new TypeError("Provider turn already bound");
-    this.turn = { consultationId, turnId };
+    // The API accepts all hex cases of UUIDv4. Case is not a new logical
+    // consultation/turn identity (RFC 9562 §4). Canonicalize only admission
+    // identities; leave the request/response correlation DTO unchanged.
+    this.turn = { consultationId: consultationId.toLowerCase(), turnId: turnId.toLowerCase() };
   }
   private async identity(domain: string, ...parts: unknown[]): Promise<string> {
     const input = encoder.encode(JSON.stringify(["vico-workers-ai-v1", this.policy.account, domain, ...parts]));

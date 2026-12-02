@@ -311,8 +311,9 @@ try:
         # U5-F01/F02: physical generation remains unresolved beyond the UX
         # timeout. A new credential must not mint a second turn/replay key.
         control("timeout", "pause")
-        consultation = str(uuid4())
+        consultation = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
         first = request_body(topics["main"], consultation=consultation)
+        first["turnId"] = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
         start(first, "timeout")
         assert_fallback(finish())
         assert len(calls("timeout")) == 1 and calls("timeout")[0]["returned_at"] is None
@@ -322,8 +323,14 @@ try:
         assert unknown[1]["finish_requested_at"] is not None
         before = counts()
         next_turn = request_body(topics["main"], consultation=consultation)
+        next_turn["turnId"] = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
         assert post(next_turn, config="rotated", expected=202) == {"status": "in-progress"}
         assert post(first, config="rotated", expected=202) == {"status": "in-progress"}
+        # UUID hex case is a presentation alias, never a fresh turn namespace.
+        alias_first = {**first, "consultationId": consultation.upper(), "turnId": first["turnId"].upper()}
+        alias_next = {**next_turn, "consultationId": consultation.upper(), "turnId": next_turn["turnId"].upper()}
+        assert post(alias_first, config="rotated", expected=202) == {"status": "in-progress"}
+        assert post(alias_next, config="rotated", expected=202) == {"status": "in-progress"}
         local_replay = {**first, "question": "Where are my bookmarks?", "page": {"kind": "none"}}
         assert post(local_replay, config="rotated", expected=202) == {"status": "in-progress"}
         assert post({**local_replay, "turnId": str(uuid4())}, config="rotated", expected=202) == {"status": "in-progress"}
@@ -331,6 +338,7 @@ try:
         release("timeout")
         poll(lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Unknown turn was not closed after actual settlement")
         assert post(first, config="rotated", expected=202) == {"status": "completed"}
+        assert post(alias_first, config="rotated", expected=202) == {"status": "completed"}
         assert post(local_replay, config="rotated", expected=202) == {"status": "completed"}
         assert counts() == before
         control("resumed")
