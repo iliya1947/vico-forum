@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { connectedReadDescriptors, taskStatusDescriptor } from "./task-tool-contract";
-import { readToolNames } from "./read-tool-contract";
+import { readToolNames, isValidReadToolInput } from "./read-tool-contract";
 import { inspectionToolNames } from "./inspection-tool-contract";
 import { writeToolNames, writeToolDescriptor } from "./write-tool-contract";
 import { isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
 import { scopedReadCursor } from "./read-cursor.server";
-import { projectRead, readProjections } from "./read-projections";
+import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { requiresReadProjectionRevalidation, sameReadResult } from "./canonical-reads.server";
 
 const id = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
 const request = (tool: string, args: Record<string, unknown>) => ({ version: 1 as const, tool, requestId: id, arguments: args });
@@ -51,6 +52,44 @@ describe("Stage C read and preparation contracts", () => {
     await expect(codec.decode(cursor?.replace("next-post", "different"))).rejects.toThrow();
     const foreign = await scopedReadCursor("test-key", ["read_topic", "grant-b", { topicId: "a" }]);
     await expect(foreign.decode(cursor)).rejects.toThrow();
+  });
+
+  it("revalidates all resource readers including lists, attention, Move and authorization settings", () => {
+    const observationReaders = readToolNames.filter(name => name.startsWith("read_monitor_") || name === "read_super_admin_overview");
+    expect(readToolNames.filter(name => !requiresReadProjectionRevalidation(name))).toEqual(observationReaders);
+    const stored = { source: "web", coverage: "complete", observedAt: "2026-12-03T00:00:00.000Z", nextCursor: "next",
+      projection: { items: [{ id: "user", name: "Original", identityKind: "active" }] } };
+    expect(sameReadResult("list_users", stored, { ...stored, observedAt: "2026-12-03T00:00:01.000Z" })).toBe(true);
+    expect(sameReadResult("list_users", stored, { ...stored, projection: { items: [{ id: "user", name: "Deleted user", identityKind: "deleted" }] } })).toBe(false);
+    expect(sameReadResult("list_users", stored, { ...stored, nextCursor: null })).toBe(false);
+    expect(sameReadResult("list_users", stored, { ...stored, coverage: "partial" })).toBe(false);
+    const attention = { ...stored, projection: { cases: [{ id: "signal", topicId: "topic", explanation: "private" }] } };
+    expect(sameReadResult("read_attention_signals", attention, { ...attention, projection: { cases: [] } })).toBe(false);
+    const account = { ...stored, projection: { targetUserId: "user", observedAt: stored.observedAt, sessions: [{ id: "session", status: "active" }] } };
+    expect(sameReadResult("read_owner_user_private_profile", account,
+      { ...account, projection: { ...account.projection, observedAt: "2026-12-03T00:00:01.000Z" } })).toBe(true);
+    expect(sameReadResult("read_owner_user_private_profile", account,
+      { ...account, projection: { ...account.projection, sessions: [{ id: "session", status: "expired" }] } })).toBe(false);
+  });
+
+  it("reserves post/revision identities and locale under both descriptive and serialized byte budgets", () => {
+    const posts = Array.from({ length: 3 }, (_, i) => ({ id: "post-" + i, parentPostId: i ? "post-0" : null,
+      body: { id: "revision-" + i, originalContent: i === 0 ? "😀".repeat(5000) : "界".repeat(10000), sourceLocale: "he" },
+      attachments: [{ id: "asset-" + i, fileName: "file", detectedType: "text" }] }));
+    const result = projectRead(readProjections.read_topic, { id: "topic", posts }, 4096);
+    expect(result.partial).toBe(true);
+    expect(jsonByteLength(result.projection)).toBeLessThanOrEqual(4096);
+    const output = result.projection.posts as typeof posts;
+    expect(output.map(post => [post.id, post.parentPostId, post.body.id, post.body.sourceLocale, post.attachments[0].id]))
+      .toEqual(posts.map(post => [post.id, post.parentPostId, post.body.id, post.body.sourceLocale, post.attachments[0].id]));
+    expect(output[0].body.originalContent.length).toBeGreaterThan(0);
+    expect(output[0].body.originalContent.length % 2).toBe(0);
+    expect(output[0].body.originalContent).toBe(posts[0].body.originalContent.slice(0, output[0].body.originalContent.length));
+    expect(() => projectRead(readProjections.read_topic, { id: "topic", posts }, 10)).toThrow(ProjectionTooLargeError);
+    expect(() => projectRead(readProjections.read_authorization_settings,
+      { roles: Array.from({ length: 201 }, (_, i) => ({ id: String(i) })) })).toThrow(ProjectionTooLargeError);
+    expect(isValidReadToolInput("read_authorization_settings", { cursor: "opaque" })).toBe(true);
+    expect(isValidReadToolInput("read_authorization_settings", { after: "raw-key" })).toBe(false);
   });
 
   it("projects only permitted fields, including nested attachment and session objects", () => {
