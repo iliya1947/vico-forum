@@ -14,7 +14,7 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Мира (corrected-head coordinator checkpoint)**, Draft #412 exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`; Typecheck root-cause correction package addressed and source-checked; corrected-head coordinator review/checks pending.
+- Активно: **P3 interaction matrix → Мира (corrected-head coordinator checkpoint)**, Draft #412 exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`; residual strict-i18n correction addressed and source-checked; corrected-head coordinator review/checks pending.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
 - P3 coordinator checkpoint HOLD pending corrected-head coordinator review and full CI rerun; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
