@@ -2,7 +2,7 @@ import type { TopicMovePreparation } from "../../db/topic-move";
 import { parseStructureCounter } from "../../db/forum-structure";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
-import type { PreparedManifest } from "./prepared-task.server";
+import { forumStructureReadDependency, type PreparedManifest } from "./prepared-task.server";
 import type { WriteStepInput } from "./write-tool-contract";
 
 const fields = ["topicId","oldSectionId","targetSectionId","oldCategoryId","targetCategoryId","structureVersion",
@@ -29,7 +29,7 @@ export function selectPreparedMove(manifest: PreparedManifest, step: WriteStepIn
       !counter(f.locationVersion) || !visibility(f.visibilityVersion) || typeof f.isHidden !== "boolean" ||
       (f.oldSectionId === f.targetSectionId && f.oldCategoryId !== f.targetCategoryId) ||
       selected.dependencies.length !== 2 || !selected.dependencies.includes("topic:" + f.topicId) ||
-      !selected.dependencies.includes("forum-structure")) return null;
+      !selected.dependencies.includes(forumStructureReadDependency)) return null;
   return { topicId:f.topicId, oldSectionId:f.oldSectionId, targetSectionId:f.targetSectionId,
     oldCategoryId:f.oldCategoryId, targetCategoryId:f.targetCategoryId, structureVersion:f.structureVersion,
     locationVersion:f.locationVersion, visibilityVersion:f.visibilityVersion, isHidden:f.isHidden };
