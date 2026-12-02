@@ -104,3 +104,7 @@ Workflow must participate in normal `run:acceptance` path filtering.
 ### Author self-check before handoff
 
 Recheck the complete U1–U5 result and the entire 33-file U5 blast radius after correction; search same-class unknown-outcome, key-rotation, replay/dedupe and connected-boundary defects; hand Business-Мира one stable exact #416 head only after all confirmed source findings are fixed. U6 blocked.
+
+## User AI current correction override — checkpoint 3
+
+Ада owns the active U5 aggregate correction **F07–F09** on #416 after Business-Мира HOLD at exact `b13dd259b555bdff5b046df9b581889d941aa5af`. Business-Лёва does not modify this correction without a new direct assignment. Original U5 authorship remains recorded; U6 remains Business-Лёва's implementation stage only after U5 coordinator PASS.
