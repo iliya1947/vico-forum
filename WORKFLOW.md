@@ -45,17 +45,20 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U4 accepted. Ада завершила aggregate correction F04–F06; опубликован exact #416 head `b13dd259b555bdff5b046df9b581889d941aa5af`. Следующий агент — Business-Мира: полный повторный coordinator checkpoint, затем применимые CI/acceptance только при отсутствии открытых findings. U5 не PASS; U6 blocked. [Author result](stages/user-ai/U5-RESULT.md).
+1. **User AI / Vico Consultant** — U1–U4 accepted. U5 checkpoint 3 **HOLD** on exact #416 head `b13dd259b555bdff5b046df9b581889d941aa5af`. F04–F06 are source-closed, but aggregate **F07–F09** is assigned to Ада: broken known-settled document retry lifecycle, exact-head lint failure, and reproducible first-positive U5 connected acceptance failure. Main database job passed 126/126 files / 2090/2090 tests; main checks stopped at lint; U5 connected failed twice. U6 blocked. [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U5 correction 2 / author handoff
+## User AI — U5 checkpoint 3 HOLD / correction 3
 
-- Implementation draft [#416](https://github.com/iliya1947/vico-forum/pull/416), stable exact head `b13dd259b555bdff5b046df9b581889d941aa5af`; accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`.
-- Business-Мира checkpoint 2 was HOLD on `268eeb96bfb0d7cb93444f312f365c030a9612b7`. Ада завершила aggregate correction F04–F06 и два дополнительных исправления (UUID case replay; bounded document evidence). Опубликованный head подтверждён. 47 cumulative paths / 27 commits against U4; 20 paths / 11 commits in correction 2.
-- [Author result and verification limits](stages/user-ai/U5-RESULT.md). F04–F06 source-corrected, runtime-unverified; not coordinator PASS.
-- **Следующий агент — Business-Мира.** Повторный полный coordinator source checkpoint exact #416 head и взаимодействия с U1–U4; при отсутствии открытых findings — применимые CI/database/U5 connected checks по AGENTS.md. Ада CI/acceptance не запускала и не анализировала. U6 заблокирован до U5 PASS; #416 draft, без merge.
+- Implementation draft [#416](https://github.com/iliya1947/vico-forum/pull/416), reviewed stable exact head `b13dd259b555bdff5b046df9b581889d941aa5af`; accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`.
+- Business-Мира repeated the full source/contract checkpoint. F04–F06 are source-closed, but source continuation confirmed **F07**: known-settled retryable document work is permanently deduped instead of performing the planned bounded retry.
+- Coordinator CI #10122: database **126/126 files / 2090/2090 tests PASS**; `checks` **FAIL** at lint due **F08** in `workers-ai.server.ts`, so Typecheck/Test/Build/UI-preview/metadata/parity tail did not execute.
+- Dedicated U5 connected acceptance run #2 and its exact-head rerun both **FAIL** at the first positive grounded UI POST response wait (`check.py:199`), **F09**. Exact sub-cause is not exposed by the current sanitized fixture; correction must add bounded phase diagnostics and fix the actual Workerd/browser boundary, not increase timeout.
+- Active aggregate correction: **Ада — F07–F09 in one cycle**, followed by whole U1–U5 author source re-audit and one stable exact head. No partial handoff.
+- Business-Мира then repeats the full exact-head source checkpoint; only source-clean head is eligible for a fresh coordinator CI/database/U5 connected run. **U6 blocked until U5 PASS.**
+
 
 External provider/production activation remains forbidden without the separate U6/owner gate. Tasks #1/#3 remain separate.
 
@@ -70,7 +73,7 @@ External provider/production activation remains forbidden without the separate U
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 #416 correction 2 опубликован на `b13dd259b555bdff5b046df9b581889d941aa5af`; следующий агент Business-Мира, U6 blocked. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 #416 checkpoint 3 HOLD on `b13dd259b555bdff5b046df9b581889d941aa5af`; active aggregate F07–F09 correction у Ады, U6 blocked. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept
