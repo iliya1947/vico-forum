@@ -1100,3 +1100,26 @@ Business-Мира checkpoint 1: **HOLD** on #416 exact head `8867f21b0a310e10143
 ## U5 correction 1 — author handoff (02.12.2026)
 
 F01–F03 aggregate correction published at exact #416 head `268eeb96bfb0d7cb93444f312f365c030a9612b7` (45 cumulative files / 16 commits from accepted U4). Cumulative source/blast-radius self-check and available isolated/static checks completed; evidence and unavailable runtime checks: [U5-RESULT.md](../stages/user-ai/U5-RESULT.md). Next Business-Мира performs full repeated checkpoint and applicable checks. No CI/acceptance launched/analyzed by Ада. U6 blocked until U5 coordinator PASS.
+
+## User AI U5 correction 2 — F04–F06, direct owner assignment continues
+
+Business-Мира checkpoint 2: **HOLD** on #416 exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`. [Review](../stages/user-ai/U5-REVIEW.md)
+
+Ада выполняет один aggregate correction package **U5-F04–F06**. Не передавать работу после отдельного finding.
+
+1. **F04 — direct Search/Help query isolation.** Unknown/timed-out Q1 must keep the same logical direct query occurrence deduped, but a distinct Q2 by the same actor must not be classified as Q1's `in-progress` solely through one actor-wide synthetic retrieval consultation. Preserve account/per-user quota/concurrency and deliberate same-query short-window dedupe. Replace the current regressions that expect a different query to be blocked.
+2. **F05 — React Router 8.3 path encoding.** Pass raw topic/section/category path params to canonical helpers; React Router 8.3.1 `generatePath` owns path-segment encoding. Align retrieval href validation with the same canonical router encoding and keep fragment encoding separate. Scan all U4/U5 retrieval/Consultant path builders. Add `:` and non-ASCII route-ID regressions across retrieval cards, Editor/section suggestions, grounded citations and client decode.
+3. **F06 — durable settlement/reconciliation.** Do not swallow `complete/endTurn` persistence failure as durable success. Add idempotent reconciliation for physically settled/request-finished occurrences and safe handling of begin/reserve acknowledgment loss before provider dispatch. Preserve charged usage/dedupe; never auto-retry the external provider; truly unknown physical calls remain fail-closed. Add unit + real-PG cases for begin/reserve/complete/endTurn failures and prove no leaked concurrency, duplicate call, refund/double charge or wrong replay marker.
+
+### Preserve
+
+- accepted U4 base and U5 behavior not implicated by F04–F06;
+- F01 original unknown-provider overlap correction and F02 identity continuity;
+- F03 built-Worker/PG/Better Auth/Chromium harness, extending it where needed for F04/F06;
+- zero private/hidden/raw-editor provider egress;
+- no production binding/secret/cron/traffic activation;
+- tasks #1/#3 untouched.
+
+### Mandatory author self-check before handoff
+
+After all F04–F06 fixes, re-read the complete U1–U5 result and the entire current U5 blast radius. Re-run same-class contradiction scans for direct-query identity/replay, all route-param builders/validators, provider settlement/admission acknowledgment paths, provider egress/currentness/fallback and migration/privilege reverse consumers. Fix every confirmed current-scope source defect before one stable exact #416 handoff to Business-Мира. Coordinator CI/acceptance must not be launched or analyzed by Ada. U6 blocked.
