@@ -16,7 +16,8 @@ export const createRequestUserAi: RequestUserAiFactory = (request, env, context,
   // Admission approval may rotate. The independently stored identity key
   // is stable for the account's durable accounting namespace (v1).
   if (!config.VICO_USER_AI || typeof config.VICO_USER_AI.run !== "function" || !config.VICO_USER_AI_POLICY ||
-      !validUserAiSecret(config.VICO_USER_AI_ADMISSION_KEY) || !validUserAiSecret(config.VICO_USER_AI_IDENTITY_KEY)) return null;
+      !validUserAiSecret(config.VICO_USER_AI_ADMISSION_KEY) || !validUserAiSecret(config.VICO_USER_AI_IDENTITY_KEY) ||
+      config.VICO_USER_AI_ADMISSION_KEY === config.VICO_USER_AI_IDENTITY_KEY) return null;
   try {
     const policy = JSON.parse(config.VICO_USER_AI_POLICY) as UserAiPolicy;
     if (!validUserAiPolicy(policy)) return null;

@@ -3,7 +3,8 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WorkersAiAdmissionStore } from "../../db/workers-ai-admission";
-import type { ProviderReservation, UserAiPolicy } from "../../app/consultant/provider-policy.server";
+import { WorkersAiProvider, type WorkersAiBinding } from "../../app/consultant/workers-ai.server";
+import { USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, type ProviderReservation, type UserAiPolicy } from "../../app/consultant/provider-policy.server";
 
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test")) throw new Error("Disposable local *_test database required");
@@ -17,9 +18,9 @@ const policy: UserAiPolicy = {
 };
 const store = () => new WorkersAiAdmissionStore(db, policy);
 const k = (n: number) => n.toString(16).padStart(64, "0");
-const account = k(1), subject = k(2), consultation = k(3), turn = k(4);
+const account = k(1), subject = k(2), consultation = k(3), turn = k(4), proof = k(9000);
 const request = (id: number, purpose: ProviderReservation["purpose"] = "document", cost = 10): ProviderReservation => ({
-  accountKey: account, occurrenceKey: k(id), subjectKey: null, consultationKey: null, turnKey: null, purpose, microNeurons: cost,
+  accountKey: account, identityKeyProof: proof, occurrenceKey: k(id), subjectKey: null, consultationKey: null, turnKey: null, purpose, microNeurons: cost,
 });
 const interactive = (id: number, cost = 10): ProviderReservation => ({ ...request(id, "query", cost), subjectKey: subject, consultationKey: consultation, turnKey: turn });
 async function counters() { return (await pool.query("select * from workers_ai_budget where account_key=$1", [account])).rows[0]; }
@@ -40,17 +41,17 @@ describe("shared account Workers AI reservation", () => {
   it("deduplicates the same occurrence across workers/restarts without charging twice", async () => {
     const results = await Promise.all(Array.from({ length: 8 }, () => store().reserve(request(100))));
     expect(results.filter(Boolean)).toHaveLength(1);
-    await store().complete(account, k(100));
+    await store().complete(account, k(100), proof);
     expect(await store().reserve(request(100))).toBe(false);
     expect(await counters()).toMatchObject({ calls: 1, reserved: "10" });
   });
 
   it("preserves the full translation reserve after interactive and backfill exhaustion", async () => {
-    expect(await store().beginTurn(account, consultation, turn)).toBe("started");
+    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("started");
     expect(await store().reserve(interactive(100, 500))).toBe(true);
-    await store().complete(account, k(100));
+    await store().complete(account, k(100), proof);
     expect(await store().reserve(request(101, "document", 100))).toBe(true);
-    await store().complete(account, k(101));
+    await store().complete(account, k(101), proof);
     expect(await store().reserve(interactive(102, 1))).toBe(false);
     expect(await store().reserve(request(103, "translation", 400))).toBe(true);
     expect(await counters()).toMatchObject({ reserved: "1000", interactive: "500", backfill: "100", calls: 3 });
@@ -65,7 +66,11 @@ describe("shared account Workers AI reservation", () => {
     await pool.query("update workers_ai_attempts set created_at=clock_timestamp()-interval '2 days',expires_at=clock_timestamp()-interval '1 day'");
     expect(await admission.cleanup()).toBe(0);
     expect(await admission.reserve(request(105, "translation", 1))).toBe(false);
-    await admission.complete(account, k(100));
+    await admission.complete(account, k(100), proof);
+    // A late settlement refreshes the replay marker instead of immediately
+    // making the just-settled occurrence eligible to be issued again.
+    expect(await admission.cleanup()).toBe(0);
+    await pool.query("update workers_ai_attempts set expires_at=clock_timestamp()-interval '1 second' where occurrence_key=$1", [k(100)]);
     expect(await admission.cleanup()).toBe(1);
     expect(await admission.reserve(request(105, "translation", 1))).toBe(true);
   });
@@ -73,38 +78,228 @@ describe("shared account Workers AI reservation", () => {
   it("reserves translation calls even after AI reaches its daily call cap", async () => {
     const admission = new WorkersAiAdmissionStore(db, { ...policy, dailyCalls: 5, translationReserveCalls: 2, perUserDailyCalls: 3 });
     for (let i = 100; i < 103; i++) {
-      expect(await admission.reserve(request(i, "document", 1))).toBe(true); await admission.complete(account, k(i));
+      expect(await admission.reserve(request(i, "document", 1))).toBe(true); await admission.complete(account, k(i), proof);
     }
     expect(await admission.reserve(request(104, "document", 1))).toBe(false);
     expect(await admission.reserve(request(105, "translation", 1))).toBe(true);
   });
 
   it("allows only one in-flight turn per consultation and rejects replay after completion", async () => {
-    expect(await store().beginTurn(account, consultation, turn)).toBe("started");
-    expect(await store().beginTurn(account, consultation, k(5))).toBe("in-progress");
-    await store().endTurn(account, turn);
-    expect(await store().beginTurn(account, consultation, turn)).toBe("completed");
-    expect(await store().beginTurn(account, consultation, k(5))).toBe("started");
+    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await store().beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    await store().endTurn(account, turn, proof);
+    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await store().beginTurn(account, consultation, k(5), proof)).toBe("started");
     expect(await store().reserve(interactive(100))).toBe(false);
   });
 
   it("enforces per-user calls independently of new consultations", async () => {
     const admission = new WorkersAiAdmissionStore(db, { ...policy, perUserDailyCalls: 1 });
-    expect(await admission.beginTurn(account, consultation, turn)).toBe("started");
-    expect(await admission.reserve(interactive(100))).toBe(true); await admission.complete(account, k(100));
-    await admission.endTurn(account, turn);
-    expect(await admission.beginTurn(account, k(6), k(7))).toBe("started");
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true); await admission.complete(account, k(100), proof);
+    await admission.endTurn(account, turn, proof);
+    expect(await admission.beginTurn(account, k(6), k(7), proof)).toBe("started");
     expect(await admission.reserve({ ...interactive(101), consultationKey: k(6), turnKey: k(7) })).toBe(false);
   });
 
   it("resets only at a database-owned UTC day and not when deployment limits change", async () => {
     expect(await store().reserve(request(100, "document", 100))).toBe(true);
-    await store().complete(account, k(100));
+    await store().complete(account, k(100), proof);
     const stricter = new WorkersAiAdmissionStore(db, { ...policy, backfillMicroNeurons: 50 });
     expect(await stricter.reserve(request(101))).toBe(false);
     await pool.query("update workers_ai_budget set window_start=window_start-interval '1 day'");
     expect(await stricter.reserve(request(101))).toBe(true);
     const r = await counters();
     expect(r.reserved).toBe("10"); expect(r.window_start.toISOString()).toMatch(/T00:00:00.000Z$/u);
+  });
+});
+
+
+describe("U5 durable request-finished and physical-settlement state", () => {
+  it("does not finish on the first settled child while the request remains open", async () => {
+    const admission = store();
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true);
+    const generation = { ...interactive(101), purpose: "generation" as const };
+    expect(await admission.reserve(generation)).toBe(false); // physical child still pending
+    await admission.complete(account, k(100), proof);
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("in-progress");
+    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await admission.reserve(generation)).toBe(true);
+    await admission.endTurn(account, turn, proof);
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("in-progress");
+    expect(await admission.reserve(interactive(102))).toBe(false);
+    await admission.complete(account, k(101), proof);
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
+    expect(await counters()).toMatchObject({ calls: 2, reserved: "20" });
+  });
+
+  it("serializes either ordering of request finish and physical settlement", async () => {
+    const admission = store();
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true);
+    await Promise.all([store().endTurn(account, turn, proof), store().complete(account, k(100), proof)]);
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
+    await admission.complete(account, turn, proof); // not a child capability
+    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
+    await admission.complete(account, k(5), proof);
+    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+  });
+
+  it("retains an unresolved turn and its physical child beyond expiry and cleanup", async () => {
+    const admission = store();
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true);
+    await admission.endTurn(account, turn, proof);
+    await pool.query("update workers_ai_attempts set created_at=clock_timestamp()-interval '2 days', expires_at=clock_timestamp()-interval '1 day'");
+    expect(await admission.cleanup()).toBe(0);
+    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("in-progress");
+    expect(await store().beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await admission.reserve(interactive(101))).toBe(false);
+    await store().complete(account, k(100), proof);
+    expect(await admission.cleanup()).toBe(0); // recently settled marker
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
+  });
+
+  it("fails closed on accidental identity-key replacement, including completion", async () => {
+    const admission = store();
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true);
+    const replacement = k(9001);
+    await expect(store().beginTurn(account, k(6), k(7), replacement)).rejects.toThrow("namespace mismatch");
+    await expect(store().reserve({ ...request(101), identityKeyProof: replacement })).rejects.toThrow("namespace mismatch");
+    await expect(store().complete(account, k(100), replacement)).rejects.toThrow("namespace mismatch");
+    await expect(store().endTurn(account, turn, replacement)).rejects.toThrow("namespace mismatch");
+    expect(await counters()).toMatchObject({ identity_key_proof: proof, calls: 1, turns: 1 });
+    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    await admission.endTurn(account, turn, proof);
+    await admission.complete(account, k(100), proof);
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
+  });
+});
+
+const providerPolicy: UserAiPolicy = {
+  ...policy, account: "synthetic-provider-lifecycle", dailyMicroNeurons: 1_000_000_000,
+  translationReserveMicroNeurons: 400_000_000, interactiveMicroNeurons: 500_000_000,
+  backfillMicroNeurons: 100_000_000, dailyCalls: 100, translationReserveCalls: 10,
+};
+const stableKey = "synthetic-stable-u5-identity-key-at-least-32-bytes";
+const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
+const generationOutput = { choices: [{ message: { content: JSON.stringify({ text: "OAuth redirect URI matching.", evidenceIds: ["e0"] }) }, finish_reason: "stop" }] };
+const explanation = { locale: "en", question: "What is this topic about?", evidence: [{ id: "e0", text: "OAuth redirect URI matching." }] };
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>(done => { resolve = done; });
+  return { promise, resolve };
+}
+
+describe("U5 provider lifecycle through real PostgreSQL admission", () => {
+  it.each(["generation", "query"] as const)("keeps a timed-out %s turn busy across provider instances until physical settlement", async purpose => {
+    const pending = deferred<unknown>();
+    const keepAlive: Promise<void>[] = [];
+    let oldCalls = 0, newCalls = 0;
+    const first = new WorkersAiProvider({ run: async () => { oldCalls++; return pending.promise; } }, providerPolicy,
+      stableKey, new WorkersAiAdmissionStore(db, providerPolicy), "ordinary-actor", async () => true, undefined,
+      task => keepAlive.push(task));
+    const nextBinding: WorkersAiBinding = { run: async () => {
+      newCalls++;
+      return purpose === "generation" ? generationOutput : { data: [{ embedding: vector }] };
+    } };
+    function next(turnId: string, identity = stableKey) {
+      const instance = new WorkersAiProvider(nextBinding, providerPolicy, identity,
+        new WorkersAiAdmissionStore(db, providerPolicy), "ordinary-actor", async () => true);
+      if (purpose === "generation") instance.bindTurn("consultation", turnId);
+      return instance;
+    }
+    if (purpose === "generation") first.bindTurn("consultation", "first");
+    async function invoke(instance: WorkersAiProvider, query = "OAuth") {
+      try {
+        return purpose === "generation" ? await instance.generate(explanation, async () => true)
+          : await instance.embedQuery(query, new AbortController().signal);
+      } finally { await instance.endTurn(); }
+    }
+    const fallback = purpose === "generation" ? null : [];
+    try {
+      expect(await invoke(first)).toEqual(fallback);
+      expect(oldCalls).toBe(1);
+      const stored = await pool.query("select purpose,completed_at,finish_requested_at from workers_ai_attempts order by purpose");
+      expect(stored.rows).toHaveLength(2);
+      expect(stored.rows.find(row => row.purpose === "turn")).toMatchObject({ completed_at: null, finish_requested_at: expect.any(Date) });
+      expect(stored.rows.find(row => row.purpose === purpose)).toMatchObject({ completed_at: null });
+      const second = next("second");
+      expect(await invoke(second, "new query")).toEqual(fallback);
+      expect(second.replayStatus).toBe("in-progress");
+      expect(newCalls).toBe(0);
+      const replacement = next("replacement", "different-stable-identity-key-at-least-32-bytes");
+      expect(await invoke(replacement, "new query")).toEqual(fallback);
+      expect(newCalls).toBe(0);
+    } finally {
+      pending.resolve(purpose === "generation" ? generationOutput : { data: [{ embedding: vector }] });
+      await Promise.all(keepAlive);
+    }
+    const marker = (await pool.query("select completed_at from workers_ai_attempts where purpose='turn'")).rows[0];
+    expect(marker.completed_at).toBeInstanceOf(Date);
+    if (purpose === "generation") {
+      const replay = next("first");
+      expect(await invoke(replay)).toBeNull();
+      expect(replay.replayStatus).toBe("completed");
+      expect(newCalls).toBe(0);
+    }
+    const resumed = next("second");
+    expect(await invoke(resumed, "new query")).toEqual(purpose === "generation"
+      ? { text: "OAuth redirect URI matching.", evidenceIds: ["e0"] } : vector);
+    expect(newCalls).toBe(1);
+    expect((await pool.query("select calls from workers_ai_budget")).rows).toEqual([{ calls: 2 }]);
+  }, 15_000);
+
+  it("preserves per-user quota and all purpose dedupe keys across provider binding replacement", async () => {
+    const p = { ...providerPolicy, perUserDailyCalls: 1 };
+    let callsA = 0, callsB = 0;
+    function binding(count: () => void): WorkersAiBinding {
+      return { run: async (model) => {
+        count();
+        if (model === USER_AI_EMBEDDING_MODEL) return { data: [{ embedding: vector }] };
+        if (model === USER_AI_GENERATION_MODEL) return generationOutput;
+        return { translated_text: "Synthetic translation" };
+      } };
+    }
+    const a = binding(() => { callsA++; }), b = binding(() => { callsB++; });
+    function instance(providerBinding: WorkersAiBinding, actor: string | null) {
+      return new WorkersAiProvider(providerBinding, p, stableKey, new WorkersAiAdmissionStore(db, p), actor, async () => true);
+    }
+    const first = instance(a, "ordinary-actor");
+    first.bindTurn("consultation-a", "turn-a");
+    expect(await first.generate(explanation, async () => true)).not.toBeNull();
+    await first.endTurn();
+    const replay = instance(b, "ordinary-actor");
+    replay.bindTurn("consultation-a", "turn-a");
+    expect(await replay.generate(explanation, async () => true)).toBeNull();
+    expect(replay.replayStatus).toBe("completed");
+    await replay.endTurn();
+    const quota = instance(b, "ordinary-actor");
+    quota.bindTurn("different-consultation", "different-turn");
+    expect(await quota.generate(explanation, async () => true)).toBeNull();
+    await quota.endTurn();
+    expect(callsA).toBe(1); expect(callsB).toBe(0);
+
+    const source = [{ kind: "title" as const, locale: "en", text: "Public OAuth source" }];
+    const occurrence = { occurrence: "public-topic-generation", revalidate: async () => true };
+    expect(await instance(a, null).embed(source, occurrence)).toEqual(vector);
+    expect(await instance(b, null).embed(source, occurrence)).toEqual([]);
+    const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 1000 };
+    const translation = { text: "Hello", source_lang: "en", target_lang: "he" };
+    const model = "@cf/meta/m2m100-1.2b";
+    const translationA = instance(a, null).translationRunner("translation-occurrence", envelope, async () => true);
+    const translationB = instance(b, null).translationRunner("translation-occurrence", envelope, async () => true);
+    expect(await translationA.run(model, translation)).toEqual({ translated_text: "Synthetic translation" });
+    await expect(translationB.run(model, translation)).rejects.toThrow();
+    expect(callsA).toBe(3); expect(callsB).toBe(0);
+    expect((await pool.query("select calls from workers_ai_budget")).rows).toEqual([{ calls: 3 }]);
+    const persisted = JSON.stringify((await pool.query("select * from workers_ai_attempts")).rows);
+    for (const raw of ["ordinary-actor", "consultation-a", "turn-a", "public-topic-generation", "translation-occurrence", stableKey]) {
+      expect(persisted).not.toContain(raw);
+    }
   });
 });

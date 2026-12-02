@@ -61,13 +61,26 @@ describe("Workers AI hard boundary", () => {
     expect(t.admission.reserve).not.toHaveBeenCalled(); expect(t.admission.endTurn).not.toHaveBeenCalled();
   });
 
-  it("keeps the same account allowance identity across admission-key rotation", async () => {
+  it("uses the stable pseudonymization namespace for every interactive key, independent of the binding", async () => {
     const t = setup();
+    t.provider.bindTurn("consultation", "turn");
     await t.provider.embedQuery("OAuth", new AbortController().signal);
-    const other = new WorkersAiProvider({ run: t.run }, policy, "another-synthetic-secret-at-least-32-bytes", t.admission, "actor", t.authorize);
+    await t.provider.endTurn();
+    const other = new WorkersAiProvider({ run: async () => ({ data: [{ embedding: vector }] }) },
+      policy, "synthetic-secret-that-is-at-least-32-bytes", t.admission, "actor", t.authorize);
+    other.bindTurn("consultation", "turn");
     await other.embedQuery("OAuth", new AbortController().signal);
+    await other.endTurn();
     const calls = vi.mocked(t.admission.reserve).mock.calls;
-    expect(calls[0][0].accountKey).toBe(calls[1][0].accountKey);
+    expect(calls[0][0]).toEqual(calls[1][0]);
+    const replacement = new WorkersAiProvider({ run: t.run }, policy, "different-stable-identity-key-at-least-32-bytes", t.admission, "actor", t.authorize);
+    replacement.bindTurn("consultation", "turn");
+    await replacement.embedQuery("OAuth", new AbortController().signal);
+    await replacement.endTurn();
+    expect(calls[0][0].accountKey).toBe(calls[2][0].accountKey);
+    for (const key of ["identityKeyProof", "subjectKey", "consultationKey", "turnKey", "occurrenceKey"] as const) {
+      expect(calls[0][0][key]).not.toBe(calls[2][0][key]);
+    }
   });
 
   it("rejects secrets, bidi, over-budget UTF-8, and invalid vectors before egress or use", async () => {
