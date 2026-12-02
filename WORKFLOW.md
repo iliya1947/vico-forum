@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (second consolidated correction), Draft #412** reviewed exact `ab5d77c859e63428b4f4794c39479f1cf81497db`. Coordinator CI `46880139503`: pre-Test checks/database PASS, Test 11 failed / 3822 passed; all 11 classified and explicitly enumerated as P3-F01…P3-F11 in `stages/P3-SECOND-CORRECTION.md`. Lena owns the whole eleven-finding package in one pass. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (second corrected-head coordinator checkpoint), Draft #412** exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`. All P3-F01…P3-F11 addressed in one corrective package and source-reviewed by Lena; runtime checks pending. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -257,10 +257,21 @@ Not defects / no scope expansion:
 - **Execution unverified:** Lena did not run lint, typecheck, tests, build, CI or browser. None of the 19 previous failures is claimed closed by runtime evidence on the new head.
 - **Next: Мира**, corrected-head whole-scope/blast-radius review followed by full applicable coordinator CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
 
-### P3 second consolidated correction — active
+### P3 second consolidated correction — assignment history
 
 - Reviewed #412 exact `ab5d77c859e63428b4f4794c39479f1cf81497db`.
 - CI `46880139503`: Lint/Typecheck/P0-P1 proofs/database SUCCESS; Test 11 failed / 3822 passed; Build/UI-preview Build skipped behind Test.
 - Complete failure classification and Lena assignment: `stages/P3-SECOND-CORRECTION.md`; findings are individually enumerated P3-F01…P3-F11 and must be corrected together, not handed back incrementally.
 - Lena returns one new stable exact #412 head without CI; Mira then repeats whole corrective-diff/blast-radius review before rerun.
 - P3 HOLD. P4/P5/Stage 6 not started.
+
+### P3 second consolidated correction handoff — Лена → Мира
+
+- #412 stable exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Compared to `ab5d77c859e63428b4f4794c39479f1cf81497db`: four files, five commits, +112 −40.
+- P3-F01: current decision form must be disabled and preserve reasoning before stale-state recovery. F02: target monitoring route, Overview unmount, exact monitor count and all canonical history links. F03: global form must contain area and monitor controls. F04: current rendered row identities and exact virtual cursor-bearing links, both independent cursors retained. F05: rendered pending translation feedback is the barrier.
+- F06: direct synthetic Auth switch explicitly revalidates locale/header on the public route after successful session change before entering the protected destination.
+- F07–F09: read acknowledgement explicitly targets canonical topic URL, binds the actor through existing editorActorId guard, deduplicates by actor/topic/delivered post, waits for idle navigation/fetcher and uses React Router per-submit defaultShouldRevalidate:false. Read acknowledgement changes the read marker, not topic body/notification count. Other mutations retain normal revalidation. Hide submit availability matches its existing revalidation guard; existing CAS and authorization preserved. Original edit read-after-write assertion retained and strengthened with shared reader and rendered body checks. Existing delivered-post regression additionally asserts canonical path, actor and no loader rerun.
+- F10: compare exact byte values independently of typed-array realm. F11: assert canonical Hebrew Home /he.
+- Source-reviewed the full corrective diff and affected action/writer/read-state, actor/header, Hide, pagination, Pages URL and rendered DOM contracts. No changes to route action handlers, authorization, CAS, P2 adapters or delivery scope. Both error journals updated.
+- **Execution unverified:** Lena did not run lint, typecheck, tests, CI, build or browser. F07–F09 runtime convergence in particular remains to be demonstrated by corrected-head checks; no runtime closure or P3 PASS claimed.
+- **Next: Мира** — whole corrective-diff/blast-radius review and full applicable CI on this exact head. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
