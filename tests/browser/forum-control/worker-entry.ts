@@ -1,5 +1,6 @@
 /** Local acceptance entry only; not imported by production. */
 import { Client } from "pg";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { actionsIssuer } from "../../../app/forum-control/recovery.server";
 import { createApplication } from "../../../workers/app";
 import { createHyperdriveAuthRuntime, type BetterAuthEnvironment } from "../../../app/auth/auth.server";
@@ -15,10 +16,11 @@ import { writeToolDescriptor } from "../../../app/forum-control/write-tool-contr
 import { decodeTransportJson, inspectionOperation, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
 
 // Aggregate-only local cost probe. Never retain SQL text, parameters or DTOs.
-const cost = { sql: 0, ingress: 0, github: 0, jwks: 0 };
+const cost = { sql: 0, ingress: 0, github: 0, jwks: 0, fixture_sql: 0, fixture_ingress: 0 };
+const fixtureCostScope = new AsyncLocalStorage<boolean>();
 const nativeQuery = Client.prototype.query;
 Client.prototype.query = function(this: Client, ...args: unknown[]) {
-  cost.sql++;
+  if (fixtureCostScope.getStore()) cost.fixture_sql++; else cost.sql++;
   return Reflect.apply(nativeQuery, this, args);
 } as typeof Client.prototype.query;
 
@@ -72,13 +74,16 @@ const page = (body: string) => new Response("<!doctype html><html lang=en><meta 
 
 export default {
   async fetch(request: Request, env: FixtureEnv, ctx: ExecutionContext): Promise<Response> {
-    cost.ingress++;
+    const fixtureRequest = new URL(request.url).pathname.startsWith("/_fixture/");
+    return fixtureCostScope.run(fixtureRequest, async () => {
+    if (fixtureRequest) cost.fixture_ingress++; else cost.ingress++;
     const url = new URL(request.url);
     if (url.origin !== origin || env.BETTER_AUTH_URL !== origin || !env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
       return new Response(null, { status: 404, headers });
     }
     const { webConnectionString, localizationConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
-    if (!await isDisposableDatabase(webConnectionString)) return new Response(null, { status: 404, headers });
+    // This guard exists only in the harness, even on a real ingress path.
+    if (!await fixtureCostScope.run(true, () => isDisposableDatabase(webConnectionString))) return new Response(null, { status: 404, headers });
     if (url.pathname === "/_fixture/budget" && request.method === "POST" &&
         request.headers.get("X-Fixture-Secret") === env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
       const body = decodeTransportJson(await readBoundedBody(request, 128));
@@ -88,6 +93,20 @@ export default {
     }
     if (url.pathname === "/_fixture/cost" && request.method === "GET" &&
         request.headers.get("X-Fixture-Secret") === env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) return Response.json(cost, { headers });
+    if (url.pathname === "/_fixture/recovery-state" && request.method === "POST" &&
+        request.headers.get("X-Fixture-Secret") === env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
+      const body = decodeTransportJson(await readBoundedBody(request, 128));
+      if (!isRecord(body) || Object.keys(body).join() !== "requestId" || typeof body.requestId !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body.requestId)) return new Response(null, { status: 400 });
+      const db = new Client({ connectionString: webConnectionString }); await db.connect();
+      try {
+        const row = (await db.query(`select recovery_reserved_at is not null as reserved,started_at is not null as started,
+          finished_at is not null as finished,(select coalesce(sum(recoveries),0)::int from forum_control_budget
+          where window_start=date_trunc('day',clock_timestamp() at time zone 'UTC') at time zone 'UTC') as recoveries
+          from forum_control_request where id=$1`, [body.requestId])).rows[0];
+        return row ? Response.json(row, { headers }) : new Response(null, { status: 404, headers });
+      } finally { await db.end(); }
+    }
     // Local mock issuer only, behind both disposable DB and fixture secret.
     if (url.pathname === "/_fixture/actions-token") {
       if (request.method !== "POST" || request.headers.get("X-Fixture-Secret") !== env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) return new Response(null, { status: 404 });
@@ -246,5 +265,6 @@ export default {
       document.getElementById('approve').onclick=()=>decide(true);document.getElementById('deny').onclick=()=>decide(false);
       </script>`);
     return new Response(null, { status: 404, headers });
+    });
   },
 } satisfies ExportedHandler<FixtureEnv>;

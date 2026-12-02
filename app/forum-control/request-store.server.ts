@@ -1168,9 +1168,12 @@ export class PostgresOverviewRequests {
   async reserveRecovery(id: string, expected: ForumControlGrant, commentId: string, dailyLimit: number): Promise<boolean> {
     if (!validCommentId(commentId)) return false;
     return await this.withRequest(id, expected, async row => {
-      if (row.expired || row.startedAt || row.finishedAt || Date.now() - row.createdAt.getTime() < 2000) return false;
-      const reserved = (await this.db.query("select recovery_reserved_at from forum_control_request where id=$1", [row.id])).rows[0];
-      if (reserved?.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
+      if (row.expired || row.startedAt || row.finishedAt) return false;
+      // Use the same authoritative clock as created_at/TTL and the budget
+      // window, after acquiring the request lock. Worker clock skew is irrelevant.
+      const reserved = (await this.db.query<{ recovery_reserved_at: Date | null; grace_elapsed: boolean }>(
+        "select recovery_reserved_at,created_at<=clock_timestamp()-interval '2 seconds' as grace_elapsed from forum_control_request where id=$1", [row.id])).rows[0];
+      if (!reserved?.grace_elapsed || reserved.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
       await this.db.query("update forum_control_request set recovery_reserved_at=clock_timestamp(),recovery_comment_id=$2 where id=$1", [row.id, commentId]);
       return true;
     }, true) ?? false;

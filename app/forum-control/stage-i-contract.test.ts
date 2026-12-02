@@ -1,3 +1,5 @@
+import * as postgres from "../../db/postgres-deadlines";
+import { createOverviewIngress } from "./overview-ingress.server";
 import { Client } from "pg";
 import { topicFlagWriteTools } from "./pin-command.server";
 import { writeToolNames } from "./write-tool-contract";
@@ -84,6 +86,28 @@ describe("Stage I closed Actions reserve and budget contract", () => {
     expect(bodies).toEqual([{ repository_ids: [123], permissions: { issues: "write", actions: "write" } }, { ref: "main", inputs: { comment_id: "444" } }]);
     await expect(enabled.dispatchRecovery!("444\n")).rejects.toThrow();
     expect(bodies).toHaveLength(2);
+  });
+  it("short-circuits the real zero-budget ingress before database, OAuth, GitHub or JWKS work", async () => {
+    const unexpected = () => { throw new Error("zero-budget ingress must not perform IO"); };
+    const client = vi.spyOn(postgres, "createWebClient").mockImplementation(unexpected);
+    const pool = vi.spyOn(postgres, "createWebPool").mockImplementation(unexpected);
+    const auth = { getSession: vi.fn(unexpected), handle: vi.fn(unexpected) };
+    const github = { publish: vi.fn(unexpected), find: vi.fn(unexpected), verify: vi.fn(unexpected), dispatchRecovery: vi.fn(unexpected) };
+    const jwksFetch = vi.fn(unexpected);
+    try {
+      const origin = "https://vico.example.test";
+      const ingress = createOverviewIngress({ origin, connectionString: "postgres://localhost/unused", inbox, auth, github,
+        webhookSecret: "local-secret", clientSecret: "local-client-secret", requestLimitPerDay: 0,
+        recovery: { binding, limitPerDay: 1, jwksFetch },
+        oauth: { ownerUserId: "owner", issuer: origin + "/api/auth", clientId: "site", resource: origin + "/mcp",
+          redirectUri: origin + "/callback", repositoryId: inbox.repositoryId, loginPage: origin + "/login", consentPage: origin + "/consent" } });
+      for (const route of ["request", "status", "webhook", "recover", "actions"]) {
+        const response = await ingress(new Request(origin + "/api/forum-control/" + route, { method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: "Bearer unused" }, body: "{}" }));
+        expect(response.status).toBe(429);
+      }
+      for (const spy of [client, pool, auth.getSession, auth.handle, ...Object.values(github), jwksFetch]) expect(spy).not.toHaveBeenCalled();
+    } finally { client.mockRestore(); pool.mockRestore(); }
   });
   it("rejects invalid budgets and a zero ceiling without any storage operation", async () => {
     for (const value of [-1, 0.5, NaN, Infinity, 10001]) expect(() => controlBudgetLimit(value, 10000)).toThrow();

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0084_forum_control_solution_version",
+  "targetMigration": "0085_forum_control_reserve_budget",
   "tables": {
     "account": {
       "columns": [
@@ -3722,6 +3722,49 @@
         }
       ]
     },
+    "forum_control_budget": {
+      "columns": [
+        {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "requests",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "recoveries",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_control_budget_pkey",
+          "columns": [
+            "window_start"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "checks": [
+        {
+          "name": "forum_control_budget_nonnegative",
+          "columns": [
+            "recoveries",
+            "requests"
+          ],
+          "definitionSha256": "3101507bbfcc6cd9a08ce85077800bc59bacf7c6c34c166837139e404146a7cf"
+        }
+      ],
+      "indexes": []
+    },
     "forum_control_grant": {
       "columns": [
         {
@@ -4026,6 +4069,18 @@
         },
         {
           "name": "task_mode",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "recovery_reserved_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "recovery_comment_id",
           "type": "text",
           "nullable": true,
           "defaultSha256": null

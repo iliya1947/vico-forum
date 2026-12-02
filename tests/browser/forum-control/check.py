@@ -49,6 +49,10 @@ drop_next_delivery = []
 dropped_deliveries = {}
 actions_dispatches = []
 actions_callbacks = []
+runner_github_requests = 0
+runner_oidc_requests = 0
+lose_next_actions_ack = threading.Event()
+held_actions_callbacks = []
 
 
 def diagnostic(label):
@@ -135,15 +139,26 @@ def deliver(comment):
         raise
 
 
-def action_callback(comment):
+def action_callback(comment_id):
+    global runner_oidc_requests
     try:
+        # Exercise the hosted runner's read of the original App comment with
+        # its own Issues:read credential, rather than reusing Python state.
+        original = Request("http://127.0.0.1:4243" + repo_path + "/issues/comments/" + str(comment_id),
+            headers={"Authorization": "Bearer local-runner-token", "Accept": "application/vnd.github+json"})
+        with urlopen(original, timeout=10) as response:
+            comment = json.loads(response.read())
+        assert comment["issue_url"] == "https://api.github.com" + issue_path
+        envelope = json.loads(comment["body"])
+        assert set(envelope) == {"version", "kind", "requestId", "ref"} and envelope["kind"] == "request"
+        with fixture_lock:
+            runner_oidc_requests += 1
         token_request = Request(origin + "/_fixture/actions-token", data=b"{}", method="POST", headers={
             "Content-Type": "application/json", "X-Fixture-Secret": secret})
         with urlopen(token_request, timeout=10) as response:
             token = json.loads(response.read())["token"]
-        envelope = json.loads(comment["body"])
         rival = None
-        if dropped_deliveries[envelope["requestId"]] == "race":
+        if dropped_deliveries.get(envelope["requestId"]) == "race":
             rival = threading.Thread(target=deliver, args=(comment,), daemon=True)
             rival.start()
         callback_request = Request(origin + "/api/forum-control/actions", method="POST", headers={
@@ -177,9 +192,16 @@ class GitHubFixture(BaseHTTPRequestHandler):
         self.wfile.write(raw)
 
     def do_GET(self):
+        global runner_github_requests
         try:
-            assert self.headers.get("Authorization") == "Bearer local-installation-token"
             path = urlparse(self.path).path
+            runner = self.headers.get("Authorization") == "Bearer local-runner-token"
+            if runner:
+                assert path.startswith(repo_path + "/issues/comments/")
+                with fixture_lock:
+                    runner_github_requests += 1
+            else:
+                assert self.headers.get("Authorization") == "Bearer local-installation-token"
             if path == repo_path:
                 diagnostic("github-repository")
                 return self.reply(200, repository)
@@ -230,7 +252,14 @@ class GitHubFixture(BaseHTTPRequestHandler):
                 with fixture_lock:
                     comment = next(c for c in comments if str(c["id"]) == data["inputs"]["comment_id"])
                     actions_dispatches.append(comment["id"])
-                threading.Thread(target=action_callback, args=(comment,), daemon=True).start()
+                if lose_next_actions_ack.is_set():
+                    lose_next_actions_ack.clear()
+                    with fixture_lock:
+                        held_actions_callbacks.append(comment["id"])
+                    # GitHub accepted the job; the Worker loses its ACK. Keep
+                    # the callback paused so status-only behavior is observable.
+                    return self.reply(503, {})
+                threading.Thread(target=action_callback, args=(comment["id"],), daemon=True).start()
                 return self.reply(200, {"workflow_run_id": 1234, "run_url": "https://api.github.com" + repo_path + "/actions/runs/1234", "html_url": "https://github.com/local-owner/private-inbox/actions/runs/1234"})
             assert self.path == issue_path + "/comments"
             assert self.headers.get("Authorization") == "Bearer local-installation-token"
@@ -1323,7 +1352,11 @@ def run():
         reset_introspection_budget()
         def cost_snapshot():
             value = client.get(origin + "/_fixture/cost", headers={"X-Fixture-Secret": secret}).json()
-            assert set(value) == {"sql", "ingress", "github", "jwks"} and all(isinstance(v, int) and v >= 0 for v in value.values())
+            assert set(value) == {"sql", "ingress", "github", "jwks", "fixture_sql", "fixture_ingress"} and all(isinstance(v, int) and v >= 0 for v in value.values())
+            with fixture_lock:
+                value["runner_github"] = runner_github_requests
+                value["runner_oidc"] = runner_oidc_requests
+                value["github"] += runner_github_requests
             return value
         def measured(label, work):
             reset_introspection_budget()
@@ -1334,8 +1367,10 @@ def run():
             after = cost_snapshot()
             counts = {k: after[k] - before[k] for k in before}
             assert counts["sql"] > 0 and counts["ingress"] > 0 and counts["github"] > 0 and all(v >= 0 for v in counts.values())
-            # Probe overhead remains included. This is local SQL/HTTP/wall
-            # evidence; it is not deployed CPU, remaining quota or a $0 proof.
+            # github includes App API + the runner's original-comment GET;
+            # runner_oidc is the separate hosted-token endpoint class. Fixture
+            # mint/probe/control SQL and ingress are reported separately and
+            # excluded from the Vico SQL/ingress cost classes. No CPU/$0 proof.
             print("FORUM_CONTROL_COST " + label + " " + " ".join(k + "=" + str(v) for k, v in counts.items()) + " wall_ms=" + str(elapsed), flush=True)
             return result
         measured("ordinary-read", lambda: completed_tool("read_topic", {"topicId": "stage-i-topic"}))
@@ -1353,6 +1388,7 @@ def run():
         drop_next_delivery.append("race")
         reserved_write = measured("recovered-write-dispatch", lambda: call_write("pin_topic", coords(i_task, 0, 0)))
         assert reserved_write["status"] == "committed" and reserved_write["changed"] is True
+        assert runner_github_requests == 2 and runner_oidc_requests == 2
         assert len(actions_dispatches) == 2 and len(set(actions_dispatches)) == 2
         reset_introspection_budget()
         assert call_write("pin_topic", coords(i_task, 0, 0)) == reserved_write
@@ -1394,10 +1430,91 @@ def run():
             return results
         measured("mixed-family-bulk-goal", measured_bulk)
         assert all("stage-i-private" not in c["body"] for c in comments)
+        def recovery_state(request_id):
+            response = client.post(origin + "/_fixture/recovery-state", headers={"X-Fixture-Secret": secret}, data={"requestId": request_id})
+            assert response.status == 200
+            value = response.json()
+            assert set(value) == {"reserved", "started", "finished", "recoveries"}
+            return value
+        def register_unstarted(op, prepared):
+            request_id = str(uuid.uuid4())
+            response = client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + token},
+                data={"version": 1, "tool": op, "requestId": request_id, "arguments": coords(prepared, 0, 0)})
+            assert response.status == 200
+            result = response.json()
+            assert result["requestId"] == request_id and result["status"] == "pending" and result["code"] == "registered"
+            return result
+
+        # F03: a downscoped native refresh preserves the original grant. A
+        # status read proves ownership of the *unfinished* write, while the
+        # recovery endpoint must independently require bearer write scope.
+        saved_both, saved_token = both, token
+        try:
+            both = mint(page, [read, write, "offline_access"])
+            token = both["access_token"]
+            scoped_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-scope-topic"})]])
+            reset_introspection_budget()
+            drop_next_delivery.append("scope-only")
+            scoped = register_unstarted("pin_topic", scoped_task)
+            narrowed = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"],
+                resource=resource, scope=read + " offline_access")
+            assert narrowed.status == 200
+            read_bearer = narrowed.json()["access_token"]
+            claims = form("introspect", token=read_bearer, token_type_hint="access_token").json()
+            assert claims["active"] is True and read in claims["scope"].split() and write not in claims["scope"].split()
+            observed = client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + read_bearer},
+                data={"requestId": scoped["requestId"]})
+            assert observed.status == 200 and observed.json()["code"] == "registered"
+            sleep(2.2)
+            before_scope = recovery_state(scoped["requestId"])
+            assert before_scope["reserved"] is False and before_scope["started"] is False
+            dispatched_before_scope = len(actions_dispatches)
+            assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + read_bearer},
+                data={"requestId": scoped["requestId"]}).status == 401
+            assert len(actions_dispatches) == dispatched_before_scope
+            assert recovery_state(scoped["requestId"]) == before_scope
+        finally:
+            both, token = saved_both, saved_token
+        print("FORUM_CONTROL_BROWSER stage-i-recovery-requires-original-write-scope", flush=True)
+
+        # F04: GitHub records one dispatch but loses its ACK. Hold its callback
+        # until repeated recovery and plain status prove no second dispatch.
+        ack_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-ack-topic"})]])
+        reset_introspection_budget()
+        drop_next_delivery.append("hold-ack")
+        ack = register_unstarted("pin_topic", ack_task)
+        sleep(2.2)
+        before_ack = recovery_state(ack["requestId"])
+        dispatches_before_ack = len(actions_dispatches)
+        lose_next_actions_ack.set()
+        first = client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + token}, data={"requestId": ack["requestId"]})
+        assert first.status == 503 and not lose_next_actions_ack.is_set()
+        reserved_state = recovery_state(ack["requestId"])
+        assert reserved_state == {"reserved": True, "started": False, "finished": False, "recoveries": before_ack["recoveries"] + 1}
+        assert len(actions_dispatches) == dispatches_before_ack + 1
+        for _ in range(2):
+            status = client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + token}, data={"requestId": ack["requestId"]})
+            assert status.status == 200 and status.json()["status"] == "pending" and status.json()["code"] == "registered"
+            assert len(actions_dispatches) == dispatches_before_ack + 1
+            assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + token}, data={"requestId": ack["requestId"]}).status == 409
+            assert len(actions_dispatches) == dispatches_before_ack + 1
+            assert recovery_state(ack["requestId"]) == reserved_state
+        with fixture_lock:
+            assert len(held_actions_callbacks) == 1
+            held_id = held_actions_callbacks.pop()
+        threading.Thread(target=action_callback, args=(held_id,), daemon=True).start()
+        ack_result = await_terminal(token, {**ack, "status": "pending"}, write=True)
+        assert ack_result["status"] == "committed" and ack_result["changed"] is True
+        assert call_write("pin_topic", coords(ack_task, 0, 0)) == ack_result
+        assert len(actions_dispatches) == dispatches_before_ack + 1
+        assert recovery_state(ack["requestId"])["recoveries"] == reserved_state["recoveries"]
+        assert len([e for e in h_read("read_admin_history", {})["events"] if e["eventId"] == ack_result["eventId"]]) == 1
+        print("FORUM_CONTROL_BROWSER stage-i-dispatch-ack-status-only-once", flush=True)
+
         end = monotonic() + 5
-        while len(actions_callbacks) < 2 and monotonic() < end:
+        while len(actions_callbacks) < 3 and monotonic() < end:
             sleep(0.05)
-        assert len(actions_callbacks) == 2 and not fixture_errors
+        assert len(actions_callbacks) == 3 and not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-i-oidc-reserve-webhook-race-once", flush=True)
         reset_introspection_budget()
         creation = completed_tool("inspect_create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})["inspection"]

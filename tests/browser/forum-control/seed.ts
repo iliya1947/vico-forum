@@ -38,7 +38,7 @@ try {
     cooldownMs: 5000, now: () => new Date(seedTime += 5001),
   }, undefined, undefined, config.ownerUserId);
   const forum = new ForumService(repository);
-  for (const id of ["stage-d-topic", "stage-i-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c", "stage-f-move-visible", "stage-f-move-hidden"]) {
+  for (const id of ["stage-d-topic", "stage-i-topic", "stage-i-scope-topic", "stage-i-ack-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c", "stage-f-move-visible", "stage-f-move-hidden"]) {
     await forum.createTopicWithInitialPost({
       id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
       titleRevision: { id: id + "-title", originalContent: id + "-private-title", sourceLocale: "en" },
