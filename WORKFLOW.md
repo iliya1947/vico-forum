@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — Лена, M-01–M-07 aggregate cycle.** Независимый review Марка HOLD и верификация Миры подтвердили 7/7 current-task defects на исходном head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Лена исправляет весь пакет одним циклом в существующем #399; partial handoff запрещён. [Correction package](stages/FINAL-CORRECTION.md).
+**Final correction #399 — Лена, M-01–M-07 aggregate cycle.** Независимый review Марка HOLD и верификация Миры подтвердили 7/7 current-task defects на исходном head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Лена исправляет весь пакет одним циклом в существующем #399; partial handoff запрещён. [Correction package](stages/FINAL-CORRECTION.md). Intermediate candidate `1f8850b3cd1a875914729ccc4e37004dae36a2f7`: M-01/M-03 implementation in progress aggregate cycle, other findings and final author audit pending; [Lena WIP](agents/lena.md). No handoff.
 
 ## Назначение
 
