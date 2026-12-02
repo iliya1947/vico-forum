@@ -50,7 +50,7 @@ Compiler/tests/CI/acceptance не запускал и не анализиров�
 
 ## User AI U5 correction 1 — F01–F03
 
-**Owner override 02.12.2026:** U5 correction-циклы после coordinator HOLD переназначены Аде; текущий active package после checkpoint 2 — F04–F06. Business-Лёва не изменяет #416 в рамках этих corrections без нового прямого назначения. Исходное авторство U5 сохраняется; U6 остаётся blocked до coordinator PASS U5 и этим override не переназначен.
+**Owner override 02.12.2026:** U5 correction-циклы после coordinator HOLD были переназначены Аде. Этот прежний routing superseded для checkpoint-3 package технической эскалацией Business-Миры от 03.12.2026, зафиксированной ниже. Исходное авторство U5 сохраняется; U6 остаётся blocked до coordinator PASS U5.
 
 
 Business-Мира completed U5 checkpoint 1 on exact #416 head `8867f21b0a310e10143e8a9b6864407031726f86`. Decision: **HOLD**. [Review](../stages/user-ai/U5-REVIEW.md)
@@ -107,7 +107,7 @@ Recheck the complete U1–U5 result and the entire 33-file U5 blast radius after
 
 ## User AI current correction override — checkpoint 3
 
-Ада owns the active U5 aggregate correction **F07–F09** on #416 after Business-Мира HOLD at exact `b13dd259b555bdff5b046df9b581889d941aa5af`. Business-Лёва does not modify this correction without a new direct assignment. Original U5 authorship remains recorded; U6 remains Business-Лёва's implementation stage only after U5 coordinator PASS.
+Checkpoint-3 correction **F07–F09** was initially assigned to Ада, but that routing is superseded by the active technical-escalation assignment immediately below. Original U5 authorship remains recorded; U6 remains a separate later stage only after U5 coordinator PASS.
 
 ## ACTIVE — User AI U5 correction 3 technical escalation, 03.12.2026
 
