@@ -24,16 +24,16 @@ export default {
     const caseId = request.headers.get("X-U5-Fixture-Case") ?? "default";
     if (!/^[a-z0-9-]{1,80}$/u.test(caseId) || ![
       "valid", "off", "missing-policy", "invalid-policy", "missing-approval", "bad-approval",
-      "missing-identity", "equal-keys", "wrong-identity", "rotated", "quota", "consultant-off",
+      "missing-identity", "equal-keys", "wrong-identity", "rotated", "rotated-quota", "consultant-off",
     ].includes(variant)) return new Response("Invalid local control", { status: 400 });
     const configured: LocalEnv = {
       ...env,
       VICO_CONSULTANT_ENABLED: variant === "consultant-off" ? "false" : "true",
       VICO_USER_AI: variant === "off" ? undefined : createMockInference(env.WEB_HYPERDRIVE.connectionString, caseId),
       VICO_USER_AI_POLICY: variant === "missing-policy" ? undefined : variant === "invalid-policy" ? "{}"
-        : JSON.stringify(variant === "quota" ? { ...policy, perUserDailyCalls: 1 } : policy),
+        : JSON.stringify(variant === "rotated-quota" ? { ...policy, perUserDailyCalls: 1 } : policy),
       VICO_USER_AI_ADMISSION_KEY: variant === "missing-approval" ? undefined : variant === "bad-approval" ? "short"
-        : variant === "equal-keys" ? stableKey : variant === "rotated" ? rotatedApproval : approval,
+        : variant === "equal-keys" ? stableKey : (variant === "rotated" || variant === "rotated-quota") ? rotatedApproval : approval,
       VICO_USER_AI_IDENTITY_KEY: variant === "missing-identity" ? undefined
         : variant === "wrong-identity" ? "synthetic-unexpected-identity-key-do-not-admit" : stableKey,
     };

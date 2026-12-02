@@ -7,6 +7,7 @@ import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } 
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { explainCurrentTopic, wantsTopicExplanation } from "../consultant/grounded.server";
+import { projectDisclosure } from "../consultant/disclosure.server";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 export function headers() { return privacy; }
@@ -49,30 +50,42 @@ export async function action({ request, context }: { request: Request; context: 
     if (session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     await deps.assertActive(session.user.id);
     const disclosure = await deps.disclosure(session.user.id);
-    deps.provider()?.bindTurn(input.consultationId, input.turnId);
+    const provider = deps.provider();
+    provider?.bindTurn(input.consultationId, input.turnId);
+    if (disclosure.complete) await provider?.observeBoundTurn();
+    const fallback = () => navigateConsultant(input, session.user.id, projectDisclosure(null, false), deps, request.signal);
     let usedU4 = false;
-    const result = await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; });
-    const explanation = disclosure.complete && wantsTopicExplanation(input) ? await explainCurrentTopic(input, deps) : null;
-    // Close only the request side before the final publication gates. The
-    // durable parent remains in-progress while any physical child is unknown.
-    await deps.provider()?.endTurn();
+    let result = provider?.replayStatus ? await fallback()
+      : await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; });
+    const explanation = !provider?.replayStatus && disclosure.complete && wantsTopicExplanation(input) ? await explainCurrentTopic(input, deps) : null;
+    // Closing the request side may wait for a database lock. Never publish
+    // evidence, capabilities or a replay marker based on the pre-close checks.
+    await provider?.endTurn();
     if (request.signal.aborted) return failure(401, "unauthenticated");
-    if (usedU4 || explanation || deps.provider()) {
+    if (usedU4 || explanation || provider) {
       await deps.assertActive(session.user.id);
-      if (!await deps.freshSession(session)) return failure(401, "unauthenticated");
+      let disclosureUnchanged = false;
+      if (provider) {
+        const fresh = await deps.disclosure(session.user.id, true);
+        disclosureUnchanged = disclosure.complete && fresh.complete && fresh.exactOwner === disclosure.exactOwner &&
+          fresh.layer === disclosure.layer && fresh.permissions.size === disclosure.permissions.size &&
+          [...disclosure.permissions].every(permission => fresh.permissions.has(permission));
+        const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
+        if (!disclosureUnchanged || editorSuggestion && (await deps.restrictions(session.user.id)).has("topics.create")) {
+          result = await fallback();
+        } else if (explanation) {
+          try {
+            if (await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
+          } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
+        }
+      }
+      if (!await deps.freshSession(session) || request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
+      if (disclosureUnchanged && provider?.replayStatus) {
+        return Response.json({ status: provider.replayStatus }, { status: 202, headers: privacy });
+      }
+      if (provider?.replayStatus && !disclosureUnchanged) result = await fallback();
     }
     if (request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
-    const replay = deps.provider()?.replayStatus;
-    if (replay) return Response.json({ status: replay }, { status: 202, headers: privacy });
-    if (explanation) {
-      const fresh = await deps.disclosure(session.user.id, true);
-      try {
-        if (fresh.complete && await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
-      } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
-      // The last evidence/disclosure check is itself asynchronous. Recheck
-      // the exact original session after it, not merely before it.
-      if (!await deps.freshSession(session) || request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
-    }
     return Response.json(result, { headers: privacy });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return failure(401, "unauthenticated");

@@ -18,10 +18,11 @@ it("decodes a bounded grounded answer and rejects nonpublic, wrong-locale or mod
   const answer = { text: "OAuth redirect_uri must match.", sources: [{ href: "/en/topics/oauth#post-reply", label: "OAuth" }] };
   expect(decodeConsultantResult({ ...valid, answer }, topicRequest, "en", known)?.answer).toEqual(answer);
   expect(decodeConsultantResult({ ...valid, answer }, request, "en", known)).toBeNull();
-  for (const href of ["https://evil.invalid", "/en/admin/history", "/he/topics/oauth", "/en/topics/..%2Fprivate", "/en/topics/oauth?fetch=x"]) {
+  for (const href of ["https://evil.invalid", "/en/admin/history", "/he/topics/oauth", "/en/topics/other#post-reply", "/en/topics/..%2Fprivate", "/en/topics/oauth?fetch=x", "/en/topics/oauth#post-%2Fprivate"]) {
     expect(decodeConsultantResult({ ...valid, answer: { ...answer, sources: [{ href, label: "OAuth" }] } }, topicRequest, "en", known)).toBeNull();
   }
-  for (const bad of [{ ...answer, text: "<script>" }, { ...answer, sources: [] }, { ...answer, text: "x".repeat(801) }, { ...answer, tool: "execute" }]) {
+  expect(decodeConsultantResult({ ...valid, answer }, { ...topicRequest, page: { kind: "topic", topicId: "oauth", postId: "other" } }, "en", known)).toBeNull();
+  for (const bad of [{ ...answer, sources: [answer.sources[0], answer.sources[0]] }, { ...answer, text: "<script>" }, { ...answer, sources: [] }, { ...answer, text: "x".repeat(801) }, { ...answer, tool: "execute" }]) {
     expect(decodeConsultantResult({ ...valid, answer: bad }, topicRequest, "en", known)).toBeNull();
   }
 });

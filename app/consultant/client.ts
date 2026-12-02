@@ -68,7 +68,9 @@ export function decodeConsultantResult(value: unknown, request: ConsultantReques
       const s = record(source, ["href", "label"]);
       if (!s || !sameLocalePath(s.href, locale) || typeof s.label !== "string" || !s.label.trim() || s.label.length > 200) return null;
       const url = new URL(s.href, "https://consultant.invalid");
-      if (url.search || !isRetrievalTopicHref(locale, url.pathname) || url.hash && !/^#post-[A-Za-z0-9%._~-]+$/u.test(url.hash)) return null;
+      if (url.search || !isRetrievalTopicHref(locale, s.href, request.page.topicId) ||
+          request.page.postId !== undefined && url.hash && url.hash !== "#post-" + encodeURIComponent(request.page.postId) ||
+          sources.some(previous => previous.href === s.href)) return null;
       sources.push({ href: s.href, label: s.label });
     }
     answer = { text: a.text, sources };

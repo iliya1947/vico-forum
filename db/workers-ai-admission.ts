@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { bestEffortDiscardClient, createWebClient } from "./postgres-deadlines";
-import { validUserAiPolicy, type UserAiPolicy, type ProviderReservation, type UserAiAdmission } from "../app/consultant/provider-policy.server";
+import { validUserAiPolicy, type UserAiPolicy, type ProviderReservation, type UserAiAdmission, type UserAiTurnState } from "../app/consultant/provider-policy.server";
 
 type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 const key = (s: unknown): s is string => typeof s === "string" && /^[a-f0-9]{64}$/u.test(s);
@@ -37,15 +37,38 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     });
   }
 
+  private async turnState(tx: Tx, accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<UserAiTurnState> {
+    const row = (await tx.execute<{ state: UserAiTurnState }>(sql`
+      SELECT CASE WHEN budget.identity_key_proof <> ${identityKeyProof} THEN 'denied'
+        WHEN EXISTS (SELECT 1 FROM workers_ai_attempts a WHERE a.account_key=budget.account_key
+          AND a.consultation_key=${consultationKey} AND a.occurrence_key=${turnKey}
+          AND a.purpose='turn' AND a.completed_at IS NULL) THEN 'in-progress'
+        WHEN EXISTS (SELECT 1 FROM workers_ai_attempts a WHERE a.account_key=budget.account_key
+          AND a.consultation_key=${consultationKey} AND a.occurrence_key=${turnKey}
+          AND a.purpose='turn' AND a.completed_at IS NOT NULL) THEN 'completed'
+        WHEN EXISTS (SELECT 1 FROM workers_ai_attempts a WHERE a.account_key=budget.account_key
+          AND a.consultation_key=${consultationKey} AND a.purpose='turn' AND a.completed_at IS NULL) THEN 'in-progress'
+        ELSE 'available' END AS state
+      FROM workers_ai_budget budget WHERE budget.account_key=${accountKey}`)).rows[0];
+    return row?.state ?? "available";
+  }
+
+  /** Local-only navigation need not reserve budget. But it must not evade an
+   * already admitted turn by changing the question or the intended action.
+   * This observation is NOT admission; beginTurn repeats it under the lock. */
+  async observeTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<UserAiTurnState> {
+    if (![accountKey, consultationKey, turnKey, identityKeyProof].every(key)) return "denied";
+    return this.db.transaction(async tx => {
+      await tx.execute(sql`SET LOCAL statement_timeout = '1500ms'`);
+      return this.turnState(tx, accountKey, consultationKey, turnKey, identityKeyProof);
+    }, { accessMode: "read only" });
+  }
+
   async beginTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): ReturnType<UserAiAdmission["beginTurn"]> {
     if (!key(consultationKey) || !key(turnKey)) return "denied";
     return this.account(accountKey, identityKeyProof, async (tx, now, day) => {
-      const previous = (await tx.execute<{ completed: boolean }>(sql`SELECT completed_at IS NOT NULL AS completed FROM workers_ai_attempts
-        WHERE account_key=${accountKey} AND occurrence_key=${turnKey}`)).rows[0];
-      if (previous) return previous.completed ? "completed" : "in-progress";
-      const busy = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts WHERE account_key=${accountKey}
-        AND purpose='turn' AND consultation_key=${consultationKey} AND completed_at IS NULL LIMIT 1`);
-      if (busy.rows.length) return "in-progress";
+      const state = await this.turnState(tx, accountKey, consultationKey, turnKey, identityKeyProof);
+      if (state !== "available") return state;
       const budget = (await tx.execute<{ turns: number }>(sql`SELECT turns FROM workers_ai_budget WHERE account_key=${accountKey}`)).rows[0];
       if (budget.turns >= this.policy.dailyCalls) return "denied";
       const userTurns = (await tx.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM workers_ai_attempts
@@ -159,6 +182,7 @@ export function createHyperdriveUserAiAdmission(connection: string, policy: User
     finally { bestEffortDiscardClient(client); }
   }
   return {
+    observeTurn: (a, c, t, proof) => run(store => store.observeTurn(a, c, t, proof)),
     beginTurn: (a, c, t, proof) => run(store => store.beginTurn(a, c, t, proof)),
     endTurn: (a, t, proof) => run(store => store.endTurn(a, t, proof)),
     reserve: r => run(store => store.reserve(r)),

@@ -116,6 +116,21 @@ describe("shared account Workers AI reservation", () => {
 
 
 describe("U5 durable request-finished and physical-settlement state", () => {
+  it("observes existing turns without writing or charging an account", async () => {
+    const admission = store();
+    expect(await admission.observeTurn(account, consultation, turn, proof)).toBe("available");
+    expect(await counters()).toBeUndefined();
+    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.observeTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await admission.observeTurn(account, consultation, turn, proof)).toBe("in-progress");
+    expect(await admission.observeTurn(account, consultation, turn, k(9001))).toBe("denied");
+    expect(await counters()).toMatchObject({ calls: 0, turns: 1 });
+    await admission.endTurn(account, turn, proof);
+    expect(await admission.observeTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await admission.observeTurn(account, consultation, k(5), proof)).toBe("available");
+    expect(await counters()).toMatchObject({ calls: 0, turns: 1 });
+  });
+
   it("does not finish on the first settled child while the request remains open", async () => {
     const admission = store();
     expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");

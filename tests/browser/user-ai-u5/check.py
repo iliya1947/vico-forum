@@ -290,6 +290,10 @@ try:
                 row = sql("select current_revision_id from forum_posts where id=$1", [topics[operation]["postId"]])[0]
                 assert row["current_revision_id"] != topics[operation]["bodyRevisionId"]
 
+        before = counts()
+        assert_fallback(post(request_body(topics["hide"])))
+        assert counts() == before, "Already hidden evidence reached admission/inference"
+
         # Explicit Editor request, then authoritative permission revoke during
         # its admitted query. The prior cached disclosure must not win.
         editor_page = {"kind": "editor", "destination": "section", "sectionId": seeded["sectionId"], "tagIds": []}
@@ -320,10 +324,14 @@ try:
         next_turn = request_body(topics["main"], consultation=consultation)
         assert post(next_turn, config="rotated", expected=202) == {"status": "in-progress"}
         assert post(first, config="rotated", expected=202) == {"status": "in-progress"}
-        assert counts() == before, "Rotation bypassed the pending turn gate"
+        local_replay = {**first, "question": "Where are my bookmarks?", "page": {"kind": "none"}}
+        assert post(local_replay, config="rotated", expected=202) == {"status": "in-progress"}
+        assert post({**local_replay, "turnId": str(uuid4())}, config="rotated", expected=202) == {"status": "in-progress"}
+        assert counts() == before, "Rotation or a changed intent bypassed the pending turn gate"
         release("timeout")
         poll(lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Unknown turn was not closed after actual settlement")
         assert post(first, config="rotated", expected=202) == {"status": "completed"}
+        assert post(local_replay, config="rotated", expected=202) == {"status": "completed"}
         assert counts() == before
         control("resumed")
         assert_answer(post(next_turn, "resumed", "rotated"), topics["main"])
@@ -331,7 +339,7 @@ try:
         before = counts()
         assert_fallback(post(request_body(topics["main"]), config="wrong-identity"))
         assert counts() == before, "Unreconciled identity key replacement admitted a new namespace"
-        assert_fallback(post(request_body(topics["main"]), config="quota"))
+        assert_fallback(post(request_body(topics["main"]), config="rotated-quota"))
         assert counts()["calls"] == before["calls"] and counts()["inference"] == before["inference"]
         assert len(sql("select distinct account_key,identity_key_proof from workers_ai_budget")) == 1
 

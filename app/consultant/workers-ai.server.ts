@@ -69,22 +69,39 @@ export class WorkersAiProvider {
   private async current(): Promise<boolean> {
     return !this.turnClosed && !this.requestSignal?.aborted && await this.authorize() && !this.turnClosed && !this.requestSignal?.aborted;
   }
+  private async interactiveKeys(query: string) {
+    const account = await this.identity("account");
+    const identityKeyProof = await this.identity("namespace");
+    const subject = await this.identity("actor", this.actor);
+    // Direct Search/Help use a short-lived, actor-specific query occurrence;
+    // the HMAC is not a reusable query vector/cache or plaintext transcript.
+    const consultation = await this.identity("consultation", this.actor, this.turn?.consultationId ?? "retrieval");
+    const turn = await this.identity("turn", this.actor, this.turn?.consultationId ?? "retrieval",
+      this.turn?.turnId ?? [query, Math.floor(Date.now() / 60_000)]);
+    return { account, identityKeyProof, subject, consultation, turn };
+  }
+
+  async observeBoundTurn(): Promise<void> {
+    if (!this.actor || !this.turn || this.turnClosed) return;
+    try {
+      if (!await this.current()) { this.turnClosed = true; return; }
+      const ids = await this.interactiveKeys("");
+      if (this.turnClosed || this.requestSignal?.aborted) return;
+      const decision = await this.admission.observeTurn(ids.account, ids.consultation, ids.turn, ids.identityKeyProof);
+      if (decision === "in-progress" || decision === "completed") this.replay = decision;
+      if (decision !== "available") this.turnClosed = true;
+    } catch { this.turnClosed = true; }
+  }
+
   private async interactiveIdentity(query: string) {
     if (!this.actor || this.turnClosed) return null;
     if (!this.turnPromise) this.turnPromise = (async () => {
       if (!await this.current()) return null;
-      const account = await this.identity("account");
-      const identityKeyProof = await this.identity("namespace");
-      const subject = await this.identity("actor", this.actor);
-      // Direct Search/Help use a short-lived, actor-specific query occurrence;
-      // the HMAC is not a reusable query vector/cache or plaintext transcript.
-      const consultation = await this.identity("consultation", this.actor, this.turn?.consultationId ?? "retrieval");
-      const turn = await this.identity("turn", this.actor, this.turn?.consultationId ?? "retrieval",
-        this.turn?.turnId ?? [query, Math.floor(Date.now() / 60_000)]);
+      const ids = await this.interactiveKeys(query);
       if (this.turnClosed || this.requestSignal?.aborted) return null;
-      const decision = await this.admission.beginTurn(account, consultation, turn, identityKeyProof);
+      const decision = await this.admission.beginTurn(ids.account, ids.consultation, ids.turn, ids.identityKeyProof);
       if (decision === "in-progress" || decision === "completed") this.replay = decision;
-      return decision === "started" ? { account, identityKeyProof, subject, consultation, turn } : null;
+      return decision === "started" ? ids : null;
     })();
     return this.turnPromise;
   }
@@ -108,13 +125,13 @@ export class WorkersAiProvider {
   }
 
   private async call(model: string, payload: Record<string, unknown>, inputTokens: number, outputTokens: number,
-    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number): Promise<unknown> {
+    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal): Promise<unknown> {
     let started = false;
     let reserved = false;
     let account: string | undefined, occurrenceKey: string | undefined, identityKeyProof: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      if (!await this.current()) return null;
+      if (lookupSignal?.aborted || !await this.current()) return null;
       const ids = purpose === "query" || purpose === "generation" ? await this.interactiveIdentity(query) : null;
       if ((purpose === "query" || purpose === "generation") && !ids) return null;
       account = ids?.account ?? await this.identity("account");
@@ -122,16 +139,16 @@ export class WorkersAiProvider {
       occurrenceKey = await this.identity("call", purpose, ids?.turn ?? occurrence);
       // Prices in neurons per million tokens equal micro-neurons per token.
       const microNeurons = approvedMicroNeurons ?? Math.ceil(inputTokens * (model === USER_AI_EMBEDDING_MODEL ? 154 : 9091) + outputTokens * 27273);
-      if (!Number.isSafeInteger(microNeurons) || microNeurons <= 0) return null;
+      if (!Number.isSafeInteger(microNeurons) || microNeurons <= 0 || this.turnClosed || lookupSignal?.aborted) return null;
       if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, subjectKey: ids?.subject ?? null,
         consultationKey: ids?.consultation ?? null, turnKey: ids?.turn ?? null, purpose, microNeurons })) return null;
       reserved = true;
       // Admission can wait for a lock. Revalidate auth and source AFTER it,
       // immediately before dispatching the only external call.
-      if (!await this.current() || !await revalidate() || this.turnClosed || this.requestSignal?.aborted) return null;
+      if (!await revalidate() || !await this.current() || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
       started = true;
       const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
-      const result = Promise.resolve().then(() => this.turnClosed || this.requestSignal?.aborted ? null : this.binding.run(model, payload));
+      const result = Promise.resolve().then(() => this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
       // A timeout is not proof of provider cancellation. Hold concurrency until
       // the binding settles; a crashed Worker leaves an explicit unknown marker.
       const settled = result.finally(() => this.admission.complete(admittedAccount, admittedOccurrence, admittedProof).catch(() => undefined));
@@ -185,9 +202,9 @@ export class WorkersAiProvider {
     if (!safe || tokens > 256 || signal.aborted) return [];
     try {
       const output = record(await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" },
-        tokens, 0, "query", safe, async () => !signal.aborted, safe));
+        tokens, 0, "query", safe, async () => !signal.aborted, safe, undefined, signal));
       const items = output?.data;
-      return Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
+      return !signal.aborted && Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
     } finally { if (!this.turn) await this.endTurn(); }
   }
 

@@ -18,7 +18,8 @@ export async function explainCurrentTopic(input: ConsultantRequest, deps: Consul
   const provider = deps.provider();
   const retrieval = deps.retrieval();
   if (!provider || !retrieval || !wantsTopicExplanation(input) || input.page.kind !== "topic" ||
-      unsuitableText(input.question) || !isRetrievalRouteId(input.page.topicId)) return null;
+      unsuitableText(input.question) || !isRetrievalRouteId(input.page.topicId) ||
+      (input.page.postId !== undefined && !isRetrievalRouteId(input.page.postId))) return null;
   const page = input.page;
   try {
     const sources = await retrieval.publicSources([page.topicId]);
@@ -29,7 +30,8 @@ export async function explainCurrentTopic(input: ConsultantRequest, deps: Consul
     const posts = page.postId ? source.posts.filter(p => p.id === page.postId)
       : source.posts.filter(p => p.kind === "question" || p.kind === "best-answer").slice(0, 2);
     if (!posts.length) return null;
-    const href = forumTopicPath(deps.locale(), source.id);
+    if (posts.some(post => !isRetrievalRouteId(post.id))) return null;
+    const href = forumTopicPath(deps.locale(), encodeURIComponent(source.id));
     const evidence = [
       { id: "e0", text: utf8Prefix(source.title, 140), href },
       ...posts.map((p, i) => ({ id: "e" + (i + 1), text: utf8Prefix(p.excerpt, 180), href: href + "#post-" + encodeURIComponent(p.id) })),

@@ -41,7 +41,7 @@ export const createRequestUserAi: RequestUserAiFactory = (request, env, context,
       createHyperdriveUserAiAdmission(connection, config.policy), session.user.id, async () => {
         if (session.session.expiresAt.getTime() <= Date.now()) return false;
         await deps.assertActive(session.user.id);
-        return await deps.freshSession(session) && (await deps.disclosure(session.user.id, true)).complete;
+        return (await deps.disclosure(session.user.id, true)).complete && await deps.freshSession(session);
       }, request.signal, keepAlive);
   } catch { return null; }
 };

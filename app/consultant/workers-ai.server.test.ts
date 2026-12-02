@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { WorkersAiProvider } from "./workers-ai.server";
+import { WorkersAiProvider, type WorkersAiBinding } from "./workers-ai.server";
 import { validUserAiPolicy, USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, type UserAiAdmission, type UserAiPolicy } from "./provider-policy.server";
 import { CloudflareM2m100TranslationProvider } from "../localization/cloudflare-m2m100-provider";
 
@@ -12,8 +12,10 @@ export const policy: UserAiPolicy = {
   dailyCalls: 100, translationReserveCalls: 10, perUserDailyCalls: 10, concurrency: 4, framingTokens: 32,
 };
 const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
-function setup(run = vi.fn<(model: string, input: Record<string, unknown>) => Promise<unknown>>(async () => ({ data: [{ embedding: vector }] }))) {
+function setup(implementation: WorkersAiBinding["run"] = async () => ({ data: [{ embedding: vector }] })) {
+  const run = vi.fn<WorkersAiBinding["run"]>(implementation);
   const admission: UserAiAdmission = {
+    observeTurn: vi.fn(async () => "available" as const),
     beginTurn: vi.fn(async () => "started" as const), endTurn: vi.fn(async () => undefined),
     reserve: vi.fn(async () => true), complete: vi.fn(async () => undefined),
   };
@@ -59,6 +61,20 @@ describe("Workers AI hard boundary", () => {
     expect(await t.provider.generate(grounded, async () => true)).toBeNull();
     expect(t.provider.replayStatus).toBe(status); expect(t.run).not.toHaveBeenCalled();
     expect(t.admission.reserve).not.toHaveBeenCalled(); expect(t.admission.endTurn).not.toHaveBeenCalled();
+  });
+
+  it.each(["in-progress", "completed"] as const)("observes an existing %s bound turn without reserving or dispatching", async status => {
+    const t = setup();
+    t.provider.bindTurn("consultation", "turn");
+    vi.mocked(t.admission.observeTurn).mockResolvedValue(status);
+    await t.provider.observeBoundTurn();
+    expect(t.provider.replayStatus).toBe(status);
+    expect(await t.provider.generate(grounded, async () => true)).toBeNull();
+    await t.provider.endTurn();
+    expect(t.admission.beginTurn).not.toHaveBeenCalled();
+    expect(t.admission.reserve).not.toHaveBeenCalled();
+    expect(t.admission.endTurn).not.toHaveBeenCalled();
+    expect(t.run).not.toHaveBeenCalled();
   });
 
   it("uses the stable pseudonymization namespace for every interactive key, independent of the binding", async () => {
