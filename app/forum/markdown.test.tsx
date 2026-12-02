@@ -641,7 +641,7 @@ it("maps a canonical quote permalink at presentation only, without rewriting ext
     expect(href).toHaveBeenCalledWith(permalink);
     expect(href).toHaveBeenCalledWith(mention);
     expect(new Set(href.mock.calls.map(([path])=>path))).toEqual(new Set([permalink,mention]));
-    const profile = screen.getByRole("link",{name:"Member",exact:true});
+    const profile = screen.getByRole("link",{name:"Member"});
     expect(new URL(profile.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(mention);
     expect(publishedMentionRecipients("[Member]("+mention+")")).toEqual(["preview-member"]);
     expect(screen.getByRole("link",{name:"External"})).toHaveAttribute("href","https://example.org/en/topics/x#post-y");
