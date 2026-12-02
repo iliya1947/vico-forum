@@ -174,17 +174,19 @@ describe("P2 actor-selected original AuthRuntime session boundary", () => {
       .toThrow("ambiguous active session");
   });
 
-  it("keeps unrelated Auth and account security endpoints unwired", async () => {
+  it("admits the configured link endpoint but rejects malformed input and unrelated Auth endpoints", async () => {
     const { context } = await createP2SessionReadContext(baseline(), "member", page());
     const runtime = authRuntimeForRequest(context);
     expect(runtime.security?.read).toBeTypeOf("function");
-    await expect(authApiLoader({
+    const rejected = await authApiLoader({
       request: new Request("https://vico.test/api/auth/link-social", { method: "POST" }),
       context,
-    })).rejects.toThrow(P2AuthEndpointNotConfiguredError);
+    });
+    expect(rejected.status).toBe(415);
+    expect(await rejected.json()).toEqual({ code: "UNSUPPORTED_MEDIA_TYPE" });
     await expect(runtime.handle(new Request("https://vico.test/api/auth/set-password", {
       method: "POST",
-    }))).rejects.toThrow("P2 Auth API not configured: POST /api/auth/set-password");
+    }))).rejects.toThrow(P2AuthEndpointNotConfiguredError);
     expect(context.get(forumWriterContext).createReply).toBeTypeOf("function");
     expect(context.get(forumWriterContext).createHelpSignal).toBeTypeOf("function");
   });
