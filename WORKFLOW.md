@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Coordinator runtime checkpoint #399 — BLOCKED внешним GitHub Actions incident.** Source review остаётся SOURCE-CLEAN на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Мира запустила main CI `46974195241` и 21 applicable acceptance на том же head; все 22 target runs созданы, но ни один job не получил runner и все остаются queued. Runtime PASS/FAIL не установлен. Дубликаты не запускать; следующий шаг — сначала проверить существующие queued runs. Stage 6 закрыт. [Review/checkpoint](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
+**Final independent whole-feature review #399.** Coordinator runtime checkpoint — PASS на stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`: main CI `46974195241` SUCCESS, 21/21 applicable acceptance SUCCESS, включая Forum-control acceptance `46974200654`. Реализация не менялась. Независимый reviewer — **Марк**; Лёва и Лена исключены по участию в реализации, Ада остаётся на отдельном U5-треке. Марк ещё не активирован.
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-После следующей команды владельца Мира сначала проверяет существующие exact-head runs: CI `46974195241` и уже созданные applicable acceptance. Если они завершились — разобрать результаты и дать coordinator runtime checkpoint. Если они всё ещё queued из-за GitHub Actions incident — не создавать дубликаты и зафиксировать продолжающийся внешний blocker. При terminal infrastructure cancellation/failure сначала установить причину, затем решать о точечном rerun. Независимая whole-feature проверка назначается только после успешного coordinator runtime PASS.
+Разработчик активирует **Марка**. Марк выполняет независимый whole-feature review всего cumulative A→I в #399 на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`, без изменения реализации и без запуска CI. После его завершения результат возвращается Мире; merge в main остаётся только за владельцем и только после независимого PASS.
 
 ## Независимая финальная проверка
 
