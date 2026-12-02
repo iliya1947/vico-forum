@@ -71,7 +71,9 @@
 
 Выбран **stacked delivery U1 → U6**.
 
-Причина: этапы образуют одну зависимую вертикаль; промежуточные U1–U5 не дают законченного User AI v1 и не должны отдельно merge в `main`. Первый implementation PR строится от актуального `main`; каждый следующий — поверх принятого head предыдущего этапа. После каждого author self-check Business-Мира запускает применимые CI/checks и проводит coordinator checkpoint. После U6 итоговый head собирается в первый PR, затем whole-feature review Business-Миры, независимая техническая проверка Лёвы на том же stable head и merge владельцем.
+Причина: этапы образуют одну зависимую вертикаль; промежуточные U1–U5 не дают законченного User AI v1 и не должны отдельно merge в `main`. Первый implementation PR строится от актуального `main`; каждый следующий — поверх принятого head предыдущего этапа. После каждого author self-check Business-Мира запускает применимые CI/checks и проводит coordinator checkpoint. После U6 итоговый head собирается в первый PR, затем whole-feature review Business-Миры и независимая техническая проверка на том же stable head перед merge владельцем.
+
+**Последующее owner override от 01.12.2026:** Business-Лёва назначен автором U5/U6, поэтому он больше не может быть независимым final reviewer этой же assembled feature. Перед final whole-feature review должен быть назначен другой независимый reviewer, не участвовавший в реализации проверяемого final head. Технический scope и stacked delivery U1→U6 этим не меняются.
 
 ## Следующий этап
 
