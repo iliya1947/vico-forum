@@ -91,7 +91,7 @@ export function ContentGenerationManager({
   const queueIndex = useRef(0);
   const attemptedKeys = useRef(new Set<string>());
   const inFlightKey = useRef<string | null>(null);
-  const inFlightSawBusyState = useRef(false);
+  const inFlightPreviousData = useRef<ContentGenerationActionResponse | undefined>(undefined);
   const queueFinished = useRef(false);
   const submitNextRef = useRef<() => void>(() => undefined);
   const [automaticFeedback, setAutomaticFeedback] = useState(
@@ -108,7 +108,7 @@ export function ContentGenerationManager({
 
       attemptedKeys.current.add(unit.key);
       inFlightKey.current = unit.key;
-      inFlightSawBusyState.current = false;
+      inFlightPreviousData.current = fetcherDataRef.current;
       setAutomaticFeedback((current) => withAutomaticFeedback(
         current,
         unit.key,
@@ -139,7 +139,7 @@ export function ContentGenerationManager({
       queueIndex.current = 0;
       attemptedKeys.current.clear();
       inFlightKey.current = null;
-      inFlightSawBusyState.current = false;
+      inFlightPreviousData.current = undefined;
       queueFinished.current = false;
       setAutomaticFeedback(new Map());
     }
@@ -156,11 +156,11 @@ export function ContentGenerationManager({
     const key = inFlightKey.current;
     if (!key) return;
 
-    if (fetcher.state !== "idle") {
-      inFlightSawBusyState.current = true;
-      return;
-    }
-    if (!inFlightSawBusyState.current || !fetcher.data) return;
+    // A fast action can finish before React commits its submitting/loading
+    // render. Fetcher data persists between submissions, so accept only the
+    // fresh response to this serial request, not an observed busy transition.
+    if (fetcher.state !== "idle" || !fetcher.data
+      || fetcher.data === inFlightPreviousData.current) return;
 
     setAutomaticFeedback((current) => withAutomaticFeedback(
       current,
@@ -168,7 +168,7 @@ export function ContentGenerationManager({
       { state: "result", response: fetcher.data! },
     ));
     inFlightKey.current = null;
-    inFlightSawBusyState.current = false;
+    inFlightPreviousData.current = undefined;
     submitNextRef.current();
   }, [fetcher.state, fetcher.data]);
 
