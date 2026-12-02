@@ -26,10 +26,11 @@ export default {
       "valid", "off", "missing-policy", "invalid-policy", "missing-approval", "bad-approval",
       "missing-identity", "equal-keys", "wrong-identity", "rotated", "rotated-quota", "consultant-off",
     ].includes(variant)) return new Response("Invalid local control", { status: 400 });
+    const trace = request.method === "POST" && new URL(request.url).pathname === "/en/consultant";
     const configured: LocalEnv = {
       ...env,
       VICO_CONSULTANT_ENABLED: variant === "consultant-off" ? "false" : "true",
-      VICO_USER_AI: variant === "off" ? undefined : createMockInference(env.WEB_HYPERDRIVE.connectionString, caseId),
+      VICO_USER_AI: variant === "off" ? undefined : createMockInference(env.WEB_HYPERDRIVE.connectionString, caseId, trace),
       VICO_USER_AI_POLICY: variant === "missing-policy" ? undefined : variant === "invalid-policy" ? "{}"
         : JSON.stringify(variant === "rotated-quota" ? { ...policy, perUserDailyCalls: 1 } : policy),
       VICO_USER_AI_ADMISSION_KEY: variant === "missing-approval" ? undefined : variant === "bad-approval" ? "short"
@@ -38,7 +39,6 @@ export default {
         : variant === "wrong-identity" ? "synthetic-unexpected-identity-key-do-not-admit" : stableKey,
     };
     // Static, fixture-only phase markers; no request identifiers or content.
-    const trace = request.method === "POST" && new URL(request.url).pathname === "/en/consultant";
     if (trace) console.info("U5_PHASE worker-enter");
     try {
       const response = await app.fetch(request, configured, context);
