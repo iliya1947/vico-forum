@@ -43,41 +43,20 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U4 coordinator PASS. U4 accepted exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb`; F01–F07 CLOSED. **U5 active under Business-Лёва** in draft #416, base accepted U4, empty setup head `820a1923408df82f6a271058ae392d6c186beaba`; U6 blocked until independent PASS U5. [U4 review](stages/user-ai/U4-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U4 accepted. **U5 author handoff** в #416, stable exact head `8867f21b0a310e10143e8a9b6864407031726f86`. Нужен назначенный независимый координатор; coordinator PASS ещё не присвоен. U6 blocked. [Результат U5](stages/user-ai/U5-RESULT.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U4 PASS / U5 active
+## User AI — U5 author handoff / independent review pending
 
-**Самостоятельная задача №2: U4 accepted; ownership transferred to Business-Лёва for U5/U6.**
-
-### U4 final
-
-- Accepted U3 base: `d4be17cf363587c5fe31dffc5db0d648cebcc983`.
-- U4 coordinator PASS exact #414 head: `f93a602df6634285ab4960151f4fba09e72888cb`.
-- F01–F07 CLOSED.
-- Main CI `46748731760` #10101: checks + database **SUCCESS**.
-- Main suite: **261/261 files, 3474/3474 tests PASS**; F07 wiring 2/2; unchanged visibility-pending 5/5; Lint/Typecheck/Build/UI-preview/migration metadata/Drizzle all PASS.
-- Real PG: **125/125 files, 2024/2024 tests PASS**; retrieval-index 21/21; retrieval-source 3/3; manifest 77 tables; runtime privileges/provisioning/credential/Worker smokes PASS.
-- Connected acceptance: **23/23 actually executing workflows SUCCESS**, active=0, failures=0; dedicated U4 browser #8 and U2 Consultant regression #32 included.
-- #414 remains intermediate stacked draft/no separate merge.
-
-### U5
-
-- Owner: **Business-Лёва**.
-- Draft implementation PR: **#416**.
-- Branch: `feature/user-ai-u5`.
-- Base: `feature/user-ai-u4` exact accepted U4 `f93a602df6634285ab4960151f4fba09e72888cb`.
-- Empty setup head: `820a1923408df82f6a271058ae392d6c186beaba`; changed files 0.
-- Scope: mockable Workers AI adapters, translation-priority/account-wide hard admission, bounded public evidence/provider input, grounded current-topic short explanation, stale/false-source rejection, privacy-safe egress and U4 fallback.
-- No production/external rollout authorization is implied. U6 remains blocked until independent coordinator PASS U5.
-- Business-Лёва cannot be the independent coordinator/final reviewer of his own U5/U6 work; reviewer must be assigned separately.
-
-Business-Мира's direct User AI assignment ended at U4 PASS unless explicitly reassigned. Ада has no U5/U6 assignment. Tasks #1/#3 remain separate.
-
-**Информация не проверена:** actual production `vico_forum_migrator` first-time pgvector extension capability; remains U6 prerequisite.
-
+- Автор U5 — **Business-Лёва**; implementation draft **#416**, `feature/user-ai-u5`.
+- Stable exact head: `8867f21b0a310e10143e8a9b6864407031726f86`.
+- Base — принятый U4 `f93a602df6634285ab4960151f4fba09e72888cb`; [U4 review](stages/user-ai/U4-REVIEW.md).
+- Полный author self-check завершён; реализация и границы локально проверенного описаны в [U5-RESULT.md](stages/user-ai/U5-RESULT.md).
+- **Независимый координатор ещё не назначен.** Business-Лёва не выполняет coordinator/final review собственной реализации. Business-Мира и Ада не переназначаются автоматически.
+- Следующий переход — назначенный независимый coordinator review U5 на этом head, затем применимые CI/connected checks. **U6 blocked до coordinator PASS U5**.
+- External provider/production activation не разрешена этим handoff. Фактическая production pgvector/migrator capability остаётся непроверенной U6/Stage-6 границей.
 
 ## Зафиксированные три направления AI-блока
 
@@ -87,7 +66,7 @@ Business-Мира's direct User AI assignment ended at U4 PASS unless explicitly
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U1–U4 приняты; U4 PASS на `f93a602df6634285ab4960151f4fba09e72888cb`. U5/U6 переданы Business-Лёве; U5 активен в draft #416 на empty setup head `820a1923408df82f6a271058ae392d6c186beaba`; независимый U5 reviewer ещё не назначен. Общий смешанный embedded-AI technical planning не возобновляется. Admin/Moderation AI остаётся отдельной задачей №3. ChatGPT-control ведётся текущей Мирой отдельно.
+User AI: U5 передан Business-Лёвой на независимый checkpoint в #416; актуальный head и переход указаны выше. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept

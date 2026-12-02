@@ -39,3 +39,5 @@
 16. 29.11.2026 — после coordinator PASS Stage B активирован Stage C ChatGPT-control. Создан stacked draft implementation PR `#405` (`feature/chatgpt-forum-control-stage-c`) поверх `#402`; стартовый commit не меняет implementation diff. По прямому назначению владельца Stage C передан Лёве; Stage D заблокирован до coordinator PASS Stage C.
 
 17. 29.11.2026 — Лёва завершил реализацию и проверку исходников ChatGPT-control Stage C в #405 на `24d1d32cce0771b2fdca379ff4b1619a908bc02c` и передал результат Мире на coordinator checkpoint. [Итог](stages/C/RESULT.md)
+
+18. 02.12.2026 — Business-Лёва реализовал User AI U5 и передал #416 на stable exact head `8867f21b0a310e10143e8a9b6864407031726f86` для независимого coordinator checkpoint. Общий provider admission, mockable Workers AI и grounded current-topic path прошли author self-check; coordinator PASS ещё не присвоен, U6 blocked. [Результат U5](stages/user-ai/U5-RESULT.md).

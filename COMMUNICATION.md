@@ -161,3 +161,7 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 ## Stage H — author handoff
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
+
+## User AI U5 — author handoff
+
+Business-Лёва передал #416 на stable exact head `8867f21b0a310e10143e8a9b6864407031726f86` поверх принятого U4. Самопроверка завершена; [source map, локальные проверки и непроверенные границы](stages/user-ai/U5-RESULT.md). Требуется назначить независимого координатора U5. Автор не проводит собственный checkpoint; U6 blocked до coordinator PASS U5. CI/connected checks и external rollout автор не запускал.
