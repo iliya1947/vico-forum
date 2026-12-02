@@ -1123,3 +1123,7 @@ Business-Мира checkpoint 2: **HOLD** on #416 exact head `268eeb96bfb0d7cb934
 ### Mandatory author self-check before handoff
 
 After all F04–F06 fixes, re-read the complete U1–U5 result and the entire current U5 blast radius. Re-run same-class contradiction scans for direct-query identity/replay, all route-param builders/validators, provider settlement/admission acknowledgment paths, provider egress/currentness/fallback and migration/privilege reverse consumers. Fix every confirmed current-scope source defect before one stable exact #416 handoff to Business-Мира. Coordinator CI/acceptance must not be launched or analyzed by Ada. U6 blocked.
+
+## U5 correction 2 — author handoff (02.12.2026)
+
+Aggregate F04–F06 и два дополнительных исправления опубликованы в #416 на exact head `b13dd259b555bdff5b046df9b581889d941aa5af`. Авторский результат и границы проверки: [U5-RESULT.md](../stages/user-ai/U5-RESULT.md). Следующий агент — Business-Мира; U5 не PASS, U6 заблокирован. CI/acceptance автор не запускала.
