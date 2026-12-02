@@ -3,7 +3,7 @@
 # User AI — product concept
 
 Дата: 28.11.2026.
-Статус: основные product decisions по User Consultant утверждены владельцем; technical planning не начато.
+Статус: основные product decisions по User Consultant утверждены владельцем; technical plan принят, реализация идёт stacked U1→U6.
 
 ## 1. Роль User Consultant
 
