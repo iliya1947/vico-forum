@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `ab5d77c859e63428b4f4794c39479f1cf81497db`. Complete consolidated correction package addressed; author corrective diff source-checked. P3 HOLD; corrected-head review and full CI pending.
+- Активно: **P3 interaction matrix — Лена (second consolidated correction), Draft #412** reviewed exact `ab5d77c859e63428b4f4794c39479f1cf81497db`. Coordinator CI `46880139503`: pre-Test checks/database PASS, Test 11 failed / 3822 passed; all 11 classified. Package: `stages/P3-SECOND-CORRECTION.md`. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -256,3 +256,11 @@ Not defects / no scope expansion:
 - Source-check: inspected all corrective hunks, affected route/action contracts, UI controls, parsing/publication paths, cursor handling, actor lifecycle and prior regression assertions. Additional checks explicitly cover foreign Origin rejection, exact body restoration after failed image removal, and blocked-post collapse upon reentry. No suppression or invented handlers. Both error journals updated.
 - **Execution unverified:** Lena did not run lint, typecheck, tests, build, CI or browser. None of the 19 previous failures is claimed closed by runtime evidence on the new head.
 - **Next: Мира**, corrected-head whole-scope/blast-radius review followed by full applicable coordinator CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
+
+### P3 second consolidated correction — active
+
+- Reviewed #412 exact `ab5d77c859e63428b4f4794c39479f1cf81497db`.
+- CI `46880139503`: Lint/Typecheck/P0-P1 proofs/database SUCCESS; Test 11 failed / 3822 passed; Build/UI-preview Build skipped behind Test.
+- Complete failure classification and Lena assignment: `stages/P3-SECOND-CORRECTION.md`.
+- Lena returns one new stable exact #412 head without CI; Mira then repeats whole corrective-diff/blast-radius review before rerun.
+- P3 HOLD. P4/P5/Stage 6 not started.
