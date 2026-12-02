@@ -64,7 +64,7 @@
 
 ### Next
 
-Ада fixes F01–F03 in one cycle, preserves other U5 behavior and U4 base, adds the U5 connected workflow/fixtures, performs whole U1–U5 author re-audit and hands one stable exact #416 head. No partial handoff. Business-Мира repeats the full exact-head source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
+Ада fixes F01–F03 in one cycle, preserves other U5 behavior and U4 base, adds the U5 connected workflow/fixtures, performs whole U1–U5 author re-audit and hands one stable exact #416 head. No partial handoff. **Author work-in-progress, 02.12.2026:** detached correction candidate `68b6141abf2775b3b023fa14bc0432b928072b2c` (not published to #416); F01/F02 durable parent/child settlement and independent pinned identity namespace, F03 built-Worker/PG/Chromium mock-inference-only harness, associated Search GET affordance/direct-turn keepAlive/late session checks. Python harness syntax checked on its exact unchanged blob; SQL/schema/snapshot/manifest structural consistency checked for both new columns and identity proof constraint, no prior table drift by normalized comparison. Full author re-audit and isolated provider lifecycle checks remain incomplete; pinned dependencies and connected runtime not available locally. **Next remains Ада: finish self-check and any corrections before publishing/handoff.** Business-Мира repeats the full exact-head source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
 
 External provider/production activation remains forbidden without the separate U6/owner gate. Tasks #1/#3 remain separate.
 
