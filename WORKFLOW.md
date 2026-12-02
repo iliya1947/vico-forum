@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (execution gate), Draft #412** exact `8f1e204f4ec4a422e5313037655192782813af47`. Seventh corrected-head coordinator source/blast-radius review is **PASS**; no open source finding remains. Execution is still unverified. P3 HOLD; next allowed step is coordinator CI on this exact head; no P4/P5.
+- Активно: **P3 interaction matrix — Мира (browser/connected acceptance gate), Draft #412** exact `8f1e204f4ec4a422e5313037655192782813af47`. Source/blast-radius review PASS. Coordinator CI `46981365279` PASS: checks/database SUCCESS, 296/296 files and 3834/3834 tests, production/UI-preview builds and parity PASS. P3 HOLD only for applicable `run:acceptance` on this same exact head; no P4/P5 before coordinator PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
