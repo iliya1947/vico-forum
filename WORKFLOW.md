@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (seventh consolidated correction), Draft #412** exact to correct `33182e33f827035d183484c9661b68d3192dd33d`. One package must close **P3-F43 / P3-F44 / P3-F45**; full evidence, boundaries and done criteria: `stages/P3-SEVENTH-CORRECTION.md`. No partial handoff, no CI/browser acceptance, no P4/P5. Next owner after one stable corrected head: Mira.
+- Активно: **P3 interaction matrix — Мира (seventh corrected-head checkpoint), Draft #412** exact `8f1e204f4ec4a422e5313037655192782813af47`. All three F43/F44/F45 corrections implemented and source-checked; renewed coordinator review before execution. P3 HOLD; no P4/P5.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -417,3 +417,9 @@ Not defects / no scope expansion:
 - Draft #412 exact `33182e33f827035d183484c9661b68d3192dd33d`; P2 base unchanged. Three commits, two test files, +50 −13. X01-R2 conflict and refresh checked in sequential phases with a controlled loader gate; F41 current priority CAS and replacement form readiness; F42 current Help results/draft/idle enabled publication. Local timeout budgets reconciled; no product changes.
 - Full scope and source self-check: `stages/P3-SIXTH-CORRECTION.md`. Execution unverified.
 - **Next: Мира** — independent corrected-head review and applicable CI. Lena STOP. P3 HOLD; P4/P5/Stage 6 not started. Explicit future ownership of P4/P5 by Лёва preserved.
+
+### P3 seventh consolidated correction handoff — Лена → Мира
+
+- Draft #412 exact `8f1e204f4ec4a422e5313037655192782813af47`; P2 base unchanged. One commit, one test file, +52 −11. Note v4 and stale Decision recovery, Decision v5 resolved, Appeal resolved/overturned with committed rendering and one-event History checks. Local timeout budget reconciled. No product changes; unrelated test scenarios unchanged by exact comparison.
+- Full scope and source self-check: `stages/P3-SEVENTH-CORRECTION.md`. Execution unverified.
+- **Next: Мира** — renewed corrected-head source/blast-radius review and applicable CI. Lena STOP; P3 HOLD; P4/P5 assigned to Лёва, not started.
