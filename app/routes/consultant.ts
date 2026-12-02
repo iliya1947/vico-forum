@@ -83,7 +83,6 @@ export async function action({ request, context }: { request: Request; context: 
       if (disclosureUnchanged && provider?.replayStatus) {
         return Response.json({ status: provider.replayStatus }, { status: 202, headers: privacy });
       }
-      if (provider?.replayStatus && !disclosureUnchanged) result = await fallback();
     }
     if (request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     return Response.json(result, { headers: privacy });

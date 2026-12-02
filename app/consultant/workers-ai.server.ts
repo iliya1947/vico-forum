@@ -131,7 +131,10 @@ export class WorkersAiProvider {
     let account: string | undefined, occurrenceKey: string | undefined, identityKeyProof: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      if (lookupSignal?.aborted || !await this.current()) return null;
+      if (lookupSignal?.aborted || !await this.current()) {
+        if (purpose === "document") throw new RetrievalAdmissionDeferredError("Document admission unavailable");
+        return null;
+      }
       const ids = purpose === "query" || purpose === "generation" ? await this.interactiveIdentity(query) : null;
       if ((purpose === "query" || purpose === "generation") && !ids) return null;
       account = ids?.account ?? await this.identity("account");
