@@ -441,7 +441,9 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(adapter.search).toHaveBeenLastCalledWith("EPIPE", 50);
   });
 
-  it.each(["discovery", "editor"] as const)("revalidates %s evidence after the U5 request-side admission close", async surface => {
+  it.each([
+    ["discovery", false], ["discovery", true], ["editor", false], ["editor", true],
+  ] as const)("revalidates %s evidence after the U5 request-side admission close (mutated=%s)", async (surface, mutated) => {
     const env = setup();
     const sources = [{ ...source("selected-public-topic"), sectionId: null }];
     const adapter = withRetrieval(env, sources);
@@ -464,17 +466,24 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       // The initial ranking used current evidence. Simulate hiding it
       // specifically between the result construction and the late gate.
       expect(adapter.readSnapshot).toHaveBeenCalled();
-      sources.length = 0;
+      if (mutated) sources.length = 0;
       await close();
     });
     const result = surface === "discovery"
       ? await ask(env, "Find a topic about EPIPE")
       : await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
     expect(end).toHaveBeenCalled();
-    expect(result.kind).toBe("fallback");
-    expect(result.cards.every(card => !card.evidence && !card.labelKey.startsWith("retrievalSuggested"))).toBe(true);
-    expect(JSON.stringify(result)).not.toContain("selected-public-topic");
-    expect(result.moreHref).toBeUndefined();
+    if (mutated) {
+      expect(result.kind).toBe("fallback");
+      expect(result.cards.every(card => !card.evidence && !card.labelKey.startsWith("retrievalSuggested"))).toBe(true);
+      expect(JSON.stringify(result)).not.toContain("selected-public-topic");
+      expect(result.moreHref).toBeUndefined();
+    } else {
+      expect(result.kind).toBe("navigation");
+      expect(result.cards[0]).toMatchObject(surface === "discovery"
+        ? { labelKey: "retrievalRelatedTopic", href: "/en/topics/selected-public-topic", evidence: "EPIPE" }
+        : { labelKey: "retrievalSuggestedTag", href: "/en/tags/node" });
+    }
     expect(adapter.readSnapshot).toHaveBeenCalledTimes(2);
   });
 

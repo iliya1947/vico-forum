@@ -107,6 +107,16 @@ describe("shared account Workers AI reservation", () => {
     expect(await admission.reserve({ ...interactive(101), subjectKey: another, consultationKey: k(6), turnKey: k(7) })).toBe(true);
   });
 
+  it("also enforces physical-call quota within a single admitted turn", async () => {
+    const admission = new WorkersAiAdmissionStore(db, { ...policy, perUserDailyCalls: 1 });
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true);
+    await admission.complete(account, k(100), proof);
+    expect(await admission.reserve({ ...interactive(101), purpose: "generation" })).toBe(false);
+    await admission.endTurn(account, turn, proof);
+    expect(await counters()).toMatchObject({ turns: 1, calls: 1 });
+  });
+
   it("bounds no-call turn attempts across consultation IDs and verifies the parent subject", async () => {
     const admission = new WorkersAiAdmissionStore(db, { ...policy, perUserDailyCalls: 1 });
     expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
