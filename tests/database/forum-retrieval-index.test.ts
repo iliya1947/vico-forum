@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DrizzleForumRepository } from "../../db/forum-repository";
 import { ForumService } from "../../db/forum-service";
 import { ForumRetrievalIndex, RETRIEVAL_MAX_ATTEMPTS, createForumFixtureSemanticLookup, readForumRetrievalSnapshot } from "../../db/forum-retrieval-index";
@@ -849,14 +849,17 @@ it("U5 uses one registered vector space for admitted document and query adapters
     expect(payload).toHaveProperty("input", ["task: search result | query: " + expected]);
     return { data: [{ embedding: vector }] };
   } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", admission, actor, async () => true));
-  const hits = await lookup("paraphrase").lookup("forum", "paraphrase", new AbortController().signal);
-  expect(hits.map(hit => hit.topicId)).toEqual([f.topicId]);
-  // Direct Search and Help share the same query embedding occurrence, not
-  // results or scope. A distinct query can still use the shared provider.
-  expect(await lookup("paraphrase").lookup("help", " paraphrase ", new AbortController().signal)).toEqual([]);
-  expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
-  expect(await lookup("independent").lookup("help", "independent", new AbortController().signal)).toEqual([]);
-  expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
+  const clock = vi.spyOn(Date, "now").mockReturnValue(1_796_000_000_000);
+  try {
+    const hits = await lookup("paraphrase").lookup("forum", "paraphrase", new AbortController().signal);
+    expect(hits.map(hit => hit.topicId)).toEqual([f.topicId]);
+    // Direct Search and Help share the same query embedding occurrence, not
+    // results or scope. A distinct query can still use the shared provider.
+    expect(await lookup("paraphrase").lookup("help", " paraphrase ", new AbortController().signal)).toEqual([]);
+    expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
+    expect(await lookup("independent").lookup("help", "independent", new AbortController().signal)).toEqual([]);
+    expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
+  } finally { clock.mockRestore(); }
   expect((await index.readCurrent([f.topicId]))[0].source.title).toBe(f.title);
   await topicVisibility(f, true, 0);
   expect(await index.readCurrent([f.topicId])).toEqual([]);

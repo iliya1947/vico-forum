@@ -229,6 +229,22 @@ describe("Workers AI hard boundary", () => {
     expect(t.admission.complete).toHaveBeenCalledOnce();
   });
 
+  it("reconciles document admission when the outer indexing deadline wins before dispatch", async () => {
+    const t = setup();
+    let release!: (allowed: boolean) => void;
+    vi.mocked(t.admission.startDispatch).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const signal = new AbortController();
+    const work = t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }],
+      { occurrence: "doc-abort", revalidate: async () => true, signal: signal.signal });
+    const outcome = work.catch(error => error);
+    await vi.waitFor(() => expect(t.admission.startDispatch).toHaveBeenCalledOnce());
+    signal.abort();
+    release(true);
+    expect(await outcome).toBeInstanceOf(RetrievalFixtureRetryableError);
+    expect(t.run).not.toHaveBeenCalled();
+    expect(t.admission.complete).toHaveBeenCalledOnce();
+  });
+
   it("keeps a bound lookup's aborted admission continuation alive without dispatching", async () => {
     const t = setup();
     let release!: (allowed: boolean) => void;

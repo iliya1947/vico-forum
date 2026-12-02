@@ -169,12 +169,14 @@ describe("U5 durable request-finished and physical-settlement state", () => {
     const admission = store();
     expect(await admission.beginTurn(account, subject, consultation, turn, proof, token(turn))).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true);
+    expect(await admission.startDispatch(account, k(100), proof, token(k(100)))).toBe(true);
     const generation = { ...interactive(101), purpose: "generation" as const };
     expect(await admission.reserve(generation)).toBe(false); // physical child still pending
     await admission.complete(account, k(100), proof, token(k(100)));
     expect(await admission.beginTurn(account, subject, consultation, turn, proof, token(turn))).toBe("in-progress");
     expect(await admission.beginTurn(account, subject, consultation, k(5), proof, token(k(5)))).toBe("in-progress");
     expect(await admission.reserve(generation)).toBe(true);
+    expect(await admission.startDispatch(account, k(101), proof, token(k(101)))).toBe(true);
     await admission.endTurn(account, turn, proof, token(turn));
     expect(await admission.beginTurn(account, subject, consultation, turn, proof, token(turn))).toBe("in-progress");
     expect(await admission.reserve(interactive(102))).toBe(false);
@@ -188,6 +190,7 @@ describe("U5 durable request-finished and physical-settlement state", () => {
     const admission = store();
     expect(await admission.beginTurn(account, subject, consultation, turn, proof, token(turn))).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true);
+    expect(await admission.startDispatch(account, k(100), proof, token(k(100)))).toBe(true);
     await Promise.all([store().endTurn(account, turn, proof, token(turn)), store().complete(account, k(100), proof, token(k(100)))]);
     expect(await admission.beginTurn(account, subject, consultation, turn, proof, token(turn))).toBe("completed");
     await admission.complete(account, turn, proof, token(turn)); // not a child capability
@@ -234,6 +237,17 @@ describe("U5 durable request-finished and physical-settlement state", () => {
     await admission.complete(account, k(101), proof, token(k(101)));
     await admission.endTurn(account, k(5), proof, token(k(5)));
     expect(await counters()).toMatchObject({ turns: 2, calls: 2, reserved: "20" });
+  });
+
+  it("finishes an owned unarmed child on request close without refunding or permitting late dispatch", async () => {
+    const admission = store();
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof, token(turn))).toBe("started");
+    expect(await admission.reserve(interactive(100))).toBe(true);
+    await admission.endTurn(account, turn, proof, token(turn));
+    expect(await admission.startDispatch(account, k(100), proof, token(k(100)))).toBe(false);
+    expect(await admission.observeTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await counters()).toMatchObject({ calls: 1, turns: 1, reserved: "10" });
+    expect((await pool.query("select count(*)::int as n from workers_ai_attempts where completed_at is null")).rows[0].n).toBe(0);
   });
 
   it("database-rejects a raw or malformed namespace proof", async () => {
@@ -312,6 +326,11 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
       expect(second.replayStatus).toBe("in-progress");
       expect(newCalls).toBe(0);
       if (purpose === "query") {
+        clock.mockReturnValue(1_796_000_060_000);
+        const sameAfterMinute = next("same-after-minute");
+        expect(await invoke(sameAfterMinute, " OAuth ")).toEqual([]);
+        expect(sameAfterMinute.replayStatus).toBe("in-progress");
+        expect(newCalls).toBe(0);
         const independent = next("independent");
         expect(await invoke(independent, "independent query")).toEqual(vector);
         expect(independent.replayStatus).toBeNull();
