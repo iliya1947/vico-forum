@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { connectedReadDescriptors } from "./task-tool-contract";
+import { connectedReadDescriptors, taskStatusDescriptor } from "./task-tool-contract";
 import { readToolNames } from "./read-tool-contract";
 import { inspectionToolNames } from "./inspection-tool-contract";
-import { writeToolNames } from "./write-tool-contract";
+import { writeToolNames, writeToolDescriptor } from "./write-tool-contract";
 import { isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { projectRead, readProjections } from "./read-projections";
@@ -21,6 +21,18 @@ describe("Stage C read and preparation contracts", () => {
       expect(names).not.toContain(name);
       expect(isReadTransportRequest(request(name, { taskId: id, targetIndex: 0, stepIndex: 0 }))).toBe(false);
     }
+  });
+
+  it("publishes MCP 2025-11-25 object-root schemas for every connected tool", () => {
+    for (const tool of [...connectedReadDescriptors, ...writeToolNames.map(writeToolDescriptor)]) {
+      expect(tool.inputSchema).toMatchObject({ type: "object" });
+      expect(tool.outputSchema).toMatchObject({ type: "object" });
+    }
+    const variants = taskStatusDescriptor.outputSchema.anyOf;
+    expect(variants).toHaveLength(2);
+    expect(variants[0].required).toEqual(["requestId", "status", "code"]);
+    expect(variants[1].required).toEqual(["taskId", "mode", "transport", "targets", "nextCursor"]);
+    expect(variants.every(schema => schema.type === "object" && schema.additionalProperties === false)).toBe(true);
   });
 
   it("rejects caller authority and hashes argument content independently of property order", async () => {
