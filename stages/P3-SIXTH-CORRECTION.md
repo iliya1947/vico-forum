@@ -115,3 +115,18 @@ Before returning work to Mira:
 - F42: the similar-results -> publish boundary checks navigation/revalidation idle, no route errors, actual current visible form with aria-busy=false, exact result link, retained title/body/tags, and the real enabled createHelpQuestion submit control. Combined 10s wait replaces previous 10s results + default 1s submit wait, no increased enclosing Help budget. Publication/selected-answer/solved/read-back assertions unchanged.
 - Source self-check: complete corrected SET-02, both P3 flows through terminal effects and all 3 patches reviewed against the original registration 409 effect/keyed form, Complaint action/keyed fetcher form and Help navigation/MarkdownEditor/submit contracts. Only these two tests changed; no product code, global configuration, sleeps or retries. Main PROJECT/PROJECT_STATE unchanged from full read in prior correction.
 - **Execution unverified:** no test/CI/build/browser run by Lena. The controlled conflict/refresh sequence and committed readiness require independent runtime verification. Next: Mira, complete corrected-head source/blast-radius review and applicable CI. P3 HOLD; Lena STOP; P4/P5/Stage 6 not started.
+
+
+## Coordinator corrected-head review — Мира
+
+- Stable reviewed #412 exact: `33182e33f827035d183484c9661b68d3192dd33d`; accepted P2 base unchanged.
+- Predecessor→corrected increment: exactly **3 commits, 2 test files, +50 −13**.
+- Reviewed all three commit patches, complete corrected SET-02 scenario, complete affected Complaint priority flow, complete Help similar→publication flow, their shared local helpers and unchanged product route/view contracts.
+- X01-R2 preserves the real action and explicit product revalidation, but no longer requires transient alert and terminal refreshed DOM in one snapshot. It still proves initial v7 values, one stale v7 write with both flags, real conflict UI, reads `[7,8]`, stale-form detachment, terminal v8 Google OFF/email ON/save enabled and no replay.
+- F41 preserves both actual priority mutations, exact v2/v3 loader facts, keyed form replacement, CAS expectedVersion, selected override and enabled terminal submit. Only local bounded readiness budgets and the enclosing scenario budget changed.
+- F42 reacquires the current Help form after the similar-question action and proves terminal route/form/editor readiness plus the real enabled `createHelpQuestion` button before clicking it. Publication, selected-answer, solved-state and read-back assertions remain intact.
+- Existing real SET-02 Chromium and Complaint browser acceptance are consistent with the corrected phase boundaries. No product defect was established.
+- No product code, schema, dependency, public contract, global timeout/config, arbitrary sleep/retry or assertion weakening was introduced.
+- Prior same-class scan remains valid outside the local corrections because no shared helper or unrelated interaction flow changed.
+- **Coordinator source/blast-radius review: PASS. Execution unverified.**
+- No CI, tests, build or browser acceptance was run in this review subtask. Next allowed action is Mira coordinator CI on this exact head; browser/connected acceptance follows only after the CI gate.
