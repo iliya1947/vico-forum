@@ -1,4 +1,5 @@
 import { debitControlBudget } from "./budget.server";
+import { readArtifactByteLimit, readResultByteLimit } from "./read-result-limits";
 import { isComplaintWriteTool, prepareComplaintCommand, applyComplaintCommand, ComplaintCommandStale, type ComplaintPreparation } from "../../db/complaint-command";
 import { selectPreparedComplaint, complaintReceipt, verifyComplaintEffect, advanceComplaintPreparation, type ComplaintCausalEffect } from "./complaint-command.server";
 import { ComplaintConflictError, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
@@ -1225,21 +1226,33 @@ export class PostgresOverviewRequests {
 
   /** Only the successful claimant calls this, once. The canonical reader runs
    * under fresh delegation locks; no external HTTP call belongs in read().
-   * A failure or lost acknowledgement leaves started intact, not retryable. */
+   * A known size rejection is terminal. An unexpected failure or lost
+   * acknowledgement leaves started intact, not retryable. */
   completeOverview(id: string, read: (grant: ForumControlGrant, request: ReadTransportRequest) => Promise<OverviewOutcome>): Promise<OverviewRequestRow | null> {
     return this.withRequest(id, undefined, async (row, grant) => {
       if (row.commandId || row.expired || !row.startedAt || row.finishedAt) return null;
-      const outcome = await read(grant, await this.requestInput(row));
+      let outcome = await read(grant, await this.requestInput(row));
       let result: string | null = null;
+      let artifact: { id: string; data: Record<string, unknown> } | undefined;
+      let artifactJson: string | null = null;
       if (outcome.status === "read-ok") {
         if (!isRecord(outcome.result)) throw new Error("Invalid canonical overview result");
         result = JSON.stringify(outcome.result);
-        if (new TextEncoder().encode(result).byteLength > 65536) throw new Error("Oversized canonical overview result");
+        artifact = outcome.artifact;
+        artifactJson = artifact ? JSON.stringify(artifact.data) : null;
+        const resultTooLarge = new TextEncoder().encode(result).byteLength > readResultByteLimit;
+        const artifactTooLarge = artifactJson !== null &&
+          new TextEncoder().encode(artifactJson).byteLength > readArtifactByteLimit;
+        if (resultTooLarge || artifactTooLarge) {
+          // This is a known local read/preparation rejection, NOT an
+          // uncertain domain effect. Close the claimed request atomically
+          // without publishing a usable partial task or retaining its data.
+          outcome = { status: "conflict", code: artifactTooLarge ? "artifact-too-large" : "result-too-large" };
+          result = null;
+          artifact = undefined;
+          artifactJson = null;
+        }
       }
-      const artifact = outcome.status === "read-ok" ? outcome.artifact : undefined;
-      const artifactJson = artifact ? JSON.stringify(artifact.data) : null;
-      if (artifactJson && new TextEncoder().encode(artifactJson).byteLength > 262144)
-        throw new Error("Oversized forum control artifact");
       const saved = await this.db.query<OverviewRequestRow>(
         "update forum_control_request set finished_at=clock_timestamp(),outcome=$2,result=$3::jsonb,outcome_code=$4," +
         "artifact_id=$5,artifact=$6::jsonb,artifact_expires_at=case when $5::uuid is null then null else clock_timestamp()+interval '24 hours' end " +
