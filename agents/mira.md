@@ -7,6 +7,6 @@
 - Coordinator CI `46890452664`: Lint SUCCESS; Typecheck SUCCESS; P0/P1 browser-import proofs SUCCESS; database SUCCESS; Test FAILURE with 6 failed / 3827 passed tests in one failed file. Build/UI-preview Build are blocked behind Test.
 - Full Test log/stderr inspected. Prior /popular 405, duplicate keys and unhandled errors are gone.
 - Mira then scanned the complete interaction test for the already-proven loader/controller-state → React-DOM commit race instead of handing back only the six red lines. Four additional latent current-P3 defects were confirmed.
-- Third complete package is `stages/P3-THIRD-CORRECTION.md`: P3-F12…P3-F21, ten individually enumerated findings. Nine are test/harness synchronization defects (six red/three? package exact list controls); P3-F17 is the real automatic-generation convergence defect revealed after markTopicRead stopped providing incidental revalidation.
+- Third complete package is `stages/P3-THIRD-CORRECTION.md`: P3-F12…P3-F21, ten individually enumerated findings. Nine are test/harness synchronization defects (five red + four latent); P3-F17 is the sixth red failure and the real automatic-generation convergence defect revealed after markTopicRead stopped providing incidental revalidation.
 - Active: Lena owns all P3-F12…P3-F21 in one correction pass. After a new stable exact #412 head, Mira repeats whole corrective-diff/blast-radius review before any CI.
 - Build/UI-preview Build remain genuinely unverified until Test passes. P4/P5/Stage 6 not active. No merge/deploy.
