@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (third corrected-head coordinator checkpoint), Draft #412** exact `d949644d32b0fce119f76262778899d577d15f03`. All P3-F12…P3-F21 addressed together; additional state→DOM barriers source-reviewed. Runtime checks pending. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Лена (fourth consolidated correction), Draft #412** exact `d949644d32b0fce119f76262778899d577d15f03`. Mira completed the full current diagnostic before handoff: P3-F22…P3-F33 plus external required-CI blocker P3-X01 are assigned together in `stages/P3-FOURTH-CORRECTION.md`. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -294,3 +294,15 @@ Not defects / no scope expansion:
 - Reviewed all five commit patches and relevant actual control fields/keys, generation response/queue/status contracts and pagination paths. No other production changes, P2 changes, PLAN expansion or permission bypass.
 - **Execution unverified:** Lena did not run lint/typecheck/tests/build/browser/CI. In particular, F17 runtime convergence and all changed interaction scenarios require coordinator verification; source correction is not a runtime PASS.
 - **Next: Мира** — independent whole corrective-diff/blast-radius review, full applicable CI at the exact head. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
+
+
+### P3 fourth consolidated correction — assignment
+
+- Reviewed #412 exact `d949644d32b0fce119f76262778899d577d15f03`; accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`.
+- Coordinator CI `46905500146`: required static checks/database passed; Test failed only SET-02 while P3 interaction scenarios passed. Same-head failed-job rerun then passed SET-02 but exposed four P3 timing failures. Builds remain unverified behind Test.
+- Mira did not hand back the four red lines immediately. The diagnostic was split and completed first: all four failures to cause; full 3093-line/208-wait interaction-file scan for the same classes; outside-file blast-radius review across auth/header/presence, Help quick actions, Owner navigation, generation flow and SET-02.
+- After deduplicating the Complaint runtime symptom with its unsafe shared actor-switch helper, the complete current-P3 set is **12 unique findings P3-F22…P3-F33**. Seven are direct synthetic actor-transition lifecycle races, three are Help loader-state→DOM barriers, one is Owner navigation/router-state→DOM synchronization, and one is explicit-generation bounded convergence. No new product defect was established by this pass.
+- **P3-X01** is the independent SET-02 409 timing flake that already failed one required same-head CI and therefore blocks a reliable P3 gate unless stabilized. Current evidence classifies it as an external test blocker, not a Settings product defect.
+- Complete single package: `stages/P3-FOURTH-CORRECTION.md`. Lena owns all 13 correction items in one pass and returns one new stable exact #412 head without CI.
+- After Lena handoff, Mira repeats whole corrective-diff/blast-radius review of the new exact head. CI is forbidden until that source review has no open findings or unverified current scope.
+- P3 HOLD. P4/P5/Stage 6 not started.
