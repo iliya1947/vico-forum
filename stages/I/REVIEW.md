@@ -596,3 +596,67 @@ I-F01…I-F07 remain closed.
 Stage I is still not PASS. The pinned project compiler/typecheck and applicable
 coordinator CI/Forum-control acceptance have not been rerun on this head. Any
 implementation-head movement reopens source validation before checks.
+
+## Coordinator checks — final PASS on correction head
+
+Exact head: `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`
+Base: `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`
+
+The implementation head and accepted H base stayed unchanged throughout the coordinator
+runtime checkpoint.
+
+### Main CI — PASS
+
+Coordinator CI run `46957673938` completed **SUCCESS**. Both jobs are green:
+
+- `checks`: migration-history protection, lint, pinned TypeScript typecheck, tests,
+  application/preview builds, migration metadata and Drizzle schema parity all passed.
+  This runtime-closes I-F08.
+- `database`: clean PostgreSQL 17 migrations/constraints, production schema manifest
+  parity, runtime privilege probes, split-authority provisioning, credential
+  diagnostics/recovery/bootstrap, Workers build/smoke, Better Auth Complaints HTTP smoke,
+  SA04-J12 and SA05-2 all passed.
+
+### Connected acceptance — PASS
+
+All twelve path-applicable sibling regression workflows on this exact head completed
+**SUCCESS**: AUTH-05, Personal Mute/Block, SA-03, AP-10, Own topic title, Topic Watch,
+Topic Bookmarks, SA06, SA07, SA-01, AUTH-02b and SA08.
+
+Target Forum-control run `46957682207` had one initial failed job attempt. It reached all
+inherited A-H coverage and all five Stage-I cost samples, then stopped during the first
+repeated `/recover` of the lost-Actions-dispatch-ACK scenario while a local GitHub
+verification request was in progress. The sanitized harness exposed no lower-level
+exception, no `github-get-error`/`github-post-error` marker and no evidence of a second
+dispatch. The F04 block is byte-identical to the block that had already reached both
+Stage-I F04 markers on prior run `46940038672`; the I-F08/I-F09 correction did not change
+that block or the relevant recovery/store/GitHub transport implementation.
+
+Only the failed Forum-control job was rerun on the same exact head. The rerun job
+`143742974312` completed **SUCCESS** and explicitly reached:
+
+- `stage-i-dispatch-ack-status-only-once`;
+- `stage-i-oidc-reserve-webhook-race-once`;
+- `stage-i-recovery-requires-original-write-scope`;
+- `final-token-budget-native-count-1`;
+- final `original-session-termination`.
+
+Therefore the first failed attempt is a **non-reproduced acceptance-run interruption**;
+its exact lower-level cause is not exposed by the secret-safe harness and is not claimed.
+No current Stage-I implementation or deterministic acceptance defect is established from
+that attempt.
+
+### Final checkpoint result
+
+**Stage I coordinator PASS** on exact head
+`9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`.
+
+I-F01…I-F09 are closed. Source review, pinned project CI/database/build/ACL/migration
+checks, target Forum-control acceptance and all actually launched path-applicable
+regressions are complete on the stable head. No production/Stage-6 activation occurred.
+
+Next work belongs to the stacked finalization cycle: consolidate A→I into the first PR
+`#399`, then perform the final author self-check, Mira whole-feature review and an
+independent whole-feature review on one stable exact head. Because Лёва authored G/H/I,
+he cannot be the independent reviewer of the assembled feature.
+
