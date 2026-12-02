@@ -408,22 +408,39 @@ describe("P3 real Complaint and Attention interactions",()=>{
       expect((await activity()).status).toBe(204);
       expect((await activity()).status).toBe(204);
       fireEvent.click(await visible('a[href='+JSON.stringify(casePath+"/review")+']'));
-      const decision=await waitFor(()=>intentForm("decision"));
+      const {decision,note}=await waitFor(()=>{
+        expect(f.router.state.location.pathname).toBe(casePath+"/review");
+        expect(review()).toMatchObject({id:caseId,state:"open",version:3,notes:{total:0}});
+        const current=element(".complaint-review");
+        const decision=intentForm("decision",current,{expectedVersion:"3"});
+        const note=intentForm("note",current);
+        expect(element("button[type=submit]",decision)).toBeEnabled();
+        expect(element("button[type=submit]",note)).toBeEnabled();
+        return {decision,note};
+      },{timeout:10_000});
       fireEvent.change(element('select[name="outcome"]',decision),{target:{value:"not-confirmed"}});
       fireEvent.change(element('textarea[name="reasoning"]',decision),{target:{value:"P3 public reasoning"}});
-      const note=intentForm("note");
       fireEvent.change(element('textarea[name="body"]',note),{target:{value:"P3 confidential note"}});
       await clickSubmit(note);
-      await waitFor(()=>expect(review()).toMatchObject({version:4,notes:{total:1}}));
       const stale=await waitFor(()=>{
-        const form=intentForm("decision");
+        expect(review()).toMatchObject({id:caseId,state:"open",version:4,
+          notes:{total:1,items:[{body:"P3 confidential note"}]}});
+        expect(f.router.state.errors).toBeNull();
+        const current=element(".complaint-review");
+        expect(within(current).getByText("P3 confidential note",{exact:true})).toBeVisible();
+        const currentNote=intentForm("note",current);
+        expect(element('textarea[name="body"]',currentNote)).toHaveValue("");
+        expect(element("button[type=submit]",currentNote)).toBeEnabled();
+        const form=intentForm("decision",current,{expectedVersion:"3"});
         expect(element("button[type=submit]",form)).toBeDisabled();
+        expect(selectElement('select[name="outcome"]',form).value).toBe("not-confirmed");
         expect(element('textarea[name="reasoning"]',form)).toHaveValue("P3 public reasoning");
+        expect(element('[role="alert"] button',form)).toBeVisible();
         return form;
-      });
+      },{timeout:10_000});
       fireEvent.click(element('[role="alert"] button',stale));
       const recovered=await waitFor(()=>{
-        const form=intentForm("decision");
+        const form=intentForm("decision",element(".complaint-review"),{expectedVersion:"4"});
         expect(element('input[name="expectedVersion"]',form)).toHaveValue("4");
         expect(selectElement('select[name="outcome"]',form).value).toBe("not-confirmed");
         expect(element('textarea[name="reasoning"]',form)).toHaveValue("P3 public reasoning");
@@ -432,7 +449,15 @@ describe("P3 real Complaint and Attention interactions",()=>{
         return form;
       });
       await clickSubmit(recovered);
-      await waitFor(()=>expect(review()).toMatchObject({state:"resolved",version:5,decision:{outcome:"not-confirmed"}}));
+      await waitFor(()=>{
+        expect(review()).toMatchObject({id:caseId,state:"resolved",version:5,
+          decision:{outcome:"not-confirmed",reasoning:"P3 public reasoning"}});
+        expect(f.router.state.errors).toBeNull();
+        expect(recovered).not.toBeInTheDocument();
+        const current=element(".complaint-review");
+        expect(current.querySelector('input[name="intent"][value="decision"]')).toBeNull();
+        expect(within(current).getByText("P3 public reasoning",{exact:true})).toBeVisible();
+      },{timeout:10_000});
       await f.go(complaintQueue());
       expect(attention().complaintQueue!.cases.some(row=>row.id===caseId)).toBe(false);
       await f.go(complaintQueue("group3"));
@@ -441,6 +466,8 @@ describe("P3 real Complaint and Attention interactions",()=>{
       const timeline=()=> (f.router.state.loaderData["routes/complaint-history"] as ComplaintHistoryData).timeline;
       expect(timeline().events.map(row=>row.kind)).toEqual(expect.arrayContaining(["submitted","priority-changed","review-started","noted","decided"]));
       expect(timeline().events.filter(row=>row.kind==="priority-changed").map(row=>row.priorityOverride)).toEqual([3,null]);
+      expect(timeline().events.filter(row=>row.kind==="noted")).toHaveLength(1);
+      expect(timeline().events.filter(row=>row.kind==="decided")).toHaveLength(1);
       expect(timeline().events.find(row=>row.kind==="submitted")?.reporterId).toBeNull();
       await switchTo("member","/en/notifications");
       await openNotice(caseId,"complaint-decision");
@@ -460,8 +487,13 @@ describe("P3 real Complaint and Attention interactions",()=>{
       },{timeout:10_000});
       await switchTo("moderator",complaintQueue("group2"));
       fireEvent.click(await visible('a[href='+JSON.stringify(casePath+"/appeals/"+appealId)+']'));
-      const resolution=await waitFor(()=>intentForm("resolve"));
-      expect(appealReview().appeal).toMatchObject({status:"pending",argument:"P3 participant appeal"});
+      const resolution=await waitFor(()=>{
+        expect(f.router.state.location.pathname).toBe(casePath+"/appeals/"+appealId);
+        expect(appealReview().appeal).toMatchObject({id:appealId,caseId,status:"pending",argument:"P3 participant appeal"});
+        const form=intentForm("resolve",element(".complaint-review"));
+        expect(element("button[type=submit]",form)).toBeEnabled();
+        return form;
+      },{timeout:10_000});
       expect(appealReview().appeal).not.toHaveProperty("appellant");
       const expand=within(await visible(".complaint-review")).getByRole("button",{name:"Show full message"});
       const appealContext=expand.closest("li")!;
@@ -471,11 +503,20 @@ describe("P3 real Complaint and Attention interactions",()=>{
       fireEvent.change(element('select[name="outcome"]',resolution),{target:{value:"overturned"}});
       fireEvent.change(element('textarea[name="reasoning"]',resolution),{target:{value:"P3 appeal result"}});
       await clickSubmit(resolution);
-      await waitFor(()=>expect(appealReview().appeal).toMatchObject({status:"resolved",outcome:"overturned"}));
+      await waitFor(()=>{
+        expect(appealReview().appeal).toMatchObject({id:appealId,caseId,status:"resolved",
+          outcome:"overturned",reasoning:"P3 appeal result",effectiveOutcome:"confirmed"});
+        expect(f.router.state.errors).toBeNull();
+        expect(resolution).not.toBeInTheDocument();
+        const current=element(".complaint-review");
+        expect(current.querySelector('input[name="intent"][value="resolve"]')).toBeNull();
+        expect(within(current).getByText("P3 appeal result",{exact:true})).toBeVisible();
+      },{timeout:10_000});
       await f.go(complaintQueue("group2"));
       expect(attention().complaintAppeals!.appeals.some(row=>row.id===appealId)).toBe(false);
       await f.go(casePath+"/history");
       expect(timeline().events.map(row=>row.kind)).toEqual(expect.arrayContaining(["appealed","appeal-resolved"]));
+      expect(timeline().events.filter(row=>row.kind==="appeal-resolved")).toHaveLength(1);
       await switchTo("member","/en/notifications");
       await openNotice(caseId,"complaint-appeal-result",appealId);
       await visible("[id="+JSON.stringify("appeal-"+appealId)+"]");
@@ -484,7 +525,7 @@ describe("P3 real Complaint and Attention interactions",()=>{
       await act(async()=>{await f.router.navigate(casePath+"/review");});
       await visible('.system-state[data-status="403"]');
     }finally{f.close();}
-  },100_000); // Four priority waits now allow 10s instead of 1s each.
+  },150_000); // Includes the bounded current-form and terminal mutation waits.
 
   it("updates all-reason priority settings through the real Owner form and re-reads automatic queue priority",async()=>{
     const f=await mount(complaintQueue(),"owner");
