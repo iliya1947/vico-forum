@@ -1,6 +1,5 @@
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import { readResultByteLimit } from "./read-result-limits";
-export { readResultByteLimit } from "./read-result-limits";
 
 type Scalar = "text" | "number" | "boolean" | "scalar";
 type Shape = Scalar | RecordShape | readonly [Shape];
