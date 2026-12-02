@@ -27,9 +27,15 @@ export class RetrievalFixtureRetryableError extends Error {}
  * can change independently of the source; defer without burning a retry. */
 export class RetrievalAdmissionDeferredError extends Error {}
 
+export interface RetrievalDocumentContext {
+  occurrence: string;
+  revalidate: () => Promise<boolean>;
+  signal?: AbortSignal;
+}
+
 export interface RetrievalFixtureProvider {
   readonly modelId: string;
-  embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]>;
+  embed(parts: readonly RetrievalInputPart[], context?: RetrievalDocumentContext): Promise<readonly number[]>;
 }
 
 const encoder = new TextEncoder();

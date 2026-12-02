@@ -1,4 +1,4 @@
-import { boundedRetrievalQuery, normalizeRetrievalVector, unsuitableText, RetrievalAdmissionDeferredError, RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
+import { boundedRetrievalQuery, normalizeRetrievalVector, unsuitableText, RetrievalAdmissionDeferredError, RetrievalFixtureRetryableError, type RetrievalInputPart, type RetrievalDocumentContext } from "../../db/forum-retrieval-document";
 import { USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, USER_AI_INDEX_MODEL, USER_AI_TIMEOUT_MS,
   validUserAiPolicy, validUserAiSecret, type UserAiAdmission, type UserAiPolicy, type UserAiPurpose } from "./provider-policy.server";
 import { CLOUDFLARE_M2M100_MODEL, type CloudflareWorkersAiRunner } from "../localization/cloudflare-m2m100-provider";
@@ -253,9 +253,11 @@ export class WorkersAiProvider {
           encoder.encode(input.text).length > envelope.maxSourceBytes) {
         throw new TranslationExecutionFailure("retryable", "provider-rate-limited", "Workers AI cost envelope unavailable");
       }
-      const result = await this.call(CLOUDFLARE_M2M100_MODEL, {
+      const work = this.call(CLOUDFLARE_M2M100_MODEL, {
         text: input.text, source_lang: input.source_lang, target_lang: input.target_lang,
       }, 0, 0, "translation", occurrence, revalidate, "", envelope.microNeurons);
+      this.hold(work);
+      const result = await work;
       if (result === null) throw new TranslationExecutionFailure("retryable", "provider-rate-limited", "Workers AI allowance unavailable");
       return result;
     } };
@@ -288,26 +290,32 @@ export class WorkersAiProvider {
     return signal.aborted ? [] : vector;
   }
 
-  embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]> {
+  embed(parts: readonly RetrievalInputPart[], context?: RetrievalDocumentContext): Promise<readonly number[]> {
     const work = this.documentEmbedding(parts, context);
     this.hold(work);
     return work;
   }
 
-  private async documentEmbedding(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]> {
+  private async documentEmbedding(parts: readonly RetrievalInputPart[], context?: RetrievalDocumentContext): Promise<readonly number[]> {
     if (!context || !parts.length || parts.length > 17 || parts.some(part => unsuitableText(part.text))) return [];
     const title = parts.find(p => p.kind === "title")?.text ?? "";
     const text = "title: " + utf8Prefix(title, 160) + " | text: " + utf8Prefix(parts.filter(p => p.kind !== "title").map(p => p.text).join("\n"), 650);
     const tokens = encoder.encode(text).length + this.policy.framingTokens;
     if (tokens > 1000) return [];
     const value = await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" }, tokens, 0,
-      "document", context.occurrence, context.revalidate);
+      "document", context.occurrence, context.revalidate, "", undefined, context.signal);
     if (value === null) throw new RetrievalFixtureRetryableError("Document inference unavailable");
     const items = record(value)?.data;
     return Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
   }
 
-  async generate(input: GroundedInput, revalidate: () => Promise<boolean>): Promise<GroundedOutput | null> {
+  generate(input: GroundedInput, revalidate: () => Promise<boolean>): Promise<GroundedOutput | null> {
+    const work = this.generateGrounded(input, revalidate);
+    this.hold(work);
+    return work;
+  }
+
+  private async generateGrounded(input: GroundedInput, revalidate: () => Promise<boolean>): Promise<GroundedOutput | null> {
     if (!this.actor || !this.turn || !input.evidence.length || input.evidence.length > 3 ||
         input.evidence.some(e => !/^e[0-2]$/u.test(e.id) || !e.text.trim() || unsuitableText(e.text)) ||
         unsuitableText(input.question) || /[\p{Cc}\p{Cs}\p{Cf}]/u.test(input.question) || !/^[A-Za-z0-9-]{2,64}$/u.test(input.locale)) return null;

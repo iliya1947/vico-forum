@@ -45,10 +45,14 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
    * requires the live lease and the exact random owner. An armed unresolved
    * reservation is never inferred settled from time or Worker termination. */
   private async recoverUndispatched(tx: Tx, accountKey: string, now: Date): Promise<void> {
-    await tx.execute(sql`UPDATE workers_ai_attempts SET completed_at=${now},
-      expires_at=greatest(expires_at,${replayExpiry(now)})
-      WHERE account_key=${accountKey} AND purpose<>'turn' AND completed_at IS NULL
-        AND dispatch_started_at IS NULL AND created_at<=${leaseCutoff(now)}`);
+    await tx.execute(sql`UPDATE workers_ai_attempts child SET completed_at=${now},
+      expires_at=greatest(child.expires_at,${replayExpiry(now)})
+      WHERE child.account_key=${accountKey} AND child.purpose<>'turn' AND child.completed_at IS NULL
+        AND child.dispatch_started_at IS NULL AND (child.created_at<=${leaseCutoff(now)}
+          OR EXISTS (SELECT 1 FROM workers_ai_attempts parent
+            WHERE parent.account_key=child.account_key AND parent.occurrence_key=child.turn_key
+              AND parent.purpose='turn' AND (parent.finish_requested_at IS NOT NULL
+                OR parent.completed_at IS NOT NULL OR parent.created_at<=${leaseCutoff(now)})))`);
     // Close expired request sides; the reserve/startDispatch fences forbid
     // further children once this request lease expires. Unknown armed children
     // still keep the parent unfinished. Limit each recovery batch.
@@ -75,11 +79,10 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     const row = (await tx.execute<{ state: UserAiTurnState }>(sql`
       WITH candidates AS (
         SELECT a.occurrence_key, a.completed_at IS NULL AND (
-          (a.finish_requested_at IS NULL AND a.created_at > statement_timestamp() - interval '60 seconds')
+          (a.finish_requested_at IS NULL AND a.created_at > statement_timestamp() - ${ADMISSION_LEASE_MS} * interval '1 millisecond')
           OR EXISTS (SELECT 1 FROM workers_ai_attempts child
             WHERE child.account_key=a.account_key AND child.turn_key=a.occurrence_key AND child.purpose<>'turn'
-              AND child.completed_at IS NULL AND (child.dispatch_started_at IS NOT NULL OR
-                child.created_at > statement_timestamp() - interval '60 seconds'))
+              AND child.completed_at IS NULL AND child.dispatch_started_at IS NOT NULL)
         ) AS busy
         FROM workers_ai_attempts a WHERE a.account_key=${accountKey} AND a.consultation_key=${consultationKey}
           AND a.purpose='turn'
@@ -140,7 +143,15 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
       const owned = await tx.execute(sql`UPDATE workers_ai_attempts SET finish_requested_at=coalesce(finish_requested_at,${now})
         WHERE account_key=${accountKey} AND occurrence_key=${turnKey} AND owner_token=${ownerToken}::uuid
           AND purpose='turn' AND completed_at IS NULL RETURNING 1`);
-      if (owned.rows.length) await this.finishTurn(tx, accountKey, turnKey, now);
+      if (owned.rows.length) {
+        // Once the owned request side closes, its unarmed children have no
+        // possible path to dispatch. Armed children still require settlement.
+        await tx.execute(sql`UPDATE workers_ai_attempts SET completed_at=${now},
+          expires_at=greatest(expires_at,${replayExpiry(now)})
+          WHERE account_key=${accountKey} AND turn_key=${turnKey} AND purpose<>'turn'
+            AND completed_at IS NULL AND dispatch_started_at IS NULL`);
+        await this.finishTurn(tx, accountKey, turnKey, now);
+      }
     });
   }
 

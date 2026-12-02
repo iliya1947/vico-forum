@@ -384,11 +384,13 @@ export class ForumRetrievalIndex {
     if (prepared.reuse) {
       return await this.complete(claim, prepared.document, prepared.reuse) ? "reused" : "lost";
     }
+    const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
     let vector: readonly number[];
     try {
       vector = await Promise.race([
         this.provider.embed(prepared.document.parts, {
+          signal: abort.signal,
           occurrence: JSON.stringify([claim.topicId, claim.generation, this.modelId, prepared.document.inputDigest]),
           revalidate: async () => {
             const fresh = await this.prepare(claim);
@@ -396,7 +398,10 @@ export class ForumRetrievalIndex {
           },
         }),
         new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new RetrievalFixtureRetryableError("fixture provider deadline")), PROVIDER_TIMEOUT_MS);
+          timer = setTimeout(() => {
+            abort.abort();
+            reject(new RetrievalFixtureRetryableError("fixture provider deadline"));
+          }, PROVIDER_TIMEOUT_MS);
         }),
       ]);
     } catch (error) {
