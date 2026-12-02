@@ -33,6 +33,7 @@ import { createP3ResourceDownload } from "./resource-download";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS } from "../../localization/content-generation-policy";
 import { createTranslationRuntime } from "../../localization/runtime";
+import { historyPagePath } from "../../admin/history-path";
 
 // Product modules are cached across this jsdom file. Install a stable, fail-closed
 // fetch entry before *any* imports can initialize the Better Auth singleton.
@@ -245,9 +246,13 @@ async function clickSubmit(form:HTMLFormElement,selector="button[type=submit]"){
   fireEvent.click(button);
 }
 async function openTools(selector:string){
-  const details=await visible<HTMLDetailsElement>(selector);
+  const details=await waitFor(()=>{
+    const node=element<HTMLDetailsElement>(selector);
+    expect(element("summary",node)).toBeVisible();
+    return node;
+  },{timeout:10_000});
   if(!details.open)fireEvent.click(element("summary",details));
-  expect(details.open).toBe(true);
+  await waitFor(()=>{expect(details.open).toBe(true);expect(details).toBeVisible();});
   return details;
 }
 
@@ -456,10 +461,19 @@ describe("P3 actual measure and appeal controls",()=>{
       expect(box.checked).toBe(checked);
     }
     async function switchTo(actor:"member"|"owner",destination:string){
+      const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      // Commit a real guest screen first, so the previous actor's heartbeat
+      // effect is disposed before the next identity is installed.
+      await act(async()=>{expect((await auth("sign-out")).status).toBe(200);});
+      await f.go("/en");
+      await visible('.auth-controls[data-state="guest"]');
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname).toBe("/en");
+        expect(f.router.state.navigation.state).toBe("idle");
+        expect(f.router.state.revalidation).toBe("idle");
+      });
       await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
         if(actor==="member"){
           expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
         }else{
@@ -476,7 +490,13 @@ describe("P3 actual measure and appeal controls",()=>{
         expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(f.baseline.actorIds[actor]);
         await f.router.navigate(destination);
       });
-      expect(f.router.state.errors).toBeNull();
+      await visible('.auth-user[href="/en/users/'+f.baseline.actorIds[actor]+'"]');
+      await waitFor(()=>{
+        expect(f.router.state.location.pathname+f.router.state.location.search+f.router.state.location.hash).toBe(destination);
+        expect(f.router.state.navigation.state).toBe("idle");
+        expect(f.router.state.revalidation).toBe("idle");
+        expect(f.router.state.errors).toBeNull();
+      });
     }
     try{
       const find=await visible<HTMLFormElement>("form.admin-forum-search");
@@ -769,16 +789,23 @@ describe("P3 administrative interactions through original product forms",()=>{
       await clickSubmit(create);
       await waitFor(()=>expect(role()?.displayName).toBe("P3 reviewer"));
       const roleId=role()!.id;
-      const rename=intentForm("renameRole",document,{roleId});
+      const rename=await waitFor(()=>intentForm("renameRole",document,{roleId}));
       fireEvent.change(element('input[name="displayName"]',rename),{target:{value:"P3 renamed reviewer"}});
       await clickSubmit(rename);
-      await waitFor(()=>expect(role()?.displayName).toBe("P3 renamed reviewer"));
-      const grants=intentForm("roleGrants",document,{roleId});
+      await waitFor(()=>{
+        expect(role()?.displayName).toBe("P3 renamed reviewer");
+        expect(element("h4",rename.closest(".admin-role-card")!)).toHaveTextContent("P3 renamed reviewer");
+      });
+      const grants=await waitFor(()=>intentForm("roleGrants",document,{roleId}));
       const pin=element<HTMLInputElement>('input[name="permission"][value="forum.topic.pin"]',grants);
       if(!pin.checked)fireEvent.click(pin);
       await clickSubmit(grants);
       await waitFor(()=>expect(role()?.grants).toContain("forum.topic.pin"));
-      const assign=intentForm("assignRole",document,{userId:memberId});
+      const assign=await waitFor(()=>{
+        const form=intentForm("assignRole",document,{userId:memberId});
+        expect(selectElement('select[name="roleId"]',form).querySelector('option[value='+JSON.stringify(roleId)+']')).not.toBeNull();
+        return form;
+      });
       fireEvent.change(element('select[name="roleId"]',assign),{target:{value:roleId}});
       await clickSubmit(assign);
       await waitFor(()=>expect(member().authorization.role.id).toBe(roleId));
@@ -990,9 +1017,9 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await click('.tag-card[href="/en/tags/typescript"]',"/en/tags/typescript");
       await click('.tag-topics a[href="'+topic+'"]',topic);
       await click('.site-primary-nav a[href="/en/popular"]',"/en/popular");
-      expect(document.querySelector('.popular-topic-card[href="'+topic+'"]')).not.toBeNull();
+      await visible('.popular-topic-card[href="'+topic+'"]');
       await click('.site-primary-nav a[href="/en/unanswered"]',"/en/unanswered");
-      expect(document.querySelector('.unanswered-topic-card[href="/en/topics/preview-help-open"]')).not.toBeNull();
+      await visible('.unanswered-topic-card[href="/en/topics/preview-help-open"]');
       await click('.site-primary-nav a[href="/en/unread"]',"/en/unread");
       const actor=f.baseline.actorIds.member;
       const unreadState=()=>f.read(reader=>reader.readTopicReadState(actor,"preview-help-open"));
@@ -1005,7 +1032,8 @@ describe("P3 original forum screens with P2 controller and real route actions",(
         state:"read",lastReadPostId:"preview-help-open-post",firstUnreadPostId:null,
       }));
       await click('.site-primary-nav a[href="/en/unread"]',"/en/unread");
-      expect(document.querySelector('.unread-topic-card[href*="preview-help-open"]')).toBeNull();
+      await visible("main.unread-shell .unanswered-heading");
+      await waitFor(()=>expect(document.querySelector('.unread-topic-card[href*="preview-help-open"]')).toBeNull());
       await click(".site-search","/en/search");
       const search=await visible<HTMLFormElement>(".forum-search-form");
       const query=element<HTMLInputElement>('input[name="q"]',search);
@@ -1166,14 +1194,21 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(await f.read(reader=>reader.readTopicMute(actor,id))).toBe(false);
       expect(await f.read(reader=>reader.readTopicWatch(actor,id))).toBe(false);
       fireEvent.click(element("#post-preview-review-reply a.topic-message-profile-link"));
-      await visible(".personal-filter-control button[type=submit]");
-      await toggle(".personal-filter-control",true);
+      await visible("main.profile-shell #profile-name");
+      const blockForm=await waitFor(()=>intentForm("setUserBlock",element("main.profile-shell")));
+      await clickSubmit(blockForm);
+      await waitFor(()=>expect(element("button[type=submit]",blockForm)).toHaveAttribute("aria-pressed","true"));
       expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
       await f.go(reviewPath);
       const collapsed=await visible("#post-preview-review-reply [data-filtered-post]");
       fireEvent.click(within(collapsed).getByRole("button",{name:"Show message"}));
       await visible("#post-preview-review-reply [data-message-body]");
       expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
+      await f.go("/en/filters?tab=users");
+      await visible('.bookmarks-topic-link[href="/en/users/'+f.baseline.actorIds.moderator+'"]');
+      await f.go(reviewPath);
+      await visible("#post-preview-review-reply [data-filtered-post]");
+      expect(document.querySelector("#post-preview-review-reply [data-message-body]")).toBeNull();
       await f.go("/en/notifications");
       const notification=element<HTMLInputElement>('input[name="notificationId"][value="preview-notification-reply"]');
       fireEvent.click(element("button[type=submit]",notification.closest("form")!));
@@ -1234,6 +1269,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await visible(".markdown-editor-attachment.is-stored");
       const selected=JSON.parse(element<HTMLInputElement>('input[name="editorAttachmentIds"]',reply).value) as string[];
       expect(selected).toHaveLength(1);
+      const beforeInvalid=element<HTMLInputElement>('input[name="body"]',reply).value;
       const invalid=new NativeFile(["not a PNG"],"invalid.png",{type:"image/png"});
       fireEvent.change(fileInput,{target:{files:[invalid]}});
       const failed=await visible(".markdown-editor-attachment.is-error");
@@ -1242,12 +1278,14 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       fireEvent.click(within(failed).getByRole("button",{name:"Retry"}));
       expect(element(".markdown-editor-attachment.is-uploading",reply)).toBeInTheDocument();
       const again=await visible(".markdown-editor-attachment.is-error");
+      expect(element<HTMLInputElement>('input[name="body"]',reply).value).toMatch(/\n\n!\[invalid\.png\]\(vico-attachment:[^)]*\)/u);
       fireEvent.click(within(again).getByRole("button",{name:"Remove"}));
-      expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText);
+      await waitFor(()=>expect(element<HTMLInputElement>('input[name="body"]',reply).value).toBe(beforeInvalid));
       await pressSubmit(reply,"Post reply");
       await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2),{timeout:10_000});
       const post=f.currentTopic().posts[1]!;
       if(post.kind==="hidden")throw new Error("Unexpected hidden reply");
+      expect(post.body.originalContent).toBe(beforeInvalid);
       expect(post.attachments).toEqual([{id:selected[0],fileName:file.name,byteSize:file.size,detectedType:"text"}]);
       expect(publishedMentionRecipients(post.body.originalContent)).toEqual([f.baseline.actorIds.moderator]);
       const rendered=element("[id="+JSON.stringify("post-"+post.id)+"]");
@@ -1299,8 +1337,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await pressSubmit(reply,"Post reply");
       await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2),{timeout:10_000});
       const answer=f.currentTopic().posts[1]!;
-      const best=await visible<HTMLDetailsElement>(".topic-best-answer-tools");
-      fireEvent.click(element("summary",best));
+      const best=await openTools(".topic-best-answer-tools");
       fireEvent.click(within(best).getByRole("button",{name:"Message #2"}));
       const prompt=await visible(".solution-confirmation");
       expect(f.currentTopic().bestAnswerPostId).toBe(answer.id);
@@ -1605,9 +1642,7 @@ describe("P3 real Owner interactions",()=>{
       for(const [area,keys] of Object.entries(OWNER_MONITORS)){
         const areaPath=monitoring+"/"+area;
         await f.go(root);
-        const card=await visible<HTMLDetailsElement>('[data-overview-area="'+area+'"] details');
-        fireEvent.click(element("summary",card));
-        expect(card.open).toBe(true);
+        const card=await openTools('[data-overview-area="'+area+'"] details');
         for(const key of keys)expect(element('a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']',card)).toBeVisible();
         await link(areaPath,'[data-overview-area="'+area+'"]');
         await visible(".super-admin-panel .super-admin-monitor");
@@ -1699,7 +1734,7 @@ describe("P3 real Owner interactions",()=>{
       expect(dialog).toHaveTextContent(target.identity.email);
       expect(dialog).toHaveTextContent(id);
       fireEvent.click(element('.owner-deactivation-form button[type="button"]',dialog));
-      expect(document.querySelector("dialog.owner-deactivation-dialog")).toBeNull();
+      await waitFor(()=>expect(document.querySelector("dialog.owner-deactivation-dialog")).toBeNull());
       expect(profile().privileged.owner?.account).toMatchObject({status:"ready",value:{lifecycle:{status:"active"}}});
       fireEvent.click(await visible(".owner-lifecycle-control > button"));
       const form=await visible<HTMLFormElement>("form.owner-deactivation-form");
@@ -1715,7 +1750,7 @@ describe("P3 real Owner interactions",()=>{
         expect(profile().profile.identityKind).toBe("deleted");
         expect(profile().privileged.owner?.account).toMatchObject({status:"ready",value:{lifecycle:{status:"deactivated"}}});
       });
-      expect(document.querySelector(".owner-lifecycle-control")).toBeNull();
+      await waitFor(()=>expect(document.querySelector(".owner-lifecycle-control")).toBeNull());
       const history=profile().privileged.owner?.history;
       if(!history||history.status!=="ready")throw new Error("Owner target History unavailable");
       const deactivation=history.value.entries.filter(row=>row.kind==="account.deactivated"&&row.values.targetUserId===id);
@@ -1809,8 +1844,17 @@ describe("P3 real Owner interactions",()=>{
       const first=entryIds(history().page);
       expect(first).toHaveLength(25);
       expect(history().page.next).toBeTruthy();
-      const next=await visible<HTMLAnchorElement>('.admin-history-paging a[href*="before="]');
-      const nextQuery=new URL(next.href,origin).searchParams;
+      const next=await waitFor(()=>{
+        const link=within(element(".admin-history-paging")).getByRole("link",{name:"Older actions"});
+        expect(link).toBeVisible();
+        if(!(link instanceof HTMLAnchorElement))throw new Error("Missing Owner History link");
+        return link;
+      });
+      const outer=new URL(next.getAttribute("href")!,origin+f.router.state.location.pathname);
+      const nextVirtual=outer.searchParams.has("path")
+        ?new URL(createPagesAddressCodec(new URL("/preview/",origin),{actor:"owner",scenario:"baseline",initialPath:events}).fromUrl(outer),origin)
+        :outer;
+      const nextQuery=nextVirtual.searchParams;
       expect(nextQuery.get("area")).toBe("forum");
       expect(nextQuery.get("monitor")).toBe("forum.content");
       expect(nextQuery.get("origin")).toBe("forum-title-revision");
@@ -1822,9 +1866,12 @@ describe("P3 real Owner interactions",()=>{
       const second=entryIds(history().page);
       expect(new Set([...first,...second]).size).toBe(26);
       expect(history().page.next).toBeNull();
-      fireEvent.click(await visible('.admin-history-paging a:not([href*="before="])'));
+      fireEvent.click(await waitFor(()=>{
+        const link=within(element(".admin-history-paging")).getByRole("link",{name:"Newest actions"});
+        expect(link).toBeVisible();return link;
+      }));
       await waitFor(()=>expect(entryIds(history().page)).toEqual(first));
-      const bad=new URL(next.href,origin);
+      const bad=new URL(nextVirtual);
       bad.searchParams.set("kind","forum.postRevisionCreated");
       await act(async()=>{await f.router.navigate(bad.pathname+bad.search);});
       await visible('.system-state[data-status="400"]');
@@ -2204,21 +2251,23 @@ describe("P3 cross-cutting original screens",()=>{
           expect(f.router.state.location.hash).toBe(anchor);
           expect(document.documentElement.lang).toBe(locale);
           expect(path()).toBe(reviewIn(locale)+anchor);
+          expect(selectElement(".language-switcher select").value).toBe(locale);
+          expect(element(".topic-question-heading h1")).toHaveTextContent(
+            locale==="ru"?"Обратная связь по проекту":"Feedback on a small project");
+          expect(element(".topic-question-heading h1")).toHaveAttribute("lang",locale==="ru"?"ru":"en");
         });
       };
       await switchLocale("ru");
       const title=await visible(".topic-question-heading h1");
       expect(title).toHaveTextContent("Обратная связь по проекту");
       expect(title).toHaveAttribute("lang","ru");
-      const original=await visible<HTMLDetailsElement>(".translation-original");
-      fireEvent.click(element("summary",original));
-      expect(original.open).toBe(true);
+      const original=await openTools(".translation-original");
       expect(element(".translation-original-content",original)).toHaveTextContent("Feedback on a small project");
       expect(element(".translation-original-content",original)).toHaveAttribute("lang","en");
       await switchLocale("he");
       expect(document.documentElement.dir).toBe("rtl");
       await waitFor(()=>expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en"));
-      expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr");
+      await waitFor(()=>expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr"));
       await waitFor(()=>expect(selectElement(".language-switcher select").value).toBe("he"));
       const link=element<HTMLAnchorElement>(".topic-breadcrumb-row a[href]");
       const publicUrl=new URL(link.href);
@@ -2467,10 +2516,12 @@ describe("P3 own profile and personal filter controls",()=>{
     const actor=f.baseline.actorIds.member,target=f.baseline.actorIds.moderator;
     try{
       await f.go("/en/users/"+target);
-      const block=await visible<HTMLButtonElement>(".personal-filter-control button[type=submit]");
+      await visible("main.profile-shell #profile-name");
+      const blockForm=await waitFor(()=>intentForm("setUserBlock",element("main.profile-shell")));
+      const block=element<HTMLButtonElement>("button[type=submit]",blockForm);
       expect(block).toHaveAttribute("aria-pressed","false");
       fireEvent.click(block);
-      await waitFor(()=>expect(element(".personal-filter-control button[type=submit]")).toHaveAttribute("aria-pressed","true"));
+      await waitFor(()=>expect(element("main.profile-shell .personal-filter-control button[type=submit]")).toHaveAttribute("aria-pressed","true"));
       expect(await f.read(reader=>reader.readUserBlock(actor,target))).toBe(true);
       await f.go("/en/filters?tab=users");
       const link=await visible('.bookmarks-topic-link[href="/en/users/'+target+'"]');
@@ -2726,6 +2777,17 @@ describe("P3 positive pagination through actual list controls",()=>{
       await search("P3 paging topic");
       await adminPages(()=>section().topics,"/en/admin/forum/sections/sample-section?q=P3+paging+topic",51);
 
+      // Record the baseline History through its actual loader; it need not be empty.
+      await f.go("/en/admin/history");
+      const baselineEvents=[...history().page.events];
+      while(history().page.next){
+        const cursor=history().page.next!;
+        await f.go(historyPagePath("en",cursor));
+        const page=history().page.events;
+        expect(page.length).toBeGreaterThan(0);
+        expect(page.every(row=>!baselineEvents.some(previous=>previous.id===row.id))).toBe(true);
+        baselineEvents.push(...page);
+      }
       // Seed the History through the actual action and capability rather than
       // inventing persisted audit records or mocking loader responses.
       const {action}=await import("../../routes/admin-forum");
@@ -2745,11 +2807,22 @@ describe("P3 positive pagination through actual list controls",()=>{
       await visible(".admin-history-events");
       const first=history().page.events.map(row=>row.id);
       expect(first).toHaveLength(25);
-      expect(history().page.next).toEqual({position:"2"});
-      await follow(f,'.admin-history-paging a[href*="before="]');
-      expect(history().page.events).toHaveLength(1);
-      expect(history().page.events[0]?.change).toMatchObject({action:"category.created",targetLabel:"P3 paging category 000"});
-      expect(new Set([...first,...history().page.events.map(row=>row.id)]).size).toBe(26);
+      const all=[...history().page.events];
+      const total=26+baselineEvents.length;
+      while(all.length<total){
+        const cursor=history().page.next;
+        expect(cursor).not.toBeNull();
+        await follow(f,'.admin-history-paging a[href='+JSON.stringify(historyPagePath("en",cursor))+']');
+        const page=history().page.events;
+        expect(page).toHaveLength(Math.min(total-all.length,25));
+        expect(page.every(row=>!all.some(previous=>previous.id===row.id))).toBe(true);
+        all.push(...page);
+      }
+      expect(all).toHaveLength(total);
+      expect(new Set(all.map(row=>row.id)).size).toBe(total);
+      expect(all.slice(0,26).map(row=>({action:row.change.action,targetLabel:row.change.targetLabel})))
+        .toEqual(Array.from({length:26},(_,i)=>({action:"category.created",targetLabel:"P3 paging category "+suffix(25-i)})));
+      expect(all.slice(26).map(row=>row.id)).toEqual(baselineEvents.map(row=>row.id));
       expect(history().page.next).toBeNull();
       await follow(f,'.admin-history-paging a[href="/en/admin/history"]');
       expect(history().page.events.map(row=>row.id)).toEqual(first);
