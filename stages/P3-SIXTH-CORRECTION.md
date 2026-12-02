@@ -106,3 +106,12 @@ Before returning work to Mira:
 6. Return one stable exact #412 head containing all three corrections.
 
 **Do not run CI, tests, build or browser acceptance. Mira owns the next independent source review and execution gate.**
+
+## Author correction handoff — Лена → Мира
+
+- Draft #412 stable exact `33182e33f827035d183484c9661b68d3192dd33d`; accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Increment from `626c00b2021e2c35bf98bb6f84ed636992443fe0`: 3 commits, two test files, +50 −13.
+- X01-R2: the existing test loader captures each version and holds only its v8 response on a controlled promise. The actual 409 alert, one original stale write and the in-progress refresh of v7 are observed before releasing that response; a separate terminal wait checks detached v7 form, exact v8 controls, idle/no error, exactly [7,8] reads, and no replay. The gate is released in finally. Three sequential 10s waits have a local 40s enclosing budget. No sleep or fabricated action/DOM result beyond the pre-existing test fixture.
+- F41: both priority transitions wait for the exact enabled current CAS form and then the actual v2/v3 loader plus visible, enabled replacement form and selected override. Four waits now allow 10s instead of 1s; enclosing Complaint scenario budget 100s accounts for the added 36s allowance. Full downstream complaint history/appeal and priority assertions unchanged.
+- F42: the similar-results -> publish boundary checks navigation/revalidation idle, no route errors, actual current visible form with aria-busy=false, exact result link, retained title/body/tags, and the real enabled createHelpQuestion submit control. Combined 10s wait replaces previous 10s results + default 1s submit wait, no increased enclosing Help budget. Publication/selected-answer/solved/read-back assertions unchanged.
+- Source self-check: complete corrected SET-02, both P3 flows through terminal effects and all 3 patches reviewed against the original registration 409 effect/keyed form, Complaint action/keyed fetcher form and Help navigation/MarkdownEditor/submit contracts. Only these two tests changed; no product code, global configuration, sleeps or retries. Main PROJECT/PROJECT_STATE unchanged from full read in prior correction.
+- **Execution unverified:** no test/CI/build/browser run by Lena. The controlled conflict/refresh sequence and committed readiness require independent runtime verification. Next: Mira, complete corrected-head source/blast-radius review and applicable CI. P3 HOLD; Lena STOP; P4/P5/Stage 6 not started.
