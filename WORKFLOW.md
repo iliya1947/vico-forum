@@ -10,9 +10,11 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (sixth consolidated correction), Draft #412** exact to correct `626c00b2021e2c35bf98bb6f84ed636992443fe0`. One package contains all three confirmed harness blockers P3-X01-R2 / P3-F41 / P3-F42; assignment: `stages/P3-SIXTH-CORRECTION.md`. P3 HOLD; no CI/acceptance by author; P4 not started.
+- Активно: **P3 interaction matrix — Мира (sixth corrected-head checkpoint), Draft #412** exact `33182e33f827035d183484c9661b68d3192dd33d`. Lena returned the consolidated P3-X01-R2 / P3-F41 / P3-F42 correction; renewed coordinator source review and execution gate are pending. P3 HOLD; P4/P5 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
+
+**Future ownership fixed by developer:** after P3 coordinator PASS, **P4 → Лёва**. After P4 coordinator PASS, **P5 → Лёва**. This is an explicit assignment, not a request to rediscover or choose an implementer at those transitions.
 
 ## 2. Зафиксированная карта оставшегося P2
 
