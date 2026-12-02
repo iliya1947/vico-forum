@@ -2063,6 +2063,69 @@ def run():
             both, token = saved_both, saved_token
         print("FORUM_CONTROL_BROWSER stage-i-recovery-requires-original-write-scope", flush=True)
 
+        # M-07: isolated read-only native OAuth grant for the monitoring
+        # suite; retain honest partial/placeholder semantics.
+        reset_introspection_budget(include_token=True)
+        saved_both = both
+        both = mint(page, [read])
+        try:
+            def monitor(area, key, field, predicate, source="web"):
+                reset_introspection_budget()
+                result = completed_tool("read_monitor_" + area, {})["result"]
+                assert result["source"] == source and result["coverage"] in ("complete", "partial")
+                projection = result["projection"]
+                assert projection["area"] == area
+                values = {m["path"]: m["value"] for m in projection["measures"]}
+                if key == "background.translation":
+                    assert values[area + ".monitorKey"] == key
+                    assert predicate(values[area + ".values." + field])
+                else:
+                    prefixes = [path[:-len(".key")] for path, value in values.items()
+                        if path.endswith(".key") and value == key]
+                    assert len(prefixes) == 1, "Missing measured monitor " + key
+                    assert predicate(values[prefixes[0] + ".values." + field])
+
+            monitor("system", "system.runtime", "state", lambda v: v == "serving")
+            monitor("accounts", "accounts.users", "total", lambda v: int(v) >= 29)
+            monitor("security", "security.attachments", "total", lambda v: int(v) >= 1)
+            monitor("forum", "forum.structure", "topics", lambda v: int(v) >= 17)
+            monitor("localization", "localization.registry", "registryHealthy", lambda v: v is True, "combined")
+            monitor("notifications", "notifications.inbox", "total", lambda v: int(v) >= 2)
+            monitor("files", "files.assets", "assets", lambda v: int(v) >= 3)
+            monitor("administration", "administration.authorization", "roles", lambda v: int(v) >= 201)
+            monitor("moderation", "moderation.complaints", "cases", lambda v: int(v) >= 3)
+            monitor("background", "background.translation", "pending", lambda v: isinstance(v, str) and v.isdigit())
+            monitor("data", "data.application", "checks", lambda v: isinstance(v, int) and v > 0, "combined")
+            monitor("integrations", "integrations.database", "webBindingPresent", lambda v: v is True)
+            reset_introspection_budget()
+            infrastructure = completed_tool("read_monitor_infrastructure", {})["result"]
+            assert infrastructure["source"] == "placeholder" and infrastructure["coverage"] == "partial"
+            assert infrastructure["projection"] == {"area": "infrastructure", "state": "placeholder", "measures": []}
+            reset_introspection_budget()
+            super_overview = completed_tool("read_super_admin_overview", {})["result"]
+            assert super_overview["source"] == "combined" and super_overview["coverage"] in ("complete", "partial")
+            areas = {a["area"]: a for a in super_overview["projection"]["areas"]}
+            assert set(areas) == {"system", "accounts", "security", "forum", "localization", "notifications", "files",
+                "administration", "moderation", "background", "data", "integrations", "infrastructure"}
+            assert areas["infrastructure"]["status"] == "placeholder"
+            assert any(a["connection"] == "web-database" and a["status"] == "measured" for a in areas["forum"]["sources"])
+            assert any(a["connection"] == "application" and a["status"] == "measured" for a in areas["integrations"]["sources"])
+
+            filters = {"origin": "admin-history", "kind": "category.created"}
+            scoped_history = reader_projection("read_owner_history", {**filters, "monitor": "forum.structure"})
+            assert scoped_history["entries"]
+            assert all(e["origin"] == "admin-history" and e["kind"] == "category.created"
+                and "forum.structure" in e["monitorKeys"] for e in scoped_history["entries"])
+            event_log = reader_projection("read_owner_event_log", filters)
+            assert event_log["entries"]
+            assert {e["id"] for e in scoped_history["entries"]} == {e["id"] for e in event_log["entries"]}
+        finally:
+            both = saved_both
+        assert positive_readers == canonical_reader_names, "Missing positive canonical reads: " + ", ".join(sorted(canonical_reader_names - positive_readers))
+        assert not fixture_errors
+        assert all("final-hidden-private" not in c["body"] and "final-blocked.exe" not in c["body"] for c in comments)
+        print("FORUM_CONTROL_BROWSER final-positive-canonical-readers-" + str(len(positive_readers)), flush=True)
+
         # Independent final scenario: its mint and rejected refresh use a fresh
         # native token bucket after the isolated Stage-I scope scenario's two
         # requests. No Stage-I token request is charged to inherited scenarios.
