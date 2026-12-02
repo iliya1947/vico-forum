@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Мира (fifth corrected-head checkpoint)**, Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 local timeout correction implemented and source-checked by Lena; independent review and execution pending. Details: `stages/P3-FIFTH-CORRECTION.md`.
+- Активно: **P3 interaction matrix → Мира (fifth corrected-head execution gate)**, Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 corrected-head source review PASS: exact increment is one commit / one test file / one-line local timeout change; all X01 semantics unchanged; no product/global-timeout change. Details: `stages/P3-FIFTH-CORRECTION.md`.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD pending Mira full corrective-diff/blast-radius review and a new execution gate. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD only for a new coordinator execution gate on the reviewed exact head. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
