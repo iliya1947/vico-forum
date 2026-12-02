@@ -2,7 +2,7 @@ import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 
-import { forumRetrievalForRequest } from "../forum/request-context";
+import { forumRetrievalForRequest, forumRetrievalPresentationEnabledContext } from "../forum/request-context";
 import { authSessionForRequest } from "../auth/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { registryForRequest } from "../localization/request-context";
@@ -31,7 +31,8 @@ export const loader = forumReadLoader(async function loader({ request, params, c
   const query = queryTooLong ? normalizedQuery.slice(0, 200) : normalizedQuery;
 
   const retrieval = query && !queryTooLong ? forumRetrievalForRequest(context) : null;
-  const session = retrieval?.semanticEnabled ? authSessionForRequest(context) : null;
+  const session = retrieval && (retrieval.semanticEnabled || context.get(forumRetrievalPresentationEnabledContext))
+    ? authSessionForRequest(context) : null;
   const binding = await consultantSessionBinding(session);
   const hybridAdmission = session && binding && query && !queryTooLong ? { actorId: session.user.id, binding } : undefined;
   const results = retrieval

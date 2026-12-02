@@ -40,6 +40,8 @@ export class WorkersAiProvider {
   private turn: { consultationId: string; turnId: string } | null = null;
   private turnPromise: Promise<{ account: string; identityKeyProof: string; subject: string; consultation: string; turn: string } | null> | null = null;
   private replay: "in-progress" | "completed" | null = null;
+  private turnClosed = false;
+  private finishPromise: Promise<void> | null = null;
   get replayStatus() { return this.replay; }
 
   constructor(private readonly binding: WorkersAiBinding, policy: UserAiPolicy,
@@ -52,7 +54,7 @@ export class WorkersAiProvider {
   }
 
   bindTurn(consultationId: string, turnId: string): void {
-    if (this.turn || this.turnPromise || !this.actor) throw new TypeError("Provider turn already bound");
+    if (this.turnClosed || this.turn || this.turnPromise || !this.actor) throw new TypeError("Provider turn already bound");
     this.turn = { consultationId, turnId };
   }
   private async identity(domain: string, ...parts: unknown[]): Promise<string> {
@@ -65,10 +67,10 @@ export class WorkersAiProvider {
     return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, "0")).join("");
   }
   private async current(): Promise<boolean> {
-    return !this.requestSignal?.aborted && await this.authorize() && !this.requestSignal?.aborted;
+    return !this.turnClosed && !this.requestSignal?.aborted && await this.authorize() && !this.turnClosed && !this.requestSignal?.aborted;
   }
   private async interactiveIdentity(query: string) {
-    if (!this.actor) return null;
+    if (!this.actor || this.turnClosed) return null;
     if (!this.turnPromise) this.turnPromise = (async () => {
       if (!await this.current()) return null;
       const account = await this.identity("account");
@@ -79,6 +81,7 @@ export class WorkersAiProvider {
       const consultation = await this.identity("consultation", this.actor, this.turn?.consultationId ?? "retrieval");
       const turn = await this.identity("turn", this.actor, this.turn?.consultationId ?? "retrieval",
         this.turn?.turnId ?? [query, Math.floor(Date.now() / 60_000)]);
+      if (this.turnClosed || this.requestSignal?.aborted) return null;
       const decision = await this.admission.beginTurn(account, consultation, turn, identityKeyProof);
       if (decision === "in-progress" || decision === "completed") this.replay = decision;
       return decision === "started" ? { account, identityKeyProof, subject, consultation, turn } : null;
@@ -86,11 +89,22 @@ export class WorkersAiProvider {
     return this.turnPromise;
   }
 
-  async endTurn(): Promise<void> {
-    try {
-      const ids = await this.turnPromise;
-      if (ids) await this.admission.endTurn(ids.account, ids.turn, ids.identityKeyProof);
-    } catch { /* Unknown admission outcomes stay closed; no transcript logging. */ }
+  endTurn(): Promise<void> {
+    // Synchronously fence delayed authorization/admission continuations.
+    this.turnClosed = true;
+    if (!this.finishPromise) this.finishPromise = (async () => {
+      try {
+        const ids = await this.turnPromise;
+        if (ids) await this.admission.endTurn(ids.account, ids.turn, ids.identityKeyProof);
+      } catch { /* Unknown admission outcomes stay closed; no transcript logging. */ }
+    })();
+    return this.finishPromise;
+  }
+
+  private hold(work: Promise<unknown>): void {
+    const settled = work.then(() => undefined, () => undefined);
+    try { this.keepAlive?.(settled); }
+    catch { /* A terminated Worker cannot release the durable unknown marker. */ }
   }
 
   private async call(model: string, payload: Record<string, unknown>, inputTokens: number, outputTokens: number,
@@ -114,18 +128,17 @@ export class WorkersAiProvider {
       reserved = true;
       // Admission can wait for a lock. Revalidate auth and source AFTER it,
       // immediately before dispatching the only external call.
-      if (!await this.current() || !await revalidate() || this.requestSignal?.aborted) return null;
+      if (!await this.current() || !await revalidate() || this.turnClosed || this.requestSignal?.aborted) return null;
       started = true;
       const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
-      const result = Promise.resolve().then(() => this.binding.run(model, payload));
+      const result = Promise.resolve().then(() => this.turnClosed || this.requestSignal?.aborted ? null : this.binding.run(model, payload));
       // A timeout is not proof of provider cancellation. Hold concurrency until
       // the binding settles; a crashed Worker leaves an explicit unknown marker.
       const settled = result.finally(() => this.admission.complete(admittedAccount, admittedOccurrence, admittedProof).catch(() => undefined));
       // Keep the actual settlement continuation alive after the UX response.
       // If the Worker still dies/cancels, the durable unknown marker is not
       // released. Neither a timer nor waitUntil is proof of cancellation.
-      try { this.keepAlive?.(settled.then(() => undefined, () => undefined)); }
-      catch { /* The persisted marker still fails closed. */ }
+      this.hold(settled);
       return await Promise.race([settled, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), USER_AI_TIMEOUT_MS); })]);
     } catch { return null; }
     finally {
@@ -156,7 +169,16 @@ export class WorkersAiProvider {
     } };
   }
 
-  async embedQuery(query: string, signal: AbortSignal): Promise<readonly number[]> {
+  embedQuery(query: string, signal: AbortSignal): Promise<readonly number[]> {
+    const work = this.queryEmbedding(query, signal);
+    // The retrieval deadline may win before the provider's own deadline.
+    // Preserve direct Search/Help request-finish bookkeeping independently
+    // of the physical-call continuation registered inside call().
+    if (!this.turn) this.hold(work);
+    return work;
+  }
+
+  private async queryEmbedding(query: string, signal: AbortSignal): Promise<readonly number[]> {
     const safe = boundedRetrievalQuery(query);
     const text = safe ? "task: search result | query: " + safe : "";
     const tokens = encoder.encode(text).length + this.policy.framingTokens;

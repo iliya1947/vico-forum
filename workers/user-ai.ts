@@ -9,9 +9,7 @@ export type RequestUserAiFactory = (request: Request, env: Env, context: RouterC
 
 /** Configuration is absent by default. This does not install a Cloudflare
  * binding, secret, cron or external resource. Deployment approval is Stage 6. */
-export const createRequestUserAi: RequestUserAiFactory = (request, env, context, connection, keepAlive) => {
-  const session = authSessionForRequest(context);
-  if (request.method !== "POST" || !session) return null;
+function approvedConfig(env: Env) {
   const config = env as Env & { VICO_USER_AI?: WorkersAiBinding; VICO_USER_AI_POLICY?: string; VICO_USER_AI_ADMISSION_KEY?: string; VICO_USER_AI_IDENTITY_KEY?: string };
   // Admission approval may rotate. The independently stored identity key
   // is stable for the account's durable accounting namespace (v1).
@@ -21,10 +19,26 @@ export const createRequestUserAi: RequestUserAiFactory = (request, env, context,
   try {
     const policy = JSON.parse(config.VICO_USER_AI_POLICY) as UserAiPolicy;
     if (!validUserAiPolicy(policy)) return null;
-    const deps = context.get(consultantDependenciesContext);
-    if (!deps.enabled) return null;
-    return new WorkersAiProvider(config.VICO_USER_AI, policy, config.VICO_USER_AI_IDENTITY_KEY,
-      createHyperdriveUserAiAdmission(connection, policy), session.user.id, async () => {
+    return { binding: config.VICO_USER_AI, policy, identityKey: config.VICO_USER_AI_IDENTITY_KEY };
+  } catch { return null; }
+}
+
+/** A signed-in GET may advertise the progressive POST affordance only.
+ * No provider object, durable admission, or inference is created by it. */
+export function requestUserAiPresentationEnabled(env: Env, context: RouterContextProvider): boolean {
+  return !!authSessionForRequest(context) && context.get(consultantDependenciesContext).enabled && !!approvedConfig(env);
+}
+
+export const createRequestUserAi: RequestUserAiFactory = (request, env, context, connection, keepAlive) => {
+  const session = authSessionForRequest(context);
+  if (request.method !== "POST" || !session) return null;
+  const config = approvedConfig(env);
+  if (!config) return null;
+  const deps = context.get(consultantDependenciesContext);
+  if (!deps.enabled) return null;
+  try {
+    return new WorkersAiProvider(config.binding, config.policy, config.identityKey,
+      createHyperdriveUserAiAdmission(connection, config.policy), session.user.id, async () => {
         if (session.session.expiresAt.getTime() <= Date.now()) return false;
         await deps.assertActive(session.user.id);
         return await deps.freshSession(session) && (await deps.disclosure(session.user.id, true)).complete;

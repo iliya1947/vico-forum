@@ -66,6 +66,9 @@ export async function action({ request, context }: { request: Request; context: 
       try {
         if (fresh.complete && await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
       } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
+      // The last evidence/disclosure check is itself asynchronous. Recheck
+      // the exact original session after it, not merely before it.
+      if (!await deps.freshSession(session) || request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     }
     return Response.json(result, { headers: privacy });
   } catch (error) {

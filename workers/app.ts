@@ -9,7 +9,7 @@ import {createHyperdriveOperationalRecording} from "../db/hyperdrive-operational
 import {createHyperdriveOwnerFiles} from "../db/hyperdrive-owner-files";
 import {ownerFilesMonitoringContext} from "../app/super-admin/request-context";
 import { RouterContextProvider, createRequestHandler } from "react-router";
-import { forumReaderContext, forumWriterContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../app/forum/request-context";
+import { forumReaderContext, forumWriterContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext, forumRetrievalPresentationEnabledContext } from "../app/forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../app/forum/attachment-request-context";
 import { privateAttachmentBucket } from "./attachment-storage";
 import { createHyperdriveForumAttachmentStore } from "../db/hyperdrive-forum-attachments";
@@ -24,7 +24,7 @@ import {
 import { createHyperdriveRegistryLoader } from "../db/hyperdrive-registry";
 import { createHyperdriveForumReader, createHyperdriveForumWriter, createHyperdriveForumRetrieval } from "../db/hyperdrive-forum";
 import type { RetrievalQueryFixture } from "../db/forum-retrieval-index";
-import { createRequestUserAi, type RequestUserAiFactory } from "./user-ai";
+import { createRequestUserAi, requestUserAiPresentationEnabled, type RequestUserAiFactory } from "./user-ai";
 import { consultantProviderContext } from "../app/consultant/provider-context.server";
 import { createHyperdriveUiTranslationStore } from "../db/hyperdrive-ui-translations";
 import { ContentTranslationPresentationService } from "../app/localization/content-translation-presentation";
@@ -206,6 +206,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(consultantDependenciesContext, createConsultantDependencies(context,
       assertRetrievalAccountActive,
       consultantSetting === undefined || consultantSetting === "true"));
+    context.set(forumRetrievalPresentationEnabledContext, requestUserAiPresentationEnabled(env, context));
     const userAi = userAiFactory(request, env, context, webConnectionString,
       executionContext ? task => executionContext.waitUntil(task) : undefined);
     context.set(consultantProviderContext, userAi);

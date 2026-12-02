@@ -8,6 +8,8 @@ import type { UserAuthorization } from "../../db/authorization-repository";
 export const forumReaderContext = createContext<ForumReader>();
 export const forumWriterContext = createContext<ForumWriter>();
 export const forumRetrievalContext = createContext<ForumRetrievalService | null>(null);
+// Presentation only; actual POST still requires the admitted provider.
+export const forumRetrievalPresentationEnabledContext = createContext<boolean>(false);
 export const forumRetrievalAdmissionContext = createContext<((actorId: string) => Promise<void>) | null>(null);
 export const forumRetrievalSessionFreshnessContext = createContext<((session: AuthSession) => Promise<boolean>) | null>(null);
 export const forumRetrievalFreshAuthorizationContext = createContext<((actorId: string) => Promise<UserAuthorization>) | null>(null);

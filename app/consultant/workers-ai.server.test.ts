@@ -113,6 +113,43 @@ describe("Workers AI hard boundary", () => {
     expect(t.run.mock.calls[0][1]).toEqual({ input: ["title: OAuth | text: "], dimensions: 256, encoding_format: "float" });
   });
 
+  it("fences late authorization when the enclosing consultation has already finished", async () => {
+    const t = setup();
+    t.provider.bindTurn("consultation", "turn");
+    let release!: (value: boolean) => void;
+    t.authorize.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const work = t.provider.generate(grounded, async () => true);
+    await vi.waitFor(() => expect(t.authorize).toHaveBeenCalledOnce());
+    await t.provider.endTurn();
+    release(true);
+    expect(await work).toBeNull();
+    expect(t.admission.beginTurn).not.toHaveBeenCalled();
+    expect(t.run).not.toHaveBeenCalled();
+  });
+
+  it("finishes a direct retrieval even when its enclosing lookup has already timed out", async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    let release!: (value: unknown) => void;
+    t.run.mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const lifetime: Promise<void>[] = [];
+    const provider = new WorkersAiProvider({ run: t.run }, policy, "synthetic-secret-that-is-at-least-32-bytes",
+      t.admission, "actor", t.authorize, undefined, work => { lifetime.push(work); });
+    const signal = new AbortController();
+    const work = provider.embedQuery("OAuth", signal.signal);
+    expect(lifetime).toHaveLength(1);
+    await vi.waitFor(() => expect(t.run).toHaveBeenCalledOnce());
+    expect(lifetime).toHaveLength(2);
+    signal.abort();
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(await work).toEqual([]);
+    expect(t.admission.endTurn).toHaveBeenCalledOnce();
+    expect(t.admission.complete).not.toHaveBeenCalled();
+    release({ data: [{ embedding: vector }] });
+    await Promise.all(lifetime);
+    expect(t.admission.complete).toHaveBeenCalledOnce();
+  });
+
   it("retains an unknown call's reservation/concurrency after timeout and never retries", async () => {
     vi.useFakeTimers(); let resolve!: (value: unknown) => void;
     const t = setup(vi.fn(() => new Promise(r => { resolve = r; })));
