@@ -198,3 +198,24 @@ Business-Мира completed the whole 33-file U5 source/contract review before C
 ### Active assignment
 
 По прямой команде владельца текущий U5 correction F01–F03 переназначен Аде. Ада выполняет один aggregate cycle, re-audits the whole U1–U5 result and same-class unknown-outcome/rotation/connected-boundary cases, then hands one stable exact #416 head to Business-Мира. No partial handoff. Исходное авторство U5 остаётся у Business-Лёвы; U6 этим назначением не переназначен.
+
+## U5 checkpoint 2 — HOLD / correction 2
+
+Implementation PR: **#416**  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`  
+Reviewed exact head: `268eeb96bfb0d7cb93444f312f365c030a9612b7`  
+[Coordinator review](../stages/user-ai/U5-REVIEW.md)
+
+Business-Мира repeated the complete U5 source/contract review across 45 changed files / 16 commits before coordinator CI. Decision: **HOLD**.
+
+1. F01 original timeout-overlap path is source-corrected; F02 source-corrected; F03 connected harness source-ready but runtime-unverified.
+2. **U5-F04 OPEN:** direct Search/Help uses one actor-wide synthetic retrieval consultation, so an unknown Q1 blocks a distinct Q2. Preserve same-query short-window dedupe without cross-query replay classification.
+3. **U5-F05 OPEN:** current React Router 8.3.1 owns path-param encoding; pre-encoded U4/U5 topic/section IDs and the old `encodeURIComponent` validator break admitted `:`/non-ASCII IDs.
+4. **U5-F06 OPEN:** provider physical-settlement and request-finish DB writes are one-shot and errors are swallowed; without reconciliation, settled/never-dispatched occurrences can remain durable in-progress and leak concurrency.
+5. Drizzle/manifest structural comparison found no unintended existing-schema drift.
+6. Coordinator CI/database/acceptance not launched because source findings are open.
+7. U6 blocked; #416 no merge.
+
+### Active assignment
+
+По прямому owner assignment correction owner остаётся **Ада**. Ада fixes F04–F06 in one aggregate cycle, re-audits the whole U1–U5 result and same-class replay/path-encoding/durable-settlement boundaries, then hands one stable exact #416 head to Business-Мира. No partial handoff. Business-Лёва не меняет этот correction без новой прямой команды; U6 остаётся за ним после U5 PASS.
