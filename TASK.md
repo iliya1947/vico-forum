@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Мира (fourth corrected-head checkpoint)**, Draft #412 exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Author correction P3-F22…P3-F33 + P3-X01 handed off; source review and execution gate pending. Details: `stages/P3-FOURTH-CORRECTION.md`.
+- Активно: **P3 interaction matrix → Мира (fourth corrected-head checkpoint)**, Draft #412 exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Review part 1/3 passed for the complete fourth corrective diff. Review part 2/3 found seven additional current-P3 harness defects, P3-F34…P3-F40, in remaining `f.go()` route→DOM boundaries. Part 3/3 outside-contract review remains pending.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD pending Mira whole corrective-diff/blast-radius review and applicable CI on the new exact head. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD. No CI is allowed until part 3/3 completes and the full resulting correction package is fixed/re-reviewed. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
