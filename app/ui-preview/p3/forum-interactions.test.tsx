@@ -2799,19 +2799,27 @@ describe("P3 positive pagination through actual list controls",()=>{
       expect(f.router.state.errors).toBeNull();
     });
   }
+  async function renderedPaths(selector:string,paths:readonly string[]){
+    await waitFor(()=>expect(Array.from(document.querySelectorAll<HTMLAnchorElement>(selector)).map(link=>link.getAttribute("href"))).toEqual(paths),{timeout:10_000});
+  }
   async function assertTwoPages(f:Mounted,base:string,paging:string,olderSelector:string,
     read:()=>{ids:string[];next:unknown},total:number){
     await f.go(base);
     const first=read();
     expect(first.ids).toHaveLength(50);
     expect(first.next).toBeTruthy();
+    const prefix=base.includes("tab=users")?"/en/users/":"/en/topics/";
+    const rendered=(ids:string[])=>renderedPaths(".bookmarks-list-row a.bookmarks-topic-link",ids.map(id=>prefix+encodeURIComponent(id)));
+    await rendered(first.ids);
     await follow(f,paging+" "+olderSelector);
     const second=read();
     expect(second.ids).toHaveLength(total-50);
     expect(second.next).toBeNull();
     expect(new Set([...first.ids,...second.ids]).size).toBe(total);
+    await rendered(second.ids);
     await follow(f,paging+' a[href='+JSON.stringify(base)+']');
     expect(read().ids).toEqual(first.ids);
+    await rendered(first.ids);
   }
   it("pages saved topics and both filter tabs without duplicate rows, and removes a second-page entry",async()=>{
     const f=await mount("/en/bookmarks","member",false,{},undefined,pagingBaseline);
@@ -2848,13 +2856,17 @@ describe("P3 positive pagination through actual list controls",()=>{
       const first=data().notifications.map(row=>row.id);
       expect(first).toHaveLength(50);
       expect(data()).toMatchObject({page:0,total:52,hasMore:true});
+      const rendered=(ids:string[])=>waitFor(()=>expect(Array.from(document.querySelectorAll<HTMLInputElement>('.notifications-list input[name="notificationId"]')).map(input=>input.value)).toEqual(ids),{timeout:10_000});
+      await rendered(first);
       await follow(f,'.attention-case-pagination a[href*="page=1"]');
       expect(data()).toMatchObject({page:1,total:52,hasMore:false});
       const older=data().notifications;
       expect(older).toHaveLength(2);
       expect(new Set([...first,...older.map(row=>row.id)]).size).toBe(52);
+      await rendered(older.map(row=>row.id));
       await follow(f,'.attention-case-pagination a[href*="page=0"]');
       expect(data().notifications.map(row=>row.id)).toEqual(first);
+      await rendered(first);
       await follow(f,'.attention-case-pagination a[href*="page=1"]');
       const target=data().notifications[0]!;
       const form=await waitFor(()=>intentForm("open",document,{notificationId:target.id}));
@@ -2886,10 +2898,12 @@ describe("P3 positive pagination through actual list controls",()=>{
         expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe(value);
       });
     }
-    async function adminPages(read:()=>{items:readonly {id:string}[];total:number;next:string|null},base:string,total:number){
+    async function adminPages(read:()=>{items:readonly {id:string}[];total:number;next:string|null},base:string,total:number,prefix:string){
+      const rendered=(ids:string[])=>renderedPaths(".admin-forum-objects > li > :is(h3,h4) > a",ids.map(id=>prefix+encodeURIComponent(id)));
       const first=read().items.map(row=>row.id);
       expect(first).toHaveLength(25);
       expect(read().total).toBe(total);
+      await rendered(first);
       const seen=[...first];
       while(seen.length<total){
         expect(read().next).toBeTruthy();
@@ -2897,26 +2911,28 @@ describe("P3 positive pagination through actual list controls",()=>{
         expect(read().total).toBe(total);
         const current=read().items.map(row=>row.id);
         expect(current).toHaveLength(Math.min(total-seen.length,25));
+        await rendered(current);
         seen.push(...current);
       }
       expect(new Set(seen).size).toBe(total);
       expect(read().next).toBeNull();
       await follow(f,'.admin-forum-paging a[href='+JSON.stringify(base)+']');
       expect(read().items.map(row=>row.id)).toEqual(first);
+      await rendered(first);
     }
     try{
       await search("P3 paging user");
-      await adminPages(()=>users().page,"/en/admin/users?q=P3+paging+user",51);
+      await adminPages(()=>users().page,"/en/admin/users?q=P3+paging+user",51,"/en/users/");
       const selectedUser=users().page.items[0]!.id;
       await follow(f,'.admin-forum-objects h3 a[href="/en/users/'+selectedUser+'"]');
       await visible("#profile-name");
       await f.go("/en/admin/forum/categories/sample-category");
       await search("P3 paging section");
       await adminPages(()=> (f.router.state.loaderData["routes/admin-category"] as CategoryData).sections,
-        "/en/admin/forum/categories/sample-category?q=P3+paging+section",26);
+        "/en/admin/forum/categories/sample-category?q=P3+paging+section",26,"/en/admin/forum/sections/");
       await f.go("/en/admin/forum/sections/sample-section");
       await search("P3 paging topic");
-      await adminPages(()=>section().topics,"/en/admin/forum/sections/sample-section?q=P3+paging+topic",51);
+      await adminPages(()=>section().topics,"/en/admin/forum/sections/sample-section?q=P3+paging+topic",51,"/en/admin/forum/topics/");
 
       // Record the baseline History through its actual loader; it need not be empty.
       await f.go("/en/admin/history");
@@ -2943,7 +2959,7 @@ describe("P3 positive pagination through actual list controls",()=>{
       }
       await f.go("/en/admin/forum");
       await search("P3 paging category");
-      await adminPages(()=>forum().page,"/en/admin/forum?q=P3+paging+category",26);
+      await adminPages(()=>forum().page,"/en/admin/forum?q=P3+paging+category",26,"/en/admin/forum/categories/");
       await f.go("/en/admin/history");
       await visible(".admin-history-events");
       const first=history().page.events.map(row=>row.id);
