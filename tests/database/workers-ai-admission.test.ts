@@ -360,6 +360,32 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
     expect((await pool.query("select calls from workers_ai_budget")).rows).toEqual([{ calls: purpose === "query" ? 3 : 2 }]);
   }, 15_000);
 
+  it("deduplicates a settled normalized direct query within its minute and admits a new occurrence next minute", async () => {
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1_796_000_000_000);
+    const binding = { run: vi.fn<WorkersAiBinding["run"]>(async () => ({ data: [{ embedding: vector }] })) };
+    const instance = () => new WorkersAiProvider(binding, providerPolicy, stableKey,
+      new WorkersAiAdmissionStore(db, providerPolicy), "ordinary-actor", async () => true);
+    const lookup = (provider: WorkersAiProvider, query: string) => provider.embedQuery(query, new AbortController().signal);
+    try {
+      expect(await lookup(instance(), "OAuth")).toEqual(vector);
+      const repeat = instance();
+      expect(await lookup(repeat, " OAuth ")).toEqual([]);
+      expect(repeat.replayStatus).toBe("completed");
+      expect(binding.run).toHaveBeenCalledOnce();
+      const independent = instance();
+      expect(await lookup(independent, "Different query")).toEqual(vector);
+      expect(independent.replayStatus).toBeNull();
+      expect(binding.run).toHaveBeenCalledTimes(2);
+      clock.mockReturnValue(1_796_000_060_000);
+      const newOccurrence = instance();
+      expect(await lookup(newOccurrence, "OAuth")).toEqual(vector);
+      expect(newOccurrence.replayStatus).toBeNull();
+      expect(binding.run).toHaveBeenCalledTimes(3);
+      expect((await pool.query("select calls,turns from workers_ai_budget")).rows).toEqual([{ calls: 3, turns: 3 }]);
+      expect((await pool.query("select count(*)::int as n from workers_ai_attempts where completed_at is null")).rows[0].n).toBe(0);
+    } finally { clock.mockRestore(); }
+  });
+
   it("preserves per-user quota and all purpose dedupe keys across provider binding replacement", async () => {
     const p = { ...providerPolicy, perUserDailyCalls: 1 };
     let callsA = 0, callsB = 0;
