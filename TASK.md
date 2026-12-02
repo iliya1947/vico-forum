@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Лена (coordinator HOLD Typecheck correction)**, Draft #412 exact `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`. CI `46765082339`: Lint SUCCESS, database SUCCESS, Typecheck FAILURE with 240 diagnostics fully reduced to five current P3 root causes; downstream Test/build skipped.
+- Активно: **P3 interaction matrix → Мира (corrected-head coordinator checkpoint)**, Draft #412 exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`; Typecheck root-cause correction package addressed and source-checked; corrected-head coordinator review/checks pending.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD pending Lena Typecheck correction and full same-head CI rerun; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD pending corrected-head coordinator review and full CI rerun; P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
