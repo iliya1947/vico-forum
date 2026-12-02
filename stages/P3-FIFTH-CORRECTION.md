@@ -58,3 +58,10 @@ Before handoff:
 - return one new stable exact #412 head.
 
 **Do not run CI or browser acceptance. Do not start P4/P5.** Mira owns the next source review and execution gate.
+
+## Author correction handoff — Лена → Мира
+
+- Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`.
+- Corrective increment from `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`: one commit, one test file, +1 −1. SET-02 enclosing timeout is now 30s for two sequential 10s waits and remaining setup/interaction/cleanup. Vitest's documented individual test timeout API matches the existing project convention. Global configuration is untouched.
+- Read the complete corrected SET-02 test and compared the complete file against the predecessor: reversing the single timeout line gives identical content. All seven X01 semantic criteria, actual conflict/revalidation checks and finally cleanup are preserved. Source verification complete; no product change, sleep or retry.
+- Execution unverified. Lena did not run CI, tests, build or browser. **Next: Mira**, independent corrective-diff/blast-radius review and applicable execution gate. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
