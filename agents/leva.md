@@ -108,3 +108,31 @@ Recheck the complete U1–U5 result and the entire 33-file U5 blast radius after
 ## User AI current correction override — checkpoint 3
 
 Ада owns the active U5 aggregate correction **F07–F09** on #416 after Business-Мира HOLD at exact `b13dd259b555bdff5b046df9b581889d941aa5af`. Business-Лёва does not modify this correction without a new direct assignment. Original U5 authorship remains recorded; U6 remains Business-Лёва's implementation stage only after U5 coordinator PASS.
+
+## ACTIVE — User AI U5 correction 3 technical escalation, 03.12.2026
+
+Business-Мира assigns Business-Лёва the **complete aggregate U5-F07–F09 correction cycle** under AGENTS.md §9 because assigned implementer Ада cannot execute the repository-local runtime required to complete F09 diagnosis.
+
+### Starting point
+
+- Coordinator HOLD head: #416 `b13dd259b555bdff5b046df9b581889d941aa5af`.
+- Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`.
+- Detached continuation candidate: `38d876511fc1b824011a72ee058246abd9f94672`, three commits / 16 changed paths ahead of HOLD head.
+- Candidate is **WIP, not handoff**. Do not treat its F07/F08/F09 changes as accepted facts; independently verify them.
+- Full coordinator findings: [U5-REVIEW.md](../stages/user-ai/U5-REVIEW.md). Current routing/evidence limits: [WORKFLOW.md](../WORKFLOW.md).
+
+### Required work
+
+1. **F07:** independently verify the candidate's attempt-vs-document-scope admission design. A known-settled retryable document failure must permit exactly the later bounded retry; a genuinely unknown armed call must still block any second physical call. Preserve charge accounting, dedupe, source/lease revalidation and max-attempt/backoff semantics. Verify schema/snapshot/manifest/privilege reverse consumers.
+2. **F08:** independently verify the lint fix and preserve abort/invalid-vector/F06 settlement suppression.
+3. **F09:** use a permitted **repository-local full runtime** to establish the actual first-positive connected boundary. Candidate diagnostics are allowed only as bounded evidence: enabled-button/context readiness, same-origin request/requestfailed/response phase and allowlisted Worker/mock phase markers; no cookies, payload, actor/session IDs, canaries or private text. Do not increase the 30-second timeout as a substitute for diagnosis.
+4. Compare the failing U5 path against the accepted U2 connected lifecycle and production `createRequestUserAi` composition. Fix only the demonstrated cause; if the candidate's foreground/readiness change is merely a harness correction, prove that with runtime evidence rather than assumption.
+5. After the immediate F09 blocker is resolved, execute/inspect the **entire F03 connected matrix**, not just the first positive case, and continue source review after any new finding.
+6. Re-audit the complete U1–U5 result and F07–F09 blast radius. Correct all confirmed current-scope defects before handoff. No production provider binding/secret/cron/traffic, no U6 implementation, no tasks #1/#3 changes.
+7. Publish **one stable exact #416 head only after the whole aggregate correction and author self-check are complete**. Do not hand off the detached candidate or a partial repair.
+8. Business-Мира, not Лёва, performs the next coordinator checkpoint and later coordinator CI/acceptance.
+
+### Important evidence boundary
+
+Ада's local source/static work does not establish the original F09 cause. Treat the exact sub-cause as **Информация не проверена** until repository-local runtime evidence demonstrates it.
+
