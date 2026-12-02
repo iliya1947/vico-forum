@@ -51,6 +51,37 @@ Findings: **none confirmed** in Pass 2. No D–H correction handoff is warranted
 
 Runtime note: this is a final-head source/contract review. CI/acceptance has not been run on exact final head `8dc33a0dba0b75d10dc712795b564361149f5ad8`; earlier Stage D–H runtime evidence belongs to their accepted stage heads and is not transferred as final-head runtime proof.
 
-## Remaining
+## Pass 3/3 — I + cross-stage: PASS
 
-- Pass 3/3: I + cross-stage — recovery/budgets, schema/privileges, fixtures/reverse consumers, final findings aggregation and source-clean decision.
+Scope: optional Actions recovery, account-wide transport budgets, final schema/ACL/migration state, local acceptance/cost fixtures, production activation boundary and reverse consumers across A–I.
+
+Проверено:
+1. Actions recovery remains optional and absent from the model-facing tool registry. The production Worker composition still returns 404 for every forum-control ingress unless a trusted `OverviewIngress` is explicitly supplied; Stage 6 activation remains separate.
+2. Recovery reservation is durable before external dispatch, uses the original verified App comment only, requires the original live grant (and write scope for a write), has a PostgreSQL-clock grace period, cannot reserve a started/finished/expired/replayed request, and spends a lost dispatch ACK without scheduling a second workflow.
+3. Actions callback has no actor/op/args authority. It requires the fixed issuer/JWKS, exact audience, private repository + numeric repository/owner IDs, pinned ref/SHA/workflow SHA/ref, `workflow_dispatch`, GitHub-hosted runner, first run attempt, bounded JWT lifetime and a separately verified original GitHub App comment before entering the same single-claim execution path.
+4. Current GitHub primary documentation was rechecked on 02.12.2026: REST API version `2026-03-10` documents workflow-dispatch HTTP 200 with `workflow_run_id`, `run_url`, `html_url`; the Actions OIDC reference documents the immutable claims consumed by the verifier. The implementation does not rely on an obsolete dispatch/OIDC contract.
+5. Global request/recovery budgets are atomically debited in one UTC-day row across grants/sessions/clients. Request ceiling is bounded to 0–10000 and recovery to 0–10. A zero request ceiling returns 429 before database, OAuth, GitHub, JWKS or canonical-reader work; ambiguous external acknowledgements are charged and not refunded/retried.
+6. Request/recovery retention is bounded and opportunistic: expired payload/artifacts are removed in fixed batches, durable write receipts expire independently, old budget windows are removed, and expiry gates behavior even if cleanup has not yet run.
+7. Migration `0085_forum_control_reserve_budget`, Drizzle schema, migration journal and production schema manifest agree on the exact change: one `forum_control_budget` table plus nullable `recovery_reserved_at` / `recovery_comment_id` on `forum_control_request`. The final manifest target is 0085.
+8. Runtime capability contracts grant the web runtime only the required DML on the new budget table; localization has no access. Positive probes exercise actual budget INSERT/lock/DELETE and negative probes retain the cross-domain boundary.
+9. Reverse consumers are consistent: the OAuth minimal-schema fixture adds transport-only 0085 without pretending to install forum-domain 0084; the browser seed uses the full migration chain; path filters include the recovery workflow; the fixture-only OIDC/cost controls stay behind disposable-DB + fixture-secret boundaries.
+10. The Stage-I browser additions preserve inherited D–H scenarios. Cost counters separate fixture-control SQL/ingress from Vico costs and explicitly do not claim CPU/$0 proof. Samples cover ordinary read, full page, recovered write, full single goal and mixed-family bulk; zero-budget behavior is exercised on real ingress.
+11. Recovery acceptance covers lost dispatch ACK, webhook/Actions claim races, OIDC boundary failures, no second dispatch from status, and rejection of a downscoped read-only bearer for recovery of an original write.
+12. Final I→#399 delta was rechecked directly: the only change is removal of one trailing blank line at EOF in `app/forum-control/pin-command.server.ts`; semantic implementation is byte-equivalent apart from that whitespace.
+13. Repository-level CI eligibility is intact: the main CI can be dispatched against an exact open PR head/base and covers migration-history protection, lint/typecheck/tests/build, Drizzle parity, PostgreSQL 17 migrations, production schema manifest and runtime privilege probes.
+
+Findings: **none confirmed** in Pass 3.
+
+## Aggregate whole-feature source decision — SOURCE-CLEAN
+
+1. Pass 1/3 A–C — PASS, no confirmed findings.
+2. Pass 2/3 D–H — PASS, no confirmed findings.
+3. Pass 3/3 I + cross-stage — PASS, no confirmed findings.
+4. Final reviewed implementation head remains exactly `8dc33a0dba0b75d10dc712795b564361149f5ad8`; PR #399 remains open/draft and GitHub reports it mergeable.
+5. No correction handoff is warranted from the exhaustive whole-feature source review.
+6. This decision is **source/contract-clean only**. Coordinator CI/acceptance has not been run on exact final head `8dc33a0d...`; prior stage runtime evidence cannot substitute for final-head evidence under the current review protocol.
+7. External Site/account/provider/production behavior remains the explicit Stage-6 gate and was not activated or claimed verified here.
+
+## Next
+
+Run coordinator CI and applicable acceptance on the same exact final head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Any implementation-head movement invalidates this source-clean checkpoint and requires review of the new delta before checks.
