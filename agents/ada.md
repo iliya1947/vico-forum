@@ -1071,8 +1071,8 @@ U4 coordinator PASS on exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb
 3. Database 125/125 files / 2024/2024 tests; retrieval-index 21/21.
 4. Exact-head connected acceptance 23/23 SUCCESS.
 5. #414 remains intermediate stacked draft/no separate merge.
-6. Эта прежняя граница superseded прямой командой владельца от 02.12.2026: текущий U5 correction F01–F03 в #416 переназначен Аде.
-7. Исходное авторство U5 и последующий U6 owner остаются Business-Лёва; текущий override касается только correction F01–F03.
+6. Эта прежняя граница superseded прямой командой владельца от 02.12.2026: U5 correction-циклы после coordinator HOLD в #416 выполняет Ада; актуальный пакет указан ниже.
+7. Исходное авторство U5 и последующий U6 owner остаются Business-Лёва; текущий override касается U5 corrections, а не U6.
 
 
 ## User AI U5 correction 1 — direct owner assignment, 02.12.2026
