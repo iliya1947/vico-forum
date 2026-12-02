@@ -223,3 +223,106 @@ U5 checkpoint 2: **HOLD** on exact head `268eeb96bfb0d7cb93444f312f365c030a9612b
 
 One aggregate correction package to **Ада**: **U5-F04–U5-F06**. Re-audit the full U1–U5 result after all three fixes; do not hand off findings separately. Business-Мира then repeats the full exact-head source checkpoint. Only a source-clean head proceeds to coordinator CI, full database regression and U5 connected acceptance. U6 remains blocked and #416 remains draft/no merge.
 
+## Checkpoint 3 — exact head b13dd259: HOLD
+
+Reviewed exact head: `b13dd259b555bdff5b046df9b581889d941aa5af`.  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`.  
+Implementation PR: #416, branch `feature/user-ai-u5`.  
+Cumulative U5 diff: **47 changed files / 27 commits**; correction 2 from checkpoint-2 head: **20 paths / 11 commits**.
+
+Итог: **HOLD**.
+
+Business-Мира repeated the full U5 source/contract checkpoint and continued the same-class/reverse-consumer review after F04–F06. Coordinator runtime was then launched on the stable exact head. The source continuation found F07; runtime found F08 and a reproducible F03 connected-boundary failure F09. Therefore the earlier interim statement that the source checkpoint was clean is superseded by this completed checkpoint.
+
+### Correction-2 status
+
+1. **U5-F04 — source-closed:** direct Search/Help uses a query-specific synthetic consultation identity; the same unknown query remains deduped, while a distinct query is not classified as the first query's replay/in-progress. Subject/account limits and concurrency remain shared.
+2. **U5-F05 — source-closed:** U4/U5 route builders now pass raw path params into the pinned React Router 8.3.1 canonical helpers; fragment encoding remains separate. Regressions cover allowed colon and non-ASCII topic/post/section IDs through retrieval cards, Editor placement, grounded citations and client decode.
+3. **U5-F06 — source-closed for the assigned durability class:** random owner tokens, explicit dispatch authority, idempotent bounded metadata reconciliation and output suppression preserve the distinction between never-dispatched/physically-settled bookkeeping and a truly unknown armed provider call. Wrong owners cannot close another invocation's reservation. The remaining document retry defect below is a separate interaction between completed occurrence dedupe and the index retry lifecycle.
+4. Drizzle 0079→0080 semantic comparison remains clean outside the intended `workers_ai_budget` and `workers_ai_attempts` tables; snapshot parent, manifest target and privilege consumers are aligned.
+5. No new raw Editor/private/session/attachment provider egress, arbitrary provider URL/tools/fetch, production provider binding/secret/cron/traffic activation, persistent transcript or task #1/#3 implementation was established.
+
+### U5-F07 — OPEN: a known-settled retryable document failure cannot actually retry
+
+The U5 provider and the U3 index currently disagree about the lifecycle of a retryable document inference:
+
+1. `ForumRetrievalIndex.drainOne()` gives a document call the deterministic occurrence identity `topic + generation + model + inputDigest`.
+2. `WorkersAiProvider.call()` durably completes that occurrence when the physical provider promise settles, including a settled provider failure.
+3. `documentEmbedding()` maps a null provider result to `RetrievalFixtureRetryableError("Document inference unavailable")`.
+4. `ForumRetrievalIndex.fail(claim, true)` therefore records the same source generation as `dirty` with bounded backoff and expects a later retry, as required by PLAN §4.8.
+5. On the later claim the same generation/model/digest produces the same occurrence key. `WorkersAiAdmissionStore.reserve()` uses `INSERT ... ON CONFLICT DO NOTHING`; the completed occurrence still exists, so reservation is denied.
+6. The document provider converts that denial to `RetrievalAdmissionDeferredError`; `deferAdmission()` decrements the index attempt and postpones another five minutes instead of making the planned retry.
+7. No production U5 path invokes `WorkersAiAdmissionStore.cleanup()`; even a future cleanup after the 24-hour marker lifetime would not implement the current bounded retry/backoff contract.
+
+Thus a **known physically settled retryable failure** is marked retryable by the index but cannot issue the next provider attempt. This is distinct from a truly unknown armed call, which must remain fail-closed and must not be retried.
+
+**Required correction F07**
+
+1. Represent retry attempts so a known-settled retryable document failure can perform one later bounded provider call after the index backoff without weakening occurrence dedupe for the same attempt.
+2. Preserve fail-closed behavior for an unresolved/unknown armed provider call: no second external call while the first physical outcome is unknown.
+3. Preserve charges already reserved; no refund, double charge or automatic same-request retry.
+4. Keep the existing bounded `RETRIEVAL_MAX_ATTEMPTS`/backoff semantics and current-source/lease revalidation.
+5. Add real-PG regressions proving:
+   - first known-settled retryable document failure → due retry → exactly one second provider call → ready is possible;
+   - unknown/unsettled timeout → later drain does **not** issue a second provider call;
+   - duplicate replay of one attempt stays deduped;
+   - retry exhaustion remains terminal/bounded.
+
+### U5-F08 — OPEN: exact head fails project lint
+
+Coordinator CI #10122 on the reviewed exact head fails at the first application gate:
+
+`app/consultant/workers-ai.server.ts:300:9`
+`no-useless-assignment: The value assigned to 'vector' is not used in subsequent statements`.
+
+The query embedding path initializes `vector` to `[]`, but every path that reaches a read first overwrites it in the `try`; the initialization is therefore a useless assignment under the project ESLint contract.
+
+**Required correction F08**
+
+1. Remove the useless assignment without changing the F06 rule that an unconfirmed `endTurn()` suppresses the vector.
+2. Keep abort/invalid-vector behavior unchanged.
+3. Re-run the pinned lint before author handoff.
+
+Because the `checks` job stopped at lint, its **Typecheck, application Test, Build, UI preview, migration metadata and Drizzle parity steps did not execute** on this head. They are not runtime evidence for checkpoint 3.
+
+### U5-F09 — OPEN: connected U5 acceptance deterministically fails at the first positive grounded UI submit
+
+The dedicated F03 workflow is not passing on the exact head.
+
+Coordinator evidence:
+
+- `User AI U5 provider connected acceptance` run #2, first attempt: failure at `tests/browser/user-ai-u5/check.py:199`;
+- the failed job was rerun on the same exact head and failed **again at the same line**;
+- both runs successfully prepared disposable PostgreSQL 17/pgvector and built the Worker before the failure;
+- failure: Playwright waited 30 seconds for the first positive POST `/consultant` **response** after opening the admitted topic panel and filling `"What is this topic about?"`, then timed out.
+- On the same head, U2 connected acceptance is green and the full database suite is green; the real-PG U5 grounded route group passes 9 cases, including the positive grounded answer. This narrows the unresolved failure to the U5 built-Workerd/browser composition or its connected fixture/synchronization rather than proving a generic Consultant route failure.
+
+The current U5 harness does not expose enough bounded evidence to distinguish whether the submit button never became actionable, the request was sent and aborted/failed before a response, or the Workerd/provider path failed to return. The `expect_response` context can mask the original click/request failure and the workflow redirects the Worker log to a temporary file without emitting a sanitized failure tail.
+
+**Информация не проверена:** the exact sub-cause of the first positive connected POST (not dispatched vs requestfailed/aborted vs Workerd request hang), because the current two failed jobs do not expose that boundary.
+
+**Required correction F09**
+
+1. Make the connected proof diagnostic before changing production behavior:
+   - assert the send button is enabled before click;
+   - record a bounded same-origin Consultant request/requestfailed phase without cookies, payload, actor/session IDs or private text;
+   - on workflow failure expose only a sanitized Worker/fixture phase summary, never provider payloads or secrets.
+2. Establish the actual failing boundary from that evidence and fix it. Do **not** merely increase the 30-second timeout.
+3. Preserve the proven U2 focus/session/identity lifecycle and the production `createRequestUserAi` composition.
+4. Re-run the positive grounded browser path until it observes the exact POST response and server-built citations, then continue the **entire** F03 scenario matrix; do not stop after the first now-unblocked case.
+
+### Runtime evidence completed on b13dd259
+
+1. Main CI #10122:
+   - `checks`: **FAIL** at Lint due F08; later checks in that job skipped.
+   - `database`: **SUCCESS**.
+2. Database evidence: **126/126 files, 2090/2090 tests PASS**, including U5 real-PG admission and grounded-response groups; clean PG17 migrations, manifest parity, runtime privilege probes and downstream built-Worker/Better Auth smokes completed successfully.
+3. U5 connected acceptance run #2: **FAIL**, and its exact-job rerun: **FAIL** at the same first positive grounded UI response wait.
+4. These runtime results confirm only the checks that actually executed; they do not replace the source finding F07 or the skipped main-checks tail.
+
+### Decision
+
+U5 checkpoint 3: **HOLD** on exact head `b13dd259b555bdff5b046df9b581889d941aa5af`.
+
+One aggregate correction package to **Ада**: **U5-F07–U5-F09**. Do not hand off after fixing only lint or the first browser blocker. After all three corrections, re-audit the complete U1–U5 result and same-class document retry/unknown-outcome, query/replay, route encoding, provider currentness/privacy and connected-boundary behavior, then hand Business-Мира one stable exact #416 head. Business-Мира repeats the full source checkpoint and only then relaunches coordinator CI/database/U5 connected acceptance. U6 remains blocked and #416 remains draft/no merge.
+
