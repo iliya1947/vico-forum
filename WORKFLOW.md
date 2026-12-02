@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (fifth corrected-head checkpoint), Draft #412** exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 corrected and source-checked by Lena; independent review and execution gate pending. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (fifth corrected-head execution gate), Draft #412** exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 corrected-head source review PASS: one commit, one test file, one-line local 30s test timeout; X01 semantics unchanged; no product/global timeout change. P3 HOLD only for coordinator execution; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -353,7 +353,10 @@ Not defects / no scope expansion:
 - Diagnosis: fourth correction gave SET-02 two `waitFor(... timeout: 10_000)` boundaries but left the enclosing test on Vitest's 5000ms default. Product route unchanged; previous same-product-code rerun had passed the file, supporting timing sensitivity rather than a proven product failure.
 - Same-class rescan of both fourth-correction test files found no second mismatch: fourth-correction 10s waits in `forum-interactions.test.tsx` sit inside explicit 30–120s test budgets.
 - Canonical residual: **P3-X01-R1**. Full assignment: `stages/P3-FIFTH-CORRECTION.md`.
-- **Next: Лена**, bounded correction only. No CI/browser by author. After handoff Mira repeats full corrective-diff/blast-radius review before any rerun.
+- Lena returned exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`.
+- Mira reviewed the complete predecessor→corrected diff: exactly one commit, `app/settings/shell.test.tsx` only, +1 −1. The enclosing SET-02 test timeout is locally 30s; its two bounded 10s waits and all seven X01 assertions are unchanged. No sleeps, retries, global timeout/config, product code, or unrelated scope changed.
+- Previous same-class scan remains applicable because no other file changed: fourth-correction 10s waits in `forum-interactions.test.tsx` are already enclosed by explicit 30–120s budgets.
+- **Fifth corrected-head source review PASS. Next: Mira coordinator execution gate on exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`.** No CI has been run on this new head yet.
 
 ### P3 fifth correction handoff — Лена → Мира
 
