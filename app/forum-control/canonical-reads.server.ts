@@ -41,7 +41,8 @@ import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationR
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { canonicalJson, exactKeys, isRecord } from "./transport-wire.server";
-import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections, readResultByteLimit } from "./read-projections";
+import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { readResultByteLimit } from "./read-result-limits";
 import type { ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
 
