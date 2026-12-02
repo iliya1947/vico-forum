@@ -174,3 +174,10 @@ Business-Лёва передал #416 на stable exact head `8867f21b0a310e1014
 ## User AI U5 — correction 1 handoff
 
 Ада передала draft [#416](https://github.com/iliya1947/vico-forum/pull/416) на stable exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`, base accepted U4 unchanged. F01–F03 aggregate correction plus confirmed same-class findings addressed; source-level author self-check and available isolated/static checks completed. Real pinned full-project and connected runtime checks not verified locally. [Evidence and limits](stages/user-ai/U5-RESULT.md). Next **Business-Мира** repeats whole U5 checkpoint and applicable CI/database/connected checks. U6 blocked до PASS; CI/acceptance не запускались Адой.
+
+
+## Stage I — coordinator HOLD / correction 1
+
+Мира завершила полный bounded source review #417 на exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`: **HOLD, 7 findings (I-F01…I-F07)**. Подробности и критерии закрытия — [stages/I/REVIEW.md](stages/I/REVIEW.md).
+
+Лёве передан один aggregate correction cycle: исправить все I-F01…I-F07, выполнить полный author self-check всей Stage I и вернуть один stable exact head. Частичные исправления/передачи не принимаются. Coordinator CI/database/browser acceptance до нового source-clean checkpoint не запускать.
