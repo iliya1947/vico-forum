@@ -175,3 +175,26 @@ Correction of an invalid inference made after the owner assignment:
 4. Business-Лёва remains the author/implementer and cannot coordinator-approve his own work.
 5. A different independent reviewer is still required only where the process requires an independent review beyond Business-Мира's coordinator checkpoint, especially the final whole-feature review because Business-Лёва authored U5/U6.
 6. U5 stable author handoff is already available at #416 exact head `8867f21b0a310e10143e8a9b6864407031726f86`; Business-Мира proceeds with coordinator review now.
+
+
+## U5 checkpoint 1 — HOLD / correction 1
+
+Implementation PR: **#416**  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`  
+Reviewed exact head: `8867f21b0a310e10143e8a9b6864407031726f86`  
+[Coordinator review](../stages/user-ai/U5-REVIEW.md)
+
+Business-Мира completed the whole 33-file U5 source/contract review before CI. Decision: **HOLD**.
+
+1. **U5-F01 OPEN:** provider UX timeout returns while the physical call remains unresolved, but route `finally` completes the durable consultation turn; a second turn can start while the first provider call is still unknown/in-flight. Keep the turn in-progress until physical settlement/reconciliation.
+2. **U5-F02 OPEN:** only `accountKey` survives admission-key rotation. `subject/consultation/turn/call` HMAC identities rotate, allowing per-user quota, one-in-flight, replay and occurrence dedupe continuity to reset inside the same daily window. Make identity continuity rotation-safe without storing broad IDs.
+3. **U5-F03 OPEN:** no U5 built-Worker + PG17/pgvector + Better Auth + Chromium connected harness exists. U4 browser fixture does not exercise WorkersAiProvider/admission/generation or production `createRequestUserAi` gates. Add triggerable U5 acceptance with mock inference only and real auth/repository/admission/currentness.
+4. Current Cloudflare primary docs were checked: selected EmbeddingGemma 2 / Gemma 4 model IDs and direct API shapes remain valid; no model/API source defect found.
+5. Generated schema/manifest were structurally compared end-to-end: no drift outside the two intended U5 admission tables and target migration.
+6. Translation shared-admission wiring is not a current U5 defect because no external translation provider is active; it remains mandatory U6 pre-activation proof.
+7. Coordinator CI/acceptance **not launched** because source findings are already open.
+8. U6 blocked; #416 no merge.
+
+### Active assignment
+
+Business-Лёва fixes F01–F03 in one aggregate cycle, re-audits the whole U1–U5 result and same-class unknown-outcome/rotation/connected-boundary cases, then hands one stable exact #416 head to Business-Мира. No partial handoff.

@@ -47,3 +47,58 @@ Draft #415, exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base — acce
 По новой прямой команде владельца исправления G-F01/G-F02/G-F03 в #411 выполняет **Лена**. Лёва не изменяет correction implementation Stage G без нового прямого назначения.
 
 Исходный Stage G head Лёвы остаётся `85981e283e268b3ac3622a259ea28136e7fc540a`; coordinator review — [stages/G/REVIEW.md](../stages/G/REVIEW.md). Stage H и I остаются назначенными Лёве после соответствующих coordinator PASS; G correction принят на `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; текущий H handoff указан выше.
+
+
+## User AI U5 correction 1 — F01–F03
+
+Business-Мира completed U5 checkpoint 1 on exact #416 head `8867f21b0a310e10143e8a9b6864407031726f86`. Decision: **HOLD**. [Review](../stages/user-ai/U5-REVIEW.md)
+
+One aggregate correction package; do not hand off after only one repair.
+
+### U5-F01 — unknown provider timeout must keep the consultation turn busy
+
+Current call occurrence correctly stays unresolved/charged after timeout, but route `finally` calls `endTurn` and completes the turn row immediately. A new turn in the same consultation can therefore start while the first physical provider call is still unknown.
+
+Required:
+1. local fallback may return at UX timeout; do not wait indefinitely;
+2. durable consultation turn remains `in-progress` while any child provider call for that turn is physically unresolved/unknown;
+3. normal settled multi-call turn completes only when the request is done and no unresolved child remains;
+4. crashed/unknown provider outcome stays fail-closed;
+5. regression: timeout → second same-consultation turn gets in-progress/no second inference → old call settles/reconciles → turn can close safely.
+
+### U5-F02 — rotation-safe admission identities
+
+`accountKey` is rotation-stable, but `subjectKey`, `consultationKey`, `turnKey` and `occurrenceKey` are HMACed by the rotatable admission key. Rotation can reset per-user calls, one-in-flight, replay and dedupe in the same UTC window.
+
+Required:
+1. preserve pseudonymized identity continuity through credential rotation for active accounting/replay windows;
+2. do not persist broad/raw user IDs;
+3. keep all existing account/per-user/turn/replay limits;
+4. add two-provider/two-key real admission tests proving per-user quota, busy consultation, same-turn replay and occurrence dedupe cannot be bypassed by rotation.
+
+### U5-F03 — missing connected U5 acceptance
+
+Add a U5 connected workflow + fixture using built Worker, disposable PG17/pgvector, real Better Auth/session/repository/admission/currentness and mock inference only.
+
+Prove at minimum:
+- guest/GET/SSR/off/invalid config → zero inference;
+- grounded topic answer + server-built sources;
+- false ID/URL/unsafe output rejection;
+- concurrent hide/edit/session revoke/permission downgrade suppression;
+- quota + timeout U4 fallback and no retry;
+- zero raw Editor/private/session/attachment egress;
+- production `createRequestUserAi` gating/composition;
+- F01 timeout/second-turn and F02 rotation semantics with production-like PG admission.
+
+Workflow must participate in normal `run:acceptance` path filtering.
+
+### Preserve
+
+1. Accepted U4 and U5 provider/privacy/currentness/retrieval/migration behavior not implicated by F01–F03.
+2. No production binding/secret/cron/traffic activation.
+3. Translation account-consumer wiring remains a U6 pre-activation gate, not a reason to alter current inactive translation runtime.
+4. Tasks #1/#3 untouched.
+
+### Author self-check before handoff
+
+Recheck the complete U1–U5 result and the entire 33-file U5 blast radius after correction; search same-class unknown-outcome, key-rotation, replay/dedupe and connected-boundary defects; hand Business-Мира one stable exact #416 head only after all confirmed source findings are fixed. U6 blocked.

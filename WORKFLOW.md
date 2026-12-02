@@ -43,20 +43,33 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U4 accepted. **U5 author handoff** в #416, stable exact head `8867f21b0a310e10143e8a9b6864407031726f86`. Business-Мира остаётся координатором задачи №2 и выполняет U5 checkpoint; PASS ещё не присвоен. U6 blocked. [Результат U5](stages/user-ai/U5-RESULT.md).
+1. **User AI / Vico Consultant** — U1–U4 accepted. U5 checkpoint 1 **HOLD** on exact #416 head `8867f21b0a310e10143e8a9b6864407031726f86`; aggregate F01–F03 correction assigned to Business-Лёва (unknown-timeout turn gate, rotation-safe admission identities, missing U5 connected acceptance). Coordinator CI not launched because source findings are open. U6 blocked. [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U5 author handoff / Business-Мира coordinator review pending
+## User AI — U5 checkpoint 1 HOLD / correction 1
 
 - Автор U5 — **Business-Лёва**; implementation draft **#416**, `feature/user-ai-u5`.
-- Stable exact head: `8867f21b0a310e10143e8a9b6864407031726f86`.
-- Base — принятый U4 `f93a602df6634285ab4960151f4fba09e72888cb`; [U4 review](stages/user-ai/U4-REVIEW.md).
-- Полный author self-check завершён; реализация и границы локально проверенного описаны в [U5-RESULT.md](stages/user-ai/U5-RESULT.md).
-- **Координатор U5 — Business-Мира**, как и для предыдущих User AI stages; прямое назначение Business-Лёвы изменило только исполнителя U5/U6. Business-Лёва не выполняет coordinator/final review собственной реализации.
-- Следующий переход — Business-Мира выполняет полный coordinator review U5 на этом head, затем применимые CI/connected checks. **U6 blocked до coordinator PASS U5**.
-- External provider/production activation не разрешена этим handoff. Фактическая production pgvector/migrator capability остаётся непроверенной U6/Stage-6 границей.
+- Accepted base — U4 `f93a602df6634285ab4960151f4fba09e72888cb`.
+- Reviewed stable exact head: `8867f21b0a310e10143e8a9b6864407031726f86`.
+- Business-Мира completed full 33-file source/contract checkpoint before CI: **HOLD**.
+- **U5-F01:** timeout returns local fallback while physical provider call may remain unknown, but durable consultation turn is completed in route `finally`; second turn can overlap unknown call.
+- **U5-F02:** rotatable admission key changes subject/consultation/turn/call HMAC identities; per-user quota, one-in-flight, replay and dedupe continuity can reset during the same UTC window.
+- **U5-F03:** no U5 built-Worker + PG17/pgvector + Better Auth + Chromium connected acceptance harness; existing U4 fixture does not exercise U5 provider/admission/generation or production factory gates.
+- Cloudflare primary docs rechecked: selected U5 model IDs / 256-dim embedding / direct API shapes remain current; no provider-contract finding.
+- Full Drizzle snapshot and production-manifest structural comparisons show no unintended schema drift beyond the two intended admission tables/target migration.
+- Translation shared-admission wiring remains U6 pre-activation proof because no external translation provider is active now; not assigned as U5 defect.
+- Coordinator CI/acceptance **not launched** while source findings are open.
+
+### Next
+
+Business-Лёва fixes F01–F03 in one cycle, preserves other U5 behavior and U4 base, adds the U5 connected workflow/fixtures, performs whole U1–U5 author re-audit and hands one stable exact #416 head. No partial handoff. Business-Мира repeats the full exact-head source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
+
+External provider/production activation remains forbidden without the separate U6/owner gate. Tasks #1/#3 remain separate.
+
+**Информация не проверена:** live Cloudflare account Free/Paid state and remaining allowance, production pgvector/migrator privileges, real provider latency/quality/token framing and deployed-resource behavior.
+
 
 ## Зафиксированные три направления AI-блока
 
@@ -66,7 +79,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 передан Business-Лёвой Business-Мире на coordinator checkpoint в #416; актуальный head и переход указаны выше. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 #416 checkpoint 1 HOLD; F01–F03 aggregate correction у Business-Лёвы, U6 blocked; актуальный head и переход указаны выше. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept
