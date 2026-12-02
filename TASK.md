@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Мира (fourth corrected-head checkpoint)**, Draft #412 exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Review part 1/3 passed for the complete fourth corrective diff. Review part 2/3 found seven additional current-P3 harness defects, P3-F34…P3-F40, in remaining `f.go()` route→DOM boundaries. Part 3/3 outside-contract review remains pending.
+- Активно: **P3 interaction matrix → Мира (fourth corrected-head execution gate)**, Draft #412 exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Three-part corrected-head source review is complete with no open source findings. The provisional P3-F34…P3-F40 from review part 2 were retracted in part 3 after verifying the actual `f.go()` contract: navigation is awaited inside React Testing Library `act`, which flushes the related React updates before assertions.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD. No CI is allowed until part 3/3 completes and the full resulting correction package is fixed/re-reviewed. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD only for coordinator execution verification on this exact head. No additional Lena correction package is justified by current evidence. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
