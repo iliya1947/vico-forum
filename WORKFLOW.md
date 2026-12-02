@@ -43,7 +43,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U4 accepted. U5 checkpoint 1 **HOLD** on exact #416 head `8867f21b0a310e10143e8a9b6864407031726f86`; aggregate F01–F03 correction assigned to Business-Лёва (unknown-timeout turn gate, rotation-safe admission identities, missing U5 connected acceptance). Coordinator CI not launched because source findings are open. U6 blocked. [U5 review](stages/user-ai/U5-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U4 accepted. U5 checkpoint 1 **HOLD** on exact #416 head `8867f21b0a310e10143e8a9b6864407031726f86`; aggregate F01–F03 correction reassigned by direct owner instruction to Ада (unknown-timeout turn gate, rotation-safe admission identities, missing U5 connected acceptance). Coordinator CI not launched because source findings are open. U6 blocked. [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -64,7 +64,7 @@
 
 ### Next
 
-Business-Лёва fixes F01–F03 in one cycle, preserves other U5 behavior and U4 base, adds the U5 connected workflow/fixtures, performs whole U1–U5 author re-audit and hands one stable exact #416 head. No partial handoff. Business-Мира repeats the full exact-head source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
+Ада fixes F01–F03 in one cycle, preserves other U5 behavior and U4 base, adds the U5 connected workflow/fixtures, performs whole U1–U5 author re-audit and hands one stable exact #416 head. No partial handoff. Business-Мира repeats the full exact-head source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
 
 External provider/production activation remains forbidden without the separate U6/owner gate. Tasks #1/#3 remain separate.
 
@@ -79,7 +79,7 @@ External provider/production activation remains forbidden without the separate U
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 #416 checkpoint 1 HOLD; F01–F03 aggregate correction у Business-Лёвы, U6 blocked; актуальный head и переход указаны выше. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 #416 checkpoint 1 HOLD; F01–F03 aggregate correction по прямой команде владельца у Ады, U6 blocked; актуальный head и переход указаны выше. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept
