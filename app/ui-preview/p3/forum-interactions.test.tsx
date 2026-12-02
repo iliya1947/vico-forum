@@ -1680,6 +1680,7 @@ describe("P3 real Owner interactions",()=>{
         async function areaRendered(){
           await waitFor(()=>{
             expect(f.router.state.location.pathname).toBe(areaPath);
+            expect(document.querySelector("[data-owner-overview]")).toBeNull();
             expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
             for(const key of keys){
               expect(element('.super-admin-monitor a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']')).toBeVisible();
