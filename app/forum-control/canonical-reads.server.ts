@@ -307,7 +307,14 @@ export function createCanonicalReads(config: ControlReadConfig) {
       const page = await measures.adminPendingAppeals(actor, numberPage(position));
       return resultPage(page, page.nextPage);
     },
-    read_measure: async (actor, args) => resultPage(missing(await measures.adminDetail(actor, String(args.measureId)))),
+    read_measure: async (actor, args) => {
+      const detail = missing(await measures.adminDetail(actor, String(args.measureId)));
+      // This is a native detail's historical excerpt, not a keyset page.
+      // Preserve its existing bounded partial timeline without advancing any
+      // cursor or losing the addressable measure/appeal identities.
+      return { ...resultPage({ ...detail, timeline: detail.timeline.slice(0, 200) }),
+        partial: detail.timeline.length > 200 };
+    },
     read_role: async (actor, args) => {
       await requirePermission(actor, "access.authorization.manage");
       return resultPage(missing(await authorization.readRole(String(args.roleId))));
