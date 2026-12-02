@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`. All ten returned lint findings addressed; corrected-head review and full applicable CI pending. P3 HOLD until coordinator PASS.
+- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`. Typecheck root-cause correction package addressed; corrected-head review and full CI pending. P3 HOLD until coordinator PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -179,14 +179,11 @@ Typecheck reports 240 diagnostics, all in four P3-changed files, but they reduce
 
 All 240 diagnostics are accounted for by these classes. No database/runtime business-logic failure is indicated by the two fully green database jobs. This is a local P3 type-contract correction; no PLAN defect or architectural escalation to Leva is established.
 
-### Current correction assignment
 
-**Lena — correct the five Typecheck root causes above as one package on Draft #412.** Do not enumerate or patch 240 sites independently when a local typed boundary/helper correction eliminates a class. Preserve the already reviewed P3 interaction semantics and do not broaden into P4/browser-artifact work or unrelated cleanup.
+### P3 Typecheck correction handoff — Лена → Мира
 
-After correction:
-- source-check the complete corrective diff and affected contracts;
-- hand the new stable exact #412 head to Mira;
-- do **not** run PR CI;
-- Mira will re-review the new head and blast radius before a full CI rerun. Downstream Test/build results remain unknown until that rerun succeeds past Typecheck.
-
-**P3 coordinator status: HOLD. P4/P5/Stage 6 not started.**
+- Stable #412 exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Correction diff from reviewed `93cdc8c4b20c2f6cdd56f8d21f720681c71515f6`: exactly 4 files, 4 commits, +72 −49; whole P3 48 files / 65 commits.
+- Addressed all returned root-cause classes locally: structural DOM query-only boundary shared by element/intentForm, runtime-checked select helpers for all eight select sites, unchanged string accessible names in all 34 role queries without unsupported exact option, common-catalog key type restricted to the three actual translation messages, three Blob-only host guards that also work across realms, and native appendChild before click/remove. No global Wrangler/tsconfig change, dependency change, broad casts, lint/type suppression, assertion weakening or P4 expansion.
+- Reviewed every corrective hunk and affected call site against the existing route/test helpers, catalog and app/i18next.d.ts strict resource declaration, native URL port signatures and download lifecycle. Checked that all obsolete exact options, ParentNode parameter bounds and select generic calls are gone and all three Blob guards are present. Both error journals updated.
+- Author correction self-check complete for the returned package. **Execution unverified**: Lena did not run lint, typecheck, tests, build, CI or browser. Do not claim that all 240 diagnostics disappeared until coordinator checks run; downstream checks remain unverified.
+- **Next: Мира**, complete corrected-head source review and full applicable coordinator CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
