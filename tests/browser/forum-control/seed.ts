@@ -121,9 +121,9 @@ try {
         bodyRevision: { id: id + "-revision", originalContent: id + "-private-evidence", sourceLocale: "en" } } });
     if (id === "stage-h-case-a") {
       for (const asset of ["stage-h-evidence-a", "stage-h-foreign-evidence"]) await client.query(`insert into forum_attachments
-        (id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status)
-        values($1,'fixture-nonowner',$2,'evidence.txt','text/plain','text','text/plain',4,'type-checked')`, [asset, "stage-h-private-key/" + asset]);
-      await client.query("insert into forum_post_attachments(post_id,attachment_id) values('stage-h-case-a-post','stage-h-evidence-a')");
+        (id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status,created_at)
+        values($1,'fixture-nonowner',$2,'evidence.txt','text/plain','text','text/plain',4,'type-checked',now())`, [asset, "stage-h-private-key/" + asset]);
+      await client.query("insert into forum_post_attachments(post_id,attachment_id,created_at) values('stage-h-case-a-post','stage-h-evidence-a',now())");
     }
     const target = { kind: "post" as const, topicId: id, postId: id + "-post", revisionId: id + "-revision" };
     await complaints.submit(config.ownerUserId, { target, reason: "spam", explanation: "stage-h-private-report", operationId: crypto.randomUUID() });
