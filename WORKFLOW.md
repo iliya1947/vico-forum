@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — HOLD on H-F03 before CI.** Correction head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`: H-F01/H-F02 and evidence Owner-binding are source-closed, but coordinator whole-scope review found H-F03 in the previously blocked browser tail. CI/acceptance were not launched. Stage I blocked.
+**Stage H #415 — HOLD pending H-F03 finding reconciliation.** Exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9` unchanged. H-F01/H-F02 and evidence Owner-binding source-closed. Lena verified that the alleged wrong actor in H-F03 contradicts actual source: hw/not-confirmed uses default owner, ha/confirmed uses other. [Exact-head counterevidence](stages/H/CORRECTION.md). No implementation change. Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-**Лена** исправляет H-F03 в #415: Stage-H browser web-parity Appeal actor/seeded participation/outcome must obey canonical Appeal policy; do not weaken participant admission or production authorization. После полного author source/blast-radius self-check Лена передаёт один stable exact head без запуска/анализа coordinator CI. Мира повторяет whole-Stage source review; только source-clean head идёт в CI/acceptance, где должны фактически выполниться все 10 H DB scenarios и оба Stage-H browser markers. Stage I не начинать.
+**Мира** получает counterevidence по H-F03 на неизменном exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`: [CORRECTION.md](stages/H/CORRECTION.md). Согласовать finding по фактическим call sites; если H-F03 снят и whole-H source review clean, продолжить предусмотренный coordinator checkpoint. Все 10 H DB scenarios и оба H browser markers должны фактически выполниться. Лена не запускает/анализирует CI/acceptance. Stage I заблокирован до H PASS.
 
 ## Независимая финальная проверка
 
