@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (post-CI complete diagnosis / HOLD), Draft #412** exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. CI `46964039137`: database SUCCESS; checks Test failed with exactly three diagnosed harness blockers — P3-X01-R2, P3-F41, P3-F42. 294/296 files and 3831/3834 tests passed. No product defect established; no rerun/browser acceptance before consolidated correction and new source review. P4 not started.
+- Активно: **P3 interaction matrix — Лена (sixth consolidated correction), Draft #412** exact to correct `626c00b2021e2c35bf98bb6f84ed636992443fe0`. One package contains all three confirmed harness blockers P3-X01-R2 / P3-F41 / P3-F42; assignment: `stages/P3-SIXTH-CORRECTION.md`. P3 HOLD; no CI/acceptance by author; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -374,4 +374,5 @@ Not defects / no scope expansion:
 - **P3-F41:** Complaint priority helper waits only Testing Library's default 1s after the real fetcher mutation for loader/DOM version transition. Current run timed out at v1; same unchanged test passed on predecessor CI in 13.9s. Product action and existing connected Complaint acceptance prove the real priority path; current evidence supports an insufficient harness convergence boundary.
 - **P3-F42:** Help flow sees similar-results actionData while the route can still be revalidating; the second `pressSubmit(..., "Ask question")` uses default 1s and can observe the real create button still disabled. Same unchanged test passed on predecessor CI in 4.7s; product intentionally disables publication while the similar-action navigation is busy.
 - Same-class scan completed before handoff: the Help consecutive-submit pattern is unique; other default waits are not promoted to findings without evidence. No additional confirmed current-stage blocker from these classes.
-- `run:ci` was consumed; acceptance workflows from the label event did not execute real acceptance jobs. **No correction handoff yet in this diagnostic subtask.**
+- `run:ci` was consumed; acceptance workflows from the label event did not execute real acceptance jobs.
+- Complete diagnosis is now handed to Lena as **one consolidated sixth correction package**: `stages/P3-SIXTH-CORRECTION.md`. All three IDs must be closed before return; no partial handoff and no CI/browser by author.
