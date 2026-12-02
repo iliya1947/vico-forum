@@ -94,3 +94,35 @@ Main CI `46751451651` завершился **FAILURE**.
 После обнаружения blockers Мира выполнила весь доступный статический разбор недостигнутых H-сценариев и raw fixture paths. Дополнительного отдельного current-Stage-H production blocker по этому статическому follow-through не подтверждено; H-F01 расширен на все обнаруженные attachment timestamp inserts.
 
 Лёва исправляет H-F01–H-F02 одним blocker-unblocking package и передаёт один stable exact head. Этот package **не считается доказанно окончательным defect package Stage H**: после correction Мира обязана заново провести source/blast-radius review и затем, только при source-clean результате, запустить runtime и фактически выполнить ранее недостигнутые H DB/browser сценарии. Если там проявятся H-F03+ — сначала завершается весь новый доступный pass, затем формируется следующий единый correction package. Stage I остаётся blocked.
+
+
+## Coordinator correction review — `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`
+
+Лена закрыла H-F01/H-F02 и во время self-check дополнительно устранила evidence-fixture Owner-binding blocker. Coordinator повторно проверил correction diff, оба fixture-файла, все 10 ранее недостигнутых H DB scenarios, весь Stage-H browser tail и blast radius unchanged H production sources **до CI**.
+
+### Закрытые source findings
+
+- **H-F01 source-closed:** обязательный `created_at` теперь присутствует во всех четырёх raw evidence inserts: `forum_attachments` и `forum_post_attachments` в browser seed и H DB evidence fixture. Schema/production requirements не ослаблены.
+- **H-F02 source-closed:** H DB fixture использует штатный `createAuthorizationCapability(PostgresAuthorizationRepository(...))`; transport replay использует один явный UUID без cast/relaxed type.
+- **Evidence Owner binding source-closed:** native `DrizzleForumRepository` H DB fixture получает exact Owner binding в штатном пятом constructor argument; visibility assertion проверяет реальный `hidden=true / visibilityVersion=1 / changed=true`.
+
+### H-F03 — browser Appeal actor не соответствует canonical participant policy
+
+В `tests/browser/forum-control/seed.ts` Case `stage-h-web` создаётся на post автора `fixture-nonowner`, но Complaint для этого Case подаёт только exact Owner. Следовательно:
+
+- affected author = `fixture-nonowner`;
+- actual reporter = Owner;
+- после web Decision `not-confirmed` canonical Appeal policy делает eligible side **reporter**;
+- browser `check.py` затем отправляет Appeal через `other`, который аутентифицирован как `fixture-nonowner`, и ожидает HTTP 200.
+
+По canonical `docs/moderation/COMPLAINTS.md` и `DrizzleComplaintsRepository.appeal()` этот actor не является reporter-side participant для такого outcome, поэтому запрос должен быть запрещрещён. Это deterministic fixture/acceptance defect, который проявится сразу после H-F01/H-F02 correction, если запустить acceptance.
+
+**Correction criterion:** browser Stage-H web-parity fixture должен согласовать seeded Case participation, Decision outcome и actor Appeal с canonical effective-outcome policy. Не ослаблять participant admission и не давать лишнее право пользователю. После correction реальный web Appeal route должен проверять именно законного participant и H flow должен сохранять intended author/reporter coverage.
+
+### Coordinator result
+
+**HOLD — H-F03 OPEN. CI/acceptance не запускались на `e959a7a1…`.**
+
+Все доступные без запуска проверки нового exact head завершены; других подтверждённых source-level H blockers в 10 DB scenarios и оставшемся browser tail этим pass не найдено. Это не runtime PASS и не утверждение об отсутствии runtime defects за H-F03.
+
+Лена исправляет H-F03 локально, выполняет author source/blast-radius self-check и передаёт новый stable exact head без CI. Мира затем снова проверяет whole Stage H; только source-clean head может идти в coordinator CI/acceptance. Stage I blocked.
