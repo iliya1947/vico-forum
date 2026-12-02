@@ -82,3 +82,16 @@ pnpm exec vitest run app/ui-preview/build/route-manifest.test.ts app/ui-preview/
 Мира проверяет весь bounded #418 diff и blast radius build guards/CI wiring на stable exact head. При отсутствии open findings — применимые run:ci и run:acceptance; оба labels запускает/анализирует только Мира. До P4 coordinator PASS P5 не начинать. После PASS P5 уже назначен Лёве; новый выбор исполнителя не нужен.
 
 Временный Cloud blocker снят; local code/logs восстановлены и необходимые проверки завершены. Старый blocked snapshot superseded этим handoff.
+
+
+## Coordinator source review — part 1/3 PASS
+
+- Stable implementation remains Draft #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b`, base accepted P3 exact `8f1e204f4ec4a422e5313037655192782813af47`.
+- Base→head independently confirmed: exactly 3 commits / 10 files / +741 −0; only P4 browser acceptance, build guards and workflow wiring. No product source, schema, dependency or public-contract change.
+- Reviewed the complete P4 changes for route-export guarding, browser-graph guarding, generated-module integration, Vite wiring, anti-drift experiment and exact-head acceptance workflow.
+- Source export guard is fail-closed for unknown runtime exports, aliases, wildcard/namespace/destructured exports and scopes existing helper exports to their current route IDs; current known browser/document contracts remain consistent with the accepted P0–P3 adapter boundary.
+- Browser graph guard inspects the build graph for Node/Cloudflare/pg/Hyperdrive reachability and emitted HTTP(S) imports; it is wired into the P3 release build. Browser network behavior itself remains part 2.
+- Anti-drift experiment changes only shared product route/UI/action files plus one ordinary new route in a disposable worktree, rebuilds the unchanged preview path and proves the changed button/link/handler/new route without preview screen/router edits. Experimental product changes are not present in #418.
+- The new workflow resolves an open PR and exact expected head before checkout/build; #418 itself matches its path filters. Final long-term publication/CI wiring remains P5 scope per PLAN and is not promoted into a P4 defect.
+- **Part 1 result: PASS. No current-P4 source finding established.** No CI or coordinator acceptance was run.
+- Remaining coordinator review: part 2 browser acceptance/transport/resource/cancellation; part 3 whole blast-radius and CI/acceptance decision.
