@@ -75,9 +75,14 @@ export class WorkersAiProvider {
     const subject = await this.identity("actor", this.actor);
     // Direct Search/Help use a short-lived, actor-specific query occurrence;
     // the HMAC is not a reusable query vector/cache or plaintext transcript.
-    const consultation = await this.identity("consultation", this.actor, this.turn?.consultationId ?? "retrieval");
-    const turn = await this.identity("turn", this.actor, this.turn?.consultationId ?? "retrieval",
-      this.turn?.turnId ?? [query, Math.floor(Date.now() / 60_000)]);
+    // Search and Help deliberately share the normalized query identity:
+    // same embedding input, same actor, same short-window occurrence.
+    // An unresolved query blocks only that query, including across a minute
+    // boundary; distinct queries remain governed by subject/account limits.
+    const consultation = this.turn ? await this.identity("consultation", this.actor, this.turn.consultationId)
+      : await this.identity("direct-query", this.actor, query);
+    const turn = this.turn ? await this.identity("turn", this.actor, this.turn.consultationId, this.turn.turnId)
+      : await this.identity("direct-query-turn", consultation, Math.floor(Date.now() / 60_000));
     return { account, identityKeyProof, subject, consultation, turn };
   }
 

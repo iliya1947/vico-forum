@@ -22,6 +22,18 @@ describe("current public retrieval presentation", () => {
     expect(publicRetrievalCards("en", [item({ kind: "tag", text: "node" })], 3)[0].href).toBe("/en/topics/topic");
   });
 
+  it.each([
+    ["topic:legacy", "answer:legacy", "/en/topics/topic:legacy#post-answer%3Alegacy"],
+    ["тема", "ответ", "/en/topics/%D1%82%D0%B5%D0%BC%D0%B0#post-%D0%BE%D1%82%D0%B2%D0%B5%D1%82"],
+  ])("uses the router's canonical raw path param and independent fragment encoding for %s", (id, postId, href) => {
+    const current = { ...source, id, bestAnswerPostId: postId, posts: [{ ...source.posts[0], id: postId }] };
+    const cards = publicRetrievalCards("en", [item({ kind: "best-answer", text: "Fix EPIPE", postId }, current)], 3);
+    expect(cards[0]).toMatchObject({ id, href });
+    expect(isRetrievalTopicHref("en", href, id)).toBe(true);
+    expect(isRetrievalTopicHref("en", "/en/topics/" + encodeURIComponent(encodeURIComponent(id)), id)).toBe(false);
+    expect(isRetrievalTopicHref("en", href, "other")).toBe(false);
+  });
+
   it("rejects stale or fabricated best answer, post, title, tag and semantic evidence", () => {
     const answer = { kind: "best-answer", text: "Fix EPIPE", postId: "answer" } as const;
     for (const candidate of [

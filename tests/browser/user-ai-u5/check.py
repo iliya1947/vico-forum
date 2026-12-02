@@ -357,9 +357,16 @@ try:
         poll(lambda: sql("select 1 from workers_ai_attempts where purpose='turn' and completed_at is null and finish_requested_at is not null"),
              "Direct retrieval request-finish was lost after outer deadline")
         before = counts()
-        blocked = signed.request.post(base + "/en/search/related", headers=headers(config="rotated"), data={"query": "OAuth"})
+        blocked = signed.request.post(base + "/en/search/related", headers=headers(config="rotated"), data={"query": "VICOTIMEOUTMARKER"})
         assert blocked.status == 200 and blocked.json()["cards"] == []
         assert counts() == before
+        control("search-independent")
+        independent = signed.request.post(base + "/en/search/related",
+                                          headers=headers("search-independent", "rotated"), data={"query": "OAuth"})
+        assert independent.status == 200
+        assert len(calls("search-independent")) == 1
+        assert counts()["calls"] == before["calls"] + 1
+        assert calls("search-timeout")[0]["returned_at"] is None
         release("search-timeout")
         poll(lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Direct retrieval turn did not settle")
         page.goto(base + link("main"))

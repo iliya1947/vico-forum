@@ -133,7 +133,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
     if (!isRetrievalRouteId(page.sectionId) || page.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) return [];
     const section = await reader.readSection(page.sectionId);
     if (!section || section.id !== page.sectionId || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || !isRetrievalRouteId(section.id)) return [];
-    destination = forumSectionPath(locale, encodeURIComponent(section.id));
+    destination = forumSectionPath(locale, section.id);
     sections.set(section.id, { name: section.name, categoryId: section.category.id });
   }
   const finalize = async (cards: ConsultantCard[]) => {
@@ -188,7 +188,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
         evidence.set(source.id, source);
         sections.set(section.id, { name: section.name, categoryId: section.category.id });
         cards.push({ feature: "sections", labelKey: "retrievalSuggestedSection", instructionKey: "consultantPlacement",
-          href: forumSectionPath(locale, encodeURIComponent(sectionId)), resourceLabel: boundedRetrievalLabel(section.name, 200) });
+          href: forumSectionPath(locale, sectionId), resourceLabel: boundedRetrievalLabel(section.name, 200) });
       }
     }
   }

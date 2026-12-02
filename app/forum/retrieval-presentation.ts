@@ -1,5 +1,5 @@
 import type { RankedRetrievalTopic, RetrievalReason } from "../../db/forum-retrieval-ranking";
-import { forumTopicPath } from "./paths";
+import { forumIndexPath, forumTopicPath } from "./paths";
 
 export const RETRIEVAL_PUBLIC_EVIDENCE_LIMIT = 1280;
 const reasonKeys = ["helpSolutionsSimilarMatchTitle", "helpSolutionsSimilarMatchTags",
@@ -52,13 +52,13 @@ export function isRetrievalTagKey(value: string): boolean {
 }
 
 export function isRetrievalTopicHref(locale: string, href: string, expectedId?: string): boolean {
-  const prefix = "/" + encodeURIComponent(locale) + "/topics/";
+  const prefix = forumIndexPath(locale) + "/topics/";
   if (href.length > 2048 || !href.startsWith(prefix)) return false;
   const [path, fragment, ...rest] = href.slice(prefix.length).split("#");
   if (rest.length) return false;
   try {
     const topicId = decodeURIComponent(path);
-    if (!isRetrievalRouteId(topicId) || encodeURIComponent(topicId) !== path ||
+    if (!isRetrievalRouteId(topicId) || forumTopicPath(locale, topicId) !== prefix + path ||
         (expectedId !== undefined && topicId !== expectedId)) return false;
     if (fragment === undefined) return true;
     if (!fragment.startsWith("post-")) return false;
@@ -82,7 +82,7 @@ export function publicRetrievalCards(locale: string, ranked: readonly RankedRetr
     const title = boundedRetrievalLabel(source.title, 640);
     const evidence = boundedRetrievalLabel(reason.text, RETRIEVAL_PUBLIC_EVIDENCE_LIMIT);
     if (!title.trim() || !evidence.trim()) continue;
-    const href = forumTopicPath(locale, encodeURIComponent(source.id)) + (post ? "#post-" + encodeURIComponent(post.id) : "");
+    const href = forumTopicPath(locale, source.id) + (post ? "#post-" + encodeURIComponent(post.id) : "");
     if (!isRetrievalTopicHref(locale, href, source.id)) continue;
     seen.add(source.id);
     cards.push({ id: source.id, title, evidence, reasonKey: retrievalReasonKey(reason.kind), isSolved: source.isSolved, href });

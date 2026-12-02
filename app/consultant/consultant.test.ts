@@ -524,6 +524,19 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(adapter.search).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["legacy:section", "/en/sections/legacy:section"],
+    ["раздел", "/en/sections/%D1%80%D0%B0%D0%B7%D0%B4%D0%B5%D0%BB"],
+  ])("builds Editor title and placement links for canonical section ID %s", async (id, href) => {
+    const env = setup();
+    withRetrieval(env, [{ ...source("topic"), sectionId: id }]);
+    env.readSection.mockResolvedValue({ id, name: "Node.js", category: { id: "category", name: "Category" } } as Awaited<ReturnType<ForumReader["readSection"]>>);
+    const title = await ask(env, "Suggest a title for EPIPE", { kind: "editor", destination: "section", sectionId: id });
+    expect(title.cards[0]).toMatchObject({ labelKey: "retrievalSuggestedTitle", href });
+    const placement = await ask(env, "Which section for EPIPE", { kind: "editor", destination: "section", sectionId: id });
+    expect(placement.cards[0]).toMatchObject({ labelKey: "retrievalSuggestedSection", href });
+  });
+
   it("suggests only the explicitly submitted title and public unselected tags in admitted editor context", async () => {
     const env = setup();
     const adapter = withRetrieval(env, [{ ...source("help"), sectionId: null }]);

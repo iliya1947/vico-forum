@@ -27,6 +27,22 @@ it("decodes a bounded grounded answer and rejects nonpublic, wrong-locale or mod
   }
 });
 
+it.each([
+  ["topic:legacy", "post:legacy", "/en/topics/topic:legacy#post-post%3Alegacy"],
+  ["тема", "ответ", "/en/topics/%D1%82%D0%B5%D0%BC%D0%B0#post-%D0%BE%D1%82%D0%B2%D0%B5%D1%82"],
+])("decodes canonical router links and independently encoded post anchors for %s", (topicId, postId, href) => {
+  const topicRequest: ConsultantRequest = { ...request, page: { kind: "topic", topicId, postId } };
+  const answer = { text: "Public evidence.", sources: [{ href, label: "Public topic" }] };
+  expect(decodeConsultantResult({ ...valid, answer }, topicRequest, "en", known)?.answer).toEqual(answer);
+  expect(decodeConsultantResult({ ...valid, answer: { ...answer, sources: [
+    { href: "/en/topics/" + encodeURIComponent(encodeURIComponent(topicId)), label: "Public topic" },
+  ] } }, topicRequest, "en", known)).toBeNull();
+  const evidence = { feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: "retrievalMatchBestAnswer",
+    href, resourceLabel: "Public topic", evidence: "Public evidence.", isSolved: true };
+  expect(decodeConsultantResult({ ...valid, cards: [evidence] }, topicRequest, "en", key => known(key) ||
+    key === evidence.labelKey || key === evidence.instructionKey)?.cards).toEqual([evidence]);
+});
+
 describe("Consultant resource client", () => {
   it("decodes bounded same-locale cards and rejects unknown shapes, mismatched turns and arbitrary links", () => {
     expect(decodeConsultantResult(valid, request, "en", known)).toEqual(valid);

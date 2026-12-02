@@ -276,18 +276,25 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
       expect(stored.rows.find(row => row.purpose === "turn")).toMatchObject({ completed_at: null, finish_requested_at: expect.any(Date) });
       expect(stored.rows.find(row => row.purpose === purpose)).toMatchObject({ completed_at: null });
       const second = next("second");
-      expect(await invoke(second, "new query")).toEqual(fallback);
+      expect(await invoke(second, "OAuth")).toEqual(fallback);
       expect(second.replayStatus).toBe("in-progress");
       expect(newCalls).toBe(0);
+      if (purpose === "query") {
+        const independent = next("independent");
+        expect(await invoke(independent, "independent query")).toEqual(vector);
+        expect(independent.replayStatus).toBeNull();
+        expect(newCalls).toBe(1);
+      }
       const replacement = next("replacement", "different-stable-identity-key-at-least-32-bytes");
       expect(await invoke(replacement, "new query")).toEqual(fallback);
-      expect(newCalls).toBe(0);
+      expect(newCalls).toBe(purpose === "query" ? 1 : 0);
     } finally {
       pending.resolve(purpose === "generation" ? generationOutput : { data: [{ embedding: vector }] });
       await Promise.all(keepAlive);
     }
-    const marker = (await pool.query("select completed_at from workers_ai_attempts where purpose='turn'")).rows[0];
-    expect(marker.completed_at).toBeInstanceOf(Date);
+    const markers = (await pool.query("select completed_at from workers_ai_attempts where purpose='turn'")).rows;
+    expect(markers).toHaveLength(purpose === "query" ? 2 : 1);
+    expect(markers.every(row => row.completed_at instanceof Date)).toBe(true);
     if (purpose === "generation") {
       const replay = next("first");
       expect(await invoke(replay)).toBeNull();
@@ -297,8 +304,8 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
     const resumed = next("second");
     expect(await invoke(resumed, "new query")).toEqual(purpose === "generation"
       ? { text: "OAuth redirect URI matching.", evidenceIds: ["e0"] } : vector);
-    expect(newCalls).toBe(1);
-    expect((await pool.query("select calls from workers_ai_budget")).rows).toEqual([{ calls: 2 }]);
+    expect(newCalls).toBe(purpose === "query" ? 2 : 1);
+    expect((await pool.query("select calls from workers_ai_budget")).rows).toEqual([{ calls: purpose === "query" ? 3 : 2 }]);
   }, 15_000);
 
   it("preserves per-user quota and all purpose dedupe keys across provider binding replacement", async () => {

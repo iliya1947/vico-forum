@@ -706,8 +706,8 @@ const providerPolicy: UserAiPolicy = {
 };
 
 describe("U5 grounded responses over real public sources and sessions", () => {
-  async function requestExplanation(mutate?: (topic: Topic, token: string) => Promise<void>, evidenceIds = ["e0", "e1"], title = "OAuth redirect_uri matching") {
-    const topic = await seed(randomUUID(), title);
+  async function requestExplanation(mutate?: (topic: Topic, token: string) => Promise<void>, evidenceIds = ["e0", "e1"], title = "OAuth redirect_uri matching", topicId = randomUUID()) {
+    const topic = await seed(topicId, title);
     const token = randomUUID(), actor = randomUUID(), sessionId = randomUUID();
     const now = new Date();
     await client.query('insert into "user"(id,name,email) values ($1,$2,$3)', [actor, "PRIVATE_PROFILE_CANARY", actor + "@private.invalid"]);
@@ -760,6 +760,18 @@ describe("U5 grounded responses over real public sources and sessions", () => {
     expect(r.body.answer).toEqual({ text: "OAuth redirect_uri matching is discussed.", sources: [
       { href: "/en/topics/" + r.topic.topicId, label: r.topic.title },
       { href: "/en/topics/" + r.topic.topicId + "#post-" + r.topic.postId, label: r.topic.title },
+    ] });
+  });
+
+  it.each([
+    ["legacy:topic", "/en/topics/legacy:topic"],
+    ["тема", "/en/topics/%D1%82%D0%B5%D0%BC%D0%B0"],
+  ])("builds grounded citations for canonical topic ID %s", async (id, href) => {
+    const r = await requestExplanation(undefined, ["e0", "e1"], "OAuth redirect_uri matching", id);
+    expect(r.response.status).toBe(200);
+    expect(r.payloads).toHaveLength(1);
+    expect(r.body.answer).toMatchObject({ sources: [
+      { href, label: r.topic.title }, { href: href + "#post-" + r.topic.postId, label: r.topic.title },
     ] });
   });
 

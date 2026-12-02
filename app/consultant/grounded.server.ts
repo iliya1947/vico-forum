@@ -31,7 +31,7 @@ export async function explainCurrentTopic(input: ConsultantRequest, deps: Consul
       : source.posts.filter(p => p.kind === "question" || p.kind === "best-answer").slice(0, 2);
     if (!posts.length) return null;
     if (posts.some(post => !isRetrievalRouteId(post.id))) return null;
-    const href = forumTopicPath(deps.locale(), encodeURIComponent(source.id));
+    const href = forumTopicPath(deps.locale(), source.id);
     const evidence = [
       { id: "e0", text: utf8Prefix(source.title, 140), href },
       ...posts.map((p, i) => ({ id: "e" + (i + 1), text: utf8Prefix(p.excerpt, 180), href: href + "#post-" + encodeURIComponent(p.id) })),
