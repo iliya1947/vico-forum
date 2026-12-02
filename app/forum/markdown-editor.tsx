@@ -555,7 +555,9 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       const selection = sourceSelection();
       if (!selection) return;
       const leading = selection.start > 0 && value[selection.start - 1] !== "\n" ? "\n\n" : "";
-      const trailing = selection.end < value.length && value[selection.end] !== "\n" ? "\n\n" : "";
+      // Leave the caret on a prose line even at EOF or just before an existing newline.
+      // A subsequent attachment image must not extend the closing code fence.
+      const trailing = value[selection.end] === "\n" ? "\n" : "\n\n";
       replaceSourceRange(selection, leading + text + trailing);
     }
 
