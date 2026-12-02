@@ -1,13 +1,5 @@
 # Лена — UI progress preview
 
-## P3 — residual Typecheck correction / active
+## P3 — residual Typecheck correction handoff / STOP
 
-Draft #412 exact reviewed head `ac073ad847cb7c772d10e9854516871dd88f7dc7`; accepted P2 base `57637a768ce71161289b20c7e088a9e54c19b015`.
-
-Mira completed corrected-head source review and coordinator CI `46791363075`. Lint and the entire database job are SUCCESS. Typecheck now has **exactly one** diagnostic: `app/ui-preview/p3/forum-interactions.test.tsx:2182 TS2769`.
-
-The remaining defect is the strict-i18n helper boundary: it unions `translationPending`, `translationRetryAfter` and `translationUnavailable` while calling `t(key, options ?? {})`. Only `translationRetryAfter` requires interpolation `{ seconds }`; the other two do not. Preserve the existing three assertions and strict catalog typing, but make the helper/calls respect that key-dependent options contract.
-
-Do not use `any`, unchecked casts, TypeScript suppression, fuzzy translation keys, or expand into P4. Source-check the complete corrective diff and hand the new stable exact #412 head to Mira. **Do not run CI.**
-
-Downstream P0/P1 proofs, Test and builds are still unverified because the CI stops at Typecheck. Mira will re-review and rerun the full CI after handoff; any later failures will be diagnosed as a complete available layer before another correction package.
+#412 exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`. Removed the lossy translation-key/options wrapper; direct literal-key calls preserve strict i18next overloads and original assertions. Corrective diff source-checked. No lint/typecheck/test/build/CI/browser execution. See WORKFLOW.md. Мира owns corrected-head checkpoint; P3 HOLD until coordinator PASS. No P4/P5 assignment.
