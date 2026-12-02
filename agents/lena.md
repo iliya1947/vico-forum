@@ -1,11 +1,15 @@
 # Лена — UI progress preview
 
-## P3 — third consolidated correction handoff
+## P3 — fourth consolidated correction assignment
 
-- #412 stable exact `d949644d32b0fce119f76262778899d577d15f03`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Compared to `62f5d866705f9e315eb4a0ac2f48e9579a555907`: 3 files, 5 commits, +183 −66.
-- F12: reacquire the enabled version-4 Complaint decision form after stale recovery; prove retained outcome/reason before submitting. F13/F18: resolved measure review and pending own appeal require their old controls to disappear. F14: each override transition uses one current form, checks its replacement and exact persisted effect. F15/F19: wait for exact new post identity before edit/attachment actions. F16: exact four History filters plus filtered event identities and rendered rows. F20: active Security group and old event absence. F21: search query plus current included/excluded categories.
-- F17: the automatic manager no longer requires a committed busy render to recognize completion; a fresh idle response distinct from the previous receipt advances the serial queue and retains its own final revalidation. Source confirms the action creates a new response and P2 writes pending before queued. Added regression for two consecutive responses without an intermediate busy render or stale receipt reuse. Original mounted P3 pending loader/UI assertion unchanged. F07 canonical read acknowledgement and its no-revalidation behavior unchanged.
-- Whole interaction file inspected against the state→DOM rule. Additional current-stage barriers address keyed priority/role/privacy forms, measure target/version, sequential structure versions and input reset, Help current post/group/case, and exact committed page identities before repeated pagination. Existing action/outcome assertions retained; no arbitrary sleep.
-- Reviewed all five commit patches and relevant actual control fields/keys, generation response/queue/status contracts and pagination paths. No other production changes, P2 changes, PLAN expansion or permission bypass.
-- **Execution unverified:** Lena did not run lint/typecheck/tests/build/browser/CI. In particular, F17 runtime convergence and all changed interaction scenarios require coordinator verification; source correction is not a runtime PASS.
-- **Next: Мира** — independent whole corrective-diff/blast-radius review, full applicable CI at the exact head. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
+- Draft #412 exact to correct: `d949644d32b0fce119f76262778899d577d15f03`; accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`.
+- Read `stages/P3-FOURTH-CORRECTION.md` for the complete assignment.
+- Correct **P3-F22…P3-F33 plus P3-X01 together in one bounded pass**. Do not return after the first fixed scenario/shared cause.
+- P3-F22…F28: seven direct synthetic actor transitions currently bypass the mounted auth/header/presence lifecycle.
+- P3-F29…F31: three Help sequences use loader state before the corresponding current DOM control has committed.
+- P3-F32: Owner Monitoring contextual navigation treats router state as sufficient page-render evidence.
+- P3-F33: explicit long-post translation uses an insufficient convergence boundary; preserve the real queued/pending contract and do not reopen automatic-generation/product logic without new evidence.
+- P3-X01: stabilize the independently flaky SET-02 409 test while preserving one rejected write, conflict presentation and refreshed version/state.
+- Current evidence establishes harness/test defects, not new product defects. Do not weaken production auth/presence, Help, Owner or generation behavior to accommodate synthetic shortcuts.
+- Before handoff, re-scan the complete interaction test for the two established classes, source-check the complete corrective diff/blast radius, and return one new stable exact #412 head.
+- **Do not run CI or browser acceptance. Do not start P4/P5.** Next owner after your handoff is Mira.
