@@ -86,22 +86,25 @@ Findings: **none confirmed** in Pass 3.
 
 Run coordinator CI and applicable acceptance on the same exact final head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Any implementation-head movement invalidates this source-clean checkpoint and requires review of the new delta before checks.
 
-## Coordinator runtime checkpoint — BLOCKED by GitHub Actions incident
+## Coordinator runtime checkpoint — PASS
 
 Exact implementation head: `8dc33a0dba0b75d10dc712795b564361149f5ad8`.
-PR #399 remained open/draft/mergeable and main/AGENTS were unchanged at launch.
 
-Triggered by Mira after SOURCE-CLEAN:
-- main CI: run `46974195241`;
-- applicable acceptance: 21 non-skipped runs created from the `run:acceptance` label event on the same exact head.
+The earlier GitHub Actions queue incident cleared without any implementation or workflow change. Mira did not create duplicate runs or rerun failed jobs.
 
-Observed checkpoint state:
-1. All 22 target runs were successfully created by GitHub Actions.
-2. All 22 remained `queued`; zero target jobs reached `in_progress`, zero completed, zero failed.
-3. CI run `46974195241` exposes both expected jobs (`checks`, `database`) as queued with no steps/logs yet.
-4. GitHub's public status page at the same checkpoint reported an active Webhooks/Actions incident and warned that Actions workflow runs may be delayed or fail to start.
-5. No rerun/relabel was issued: duplicate runs would not add evidence while the platform cannot allocate runners.
-6. This is an external infrastructure blocker, not a confirmed defect of #399. Runtime PASS is not claimed.
-7. Existing queued runs are the authoritative continuation. On the next coordinator action, recheck these exact run IDs first; do not create duplicates unless GitHub has terminally cancelled/failed them for infrastructure reasons.
+Final exact-head evidence:
+1. Main CI run `46974195241` — **SUCCESS**.
+   - `checks` job `143796965410` — SUCCESS.
+   - `database` job `143796966008` — SUCCESS.
+2. 21 applicable acceptance workflows created by the original `run:acceptance` event — **21/21 SUCCESS**.
+3. Targeted Forum-control acceptance `46974200654` — **SUCCESS**; job `local_oauth_browser` `143796996452` — SUCCESS.
+4. Total coordinator target set — **22/22 SUCCESS**, zero failures/cancellations.
+5. PR #399 remained on the same reviewed exact head throughout the queue incident and runtime execution; source-clean review therefore remains applicable.
+6. No current-task defect was established by runtime checks.
+7. Stage 6 remained closed; no production/deployed/provider action was executed.
 
-Coordinator runtime checkpoint remains **BLOCKED** until the exact-head CI and applicable acceptance actually execute and their results can be reviewed. Stage 6 remains closed.
+Coordinator checkpoint for #399 is therefore **PASS** on exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`.
+
+## Next
+
+The same stable exact head now requires an **independent whole-feature review by an agent who did not implement any part of #399**. No merge or Stage-6 activation before that review.
