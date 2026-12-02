@@ -348,9 +348,12 @@ describe("P3 real Complaint and Attention interactions",()=>{
       fireEvent.change(element('textarea[name="body"]',note),{target:{value:"P3 confidential note"}});
       await clickSubmit(note);
       await waitFor(()=>expect(review()).toMatchObject({version:4,notes:{total:1}}));
-      const stale=await waitFor(()=>intentForm("decision"));
-      expect(element("button[type=submit]",stale)).toBeDisabled();
-      expect(element('textarea[name="reasoning"]',stale)).toHaveValue("P3 public reasoning");
+      const stale=await waitFor(()=>{
+        const form=intentForm("decision");
+        expect(element("button[type=submit]",form)).toBeDisabled();
+        expect(element('textarea[name="reasoning"]',form)).toHaveValue("P3 public reasoning");
+        return form;
+      });
       fireEvent.click(element('[role="alert"] button',stale));
       await clickSubmit(stale);
       await waitFor(()=>expect(review()).toMatchObject({state:"resolved",version:5,decision:{outcome:"not-confirmed"}}));
@@ -493,9 +496,12 @@ describe("P3 actual measure and appeal controls",()=>{
           expect(result.headers.get("Location")).toBe(destination);
         }
         expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(f.baseline.actorIds[actor]);
-        await f.router.navigate(destination);
+        // Direct local Auth does not mutate HeaderAuthProvider. Reload the
+        // actual locale boundary while still on the public route.
+        await f.router.revalidate();
       });
       await visible('.auth-user[href="/en/users/'+f.baseline.actorIds[actor]+'"]');
+      await f.go(destination);
       await waitFor(()=>{
         expect(f.router.state.location.pathname+f.router.state.location.search+f.router.state.location.hash).toBe(destination);
         expect(f.router.state.navigation.state).toBe("idle");
@@ -1161,7 +1167,11 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       advanced(edit);
       source(edit,"edit-post-"+published.id,"P3 edited response");
       await pressSubmit(edit,"Save changes");
-      await waitFor(()=>expect(f.currentTopic().posts[1]).toMatchObject({body:{originalContent:"P3 edited response"}}),{timeout:10_000});
+      await waitFor(async()=>expect((await f.read(reader=>reader.readTopicPage(created.id)))?.posts[1]).toMatchObject({body:{originalContent:"P3 edited response"}}),{timeout:10_000});
+      await waitFor(()=>{
+        expect(f.currentTopic().posts[1]).toMatchObject({body:{originalContent:"P3 edited response"}});
+        expect(element("[id="+JSON.stringify("post-"+published.id)+"] [data-message-body]")).toHaveTextContent("P3 edited response");
+      },{timeout:10_000});
       expect(await f.read(reader=>reader.readPostHistory(published.id,created.id))).toHaveLength(2);
       expect((await f.read(reader=>reader.search("P3 revised title"))).map(row=>row.id)).toContain(created.id);
       expect(f.router.state.errors).toBeNull();
@@ -1309,7 +1319,8 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(previewLink.href).toMatch(/^blob:preview\//);
       expect(previewLink.href).not.toBe(downloadLink.href);
       const asset=f.flow.readAttachmentAsset({kind:"published",postId:post.id,attachmentId:selected[0]!});
-      expect(asset?.bytes).toEqual(new TextEncoder().encode("Preview attachment bytes"));
+      expect(asset).toBeDefined();
+      expect(Array.from(asset!.bytes)).toEqual(Array.from(new TextEncoder().encode("Preview attachment bytes")));
       expect(f.router.state.errors).toBeNull();
     }finally{
       try{f.close();}
@@ -1620,6 +1631,20 @@ describe("P3 real Owner interactions",()=>{
     const target=await visible(selector+' a[href='+JSON.stringify(path)+']');
     fireEvent.click(target);
   }
+  function virtualLinkUrl(link:HTMLAnchorElement){
+    const outer=new URL(link.href,origin);
+    return outer.searchParams.has("path")
+      ?new URL(createPagesAddressCodec(new URL("/preview/",origin),{actor:"owner",scenario:"baseline",initialPath:events}).fromUrl(outer),origin)
+      :outer;
+  }
+  function expectRenderedHistory(selector:string,ids:readonly string[]){
+    const rows=Array.from(document.querySelectorAll<HTMLElement>(selector));
+    expect(rows).toHaveLength(ids.length);
+    for(const [index,id] of ids.entries()){
+      expect(rows[index]).toBeVisible();
+      expect(Array.from(rows[index]!.querySelectorAll("bdi")).some(node=>node.textContent===id)).toBe(true);
+    }
+  }
 
   it("navigates the original Overview, all twelve Monitoring areas, adjacent History and canonical contextual links",async()=>{
     const f=await mount("/en/admin","owner");
@@ -1652,10 +1677,17 @@ describe("P3 real Owner interactions",()=>{
         await f.go(root);
         const card=await openTools('[data-overview-area="'+area+'"] details');
         for(const key of keys)expect(element('a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']',card)).toBeVisible();
+        async function areaRendered(){
+          await waitFor(()=>{
+            expect(f.router.state.location.pathname).toBe(areaPath);
+            expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
+            for(const key of keys){
+              expect(element('.super-admin-monitor a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']')).toBeVisible();
+            }
+          },{timeout:10_000});
+        }
         await link(areaPath,'[data-overview-area="'+area+'"]');
-        await visible(".super-admin-panel .super-admin-monitor");
-        expect(f.router.state.location.pathname).toBe(areaPath);
-        expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
+        await areaRendered();
         const selected=keys[0]!;
         await link(areaPath+"/"+selected+"/history");
         const scoped=await visible<HTMLFormElement>("form.super-admin-history-filters");
@@ -1663,7 +1695,7 @@ describe("P3 real Owner interactions",()=>{
         expect(data).toMatchObject({area,monitorKey:selected});
         expect(scoped.querySelector('select[name="area"],select[name="monitor"]')).toBeNull();
         await link(areaPath);
-        await visible(".super-admin-panel .super-admin-monitor");
+        await areaRendered();
         // All context links remain real domain destinations; visit each
         // distinct destination rather than inventing a Monitoring mutation.
         for(const destination of contexts[area]??[]){
@@ -1674,7 +1706,7 @@ describe("P3 real Owner interactions",()=>{
             expect(f.router.state.errors).toBeNull();
           });
           await f.go(areaPath);
-          await visible(".super-admin-panel .super-admin-monitor");
+          await areaRendered();
         }
         const disclosure=document.querySelector<HTMLDetailsElement>(".super-admin-monitor details");
         if(disclosure){
@@ -1780,7 +1812,9 @@ describe("P3 real Owner interactions",()=>{
       });
       expect(await visible('[data-history-kind="account.deactivated"]')).toHaveTextContent(eventId);
       await link(events,".super-admin-panel .admin-panel-nav");
-      const filters=await visible<HTMLFormElement>("form.super-admin-history-filters");
+      // Scoped History and global History share the form class; only the
+      // global form contains the area and monitor selectors.
+      const filters=await visible<HTMLFormElement>('form.super-admin-history-filters:has(select[name="area"]):has(select[name="monitor"])');
       fireEvent.change(element('select[name="area"]',filters),{target:{value:"accounts"}});
       fireEvent.change(element('select[name="monitor"]',filters),{target:{value:"accounts.users"}});
       fireEvent.change(element('select[name="origin"]',filters),{target:{value:"account-event"}});
@@ -1853,15 +1887,17 @@ describe("P3 real Owner interactions",()=>{
       expect(first).toHaveLength(25);
       expect(history().page.next).toBeTruthy();
       const next=await waitFor(()=>{
+        expectRenderedHistory(".super-admin-timeline > li",first);
         const link=within(element(".admin-history-paging")).getByRole("link",{name:"Older actions"});
         expect(link).toBeVisible();
         if(!(link instanceof HTMLAnchorElement))throw new Error("Missing Owner History link");
+        const query=virtualLinkUrl(link).searchParams;
+        expect(query.get("area")).toBe("forum");
+        expect(query.get("monitor")).toBe("forum.content");
+        expect(query.get("before")).toBe(history().page.next);
         return link;
       });
-      const outer=new URL(next.getAttribute("href")!,origin+f.router.state.location.pathname);
-      const nextVirtual=outer.searchParams.has("path")
-        ?new URL(createPagesAddressCodec(new URL("/preview/",origin),{actor:"owner",scenario:"baseline",initialPath:events}).fromUrl(outer),origin)
-        :outer;
+      const nextVirtual=virtualLinkUrl(next);
       const nextQuery=nextVirtual.searchParams;
       expect(nextQuery.get("area")).toBe("forum");
       expect(nextQuery.get("monitor")).toBe("forum.content");
@@ -1870,7 +1906,10 @@ describe("P3 real Owner interactions",()=>{
       expect(new Date(nextQuery.get("from")!).getTime()).toBe(new Date(from).getTime());
       expect(new Date(nextQuery.get("until")!).getTime()).toBe(new Date(until).getTime());
       fireEvent.click(next);
-      await waitFor(()=>expect(history().page.entries).toHaveLength(1));
+      await waitFor(()=>{
+        expect(history().page.entries).toHaveLength(1);
+        expectRenderedHistory(".super-admin-timeline > li",entryIds(history().page));
+      });
       const second=entryIds(history().page);
       expect(new Set([...first,...second]).size).toBe(26);
       expect(history().page.next).toBeNull();
@@ -1878,7 +1917,10 @@ describe("P3 real Owner interactions",()=>{
         const link=within(element(".admin-history-paging")).getByRole("link",{name:"Newest actions"});
         expect(link).toBeVisible();return link;
       }));
-      await waitFor(()=>expect(entryIds(history().page)).toEqual(first));
+      await waitFor(()=>{
+        expect(entryIds(history().page)).toEqual(first);
+        expectRenderedHistory(".super-admin-timeline > li",first);
+      });
       const bad=new URL(nextVirtual);
       bad.searchParams.set("kind","forum.postRevisionCreated");
       await act(async()=>{await f.router.navigate(bad.pathname+bad.search);});
@@ -1900,19 +1942,33 @@ describe("P3 real Owner interactions",()=>{
       expect(firstHistory).toHaveLength(25);
       const olderSessions=await visible<HTMLAnchorElement>('#owner-sessions a[href*="sessionsBefore="]');
       fireEvent.click(olderSessions);
-      await waitFor(()=>expect(account().sessions).toHaveLength(2));
+      await waitFor(()=>{
+        expect(account().sessions).toHaveLength(2);
+        expectRenderedHistory("#owner-sessions > ol > li",account().sessions.map(row=>row.id));
+      });
       expect(new Set([...firstSessions,...account().sessions.map(row=>row.id)]).size).toBe(27);
       expect(account().nextSessionsCursor).toBeNull();
       const sessionQuery=new URLSearchParams(f.router.state.location.search).get("sessionsBefore");
       expect(sessionQuery).toBeTruthy();
-      const olderHistory=await visible<HTMLAnchorElement>('#owner-history a[href*="historyBefore="]');
+      const olderHistory=await waitFor(()=>{
+        const link=element<HTMLAnchorElement>('#owner-history a[href*="historyBefore="]');
+        expect(link).toBeVisible();
+        const query=virtualLinkUrl(link).searchParams;
+        expect(query.get("sessionsBefore")).toBe(sessionQuery);
+        expect(query.get("historyBefore")).toBe(targetHistory().next);
+        return link;
+      });
       fireEvent.click(olderHistory);
-      await waitFor(()=>expect(new URLSearchParams(f.router.state.location.search).has("historyBefore")).toBe(true));
-      expect(new URLSearchParams(f.router.state.location.search).get("sessionsBefore")).toBe(sessionQuery);
-      expect(account().sessions).toHaveLength(2);
-      const laterHistory=entryIds(targetHistory());
-      expect(laterHistory.length).toBeGreaterThan(0);
-      expect(laterHistory.every(id=>!firstHistory.includes(id))).toBe(true);
+      await waitFor(()=>{
+        expect(new URLSearchParams(f.router.state.location.search).has("historyBefore")).toBe(true);
+        expect(new URLSearchParams(f.router.state.location.search).get("sessionsBefore")).toBe(sessionQuery);
+        expect(account().sessions).toHaveLength(2);
+        const laterHistory=entryIds(targetHistory());
+        expect(laterHistory.length).toBeGreaterThan(0);
+        expect(laterHistory.every(id=>!firstHistory.includes(id))).toBe(true);
+        expectRenderedHistory("#owner-history > ol > li",laterHistory);
+        expectRenderedHistory("#owner-sessions > ol > li",account().sessions.map(row=>row.id));
+      });
       await act(async()=>{await f.router.navigate(profilePath(f.baseline.actorIds.moderator)+"?sessionsBefore="+encodeURIComponent(sessionQuery!));});
       await visible('.system-state[data-status="400"]');
     }finally{f.close();}
@@ -2281,7 +2337,7 @@ describe("P3 cross-cutting original screens",()=>{
       const publicUrl=new URL(link.href);
       expect(publicUrl.pathname).toBe("/preview/");
       expect(publicUrl.searchParams.get("actor")).toBe("guest");
-      expect(publicUrl.searchParams.get("path")).toMatch(/^\/he\//);
+      expect(publicUrl.searchParams.get("path")).toBe("/he");
       await act(async()=>{await f.router.navigate(-1);});
       await waitFor(()=>expect(path()).toBe(reviewIn("ru")+anchor));
       expect(document.documentElement.dir).toBe("ltr");
@@ -2341,7 +2397,7 @@ describe("P3 cross-cutting original screens",()=>{
       await waitFor(()=>expect(generation(f,postId)?.state).toBe("pending"),{timeout:10_000});
       expect(topicData(f).titlePresentation.selected).toBe("translation");
       expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
-      expect(element("#post-"+postId+" .message-generation-status")).toHaveTextContent(translation(f).t("translationPending"));
+      await waitFor(()=>expect(element("#post-"+postId+" .message-generation-status")).toHaveTextContent(translation(f).t("translationPending")));
     }finally{f.close();}
   },30_000);
 
