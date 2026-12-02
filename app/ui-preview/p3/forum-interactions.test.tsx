@@ -1528,13 +1528,20 @@ describe("P3 real Help Signals and Security Attention",()=>{
       await openTools(".topic-admin-tools");
       const answer=()=>f.currentTopic().posts.find(row=>row.id==="preview-help-answer");
       expect(answer()).toMatchObject({solutionModerationStatus:"needs-review"});
-      const markOutdated=intentForm("markSolutionOutdated");
+      const markOutdated=await waitFor(()=>intentForm("markSolutionOutdated",element(".topic-admin-tools"),{expectedBestAnswerPostId:"preview-help-answer"}),{timeout:10_000});
       fireEvent.change(element('textarea[name="outdatedReason"]',markOutdated),{target:{value:"P3 obsolete answer"}});
       await clickSubmit(markOutdated);
       await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:"outdated",solutionOutdatedReason:"P3 obsolete answer"}));
       await openTools(".topic-admin-tools");
-      await clickSubmit(intentForm("clearSolutionModeration"));
-      await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:null}));
+      const clearOutdated=await waitFor(()=>{
+        expect(answer()).toMatchObject({solutionModerationStatus:"outdated",solutionOutdatedReason:"P3 obsolete answer"});
+        return intentForm("clearSolutionModeration",element(".topic-admin-tools"),{expectedBestAnswerPostId:"preview-help-answer"});
+      },{timeout:10_000});
+      await clickSubmit(clearOutdated);
+      await waitFor(()=>{
+        expect(answer()).toMatchObject({solutionModerationStatus:null});
+        expect(clearOutdated).not.toBeInTheDocument();
+      },{timeout:10_000});
       await f.go(queuePath("duplicate"));
       const duplicate=attention().queue!.cases[0]!;
       expect(duplicate.original?.id).toBe(solvedId);
@@ -1558,20 +1565,37 @@ describe("P3 real Help Signals and Security Attention",()=>{
       }
       await f.go(topicPath(openId));
       await openTools(".topic-admin-tools");
-      const confirm=intentForm("confirmHelpDuplicate");
+      const confirm=await waitFor(()=>intentForm("confirmHelpDuplicate",element(".topic-admin-tools")),{timeout:10_000});
       fireEvent.change(element('input[name="originalTopicId"]',confirm),{target:{value:solvedId}});
       await clickSubmit(confirm);
       await waitFor(()=>expect(f.currentTopic().duplicateOf?.id).toBe(solvedId));
       await openTools(".topic-admin-tools");
-      await clickSubmit(intentForm("removeHelpDuplicate"));
-      await waitFor(()=>expect(f.currentTopic().duplicateOf).toBeNull());
+      const removeDuplicate=await waitFor(()=>{
+        const topic=f.currentTopic();
+        expect(topic.duplicateOf?.id).toBe(solvedId);
+        expect(topic.duplicateRelationshipId).toBeTruthy();
+        return intentForm("removeHelpDuplicate",element(".topic-admin-tools"),{expectedRelationshipId:topic.duplicateRelationshipId!});
+      },{timeout:10_000});
+      await clickSubmit(removeDuplicate);
+      await waitFor(()=>{
+        expect(f.currentTopic().duplicateOf).toBeNull();
+        expect(removeDuplicate).not.toBeInTheDocument();
+      },{timeout:10_000});
       await f.go(topicPath(solvedId));
+      await visible("#post-preview-help-answer");
       await openTools(".topic-admin-tools");
-      await clickSubmit(intentForm("markSolutionNeedsReview"));
+      await clickSubmit(await waitFor(()=>intentForm("markSolutionNeedsReview",element(".topic-admin-tools"),{expectedBestAnswerPostId:"preview-help-answer"}),{timeout:10_000}));
       await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:"needs-review"}));
       await openTools(".topic-admin-tools");
-      await clickSubmit(intentForm("clearSolutionModeration"));
-      await waitFor(()=>expect(answer()).toMatchObject({solutionModerationStatus:null}));
+      const clearReview=await waitFor(()=>{
+        expect(answer()).toMatchObject({solutionModerationStatus:"needs-review"});
+        return intentForm("clearSolutionModeration",element(".topic-admin-tools"),{expectedBestAnswerPostId:"preview-help-answer"});
+      },{timeout:10_000});
+      await clickSubmit(clearReview);
+      await waitFor(()=>{
+        expect(answer()).toMatchObject({solutionModerationStatus:null});
+        expect(clearReview).not.toBeInTheDocument();
+      },{timeout:10_000});
       await f.go(queuePath("appeals"));
       await group("mixed");
       expect(attention().queue?.cases).toEqual([]);
@@ -1663,7 +1687,7 @@ describe("P3 real Owner interactions",()=>{
   type OverviewData=Awaited<ReturnType<typeof import("../../routes/super-admin").loader>>["data"];
   async function link(path:string,selector=".super-admin-panel"){
     const target=await visible(selector+' a[href='+JSON.stringify(path)+']');
-    fireEvent.click(target);
+    await act(async()=>{fireEvent.click(target);});
   }
   function virtualLinkUrl(link:HTMLAnchorElement){
     const outer=new URL(link.href,origin);
@@ -1706,6 +1730,37 @@ describe("P3 real Owner interactions",()=>{
         localization:[monitoring+"/background"],
         integrations:[monitoring+"/system",monitoring+"/accounts",monitoring+"/files",monitoring+"/background"]
       };
+      const contextSelectors:Record<string,string>={
+        "/en/admin/users":"#admin-users-heading",
+        "/en/settings/account":".settings-account",
+        "/en/settings/forum":".settings-registration",
+        "/en/admin/forum":"#admin-forum-heading",
+        "/en/admin/authorization":".admin-role-list",
+        "/en/admin/measures":"#measure-target",
+        "/en/notifications":".notifications-heading",
+      };
+      async function contextRendered(destination:string){
+        await waitFor(()=>{
+          expect(f.router.state.location.pathname+f.router.state.location.search).toBe(destination);
+          expect(f.router.state.navigation.state).toBe("idle");
+          expect(f.router.state.errors).toBeNull();
+          if(destination.startsWith(monitoring+"/")){
+            const area=destination.slice(monitoring.length+1);
+            const keys=OWNER_MONITORS[area as keyof typeof OWNER_MONITORS];
+            expect(keys).toBeDefined();
+            expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
+            for(const key of keys)expect(element('[data-monitor-key='+JSON.stringify(key)+']')).toBeVisible();
+          }else if(destination.startsWith("/en/attention?")){
+            expect(element('.attention-group-nav a[href='+JSON.stringify(destination)+']')).toHaveAttribute("aria-current","page");
+            expect(element(".attention-center-page")).toBeVisible();
+          }else{
+            const selector=contextSelectors[destination];
+            if(!selector)throw new Error("Missing contextual destination proof: "+destination);
+            expect(element(selector)).toBeVisible();
+            expect(document.querySelector(".super-admin-panel")).toBeNull();
+          }
+        },{timeout:10_000});
+      }
       for(const [area,keys] of Object.entries(OWNER_MONITORS)){
         const areaPath=monitoring+"/"+area;
         await f.go(root);
@@ -1735,11 +1790,7 @@ describe("P3 real Owner interactions",()=>{
         // distinct destination rather than inventing a Monitoring mutation.
         for(const destination of contexts[area]??[]){
           await link(destination);
-          await waitFor(()=>{
-            expect(f.router.state.navigation.state).toBe("idle");
-            expect(f.router.state.location.pathname+f.router.state.location.search).toBe(destination);
-            expect(f.router.state.errors).toBeNull();
-          });
+          await contextRendered(destination);
           await f.go(areaPath);
           await areaRendered();
         }
@@ -1750,7 +1801,7 @@ describe("P3 real Owner interactions",()=>{
           expect(disclosure.open).toBe(!wasOpen);
         }
         await link(areaPath);
-        await waitFor(()=>expect(f.router.state.navigation.state).toBe("idle"));
+        await areaRendered();
       }
       await link(monitoring,".super-admin-panel .admin-panel-nav");
       await visible("#super-admin-monitoring-heading");
@@ -1771,7 +1822,13 @@ describe("P3 real Owner interactions",()=>{
         expect(data.page.entries.every(row=>row.monitorKeys.includes("forum.content"))).toBe(true);
       });
       await link(events,".super-admin-history-filters");
-      await waitFor(()=>expect(f.router.state.location.search).toBe(""));
+      await waitFor(()=>{
+        expect(f.router.state.location.search).toBe("");
+        const data=f.router.state.loaderData["routes/super-admin-events"] as EventData;
+        expect(data.filters.area).toBeUndefined();
+        expect(selectElement('select[name="area"]',element(".super-admin-history-filters")).value).toBe("");
+        expectRenderedHistory(".super-admin-timeline > li",data.page.entries.map(row=>row.id));
+      },{timeout:10_000});
       await act(async()=>{await f.router.navigate(monitoring+"/system/forum.content/history");});
       await visible('.system-state[data-status="404"]');
     }finally{f.close();}
@@ -2413,8 +2470,16 @@ describe("P3 cross-cutting original screens",()=>{
         expect(generation(f,postId)).toMatchObject({state:"idle",explicitRequired:true,automatic:false});
         await clickSubmit(form);
         if(localization==="baseline"){
-          await waitFor(()=>expect(generation(f,postId)).toMatchObject({state:"pending"}));
-          await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(translation(f).t("translationPending")));
+          // First observe the real explicit action's queued feedback (or its
+          // already refreshed pending snapshot), then the exact fresh loader
+          // unit and current rendered status together.
+          await waitFor(()=>expect(element(".message-generation-status",element("#post-"+postId))).toHaveTextContent(translation(f).t("translationPending")),{timeout:10_000});
+          await waitFor(()=>{
+            expect(generation(f,postId)).toMatchObject({state:"pending"});
+            expect(f.router.state.navigation.state).toBe("idle");
+            expect(f.router.state.revalidation).toBe("idle");
+            expect(element(".message-generation-status",element("#post-"+postId))).toHaveTextContent(translation(f).t("translationPending"));
+          },{timeout:10_000});
         }else{
           await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(
             localization==="generation-budget-denied"?translation(f).t("translationRetryAfter",{seconds:60}):translation(f).t("translationUnavailable")));
