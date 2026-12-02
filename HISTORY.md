@@ -51,3 +51,5 @@
 22. 02.12.2026 — после SOURCE-CLEAN Мира запустила final-head coordinator checks для #399 (`8dc33a0d...`): CI `46974195241` и 21 applicable acceptance. GitHub создал все 22 target runs, но ни один не стартовал; на момент checkpoint все остаются queued. Публичный GitHub Status сообщает активный Actions/Webhooks incident с задержками/нестартающими workflows. Runtime checkpoint остаётся BLOCKED внешней инфраструктурой; implementation не менялся, rerun/duplicate labels не запускались.
 
 23. 02.12.2026 — final-head coordinator runtime checkpoint ChatGPT-control #399 завершён **PASS** на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`: CI `46974195241` SUCCESS, 21/21 applicable acceptance SUCCESS, включая Forum-control `46974200654`. Предыдущий GitHub Actions queue incident разрешился без rerun и без изменения implementation. Следующий gate — независимый whole-feature review того же stable head.
+
+24. Независимая проверка Марка завершена на `8dc33a0dba0b75d10dc712795b564361149f5ad8` со статусом **HOLD**. Мира получила единый пакет M-01–M-07. [Независимая проверка и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW.md).
