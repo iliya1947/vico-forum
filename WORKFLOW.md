@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`. Residual strict-i18n correction addressed; corrected-head review and full CI pending. P3 HOLD until coordinator PASS.
+- Активно: **P3 interaction matrix — Лена (consolidated Test-layer correction), Draft #412** reviewed exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`. Mira completed renewed whole-scope source pass and coordinator CI `46800904000`; all 19 Test failures are classified into 10 root causes, plus one additional source finding. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -209,3 +209,44 @@ Coordinator CI `46791363075`:
 - Removed the helper that erased the relationship between translation key and interpolation options. The replacement returns the existing typed i18next instance; all five calls use literal catalog keys directly. Four calls with translationPending/translationUnavailable use no options; translationRetryAfter retains {seconds:60}. Existing four text assertions, other assertions, and production code are unchanged.
 - Inspected the entire corrective diff, all affected call sites, catalog entries, createTranslationRuntime return type and strict module augmentation. No type suppression, unchecked key cast, dependency or P4 changes. Author source correction check complete. Compiler/runtime execution remains unverified; no CI, lint, typecheck, tests, build or browser execution by Lena.
 - **Next: Мира**, corrected exact-head coordinator review and full applicable CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
+
+### P3 corrected-head full diagnostic — consolidated correction package
+
+Stable reviewed #412 head: `b070ac54a3a35ffb5b606821d244c4413ba9664f`; accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`.
+
+Before CI, Mira completed the renewed whole P2→P3 source review, including the complete P3 interaction matrix, route inventory, shared browser/address/resource seams, affected P2 state/capability changes and the residual strict-i18n correction. No open source finding remained before execution.
+
+Coordinator CI `46800904000` on the unchanged exact head:
+- **Lint SUCCESS**;
+- **Typecheck SUCCESS** — the previous 240+1 diagnostics are closed;
+- **P0 and P1 browser-import proofs SUCCESS**;
+- **database SUCCESS** through PG17 migrations/constraints, schema/privilege checks, credential probes, Workers build/Hyperdrive and Complaints/AccountState/Owner smokes;
+- **Test FAILURE: 19 failed / 3813 passed, 5 failed / 291 passed files**;
+- checks-job production/UI-preview build steps after Test were skipped. The independent database job's Workers build succeeded on the same head. P3 browser artifact/Chromium acceptance remains P4 by PLAN and is not pulled into this correction.
+
+All 19 Test failures were inspected and accounted for without remainder. Consolidated correction package:
+
+1. **Stale P2 regression expectations — 2 failures.** `registration-sign-up.test.ts` and `session-context.test.ts` still expect credential/account lifecycle and explicit Google link-social endpoints to be unconfigured, although P3 deliberately wires those current endpoints. Update the old fail-closed assertions to the current contract without weakening coverage of genuinely unsupported endpoints.
+2. **Closed-`details` test helper — 5 failures.** `openTools()` calls the visibility helper before opening a closed `<details>`, so valid Admin/Help/Owner controls fail before the summary click. Locate the details without requiring child visibility, open it through the real summary, then assert the opened UI. This class covers the structure/admin-topic, Help creation, Help Signals and Owner Monitoring failures.
+3. **Router-state / React-DOM synchronization and stale-selector races — 5 failures.** Authorization rename, Popular navigation, Profile Block navigation, Owner deactivation and locale-switch tests observe router/document state and then synchronously inspect DOM that has not committed yet; the Profile case can even capture the old Topic Mute control before the profile render. Wait for the actual destination/rendered control/content rather than using router state as a DOM commit barrier.
+4. **Synthetic actor-switch heartbeat/revalidation race — 1 failure.** The measure scenario changes selected identity through local Auth while the previously mounted `OnlinePresenceHeartbeat` can receive the expected stale-session 409 and trigger revalidation, racing the next navigation/loader assertion. Stabilize the P3 test actor-switch helper around the real resulting route/current identity rather than changing production measure semantics.
+5. **Action-only Data Router origin normalization — 1 failure / real P3 adapter defect.** Screen actions are normalized to the hosted origin, but action-only/resource route actions are left with the Memory Router request origin. The real Complaint submit action therefore fails its unchanged same-origin guard and no confirmation is produced. Correct the P3 Data Router action boundary for the affected action-only routes while preserving the production origin guard; verify the whole action-only P3 route set, not only Complaint submit.
+6. **Editor fenced-code + attachment interaction — 1 failure / real UI defect.** `Paste as code` can leave the caret immediately after a closing fence with no separator; a subsequently inserted image token becomes part of the fenced code. `removeAttachmentImages()` correctly ignores code content, so Remove cannot remove that token and publication retains it. Preserve Markdown semantics by making this interaction produce a real attachment image outside the code fence and verify retry/remove/publication.
+7. **Pages virtual-query assertion — 1 failure.** Owner History test reads `area` from the outer Pages bootstrap query although the virtual route query is encoded inside `path`. Decode/assert through the established Pages/browser-address contract.
+8. **Admin History baseline-count assumption — 1 failure.** Pagination test assumes its 26 generated category events are the only history rows and therefore hard-codes position 2; the accepted baseline already contains history. Make the proof deterministic against the intended event subset/current total rather than assuming an empty baseline.
+9. **Attachment operation-cancel envelope — 1 failure.** Route-inventory test reuses upload headers, including `X-Vico-Attachment-Id`, for whole-operation DELETE. The production route intentionally accepts operation cancel only without an asset ID and returns 405 for asset-specific DELETE. Exercise the canonical cancel envelope instead of weakening the route.
+10. **Blocked-message reveal scope race — 1 failure / real UI defect.** `TopicView` initializes reveal state with an empty scope and then resets it in an effect. A reveal click can occur before that mount effect and be erased by the delayed reset. Make reveal state scope-safe without allowing reveal state to cross actor/topic/block-graph changes.
+
+Additional confirmed source finding from the same completed pass:
+
+11. **Duplicate sibling React keys in TopicView.** Watch, Bookmark and Title Editor siblings reuse the same `[topic.id, actorId]` key; CI emits repeated duplicate-key warnings and React does not guarantee identity behavior for such siblings. Give sibling controls stable unique identities without changing their product semantics.
+
+Not defects / no scope expansion:
+- React Router v8 Data Mode does supply `url` in loader args; no loader adapter change is required for that suspicion.
+- P3's separate browser artifact/Chromium/native-history acceptance belongs to P4 by PLAN.
+- Database/Worker business logic is not implicated: the independent database job is fully green.
+
+**Lena assignment:** correct the complete package above on #412 as one bounded P3 correction, source-check the entire corrective diff and affected blast radius, and hand a new stable exact head back to Mira. Do **not** run CI or start P4. Mira will repeat whole-scope/blast-radius review before the next full CI.
+
+**P3 coordinator status: HOLD / Lena consolidated correction. P4/P5/Stage 6 not started.**
+
