@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — coordinator checks HOLD.** Exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Corrected-head source checkpoint C1/C2 remains PASS and I-F01…I-F07 remain closed. Coordinator checks found **I-F08** (TypeScript typecheck failure in recovery verifier) and **I-F09** (Stage-I browser scope scenario overruns inherited native token endpoint budget). CI database/ACL/migration/smoke job and 12 connected regression workflows passed; Forum-control acceptance failed twice on this head. No more checks on rejected head. [Review](stages/I/REVIEW.md).
+**Stage I #417 — aggregate correction I-F08/I-F09 передан Мире.** Stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. Убран DOM-only JWK alias с сохранением всей metadata; native scope scenario изолирован после inherited A–H coverage с явными token-budget boundaries. Cumulative author source self-check завершён; compiler/tests/CI/acceptance автор не запускал и не анализировал. I-F01…I-F07 закрыты Мирой на предыдущем head; текущий head ещё не проверен координатором. [Correction и границы доказанного](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -23,7 +23,7 @@
 - Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
 - Stage H implementation PR — #415, ветка `feature/chatgpt-forum-control-stage-h`, base `feature/chatgpt-forum-control-stage-g`; author handoff head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
 - Исходную реализацию Stage H выполнил Лёва, correction — Лена; coordinator PASS H на `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`.
-- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва, correction head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, повторный coordinator review выполняет Мира.
+- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва, correction head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, повторный coordinator review выполняет Мира.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Лёва исправляет **I-F08 и I-F09 одним aggregate cycle** в #417, выполняет cumulative author self-check и передаёт один stable exact head. Частичный handoff не нужен. Мира после handoff сначала проверяет correction/source blast radius; только source-clean head допускается к повторным coordinator checks. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
+Мира повторяет Stage-I source/contract checkpoint и correction blast-radius review на `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`; актуальный handoff — [CORRECTION.md](stages/I/CORRECTION.md). Только source-clean head допускается к повторным coordinator checks. Особое внимание: pinned Node/Workers typecheck, JWK metadata rejection, native token budgets 20/2/2, scope/ACK/race markers и полный downstream G/final-session flow. До I PASS не собирать stack; external Stage 6 требует отдельного owner authorization.
 
 ## Независимая финальная проверка
 

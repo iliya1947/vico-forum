@@ -3,8 +3,8 @@
 # Stage I — reserve, budget и общий приёмочный срез
 
 Draft implementation: [#417](https://github.com/iliya1947/vico-forum/pull/417).
-Stable exact head: `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`.
-Aggregate correction после coordinator HOLD: [CORRECTION.md](CORRECTION.md); исходный reviewed head `c95c47637037f6b0e86027d06e790de54a1fedaf` сохранён в Git/review.
+Stable exact head: `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`.
+Текущий aggregate correction I-F08/I-F09 после закрытия Мирой I-F01…I-F07: [CORRECTION.md](CORRECTION.md); исходный reviewed head `c95c47637037f6b0e86027d06e790de54a1fedaf` сохранён в Git/review.
 Branch: `feature/chatgpt-forum-control-stage-i`.
 Stacked base: accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`.
 Автор — Лёва по активному прямому назначению. Повторный coordinator checkpoint ожидается; никакой PASS себе не присвоен.
@@ -28,8 +28,8 @@ Production `workers/app.ts` activation/config и прочие domain writers н�
 - `tests/database/forum-control-stage-i.test.ts`: полный disposable migration chain; concurrent account debits exact cap на двух Clients; separate recovery cap; один reservation/lost-ACK charge; unreserved/mismatched comment/ref; accepted-lost-wake и competing native claims; too-early/foreign/revoked/expired reservation denial; DB-clock grace при Worker skew ±24h; started-but-unfinished и post-reservation revoke/expiry. Native store/grant admission, не fake command authority.
 - `tests/browser/forum-control/{check.py,worker-entry.ts,config.ts,seed.ts}`: existing genuine OAuth/MCP→local private GitHub→built Worker→PostgreSQL→published receipt дополнен lost-webhook read, recovered native Pin и late-webhook race; повтор original step не создаёт job/event; actual signed synthetic OIDC passes production verifier while bad repo/workflow/audience/event is denied; request/status zero budget rejects before native work; same-grant native refresh downscope и потерянный dispatch ACK с повторными recover/plain status без нового job; mixed Forum/Complaints compound+bulk; отсутствие private markers в GitHub.
 - Local GitHub fixture эмулирует dispatch API и OIDC runner callback. Настоящий hosted GitHub job/реальные OIDC tokens не запускались. Embedded workflow JS прошёл только syntax/source inspection.
-- Fixture-only aggregate instrumentation считает SQL Client calls, физические Worker entries, GitHub/JWKS calls и wall time; не сохраняет SQL text/params/DTO. Synthetic full Users page содержит 25 элементов и cursor. Samples: `ordinary-read`, `full-read-page`, `recovered-write-dispatch`, `full-single-goal`, `mixed-family-bulk-goal`. Рабочие SQL/ingress отделены от `fixture_sql`/`fixture_ingress`, включая disposable-DB guard; GitHub total включает runner original-comment GET, `runner_github` — его компонент; `runner_oidc` — отдельный token-endpoint class. Wall time включает fixture overhead. Это **не** deployed CPU/Hyperdrive billing/остаток account quota; самих чисел пока нет, поскольку сценарии не запускались.
-- Markers: `stage-i-oidc-reserve-webhook-race-once`, `stage-i-recovery-requires-original-write-scope`, `stage-i-dispatch-ack-status-only-once`. Existing OAuth native limiter и final token reset+verifier сохранены; scope regression использует отдельный native mint/refresh grant и восстанавливает исходные credentials остальных сценариев; pending synchronous wait остаётся bounded и даёт reserve grace. Callback/signing/cost/budget test endpoints закрыты loopback/disposable DB/fixture secret и отсутствуют в production application.
+- Fixture-only aggregate instrumentation считает SQL Client calls, физические Worker entries, GitHub/JWKS calls и wall time; не сохраняет SQL text/params/DTO. Synthetic full Users page содержит 25 элементов и cursor. Samples: `ordinary-read`, `full-read-page`, `recovered-write-dispatch`, `full-single-goal`, `mixed-family-bulk-goal`. Рабочие SQL/ingress отделены от `fixture_sql`/`fixture_ingress`, включая disposable-DB guard; GitHub total включает runner original-comment GET, `runner_github` — его компонент; `runner_oidc` — отдельный token-endpoint class. Wall time включает fixture overhead. Это **не** deployed CPU/Hyperdrive billing/остаток account quota; автор не собирал и не анализировал числовые результаты coordinator runs.
+- Markers: `stage-i-oidc-reserve-webhook-race-once`, `stage-i-recovery-requires-original-write-scope`, `stage-i-dispatch-ack-status-only-once`. Existing OAuth native limiter и final token reset+verifier сохранены; scope regression использует отдельный native mint/refresh grant после inherited A–H, token resets изолируют budgets 20/2/2, исходные credentials восстанавливаются; pending synchronous wait остаётся bounded и даёт reserve grace. Callback/signing/cost/budget test endpoints закрыты loopback/disposable DB/fixture secret и отсутствуют в production application.
 
 ## Author source / blast-radius self-check
 
@@ -37,7 +37,7 @@ Production `workers/app.ts` activation/config и прочие domain writers н�
 
 Выполнены только source checks:
 
-- TypeScript `createSourceFile`: 12 cumulative изменённых/новых TS sources, 0 parse diagnostics; relative imports существуют.
+- TypeScript `createSourceFile`: 13 cumulative изменённых/новых TS sources, 0 parse diagnostics; relative imports существуют.
 - Python AST browser driver — valid.
 - `node --check` для embedded recovery workflow JS и обоих изменённых privilege scripts — clean. YAML проверен чтением исходника; YAML parser локально отсутствует, workflow execution не проверялся.
 - Generated Drizzle snapshot structurally compared с 0084: изменён только `forum_control_request` (ровно `recovery_reserved_at`, `recovery_comment_id`), добавлен только `forum_control_budget`, остальные tables/metadata без drift. Исходный Drizzle generate выполнен как author source-generation. В correction production manifest дополнен точной PG17.5 catalog metadata из isolated in-memory PGlite; применён только transport DDL, внешние БД не использовались. Manifest/journal parity и preservation всех прежних entries проверены; [метод и границы](CORRECTION.md#источник-schema-metadata).
