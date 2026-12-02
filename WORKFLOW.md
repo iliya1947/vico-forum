@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Мира повторяет Stage-I source/contract checkpoint и correction blast-radius review на `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`; актуальный handoff — [CORRECTION.md](stages/I/CORRECTION.md). Только source-clean head допускается к повторным coordinator checks. Особое внимание: pinned Node/Workers typecheck, JWK metadata rejection, native token budgets 20/2/2, scope/ACK/race markers и полный downstream G/final-session flow. До I PASS не собирать stack; external Stage 6 требует отдельного owner authorization.
+Мира запускает и анализирует применимые coordinator checks только на неизменном exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`: общий CI с pinned typecheck/tests/build/database/manifest/ACL probes и Forum-control built-Worker acceptance; затем проверяет все фактически запущенные path-applicable regressions. При движении implementation head сначала повторить source validation. До I PASS не собирать stack; external Stage 6 требует отдельного owner authorization.
 
 ## Независимая финальная проверка
 
