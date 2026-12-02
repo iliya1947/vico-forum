@@ -4867,8 +4867,9 @@ export class DrizzleForumRepository {
     return (await this.readTopicWithPosts(id))?.topic;
   }
 
-  readTopicPostsPage(id: string, after?: TimedReadCursor) {
-    return this.readTopicWithPosts(id, 15, after);
+  readTopicPostsPage(id: string, after?: TimedReadCursor, size = 15) {
+    if (!Number.isInteger(size) || size < 1 || size > 15) throw new RangeError("Invalid topic page size");
+    return this.readTopicWithPosts(id, size, after);
   }
 
   private async readTopicWithPosts(id: string, size?: number, after?: TimedReadCursor):
