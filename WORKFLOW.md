@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — HOLD pending H-F03 finding reconciliation.** Exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9` unchanged. H-F01/H-F02 and evidence Owner-binding source-closed. Lena verified that the alleged wrong actor in H-F03 contradicts actual source: hw/not-confirmed uses default owner, ha/confirmed uses other. [Exact-head counterevidence](stages/H/CORRECTION.md). No implementation change. Stage I blocked.
+**Stage H #415 — source review PASS; coordinator CI/acceptance authorized.** Exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. H-F01/H-F02 and evidence Owner-binding are source-closed; alleged H-F03 was reconciled as a false finding after exact call-site review. Runtime remains unverified. Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-**Мира** получает counterevidence по H-F03 на неизменном exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`: [CORRECTION.md](stages/H/CORRECTION.md). Согласовать finding по фактическим call sites; если H-F03 снят и whole-H source review clean, продолжить предусмотренный coordinator checkpoint. Все 10 H DB scenarios и оба H browser markers должны фактически выполниться. Лена не запускает/анализирует CI/acceptance. Stage I заблокирован до H PASS.
+Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #415 exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`, затем проверяет **все** реально запущенные workflows/jobs и полные H runtime logs. Обязательно: все 10 новых H DB scenarios должны реально выполниться, оба Stage-H browser markers должны быть достигнуты. При failure сначала завершить весь доступный runtime diagnostic pass, затем формировать единый correction package. Stage I не начинать до H PASS.
 
 ## Независимая финальная проверка
 
