@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final independent review #399 — HOLD; верификация Миры завершена.** На exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8` Марк передал M-01–M-07. Мира независимо проверила весь пакет: **7/7 подтверждены как дефекты текущей задачи**, future/Stage-6 findings нет. Уточнение M-07: из 57 read tools connected browser scenario положительно покрывает 22, отсутствуют 35. [Верификация](stages/FINAL-INDEPENDENT-VALIDATION.md) · [Отчёт Марка](stages/FINAL-INDEPENDENT-REVIEW.md).
+**Final correction #399 — Лена, M-01–M-07 aggregate cycle.** Независимый review Марка HOLD и верификация Миры подтвердили 7/7 current-task defects на исходном head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Лена исправляет весь пакет одним циклом в существующем #399; partial handoff запрещён. [Correction package](stages/FINAL-CORRECTION.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Следующая bounded-подзадача — оформить один aggregate correction package M-01–M-07 и назначить реализатора. До этого implementation #399 не менять и CI/acceptance не запускать. После correction нужен новый stable exact head → полный author self-check → повторный coordinator source review → применимые coordinator CI/acceptance только на source-clean head → повторная независимая whole-feature проверка.
+Разработчик активирует **Лену**. После полного M-01–M-07 correction и author self-check Лена возвращает один stable exact #399 head Мире. Мира затем повторяет source review всего correction/blast radius; CI/acceptance до source-clean нового head не запускать. После coordinator PASS тот же head повторно проверяет Марк.
 
 ## Независимая финальная проверка
 
