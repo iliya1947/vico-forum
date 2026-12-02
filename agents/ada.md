@@ -1127,3 +1127,28 @@ After all F04–F06 fixes, re-read the complete U1–U5 result and the entire cu
 ## U5 correction 2 — author handoff (02.12.2026)
 
 Aggregate F04–F06 и два дополнительных исправления опубликованы в #416 на exact head `b13dd259b555bdff5b046df9b581889d941aa5af`. Авторский результат и границы проверки: [U5-RESULT.md](../stages/user-ai/U5-RESULT.md). Следующий агент — Business-Мира; U5 не PASS, U6 заблокирован. CI/acceptance автор не запускала.
+
+## User AI U5 correction 3 — F07–F09
+
+Business-Мира checkpoint 3: **HOLD** on #416 exact head `b13dd259b555bdff5b046df9b581889d941aa5af`. [Review](../stages/user-ai/U5-REVIEW.md)
+
+Ада выполняет один aggregate correction package **U5-F07–F09**. Не передавать работу после исправления отдельного finding.
+
+1. **F07 — document retry vs durable occurrence.** A known-settled retryable document provider failure must be able to perform the later bounded index retry; the current deterministic completed occurrence makes every later claim a duplicate/defer. Preserve no-retry fail-closed behavior while a physical call is unknown/unsettled, preserve charges/dedupe, lease/source gates and bounded attempts. Add real-PG known-failure→due-retry→second-call→ready plus unknown-timeout→no-second-call regressions.
+2. **F08 — lint.** Exact head fails `no-useless-assignment` at `workers-ai.server.ts:300`. Remove the useless vector initialization without weakening abort/invalid-vector/F06 endTurn suppression. Final pinned lint is mandatory before handoff.
+3. **F09 — connected positive path.** U5 connected run #2 and its exact-head rerun both fail at the first grounded UI submit, `check.py:199`, waiting 30s for a POST `/consultant` response. First make the boundary safely observable: pre-click enabled assertion, bounded Consultant request/requestfailed phase, sanitized Worker/fixture failure phase with no cookies/payload/IDs/private text. Determine and fix the actual Workerd/browser cause; do not just increase timeout. Then execute the complete connected F03 matrix beyond the first case.
+
+### Preserve
+
+- F04 query-specific direct replay isolation;
+- F05 React Router 8.3 canonical path-param behavior;
+- F06 owner-token/dispatch/reconciliation fail-closed semantics;
+- accepted U1–U4 behavior;
+- zero private/raw-editor/session/attachment provider egress;
+- no production binding/secret/cron/traffic activation;
+- tasks #1/#3 untouched.
+
+### Mandatory author self-check before handoff
+
+After all F07–F09 fixes, re-read the complete U1–U5 result and the full current U5 blast radius. Continue after every finding. Recheck same-class document known-failure/unknown-outcome/retry/dedupe, all query/replay identities, route builders/validators, settlement/admission persistence, provider privacy/currentness/fallback, migration/privilege reverse consumers and every connected F03 scenario. Run final pinned lint/typecheck/tests/build and available local source checks where the environment permits. Hand Business-Мира one stable exact #416 head only after all confirmed current-scope defects are corrected. Ада does not launch/analyze coordinator CI/acceptance. U6 blocked.
+
