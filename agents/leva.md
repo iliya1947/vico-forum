@@ -1,13 +1,13 @@
 # agents/leva.md — рабочая память Лёвы
 
-Владелец прямо принял концепцию и назначил финальный технический PLAN (D-09). Назначение выполнено: канонический PLAN.md в #369, проверенный main `9cff976a9621d9fe5dfef28ea5367e390ff435b1`.
+Прямое назначение: реализовать P4 после P3 coordinator PASS, затем P5 после P4 coordinator PASS. Назначение сохраняется. Канонический PLAN.md и D-06–D-09 не пересматривать без установленного дефекта.
 
-Не возвращать отменённые требования: только GitHub/браузер; общий UI/routes/application handlers main; сохранение необязательно, simulated «успешно сохранено» допустим без записи. Fixture database + typed capabilities, минимальный transient overlay, без обязательных SQL/WASM/migrations/transaction parity.
+Текущий этап: P4 WIP, BLOCKED недоступной Cloud-средой; не передан Мире и не PASS. P3 exact `8f1e204f4ec4a422e5313037655192782813af47`, feature/ui-progress-preview-p3. P3 PASS установлен управляющим комментарием Миры #7360646210, а не самостоятельной проверкой CI Лёвой. Актуальные main AGENTS.md прочитаны на `79c16e8`; main после основания P3 меняет только AGENTS.md и AGENT_LOGIC_ERRORS.md.
 
-PLAN определяет generated manifest/route IDs, Framework→Data Router wrappers, browser import barriers, fresh contexts, раннюю установку fetch/XHR, Pages codec/history, mode-aware attachment Blob URLs, P0→P6 и final gates. Resource suffix `&view=...` нельзя добавлять после Blob resolution.
+Работа находится в /workspace/work/p4, локальная ветка feature/ui-progress-preview-p4, без опубликованного commit/PR. Исходный checkout /workspace/vico-forum не изменялся; service worktree /workspace/work/service369 на af32fa1. Состояние файлов после отказа среды не проверено.
 
-P0/browser runtime не запускался. Авторский self-check документа не является независимым review или implementation PASS. Product/preview code, dependencies, #322 и deployment не менялись.
+Полный минимальный контекст продолжения: [stages/P4-ACCEPTANCE.md](../stages/P4-ACCEPTANCE.md). Сначала восстановить доступ и прочитать фактические git status/diff и логи. Не считать недоступный итоговый прогон успешным. Однократный isolated anti-drift experiment ещё НЕ выполнен. Product experiment нельзя коммитить/публиковать.
 
-Текущее назначение владельца: после coordinator PASS P3 **Лёва заранее назначен реализатором P4**, а после coordinator PASS P4 — **реализатором P5**. Это прямое решение разработчика и не требует нового выбора исполнителя. До PASS предыдущего этапа P4/P5 не начинать.
+Существенная проверенная деталь: optimized Vite dynamic-import chunk может экспонировать внутренние minified exports (например `t` у settings), которых нет в source route module. Поэтому проверка неизвестных Framework exports сделана build-only по TypeScript source AST; Object.keys browser namespace для этого непригоден. Runtime route-adapter.ts после эксперимента возвращён к исходной реализации.
 
-При активации читать актуальные AGENTS.md → RULES.md → TASK.md → WORKFLOW.md → этот файл → соответствующие P4/P5 разделы PLAN.md. P4 зависит от P3; P5 зависит от P4. CI/acceptance по implementation PR запускает только Мира.
+CI/PR checks запускает и анализирует только Мира. Локальная авторская самопроверка допустима. После завершения полного P4 diff/self-check — отдельный stacked implementation PR с base feature/ui-progress-preview-p3, точный head и handoff в #369. P5 до P4 coordinator PASS не начинать.

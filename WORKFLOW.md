@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (browser/connected acceptance gate), Draft #412** exact `8f1e204f4ec4a422e5313037655192782813af47`. Source/blast-radius review PASS. Coordinator CI `46981365279` PASS: checks/database SUCCESS, 296/296 files and 3834/3834 tests, production/UI-preview builds and parity PASS. P3 HOLD only for applicable `run:acceptance` on this same exact head; no P4/P5 before coordinator PASS.
+- Активно: **P4 browser acceptance / anti-drift → Лёва; BLOCKED: Cloud execution environment unavailable.** P3 принят Мирой в [coordinator PASS](https://github.com/iliya1947/vico-forum/pull/369#issuecomment-7360646210) на exact `8f1e204f4ec4a422e5313037655192782813af47`. P4 начат локально поверх этого head; implementation PR/head ещё не опубликован. Контекст, границы подтверждённых проверок и точный маршрут возобновления — `stages/P4-ACCEPTANCE.md`. P4 PASS не заявлен; P5 не начат.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
