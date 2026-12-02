@@ -307,4 +307,3 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
       Array.from(selected.args.reason).length > 2000)) return null;
   return baseline;
 }
-
