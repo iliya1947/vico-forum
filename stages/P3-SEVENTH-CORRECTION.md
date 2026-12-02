@@ -124,3 +124,41 @@ Do **not** run CI or browser/connected acceptance. Do not start P4/P5. Mira owns
 - Timeout scope: five 10s current-form/terminal waits replace six default 1s waits; incremental allowance 44s, enclosing scenario 100s → 150s. Existing local recovery and unrelated waits/config untouched.
 - Source self-check: complete corrected scenario re-read through member Appeal result, complete corrective patch checked against original real review/appeal views, route actions and P2 capability's mutation and read/history projections. Verified Note acknowledgment clears draft, Decision article replaces form, Appeal list renders resolution reasoning and form disappears, same-case History projects events from persisted transient facts. All pre-existing semantic assertions preserved. PROJECT/PROJECT_STATE blobs unchanged from complete read.
 - Execution unverified: Lena did not run tests, CI, build or browser. Next: Mira for corrected-head source/blast-radius review and execution gate. P3 HOLD; Lena STOP; future P4/P5 assigned to Лёва, not started.
+
+
+## Coordinator corrected-head review — PASS
+
+- Reviewed stable #412 exact `8f1e204f4ec4a422e5313037655192782813af47` against predecessor `33182e33f827035d183484c9661b68d3192dd33d`.
+- Increment is exactly **1 commit / 1 test file / +52 −11**. No product source, P2 capability, schema, dependency, architecture or public-contract change.
+- Reviewed the complete patch, the complete corrected Complaint scenario through final member Appeal result, `intentForm` / `clickSubmit` helpers, actual `ComplaintReviewView`, actual `ComplaintAppealReviewView`, P2 Complaint mutation/read/history projections and the current permanent Complaints contract.
+
+### F43
+
+- The test first proves the current open v3 review and current enabled Note/Decision forms.
+- After exactly one real Note form submit, a bounded terminal wait proves same Case v4, exactly one note with exact body, rendered note, cleared/enabled current Note form and the still-current stale Decision form at expectedVersion 3 with preserved selected outcome/reasoning and visible acknowledgement control.
+- This matches product behavior: Note acknowledgement clears controlled draft; revalidation updates `item.version`; `reviewedVersion` remains the reviewed v3 until explicit acknowledgement.
+- Recovery then reacquires the current expectedVersion 4 Decision form and retains the original outcome/reasoning.
+
+### F44
+
+- Exactly one real recovered Decision submit remains.
+- The bounded terminal wait proves same Case resolved v5 with exact not-confirmed outcome/reasoning, no route error, detached submitted form, no current Decision form and rendered public reasoning before any resolved Queue/History navigation.
+- History additionally requires exactly one `noted` and one `decided` event, strengthening the existing no-replay evidence.
+
+### F45
+
+- Before mutation the test proves the exact current pending Appeal/case and enabled actual resolve form.
+- Exactly one real resolve submit remains.
+- The bounded terminal wait proves the same Appeal resolved/overturned with exact reasoning and effective confirmed outcome, no route error, detached submitted form, no current resolve form and rendered result reasoning.
+- Existing downstream Appeal queue removal, History, notification, member effective-outcome and forbidden reviewer-path assertions remain. History additionally requires exactly one `appeal-resolved` event.
+
+### Blast radius / timeout hierarchy
+
+- Content outside the assigned Complaint scenario is unchanged by exact diff.
+- Five combined/current-form/terminal waits use local 10s budgets where six default 1s waits previously represented the same phases. Maximum local allowance grows by 44s; enclosing scenario budget grows from 100s to 150s, preserving compatible hierarchy without global timeout changes.
+- No sleeps, retries, fake actionData, direct capability mutation, manual state injection, assertion weakening or product change.
+- Previously excluded mechanisms remain different: local Accept-changes is local state, context expansion is GET-fetcher, notification open is redirect/navigation; current evidence does not justify expanding correction scope.
+
+**Coordinator source/blast-radius result: PASS. Execution unverified.**
+
+No tests, CI, build or browser/connected acceptance were run in this review subtask. Next allowed action is Mira coordinator CI on this exact head; browser/connected acceptance only after the CI gate.
