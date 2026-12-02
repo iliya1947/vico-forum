@@ -141,6 +141,31 @@ describe("content generation client orchestration", () => {
     expect(mocks.revalidate).toHaveBeenCalledTimes(1);
   });
 
+  it("drains fast serial automatic requests without a committed busy render or stale receipt reuse", async () => {
+    const units = [unit("post-1"), unit("post-2")];
+    const rendered = render(managed(units));
+    await waitFor(() => expect(mocks.autoSubmit).toHaveBeenCalledTimes(1));
+
+    // The router can deliver the result in the same React batch as submission.
+    // No intermediate submitting/loading render is observable.
+    mocks.auto.data = { operation: "contentGeneration", outcome: "queued" };
+    rendered.rerender(managed(units));
+    await waitFor(() => expect(mocks.autoSubmit).toHaveBeenCalledTimes(2));
+    expect(mocks.autoSubmit.mock.calls.map(([form]) => form.get("postId"))).toEqual(["post-1", "post-2"]);
+    expect(screen.queryByText("translationRequesting")).not.toBeNull();
+    expect(mocks.revalidate).not.toHaveBeenCalled();
+
+    // The retained first result must not finish the second request.
+    rendered.rerender(managed(units));
+    expect(mocks.revalidate).not.toHaveBeenCalled();
+    mocks.auto.data = { operation: "contentGeneration", outcome: "queued" };
+    rendered.rerender(managed(units));
+    await waitFor(() => expect(mocks.revalidate).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("translationRequesting")).toBeNull();
+    expect(screen.getAllByText("translationPending")).toHaveLength(2);
+    expect(mocks.autoSubmit).toHaveBeenCalledTimes(2);
+  });
+
   it.each([
     [
       "bounded no-op",
