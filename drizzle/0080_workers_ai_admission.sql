@@ -1,6 +1,7 @@
 CREATE TABLE "workers_ai_attempts" (
 	"account_key" text NOT NULL,
 	"occurrence_key" text NOT NULL,
+	"owner_token" uuid NOT NULL,
 	"subject_key" text,
 	"consultation_key" text,
 	"turn_key" text,
@@ -10,6 +11,7 @@ CREATE TABLE "workers_ai_attempts" (
 	"expires_at" timestamp with time zone NOT NULL,
 	"completed_at" timestamp with time zone,
 	"finish_requested_at" timestamp with time zone,
+	"dispatch_started_at" timestamp with time zone,
 	CONSTRAINT "workers_ai_attempts_account_key_occurrence_key_pk" PRIMARY KEY("account_key","occurrence_key"),
 	CONSTRAINT "workers_ai_attempts_keys_check" CHECK ("workers_ai_attempts"."occurrence_key" ~ '^[a-f0-9]{64}$' and ("workers_ai_attempts"."subject_key" is null or "workers_ai_attempts"."subject_key" ~ '^[a-f0-9]{64}$') and ("workers_ai_attempts"."consultation_key" is null or "workers_ai_attempts"."consultation_key" ~ '^[a-f0-9]{64}$') and ("workers_ai_attempts"."turn_key" is null or "workers_ai_attempts"."turn_key" ~ '^[a-f0-9]{64}$')),
 	CONSTRAINT "workers_ai_attempts_purpose_check" CHECK ("workers_ai_attempts"."purpose" in ('turn', 'query', 'document', 'generation', 'translation')),

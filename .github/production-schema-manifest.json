@@ -10397,6 +10397,12 @@
           "defaultSha256": null
         },
         {
+          "name": "owner_token",
+          "type": "uuid",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
           "name": "subject_key",
           "type": "text",
           "nullable": true,
@@ -10446,6 +10452,12 @@
         },
         {
           "name": "finish_requested_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "dispatch_started_at",
           "type": "timestamp with time zone",
           "nullable": true,
           "defaultSha256": null

@@ -38,10 +38,11 @@ export class WorkersAiProvider {
   private readonly policy: UserAiPolicy;
   private readonly hmac: ReturnType<typeof crypto.subtle.importKey>;
   private turn: { consultationId: string; turnId: string } | null = null;
-  private turnPromise: Promise<{ account: string; identityKeyProof: string; subject: string; consultation: string; turn: string } | null> | null = null;
+  private turnPromise: Promise<{ account: string; identityKeyProof: string; subject: string; consultation: string; turn: string; ownerToken: string } | null> | null = null;
   private replay: "in-progress" | "completed" | null = null;
   private turnClosed = false;
-  private finishPromise: Promise<void> | null = null;
+  private finishPromise: Promise<boolean> | null = null;
+  private bookkeepingHealthy = true;
   get replayStatus() { return this.replay; }
 
   constructor(private readonly binding: WorkersAiBinding, policy: UserAiPolicy,
@@ -104,22 +105,59 @@ export class WorkersAiProvider {
       if (!await this.current()) return null;
       const ids = await this.interactiveKeys(query);
       if (this.turnClosed || this.requestSignal?.aborted) return null;
-      const decision = await this.admission.beginTurn(ids.account, ids.subject, ids.consultation, ids.turn, ids.identityKeyProof);
-      if (decision === "in-progress" || decision === "completed") this.replay = decision;
-      return decision === "started" ? ids : null;
+      const ownerToken = crypto.randomUUID();
+      try {
+        const decision = await this.admission.beginTurn(ids.account, ids.subject, ids.consultation, ids.turn, ids.identityKeyProof, ownerToken);
+        if (decision === "in-progress" || decision === "completed") this.replay = decision;
+        return decision === "started" ? { ...ids, ownerToken } : null;
+      } catch {
+        // The transaction may have committed before the acknowledgment was
+        // lost. No child can have been dispatched by this invocation yet.
+        await this.reconcileKnown("turn", () => this.admission.endTurn(ids.account, ids.turn, ids.identityKeyProof, ownerToken));
+        return null;
+      }
     })();
     return this.turnPromise;
   }
 
-  endTurn(): Promise<void> {
+  /** Retry only idempotent bookkeeping with the exact random ownership
+   * proof. Never retry inference, reservation or dispatch authorization.
+   * If all attempts fail, do not publish the unconfirmed result or release
+   * a possibly armed call. A later safe reconciliation must prove settlement. */
+  private async reconcileKnown(kind: "turn" | UserAiPurpose, operation: () => Promise<void>): Promise<boolean> {
+    for (const delay of [0, 50, 200, 800]) {
+      if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay));
+      try { await operation(); return true; } catch { /* Retry metadata only. */ }
+    }
+    this.bookkeepingHealthy = false;
+    // No account, occurrence, ownership proof, payload or exception text.
+    console.warn("workers-ai settlement reconciliation exhausted", { kind });
+    return false;
+  }
+
+  endTurn(): Promise<boolean> {
     // Synchronously fence delayed authorization/admission continuations.
     this.turnClosed = true;
-    if (!this.finishPromise) this.finishPromise = (async () => {
-      try {
-        const ids = await this.turnPromise;
-        if (ids) await this.admission.endTurn(ids.account, ids.turn, ids.identityKeyProof);
-      } catch { /* Unknown admission outcomes stay closed; no transcript logging. */ }
-    })();
+    if (!this.finishPromise) {
+      const finish = (async () => {
+        try {
+          const ids = await this.turnPromise;
+          if (ids && !await this.reconcileKnown("turn", () =>
+            this.admission.endTurn(ids.account, ids.turn, ids.identityKeyProof, ids.ownerToken))) return false;
+          return this.bookkeepingHealthy;
+        } catch {
+          this.bookkeepingHealthy = false;
+          return false;
+        }
+      })();
+      this.hold(finish);
+      // Do not make the HTTP response wait for a DB outage. Keep the exact
+      // settlement continuation alive; only confirmed completion permits output.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      this.finishPromise = Promise.race([finish, new Promise<boolean>(resolve => {
+        timer = setTimeout(() => resolve(false), USER_AI_TIMEOUT_MS);
+      })]).finally(() => { if (timer !== undefined) clearTimeout(timer); });
+    }
     return this.finishPromise;
   }
 
@@ -133,6 +171,8 @@ export class WorkersAiProvider {
     purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal): Promise<unknown> {
     let started = false;
     let reserved = false;
+    let mayOwnReservation = false;
+    const ownerToken = crypto.randomUUID();
     let account: string | undefined, occurrenceKey: string | undefined, identityKeyProof: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
@@ -148,21 +188,33 @@ export class WorkersAiProvider {
       // Prices in neurons per million tokens equal micro-neurons per token.
       const microNeurons = approvedMicroNeurons ?? Math.ceil(inputTokens * (model === USER_AI_EMBEDDING_MODEL ? 154 : 9091) + outputTokens * 27273);
       if (!Number.isSafeInteger(microNeurons) || microNeurons <= 0 || this.turnClosed || lookupSignal?.aborted) return null;
-      if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, subjectKey: ids?.subject ?? null,
+      mayOwnReservation = true;
+      if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, ownerToken,
+        turnOwnerToken: ids?.ownerToken ?? null, subjectKey: ids?.subject ?? null,
         consultationKey: ids?.consultation ?? null, turnKey: ids?.turn ?? null, purpose, microNeurons })) {
+        mayOwnReservation = false; // Definitive denial: never close someone else's occurrence.
         if (purpose === "document") throw new RetrievalAdmissionDeferredError("Document inference not admitted");
         return null;
       }
       reserved = true;
-      // Admission can wait for a lock. Revalidate auth and source AFTER it,
-      // immediately before dispatching the only external call.
+      if (this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
+      // A successful reservation alone is not permission to dispatch. The
+      // owned, unexpired durable CAS prevents reaping a physical unknown call.
+      if (!await this.admission.startDispatch(account, occurrenceKey, identityKeyProof, ownerToken)) return null;
+      // Admission and dispatch authorization can wait for locks. Revalidate
+      // current authorization/source AFTER both, immediately before egress.
       if (!await revalidate() || !await this.current() || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
       started = true;
       const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
       const result = Promise.resolve().then(() => this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
       // A timeout is not proof of provider cancellation. Hold concurrency until
       // the binding settles; a crashed Worker leaves an explicit unknown marker.
-      const settled = result.finally(() => this.admission.complete(admittedAccount, admittedOccurrence, admittedProof).catch(() => undefined));
+      const complete = () => this.reconcileKnown(purpose, () =>
+        this.admission.complete(admittedAccount, admittedOccurrence, admittedProof, ownerToken));
+      const settled = result.then(async value => await complete() ? value : null, async () => {
+        await complete();
+        return null;
+      });
       // Keep the actual settlement continuation alive after the UX response.
       // If the Worker still dies/cancels, the durable unknown marker is not
       // released. Neither a timer nor waitUntil is proof of cancellation.
@@ -177,7 +229,12 @@ export class WorkersAiProvider {
     }
     finally {
       if (timer !== undefined) clearTimeout(timer);
-      if (reserved && !started && account && occurrenceKey && identityKeyProof) await this.admission.complete(account, occurrenceKey, identityKeyProof).catch(() => undefined);
+      // Includes commit-then-error reserve/startDispatch and all pre-egress
+      // cancellation/error paths. The token is unique to this invocation.
+      if (mayOwnReservation && !started && account && occurrenceKey && identityKeyProof) {
+        const a = account, o = occurrenceKey, proof = identityKeyProof;
+        await this.reconcileKnown(purpose, () => this.admission.complete(a, o, proof, ownerToken));
+      }
     }
   }
 
@@ -218,12 +275,16 @@ export class WorkersAiProvider {
     const text = safe ? "task: search result | query: " + safe : "";
     const tokens = encoder.encode(text).length + this.policy.framingTokens;
     if (!safe || tokens > 256 || signal.aborted) return [];
+    let vector: readonly number[] = [];
     try {
       const output = record(await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" },
         tokens, 0, "query", safe, async () => !signal.aborted, safe, undefined, signal));
       const items = output?.data;
-      return !signal.aborted && Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
-    } finally { if (!this.turn) await this.endTurn(); }
+      vector = Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
+    } finally {
+      if (!this.turn && !await this.endTurn()) vector = [];
+    }
+    return signal.aborted ? [] : vector;
   }
 
   embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]> {

@@ -49,6 +49,9 @@ export interface ProviderReservation {
   accountKey: string;
   identityKeyProof: string;
   occurrenceKey: string;
+  /** Random invocation ownership, independent of the durable dedupe identity. */
+  ownerToken: string;
+  turnOwnerToken: string | null;
   subjectKey: string | null;
   consultationKey: string | null;
   turnKey: string | null;
@@ -58,8 +61,12 @@ export interface ProviderReservation {
 export type UserAiTurnState = "available" | "in-progress" | "completed" | "denied";
 export interface UserAiAdmission {
   observeTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<UserAiTurnState>;
-  beginTurn(accountKey: string, subjectKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<"started" | "in-progress" | "completed" | "denied">;
-  endTurn(accountKey: string, turnKey: string, identityKeyProof: string): Promise<void>;
+  beginTurn(accountKey: string, subjectKey: string, consultationKey: string, turnKey: string, identityKeyProof: string, ownerToken: string): Promise<"started" | "in-progress" | "completed" | "denied">;
+  /** Idempotent metadata reconciliation; never closes a different invocation. */
+  endTurn(accountKey: string, turnKey: string, identityKeyProof: string, ownerToken: string): Promise<void>;
   reserve(request: ProviderReservation): Promise<boolean>;
-  complete(accountKey: string, occurrenceKey: string, identityKeyProof: string): Promise<void>;
+  /** A reservation is not dispatch authority until this durable CAS succeeds. */
+  startDispatch(accountKey: string, occurrenceKey: string, identityKeyProof: string, ownerToken: string): Promise<boolean>;
+  /** Only for known-settled or provably never-dispatched owned work. */
+  complete(accountKey: string, occurrenceKey: string, identityKeyProof: string, ownerToken: string): Promise<void>;
 }

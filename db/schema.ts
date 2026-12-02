@@ -42,6 +42,7 @@ export const workersAiBudget = pgTable("workers_ai_budget", {
 export const workersAiAttempts = pgTable("workers_ai_attempts", {
   accountKey: text("account_key").notNull().references(() => workersAiBudget.accountKey),
   occurrenceKey: text("occurrence_key").notNull(),
+  ownerToken: uuid("owner_token").notNull(),
   subjectKey: text("subject_key"),
   consultationKey: text("consultation_key"),
   turnKey: text("turn_key"),
@@ -51,6 +52,7 @@ export const workersAiAttempts = pgTable("workers_ai_attempts", {
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   completedAt: timestamp("completed_at", { withTimezone: true }),
   finishRequestedAt: timestamp("finish_requested_at", { withTimezone: true }),
+  dispatchStartedAt: timestamp("dispatch_started_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.accountKey, t.occurrenceKey] }),
   index("workers_ai_attempts_active_idx").on(t.accountKey, t.completedAt, t.expiresAt),

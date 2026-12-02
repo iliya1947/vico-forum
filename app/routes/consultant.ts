@@ -63,7 +63,8 @@ export async function action({ request, context }: { request: Request; context: 
     const explanation = !provider?.replayStatus && disclosure.complete && wantsTopicExplanation(input) ? await explainCurrentTopic(input, deps) : null;
     // Closing the request side may wait for a database lock. Never publish
     // evidence, capabilities or a replay marker based on the pre-close checks.
-    await provider?.endTurn();
+    const requestFinished = provider ? await provider.endTurn() : true;
+    if (!requestFinished) result = await fallback();
     if (request.signal.aborted) return failure(401, "unauthenticated");
     if (usedU4 || explanation || provider) {
       await deps.assertActive(session.user.id);
@@ -76,7 +77,7 @@ export async function action({ request, context }: { request: Request; context: 
         const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
         if (!disclosureUnchanged || editorSuggestion && (await deps.restrictions(session.user.id)).has("topics.create")) {
           result = await fallback();
-        } else {
+        } else if (requestFinished) {
           // U5's request-side admission close is a new await after U4
           // evidence selection. Re-read only the selected canonical evidence,
           // never re-run inference or return a pre-close snapshot.
@@ -93,7 +94,7 @@ export async function action({ request, context }: { request: Request; context: 
         }
       }
       if (!await deps.freshSession(session) || request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
-      if (disclosureUnchanged && provider?.replayStatus) {
+      if (requestFinished && disclosureUnchanged && provider?.replayStatus) {
         return Response.json({ status: provider.replayStatus }, { status: 202, headers: privacy });
       }
     }

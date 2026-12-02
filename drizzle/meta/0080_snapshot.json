@@ -10082,6 +10082,12 @@
           "primaryKey": false,
           "notNull": true
         },
+        "owner_token": {
+          "name": "owner_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
         "subject_key": {
           "name": "subject_key",
           "type": "text",
@@ -10133,6 +10139,12 @@
         },
         "finish_requested_at": {
           "name": "finish_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "dispatch_started_at": {
+          "name": "dispatch_started_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
