@@ -254,8 +254,14 @@ describe("P3 source-driven route-entry inventory", () => {
     const text = urls.resolve(draft, "text");
     expect(text).not.toBe(image);
     expect(created[1]?.type).toBe("text/plain; charset=utf-8");
-    const cancellation = await dispatch(flow, new Request(origin + "/api/attachments", {
+    const assetDelete = await dispatch(flow, new Request(origin + "/api/attachments", {
       method: "DELETE", headers,
+    }), "routes/attachment-upload");
+    expect(assetDelete.status).toBe(405);
+    expect(urls.resolveIfAvailable(draft, "text")).toBe(text);
+    const cancellation = await dispatch(flow, new Request(origin + "/api/attachments", {
+      method: "DELETE", headers: { Origin: origin, "X-Vico-Editor-Context": encodeURIComponent(contextKey),
+        "X-Vico-Operation-Id": operationId },
     }), "routes/attachment-upload");
     expect(cancellation.status).toBe(200);
     expect(urls.resolveIfAvailable(draft, "text")).toBeNull();
