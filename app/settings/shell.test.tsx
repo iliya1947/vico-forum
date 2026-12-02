@@ -246,5 +246,5 @@ describe("SET-02 stale Owner registration policy UI", () => {
     } finally {
       page.unmount(); router.dispose();
     }
-  });
+  }, 30_000); // Two sequential 10s waits plus setup, user interaction and cleanup.
 });
