@@ -9,6 +9,7 @@
     "workers/**/*",
     "tests/browser/auth-02b/worker-entry.ts",
     "tests/browser/user-ai-u4/*.ts",
+    "tests/browser/user-ai-u5/*.ts",
     "worker-configuration.d.ts",
     ".github/production-schema-manifest.json"
   ],
