@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`. Typecheck root-cause correction package addressed; corrected-head review and full CI pending. P3 HOLD until coordinator PASS.
+- Активно: **P3 interaction matrix — Лена (residual Typecheck correction), Draft #412** exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`. Mira completed corrected-head source review; coordinator CI `46791363075` found one residual strict-i18n Typecheck defect. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -187,3 +187,23 @@ All 240 diagnostics are accounted for by these classes. No database/runtime busi
 - Reviewed every corrective hunk and affected call site against the existing route/test helpers, catalog and app/i18next.d.ts strict resource declaration, native URL port signatures and download lifecycle. Checked that all obsolete exact options, ParentNode parameter bounds and select generic calls are gone and all three Blob guards are present. Both error journals updated.
 - Author correction self-check complete for the returned package. **Execution unverified**: Lena did not run lint, typecheck, tests, build, CI or browser. Do not claim that all 240 diagnostics disappeared until coordinator checks run; downstream checks remain unverified.
 - **Next: Мира**, complete corrected-head source review and full applicable coordinator CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
+
+
+### P3 corrected-head coordinator CI — HOLD / residual strict-i18n correction
+
+Reviewed #412 exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`; accepted P2 base remains `57637a768ce71161289b20c7e088a9e54c19b015`.
+
+Mira re-reviewed the entire four-file Typecheck correction and its affected contracts before CI. The prior DOM/Cloudflare boundary, unsupported role-option, Blob-host and runtime-anchor classes are closed in source; no broad suppression/cast, dependency/tsconfig/Wrangler change or P4 expansion was introduced.
+
+Coordinator CI `46791363075`:
+- **Lint SUCCESS**.
+- **database SUCCESS** through PostgreSQL 17 migrations/constraints, schema parity, runtime privileges, split-authority credential probes, Worker build/Hyperdrive, Complaints HTTP, AccountState and Owner resource/alias smokes.
+- **Typecheck FAILURE with exactly one diagnostic**: `app/ui-preview/p3/forum-interactions.test.tsx:2182 TS2769`.
+- The remaining diagnostic is the same strict-i18n helper class: the helper unions three keys but passes `options ?? {}`; `translationRetryAfter` requires `{ seconds }` while `translationPending` and `translationUnavailable` require no interpolation options. The union therefore cannot satisfy the strict i18next overload.
+- The Typecheck log contains no other diagnostics. Downstream P0/P1 import proofs, Test, production/UI-preview builds and checks after Typecheck were skipped and remain unverified on P3.
+
+**Lena correction assignment:** correct this one typed helper boundary so the `translationRetryAfter` path supplies its required `seconds` options and the two non-interpolated keys are called without fabricated options. Preserve current test semantics and strict key checking; no `any`, unchecked cast, suppression or scope expansion. Source-check the corrective diff and hand a new stable exact #412 head to Mira. **Do not run CI.**
+
+After Lena handoff, Mira re-reviews the new exact head/blast radius and reruns full CI. If that run advances into Test/build failures, Mira must diagnose the complete available layer before any further correction handoff.
+
+**P3 coordinator status: HOLD. P4/P5/Stage 6 not started.**
