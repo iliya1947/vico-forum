@@ -2535,18 +2535,20 @@ export function TopicView({
 
   const deliveredLatestPostId = topicReadState ? topic.posts.at(-1)?.id : undefined;
   useEffect(() => {
-    // Never advance beyond the latest post actually delivered in this page
-    // snapshot. A separate read-state query may already observe a concurrent post.
+    // Acknowledge only the delivered snapshot for its authenticated viewer.
+    // The acknowledgement changes read-state storage, not this page's content
+    // or notification count. Do not start a competing loader revalidation.
     const latestPostId = deliveredLatestPostId;
-    if (!latestPostId) return;
-    const snapshot = `${topic.id}:${latestPostId}`;
+    if (!latestPostId || !watchActorId || headerActorId !== watchActorId
+      || navigation.state !== "idle" || readStateFetcher.state !== "idle") return;
+    const snapshot = JSON.stringify([watchActorId, topic.id, latestPostId]);
     if (markedReadSnapshot.current === snapshot) return;
     markedReadSnapshot.current = snapshot;
     void readStateFetcher.submit(
-      { intent: "markTopicRead", postId: latestPostId },
-      { method: "post" },
+      { intent: "markTopicRead", postId: latestPostId, editorActorId: watchActorId },
+      { method: "post", action: forumTopicPath(locale, topic.id), defaultShouldRevalidate: false },
     );
-  }, [deliveredLatestPostId, readStateFetcher, topic.id]);
+  }, [deliveredLatestPostId, readStateFetcher, topic.id, locale, watchActorId, headerActorId, navigation.state]);
 
   const completedEditOperationId = editRecovery?.topicId === topic.id && editRecovery.post.id === editingPostId
     ? editRecovery.completedOperationId : undefined;
