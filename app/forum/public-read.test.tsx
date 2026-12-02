@@ -3303,7 +3303,11 @@ describe("forum read states", () => {
   it("marks only the latest post present in the delivered topic snapshot", async () => {
     const delivered = { ...topic, posts: [topic.posts[0]!] };
     const submitted: string[] = [];
+    const destinations: string[] = [];
+    const actors: string[] = [];
+    const canonicalPath = "/en/topics/" + encodeURIComponent(delivered.id);
     const routeData = topicRenderData(delivered, {
+      watchActorId: "lin",
       topicReadState: {
         topicId: delivered.id,
         state: "unread",
@@ -3313,24 +3317,33 @@ describe("forum read states", () => {
         latestPostId: "concurrent-post-not-delivered",
       },
     });
+    const loader = vi.fn(() => routeData);
     const router = createMemoryRouter([{
       id: "page",
       path: "*",
       Component: TopicRoute,
-      loader: () => routeData,
+      loader,
       action: async ({ request }) => {
         const form = await request.formData();
         submitted.push(String(form.get("postId")));
+        destinations.push(new URL(request.url).pathname);
+        actors.push(String(form.get("editorActorId")));
         return data({ ok: true });
       },
-    }], { initialEntries: ["/en/topics/typed-api"] });
+    }], { initialEntries: [canonicalPath] });
 
     render(<div lang="en" dir="ltr"><I18nextProvider i18n={runtime("en", "ltr")}>
-      <HeaderAuthProvider initialUser={null}><RouterProvider router={router} /></HeaderAuthProvider>
+      <HeaderAuthProvider initialUser={{ id: "lin", name: "Lin" }}><RouterProvider router={router} /></HeaderAuthProvider>
     </I18nextProvider></div>);
 
-    await waitFor(() => expect(submitted).toEqual([delivered.posts[0]!.id]));
+    await waitFor(() => {
+      expect(submitted).toEqual([delivered.posts[0]!.id]);
+      expect([...router.state.fetchers.values()].every(fetcher => fetcher.state === "idle")).toBe(true);
+    });
+    expect(destinations).toEqual([canonicalPath]);
+    expect(actors).toEqual(["lin"]);
     expect(submitted).not.toContain("concurrent-post-not-delivered");
+    expect(loader).toHaveBeenCalledTimes(1);
   });
 
   it("targets direct replies, exposes parent/child anchors, and quotes only selected message text", async () => {
