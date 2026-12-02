@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (post-CI complete diagnosis / HOLD), Draft #412** exact `33182e33f827035d183484c9661b68d3192dd33d`. Coordinator CI `46971568179`: database SUCCESS; checks Test failed with exactly one observed failure, and the completed same-class source scan establishes **three current harness findings P3-F43…P3-F45**. No product defect established. No rerun/acceptance before consolidated correction and renewed source review. P4/P5 not started.
+- Активно: **P3 interaction matrix — Лена (seventh consolidated correction), Draft #412** exact to correct `33182e33f827035d183484c9661b68d3192dd33d`. One package must close **P3-F43 / P3-F44 / P3-F45**; full evidence, boundaries and done criteria: `stages/P3-SEVENTH-CORRECTION.md`. No partial handoff, no CI/browser acceptance, no P4/P5. Next owner after one stable corrected head: Mira.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
