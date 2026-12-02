@@ -571,6 +571,27 @@ def run():
             assert output["status"] == "read-ok", "Stage C did not return a verified receipt"
             return output
 
+        def assert_read_replay(original, arguments, expected):
+            # Observe the same persisted read through both ordinary same-ID
+            # request delivery and the separate status path.
+            bearer = both["access_token"]
+            reset_introspection_budget()
+            response = client.post(origin + "/api/forum-control/request",
+                headers={"Authorization": "Bearer " + bearer},
+                data={"version": 1, "tool": original["op"], "requestId": original["requestId"], "arguments": arguments},
+                max_redirects=0)
+            assert response.status == 200
+            replay = response.json()
+            reset_introspection_budget()
+            status = observe_publication(bearer, "read_request_status", {"requestId": original["requestId"]})
+            assert replay["requestId"] == status["requestId"] == original["requestId"]
+            assert replay["status"] == status["status"] == expected
+            if expected == "read-ok":
+                assert replay == original and status["receipt"] == original
+            else:
+                assert replay["code"] == status["code"] == "projection-changed"
+                assert "result" not in replay and "receipt" not in status
+
         # Stage B has drained. Interrupt the next read before GitHub can
         # create its request comment, then require the usual verified result.
         fail_next_installation_token.set()
@@ -1055,6 +1076,25 @@ def run():
             projection = completed_tool("read_attention_signals", {"group": group})["result"]["projection"]
             return [item["id"] for item in projection["cases"] if item["topicId"] == target and item.get("kind") == group]
         details_id = "stage-f-signal-details"
+        # M-02: retained Attention receipt must not disclose the now-hidden
+        # target. Restore before the existing Help lifecycle scenario.
+        signal_args = {"group": "needs-details"}
+        signal_snapshot = completed_tool("read_attention_signals", signal_args)
+        original_cases = signal_snapshot["result"]["projection"]["cases"]
+        assert any(case["topicId"] == details_id and case["explanation"] == "stage-f-private-signal-review"
+            for case in original_cases)
+        assert_read_replay(signal_snapshot, signal_args, "read-ok")
+        reset_introspection_budget()
+        hide_details = prepare_group("single", [[("hide_topic", {"topicId": details_id, "reason": "Final freshness check"})]])
+        assert call_write("hide_topic", coords(hide_details, 0, 0))["status"] == "committed"
+        assert_read_replay(signal_snapshot, signal_args, "stale")
+        reset_introspection_budget()
+        current_signals = completed_tool("read_attention_signals", signal_args)["result"]["projection"]["cases"]
+        assert all(case["topicId"] != details_id for case in current_signals)
+        reset_introspection_budget()
+        restore_details = prepare_group("single", [[("restore_topic", {"topicId": details_id, "reason": "Final freshness check complete"})]])
+        assert call_write("restore_topic", coords(restore_details, 0, 0))["status"] == "committed"
+        reset_introspection_budget()
         details = pending_signals("needs-details", details_id)
         assert len(details) == 2
         details_task = prepare_group("compound", [[("resolve_help_signal", {"topicId": details_id, "signalId": details[0], "resolution": "accepted"}),
@@ -1820,12 +1860,82 @@ def run():
         reset_introspection_budget()
         g_refresh()
 
+        # M-04: traverse the native cursor across 17 posts. The first page
+        # contains three large bodies and must preserve every post/revision ID
+        # and locale even after the shared text allowance is exhausted.
+        budget_args = {"topicId": "final-projection-topic"}
+        budget_cursor = None
+        seen_posts = []
+        first_budget_page = True
+        while True:
+            reset_introspection_budget()
+            fields = {**budget_args, **({"cursor": budget_cursor} if budget_cursor else {})}
+            page_result = completed_tool("read_topic", fields)["result"]
+            posts = page_result["projection"]["posts"]
+            assert posts and len(posts) <= 15
+            if first_budget_page:
+                assert page_result["coverage"] == "partial" and page_result["nextCursor"]
+                assert len(posts) == 15  # descriptive budget does not discard addressable posts
+                assert len(posts[0]["body"]["originalContent"]) <= 9000
+                assert sum(len(post["body"]["originalContent"]) for post in posts) < 27000
+            for post in posts:
+                assert post["id"] and post["id"] not in seen_posts
+                assert post["body"]["id"] == post["id"] + "-revision"
+                assert post["body"]["sourceLocale"] == "en"
+                seen_posts.append(post["id"])
+            budget_cursor = page_result["nextCursor"]
+            first_budget_page = False
+            if budget_cursor is None:
+                break
+        assert seen_posts == ["final-projection-topic-" + str(i).zfill(2) for i in range(17)]
+
+        # M-05: walk the complete role keyset, including the 201st added
+        # role. Compare each native grant, not just response status/count.
+        role_cursor = None
+        seen_roles = {}
+        while True:
+            reset_introspection_budget()
+            role_result = completed_tool("read_authorization_settings",
+                {"cursor": role_cursor} if role_cursor else {})["result"]
+            roles = role_result["projection"]["roles"]
+            assert roles and len(roles) <= 25
+            assert role_result["coverage"] == "complete"
+            for role in roles:
+                assert role["id"] and role["id"] not in seen_roles
+                seen_roles[role["id"]] = role
+            role_cursor = role_result["nextCursor"]
+            if role_cursor is None:
+                break
+            assert len(seen_roles) < 300
+        for i in range(201):
+            suffix = str(i).zfill(3)
+            role = seen_roles["final-role-" + suffix]
+            assert role["slug"] == "zz-final-role-" + suffix
+            assert role["displayName"] == "Final role " + str(i)
+            assert role["isSystem"] is False
+            assert role["grants"] == ["forum.topic.pin" if i % 2 == 0 else "forum.reply.create"]
+        assert sum(role["isSystem"] for role in seen_roles.values()) == 3
+        print("FORUM_CONTROL_BROWSER final-read-addressability-and-role-pagination", flush=True)
+        reset_introspection_budget()
+
         # Two canonical lifecycle entries: ordinary web command and MCP. Both
         # preserve immutable event identity/retention; repeat reads never mutate.
+        # M-02: existing list receipt must lose the old identity when the
+        # canonical web lifecycle operation deactivates its target.
+        user_args = {"search": "stage-g-web-target"}
+        user_snapshot = completed_tool("list_users", user_args)
+        old_user = next(user for user in user_snapshot["result"]["projection"]["items"] if user["id"] == "stage-g-web-target")
+        assert old_user["name"] == "stage-g-web-target"
+        assert_read_replay(user_snapshot, user_args, "read-ok")
         web_operation = str(uuid.uuid4())
         response = web_post("/en/users/stage-g-web-target/owner/deactivate", {"intent": "deactivate", "expectedActorId": "fixture-owner",
             "targetUserId": "stage-g-web-target", "operationId": web_operation})
         assert response.status == 200 and response.json()["changed"] is True
+        assert_read_replay(user_snapshot, user_args, "stale")
+        reset_introspection_budget()
+        now_user = next(user for user in completed_tool("list_users", user_args)["result"]["projection"]["items"]
+            if user["id"] == "stage-g-web-target")
+        assert now_user["name"] == "Deleted user"
         repeated = web_post("/en/users/stage-g-web-target/owner/deactivate", {"intent": "deactivate", "expectedActorId": "fixture-owner",
             "targetUserId": "stage-g-web-target", "operationId": web_operation})
         assert repeated.status == 200 and repeated.json()["changed"] is False
