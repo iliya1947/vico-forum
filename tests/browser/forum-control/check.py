@@ -70,7 +70,7 @@ def oauth_budget_command(*flags):
 
 def reset_introspection_budget(*, include_token=False):
     # Keep the native limiter active within each scenario. Reset only the
-    # exact disposable introspection path, plus token at the final boundary.
+    # exact disposable introspection path, plus token at independent scenario boundaries.
     if include_token:
         oauth_budget_command("--include-token")
     else:
@@ -1445,38 +1445,6 @@ def run():
             assert result["requestId"] == request_id and result["status"] == "pending" and result["code"] == "registered"
             return result
 
-        # F03: a downscoped native refresh preserves the original grant. A
-        # status read proves ownership of the *unfinished* write, while the
-        # recovery endpoint must independently require bearer write scope.
-        saved_both, saved_token = both, token
-        try:
-            both = mint(page, [read, write, "offline_access"])
-            token = both["access_token"]
-            scoped_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-scope-topic"})]])
-            reset_introspection_budget()
-            drop_next_delivery.append("scope-only")
-            scoped = register_unstarted("pin_topic", scoped_task)
-            narrowed = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"],
-                resource=resource, scope=read + " offline_access")
-            assert narrowed.status == 200
-            read_bearer = narrowed.json()["access_token"]
-            claims = form("introspect", token=read_bearer, token_type_hint="access_token").json()
-            assert claims["active"] is True and read in claims["scope"].split() and write not in claims["scope"].split()
-            observed = client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + read_bearer},
-                data={"requestId": scoped["requestId"]})
-            assert observed.status == 200 and observed.json()["code"] == "registered"
-            sleep(2.2)
-            before_scope = recovery_state(scoped["requestId"])
-            assert before_scope["reserved"] is False and before_scope["started"] is False
-            dispatched_before_scope = len(actions_dispatches)
-            assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + read_bearer},
-                data={"requestId": scoped["requestId"]}).status == 401
-            assert len(actions_dispatches) == dispatched_before_scope
-            assert recovery_state(scoped["requestId"]) == before_scope
-        finally:
-            both, token = saved_both, saved_token
-        print("FORUM_CONTROL_BROWSER stage-i-recovery-requires-original-write-scope", flush=True)
-
         # F04: GitHub records one dispatch but loses its ACK. Hold its callback
         # until repeated recovery and plain status prove no second dispatch.
         ack_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-ack-topic"})]])
@@ -1786,8 +1754,46 @@ def run():
         assert all("stage-g-private" not in c["body"] and "stage-g-role" not in c["body"] for c in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-g-native-account-lifecycle-web-parity-retention", flush=True)
+        # Independent Stage-I scope scenario: the inherited A-H path above
+        # keeps its original 20 token requests. Start a fresh disposable token
+        # bucket for this scenario's mint + downscoped refresh (two requests).
+        # The real native limiter stays active throughout the scenario.
+        reset_introspection_budget(include_token=True)
+        # F03: a downscoped native refresh preserves the original grant. A
+        # status read proves ownership of the *unfinished* write, while the
+        # recovery endpoint must independently require bearer write scope.
+        saved_both, saved_token = both, token
+        try:
+            both = mint(page, [read, write, "offline_access"])
+            token = both["access_token"]
+            scoped_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-scope-topic"})]])
+            reset_introspection_budget()
+            drop_next_delivery.append("scope-only")
+            scoped = register_unstarted("pin_topic", scoped_task)
+            narrowed = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"],
+                resource=resource, scope=read + " offline_access")
+            assert narrowed.status == 200
+            read_bearer = narrowed.json()["access_token"]
+            claims = form("introspect", token=read_bearer, token_type_hint="access_token").json()
+            assert claims["active"] is True and read in claims["scope"].split() and write not in claims["scope"].split()
+            observed = client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + read_bearer},
+                data={"requestId": scoped["requestId"]})
+            assert observed.status == 200 and observed.json()["code"] == "registered"
+            sleep(2.2)
+            before_scope = recovery_state(scoped["requestId"])
+            assert before_scope["reserved"] is False and before_scope["started"] is False
+            dispatched_before_scope = len(actions_dispatches)
+            assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + read_bearer},
+                data={"requestId": scoped["requestId"]}).status == 401
+            assert len(actions_dispatches) == dispatched_before_scope
+            assert recovery_state(scoped["requestId"]) == before_scope
+        finally:
+            both, token = saved_both, saved_token
+        print("FORUM_CONTROL_BROWSER stage-i-recovery-requires-original-write-scope", flush=True)
+
         # Independent final scenario: its mint and rejected refresh use a fresh
-        # native token bucket rather than the preceding scenarios' 20 requests.
+        # native token bucket after the isolated Stage-I scope scenario's two
+        # requests. No Stage-I token request is charged to inherited scenarios.
         reset_introspection_budget(include_token=True)
 
         diagnostic("final-session-mint-start")

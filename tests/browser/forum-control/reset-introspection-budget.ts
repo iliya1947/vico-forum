@@ -36,7 +36,7 @@ async function resetOAuthBudget() {
     if (includeToken) {
       const remaining = await client.query("select 1 from public.rate_limit where " + endpointOfKey + "=$1", [tokenPath]);
       if (remaining.rowCount !== 0) throw new Error();
-      console.log("FORUM_CONTROL_DIAG final-token-budget-cleared-" +
+      console.log("FORUM_CONTROL_DIAG oauth-token-budget-cleared-" +
         removed.rows.filter(row => row.endpoint === tokenPath).length);
     }
   } finally {

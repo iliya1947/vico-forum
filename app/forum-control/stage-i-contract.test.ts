@@ -63,7 +63,8 @@ describe("Stage I closed Actions reserve and budget contract", () => {
   it("fails closed for wrong/duplicate keys, redirects and unavailable JWKS", async () => {
     const f = await fixture();
     for (const response of [() => Response.json({ keys: [] }), () => Response.json({ keys: [f.jwk, f.jwk] }),
-      () => Response.json({ keys: [{ ...f.jwk, kid: "other" }] }), () => new Response(null, { status: 302, headers: { Location: "https://evil.invalid" } }),
+      () => Response.json({ keys: [{ ...f.jwk, kid: "other" }] }), () => Response.json({ keys: [{ ...f.jwk, key_ops: ["sign"] }] }),
+      () => new Response(null, { status: 302, headers: { Location: "https://evil.invalid" } }),
       () => new Response(null, { status: 503 })]) {
       expect(await createActionsRecoveryVerifier(inbox, binding, audience, async () => response())(await f.request())).toBe(false);
     }

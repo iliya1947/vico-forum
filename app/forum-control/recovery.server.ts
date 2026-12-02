@@ -58,7 +58,10 @@ export function createActionsRecoveryVerifier(inbox: GitHubInboxBinding, binding
       const jwk = candidates[0];
       if (!isRecord(jwk) || jwk.kty !== "RSA" || jwk.use !== "sig" || jwk.alg !== "RS256" ||
           typeof jwk.n !== "string" || typeof jwk.e !== "string" || jwk.e.length > 16 || jwk.n.length > 1400 || bytes(jwk.n).length < 256 || Object.hasOwn(jwk, "d")) return false;
-      const key = await crypto.subtle.importKey("jwk", jwk as JsonWebKey, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+      // Carry validated RSA fields structurally, without a DOM-only type alias.
+      // Preserve metadata such as key_ops for WebCrypto's own import checks.
+      const key = await crypto.subtle.importKey("jwk", { ...jwk, kty: jwk.kty, n: jwk.n, e: jwk.e, alg: jwk.alg, use: jwk.use },
+        { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
       return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, bytes(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
     } catch { return false; }
   };
