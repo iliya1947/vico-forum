@@ -78,7 +78,7 @@ export default function DriftRoute() {
                     expect(button).to_have_text("P4 shared watch button")
                     button.click()
                     expect(page.locator(".topic-watch-control [role=alert]")).to_be_visible()
-                    assert "P0_ACTION_SERVER_RESULT routes/topic 403 null" in acceptance.logs, acceptance.logs[-15:]
+                    assert "P0_ACTION_SERVER_RESULT routes/topic 403 forbidden" in acceptance.logs, acceptance.logs[-15:]
                     page.locator("a.topic-message-profile-link").first.click()
                     acceptance.path("/en/p4-drift")
                     expect(page.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
