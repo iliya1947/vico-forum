@@ -33,7 +33,6 @@ import { createP3ResourceDownload } from "./resource-download";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS } from "../../localization/content-generation-policy";
 import { createTranslationRuntime } from "../../localization/runtime";
-import type { UiKey } from "../../localization/catalog";
 
 // Product modules are cached across this jsdom file. Install a stable, fail-closed
 // fetch entry before *any* imports can initialize the Better Auth singleton.
@@ -2178,8 +2177,8 @@ describe("P3 cross-cutting original screens",()=>{
   type TopicData=Awaited<ReturnType<typeof import("../../routes/topic").loader>>["data"];
   type LocaleData=Awaited<ReturnType<typeof import("../../routes/locale-boundary").loader>>;
   const topicData=(f:Awaited<ReturnType<typeof mount>>)=>f.router.state.loaderData["routes/topic"] as TopicData;
-  const t=(f:Awaited<ReturnType<typeof mount>>,key:Extract<UiKey<"common">,"translationPending"|"translationRetryAfter"|"translationUnavailable">,options?:{seconds:number})=>createTranslationRuntime(
-    f.router.state.loaderData["routes/locale-boundary"] as LocaleData).t(key,options??{});
+  const translation=(f:Awaited<ReturnType<typeof mount>>)=>createTranslationRuntime(
+    f.router.state.loaderData["routes/locale-boundary"] as LocaleData);
   const reviewTopic="preview-review-topic",postId="preview-review-post";
   const reviewIn=(locale:string)=>"/"+locale+"/topics/"+reviewTopic;
   const generation=(f:Awaited<ReturnType<typeof mount>>,id:string)=>topicData(f).generationUnits.find(row=>row.contentId===id);
@@ -2267,10 +2266,10 @@ describe("P3 cross-cutting original screens",()=>{
         await clickSubmit(form);
         if(localization==="baseline"){
           await waitFor(()=>expect(generation(f,postId)).toMatchObject({state:"pending"}));
-          await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(t(f,"translationPending")));
+          await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(translation(f).t("translationPending")));
         }else{
           await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(
-            localization==="generation-budget-denied"?t(f,"translationRetryAfter",{seconds:60}):t(f,"translationUnavailable")));
+            localization==="generation-budget-denied"?translation(f).t("translationRetryAfter",{seconds:60}):translation(f).t("translationUnavailable")));
           expect(generation(f,postId)?.state).toBe("idle");
           expect(element("button[type=submit]",form)).toBeEnabled();
         }
@@ -2285,7 +2284,7 @@ describe("P3 cross-cutting original screens",()=>{
       await waitFor(()=>expect(generation(f,postId)?.state).toBe("pending"),{timeout:10_000});
       expect(topicData(f).titlePresentation.selected).toBe("translation");
       expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
-      expect(element("#post-"+postId+" .message-generation-status")).toHaveTextContent(t(f,"translationPending"));
+      expect(element("#post-"+postId+" .message-generation-status")).toHaveTextContent(translation(f).t("translationPending"));
     }finally{f.close();}
   },30_000);
 
@@ -2409,7 +2408,7 @@ describe("P3 cross-cutting original screens",()=>{
         expect(post.querySelector(".message-generation-status")).toBeNull();
       }else{
         expect(generation(f,postId)).toMatchObject({state:"unavailable",automatic:false,explicitRequired:false});
-        expect(element(".message-generation-status",post)).toHaveTextContent(t(f,"translationUnavailable"));
+        expect(element(".message-generation-status",post)).toHaveTextContent(translation(f).t("translationUnavailable"));
       }
       expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
     }finally{f.close();}
