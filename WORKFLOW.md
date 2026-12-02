@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — coordinator source review in progress by bounded blocks.** Exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. I-R1 scope/contracts/schema/external-activation boundary — **PASS**; I-R2 recovery identity/ingress security — **PASS**; I-R3 lifecycle/races/replay/unknown outcomes — **PASS**; I-R4 budgets/retention/cost/zero-budget — **HOLD** with I-F01/I-F02; I-R5–R6 pending. CI/acceptance forbidden until all source blocks complete without open findings. [Review](stages/I/REVIEW.md).
+**Stage I #417 — coordinator source review in progress by bounded blocks.** Exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. I-R1 scope/contracts/schema/external-activation boundary — **PASS**; I-R2 recovery identity/ingress security — **PASS**; I-R3 lifecycle/races/replay/unknown outcomes — **PASS**; I-R4 budgets/retention/cost/zero-budget — **HOLD** with I-F01/I-F02; I-R5 test/acceptance coverage — **HOLD** with I-F03/I-F04/I-F05; I-R6 pending. CI/acceptance forbidden until all source blocks complete without open findings. [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Мира продолжает Stage-I review блоком **I-R5 — test/acceptance fixtures and coverage against Stage-I requirements** на том же exact head. I-F01/I-F02 уже накоплены; отдельного correction handoff до завершения I-R6 нет. Findings накапливаются до завершения I-R1…R6 и не передаются автору по одному. После каждого законченного блока Мира фиксирует результат и останавливается. Coordinator CI/acceptance — только после полного source review без открытых findings. External Stage 6 остаётся запрещён без отдельного допуска владельца.
+Мира продолжает Stage-I review блоком **I-R6 — reverse consumers, A–H blast radius and final whole-source synthesis** на том же exact head. I-F01…I-F05 уже накоплены; отдельного correction handoff до завершения I-R6 нет. Findings накапливаются до завершения I-R1…R6 и не передаются автору по одному. После каждого законченного блока Мира фиксирует результат и останавливается. Coordinator CI/acceptance — только после полного source review без открытых findings. External Stage 6 остаётся запрещён без отдельного допуска владельца.
 
 ## Независимая финальная проверка
 
