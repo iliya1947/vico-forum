@@ -122,18 +122,18 @@ The connected workflow must be triggerable by the normal `run:acceptance` mechan
 
 U5 checkpoint 1: **HOLD** on exact head `8867f21b0a310e10143e8a9b6864407031726f86`.
 
-One aggregate correction package to Business-Лёва:
+One aggregate correction package; последующим прямым owner override от 02.12.2026 исполнителем correction F01–F03 назначена **Ада**:
 
 1. **U5-F01** — preserve one-in-flight consultation turn across unknown/timed-out provider calls.
 2. **U5-F02** — make actor/consultation/turn/call admission identity continuity safe across credential rotation.
 3. **U5-F03** — add the missing U5 connected built-Worker/PG/Chromium acceptance harness and production-composition coverage.
 
 After correction:
-1. repeat the entire U1–U5 author source self-check, not only F01–F03;
+1. Ада repeats the entire U1–U5 author source self-check, not only F01–F03;
 2. re-audit unknown-outcome/replay/quota identity across all provider purposes;
 3. re-audit provider egress/currentness/fallback and migration/privilege reverse consumers;
 4. hand Business-Мира one stable exact #416 head;
-5. Business-Лёва does not run/analyze coordinator CI/acceptance for this correction unless the project workflow explicitly requires author-side checks at that point; current service assignment keeps coordinator runtime with Business-Мира.
+5. Ада does not run/analyze coordinator CI/acceptance for this correction; current service assignment keeps coordinator runtime with Business-Мира. Business-Лёва does not modify this correction without a new direct assignment.
 
 Business-Мира then performs a new full exact-head source checkpoint and, only when source-clean, launches applicable CI/database/U5 connected acceptance. U6 remains blocked. #416 remains draft/no merge.
 
