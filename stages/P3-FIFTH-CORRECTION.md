@@ -1,0 +1,60 @@
+# P3-FIFTH-CORRECTION.md — residual SET-02 execution blocker
+
+## Scope
+
+- Implementation PR: #412.
+- Exact head that exposed the blocker: `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
+- Accepted P2 base remains `57637a768ce71161289b20c7e088a9e54c19b015`.
+- Coordinator CI run: `46959024876`.
+- This is a residual of external blocker **P3-X01**, not a new product defect. Canonical residual ID: **P3-X01-R1**.
+
+## Established facts
+
+1. Coordinator source review of the fourth corrected head completed before CI with no open source findings.
+2. CI `46959024876`:
+   - `database` job — SUCCESS.
+   - `checks` job — FAILURE only at `Test`.
+   - 295/296 test files passed; 3833/3834 tests passed.
+   - sole failure: `app/settings/shell.test.tsx > SET-02 stale Owner registration policy UI > refreshes current version and toggles after a 409 without silently replaying the write`.
+   - failure is Vitest's enclosing test timeout: `Test timed out in 5000ms`; observed test duration 5020ms.
+   - before Test: migration guards, lint, typecheck, P0 smoke and P1 proof all passed.
+   - after Test: checks-job production Build, UI-preview Build, `db:check` and Drizzle parity were skipped.
+   - the separate database job passed migrations/schema/privilege probes, production Worker build and its local smokes.
+3. The fourth correction changed SET-02 to use two local `waitFor(..., { timeout: 10_000 })` boundaries but left the enclosing `it(...)` on Vitest's default timeout.
+4. The current project uses Vitest 5.0.0. Vitest documents a default per-test timeout of 5000ms and supports a local timeout on the individual test. The CI error reports the same 5000ms limit.
+5. The previous exact `d949644d32b0fce119f76262778899d577d15f03` same-head rerun completed the whole `app/settings/shell.test.tsx` file successfully in 1394ms, while another run of that same product code had already exposed SET-02 timing sensitivity.
+6. Full fourth-correction timeout-budget rescan found no equivalent blocker in `app/ui-preview/p3/forum-interactions.test.tsx`: all fourth-correction 10s waits used by tests are enclosed by explicit 30–120s test budgets. The mismatch is isolated to SET-02.
+7. Product `app/routes/settings-forum.tsx` is unchanged by the fourth correction and still implements one conflict-triggered revalidation. Current evidence does not establish a product defect.
+
+## Finding
+
+### P3-X01-R1 — SET-02 inner wait budget exceeds enclosing Vitest test budget
+
+The corrected SET-02 test allows the two required convergence checks up to 10 seconds each, but the enclosing test is still terminated by Vitest after 5 seconds. Under full-suite load the test was killed at 5020ms before its bounded convergence contract could complete or report an assertion failure.
+
+This means P3-X01 is not closed. The fourth correction strengthened the semantic assertions but did not make the test's own execution budget internally consistent.
+
+## Required result
+
+Correct P3-X01-R1 in `app/settings/shell.test.tsx` only unless new evidence establishes a broader necessity.
+
+The corrected test must still prove all of the existing X01 semantics:
+
+1. initial version 7 form and both initial checkbox values;
+2. exactly one stale write carrying expectedVersion 7 and the original checked values;
+3. actual conflict presentation;
+4. exactly one refresh to the current version/state `reads === [7, 8]`;
+5. the stale form is detached;
+6. refreshed version 8 has Google disabled, email enabled and Save enabled;
+7. no silent replay of the rejected write.
+
+The enclosing test budget must be locally compatible with the bounded waits it contains. Do not change global `testTimeout`, add sleeps, retries, assertion weakening, fake success, or product behavior merely to accommodate CI load.
+
+Before handoff:
+- re-read the complete SET-02 test after the change;
+- verify the timeout hierarchy is internally consistent;
+- verify no semantic assertion above was removed or weakened;
+- verify the corrective diff is limited to the established blocker unless a broader change is independently justified;
+- return one new stable exact #412 head.
+
+**Do not run CI or browser acceptance. Do not start P4/P5.** Mira owns the next source review and execution gate.
