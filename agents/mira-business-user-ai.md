@@ -219,3 +219,24 @@ Business-Мира repeated the complete U5 source/contract review across 45 chan
 ### Active assignment
 
 По прямому owner assignment correction owner остаётся **Ада**. Ада fixes F04–F06 in one aggregate cycle, re-audits the whole U1–U5 result and same-class replay/path-encoding/durable-settlement boundaries, then hands one stable exact #416 head to Business-Мира. No partial handoff. Business-Лёва не меняет этот correction без новой прямой команды; U6 остаётся за ним после U5 PASS.
+
+## U5 checkpoint 3 — HOLD / correction 3
+
+Implementation PR: **#416**  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`  
+Reviewed exact head: `b13dd259b555bdff5b046df9b581889d941aa5af`  
+[Coordinator review](../stages/user-ai/U5-REVIEW.md)
+
+Business-Мира repeated the full current U5 source/contract checkpoint and completed all available coordinator runtime checks. Decision: **HOLD**.
+
+1. F04–F06 source-closed.
+2. **U5-F07 OPEN:** known-settled retryable document failure is completed under a deterministic topic/generation/model/digest occurrence, while the index marks the same generation for retry. The later drain is rejected as duplicate and only deferred, so the planned bounded provider retry cannot occur. Unknown physical calls must remain no-retry; known-settled retryable failures need a safe later attempt.
+3. **U5-F08 OPEN:** CI #10122 exact head fails ESLint `no-useless-assignment` at `app/consultant/workers-ai.server.ts:300`; checks tail did not run.
+4. **U5-F09 OPEN:** dedicated U5 connected acceptance run #2 and exact-head rerun both time out at `check.py:199` waiting for the first positive grounded Consultant POST response. Database U5 grounded tests pass and U2 connected is green; current F03 harness lacks enough safe phase diagnostics to locate request-not-sent/requestfailed/Workerd-hang sub-cause. Do not raise timeout; instrument safely, determine the boundary and fix it.
+5. Database job: 126/126 files / 2090/2090 tests PASS plus migration/manifest/privilege/Worker smokes.
+6. U6 blocked; #416 remains draft/no merge.
+
+### Active assignment
+
+Ада fixes **F07–F09 as one aggregate correction cycle**, then performs a whole U1–U5 author source re-audit including document retry vs unknown-outcome, query replay, route encoding, provider privacy/currentness and the complete connected F03 matrix. One stable exact #416 head returns to Business-Мира. No partial handoff.
+
