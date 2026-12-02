@@ -443,3 +443,96 @@ source-review level on `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`.
 Stage I itself is **not yet PASS**: coordinator compiler/unit/database/build/browser/ACL/
 migration checks have not been run or analyzed. Those checks are now permitted only on
 this same exact head; any head movement reopens exact-head source validation.
+
+
+## Coordinator checks — HOLD on corrected head
+
+Checked exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`; accepted H base
+`e959a7a1c6a97ac24cbb9c11e0159d1445244bb9` stayed unchanged.
+
+The corrected-head source checkpoint remains clean: I-F01…I-F07 are still closed.
+Runtime checks found two new current-Stage-I blockers.
+
+### I-F08 — Stage-I recovery verifier does not typecheck in the pinned project environment
+
+Coordinator CI run `46939773861`, job `checks` (`143670874660`) failed at
+`pnpm typecheck`:
+
+```text
+app/forum-control/recovery.server.ts(61,63): error TS2304: Cannot find name 'JsonWebKey'.
+```
+
+The Stage-I verifier casts the validated key as the global DOM alias `JsonWebKey`,
+but that alias is not declared by the current Workers/TypeScript project environment.
+This is a current compile defect introduced by Stage I, not a Stage-6 concern.
+
+Expected correction: preserve the existing closed runtime JWK validation and WebCrypto
+verification while using a type accepted by the pinned project type environment. Do not
+weaken the validated key shape or verifier boundary merely to satisfy TypeScript.
+
+Because typecheck failed, later `checks` steps (`pnpm test`, main build, UI preview,
+migration-metadata validation and Drizzle parity in that job) did not run and are not
+claimed as verified.
+
+### I-F09 — Stage-I browser scope scenario overruns the inherited native token endpoint budget
+
+Forum-control built-Worker acceptance failed on the same exact head in two independent
+runs: `46939928775` and `46940038672`. The failures occurred at different downstream
+points: the first stopped immediately after
+`stage-i-recovery-requires-original-write-scope`; the second passed that marker plus
+`stage-i-dispatch-ack-status-only-once` and
+`stage-i-oidc-reserve-webhook-race-once`, then failed later in inherited Stage-G
+coverage. This rules out treating the F04 recovery path itself as the deterministic
+failure.
+
+The harness source explains the timing-dependent failure:
+
+- accepted H deliberately reaches its final token reset after the comment
+  `preceding scenarios' 20 requests`;
+- Stage I inserted a new authorization-code `mint(...)` plus a native refresh/downscope
+  inside that same long shared scenario;
+- ordinary `reset_introspection_budget()` clears only `/oauth2/introspect`;
+  `/oauth2/token` is cleared only by `reset_introspection_budget(include_token=True)`;
+- the inherited final token reset and its “20 requests” accounting were left unchanged.
+
+Therefore Stage I turns the inherited pre-final native token-endpoint budget from 20 to
+22 requests. Depending on wall-clock placement in the native rate window, the same SHA
+fails at different later assertions. This is a Stage-I acceptance-harness defect: the
+new independent scope regression contaminates the inherited H/G native token bucket.
+
+Expected correction: isolate the new Stage-I scope regression's disposable
+`/oauth2/token` budget from inherited scenarios while keeping the real native limiter
+active within each scenario. Do not globally disable or bypass Better Auth rate limiting.
+Update the harness accounting/comment so the intended budget boundary remains explicit
+and deterministic.
+
+### Coordinator evidence that did pass
+
+CI run `46939773861`, job `database` (`143670875216`) — **SUCCESS**. It completed:
+
+- clean PostgreSQL 17 migrations/constraints;
+- production schema manifest parity;
+- runtime privilege probes;
+- split-authority web relation provisioning;
+- credential diagnostic/recovery/bootstrap probes;
+- Workers build/smoke and split local Hyperdrive smoke;
+- Better Auth Complaints HTTP smoke;
+- SA04-J12 late-deactivation smoke;
+- SA05-2 protected Owner resource/alias smoke.
+
+The path-applicable connected acceptance batch on the same head also completed
+**SUCCESS** for Own topic title, SA-03, SA-01, SA08, Mute/Block, Topic Watch, AUTH-05,
+SA07, Topic Bookmarks, SA06, AP-10 and AUTH-02b. The only product acceptance failure in
+that batch is Forum-control itself as described by I-F09.
+
+Duplicate orchestration/control runs caused by label consumption/retrigger are not
+classified as product defects.
+
+### Checkpoint result
+
+**Stage I remains HOLD.** New findings: **I-F08, I-F09**.
+
+No further CI/acceptance should run on this rejected head. Лёва should correct I-F08 and
+I-F09 together, perform a cumulative author self-check and return one stable exact head.
+Мира then revalidates the correction source before deciding which coordinator checks must
+be rerun. External Stage 6 remains closed.
