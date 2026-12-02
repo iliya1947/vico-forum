@@ -4,11 +4,7 @@
 
 ## Активный этап
 
-**Final stacked assembly A→I — COMPLETE; final review cycle pending.** Первый/final implementation PR `#399` остаётся draft и теперь указывает на принятый cumulative exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce` (114 files, 369 commits against the original task base). Fast-forward выполнен с lease от принятого Stage-A head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`; нового implementation commit/rebase при сборке не было.
-
-После переноса GitHub автоматически ретаргетировал дочерние stacked PR `#402/#405/#407/#408/#409/#411/#415/#417` на `feature/chatgpt-forum-control` и записал их как merged в эту feature-ветку. Ни один из них не merge в `main`; merge API для них не вызывался. Предыдущие краткие комментарии «closed without merge» были сразу исправлены уточняющими комментариями с фактической GitHub-семантикой.
-
-Текущий `main` — `e2d246172c12bcf2debcb89bf7e2ab9e521c8d21`; 19 commits после исходного task base меняют только `AGENTS.md` и `AGENT_LOGIC_ERRORS.md`, без пересечения с cumulative ChatGPT-control files. `#399` остаётся mergeable/draft; final cycle ещё не начат.
+**Final author self-check #399 — назначен Лёве.** Проверяемый assembled exact head: `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Scope — весь cumulative ChatGPT-control A→I в первом implementation PR `#399`, включая cross-stage integration и соответствие `TASK.md`, принятому `PLAN.md` и действующему product contract. `#399` остаётся draft; coordinator CI/acceptance на этом шаге не запускаются.
 
 ## Назначение
 
@@ -41,7 +37,7 @@
 
 ## Следующий переход
 
-Следующий bounded шаг — **final author self-check** assembled `#399` на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. После handoff стабильного head: whole-feature source review Миры → только при source-clean результате applicable coordinator CI/acceptance → независимый whole-feature review того же exact head. `#399` остаётся draft до завершения этого цикла; external Stage 6 закрыт без отдельного owner authorization.
+Лёва завершает whole-feature author self-check всего `#399`. Готовность: весь назначенный scope проверен до конца; если найдены current-task defects — после завершения review pass они исправлены одним aggregate cycle и весь relevant scope перепроверен; передан один stable exact head с source map, результатом самопроверки и явно указанными непроверенными runtime-границами. После handoff — whole-feature review Миры; coordinator CI/acceptance только после source-clean результата.
 
 ## Независимая финальная проверка
 
