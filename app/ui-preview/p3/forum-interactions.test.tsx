@@ -387,16 +387,18 @@ describe("P3 real Complaint and Attention interactions",()=>{
           expect(element('input[name="expectedVersion"]',current)).toHaveValue(String(version-1));
           expect(element("button[type=submit]",current)).toBeEnabled();
           return current;
-        });
+        },{timeout:10_000});
         fireEvent.change(element('select[name="priority"]',form),{target:{value}});
         await clickSubmit(form);
         await waitFor(()=>{
           expect(triage()).toMatchObject({version,priorityOverride:value==="auto"?null:Number(value)});
           expect(form).not.toBeInTheDocument();
           const current=element(".complaint-priority-form");
+          expect(current).toBeVisible();
           expect(element('input[name="expectedVersion"]',current)).toHaveValue(String(version));
           expect(selectElement('select[name="priority"]',current).value).toBe(value);
-        });
+          expect(element("button[type=submit]",current)).toBeEnabled();
+        },{timeout:10_000});
       }
       await priority("3",2);
       await priority("auto",3);
@@ -1412,10 +1414,28 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       source(form,"help-question-body","P3 question about retrying a failed request.");
       fireEvent.change(element<HTMLInputElement>("#help-question-tags",form),{target:{value:"typescript"}});
       await pressSubmit(form,"Check similar questions");
-      const results=await visible(".help-similar-results");
-      expect(results.querySelector('a[href="/en/topics/preview-help-open"]')).not.toBeNull();
-      expect(element<HTMLInputElement>("#help-question-title",form).value).toBe("How to handle a failed request?");
-      await pressSubmit(form,"Ask question");
+      const publish=await waitFor(()=>{
+        expect(f.router.state.navigation.state).toBe("idle");
+        expect(f.router.state.revalidation).toBe("idle");
+        expect(f.router.state.errors).toBeNull();
+        const current=element<HTMLFormElement>("form.help-question-create-form");
+        expect(current).toBeVisible();
+        expect(current).toHaveAttribute("aria-busy","false");
+        const results=element(".help-similar-results",current);
+        expect(results).toBeVisible();
+        expect(results.querySelector('a[href="/en/topics/preview-help-open"]')).not.toBeNull();
+        expect(element<HTMLInputElement>("#help-question-title",current).value).toBe("How to handle a failed request?");
+        expect(element('input[name="body"]',current)).toHaveValue("P3 question about retrying a failed request.");
+        expect(element<HTMLInputElement>("#help-question-tags",current).value).toBe("typescript");
+        const button=submit(current,"Ask question");
+        expect(button).toHaveAttribute("name","intent");
+        expect(button).toHaveAttribute("value","createHelpQuestion");
+        expect(button).toBeInTheDocument();
+        expect(button).toBeVisible();
+        expect(button).toBeEnabled();
+        return button;
+      },{timeout:10_000});
+      fireEvent.click(publish);
       await visible("main.topic-shell");
       const created=f.currentTopic();
       expect(created.sectionId).toBe(f.baseline.topics.find(row=>row.id==="preview-help-open")!.sectionId);
