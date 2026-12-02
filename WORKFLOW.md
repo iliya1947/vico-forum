@@ -10,11 +10,34 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (execution gate), Draft #412** exact `33182e33f827035d183484c9661b68d3192dd33d`. Sixth corrected-head coordinator source/blast-radius review is **PASS**; no open source finding remains. Execution is still unverified. P3 HOLD; next allowed step is coordinator CI on this exact head; P4/P5 not started.
+- Активно: **P3 interaction matrix — Мира (post-CI complete diagnosis / HOLD), Draft #412** exact `33182e33f827035d183484c9661b68d3192dd33d`. Coordinator CI `46971568179`: database SUCCESS; checks Test failed with exactly one observed failure, and the completed same-class source scan establishes **three current harness findings P3-F43…P3-F45**. No product defect established. No rerun/acceptance before consolidated correction and renewed source review. P4/P5 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
 **Future ownership fixed by developer:** after P3 coordinator PASS, **P4 → Лёва**. After P4 coordinator PASS, **P5 → Лёва**. This is an explicit assignment, not a request to rediscover or choose an implementer at those transitions.
+
+### P3 sixth corrected-head execution — HOLD / complete diagnosis
+
+- Tested exact #412 head: `33182e33f827035d183484c9661b68d3192dd33d`; CI run `46971568179`.
+- `database` job `143787385966`: **SUCCESS**. Clean PostgreSQL 17 migrations/constraints, production schema parity, privilege/provisioning checks, Worker build/Hyperdrive smoke, Complaints HTTP smoke, SA04-J12 and SA05-2 built-Worker smokes all passed.
+- `checks` job `143787385105`: **FAILURE only at Test**. Migration-history guard, lint, typecheck, P0 error identity/browser import smoke and P1 Framework import proof all passed.
+- Test totals: **1 failed / 295 passed files; 1 failed / 3833 passed tests**. Downstream production Build, UI-preview Build, migration metadata and Drizzle parity were skipped after Test failure.
+- Sixth assigned corrections are execution-confirmed:
+  - SET-02 file: **9/9 PASS**; X01-R2 no longer fails.
+  - P3 Help similar→publish scenario: **PASS in 2.680s**; F42 is closed.
+  - Complaint priority transitions completed and the scenario advanced past them; F41 is closed.
+- Sole observed failure: Complaint scenario line 417 after real note submit. Expected review `version:4, notes.total:1`; observed stale `version:3, notes.total:0` until Testing Library's default 1s wait expired. The same complete scenario passed on predecessor CI `46959024876` in **13.935s**, while product/P2 complaint mutation code is unchanged. Current evidence establishes a harness convergence problem, not a product defect.
+- Complete same-class scan was finished before any handoff:
+  1. **P3-F43 — note mutation terminal convergence.** `note.Form` is a real `useFetcher` POST; preview `addNote` synchronously appends the note and increments Case version, then the route must revalidate and React must commit the new review plus stale Decision form. The harness currently gives the mutation→loader and loader→stale-DOM checks separate default 1s waits. This run directly proves that boundary is insufficient.
+  2. **P3-F44 — Decision mutation terminal convergence.** Downstream `decision.Form` uses the same real fetcher-action→route-revalidation mechanism and the test immediately expects resolved `version:5` in a default 1s wait. The current run cannot reach this line after F43, but source-level same-class analysis establishes the same unsound boundary.
+  3. **P3-F45 — Appeal resolution terminal convergence.** `resolve.Form` on the appeal-review route is likewise a real fetcher POST followed by loader revalidation; the scenario immediately expects `status:"resolved"` in a default 1s wait. It is downstream of F43 and was not executed in this run; source-level same-class analysis establishes the same unsound boundary.
+- Already safe / not findings from this scan:
+  - priority transitions now have bounded 10s current-form and replacement-form waits;
+  - participant Appeal submit already has a 10s terminal wait;
+  - local Accept-changes state, context-source fetcher loads and notification redirect are different synchronization mechanisms and are not promoted without evidence;
+  - the separate Owner priority-settings scenario executed in this run and passed.
+- All workflows awakened by the `run:ci` label event other than CI/manual control completed **skipped**; `run:acceptance` was not used and PR labels are empty. No browser/connected acceptance evidence is claimed.
+- **P3 HOLD.** Do not rerun CI and do not run acceptance until P3-F43…P3-F45 are corrected together and Mira completes renewed source/blast-radius review on one new stable exact head.
 
 ### P3 sixth corrected-head source review — PASS
 
