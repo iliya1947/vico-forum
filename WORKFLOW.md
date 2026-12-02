@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (fifth correction P3-X01-R1), Draft #412** exact to correct `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Coordinator CI `46959024876`: database SUCCESS; checks Test failed 1/3834 only on SET-02 due to a 5000ms enclosing Vitest timeout conflicting with newly introduced 10000ms bounded waits. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (fifth corrected-head checkpoint), Draft #412** exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 corrected and source-checked by Lena; independent review and execution gate pending. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -354,3 +354,9 @@ Not defects / no scope expansion:
 - Same-class rescan of both fourth-correction test files found no second mismatch: fourth-correction 10s waits in `forum-interactions.test.tsx` sit inside explicit 30–120s test budgets.
 - Canonical residual: **P3-X01-R1**. Full assignment: `stages/P3-FIFTH-CORRECTION.md`.
 - **Next: Лена**, bounded correction only. No CI/browser by author. After handoff Mira repeats full corrective-diff/blast-radius review before any rerun.
+
+### P3 fifth correction handoff — Лена → Мира
+
+- Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`; P2 base unchanged. One commit, one test file, +1 −1. SET-02 local enclosing test timeout 30s accommodates two sequential 10s waits plus setup/interaction/cleanup. All semantic assertions and product code unchanged.
+- Complete corrected test read; exact-file reverse comparison and corrective scope verified. See `stages/P3-FIFTH-CORRECTION.md`.
+- **Execution unverified. Next: Мира** — independent corrective-diff/blast-radius review and applicable CI. Lena STOP. P3 HOLD; P4/P5/Stage 6 not started.
