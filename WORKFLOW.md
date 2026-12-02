@@ -37,7 +37,9 @@
 
 ## Следующий переход
 
-Stage I завершён coordinator PASS. Следующий переход ChatGPT-control — stacked finalization A→I: собрать итоговый head в первом PR `#399` по правилам `AGENTS.md`, не меняя принятый scope; затем final author self-check → whole-feature review Миры → независимый whole-feature review того же stable exact head. До отдельного owner authorization не выполнять external Stage 6.
+**Stacked-finalization preflight — PASS.** Актуальный `main` сдвинулся с исходного base `c49897181388b4a78f8e8248dc6508551df576c4` на `e2d246172c12bcf2debcb89bf7e2ab9e521c8d21`, но его 19 новых commits изменяют только `AGENTS.md` и `AGENT_LOGIC_ERRORS.md`; пересечения с 114 файлами cumulative ChatGPT-control diff нет. Текущий `AGENTS.md` полностью перечитан и применяется.
+
+Вся A→I цепочка сохранена как строгая ancestry: каждый принятый stage head является прямым предком следующего, а `#399` остаётся на принятом A head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`. Поэтому следующий bounded шаг — обычный fast-forward ветки `feature/chatgpt-forum-control` на уже принятый I exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce` с lease на текущий A head; rebase/новый implementation commit для сборки не требуется. После переноса промежуточные PR `#402/#405/#407/#408/#409/#411/#415/#417` закрываются как superseded. Затем — final author self-check → whole-feature review Миры → независимый whole-feature review того же stable exact head. До отдельного owner authorization не выполнять external Stage 6.
 
 ## Независимая финальная проверка
 
