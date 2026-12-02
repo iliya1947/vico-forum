@@ -112,7 +112,7 @@ export const requestStatusDescriptor = {
 export const taskStatusDescriptor = {
   name: "read_task_status",
   description: "Read the existing immutable preparation, including further pages, or ordered execution progress and permitted retained receipts. Follow nextCursor for remaining steps; transport describes the returned page. A receipts-only result does not describe the whole original task. Never execute, retry or add a step.",
-  inputSchema: taskStatusInputSchema, outputSchema: { anyOf: [preparation, taskStatus] },
+  inputSchema: taskStatusInputSchema, outputSchema: { type: "object", anyOf: [preparation, taskStatus] },
   ...readToolSecurity,
 } as const;
 
