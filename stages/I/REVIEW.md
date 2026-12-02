@@ -334,3 +334,42 @@ step is one aggregate author correction cycle covering I-F01…I-F07, followed b
 author self-check and one stable exact-head handoff. Coordinator review then restarts as
 a whole Stage-I source checkpoint on the corrected head; findings are not accepted by
 spot-checking only their edited lines.
+
+
+## Repeat checkpoint — corrected head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`
+
+### C1 — aggregate correction verification — PASS
+
+Compared correction head directly against rejected head
+`c95c47637037f6b0e86027d06e790de54a1fedaf`: one correction commit, eight changed
+files, accepted H/base unchanged. `AGENTS.md` on main is unchanged.
+
+All seven findings have source-level corrections matching their closure criteria:
+
+- **I-F01:** recovery grace is now PostgreSQL-clock based under the locked request;
+  Worker `Date.now()` is removed from the reservation-age predicate, with skew regression.
+- **I-F02:** local recovery cost accounting now models the runner's original-comment
+  GitHub GET, separates hosted OIDC request class, and separates fixture-only ingress/SQL
+  from Vico physical ingress/SQL. Cloudflare compatibility date `2026-09-09` supports
+  the used `node:async_hooks` AsyncLocalStorage API by default.
+- **I-F03:** new DB/browser cases cover started-but-unfinished, post-reservation
+  revoke/expiry and read-only bearer denial for recovery of an existing write.
+- **I-F04:** built fixture now covers accepted dispatch with lost ACK, retained
+  reservation/charge, repeated recovery rejection, status-only no-dispatch and eventual
+  single native effect/History event.
+- **I-F05:** direct `createOverviewIngress` zero-budget test covers all five routes
+  with throwing DB/auth/GitHub/JWKS seams and asserts 429 before any seam call.
+- **I-F06:** production schema manifest target is 0085 and adds only the Stage-I budget
+  table plus two nullable request columns. Default `0` SHA-256 and PostgreSQL canonical
+  check-expression hash match the checked-in definitions; unrelated manifest entries are
+  untouched by the correction delta.
+- **I-F07:** inherited minimal OAuth DB fixture adds transport-only 0085 after 0083 while
+  still skipping domain-dependent 0084; 0085 depends only on the already-present request
+  table and the new standalone budget table.
+
+Correction-specific source review found **no new current-Stage-I defect**.
+
+This C1 PASS does not close the Stage-I checkpoint by itself. I-F01…I-F07 are
+source-corrected provisionally; final closure requires C2 whole Stage-I/same-class
+re-audit on this same exact head. CI/database/browser acceptance remains forbidden until
+C2 is source-clean.
