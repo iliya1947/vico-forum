@@ -9,6 +9,7 @@ CREATE TABLE "workers_ai_attempts" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"expires_at" timestamp with time zone NOT NULL,
 	"completed_at" timestamp with time zone,
+	"finish_requested_at" timestamp with time zone,
 	CONSTRAINT "workers_ai_attempts_account_key_occurrence_key_pk" PRIMARY KEY("account_key","occurrence_key"),
 	CONSTRAINT "workers_ai_attempts_keys_check" CHECK ("workers_ai_attempts"."occurrence_key" ~ '^[a-f0-9]{64}$' and ("workers_ai_attempts"."subject_key" is null or "workers_ai_attempts"."subject_key" ~ '^[a-f0-9]{64}$') and ("workers_ai_attempts"."consultation_key" is null or "workers_ai_attempts"."consultation_key" ~ '^[a-f0-9]{64}$') and ("workers_ai_attempts"."turn_key" is null or "workers_ai_attempts"."turn_key" ~ '^[a-f0-9]{64}$')),
 	CONSTRAINT "workers_ai_attempts_purpose_check" CHECK ("workers_ai_attempts"."purpose" in ('turn', 'query', 'document', 'generation', 'translation')),
@@ -18,6 +19,7 @@ CREATE TABLE "workers_ai_attempts" (
 --> statement-breakpoint
 CREATE TABLE "workers_ai_budget" (
 	"account_key" text PRIMARY KEY NOT NULL,
+	"identity_key_proof" text NOT NULL,
 	"window_start" timestamp with time zone NOT NULL,
 	"reserved" bigint DEFAULT 0 NOT NULL,
 	"interactive" bigint DEFAULT 0 NOT NULL,

@@ -14,14 +14,18 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     if (!validUserAiPolicy(policy)) throw new TypeError("Workers AI policy is not approved");
   }
 
-  private async account<T>(account: string, operation: (tx: Tx, now: Date, day: Date) => Promise<T>): Promise<T> {
-    if (!key(account)) throw new TypeError("Invalid admission key");
+  private async account<T>(account: string, identityKeyProof: string, operation: (tx: Tx, now: Date, day: Date) => Promise<T>): Promise<T> {
+    if (!key(account) || !key(identityKeyProof)) throw new TypeError("Invalid admission key");
     return this.db.transaction(async tx => {
       await tx.execute(sql`SET LOCAL lock_timeout = '500ms'`);
       await tx.execute(sql`SET LOCAL statement_timeout = '1500ms'`);
-      await tx.execute(sql`INSERT INTO workers_ai_budget (account_key, window_start)
-        VALUES (${account}, date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') ON CONFLICT DO NOTHING`);
-      await tx.execute(sql`SELECT account_key FROM workers_ai_budget WHERE account_key=${account} FOR UPDATE`);
+      await tx.execute(sql`INSERT INTO workers_ai_budget (account_key, identity_key_proof, window_start)
+        VALUES (${account}, ${identityKeyProof}, date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') ON CONFLICT DO NOTHING`);
+      const pinned = (await tx.execute<{ identity_key_proof: string }>(sql`SELECT identity_key_proof FROM workers_ai_budget WHERE account_key=${account} FOR UPDATE`)).rows[0];
+      // A replacement pseudonymization key must never create a second quota,
+      // replay or dedupe namespace. Only an explicit reconciled transition can
+      // change this durable pin; ordinary credential rotation never touches it.
+      if (pinned?.identity_key_proof !== identityKeyProof) throw new TypeError("Admission identity namespace mismatch");
       const clock = (await tx.execute<{ now_ms: string; day_ms: string }>(sql`WITH clock AS MATERIALIZED (SELECT clock_timestamp() AS now)
         SELECT floor(extract(epoch FROM now)*1000)::text AS now_ms,
           floor(extract(epoch FROM (date_trunc('day', now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))*1000)::text AS day_ms FROM clock`)).rows[0];
@@ -33,17 +37,17 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     });
   }
 
-  async beginTurn(accountKey: string, consultationKey: string, turnKey: string): ReturnType<UserAiAdmission["beginTurn"]> {
+  async beginTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): ReturnType<UserAiAdmission["beginTurn"]> {
     if (!key(consultationKey) || !key(turnKey)) return "denied";
-    return this.account(accountKey, async (tx, now, day) => {
+    return this.account(accountKey, identityKeyProof, async (tx, now, day) => {
       const previous = (await tx.execute<{ completed: boolean }>(sql`SELECT completed_at IS NOT NULL AS completed FROM workers_ai_attempts
         WHERE account_key=${accountKey} AND occurrence_key=${turnKey}`)).rows[0];
       if (previous) return previous.completed ? "completed" : "in-progress";
+      const busy = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts WHERE account_key=${accountKey}
+        AND purpose='turn' AND consultation_key=${consultationKey} AND completed_at IS NULL LIMIT 1`);
+      if (busy.rows.length) return "in-progress";
       const budget = (await tx.execute<{ turns: number }>(sql`SELECT turns FROM workers_ai_budget WHERE account_key=${accountKey}`)).rows[0];
       if (budget.turns >= this.policy.dailyCalls) return "denied";
-      const busy = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts WHERE account_key=${accountKey}
-        AND purpose='turn' AND consultation_key=${consultationKey} AND completed_at IS NULL AND expires_at>${now} LIMIT 1`);
-      if (busy.rows.length) return "in-progress";
       const userTurns = (await tx.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM workers_ai_attempts
         WHERE account_key=${accountKey} AND consultation_key=${consultationKey} AND purpose='turn' AND created_at>=${day}`)).rows[0].count;
       if (userTurns >= this.policy.perUserDailyCalls) return "denied";
@@ -54,20 +58,46 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     });
   }
 
-  async endTurn(accountKey: string, turnKey: string): Promise<void> { return this.complete(accountKey, turnKey); }
+  /** Request completion and physical child settlement are independent events.
+   * All admission/settlement transitions serialize on the same account row. */
+  private async finishTurn(tx: Tx, accountKey: string, turnKey: string, now: Date): Promise<void> {
+    await tx.execute(sql`UPDATE workers_ai_attempts parent
+      SET completed_at=${now}, expires_at=greatest(parent.expires_at,${new Date(now.getTime() + 86_400_000)})
+      WHERE parent.account_key=${accountKey} AND parent.occurrence_key=${turnKey}
+        AND parent.purpose='turn' AND parent.completed_at IS NULL AND parent.finish_requested_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM workers_ai_attempts child
+          WHERE child.account_key=parent.account_key AND child.consultation_key=parent.consultation_key
+            AND child.turn_key=parent.occurrence_key AND child.purpose<>'turn' AND child.completed_at IS NULL)`);
+  }
+
+  async endTurn(accountKey: string, turnKey: string, identityKeyProof: string): Promise<void> {
+    if (!key(turnKey)) return;
+    await this.account(accountKey, identityKeyProof, async (tx, now) => {
+      await tx.execute(sql`UPDATE workers_ai_attempts SET finish_requested_at=coalesce(finish_requested_at,${now})
+        WHERE account_key=${accountKey} AND occurrence_key=${turnKey} AND purpose='turn' AND completed_at IS NULL`);
+      await this.finishTurn(tx, accountKey, turnKey, now);
+    });
+  }
 
   async reserve(r: ProviderReservation): Promise<boolean> {
-    if (!key(r.occurrenceKey) || (r.subjectKey !== null && !key(r.subjectKey)) ||
+    if (!key(r.identityKeyProof) || !key(r.occurrenceKey) || (r.subjectKey !== null && !key(r.subjectKey)) ||
         (r.consultationKey !== null && !key(r.consultationKey)) || (r.turnKey !== null && !key(r.turnKey)) ||
         !["query", "document", "generation", "translation"].includes(r.purpose) ||
         !Number.isSafeInteger(r.microNeurons) || r.microNeurons <= 0 || r.microNeurons > this.policy.dailyMicroNeurons ||
         (["query", "generation"].includes(r.purpose) && (!r.subjectKey || !r.consultationKey || !r.turnKey))) return false;
-    return this.account(r.accountKey, async (tx, now, day) => {
+    return this.account(r.accountKey, r.identityKeyProof, async (tx, now, day) => {
       if (r.turnKey) {
         const turn = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts WHERE account_key=${r.accountKey}
           AND occurrence_key=${r.turnKey} AND consultation_key=${r.consultationKey} AND purpose='turn'
-          AND completed_at IS NULL AND expires_at>${now}`);
+          AND completed_at IS NULL AND finish_requested_at IS NULL AND expires_at>${now}`);
         if (!turn.rows.length) return false;
+        // A timed-out physical child must not overlap another provider call
+        // even within the same request/turn. Settled children permit the next
+        // distinct purpose while the request is still open.
+        const child = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts
+          WHERE account_key=${r.accountKey} AND consultation_key=${r.consultationKey}
+            AND turn_key=${r.turnKey} AND purpose<>'turn' AND completed_at IS NULL LIMIT 1`);
+        if (child.rows.length) return false;
       }
       const state = (await tx.execute<{ reserved: string; interactive: string; backfill: string; calls: number; ai_calls: number }>(sql`
         SELECT reserved::text, interactive::text, backfill::text, calls, ai_calls FROM workers_ai_budget WHERE account_key=${r.accountKey}`)).rows[0];
@@ -101,17 +131,23 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     });
   }
 
-  async complete(accountKey: string, occurrenceKey: string): Promise<void> {
-    if (!key(accountKey) || !key(occurrenceKey)) return;
-    await this.db.execute(sql`UPDATE workers_ai_attempts SET completed_at=clock_timestamp()
-      WHERE account_key=${accountKey} AND occurrence_key=${occurrenceKey} AND completed_at IS NULL`);
+  async complete(accountKey: string, occurrenceKey: string, identityKeyProof: string): Promise<void> {
+    if (!key(occurrenceKey)) return;
+    await this.account(accountKey, identityKeyProof, async (tx, now) => {
+      const child = (await tx.execute<{ turn_key: string | null }>(sql`UPDATE workers_ai_attempts
+        SET completed_at=${now}, expires_at=greatest(expires_at,${new Date(now.getTime() + 86_400_000)})
+        WHERE account_key=${accountKey} AND occurrence_key=${occurrenceKey} AND purpose<>'turn'
+          AND completed_at IS NULL RETURNING turn_key`)).rows[0];
+      if (child?.turn_key) await this.finishTurn(tx, accountKey, child.turn_key, now);
+    });
   }
 
   async cleanup(limit = 100): Promise<number> {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new RangeError("Invalid cleanup limit");
-    // Never remove an unresolved call and thereby release unknown concurrency.
+    // Never remove an unresolved call OR its unfinished turn, even on expiry.
+    // Crash/unknown outcomes need explicit safe reconciliation, not time-based release.
     return (await this.db.execute(sql`WITH old AS (SELECT account_key, occurrence_key FROM workers_ai_attempts
-      WHERE expires_at<clock_timestamp() AND (completed_at IS NOT NULL OR purpose='turn') ORDER BY expires_at LIMIT ${limit} FOR UPDATE SKIP LOCKED)
+      WHERE expires_at<clock_timestamp() AND completed_at IS NOT NULL ORDER BY expires_at LIMIT ${limit} FOR UPDATE SKIP LOCKED)
       DELETE FROM workers_ai_attempts a USING old WHERE a.account_key=old.account_key AND a.occurrence_key=old.occurrence_key RETURNING 1`)).rows.length;
   }
 }
@@ -123,9 +159,9 @@ export function createHyperdriveUserAiAdmission(connection: string, policy: User
     finally { bestEffortDiscardClient(client); }
   }
   return {
-    beginTurn: (a, c, t) => run(store => store.beginTurn(a, c, t)),
-    endTurn: (a, t) => run(store => store.endTurn(a, t)),
+    beginTurn: (a, c, t, proof) => run(store => store.beginTurn(a, c, t, proof)),
+    endTurn: (a, t, proof) => run(store => store.endTurn(a, t, proof)),
     reserve: r => run(store => store.reserve(r)),
-    complete: (a, o) => run(store => store.complete(a, o)),
+    complete: (a, o, proof) => run(store => store.complete(a, o, proof)),
   };
 }

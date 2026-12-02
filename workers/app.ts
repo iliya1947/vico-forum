@@ -206,7 +206,8 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(consultantDependenciesContext, createConsultantDependencies(context,
       assertRetrievalAccountActive,
       consultantSetting === undefined || consultantSetting === "true"));
-    const userAi = userAiFactory(request, env, context, webConnectionString);
+    const userAi = userAiFactory(request, env, context, webConnectionString,
+      executionContext ? task => executionContext.waitUntil(task) : undefined);
     context.set(consultantProviderContext, userAi);
     context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture ?? userAi ?? undefined));
     const response = await requestHandler(request, context);

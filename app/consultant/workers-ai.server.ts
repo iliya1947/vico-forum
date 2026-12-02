@@ -1,6 +1,6 @@
 import { boundedRetrievalQuery, normalizeRetrievalVector, unsuitableText, type RetrievalInputPart } from "../../db/forum-retrieval-document";
 import { USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, USER_AI_INDEX_MODEL, USER_AI_TIMEOUT_MS,
-  validUserAiPolicy, type UserAiAdmission, type UserAiPolicy, type UserAiPurpose } from "./provider-policy.server";
+  validUserAiPolicy, validUserAiSecret, type UserAiAdmission, type UserAiPolicy, type UserAiPurpose } from "./provider-policy.server";
 import { CLOUDFLARE_M2M100_MODEL, type CloudflareWorkersAiRunner } from "../localization/cloudflare-m2m100-provider";
 import { TranslationExecutionFailure } from "../localization/translation-failures";
 
@@ -38,17 +38,17 @@ export class WorkersAiProvider {
   private readonly policy: UserAiPolicy;
   private readonly hmac: ReturnType<typeof crypto.subtle.importKey>;
   private turn: { consultationId: string; turnId: string } | null = null;
-  private turnPromise: Promise<{ account: string; subject: string; consultation: string; turn: string } | null> | null = null;
+  private turnPromise: Promise<{ account: string; identityKeyProof: string; subject: string; consultation: string; turn: string } | null> | null = null;
   private replay: "in-progress" | "completed" | null = null;
   get replayStatus() { return this.replay; }
 
   constructor(private readonly binding: WorkersAiBinding, policy: UserAiPolicy,
-    secret: string, private readonly admission: UserAiAdmission,
+    identityKey: string, private readonly admission: UserAiAdmission,
     private readonly actor: string | null, private readonly authorize: () => Promise<boolean>,
-    private readonly requestSignal?: AbortSignal) {
-    if (!validUserAiPolicy(policy) || encoder.encode(secret).length < 32 || encoder.encode(secret).length > 4096) throw new TypeError("Workers AI is not approved");
+    private readonly requestSignal?: AbortSignal, private readonly keepAlive?: (task: Promise<void>) => void) {
+    if (!validUserAiPolicy(policy) || !validUserAiSecret(identityKey)) throw new TypeError("Workers AI is not approved");
     this.policy = Object.freeze({ ...policy });
-    this.hmac = crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+    this.hmac = crypto.subtle.importKey("raw", encoder.encode(identityKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   }
 
   bindTurn(consultationId: string, turnId: string): void {
@@ -57,7 +57,9 @@ export class WorkersAiProvider {
   }
   private async identity(domain: string, ...parts: unknown[]): Promise<string> {
     const input = encoder.encode(JSON.stringify(["vico-workers-ai-v1", this.policy.account, domain, ...parts]));
-    // A credential rotation must not mint another daily account allowance.
+    // The account is credential-independent. Every other identity uses the
+    // stable versioned pseudonymization key, not a rotatable approval key.
+    // Its domain-separated proof is pinned by the account admission store.
     const bytes = domain === "account" ? await crypto.subtle.digest("SHA-256", input)
       : await crypto.subtle.sign("HMAC", await this.hmac, input);
     return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, "0")).join("");
@@ -70,15 +72,16 @@ export class WorkersAiProvider {
     if (!this.turnPromise) this.turnPromise = (async () => {
       if (!await this.current()) return null;
       const account = await this.identity("account");
+      const identityKeyProof = await this.identity("namespace");
       const subject = await this.identity("actor", this.actor);
       // Direct Search/Help use a short-lived, actor-specific query occurrence;
       // the HMAC is not a reusable query vector/cache or plaintext transcript.
       const consultation = await this.identity("consultation", this.actor, this.turn?.consultationId ?? "retrieval");
       const turn = await this.identity("turn", this.actor, this.turn?.consultationId ?? "retrieval",
         this.turn?.turnId ?? [query, Math.floor(Date.now() / 60_000)]);
-      const decision = await this.admission.beginTurn(account, consultation, turn);
+      const decision = await this.admission.beginTurn(account, consultation, turn, identityKeyProof);
       if (decision === "in-progress" || decision === "completed") this.replay = decision;
-      return decision === "started" ? { account, subject, consultation, turn } : null;
+      return decision === "started" ? { account, identityKeyProof, subject, consultation, turn } : null;
     })();
     return this.turnPromise;
   }
@@ -86,7 +89,7 @@ export class WorkersAiProvider {
   async endTurn(): Promise<void> {
     try {
       const ids = await this.turnPromise;
-      if (ids) await this.admission.endTurn(ids.account, ids.turn);
+      if (ids) await this.admission.endTurn(ids.account, ids.turn, ids.identityKeyProof);
     } catch { /* Unknown admission outcomes stay closed; no transcript logging. */ }
   }
 
@@ -94,34 +97,40 @@ export class WorkersAiProvider {
     purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number): Promise<unknown> {
     let started = false;
     let reserved = false;
-    let account: string | undefined, occurrenceKey: string | undefined;
+    let account: string | undefined, occurrenceKey: string | undefined, identityKeyProof: string | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       if (!await this.current()) return null;
       const ids = purpose === "query" || purpose === "generation" ? await this.interactiveIdentity(query) : null;
       if ((purpose === "query" || purpose === "generation") && !ids) return null;
       account = ids?.account ?? await this.identity("account");
+      identityKeyProof = ids?.identityKeyProof ?? await this.identity("namespace");
       occurrenceKey = await this.identity("call", purpose, ids?.turn ?? occurrence);
       // Prices in neurons per million tokens equal micro-neurons per token.
       const microNeurons = approvedMicroNeurons ?? Math.ceil(inputTokens * (model === USER_AI_EMBEDDING_MODEL ? 154 : 9091) + outputTokens * 27273);
       if (!Number.isSafeInteger(microNeurons) || microNeurons <= 0) return null;
-      if (!await this.admission.reserve({ accountKey: account, occurrenceKey, subjectKey: ids?.subject ?? null,
+      if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, subjectKey: ids?.subject ?? null,
         consultationKey: ids?.consultation ?? null, turnKey: ids?.turn ?? null, purpose, microNeurons })) return null;
       reserved = true;
       // Admission can wait for a lock. Revalidate auth and source AFTER it,
       // immediately before dispatching the only external call.
       if (!await this.current() || !await revalidate() || this.requestSignal?.aborted) return null;
       started = true;
-      const admittedAccount = account, admittedOccurrence = occurrenceKey;
+      const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
       const result = Promise.resolve().then(() => this.binding.run(model, payload));
       // A timeout is not proof of provider cancellation. Hold concurrency until
       // the binding settles; a crashed Worker leaves an explicit unknown marker.
-      const settled = result.finally(() => this.admission.complete(admittedAccount, admittedOccurrence).catch(() => undefined));
+      const settled = result.finally(() => this.admission.complete(admittedAccount, admittedOccurrence, admittedProof).catch(() => undefined));
+      // Keep the actual settlement continuation alive after the UX response.
+      // If the Worker still dies/cancels, the durable unknown marker is not
+      // released. Neither a timer nor waitUntil is proof of cancellation.
+      try { this.keepAlive?.(settled.then(() => undefined, () => undefined)); }
+      catch { /* The persisted marker still fails closed. */ }
       return await Promise.race([settled, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), USER_AI_TIMEOUT_MS); })]);
     } catch { return null; }
     finally {
       if (timer !== undefined) clearTimeout(timer);
-      if (reserved && !started && account && occurrenceKey) await this.admission.complete(account, occurrenceKey).catch(() => undefined);
+      if (reserved && !started && account && occurrenceKey && identityKeyProof) await this.admission.complete(account, occurrenceKey, identityKeyProof).catch(() => undefined);
     }
   }
 

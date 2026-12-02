@@ -37,9 +37,17 @@ export function validUserAiPolicy(value: UserAiPolicy): boolean {
     value.concurrency >= 2 && value.concurrency <= 32 && value.framingTokens <= 512;
 }
 
+/** Independent server-only key/approval values; never a user-supplied credential. */
+export function validUserAiSecret(value: unknown): value is string {
+  if (typeof value !== "string" || value.trim() !== value) return false;
+  const size = new TextEncoder().encode(value).length;
+  return size >= 32 && size <= 4096;
+}
+
 export type UserAiPurpose = "query" | "document" | "generation" | "translation";
 export interface ProviderReservation {
   accountKey: string;
+  identityKeyProof: string;
   occurrenceKey: string;
   subjectKey: string | null;
   consultationKey: string | null;
@@ -48,8 +56,8 @@ export interface ProviderReservation {
   microNeurons: number;
 }
 export interface UserAiAdmission {
-  beginTurn(accountKey: string, consultationKey: string, turnKey: string): Promise<"started" | "in-progress" | "completed" | "denied">;
-  endTurn(accountKey: string, turnKey: string): Promise<void>;
+  beginTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<"started" | "in-progress" | "completed" | "denied">;
+  endTurn(accountKey: string, turnKey: string, identityKeyProof: string): Promise<void>;
   reserve(request: ProviderReservation): Promise<boolean>;
-  complete(accountKey: string, occurrenceKey: string): Promise<void>;
+  complete(accountKey: string, occurrenceKey: string, identityKeyProof: string): Promise<void>;
 }

@@ -10130,6 +10130,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "finish_requested_at": {
+          "name": "finish_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -10269,6 +10275,12 @@
           "name": "account_key",
           "type": "text",
           "primaryKey": true,
+          "notNull": true
+        },
+        "identity_key_proof": {
+          "name": "identity_key_proof",
+          "type": "text",
+          "primaryKey": false,
           "notNull": true
         },
         "window_start": {

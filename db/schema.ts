@@ -25,6 +25,7 @@ export type UiTranslationPayload = string | Record<string, string>;
 // Integer micro-neurons, never prompts, queries, results or account credentials.
 export const workersAiBudget = pgTable("workers_ai_budget", {
   accountKey: text("account_key").primaryKey(),
+  identityKeyProof: text("identity_key_proof").notNull(),
   windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
   reserved: bigint("reserved", { mode: "number" }).notNull().default(0),
   interactive: bigint("interactive", { mode: "number" }).notNull().default(0),
@@ -48,6 +49,7 @@ export const workersAiAttempts = pgTable("workers_ai_attempts", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
   completedAt: timestamp("completed_at", { withTimezone: true }),
+  finishRequestedAt: timestamp("finish_requested_at", { withTimezone: true }),
 }, t => [
   primaryKey({ columns: [t.accountKey, t.occurrenceKey] }),
   index("workers_ai_attempts_active_idx").on(t.accountKey, t.completedAt, t.expiresAt),
