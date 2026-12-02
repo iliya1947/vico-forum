@@ -165,3 +165,8 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 ## User AI U5 — author handoff
 
 Business-Лёва передал #416 на stable exact head `8867f21b0a310e10143e8a9b6864407031726f86` поверх принятого U4. Самопроверка завершена; [source map, локальные проверки и непроверенные границы](stages/user-ai/U5-RESULT.md). Требуется назначить независимого координатора U5. Автор не проводит собственный checkpoint; U6 blocked до coordinator PASS U5. CI/connected checks и external rollout автор не запускал.
+
+
+## Stage I — author handoff
+
+Лёва передал draft [#417](https://github.com/iliya1947/vico-forum/pull/417), exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Optional Actions reserve, durable account caps и common acceptance scenarios реализованы; source/blast-radius self-check завершён. Compiler/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет bounded review и затем применимые checks; сборка A–I и docs PR только после PASS I, external Stage 6 отдельно. [Точный handoff](stages/I/RESULT.md) · [Account/UX/$0 protocol](stages/I/STAGE6.md).

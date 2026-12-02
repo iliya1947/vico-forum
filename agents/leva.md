@@ -30,17 +30,15 @@ Author self-check накопленного U1–U5 результата заве
 
 CI/typecheck/acceptance не запускал и не анализировал. Последующий correction Лены принят Мирой на G exact head `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; Stage H отдельно активирован.
 
-### Stage H — реализация передана Мире
+### Stage H — принят
 
-Draft #415, exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base — accepted G. Пять Complaint writes, native same-client transaction/admission, bounded internal CAS, minimal public receipts, native events/notification-once, Case/settings causal chains. Source-level self-check завершён; compiler/tests/CI/acceptance не запускал и не анализировал. Полный source map, подготовленные сценарии и непроверенные границы: [stages/H/RESULT.md](../stages/H/RESULT.md). Мира выполняет coordinator checkpoint; H не менять до обратного назначения/correction package.
+Исходная реализация #415: `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`. Correction Лены и coordinator PASS H: `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. [H result](../stages/H/RESULT.md) · [Correction](../stages/H/CORRECTION.md). Accepted H — основание Stage I; сам H не менять без нового назначения.
 
-### Затем
+### Stage I — author handoff
 
-1. Stage H ожидает coordinator review Миры на указанном exact head.
-2. Только после PASS Stage H Мира создаёт/активирует stacked Stage I; реализатор — Лёва.
-3. Каждый этап остаётся отдельным bounded implementation PR и проходит coordinator checkpoint до следующего.
-4. Из-за авторства G/H/I Лёва больше не может выполнять заявленную в PLAN независимую whole-feature проверку A–I; независимый reviewer будет назначен отдельно перед финальной проверкой.
+Draft #417, exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H. Optional Actions recovery использует original request + live grant + App comment + OIDC и тот же claim; durable UTC account budgets не сбрасываются при rebind. Production activation отсутствует. Source/blast-radius self-check завершён; compiler/tests/CI/acceptance не запускал и не анализировал. [Полный handoff](../stages/I/RESULT.md), [implementation map](../stages/I/PLAN.md), [Stage-6 protocol](../stages/I/STAGE6.md).
 
+Следующий агент — Мира: bounded coordinator review exact #417 head, затем разрешённые checks только после source-clean review. Не менять I до нового correction package/назначения. До PASS I не собирать stack и не активировать external configuration. После I PASS координатор организует финальную сборку в #399 и docs PR. Из-за моего авторства G/H/I независимый whole-feature reviewer должен быть другим агентом.
 
 ## Stage G correction — передан Лене
 

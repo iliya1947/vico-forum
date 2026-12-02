@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I — ACTIVATED, implementation not started.** Stage H #415 coordinator PASS on exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Stage I remains assigned to Лёва under the existing owner assignment; no Stage-I implementation has been started by Мира.
+**Stage I — AUTHOR HANDOFF, coordinator review pending.** Draft [#417](https://github.com/iliya1947/vico-forum/pull/417), exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Лёва реализовал opt-in Actions reserve, durable account budgets и common acceptance scenarios; author source/blast-radius self-check завершён. Compiler/tests/CI/acceptance не запускались/не анализировались автором; runtime/cost/account UX не подтверждены. [Handoff](stages/I/RESULT.md) · [Stage-6 protocol](stages/I/STAGE6.md). Внешняя активация и сборка stack до I PASS не выполняются.
 
 ## Назначение
 
@@ -22,7 +22,8 @@
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
 - Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
 - Stage H implementation PR — #415, ветка `feature/chatgpt-forum-control-stage-h`, base `feature/chatgpt-forum-control-stage-g`; author handoff head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
-- Исходную реализацию Stage H выполнил Лёва. По прямой команде владельца **текущий H-F01–H-F02 correction package передан Лене**; это не меняет авторство уже выполненной Stage-H реализации и само по себе не переназначает Stage I.
+- Исходную реализацию Stage H выполнил Лёва, correction — Лена; coordinator PASS H на `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`.
+- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва, handoff exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, coordinator review выполняет Мира.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -35,7 +36,7 @@
 
 ## Следующий переход
 
-Активировать **Лёву на Stage I** по принятому `PLAN.md`. Stage I начинает следующий bounded slice только от accepted Stage-H head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Лёва выполняет реализацию и полный author source/blast-radius self-check, но не запускает/не анализирует coordinator CI/acceptance. После handoff Мира проводит whole-Stage I coordinator review. До активации Лёвы Мира реализацию Stage I не начинает.
+Мира выполняет полный bounded Stage-I review #417 на exact head `c95c47637037f6b0e86027d06e790de54a1fedaf` по [handoff](stages/I/RESULT.md). После завершения самостоятельной проверки без открытых findings запускает применимые coordinator CI/acceptance, включая migration/ACL, inherited A–H и новый I сценарий/cost samples. При подтверждённых defects — один полный correction package автору. Только после PASS I организовать сборку A–I в #399, final author/whole-feature/independent review и отдельный docs PR. External Stage 6 остаётся отдельно запрещён без явного допуска владельца.
 
 ## Независимая финальная проверка
 
