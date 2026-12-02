@@ -215,11 +215,70 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
       await act(async()=>{await router.navigate(target);});
       expect(router.state.errors).toBeNull();
     }
+    async function switchTo(actor:"member"|"moderator"|"owner",destination:string,beforeSignIn?:()=>Promise<void>){
+      const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
+        headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+      // Leave the protected screen before signing out, then commit the guest
+      // identity on a public non-home route before installing the next actor.
+      const publicPath="/en/sections/sample-section";
+      await go(publicPath);
+      await visible(".section-heading");
+      await waitFor(()=>{
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("idle");
+      },{timeout:10_000});
+      await act(async()=>{
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await flow.runtime.getSession(new Headers())).session).toBeNull();
+        await router.revalidate();
+      });
+      await visible('.auth-controls[data-state="guest"]');
+      await waitFor(()=>{
+        expect(router.state.location.pathname).toBe(publicPath);
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("idle");
+      });
+      await beforeSignIn?.();
+      expect((await flow.runtime.getSession(new Headers())).session).toBeNull();
+      await act(async()=>{
+        if(actor!=="owner"){
+          const member=baseline.users.find(row=>row.identity.id===baseline.actorIds[actor])!;
+          expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
+        }else{
+          const start=await auth("sign-in/social",{provider:"google",callbackURL:destination,errorCallbackURL:"/en/sign-in"});
+          expect(start.status).toBe(200);
+          const envelope=await start.json() as {url:string};
+          const callback=new URL(envelope.url);
+          expect(callback.origin).toBe(origin);
+          expect(callback.pathname).toBe("/api/auth/callback/google");
+          const result=await window.fetch(callback.href,{redirect:"manual"});
+          expect(result.status).toBe(302);
+          expect(result.headers.get("Location")).toBe(destination);
+        }
+        expect((await flow.runtime.getSession(new Headers())).session?.user.id).toBe(baseline.actorIds[actor]);
+        // Direct local Auth does not mutate HeaderAuthProvider. Reload the
+        // actual locale boundary while still on the public route.
+        await router.revalidate();
+      });
+      await visible('.auth-controls[data-state="signed-in"] .auth-user[href="/en/users/'+baseline.actorIds[actor]+'"]');
+      await waitFor(()=>{
+        expect(router.state.location.pathname).toBe(publicPath);
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("idle");
+      },{timeout:10_000});
+      await go(destination);
+      await waitFor(()=>{
+        expect(router.state.location.pathname+router.state.location.search+router.state.location.hash).toBe(destination);
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("idle");
+        expect(router.state.errors).toBeNull();
+      });
+    }
     async function read<T>(work:(reader:ReturnType<typeof forumReaderForRequest>)=>Promise<T>){
       return flow.runRequest(new Request(origin+"/en"),async({context})=>work(forumReaderForRequest(context)));
     }
     function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
-    return {baseline,flow,router,go,read,currentTopic,close,downloaded,save,revoked};
+    return {baseline,flow,router,go,switchTo,read,currentTopic,close,downloaded,save,revoked};
   }catch(error){
     try{close();}catch(cleanupError){throw new AggregateError([error,cleanupError],"P3 mount and cleanup failed",{cause:cleanupError});}
     throw error;
@@ -275,24 +334,13 @@ describe("P3 real Complaint and Attention interactions",()=>{
     const triage=()=> (f.router.state.loaderData["routes/complaint-triage"] as ComplaintTriageData).item;
     const participant=()=> (f.router.state.loaderData["routes/complaint-result"] as ComplaintResultData).result;
     const appealReview=()=> (f.router.state.loaderData["routes/complaint-appeal-review"] as AppealReviewData).result;
-    async function switchTo(actor:"member"|"moderator",destination:string){
-      const user=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds[actor])!;
-      await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:user.identity.email,password:user.credentialPassword})).status).toBe(200);
-        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(user.identity.id);
-        await f.router.navigate(destination);
-      });
-      expect(f.router.state.errors).toBeNull();
-    }
+    const switchTo=f.switchTo;
     async function openNotice(caseId:string,kind:"complaint-decision"|"complaint-appeal-result",appealId?:string){
       await f.go("/en/notifications");
       const data=f.router.state.loaderData["routes/notifications"] as NotificationsData;
       const item=data.notifications.find(row=>row.caseId===caseId&&row.kind===kind);
       expect(item).toBeDefined();
-      const form=intentForm("open",document,{notificationId:item!.id});
+      const form=await waitFor(()=>intentForm("open",document,{notificationId:item!.id}),{timeout:10_000});
       expect(element(".notification-card",form)).toHaveClass("is-unread");
       await clickSubmit(form);
       await waitFor(()=>{
@@ -395,8 +443,14 @@ describe("P3 real Complaint and Attention interactions",()=>{
       const appeal=intentForm("appeal");
       fireEvent.change(element('textarea[name="argument"]',appeal),{target:{value:"P3 participant appeal"}});
       await clickSubmit(appeal);
-      await waitFor(()=>expect(participant()).toMatchObject({pending:true,canAppeal:false,appeals:[{ownArgument:"P3 participant appeal"}]}));
-      const appealId=participant().appeals[0]!.id;
+      const appealId=await waitFor(()=>{
+        const result=participant();
+        expect(result).toMatchObject({pending:true,canAppeal:false,appeals:[{ownArgument:"P3 participant appeal"}]});
+        const id=result.appeals[0]!.id;
+        expect(element("[id="+JSON.stringify("appeal-"+id)+"]")).toHaveTextContent("P3 participant appeal");
+        expect(appeal).not.toBeInTheDocument();
+        return id;
+      },{timeout:10_000});
       await switchTo("moderator",complaintQueue("group2"));
       fireEvent.click(await visible('a[href='+JSON.stringify(casePath+"/appeals/"+appealId)+']'));
       const resolution=await waitFor(()=>intentForm("resolve"));
@@ -484,52 +538,7 @@ describe("P3 actual measure and appeal controls",()=>{
       if(box.checked!==checked)fireEvent.click(box);
       expect(box.checked).toBe(checked);
     }
-    async function switchTo(actor:"member"|"owner",destination:string){
-      const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-        headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-      // Leave the protected screen before signing out, then commit the guest
-      // identity on a public non-home route before installing the next actor.
-      const publicPath="/en/sections/sample-section";
-      await f.go(publicPath);
-      await act(async()=>{
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await f.flow.runtime.getSession(new Headers())).session).toBeNull();
-        await f.router.revalidate();
-      });
-      await visible('.auth-controls[data-state="guest"]');
-      await waitFor(()=>{
-        expect(f.router.state.location.pathname).toBe(publicPath);
-        expect(f.router.state.navigation.state).toBe("idle");
-        expect(f.router.state.revalidation).toBe("idle");
-      });
-      await act(async()=>{
-        if(actor==="member"){
-          expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
-        }else{
-          const start=await auth("sign-in/social",{provider:"google",callbackURL:destination,errorCallbackURL:"/en/sign-in"});
-          expect(start.status).toBe(200);
-          const envelope=await start.json() as {url:string};
-          const callback=new URL(envelope.url);
-          expect(callback.origin).toBe(origin);
-          expect(callback.pathname).toBe("/api/auth/callback/google");
-          const result=await window.fetch(callback.href,{redirect:"manual"});
-          expect(result.status).toBe(302);
-          expect(result.headers.get("Location")).toBe(destination);
-        }
-        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(f.baseline.actorIds[actor]);
-        // Direct local Auth does not mutate HeaderAuthProvider. Reload the
-        // actual locale boundary while still on the public route.
-        await f.router.revalidate();
-      });
-      await visible('.auth-user[href="/en/users/'+f.baseline.actorIds[actor]+'"]');
-      await f.go(destination);
-      await waitFor(()=>{
-        expect(f.router.state.location.pathname+f.router.state.location.search+f.router.state.location.hash).toBe(destination);
-        expect(f.router.state.navigation.state).toBe("idle");
-        expect(f.router.state.revalidation).toBe("idle");
-        expect(f.router.state.errors).toBeNull();
-      });
-    }
+    const switchTo=f.switchTo;
     try{
       const find=await visible<HTMLFormElement>("form.admin-forum-search");
       fireEvent.change(element("#measure-target",find),{target:{value:member.identity.id}});
@@ -1140,13 +1149,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(3),{timeout:10_000});
       const posted=f.currentTopic().posts.at(-1)!;
       const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
-      await act(async()=>{
-        const auth=(path:string,body:object={})=>window.fetch("/api/auth/"+path,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
-        await f.router.navigate("/en/notifications");
-      });
+      await f.switchTo("member","/en/notifications");
       const notice=(await f.read(reader=>reader.readNotifications(member.identity.id,0))).items.find(row=>row.postId===posted.id);
       expect(notice).toMatchObject({kind:"reply",readAt:null,topicId:"preview-review-topic"});
       const field=await waitFor(()=>element<HTMLInputElement>('input[name="notificationId"][value='+JSON.stringify(notice!.id)+']'));
@@ -1443,17 +1446,7 @@ describe("P3 real Help Signals and Security Attention",()=>{
     const openId="preview-help-open",solvedId="preview-help-solved";
     const f=await mount(topicPath(openId));
     const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
-    async function switchTo(actor:"member"|"moderator",destination:string){
-      const user=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds[actor])!;
-      await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:user.identity.email,password:user.credentialPassword})).status).toBe(200);
-        await f.router.navigate(destination);
-      });
-      expect(f.router.state.errors).toBeNull();
-    }
+    const switchTo=f.switchTo;
     // Signal creation/withdrawal are canonical actions without current visible
     // submit controls. Do not invent a preview-only form to seed the real queue.
     async function topicAction(id:string,fields:Record<string,string>){
@@ -1592,15 +1585,7 @@ describe("P3 real Help Signals and Security Attention",()=>{
     const f=await mount(topicPath(P0_TOPIC_ID),"owner");
     const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
     try{
-      const uploader=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
-      await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:uploader.identity.email,password:uploader.credentialPassword})).status).toBe(200);
-        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(uploader.identity.id);
-        await f.router.navigate(topicPath(P0_TOPIC_ID));
-      });
+      await f.switchTo("member",topicPath(P0_TOPIC_ID));
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
       const fileInput=element<HTMLInputElement>('input[type="file"]',reply);
@@ -1612,23 +1597,7 @@ describe("P3 real Help Signals and Security Attention",()=>{
       fireEvent.click(within(failure).getByRole("button",{name:"Remove"}));
       await act(async()=>{await f.router.navigate(securityPath);});
       await visible('.system-state[data-status="403"]');
-      await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        const destination=queuePath("needs-details");
-        const start=await auth("sign-in/social",{provider:"google",callbackURL:destination,errorCallbackURL:"/en/sign-in"});
-        expect(start.status).toBe(200);
-        const envelope=await start.json() as {url:string};
-        const callback=new URL(envelope.url);
-        expect(callback.origin).toBe(origin);
-        expect(callback.pathname).toBe("/api/auth/callback/google");
-        const result=await window.fetch(callback.href,{redirect:"manual"});
-        expect(result.status).toBe(302);
-        expect(result.headers.get("Location")).toBe(destination);
-        expect((await f.flow.runtime.getSession(new Headers())).session?.user.id).toBe(f.baseline.ownerUserId);
-        await f.router.navigate(destination);
-      });
+      await f.switchTo("owner",queuePath("needs-details"));
       fireEvent.click(await visible('.attention-mode-nav a[href="/en/attention?mode=security"]'));
       const card=await visible(".attention-security-attachment-event");
       const event=attention().securityQueue!.events[0]!;
@@ -1675,14 +1644,7 @@ describe("P3 real Help Signals and Security Attention",()=>{
         const snapshot=f.router.state.loaderData["routes/authorization-admin"] as AuthorizationData;
         expect(snapshot.users.find(row=>row.id===memberId)?.authorization.effectivePermissions).toContain("forum.attachmentSecurity.read");
       });
-      const member=f.baseline.users.find(row=>row.identity.id===memberId)!;
-      await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
-        await f.router.navigate(securityPath);
-      });
+      await f.switchTo("member",securityPath);
       await visible(".attention-security-attachment-event");
       expect(attention().securityQueue?.events[0]?.id).toBe(event.id);
       expect(document.querySelector('.attention-mode-nav a[href="/en/attention?mode=signals"]')).toBeNull();
@@ -1899,14 +1861,10 @@ describe("P3 real Owner interactions",()=>{
         expect(eventData().page.entries.every(row=>row.kind==="account.deactivated")).toBe(true);
         expectRenderedHistory(".super-admin-timeline > li",eventData().page.entries.map(row=>row.id));
       });
-      const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
-      await act(async()=>{
-        const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
-          headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-        expect((await auth("sign-out")).status).toBe(200);
-        expect((await auth("sign-in/email",{email:target.identity.email,password:target.credentialPassword})).status).toBe(401);
-        expect((await auth("sign-in/email",{email:member.identity.email,password:member.credentialPassword})).status).toBe(200);
-        await f.router.navigate(path);
+      await f.switchTo("member",path,async()=>{
+        const response=await window.fetch("/api/auth/sign-in/email",{method:"POST",
+          headers:{"Content-Type":"application/json"},body:JSON.stringify({email:target.identity.email,password:target.credentialPassword})});
+        expect(response.status).toBe(401);
       });
       await visible(".profile-card");
       expect(profile().profile.identityKind).toBe("deleted");
