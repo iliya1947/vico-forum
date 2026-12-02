@@ -126,3 +126,26 @@ Main CI `46751451651` завершился **FAILURE**.
 Все доступные без запуска проверки нового exact head завершены; других подтверждённых source-level H blockers в 10 DB scenarios и оставшемся browser tail этим pass не найдено. Это не runtime PASS и не утверждение об отсутствии runtime defects за H-F03.
 
 Лена исправляет H-F03 локально, выполняет author source/blast-radius self-check и передаёт новый stable exact head без CI. Мира затем снова проверяет whole Stage H; только source-clean head может идти в coordinator CI/acceptance. Stage I blocked.
+
+
+## H-F03 reconciliation — false finding, exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`
+
+H-F03 **снят** после повторной проверки exact call sites. Реализация и fixture не изменялись.
+
+Мира ошибочно смешала два разных browser Case:
+
+- `ha`: Decision = `confirmed`; affected author = `fixture-nonowner`; Appeal явно отправляется через `other` = `fixture-nonowner`. Это корректная author-side Appeal.
+- `hw`: Decision = `not-confirmed`; actual reporter = Owner; вызов `web_post(...)` не передаёт `actor_context`, поэтому используется default `owner`. Это корректная reporter-side Appeal.
+
+Seed подтверждает: все H cases имеют Owner reporter; только `stage-h-case-a` дополнительно имеет `fixture-nonowner` reporter. Canonical Appeal policy не нарушена.
+
+После reconciliation coordinator повторно прошёл:
+- correction diff H-F01/H-F02 + Owner binding;
+- весь `tests/database/forum-control-stage-h.test.ts` (10 scenarios);
+- весь Stage-H browser tail в `check.py`;
+- fixture identities, notification cardinality, evidence membership, replay/unknown-COMMIT, stale/ABA и causal ordering;
+- unchanged Stage-H production paths остаются покрыты предыдущим whole-Stage review.
+
+Дополнительных подтверждённых current-Stage-H source blockers на exact head не осталось.
+
+**SOURCE REVIEW PASS** на `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Coordinator CI/acceptance разрешены только на этом неизменном head.
