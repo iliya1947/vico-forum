@@ -238,7 +238,7 @@ Business-Мира repeated the full current U5 source/contract checkpoint and co
 
 ### Active assignment
 
-Ада fixes **F07–F09 as one aggregate correction cycle**, then performs a whole U1–U5 author source re-audit including document retry vs unknown-outcome, query replay, route encoding, provider privacy/currentness and the complete connected F03 matrix. One stable exact #416 head returns to Business-Мира. No partial handoff.
+Initial correction-3 assignment to Ада was superseded on 03.12.2026 by the technical-escalation routing below after the required F09 repository-local runtime proved unavailable in her environment. The aggregate F07–F09 package remains indivisible; Business-Лёва now owns completion and returns one stable exact #416 head to Business-Мира.
 
 ## U5 correction 3 — technical escalation routing, 03.12.2026
 
