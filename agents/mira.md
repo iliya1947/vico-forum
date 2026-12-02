@@ -22,3 +22,9 @@
 - Seven additional current-P3 harness defects remain: P3-F34…P3-F40, all destination-render gaps after `f.go()`.
 - No extra raw cross-actor Auth path remains outside centralized `switchTo`; same-actor session rotations are not actor-transition defects.
 - Do not hand off yet. Part 3/3 outside-contract review must complete first; then assemble one correction package. No CI.
+
+- Fourth corrected-head review part 3/3 completed. The seven provisional P3-F34…P3-F40 from part 2 are **retracted**, not handed off.
+- Correction to Mira's part-2 reasoning: `f.go()` uses `await act(async()=>{await router.navigate(target);})`; React Testing Library's `act` is a light wrapper around React `act`, whose contract flushes related async React updates and applies them to the DOM before assertions. Therefore those immediate post-`f.go()` DOM reads are not the same unguarded class as click/navigation helpers that lacked `act`/DOM barriers.
+- Product contract check also confirms the asserted destination semantics themselves are correct: lifted/pending measures control appeal visibility; hidden-content queue lists current hidden items; Bookmarks and Filters intentionally share row classes but target different route actions; Notifications renders exact notification IDs; guest Section has no create form; foreign Profile has no edit control.
+- No product source changed in the fourth corrective increment; prior auth/header, Help, Owner, generation and SET-02 contract conclusions remain valid.
+- Three-part source review is complete with no open source findings. Next allowed step is coordinator execution verification on exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`; do not involve Lena unless execution reveals a new defect.
