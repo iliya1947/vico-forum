@@ -274,11 +274,11 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
   });
 
   it("admits independent Move readers but rejects same-topic and container-write bulk dependencies", async () => {
-    const move = (topicId: string, index: number): PreparedStep => ({
+    const move = (topicId: string, index: number, destination = "destination-" + topicId): PreparedStep => ({
       ...step("move_topic", topicId, index),
-      args: { topicId, targetSectionId: "destination-" + topicId },
+      args: { topicId, targetSectionId: destination },
       dependencies: ["topic:" + topicId, forumStructureReadDependency],
-      preconditions: Object.entries({ topicId, oldSectionId: "source-" + topicId, targetSectionId: "destination-" + topicId,
+      preconditions: Object.entries({ topicId, oldSectionId: "source-" + topicId, targetSectionId: destination,
         oldCategoryId: "a", targetCategoryId: "b", structureVersion: "7", locationVersion: "2",
         visibilityVersion: 0, isHidden: false }).map(([name, value]) => ({ name, value })),
     });
@@ -292,11 +292,17 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(taskDependenciesConflict(first.dependencies, ["forum-structure"])).toBe(true);
     expect(taskDependenciesConflict(["forum-structure"], second.dependencies)).toBe(true);
     expect(taskDependenciesConflict(first.dependencies, ["topic:one"])).toBe(true);
-    const sameTopic = { ...move("one", 1), args: { topicId: "one", targetSectionId: "different" } };
+    const sameTopic = move("one", 1, "different");
+    expect(selectPreparedMove(await manifest("single", [{ targetIndex: 0, steps: [sameTopic] }]), { taskId, targetIndex: 0, stepIndex: 0 })).not.toBeNull();
     expect(await readPreparedTask(await manifest("bulk", [groups[0], { targetIndex: 1, steps: [sameTopic] }]), grantId, taskId)).toBeNull();
-    const structure = { ...step("rename_category", "category", 2), args: { categoryId: "category", name: "Renamed" },
-      target: { kind: "category", id: "category" }, dependencies: ["forum-structure"] };
+    const structure: PreparedStep = { ...step("rename_category", "category", 2), args: { categoryId: "category", name: "Renamed" },
+      target: { kind: "category", id: "category" }, dependencies: ["forum-structure"],
+      preconditions: Object.entries({ structureVersion: "7", resourceId: "category", beforeName: "Original", beforePosition: "0",
+        parentCategoryId: null, targetCategoryId: null, neighborId: null, neighborPosition: null, appendPosition: null,
+        plannedChanged: true }).map(([name, value]) => ({ name, value })) };
+    expect(selectPreparedStructure(await manifest("single", [{ targetIndex: 0, steps: [structure] }]), { taskId, targetIndex: 0, stepIndex: 0 }, "rename_category")).not.toBeNull();
     expect(await readPreparedTask(await manifest("bulk", [groups[0], { targetIndex: 1, steps: [structure] }]), grantId, taskId)).toBeNull();
+    expect(await readPreparedTask(await manifest("bulk", [{ targetIndex: 0, steps: [structure] }, { targetIndex: 1, steps: [first] }]), grantId, taskId)).toBeNull();
     const wrongDependency = { ...parsed, targets: [{ targetIndex: 0, steps: [{ ...first, dependencies: ["topic:one", "forum-structure"] }] }, groups[1]] };
     expect(selectPreparedMove(wrongDependency, { taskId, targetIndex: 0, stepIndex: 0 })).toBeNull();
   });
