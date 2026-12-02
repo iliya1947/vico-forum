@@ -170,3 +170,7 @@ Business-Лёва передал #416 на stable exact head `8867f21b0a310e1014
 ## Stage I — author handoff
 
 Лёва передал draft [#417](https://github.com/iliya1947/vico-forum/pull/417), exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Optional Actions reserve, durable account caps и common acceptance scenarios реализованы; source/blast-radius self-check завершён. Compiler/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет bounded review и затем применимые checks; сборка A–I и docs PR только после PASS I, external Stage 6 отдельно. [Точный handoff](stages/I/RESULT.md) · [Account/UX/$0 protocol](stages/I/STAGE6.md).
+
+## User AI U5 — correction 1 handoff
+
+Ада передала draft [#416](https://github.com/iliya1947/vico-forum/pull/416) на stable exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`, base accepted U4 unchanged. F01–F03 aggregate correction plus confirmed same-class findings addressed; source-level author self-check and available isolated/static checks completed. Real pinned full-project and connected runtime checks not verified locally. [Evidence and limits](stages/user-ai/U5-RESULT.md). Next **Business-Мира** repeats whole U5 checkpoint and applicable CI/database/connected checks. U6 blocked до PASS; CI/acceptance не запускались Адой.

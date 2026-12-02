@@ -1096,3 +1096,7 @@ Business-Мира checkpoint 1: **HOLD** on #416 exact head `8867f21b0a310e10143
 ### Mandatory author self-check before handoff
 
 После всех трёх исправлений перечитать полный U1–U5 result и весь U5 blast radius; проверить same-class unknown-outcome, key-rotation, replay/dedupe, provider egress/currentness/fallback и connected-boundary defects. Исправить все подтверждённые current-scope defects до одного handoff. Передать Business-Мире один stable exact #416 head. Coordinator CI/acceptance не запускать и не анализировать. U6 blocked.
+
+## U5 correction 1 — author handoff (02.12.2026)
+
+F01–F03 aggregate correction published at exact #416 head `268eeb96bfb0d7cb93444f312f365c030a9612b7` (45 cumulative files / 16 commits from accepted U4). Cumulative source/blast-radius self-check and available isolated/static checks completed; evidence and unavailable runtime checks: [U5-RESULT.md](../stages/user-ai/U5-RESULT.md). Next Business-Мира performs full repeated checkpoint and applicable checks. No CI/acceptance launched/analyzed by Ада. U6 blocked until U5 coordinator PASS.

@@ -42,3 +42,31 @@
 Browser/connected Worker acceptance U5 и полный database regression suite автор не выполнял. Подготовленные repository cases используют mock inference с реальными PostgreSQL/auth/source boundaries; это не live model acceptance.
 
 Следующий шаг: Business-Мира проверяет **весь U5 bounded diff и взаимодействие с U1–U4 на указанном stable exact head**, затем запускает применимые CI/connected checks согласно актуальному `AGENTS.md`. Только coordinator PASS U5 допускает U6. При включении внешнего пути все translation/AI account consumers должны использовать общий admission; независимые legacy counters не заменяют этот gate.
+
+## Correction 1 — author handoff Ада (02.12.2026)
+
+The preceding original-author report and its full-suite/PG/build counts apply **only** to the original head `8867f21b0a310e10143e8a9b6864407031726f86`. They are not evidence of runtime success on this corrected head.
+
+- Draft implementation [#416](https://github.com/iliya1947/vico-forum/pull/416), stable exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`.
+- Accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb` unchanged; 45 files / 16 cumulative commits, fast-forward 14 correction commits from original U5.
+- Assignment: [U5 checkpoint 1 findings](U5-REVIEW.md), one package F01–F03; not coordinator PASS.
+
+### Corrected behavior and author source review
+
+1. F01: admission tracks durable parent/child lifecycle. Request-side timeout/close does not release unresolved physical provider calls or finish their parent turn. Parent finishes only after request completion and all physical child settlement; unknown calls still count against concurrency. Direct and bound lookup cancellation and late reservations retain safe settlement responsibility. Same-consultation replay is observable without re-inference, including changed intent.
+2. F02: independent pinned identity namespace is separate from rotatable approval. Stable HMAC actor/consultation/turn/occurrence identities preserve quota, replay and dedupe continuity; mismatched identity proof fails closed. Parent turns carry subject identity; both per-subject turn and physical-call caps survive new consultation IDs, with exact parent subject validation.
+3. F03: dedicated U5 connected workflow uses built production Worker via actual request factory, disposable PostgreSQL17/pgvector, Better Auth and Chromium. Only external inference is mocked. Tests cover configuration, guest/off, quota/rotation/replay, unknown timeout, grounded output, forged sources/URLs, visibility/revision/session/permission races, privacy canaries, Search and Editor. No production binding, secret, cron or rollout.
+4. Reverse-consumer fixes: Search GET advertises eligibility without reserving; late canonical source and destination checks after admission close, fresh session/disclosure and bounded citations prevent stale evidence or unauthorized output. Temporary document admission denial defers index work without consuming a retry (5-minute delay); malformed vector remains terminal. Tests include positive and negative late evidence cases and independent physical-call quota.
+5. Cumulative source review covered U1 auth/closed DTO, U2 consultation lifecycle/client isolation, U3 canonical source/revision/lease/index behavior, U4 Search/Help/Editor retrieval/ranking/late fences, U5 provider/policy/admission/Worker composition, migration/schema/manifest/privilege and test consumers. Confirmed issues in the assigned scope were corrected together. Earlier accepted stages are not rewritten. Shared translation admission at external activation remains U6 gate; tasks #1/#3 unchanged.
+
+### Author verification on corrected sources
+
+- Git comparison: exact accepted base; complete cumulative 45-path inventory; no unrelated task files, accepted migration or lower branch changes.
+- Isolated strict TypeScript compilation (Node 22.16 / TS 5.8.3, limited dependency shims) and 13 actual Node checks against exact provider `2c8eb3a4630a9a8374df10c31ab1d1b9fc68c7e7`, policy `b2d7a86984c857754e37a875e1b5dcfa338316fb`, projection `c344003e0cbc2a0abb443b5c3ea825dbb0941198`. Checks cover policy/key gates, no-reserve replay, shared stable identity, independent occurrences, generation/direct retrieval timeout and physical settlement, late auth and cancellation, reserve denial, bad output, document defer/error and early authorization denial. Admission seam in memory, not PostgreSQL.
+- Static graph check of 114 relative imports in bounded diff against both TypeScript composite projects: zero unresolved/missing includes. All beginTurn call sites and tests updated for subject key.
+- Normalized 0079→0080 snapshot and manifest comparison: exactly two new tables, 9 budget/11 attempt columns, SQL/snapshot/manifest constraints aligned, journal 81/0080; existing tables unchanged. This is structural source evidence, not a real PostgreSQL catalog/ACL run.
+- Exact connected Python blob `f433b84068f67424f5b03e0ef80d8b57be8abed3`: local AST/compile PASS. Browser execution not performed.
+
+**Информация не проверена:** corrected-head full pinned lint/typecheck/application/database tests/build and real connected PostgreSQL/Worker/Chromium run. Local DNS, project dependency/toolchain and PostgreSQL availability prevent them. No CI/acceptance launched or analyzed by Ада under the explicit correction assignment. External model quality/account-wide economics and activation remain Stage 6 gates.
+
+Next: **Business-Мира**, full independent exact-head source checkpoint of #416 including interactions with accepted U1–U4, then applicable CI/database and U5 connected acceptance if source-clean. U5 is not PASS; U6 remains blocked. No merge or production activation.
