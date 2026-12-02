@@ -41,3 +41,5 @@
 17. 29.11.2026 — Лёва завершил реализацию и проверку исходников ChatGPT-control Stage C в #405 на `24d1d32cce0771b2fdca379ff4b1619a908bc02c` и передал результат Мире на coordinator checkpoint. [Итог](stages/C/RESULT.md)
 
 18. 02.12.2026 — Business-Лёва реализовал User AI U5 и передал #416 на stable exact head `8867f21b0a310e10143e8a9b6864407031726f86` для независимого coordinator checkpoint. Общий provider admission, mockable Workers AI и grounded current-topic path прошли author self-check; coordinator PASS ещё не присвоен, U6 blocked. [Результат U5](stages/user-ai/U5-RESULT.md).
+
+19. 02.12.2026 — ChatGPT-control Stage I #417 завершён coordinator PASS на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`: I-F01…I-F09 закрыты, main CI `46957673938` SUCCESS, все 12 path-applicable sibling acceptance SUCCESS. Forum-control run `46957682207` имел один невоспроизведённый сбой во время local GitHub verification; точечный same-head rerun job `143742974312` SUCCESS и прошёл все Stage-I markers плюс `original-session-termination`. External Stage 6 не активировался. [Проверка](stages/I/REVIEW.md)
