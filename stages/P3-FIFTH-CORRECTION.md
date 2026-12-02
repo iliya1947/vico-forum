@@ -77,3 +77,39 @@ Before handoff:
 - No product code, retries, sleeps, fake success, assertion weakening, or unrelated change.
 - Previous same-class scan remains applicable because no other test file changed; no additional timeout-budget mismatch is known.
 - **Coordinator source result: PASS.** Next gate is Mira CI on this exact head. Execution is still unverified; P3 remains HOLD.
+
+
+## Coordinator execution on fifth corrected head — HOLD
+
+- Exact #412 head: `626c00b2021e2c35bf98bb6f84ed636992443fe0`; CI `46964039137`.
+- Database job: **SUCCESS**.
+- Checks job reached Test after migration guards, lint, typecheck and P0/P1 browser/import proofs all passed.
+- Test: **294/296 files PASS; 3831/3834 tests PASS; exactly 3 failures**. Checks-job Build, UI-preview Build, db metadata and Drizzle parity were skipped after Test failure.
+- The local 30s timeout fixed **P3-X01-R1** as specified: SET-02 no longer dies at 5s. It ran 10.396s and exposed the deeper residual below.
+
+### P3-X01-R2 — SET-02 collapses two real phases into one assertion snapshot
+
+The second SET-02 wait requires the actual 409 conflict alert and the terminal post-revalidation v8 form/state simultaneously. The product contract is sequential: the action exposes conflict, then the explicit conflict effect revalidates current registration state. Existing built-Worker/Chromium SET-02 acceptance checks the alert first and the refreshed version/state afterwards. Under the full suite the harness observed neither combination before its 10s boundary and failed on missing role=alert.
+
+Classification: required current-stage CI blocker in the test harness; current evidence does not justify changing Settings product behavior.
+
+### P3-F41 — Complaint priority convergence still relies on default 1s wait
+
+The P3 Complaint interaction submits the real priority fetcher form, then a default Testing Library `waitFor` must observe controller version/override, detached old form and current replacement form. Current CI stayed at version 1/null when expecting version 2/priority 3. The unchanged same test passed the predecessor run in 13.935s; connected Complaint acceptance also verifies the real product path.
+
+Classification: current P3 harness timing defect; no product defect established.
+
+### P3-F42 — Help similar-results → create transition lacks terminal readiness boundary
+
+The P3 Help flow submits real similar-question action, waits for results, then immediately uses shared `pressSubmit` whose enabled check has the default 1s budget. Successful similar action can expose its actionData/results while route revalidation is still busy, and product correctly keeps `createHelpQuestion` disabled during that state. Current CI failed on the still-disabled button; the unchanged test passed predecessor CI in 4.701s.
+
+Classification: current P3 harness timing defect; no product defect established.
+
+### Completed scan
+
+- All three CI failures were diagnosed before any new handoff.
+- The consecutive Help action→second-submit pattern is unique in the interaction file.
+- Other default waits were reviewed at the class level but are not findings without observed or source-proven failure.
+- No additional confirmed current-stage blocker was found from these classes.
+- No acceptance job ran from this `run:ci` event.
+- **P3 remains HOLD. No CI rerun.** A consolidated correction package is intentionally deferred to the next subtask.
