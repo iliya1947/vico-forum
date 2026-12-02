@@ -46,7 +46,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
       const link = document.createElement("a");
       link.href = value;
       link.download = fileName;
-      document.body.append(link);
+      document.body.appendChild(link);
       try { link.click(); } finally { link.remove(); }
     },
   }, async () => {
