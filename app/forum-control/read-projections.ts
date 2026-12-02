@@ -1,4 +1,6 @@
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
+import { readResultByteLimit } from "./read-result-limits";
+export { readResultByteLimit } from "./read-result-limits";
 
 type Scalar = "text" | "number" | "boolean" | "scalar";
 type Shape = Scalar | RecordShape | readonly [Shape];
@@ -151,7 +153,6 @@ const displayText = new Set([
 
 export class ProjectionTooLargeError extends Error {}
 const encoder = new TextEncoder();
-export const readResultByteLimit = 65536;
 export const jsonByteLength = (value: unknown): number => encoder.encode(JSON.stringify(value)).byteLength;
 
 function prefix(value: string, length: number): string {
