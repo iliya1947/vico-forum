@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — correction source self-check complete; coordinator checkpoint pending.** Stable exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. H-F01/H-F02 and the additional evidence-fixture Owner-binding blocker are corrected. See [correction evidence](stages/H/CORRECTION.md). Runtime remains unverified; Stage I blocked.
+**Stage H #415 — HOLD on H-F03 before CI.** Correction head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`: H-F01/H-F02 and evidence Owner-binding are source-closed, but coordinator whole-scope review found H-F03 in the previously blocked browser tail. CI/acceptance were not launched. Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-**Мира** получает stable exact #415 head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9` после завершённой Лены correction H-F01–H-F02 + evidence-fixture Owner binding и source/blast-radius self-check. [Correction evidence](stages/H/CORRECTION.md). Мира повторяет whole-Stage source review и только после source-clean запускает применимые coordinator checks; все 10 ранее недостигнутых H DB scenarios и оба Stage-H browser markers должны быть фактически достигнуты. Не считать этот correction package окончательным runtime defect list. Stage I не начинать до H PASS.
+**Лена** исправляет H-F03 в #415: Stage-H browser web-parity Appeal actor/seeded participation/outcome must obey canonical Appeal policy; do not weaken participant admission or production authorization. После полного author source/blast-radius self-check Лена передаёт один stable exact head без запуска/анализа coordinator CI. Мира повторяет whole-Stage source review; только source-clean head идёт в CI/acceptance, где должны фактически выполниться все 10 H DB scenarios и оба Stage-H browser markers. Stage I не начинать.
 
 ## Независимая финальная проверка
 
