@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (fourth corrected-head execution gate), Draft #412** exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Three-part corrected-head source review complete with no open source findings. Provisional P3-F34…P3-F40 from part 2 were retracted after verifying the actual `f.go()` + React Testing Library `act` contract. P3 HOLD only for coordinator execution verification; P4 not started.
+- Активно: **P3 interaction matrix — Лена (fifth correction P3-X01-R1), Draft #412** exact to correct `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Coordinator CI `46959024876`: database SUCCESS; checks Test failed 1/3834 only on SET-02 due to a 5000ms enclosing Vitest timeout conflicting with newly introduced 10000ms bounded waits. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -339,3 +339,18 @@ Not defects / no scope expansion:
 - Fourth corrective increment remains test-only (2 files / 5 commits). Product auth/header/presence, Help quick actions, Owner routes, generation flow and Settings behavior are unchanged from the contracts already reviewed before the fourth correction.
 - **Three-part corrected-head source review final result: PASS — no open source finding or unverified current source scope.**
 - No fifth correction package is justified. Next allowed action is Mira coordinator execution verification on exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. P3 remains HOLD until execution; P4/P5/Stage 6 remain inactive.
+
+
+### P3 fourth corrected-head execution result — HOLD / P3-X01-R1
+
+- Exact tested head: `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
+- CI run `46959024876`.
+- `database`: SUCCESS.
+- `checks`: FAILURE only at Test.
+- Before Test: migration guards, lint, typecheck, P0 smoke and P1 proof SUCCESS.
+- Test result: 295/296 files PASS, 3833/3834 tests PASS; sole failure SET-02 stale Owner registration policy UI, duration 5020ms, Vitest `Test timed out in 5000ms`.
+- Downstream checks-job Build, UI-preview Build, db metadata and Drizzle parity were skipped by the failed Test. Separate database job nevertheless passed production Worker build and all its local DB/Worker/Auth/Owner smokes.
+- Diagnosis: fourth correction gave SET-02 two `waitFor(... timeout: 10_000)` boundaries but left the enclosing test on Vitest's 5000ms default. Product route unchanged; previous same-product-code rerun had passed the file, supporting timing sensitivity rather than a proven product failure.
+- Same-class rescan of both fourth-correction test files found no second mismatch: fourth-correction 10s waits in `forum-interactions.test.tsx` sit inside explicit 30–120s test budgets.
+- Canonical residual: **P3-X01-R1**. Full assignment: `stages/P3-FIFTH-CORRECTION.md`.
+- **Next: Лена**, bounded correction only. No CI/browser by author. After handoff Mira repeats full corrective-diff/blast-radius review before any rerun.
