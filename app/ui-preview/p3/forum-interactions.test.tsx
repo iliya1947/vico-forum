@@ -484,7 +484,7 @@ describe("P3 real Complaint and Attention interactions",()=>{
       await act(async()=>{await f.router.navigate(casePath+"/review");});
       await visible('.system-state[data-status="403"]');
     }finally{f.close();}
-  },60_000);
+  },100_000); // Four priority waits now allow 10s instead of 1s each.
 
   it("updates all-reason priority settings through the real Owner form and re-reads automatic queue priority",async()=>{
     const f=await mount(complaintQueue(),"owner");
