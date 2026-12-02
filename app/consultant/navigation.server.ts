@@ -1,5 +1,5 @@
 import { adminAccess } from "../admin/access";
-import { consultantDiscoveryTerm, discoverConsultantTopics, suggestConsultantEditor } from "./discovery.server";
+import { consultantDiscoveryTerm, discoverConsultantTopics, suggestConsultantEditor, type NavigationEvidenceCheck } from "./discovery.server";
 import { allowedAdminEntries, allowedAttentionEntries, adminEntryPath, attentionEntryPath, canEnterAdministratorPreferences } from "../settings/workspace-access";
 import { settingsAccountPath, settingsAdministratorPath, settingsForumPath, settingsPath, settingsPrivacyPath, settingsUserPath } from "../settings/paths";
 import { forumBookmarksPath, forumCategoryPath, forumFiltersPath, forumIndexPath, forumNotificationsPath, forumPopularPath, forumProfilePath, forumSearchPath, forumSectionPath, forumTagsPath, forumTopicPath, forumUnansweredPath, forumUnreadPath } from "../forum/paths";
@@ -84,7 +84,8 @@ export function permittedNavigationCatalog(actor: string, disclosure: Disclosure
   return entries.filter(entry => entry.allowed && admitsLayer(disclosure, entry.layer) && (disclosure.complete || entry.public));
 }
 
-export async function navigateConsultant(input: ConsultantRequest, actor: string, disclosure: Disclosure, deps: ConsultantDependencies, signal?: AbortSignal, onU4?: () => void): Promise<ConsultantResult> {
+export async function navigateConsultant(input: ConsultantRequest, actor: string, disclosure: Disclosure, deps: ConsultantDependencies, signal?: AbortSignal, onU4?: () => void,
+  onEvidence?: (check: NavigationEvidenceCheck) => void): Promise<ConsultantResult> {
   const locale = deps.locale();
   const has = (key: PermissionKey) => disclosure.permissions.has(key);
   const permitted = permittedNavigationCatalog(actor, disclosure, deps);
@@ -112,7 +113,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
 
   if (disclosure.complete && deps.retrieval()) {
     try {
-      const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps, signal, onU4);
+      const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps, signal, onU4, onEvidence);
       if (editorCards !== null) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
         turnId: input.turnId, kind: editorCards.length ? "navigation" : "fallback",
         cards: editorCards.length ? editorCards : fallback() };
@@ -129,6 +130,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
           const current = await deps.disclosure(actor, true);
           if (!current.complete) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
             turnId: input.turnId, kind: "fallback", cards: fallback() };
+          if (found.cards.length) onEvidence?.(found.revalidate);
           return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
             turnId: input.turnId, kind: found.cards.length ? "navigation" : "fallback",
             cards: found.cards.length ? found.cards : fallback(), moreHref: found.moreHref };

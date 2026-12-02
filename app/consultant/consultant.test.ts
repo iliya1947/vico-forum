@@ -30,6 +30,9 @@ import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTAN
 import { CONSULTANT_FEATURES } from "./features.server";
 import { consultantSessionBinding } from "./identity.server";
 import { consultantDependenciesContext, createConsultantDependencies } from "./dependencies.server";
+import { consultantProviderContext } from "./provider-context.server";
+import { WorkersAiProvider } from "./workers-ai.server";
+import type { UserAiAdmission, UserAiPolicy } from "./provider-policy.server";
 import { projectDisclosure } from "./disclosure.server";
 import { permittedNavigationCatalog } from "./navigation.server";
 import { isConsultantPath, protectFrameworkFailure, protectAuthenticatedFrameworkData } from "../../workers/private-failure-response";
@@ -436,6 +439,43 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(adapter.search).toHaveBeenCalledTimes(1);
     expect((await ask(env, "Find more", { kind: "search", term: "EPIPE" })).moreHref).toBe("/en/search?q=EPIPE");
     expect(adapter.search).toHaveBeenLastCalledWith("EPIPE", 50);
+  });
+
+  it.each(["discovery", "editor"] as const)("revalidates %s evidence after the U5 request-side admission close", async surface => {
+    const env = setup();
+    const sources = [{ ...source("selected-public-topic"), sectionId: null }];
+    const adapter = withRetrieval(env, sources);
+    const policy: UserAiPolicy = {
+      account: "late-evidence-fixture", freePlanVerified: true, accountWideCutoffVerified: true,
+      statelessDataPolicyVerified: true, tokenBoundVerified: true, dailyMicroNeurons: 1000000000,
+      translationReserveMicroNeurons: 400000000, interactiveMicroNeurons: 500000000,
+      backfillMicroNeurons: 100000000, dailyCalls: 100, translationReserveCalls: 10,
+      perUserDailyCalls: 40, concurrency: 4, framingTokens: 32,
+    };
+    const admission: UserAiAdmission = {
+      observeTurn: async () => "available", beginTurn: async () => "started",
+      reserve: async () => true, endTurn: async () => undefined, complete: async () => undefined,
+    };
+    const provider = new WorkersAiProvider({ run: async () => ({}) }, policy,
+      "synthetic-late-evidence-key-at-least-32-bytes", admission, actor, async () => true);
+    env.context.set(consultantProviderContext, provider);
+    const close = provider.endTurn.bind(provider);
+    const end = vi.spyOn(provider, "endTurn").mockImplementationOnce(async () => {
+      // The initial ranking used current evidence. Simulate hiding it
+      // specifically between the result construction and the late gate.
+      expect(adapter.readSnapshot).toHaveBeenCalled();
+      sources.length = 0;
+      await close();
+    });
+    const result = surface === "discovery"
+      ? await ask(env, "Find a topic about EPIPE")
+      : await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
+    expect(end).toHaveBeenCalled();
+    expect(result.kind).toBe("fallback");
+    expect(result.cards.every(card => !card.evidence && !card.labelKey.startsWith("retrievalSuggested"))).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("selected-public-topic");
+    expect(result.moreHref).toBeUndefined();
+    expect(adapter.readSnapshot).toHaveBeenCalledTimes(2);
   });
 
   it("does not pad missing current matches or bypass account admission", async () => {

@@ -1,6 +1,7 @@
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
-import type { ForumRetrievalRequest } from "../../db/forum-retrieval";
+import type { ForumRetrievalRequest, ForumRetrievalService } from "../../db/forum-retrieval";
+import type { PublicRetrievalSource } from "../../db/forum-retrieval-source";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath } from "../forum/paths";
 import { boundedRetrievalLabel, isRetrievalRouteId, isRetrievalTagKey, publicRetrievalCards } from "../forum/retrieval-presentation";
@@ -48,6 +49,25 @@ function requestFor(input: ConsultantRequest, term: string): ForumRetrievalReque
     : { scope: "forum", query: term, limit: 50 };
 }
 
+// The selected evidence must survive any later request-side admission close.
+// Compare the exact bounded canonical projection, including revision identity,
+// visibility membership, tags and current solved/location metadata.
+export type NavigationEvidenceCheck = () => Promise<boolean>;
+async function currentSources(retrieval: ForumRetrievalService, expected: readonly PublicRetrievalSource[]) {
+  if (!expected.length) return true;
+  const current = await retrieval.publicSources(expected.map(source => source.id));
+  const signature = (source: PublicRetrievalSource) => JSON.stringify([
+    source.id, source.titleRevisionId, source.title, source.sourceLocale,
+    source.categoryId, source.sectionId, source.isClosed, source.isSolved,
+    source.bestAnswerPostId, source.tags,
+    source.posts.map(post => [post.id, post.revisionId, post.sourceLocale, post.excerpt, post.kind]),
+  ]);
+  return current.length === expected.length && expected.every(source => {
+    const matches = current.filter(item => item.id === source.id);
+    return matches.length === 1 && signature(matches[0]) === signature(source);
+  });
+}
+
 export async function discoverConsultantTopics(input: ConsultantRequest, term: string, deps: ConsultantDependencies, signal?: AbortSignal) {
   const retrieval = deps.retrieval();
   if (!retrieval) return null;
@@ -58,15 +78,18 @@ export async function discoverConsultantTopics(input: ConsultantRequest, term: s
   const moreHref = forumSearchPath(locale) + "?" + new URLSearchParams({ q: term }).toString();
   try {
     const result = await retrieval.hybridSearch(request, (request.limit ?? 50) + 16, signal);
-    const cards: ConsultantCard[] = publicRetrievalCards(locale, result.ranked, result.ranked.length)
-      .filter(item => boundedRetrievalLabel(item.title, 200).trim()).slice(0, 3).map(item => ({
+    const presented = publicRetrievalCards(locale, result.ranked, result.ranked.length)
+      .filter(item => boundedRetrievalLabel(item.title, 200).trim()).slice(0, 3);
+    const cards: ConsultantCard[] = presented.map(item => ({
       feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: item.reasonKey,
       href: item.href, resourceLabel: boundedRetrievalLabel(item.title, 200), evidence: item.evidence, isSolved: item.isSolved,
     }));
-    return { cards, moreHref };
+    const ids = new Set(presented.map(item => item.id));
+    const evidence = result.ranked.filter(item => ids.has(item.source.id)).map(item => item.source);
+    return { cards, moreHref, revalidate: () => currentSources(retrieval, evidence) };
   } catch (error) {
     if (!(error instanceof ForumStorageUnavailableError)) throw error;
-    return { cards: [], moreHref };
+    return { cards: [], moreHref, revalidate: async () => true };
   }
 }
 
@@ -89,7 +112,8 @@ function editorIntent(question: string): EditorIntent | null {
  * A proposed title is the user's explicit topic phrase, not an invented
  * summary or copied title. Tags and placement require verified public evidence. */
 export async function suggestConsultantEditor(input: ConsultantRequest, actor: string, disclosure: Disclosure,
-  deps: ConsultantDependencies, signal?: AbortSignal, onU4?: () => void): Promise<ConsultantCard[] | null> {
+  deps: ConsultantDependencies, signal?: AbortSignal, onU4?: () => void,
+  onEvidence?: (check: NavigationEvidenceCheck) => void): Promise<ConsultantCard[] | null> {
   if (input.page.kind !== "editor") return null;
   const intent = editorIntent(input.question);
   if (!intent) return null;
@@ -103,17 +127,29 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
   const reader = deps.reader();
   const help = forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID);
   let destination = help;
+  const evidence = new Map<string, PublicRetrievalSource>();
+  const sections = new Map<string, { name: string; categoryId: string }>();
   if (page.destination === "section") {
     if (!isRetrievalRouteId(page.sectionId) || page.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) return [];
     const section = await reader.readSection(page.sectionId);
     if (!section || section.id !== page.sectionId || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || !isRetrievalRouteId(section.id)) return [];
     destination = forumSectionPath(locale, encodeURIComponent(section.id));
+    sections.set(section.id, { name: section.name, categoryId: section.category.id });
   }
   const finalize = async (cards: ConsultantCard[]) => {
     if (!cards.length || signal?.aborted) return [];
     const current = await deps.disclosure(actor, true);
-    return current.complete && current.permissions.has("forum.topic.create") &&
-      !(await deps.restrictions(actor)).has("topics.create") ? cards : [];
+    if (!current.complete || !current.permissions.has("forum.topic.create") ||
+      (await deps.restrictions(actor)).has("topics.create")) return [];
+    onEvidence?.(async () => {
+      for (const [id, expected] of sections) {
+        const section = await reader.readSection(id);
+        if (!section || section.id !== id || section.name !== expected.name ||
+          section.category.id !== expected.categoryId) return false;
+      }
+      return currentSources(retrieval, [...evidence.values()]);
+    });
+    return cards;
   };
   if (intent.kind === "title") {
     return finalize([{ feature: "sections", labelKey: "retrievalSuggestedTitle", instructionKey: "retrievalTitleReview",
@@ -133,6 +169,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
         if (cards.length >= 3) break;
         if (seen.has(tag) || selectedTags.has(tag) || !isRetrievalTagKey(tag)) continue;
         seen.add(tag);
+        evidence.set(source.id, source);
         cards.push({ feature: "tags", labelKey: "retrievalSuggestedTag", instructionKey: "consultantTags",
           href: forumTagPath(locale, tag), resourceLabel: boundedRetrievalLabel(tag, 64) });
       }
@@ -141,12 +178,15 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
       if (sectionId === null) {
         if (!seen.has(HELP_SOLUTIONS_SERVICE_SECTION_ID)) {
           seen.add(HELP_SOLUTIONS_SERVICE_SECTION_ID);
+          evidence.set(source.id, source);
           cards.push({ feature: "help", labelKey: "retrievalSuggestedSection", instructionKey: "consultantPlacement", href: help });
         }
       } else if (!seen.has(sectionId) && isRetrievalRouteId(sectionId) && sectionId !== HELP_SOLUTIONS_SERVICE_SECTION_ID) {
         const section = await reader.readSection(sectionId);
         if (!section || section.category.id === HELP_SOLUTIONS_CATEGORY_ID || section.id !== sectionId) continue;
         seen.add(sectionId);
+        evidence.set(source.id, source);
+        sections.set(section.id, { name: section.name, categoryId: section.category.id });
         cards.push({ feature: "sections", labelKey: "retrievalSuggestedSection", instructionKey: "consultantPlacement",
           href: forumSectionPath(locale, encodeURIComponent(sectionId)), resourceLabel: boundedRetrievalLabel(section.name, 200) });
       }

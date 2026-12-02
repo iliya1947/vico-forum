@@ -8,6 +8,7 @@ import { consultantSessionBinding } from "../consultant/identity.server";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { explainCurrentTopic, wantsTopicExplanation } from "../consultant/grounded.server";
 import { projectDisclosure } from "../consultant/disclosure.server";
+import type { NavigationEvidenceCheck } from "../consultant/discovery.server";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 export function headers() { return privacy; }
@@ -55,8 +56,10 @@ export async function action({ request, context }: { request: Request; context: 
     if (disclosure.complete) await provider?.observeBoundTurn();
     const fallback = () => navigateConsultant(input, session.user.id, projectDisclosure(null, false), deps, request.signal);
     let usedU4 = false;
+    let navigationEvidence: NavigationEvidenceCheck | undefined;
     let result = provider?.replayStatus ? await fallback()
-      : await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; });
+      : await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; },
+        check => { navigationEvidence = check; });
     const explanation = !provider?.replayStatus && disclosure.complete && wantsTopicExplanation(input) ? await explainCurrentTopic(input, deps) : null;
     // Closing the request side may wait for a database lock. Never publish
     // evidence, capabilities or a replay marker based on the pre-close checks.
@@ -73,10 +76,20 @@ export async function action({ request, context }: { request: Request; context: 
         const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
         if (!disclosureUnchanged || editorSuggestion && (await deps.restrictions(session.user.id)).has("topics.create")) {
           result = await fallback();
-        } else if (explanation) {
-          try {
-            if (await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
-          } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
+        } else {
+          // U5's request-side admission close is a new await after U4
+          // evidence selection. Re-read only the selected canonical evidence,
+          // never re-run inference or return a pre-close snapshot.
+          if (navigationEvidence) {
+            let current = false;
+            try { current = await navigationEvidence(); } catch { /* Fail closed on unavailable evidence. */ }
+            if (!current) result = await fallback();
+          }
+          if (explanation) {
+            try {
+              if (await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
+            } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
+          }
         }
       }
       if (!await deps.freshSession(session) || request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
