@@ -162,4 +162,16 @@ Per direct owner assignment:
 - accepted base: U4 `f93a602df6634285ab4960151f4fba09e72888cb`;
 - empty setup head: `820a1923408df82f6a271058ae392d6c186beaba`.
 
-Business-Мира has no active U5/U6 implementation or coordinator assignment after this transfer unless explicitly reassigned. Business-Лёва cannot independently accept/review his own U5/U6; a different coordinator/reviewer must be assigned before acceptance.
+Business-Мира remains coordinator of User AI task #2 for U5/U6. The direct owner assignment changed the implementation owner only: Business-Лёва implements U5/U6 and cannot coordinator-approve his own implementation. Business-Мира performs the bounded U5/U6 coordinator checkpoints unless the owner explicitly changes that role.
+
+
+## Coordination correction — U5/U6
+
+Correction of an invalid inference made after the owner assignment:
+
+1. The owner's instruction “U5 and U6 are done by Business-Лёва” changed the **implementation owner only**.
+2. It did **not** remove Business-Мира from the existing coordinator role for User AI task #2.
+3. Therefore Business-Мира remains the bounded coordinator for U5 and U6.
+4. Business-Лёва remains the author/implementer and cannot coordinator-approve his own work.
+5. A different independent reviewer is still required only where the process requires an independent review beyond Business-Мира's coordinator checkpoint, especially the final whole-feature review because Business-Лёва authored U5/U6.
+6. U5 stable author handoff is already available at #416 exact head `8867f21b0a310e10143e8a9b6864407031726f86`; Business-Мира proceeds with coordinator review now.

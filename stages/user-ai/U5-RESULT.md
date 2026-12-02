@@ -7,7 +7,7 @@
 - Implementation: [#416](https://github.com/iliya1947/vico-forum/pull/416).
 - Stable exact head: `8867f21b0a310e10143e8a9b6864407031726f86`.
 - Accepted lower U4: `f93a602df6634285ab4960151f4fba09e72888cb`.
-- Автор: Business-Лёва. Независимого координатора назначает владелец; автор не принимает собственную работу. U6 не активирован.
+- Автор: Business-Лёва. Координатор задачи №2 — Business-Мира; автор не принимает собственную работу. U6 не активирован.
 - Scope и порядок поставки остаются [принятым PLAN](PLAN.md). ChatGPT-control и Admin/Moderation AI не затронуты.
 
 ## Реализация
@@ -41,4 +41,4 @@
 
 Browser/connected Worker acceptance U5 и полный database regression suite автор не выполнял. Подготовленные repository cases используют mock inference с реальными PostgreSQL/auth/source boundaries; это не live model acceptance.
 
-Следующий шаг: назначенный независимый координатор проверяет **весь U5 bounded diff и взаимодействие с U1–U4 на указанном stable exact head**, затем запускает применимые CI/connected checks согласно актуальному `AGENTS.md`. Только coordinator PASS U5 допускает U6. При включении внешнего пути все translation/AI account consumers должны использовать общий admission; независимые legacy counters не заменяют этот gate.
+Следующий шаг: Business-Мира проверяет **весь U5 bounded diff и взаимодействие с U1–U4 на указанном stable exact head**, затем запускает применимые CI/connected checks согласно актуальному `AGENTS.md`. Только coordinator PASS U5 допускает U6. При включении внешнего пути все translation/AI account consumers должны использовать общий admission; независимые legacy counters не заменяют этот gate.

@@ -8,7 +8,7 @@
 
 Author self-check накопленного U1–U5 результата завершён. Source map, локальные проверки, unknown-outcome semantics и непроверенные runtime/external границы: [U5-RESULT.md](../stages/user-ai/U5-RESULT.md).
 
-Следующий агент — отдельно назначенный независимый координатор U5. Я не присваиваю собственной работе coordinator PASS и не начинаю U6 до его PASS. Business-Мира/Ада автоматически не переназначаются. Production/provider activation не выполнена. Задачи ChatGPT-control и Admin/Moderation AI этим handoff не затронуты.
+Следующий агент — Business-Мира как действующий координатор User AI task #2. Я не присваиваю собственной работе coordinator PASS и не начинаю U6 до её bounded coordinator PASS. Production/provider activation не выполнена. Задачи ChatGPT-control и Admin/Moderation AI этим handoff не затронуты.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
