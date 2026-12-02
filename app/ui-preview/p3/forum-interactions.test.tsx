@@ -1830,7 +1830,9 @@ describe("P3 real Owner interactions",()=>{
         const data=f.router.state.loaderData["routes/super-admin-events"] as EventData;
         expect(data.filters).toMatchObject({area:"forum",monitorKey:"forum.content"});
         expect(data.page.entries.every(row=>row.monitorKeys.includes("forum.content"))).toBe(true);
-      });
+        expectRenderedHistory(".super-admin-timeline > li",data.page.entries.map(row=>row.id));
+        expect(element(".super-admin-history-filters")).toBeVisible();
+      },{timeout:10_000});
       await link(events,".super-admin-history-filters");
       await waitFor(()=>{
         expect(f.router.state.location.search).toBe("");
@@ -2723,6 +2725,9 @@ describe("P3 Help discovery controls",()=>{
   }
   it("follows all seven real Help modes, applies all four filters and resets them",async()=>{
     const f=await mount(base,"member");
+    const expectQuestions=(ids:readonly string[])=>{
+      expect(Array.from(document.querySelectorAll<HTMLAnchorElement>("a.help-question-card")).map(link=>link.getAttribute("href")).sort()).toEqual(ids.map(topicPath).sort());
+    };
     try{
       await visible(".help-solutions-page");
       const expected=[
@@ -2741,6 +2746,7 @@ describe("P3 Help discovery controls",()=>{
           expect(help(f).mode).toBe(mode);
           expect(help(f).page.questions.map(row=>row.id).sort()).toEqual([...ids].sort());
           expect(element('.help-solutions-modes a[href='+JSON.stringify(path)+']')).toHaveAttribute("aria-current","page");
+          expectQuestions(ids);
         });
       }
       const filter=await visible<HTMLFormElement>("form.help-solutions-filters");
@@ -2751,11 +2757,13 @@ describe("P3 Help discovery controls",()=>{
       await waitFor(()=>{
         expect(help(f).filters).toEqual(apply);
         expect(help(f).page.questions.map(row=>row.id)).toEqual([openId]);
+        expectQuestions([openId]);
       });
       fireEvent.click(await visible('.help-solutions-filter-actions a[href="'+base+'"]'));
       await waitFor(()=>{
         expect(help(f).filters).toEqual({});
         expect(help(f).page.questions.map(row=>row.id).sort()).toEqual([openId,solvedId].sort());
+        expectQuestions([openId,solvedId]);
       });
       fireEvent.click(await visible(".help-solutions-ask-toggle"));
       await visible("#help-question-create-form");
