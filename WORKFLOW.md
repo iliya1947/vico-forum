@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (fourth corrected-head checkpoint), Draft #412** exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Review part 1/3 passed the full corrective diff. Review part 2/3 found seven additional current-P3 harness defects P3-F34…P3-F40 in remaining `f.go()`→DOM boundaries. Part 3/3 outside-contract review still pending; no CI. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (fourth corrected-head execution gate), Draft #412** exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. Three-part corrected-head source review complete with no open source findings. Provisional P3-F34…P3-F40 from part 2 were retracted after verifying the actual `f.go()` + React Testing Library `act` contract. P3 HOLD only for coordinator execution verification; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -328,57 +328,14 @@ Not defects / no scope expansion:
 - Parts 2–3 remain pending: full-file/blast-radius rescan, then outside-contract review and CI decision. **No CI yet.**
 
 
-### P3 fourth corrected-head coordinator review — part 2/3 HOLD / seven additional harness findings
+### P3 fourth corrected-head coordinator review — parts 2/3 and 3/3 final result
 
-Stable exact #412 head remains `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
-
-Mira rescanned the complete 3137-line `app/ui-preview/p3/forum-interactions.test.tsx`, including:
-- all remaining direct Auth/session mutations;
-- all 84 `f.go()` calls;
-- direct `router.navigate()` calls;
-- click/link/follow navigation helpers and their callers;
-- state-only `waitFor` boundaries followed by synchronous DOM access;
-- captured/remounted forms after submissions.
-
-Cross-actor raw Auth transitions are now centralized in the strengthened `mount.switchTo`; the remaining direct sign-ins are same-actor session rotations and do not change mounted identity. Direct `router.navigate`, link/follow helpers and submit helpers had no additional unguarded DOM transition found.
-
-However, `f.go()` still only awaits Data Router navigation and errors; it does not prove React DOM commit. Seven remaining current-P3 sites use the destination DOM synchronously before any destination-specific render barrier:
-
-1. **P3-F34 — Measure own detail negative appeal-control check.**
-   - `f.go(own(id))` is followed by loader assertions and then synchronous absence of `#measure-appeal-body`.
-   - The previous own-measures list also lacks that control, so the negative assertion can pass on stale DOM.
-   - Current-P3 harness defect.
-
-2. **P3-F35 — Restored hidden-post queue absence check.**
-   - After `f.go("/en/admin/forum/content?kind=post")`, the inspector link is synchronously required absent.
-   - The previous hidden-inspector screen also lacks that list link, so the proof can pass before the queue page commits.
-   - Current-P3 harness defect.
-
-3. **P3-F36 — Bookmarks destination row lookup.**
-   - After `f.go("/en/bookmarks")`, the bookmark row is synchronously obtained with `element(...)`.
-   - Router state may be current while the prior topic DOM is still committed; this can fail nondeterministically.
-   - Current-P3 harness defect.
-
-4. **P3-F37 — Topic Filters destination can capture the previous Bookmarks row.**
-   - After `f.go("/en/filters?tab=topics")`, the same `.bookmarks-topic-link` selector is read synchronously.
-   - The previous Bookmarks page contains the same selector/path, so stale DOM can satisfy the lookup and submit the wrong page's removal form.
-   - Current-P3 harness defect and stronger than a mere timing failure because it can exercise the wrong action surface.
-
-5. **P3-F38 — Notifications destination input lookup.**
-   - After `f.go("/en/notifications")`, the notification ID input is synchronously queried.
-   - No destination DOM barrier exists first; this can fail while the prior topic page is still committed.
-   - Current-P3 harness defect.
-
-6. **P3-F39 — Guest section create-form absence check.**
-   - After `f.go("/en/sections/sample-section")`, `form.section-create-form` is synchronously required absent.
-   - The preceding guest topic page also lacks that form, so the negative assertion can pass without proving the section DOM.
-   - Current-P3 harness defect.
-
-7. **P3-F40 — Foreign profile edit-control absence check.**
-   - After `f.go("/en/users/<moderator>")`, edit controls are synchronously required absent.
-   - The preceding own-profile DOM contains edit controls, so a delayed commit can produce a false failure; conversely the assertion is not tied to the destination render.
-   - Current-P3 harness defect.
-
-Other superficially similar sites were excluded where a destination-specific `visible`/`openTools`/DOM-aware `waitFor` occurs before DOM use, or where the next step reads only current router/loader/controller state and does not depend on React commit.
-
-**Part 2 result: HOLD with exactly seven newly confirmed current-P3 harness findings P3-F34…P3-F40.** No correction handoff yet: part 3/3 must finish the outside-contract/blast-radius review first so the next Lena assignment is one complete package. **No CI.**
+- Stable exact #412 head remains `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
+- Part 2 rescanned the complete 3137-line interaction test, including all 84 `f.go()` calls, direct router navigation, navigation helpers, actor/session changes, state→DOM waits and captured forms.
+- Part 2 provisionally classified seven post-`f.go()` sites as P3-F34…P3-F40 on the assumption that `f.go()` awaited router state but not committed React DOM.
+- Part 3 explicitly tested that premise against the actual helper and current library contracts. The premise was false: `f.go()` executes `await act(async()=>{await router.navigate(target);})`; React Testing Library `act` is a light wrapper around React `act`, and async `act` flushes related updates and applies them to the DOM before assertions.
+- Therefore **P3-F34…P3-F40 are retracted and must not be assigned or fixed**. They are not analogous to the previously proven link/click helpers that lacked a committed-UI boundary.
+- The affected destination semantics were also checked against unchanged product code: Own Measure appeal control is conditional on active/non-pending/quota state; hidden-content queue renders current hidden items only; Bookmarks and Filters intentionally share row presentation but submit different real route actions; Notifications renders exact notification IDs; Guest Section omits create form; foreign Profile omits edit control. No product defect was found.
+- Fourth corrective increment remains test-only (2 files / 5 commits). Product auth/header/presence, Help quick actions, Owner routes, generation flow and Settings behavior are unchanged from the contracts already reviewed before the fourth correction.
+- **Three-part corrected-head source review final result: PASS — no open source finding or unverified current source scope.**
+- No fifth correction package is justified. Next allowed action is Mira coordinator execution verification on exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. P3 remains HOLD until execution; P4/P5/Stage 6 remain inactive.
