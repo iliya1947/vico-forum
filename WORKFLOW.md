@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — source review PASS; coordinator CI/acceptance authorized.** Exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. H-F01/H-F02 and evidence Owner-binding are source-closed; alleged H-F03 was reconciled as a false finding after exact call-site review. Runtime remains unverified. Stage I blocked.
+**Stage I — ACTIVATED, implementation not started.** Stage H #415 coordinator PASS on exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Stage I remains assigned to Лёва under the existing owner assignment; no Stage-I implementation has been started by Мира.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-Мира запускает coordinator-only `run:ci` и `run:acceptance` на PR #415 exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`, затем проверяет **все** реально запущенные workflows/jobs и полные H runtime logs. Обязательно: все 10 новых H DB scenarios должны реально выполниться, оба Stage-H browser markers должны быть достигнуты. При failure сначала завершить весь доступный runtime diagnostic pass, затем формировать единый correction package. Stage I не начинать до H PASS.
+Активировать **Лёву на Stage I** по принятому `PLAN.md`. Stage I начинает следующий bounded slice только от accepted Stage-H head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Лёва выполняет реализацию и полный author source/blast-radius self-check, но не запускает/не анализирует coordinator CI/acceptance. После handoff Мира проводит whole-Stage I coordinator review. До активации Лёвы Мира реализацию Stage I не начинает.
 
 ## Независимая финальная проверка
 
