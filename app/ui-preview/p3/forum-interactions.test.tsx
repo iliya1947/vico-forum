@@ -355,7 +355,16 @@ describe("P3 real Complaint and Attention interactions",()=>{
         return form;
       });
       fireEvent.click(element('[role="alert"] button',stale));
-      await clickSubmit(stale);
+      const recovered=await waitFor(()=>{
+        const form=intentForm("decision");
+        expect(element('input[name="expectedVersion"]',form)).toHaveValue("4");
+        expect(selectElement('select[name="outcome"]',form).value).toBe("not-confirmed");
+        expect(element('textarea[name="reasoning"]',form)).toHaveValue("P3 public reasoning");
+        expect(element("button[type=submit]",form)).toBeEnabled();
+        expect(form.querySelector('[role="alert"] button')).toBeNull();
+        return form;
+      });
+      await clickSubmit(recovered);
       await waitFor(()=>expect(review()).toMatchObject({state:"resolved",version:5,decision:{outcome:"not-confirmed"}}));
       await f.go(complaintQueue());
       expect(attention().complaintQueue!.cases.some(row=>row.id===caseId)).toBe(false);
@@ -559,8 +568,10 @@ describe("P3 actual measure and appeal controls",()=>{
         const appealId=element<HTMLInputElement>('input[name="appealId"]',form).value;
         fireEvent.change(element("#measure-appeal-body",form),{target:{value:"P3 appeal "+ordinal}});
         await clickSubmit(form);
-        await waitFor(()=>expect(ownData()).toMatchObject({usedAppeals:ordinal,pendingAppeal:true}));
-        expect(document.querySelector("#measure-appeal-body")).toBeNull();
+        await waitFor(()=>{
+          expect(ownData()).toMatchObject({usedAppeals:ordinal,pendingAppeal:true});
+          expect(document.querySelector("#measure-appeal-body")).toBeNull();
+        });
         return appealId;
       }
       async function review(appealId:string,outcome:"rejected"|"accepted",remedy?:"change"|"lift"){
@@ -579,8 +590,10 @@ describe("P3 actual measure and appeal controls",()=>{
         }
         fireEvent.change(element('textarea[name="explanation"]',form),{target:{value:"P3 "+outcome+" "+(remedy??"review")}});
         await clickSubmit(form);
-        await waitFor(()=>expect(adminData().appeals.find(row=>row.id===appealId)).toMatchObject({status:outcome,remedy:remedy??null}));
-        expect(document.querySelector("#measure-review-"+appealId)).toBeNull();
+        await waitFor(()=>{
+          expect(adminData().appeals.find(row=>row.id===appealId)).toMatchObject({status:outcome,remedy:remedy??null});
+          expect(document.querySelector("#measure-review-"+appealId)).toBeNull();
+        });
       }
       const first=await appeal(1);
       await review(first,"rejected");
@@ -692,9 +705,11 @@ describe("P3 administrative interactions through original product forms",()=>{
       const search=await visible<HTMLFormElement>('form.admin-forum-search[method="get"]');
       fireEvent.change(element('input[name="q"]',search),{target:{value:"P3 renamed category"}});
       await clickSubmit(search);
-      await waitFor(()=>expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe("P3 renamed category"));
-      expect(element(".admin-forum-objects")).toHaveTextContent("P3 renamed category");
-      expect(element(".admin-forum-objects")).not.toHaveTextContent("Projects");
+      await waitFor(()=>{
+        expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe("P3 renamed category");
+        expect(element(".admin-forum-objects")).toHaveTextContent("P3 renamed category");
+        expect(element(".admin-forum-objects")).not.toHaveTextContent("Projects");
+      });
       await f.go(categoryPath);
       expect(category().sections.items.map(row=>row.id)).not.toContain(firstId);
       expect(f.router.state.errors).toBeNull();
@@ -824,17 +839,29 @@ describe("P3 administrative interactions through original product forms",()=>{
       await waitFor(()=>expect(f.router.state.actionData?.["routes/authorization-admin"]).toMatchObject({error:"conflict"}));
       expect(role()?.id).toBe(roleId);
       const override=()=>intentForm("override",document,{userId:memberId,permission:"forum.topic.pin"});
-      fireEvent.change(element('select[name="effect"]',override()),{target:{value:"deny"}});
-      await clickSubmit(override());
-      await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBe("deny"));
+      async function currentOverride(effect:"deny"|"allow"|"inherit",previous?:HTMLFormElement){
+        return waitFor(()=>{
+          expect(member().authorization.overrides["forum.topic.pin"]).toBe(effect==="inherit"?undefined:effect);
+          const form=override();
+          if(previous)expect(previous).not.toBeInTheDocument();
+          expect(selectElement('select[name="effect"]',form).value).toBe(effect);
+          expect(element("button[type=submit]",form)).toBeEnabled();
+          return form;
+        });
+      }
+      async function changeOverride(from:"deny"|"allow"|"inherit",to:"deny"|"allow"|"inherit"){
+        const form=await currentOverride(from);
+        fireEvent.change(element('select[name="effect"]',form),{target:{value:to}});
+        expect(selectElement('select[name="effect"]',form).value).toBe(to);
+        await clickSubmit(form);
+        await currentOverride(to,form);
+      }
+      await changeOverride("inherit","deny");
       expect(member().authorization.effectivePermissions).not.toContain("forum.topic.pin");
-      fireEvent.change(element('select[name="effect"]',override()),{target:{value:"allow"}});
-      await clickSubmit(override());
-      await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBe("allow"));
+      await changeOverride("deny","allow");
       expect(member().authorization.effectivePermissions).toContain("forum.topic.pin");
-      fireEvent.change(element('select[name="effect"]',override()),{target:{value:"inherit"}});
-      await clickSubmit(override());
-      await waitFor(()=>expect(member().authorization.overrides["forum.topic.pin"]).toBeUndefined());
+      await changeOverride("allow","inherit");
+      expect(member().authorization.overrides["forum.topic.pin"]).toBeUndefined();
       expect(member().authorization.effectivePermissions).toContain("forum.topic.pin");
       const restore=intentForm("assignRole",document,{userId:memberId});
       fireEvent.change(element('select[name="roleId"]',restore),{target:{value:"builtin-user"}});
@@ -1162,7 +1189,8 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(published.parentPostId).toBe(first.id);
       expect(f.router.state.location.hash).toBe("#post-"+encodeURIComponent(published.id));
       expect(published.body.originalContent).toContain("P3 quoted response");
-      fireEvent.click(within(element("[id="+JSON.stringify("post-"+published.id)+"]")).getByRole("button",{name:"Edit"}));
+      const publishedPost=await visible("[id="+JSON.stringify("post-"+published.id)+"]");
+      fireEvent.click(within(publishedPost).getByRole("button",{name:"Edit"}));
       const edit=await visible<HTMLFormElement>("form.topic-post-edit-form");
       advanced(edit);
       source(edit,"edit-post-"+published.id,"P3 edited response");
@@ -1306,7 +1334,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(post.body.originalContent).toBe(beforeInvalid);
       expect(post.attachments).toEqual([{id:selected[0],fileName:file.name,byteSize:file.size,detectedType:"text"}]);
       expect(publishedMentionRecipients(post.body.originalContent)).toEqual([f.baseline.actorIds.moderator]);
-      const rendered=element("[id="+JSON.stringify("post-"+post.id)+"]");
+      const rendered=await visible("[id="+JSON.stringify("post-"+post.id)+"]");
       const link=within(rendered).getByRole("link",{name:"Preview moderator"}) as HTMLAnchorElement;
       expect(new URL(link.href).searchParams.get("path")).toBe("/en/users/"+f.baseline.actorIds.moderator);
       fireEvent.click(within(rendered).getByRole("button",{name:"Copy code"}));
@@ -1581,9 +1609,12 @@ describe("P3 real Help Signals and Security Attention",()=>{
       expect(element(".admin-technical-content",technical)).not.toBeVisible();
       for(const group of ["group2","group3"]){
         fireEvent.click(await visible('.attention-group-nav a[href="/en/attention?mode=security&group='+group+'"]'));
-        await waitFor(()=>expect(attention().group).toBe(group));
-        expect(attention().securityQueue).toBeNull();
-        expect(document.querySelector(".attention-security-attachment-event")).toBeNull();
+        await waitFor(()=>{
+          expect(attention().group).toBe(group);
+          expect(attention().securityQueue).toBeNull();
+          expect(element('.attention-group-nav a[href="/en/attention?mode=security&group='+group+'"]')).toHaveAttribute("aria-current","page");
+          expect(document.querySelector(".attention-security-attachment-event")).toBeNull();
+        });
       }
       fireEvent.click(await visible('.attention-group-nav a[href="'+securityPath+'"]'));
       await visible(".attention-security-attachment-event");
@@ -1821,8 +1852,12 @@ describe("P3 real Owner interactions",()=>{
       fireEvent.change(element('select[name="origin"]',filters),{target:{value:"account-event"}});
       fireEvent.change(element('select[name="kind"]',filters),{target:{value:"account.deactivated"}});
       await clickSubmit(filters);
-      await waitFor(()=>expect(eventData().page.entries.filter(row=>row.id===eventId)).toHaveLength(1));
-      expect(eventData().page.entries.every(row=>row.kind==="account.deactivated")).toBe(true);
+      await waitFor(()=>{
+        expect(eventData().filters).toMatchObject({area:"accounts",monitorKey:"accounts.users",origin:"account-event",kind:"account.deactivated"});
+        expect(eventData().page.entries.filter(row=>row.id===eventId)).toHaveLength(1);
+        expect(eventData().page.entries.every(row=>row.kind==="account.deactivated")).toBe(true);
+        expectRenderedHistory(".super-admin-timeline > li",eventData().page.entries.map(row=>row.id));
+      });
       const member=f.baseline.users.find(row=>row.identity.id===f.baseline.actorIds.member)!;
       await act(async()=>{
         const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
