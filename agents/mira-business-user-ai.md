@@ -240,3 +240,12 @@ Business-Мира repeated the full current U5 source/contract checkpoint and co
 
 Ада fixes **F07–F09 as one aggregate correction cycle**, then performs a whole U1–U5 author source re-audit including document retry vs unknown-outcome, query replay, route encoding, provider privacy/currentness and the complete connected F03 matrix. One stable exact #416 head returns to Business-Мира. No partial handoff.
 
+## U5 correction 3 — technical escalation routing, 03.12.2026
+
+1. Ада did not hand off correction 3. #416 remains at checkpoint-3 HOLD head `b13dd259b555bdff5b046df9b581889d941aa5af`.
+2. Detached WIP candidate `38d876511fc1b824011a72ee058246abd9f94672` is exactly three commits ahead and changes 16 paths. It contains F07/F08 source work plus privacy-safe F09 diagnostics/readiness work, but F09 runtime cause is not established and the whole author self-check is incomplete.
+3. Ада's environment cannot execute the required repository-local Workerd + PG + Chromium path. GitHub CI/acceptance cannot be used as unfinished-diagnosis tooling under the current process. No separate permitted diagnostic workflow is available through the current GitHub path.
+4. Therefore AGENTS.md §9 applies: **Business-Лёва owns the complete F07–F09 technical escalation cycle** from the candidate. Do not split the aggregate package and do not start U6.
+5. Required handoff back to Business-Мира: actual F09 boundary established in a permitted repository-local runtime; demonstrated cause fixed without timeout inflation; F07/F08 retained/verified; complete connected F03 matrix and whole U1–U5 author source/blast-radius self-check completed as available; one stable exact #416 head.
+6. Business-Мира performs a fresh full exact-head source checkpoint only after that handoff. Coordinator CI/database/U5 connected acceptance only after source-clean. No acceptance is implied by this routing decision.
+
