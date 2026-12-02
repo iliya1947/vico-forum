@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (third consolidated correction), Draft #412** reviewed exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`. Coordinator CI `46890452664`: Lint/Typecheck/P0-P1 proofs/database PASS; Test 6 failed / 3827 passed. Whole-file synchronization scan found four additional latent current-P3 findings. Complete package: `stages/P3-THIRD-CORRECTION.md`, P3-F12…P3-F21, all assigned together. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (third corrected-head coordinator checkpoint), Draft #412** exact `d949644d32b0fce119f76262778899d577d15f03`. All P3-F12…P3-F21 addressed together; additional state→DOM barriers source-reviewed. Runtime checks pending. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -276,7 +276,7 @@ Not defects / no scope expansion:
 - **Execution unverified:** Lena did not run lint, typecheck, tests, CI, build or browser. F07–F09 runtime convergence in particular remains to be demonstrated by corrected-head checks; no runtime closure or P3 PASS claimed.
 - **Next: Мира** — whole corrective-diff/blast-radius review and full applicable CI on this exact head. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
 
-### P3 third consolidated correction — active
+### P3 third consolidated correction — assignment history
 
 - Reviewed #412 exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`.
 - CI `46890452664`: Lint/Typecheck/P0-P1 proofs/database SUCCESS; Test 6 failed / 3827 passed; Build/UI-preview Build skipped behind Test.
@@ -284,3 +284,13 @@ Not defects / no scope expansion:
 - Complete single correction package: `stages/P3-THIRD-CORRECTION.md`, individually enumerated P3-F12…P3-F21.
 - Lena owns all ten findings in one pass and returns one new stable exact #412 head without CI. Mira then repeats complete corrective-diff/blast-radius review before rerun.
 - P3 HOLD. P4/P5/Stage 6 not started.
+
+### P3 third consolidated correction handoff — Лена → Мира
+
+- #412 stable exact `d949644d32b0fce119f76262778899d577d15f03`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Compared to `62f5d866705f9e315eb4a0ac2f48e9579a555907`: 3 files, 5 commits, +183 −66.
+- F12: reacquire the enabled version-4 Complaint decision form after stale recovery; prove retained outcome/reason before submitting. F13/F18: resolved measure review and pending own appeal require their old controls to disappear. F14: each override transition uses one current form, checks its replacement and exact persisted effect. F15/F19: wait for exact new post identity before edit/attachment actions. F16: exact four History filters plus filtered event identities and rendered rows. F20: active Security group and old event absence. F21: search query plus current included/excluded categories.
+- F17: the automatic manager no longer requires a committed busy render to recognize completion; a fresh idle response distinct from the previous receipt advances the serial queue and retains its own final revalidation. Source confirms the action creates a new response and P2 writes pending before queued. Added regression for two consecutive responses without an intermediate busy render or stale receipt reuse. Original mounted P3 pending loader/UI assertion unchanged. F07 canonical read acknowledgement and its no-revalidation behavior unchanged.
+- Whole interaction file inspected against the state→DOM rule. Additional current-stage barriers address keyed priority/role/privacy forms, measure target/version, sequential structure versions and input reset, Help current post/group/case, and exact committed page identities before repeated pagination. Existing action/outcome assertions retained; no arbitrary sleep.
+- Reviewed all five commit patches and relevant actual control fields/keys, generation response/queue/status contracts and pagination paths. No other production changes, P2 changes, PLAN expansion or permission bypass.
+- **Execution unverified:** Lena did not run lint/typecheck/tests/build/browser/CI. In particular, F17 runtime convergence and all changed interaction scenarios require coordinator verification; source correction is not a runtime PASS.
+- **Next: Мира** — independent whole corrective-diff/blast-radius review, full applicable CI at the exact head. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
