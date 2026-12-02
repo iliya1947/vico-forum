@@ -239,3 +239,8 @@ cumulative author self-check и один stable exact head. Новые coordinat
 
 CI/typecheck/tests/build/Forum-control acceptance на новом head ещё не запускались.
 Следующий шаг — coordinator checks только этого exact head. External Stage 6 закрыт.
+
+
+## Final A→I author self-check — handoff Мире
+
+Лёва завершил проверку всего cumulative #399 (114 файлов), stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. После assembled parent `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce` изменён только EOF blank line; новых функциональных findings не найдено. Compiler/tests/CI/acceptance автор не запускал и не анализировал. Следующая — **Мира**, whole-feature source/contract review; checks только после source-clean результата. [Точный отчёт и source map](stages/FINAL-AUTHOR-SELF-CHECK.md). #399 остаётся draft, independent review — у неавтора; Stage 6 не активирован.

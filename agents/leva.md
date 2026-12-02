@@ -34,11 +34,11 @@ CI/typecheck/acceptance не запускал и не анализировал. 
 
 Исходная реализация #415: `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`. Correction Лены и coordinator PASS H: `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. [H result](../stages/H/RESULT.md) · [Correction](../stages/H/CORRECTION.md). Accepted H — основание Stage I; сам H не менять без нового назначения.
 
-### Stage I — correction I-F08/I-F09 передан
+### Stage I — принят; final A→I author self-check передан
 
-Draft #417, stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, base accepted H unchanged. Мира закрыла I-F01…I-F07 на предыдущем head; новый aggregate package I-F08/I-F09 independently подтверждён и исправлен. JWK structural input сохраняет metadata/import checks, DOM alias исключён; scope scenario перенесён целиком за inherited A–H с двумя independent token boundaries (source census 20/2/2). Cumulative source/blast-radius self-check завершён, 13 TS parse/import sources и Python AST clean. Compiler/tests/CI/acceptance не запускал и не анализировал. [Точный handoff и непроверенные границы](../stages/I/CORRECTION.md), [coordinator findings](../stages/I/REVIEW.md).
+Stage I coordinator PASS Миры относится к `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Финально собранный первый implementation PR — #399. По новому назначению завершён whole-feature author self-check 114 файлов против TASK/PLAN/product contract, с проверкой cross-stage/native boundaries. Новых функциональных findings не найдено; исправлен только один EOF blank line. Stable final head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. [Полный author report/source map/evidence/limits](../stages/FINAL-AUTHOR-SELF-CHECK.md).
 
-Следующая — Мира: полный source/correction blast-radius checkpoint, затем применимые coordinator checks только на source-clean head. До нового package I не менять; до I PASS не собирать stack и не активировать external configuration. Final independent reviewer — другой агент из-за моего авторства G/H/I.
+Compiler/tests/CI/acceptance не запускал и не анализировал. Следующая — Мира: whole-feature source review #399, затем применимые checks только на source-clean exact head. Final independent reviewer должен быть другим агентом из-за моего авторства. До нового correction package implementation не менять; Stage 6 и production остаются отдельно закрыты.
 
 
 ## Stage G correction — передан Лене

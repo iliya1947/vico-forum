@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final author self-check #399 — назначен Лёве.** Проверяемый assembled exact head: `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Scope — весь cumulative ChatGPT-control A→I в первом implementation PR `#399`, включая cross-stage integration и соответствие `TASK.md`, принятому `PLAN.md` и действующему product contract. `#399` остаётся draft; coordinator CI/acceptance на этом шаге не запускаются.
+**Final author self-check #399 — завершён, передан Мире.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`, assembled A→I parent `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Whole-feature source/contract/cross-stage scope (114 files) проверен; новых функциональных findings не найдено. Единственная correction — один лишний blank line в EOF, без semantic change. #399 остаётся draft; author compiler/tests/CI/acceptance не запускал и не анализировал. [Точный отчёт, source map, проверки и непроверенные границы](stages/FINAL-AUTHOR-SELF-CHECK.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Лёва завершает whole-feature author self-check всего `#399`. Готовность: весь назначенный scope проверен до конца; если найдены current-task defects — после завершения review pass они исправлены одним aggregate cycle и весь relevant scope перепроверен; передан один stable exact head с source map, результатом самопроверки и явно указанными непроверенными runtime-границами. После handoff — whole-feature review Миры; coordinator CI/acceptance только после source-clean результата.
+Мира выполняет whole-feature review всего #399 на stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8` против TASK/PLAN/product contract и native cross-stage boundaries. Handoff — [FINAL-AUTHOR-SELF-CHECK.md](stages/FINAL-AUTHOR-SELF-CHECK.md). Только source-clean final head допускается к coordinator CI/acceptance; затем независимый неавтор того же head. PR остаётся draft до требуемого final cycle. External Stage 6 отдельно, permanent docs PR после feature review.
 
 ## Независимая финальная проверка
 
