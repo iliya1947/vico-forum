@@ -140,40 +140,87 @@ export function projectionSchema(shape: RecordShape) {
   } as const;
 }
 
-/** Pick only explicitly named properties from canonical results. Truncation
- * is reported by the enclosing receipt, never hidden as complete coverage. */
-export function projectRead(shape: RecordShape, input: unknown) {
+/** Descriptive content may be shortened; identity, enum, time, version,
+ * locale, grant and resource-path strings are never shortened. */
+const displayText = new Set([
+  "originalContent", "body", "excerpt", "explanation", "reasoning", "noteBody", "appealArgument",
+  "appealReasoning", "argument", "initialReason", "latestChangeReason", "solutionOutdatedReason", "bio",
+  "text", "topicTitle", "title", "name", "authorName", "reviewerName", "actorLabel", "targetLabel",
+  "targetName", "reporterName", "appellantName", "moderatorName", "displayName", "deviceLabel", "fileName",
+]);
+
+export class ProjectionTooLargeError extends Error {}
+const encoder = new TextEncoder();
+export const readResultByteLimit = 65536;
+export const jsonByteLength = (value: unknown): number => encoder.encode(JSON.stringify(value)).byteLength;
+
+function prefix(value: string, length: number): string {
+  // Never introduce a lone surrogate while shortening Unicode content.
+  if (length > 0 && length < value.length &&
+      value.charCodeAt(length - 1) >= 0xd800 && value.charCodeAt(length - 1) <= 0xdbff &&
+      value.charCodeAt(length) >= 0xdc00 && value.charCodeAt(length) <= 0xdfff) length--;
+  return value.slice(0, length);
+}
+
+/** First reserve the complete addressable structure. Only then spend the
+ * descriptive budget, measured using the actual serialized UTF-8 cost.
+ * Never advance a native cursor past dropped array members. An oversized
+ * structure is rejected; the caller may ask the native reader for a smaller
+ * page from the SAME original position. */
+export function projectRead(shape: RecordShape, input: unknown, maxBytes = readResultByteLimit) {
   let partial = false;
   let textBudget = 12000;
+  const descriptions: { target: Record<string, unknown>; key: string; value: string }[] = [];
+
   function field(value: unknown, rule: Shape): unknown {
     if (value === null) return null;
     if (rule instanceof Array) {
       if (!Array.isArray(value)) return undefined;
-      if (value.length > 200) partial = true;
-      return value.slice(0, 200).map(item => field(item, rule[0]) ?? null);
+      if (value.length > 200) throw new ProjectionTooLargeError();
+      return value.map(item => field(item, rule[0]) ?? null);
     }
     if (typeof rule === "object") {
       if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
       const source = value as Record<string, unknown>;
-      return Object.fromEntries(Object.entries(rule).flatMap(([key, entry]) => {
-        if (!Object.hasOwn(source, key)) return [];
-        const result = field(source[key], entry);
-        return result === undefined ? [] : [[key, result]];
-      }));
+      const target: Record<string, unknown> = {};
+      for (const [key, entry] of Object.entries(rule)) {
+        if (!Object.hasOwn(source, key)) continue;
+        const current = source[key];
+        if (entry === "text" && typeof current === "string" &&
+            (displayText.has(key) || (key === "reason" && current.length > 200))) {
+          target[key] = "";
+          descriptions.push({ target, key, value: current });
+          continue;
+        }
+        const result = field(current, entry);
+        if (result !== undefined) target[key] = result;
+      }
+      return target;
     }
     if (rule === "text" || rule === "scalar") {
       if (value instanceof Date && Number.isFinite(value.getTime())) value = value.toISOString();
-      if (typeof value === "string") {
-        const size = Math.min(value.length, 10000, textBudget);
-        textBudget -= size;
-        if (size < value.length) partial = true;
-        return value.slice(0, size);
-      }
+      if (typeof value === "string") return value;
     }
     if ((rule === "number" || rule === "scalar") && typeof value === "number" && Number.isFinite(value)) return value;
     if ((rule === "boolean" || rule === "scalar") && typeof value === "boolean") return value;
     return undefined;
   }
-  const projection = field(input, shape) as Record<string, unknown> | undefined;
-  return { projection: projection ?? {}, partial };
+
+  const projection = (field(input, shape) as Record<string, unknown> | undefined) ?? {};
+  let remaining = maxBytes - jsonByteLength(projection);
+  if (remaining < 0) throw new ProjectionTooLargeError();
+  for (const { target, key, value } of descriptions) {
+    let low = 0, high = Math.min(value.length, 10000, textBudget);
+    while (low < high) {
+      const mid = Math.ceil((low + high) / 2);
+      if (jsonByteLength(prefix(value, mid)) - 2 <= remaining) low = mid;
+      else high = mid - 1;
+    }
+    const kept = prefix(value, low);
+    target[key] = kept;
+    remaining -= jsonByteLength(kept) - 2;
+    textBudget -= kept.length;
+    if (kept.length !== value.length) partial = true;
+  }
+  return { projection, partial };
 }
