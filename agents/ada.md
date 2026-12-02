@@ -1071,5 +1071,28 @@ U4 coordinator PASS on exact #414 head `f93a602df6634285ab4960151f4fba09e72888cb
 3. Database 125/125 files / 2024/2024 tests; retrieval-index 21/21.
 4. Exact-head connected acceptance 23/23 SUCCESS.
 5. #414 remains intermediate stacked draft/no separate merge.
-6. Ада has no User AI U5/U6 assignment. Do not modify #416 unless directly reassigned.
-7. U5/U6 ownership transferred to Business-Лёва.
+6. Эта прежняя граница superseded прямой командой владельца от 02.12.2026: текущий U5 correction F01–F03 в #416 переназначен Аде.
+7. Исходное авторство U5 и последующий U6 owner остаются Business-Лёва; текущий override касается только correction F01–F03.
+
+
+## User AI U5 correction 1 — direct owner assignment, 02.12.2026
+
+Business-Мира checkpoint 1: **HOLD** on #416 exact head `8867f21b0a310e10143e8a9b6864407031726f86`. [Review](../stages/user-ai/U5-REVIEW.md)
+
+Ада выполняет один aggregate correction package **U5-F01–F03**. Не передавать работу после исправления отдельного finding.
+
+1. **F01:** UX timeout может вернуть локальный fallback, но durable consultation turn должен оставаться `in-progress`, пока физический provider call unresolved/unknown. Второй turn той же consultation не допускается; после реального settlement/reconciliation turn закрывается безопасно. Проверить тот же класс на Search/Help short-turn paths.
+2. **F02:** admission identity для actor/consultation/turn/call должна сохранять pseudonymized continuity через ротацию credential в активном quota/replay window. Не хранить broad/raw user IDs и не ослаблять per-user quota, one-in-flight, replay или occurrence dedupe. Добавить cross-key regressions.
+3. **F03:** добавить triggerable U5 connected acceptance через built Worker + disposable PostgreSQL 17/pgvector + Better Auth + real repository/admission/currentness + Chromium, заменяя mock только external inference. Обязательно покрыть production `createRequestUserAi` gates, guest/off/invalid-config zero-call, grounded answer, false source/URL rejection, hide/edit/session/permission races, quota/timeout fallback, zero private/raw-editor egress, F01 и F02.
+
+### Preserve
+
+- accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`;
+- U5 provider/privacy/currentness/retrieval/migration behavior, не затронутое F01–F03;
+- no production binding/secret/cron/traffic activation;
+- translation shared-admission activation remains U6 gate;
+- tasks #1/#3 untouched.
+
+### Mandatory author self-check before handoff
+
+После всех трёх исправлений перечитать полный U1–U5 result и весь U5 blast radius; проверить same-class unknown-outcome, key-rotation, replay/dedupe, provider egress/currentness/fallback и connected-boundary defects. Исправить все подтверждённые current-scope defects до одного handoff. Передать Business-Мире один stable exact #416 head. Coordinator CI/acceptance не запускать и не анализировать. U6 blocked.
