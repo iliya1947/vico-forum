@@ -378,3 +378,9 @@ Not defects / no scope expansion:
 - Same-class scan completed before handoff: the Help consecutive-submit pattern is unique; other default waits are not promoted to findings without evidence. No additional confirmed current-stage blocker from these classes.
 - `run:ci` was consumed; acceptance workflows from the label event did not execute real acceptance jobs.
 - Complete diagnosis is now handed to Lena as **one consolidated sixth correction package**: `stages/P3-SIXTH-CORRECTION.md`. All three IDs must be closed before return; no partial handoff and no CI/browser by author.
+
+### P3 sixth consolidated correction handoff — Лена → Мира
+
+- Draft #412 exact `33182e33f827035d183484c9661b68d3192dd33d`; P2 base unchanged. Three commits, two test files, +50 −13. X01-R2 conflict and refresh checked in sequential phases with a controlled loader gate; F41 current priority CAS and replacement form readiness; F42 current Help results/draft/idle enabled publication. Local timeout budgets reconciled; no product changes.
+- Full scope and source self-check: `stages/P3-SIXTH-CORRECTION.md`. Execution unverified.
+- **Next: Мира** — independent corrected-head review and applicable CI. Lena STOP. P3 HOLD; P4/P5/Stage 6 not started. Explicit future ownership of P4/P5 by Лёва preserved.
