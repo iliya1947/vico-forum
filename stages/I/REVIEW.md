@@ -536,3 +536,63 @@ No further CI/acceptance should run on this rejected head. Лёва should corre
 I-F09 together, perform a cumulative author self-check and return one stable exact head.
 Мира then revalidates the correction source before deciding which coordinator checks must
 be rerun. External Stage 6 remains closed.
+
+
+## Repeat checkpoint — correction I-F08/I-F09
+
+Exact head: `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`
+Base: `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`
+
+### C3 — correction/source blast-radius verification — PASS
+
+Compared directly against rejected head
+`a3e79feb8ade9ca3e899789faa0d5d051e0f3207`: one commit, four files changed.
+Accepted H/base and all unchanged Stage-I implementation files remain unchanged.
+Current main `AGENTS.md` is unchanged.
+
+**I-F08**
+
+- Removed the unavailable explicit global `JsonWebKey` alias from the Node-side
+  forum-control source.
+- `importKey("jwk", ...)` still receives the original JWK metadata through object
+  spread, while the already-validated RSA `kty/n/e/alg/use` fields are explicitly
+  narrowed.
+- Signature verification algorithm, fixed issuer/JWKS origin and all immutable Actions
+  claims are unchanged.
+- The new `key_ops=["sign"]` regression exercises the preserved WebCrypto metadata
+  boundary and is expected to fail closed for `["verify"]` usage.
+- An additional local Node WebCrypto probe confirmed that the structurally equivalent
+  valid public JWK imports and `key_ops=["sign"]` is rejected. This is runtime-shape
+  evidence only, not pinned project typecheck evidence.
+- No same-class explicit `JsonWebKey` alias remains in the changed forum-control source.
+
+**I-F09**
+
+- The F03 scope/downscope block is byte-identical to the previously reviewed block;
+  assertions and original credential restore were not weakened.
+- F04 lost-ACK/status/recovery assertions and the existing OIDC race marker are unchanged.
+- The F03 block is moved after the final inherited A–H/G lifecycle marker and before the
+  independent final-session scenario.
+- A disposable `include_token=True` reset now precedes F03; another reset precedes the
+  final-session scenario. The native limiter remains active inside each scenario.
+- Source census is now exactly the intended three token-budget groups:
+  inherited path 20 requests, isolated Stage-I scope path 2 requests
+  (authorization-code exchange + downscoped refresh), final-session path 2 requests
+  (mint + rejected old refresh).
+- The reset helper remains restricted to the disposable localhost test database and exact
+  OAuth rate-limit endpoint keys. Renaming its diagnostic from
+  `final-token-budget-cleared-*` to `oauth-token-budget-cleared-*` has no repository
+  consumer and does not change reset semantics.
+- The Stage-I scope topic remains independent; moving the scope scenario does not alter
+  application/runtime authority, schema, migrations, production composition or Stage-6
+  state.
+
+Rechecked the four-file correction against the previously clean cumulative Stage-I
+checkpoint. No new current-Stage-I source defect or weakened regression was confirmed.
+
+**C3 result: PASS. I-F08 and I-F09 are source-closed on this exact head.**
+I-F01…I-F07 remain closed.
+
+Stage I is still not PASS. The pinned project compiler/typecheck and applicable
+coordinator CI/Forum-control acceptance have not been rerun on this head. Any
+implementation-head movement reopens source validation before checks.
