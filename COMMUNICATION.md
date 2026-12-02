@@ -193,3 +193,24 @@ Business-Лёва передал #416 на stable exact head `8867f21b0a310e1014
 Мира завершила повторный полный source/contract/same-class blast-radius checkpoint #417 на exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`: **C1 PASS, C2 PASS; I-F01…I-F07 source-closed; новых source findings нет**.
 
 Stage I ещё не PASS: coordinator CI/database/browser/ACL/migration/connected checks не запускались. Следующий переход — проверки только этого exact head; при движении head source validation повторяется. External Stage 6 остаётся закрыт.
+
+
+## Stage I — coordinator checks HOLD / correction 2
+
+Мира завершила доступную диагностику coordinator checks #417 на exact head
+`a3e79feb8ade9ca3e899789faa0d5d051e0f3207`: **HOLD, I-F08/I-F09**.
+I-F01…I-F07 остаются source-closed.
+
+- I-F08: `pnpm typecheck` в CI `46939773861` падает на недоступном
+  `JsonWebKey` в `recovery.server.ts`.
+- I-F09: Stage-I scope acceptance добавил два `/oauth2/token` вызова в inherited
+  20-request native token bucket без token reset; Forum-control acceptance дважды
+  упал на одном SHA в разных downstream местах.
+- CI database/ACL/migration/smoke job — SUCCESS.
+- 12 path-applicable connected regressions — SUCCESS.
+- Forum-control acceptance — FAILURE; последующие main `checks` после typecheck
+  не считаются выполненными.
+
+Лёве передан один aggregate correction cycle I-F08/I-F09. После исправлений нужен
+cumulative author self-check и один stable exact head. Новые coordinator checks на
+отклонённом head не запускать.
