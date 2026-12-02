@@ -13,7 +13,7 @@ type LocalEnv = Parameters<typeof app.fetch>[1] & {
   VICO_USER_AI_ADMISSION_KEY?: string; VICO_USER_AI_IDENTITY_KEY?: string;
 };
 export default {
-  fetch(request: Request, env: Parameters<typeof app.fetch>[1], context?: Parameters<typeof app.fetch>[2]) {
+  async fetch(request: Request, env: Parameters<typeof app.fetch>[1], context?: Parameters<typeof app.fetch>[2]) {
     const origin = "http://127.0.0.1:4242";
     const local = env as LocalEnv;
     if (new URL(request.url).origin !== origin || local.BETTER_AUTH_URL !== origin ||
@@ -37,6 +37,16 @@ export default {
       VICO_USER_AI_IDENTITY_KEY: variant === "missing-identity" ? undefined
         : variant === "wrong-identity" ? "synthetic-unexpected-identity-key-do-not-admit" : stableKey,
     };
-    return app.fetch(request, configured, context);
+    // Static, fixture-only phase markers; no request identifiers or content.
+    const trace = request.method === "POST" && new URL(request.url).pathname === "/en/consultant";
+    if (trace) console.info("U5_PHASE worker-enter");
+    try {
+      const response = await app.fetch(request, configured, context);
+      if (trace) console.info("U5_PHASE worker-response-" + response.status);
+      return response;
+    } catch (error) {
+      if (trace) console.info("U5_PHASE worker-error");
+      throw error;
+    }
   },
 };

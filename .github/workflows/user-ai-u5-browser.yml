@@ -114,5 +114,9 @@ jobs:
             sleep 1
           done
           if [ "$ready" != true ]; then echo "Local Worker readiness failed"; exit 1; fi
-          "$RUNNER_TEMP/retrieval-playwright/bin/python" tests/browser/user-ai-u5/check.py
-      # No logs, cookie-bearing traces or private payload artifacts.
+          if ! "$RUNNER_TEMP/retrieval-playwright/bin/python" tests/browser/user-ai-u5/check.py; then
+            echo "Sanitized U5 Worker/fixture phase tail:"
+            grep -oE 'U5_PHASE (worker-enter|worker-response-[1-5][0-9]{2}|worker-error|mock-enter|mock-connected|mock-recorded|mock-return|mock-error)' "$RUNNER_TEMP/retrieval-worker.log" | tail -n 60 || true
+            exit 1
+          fi
+      # No raw logs, cookie-bearing traces or private payload artifacts.

@@ -98,6 +98,73 @@ def assert_private(response):
     assert "no-store" in response.headers.get("cache-control", "")
 
 
+def submit_consultant(page, question):
+    # Observe only bounded phases of the actual native submit. Never dump
+    # request headers, body, URL params, console text or the panel contents.
+    phases = []
+    def mark(phase):
+        if len(phases) < 24:
+            phases.append(phase)
+
+    def is_turn(request):
+        return request.method == "POST" and request.url == base + "/en/consultant"
+
+    def dispatched(request):
+        if is_turn(request):
+            mark("request-dispatched")
+
+    def failed(request):
+        if is_turn(request):
+            mark("request-aborted" if request.failure == "net::ERR_ABORTED" else "request-failed")
+
+    def responded(response):
+        if is_turn(response.request):
+            mark("response-" + str(response.status))
+
+    page.on("request", dispatched)
+    page.on("requestfailed", failed)
+    page.on("response", responded)
+    try:
+        dialog = page.locator("dialog.consultant-panel")
+        expect(dialog).to_have_attribute("open", "")
+        expect(dialog).to_be_visible()
+        expect(dialog.locator(".consultant-context-note")).to_be_visible()
+        mark("panel-context-ready")
+        field = dialog.locator("textarea")
+        expect(field).to_be_editable()
+        field.fill(question)
+        mark("draft-entered")
+        button = dialog.locator(".consultant-question-form button[type=submit]")
+        expect(button).to_be_enabled()
+        mark("send-enabled")
+        with page.expect_response(lambda response: is_turn(response.request)) as observed:
+            mark("click-start")
+            try:
+                button.click()
+            except Exception:
+                mark("click-failed")
+                raise
+            mark("click-returned")
+        return observed.value
+    except Exception:
+        try:
+            snapshot = page.evaluate("""() => ({
+                focused: document.hasFocus(),
+                visible: document.visibilityState === "visible",
+                refreshing: !!document.querySelector("[data-consultant-refreshing]"),
+                form: !!document.querySelector(".consultant-question-form"),
+                enabled: !!document.querySelector(".consultant-question-form button[type=submit]:enabled")
+            })""")
+        except Exception:
+            snapshot = {"snapshotUnavailable": True}
+        print("U5_UI_PHASE " + json.dumps({"phases": phases, "state": snapshot}), flush=True)
+        raise AssertionError("U5 Consultant submit did not return; see bounded phase summary") from None
+    finally:
+        page.remove_listener("request", dispatched)
+        page.remove_listener("requestfailed", failed)
+        page.remove_listener("response", responded)
+
+
 try:
     assert select.select([fixture.stdout], [], [], 60)[0], "U5 fixture startup timeout"
     assert fixture.stdout.readline().strip() == "READY"
@@ -191,15 +258,15 @@ try:
         page.on("pageerror", lambda error: page_errors.append(type(error).__name__))
         control("ui-grounded")
         page.set_extra_http_headers({"X-U5-Fixture-Case": "ui-grounded"})
-        page.goto(base + link("main"))
+        # Match the accepted U2 document readiness boundary before opening
+        # the panel. Do not bypass its real focus/session refresh lifecycle.
+        page.bring_to_front()
+        document = page.goto(base + link("main"), wait_until="networkidle")
+        assert document and document.status == 200
+        page.wait_for_function('document.visibilityState === "visible" && document.hasFocus()')
         page.locator(".consultant-context-entry").first.click()
         dialog = page.locator("dialog.consultant-panel")
-        expect(dialog).to_be_visible()
-        dialog.locator("textarea").fill("What is this topic about?")
-        with page.expect_response(lambda response: response.request.method == "POST" and
-                                  urlparse(response.url).path.endswith("/consultant")) as observed:
-            dialog.locator(".consultant-question-form button[type=submit]").click()
-        response = observed.value
+        response = submit_consultant(page, "What is this topic about?")
         assert response.status == 200
         assert_private(response)
         assert_answer(response.json(), topics["main"])
@@ -451,13 +518,7 @@ try:
         control("editor-ui")
         page.set_extra_http_headers({"X-U5-Fixture-Case": "editor-ui"})
         form.locator(".consultant-context-entry").click()
-        dialog = page.locator("dialog.consultant-panel")
-        expect(dialog).to_be_visible()
-        dialog.locator("textarea").fill("Suggest tags for OAuth")
-        with page.expect_response(lambda response: response.request.method == "POST" and
-                                  urlparse(response.url).path.endswith("/consultant")) as observed:
-            dialog.locator(".consultant-question-form button[type=submit]").click()
-        response = observed.value
+        response = submit_consultant(page, "Suggest tags for OAuth")
         assert response.status == 200 and any(card["labelKey"] == "retrievalSuggestedTag" for card in response.json()["cards"])
         assert draft_canary not in response.request.post_data
         expect(form.locator('input[name="body"]')).to_have_value(draft_canary)
