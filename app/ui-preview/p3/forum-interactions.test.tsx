@@ -463,13 +463,18 @@ describe("P3 actual measure and appeal controls",()=>{
     async function switchTo(actor:"member"|"owner",destination:string){
       const auth=(endpoint:string,body:object={})=>window.fetch("/api/auth/"+endpoint,{method:"POST",
         headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-      // Commit a real guest screen first, so the previous actor's heartbeat
-      // effect is disposed before the next identity is installed.
-      await act(async()=>{expect((await auth("sign-out")).status).toBe(200);});
-      await f.go("/en");
+      // Leave the protected screen before signing out, then commit the guest
+      // identity on a public non-home route before installing the next actor.
+      const publicPath="/en/sections/sample-section";
+      await f.go(publicPath);
+      await act(async()=>{
+        expect((await auth("sign-out")).status).toBe(200);
+        expect((await f.flow.runtime.getSession(new Headers())).session).toBeNull();
+        await f.router.revalidate();
+      });
       await visible('.auth-controls[data-state="guest"]');
       await waitFor(()=>{
-        expect(f.router.state.location.pathname).toBe("/en");
+        expect(f.router.state.location.pathname).toBe(publicPath);
         expect(f.router.state.navigation.state).toBe("idle");
         expect(f.router.state.revalidation).toBe("idle");
       });
@@ -794,7 +799,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       await clickSubmit(rename);
       await waitFor(()=>{
         expect(role()?.displayName).toBe("P3 renamed reviewer");
-        expect(element("h4",rename.closest(".admin-role-card")!)).toHaveTextContent("P3 renamed reviewer");
+        expect(element("h4",intentForm("renameRole",document,{roleId}).closest(".admin-role-card")!)).toHaveTextContent("P3 renamed reviewer");
       });
       const grants=await waitFor(()=>intentForm("roleGrants",document,{roleId}));
       const pin=element<HTMLInputElement>('input[name="permission"][value="forum.topic.pin"]',grants);
@@ -1195,9 +1200,12 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(await f.read(reader=>reader.readTopicWatch(actor,id))).toBe(false);
       fireEvent.click(element("#post-preview-review-reply a.topic-message-profile-link"));
       await visible("main.profile-shell #profile-name");
-      const blockForm=await waitFor(()=>intentForm("setUserBlock",element("main.profile-shell")));
-      await clickSubmit(blockForm);
-      await waitFor(()=>expect(element("button[type=submit]",blockForm)).toHaveAttribute("aria-pressed","true"));
+      const blockForm=()=>intentForm("setUserBlock",element("main.profile-shell"));
+      await waitFor(()=>expect(f.router.state.location.pathname).toBe("/en/users/"+f.baseline.actorIds.moderator));
+      const form=await waitFor(blockForm);
+      expect(element("button[type=submit]",form)).toHaveAttribute("aria-pressed","false");
+      await clickSubmit(form);
+      await waitFor(()=>expect(element("button[type=submit]",blockForm())).toHaveAttribute("aria-pressed","true"));
       expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
       await f.go(reviewPath);
       const collapsed=await visible("#post-preview-review-reply [data-filtered-post]");
