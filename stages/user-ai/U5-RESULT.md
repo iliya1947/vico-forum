@@ -70,3 +70,27 @@ The preceding original-author report and its full-suite/PG/build counts apply **
 **Информация не проверена:** corrected-head full pinned lint/typecheck/application/database tests/build and real connected PostgreSQL/Worker/Chromium run. Local DNS, project dependency/toolchain and PostgreSQL availability prevent them. No CI/acceptance launched or analyzed by Ада under the explicit correction assignment. External model quality/account-wide economics and activation remain Stage 6 gates.
 
 Next: **Business-Мира**, full independent exact-head source checkpoint of #416 including interactions with accepted U1–U4, then applicable CI/database and U5 connected acceptance if source-clean. U5 is not PASS; U6 remains blocked. No merge or production activation.
+
+## Correction 2 — author handoff Ада (02.12.2026)
+
+- Stable exact #416 head: `b13dd259b555bdff5b046df9b581889d941aa5af`; tree `3094887671643bd0917fc7e7ad26cb754bf96fb5`; accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`.
+- Aggregate F04–F06 correction since rejected head `268eeb96bfb0d7cb93444f312f365c030a9612b7`: 11 commits, 20 paths. Complete U5 diff against U4: 27 commits, 47 paths (earlier recorded count 46 was arithmetic error). Fast-forward publication verified against both branch and PR. No merge.
+
+### Corrected behavior
+
+1. F04: query-specific normalized direct retrieval identity shared by Search/Help; unresolved same query blocks across minute boundaries, distinct query independently subject to per-user/account limits. Completed same-query short-window dedupe preserved. Added real-PG and cross-surface connected regressions in both directions.
+2. F05: canonical React Router 8.3.1 helpers receive raw params, validator uses same encoding, fragment encoding remains separate. Colon/Unicode regressions for retrieval cards, Editor suggestions, grounded citations and client decode.
+3. F06: random invocation ownership, durable reserve/arm CAS, bounded idempotent reconciliation of known settlement/finish/never-dispatched work; no inference retry or refund; suppress unconfirmed output. A 60-second lease recovers only provably never-armed work; unresolved armed work stays fail-closed. Added 32 real-PG fault cases plus ownership, expiry, cancellation.
+4. Further author findings: canonical UUID hex case only for durable admission identities (not actor or API correlation DTO); bounded embedding input retains primary question/best answer instead of allowing tag inventory to exhaust the entire text. Same total byte/cost gate, accepted U3/U4 projection unchanged; initial unactivated U5 model identifier retained.
+
+### Author verification
+
+Cumulative source review covered U1–U5 interfaces (auth/disclosure, tab/client correlation, public projection/leases, Search/Help/Editor, provider/admission/late gates, migrations/privileges and reverse consumers). All 47 U5 paths inventoried; no remaining confirmed source finding identified within available checks. This is not a claim of full runtime validation.
+
+- 32/32 isolated checks on earlier provider blob `e776195644ef623a79d60b476fd2165e183f6c70` (mechanical TS annotation removal and synthetic crypto/admission/projection seams); 19/19 UUID checks on blob `d3ca03f131ede49bb5c93acee788cb2ab51808e0` (deterministic identity/observation seams); 43/43 input-packing checks on final provider blob `9655fbb442e554237e3c2de8f0ae96bc5633e669` including old counterexample, Unicode and byte bounds. Scoped checks on respective blobs, not a final-head full execution.
+- Static relative import/include check on prior candidate: 36 changed TS files, node 154 edges, Worker 255 edges, no missing includes. Later corrections add no imports; not a tsc run.
+- Semantic schema/snapshot/manifest comparison: only intended two admission tables added, new owner_token and dispatch_started_at in unmerged U5 attempts table; accepted schema and 0079 migration unchanged; valid snapshot parent/journal prefix. Not actual PG execution.
+- Final diff and blobs verified; connected fixture paths and assertions reviewed. **Информация не проверена:** final pinned lint/typecheck/test/build, full PostgreSQL migration/database tests, Worker/Chromium connected acceptance and localization fingerprint execution. Prior local environment lacked GitHub/npm DNS, dependencies/pnpm and PG. CI/acceptance not launched/analyzed by Ада.
+- If all durable reconciliation writes fail and Worker terminates, no durable proof of settlement exists; armed marker deliberately remains fail-closed. External account limits, all translation consumers, actual provider quality and activation remain Stage-6 gates.
+
+**Next — Business-Мира:** repeat whole U5 bounded coordinator checkpoint against this exact head and U1–U4 interactions; only after no open findings run applicable CI/database/connected checks. U5 not PASS; U6 blocked; no production activation or changes to tasks #1/#3.
