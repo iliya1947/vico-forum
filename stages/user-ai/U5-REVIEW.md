@@ -138,3 +138,88 @@ After correction:
 Business-Мира then performs a new full exact-head source checkpoint and, only when source-clean, launches applicable CI/database/U5 connected acceptance. U6 remains blocked. #416 remains draft/no merge.
 
 **Информация не проверена:** live Cloudflare account Free/Paid mode and remaining neurons, actual production pgvector/migrator privilege, real model latency/quality/token framing, and deployed-resource behavior. These remain U6/external gates.
+
+## Checkpoint 2 — exact head 268eeb96: HOLD
+
+Reviewed exact head: `268eeb96bfb0d7cb93444f312f365c030a9612b7`.  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`.  
+Implementation PR: #416, branch `feature/user-ai-u5`.
+
+Итог: **HOLD**.
+
+Business-Мира completed a repeated source/contract review of the complete current U5 result before coordinator CI: **45 changed files / 16 commits** against accepted U4, including all 30 files touched by correction 1 and the full reverse-consumer blast radius. The review did not stop after the assigned F01–F03 correction and continued through provider/admission, Consultant/Search/Help/Editor, retrieval/index lifecycle, Worker production composition, migration/schema/manifest/privileges, client rendering/localization and the new connected acceptance harness.
+
+Coordinator CI/database/acceptance is **not launched** on this head because confirmed source findings remain open.
+
+### Correction-1 status
+
+1. **U5-F01 original reported path — source-corrected:** a timed-out physical child now keeps the durable turn unfinished; request finish and physical settlement are separated; direct lookup continuation is kept alive through the Worker lifetime. This does not close the broader durability class: F06 below is a newly found persistence-failure path.
+2. **U5-F02 — source-corrected:** a stable `VICO_USER_AI_IDENTITY_KEY` now owns actor/consultation/turn/call pseudonymization while the separate admission approval value can rotate. The durable account row pins an identity-key proof and fails closed on namespace replacement.
+3. **U5-F03 — source-ready, runtime not yet verified:** the new triggerable U5 acceptance uses the built application Worker, disposable PostgreSQL 17/pgvector, Better Auth, real forum/retrieval/admission/currentness boundaries and Chromium; only external inference is mocked. Runtime closure remains a coordinator acceptance gate after the source findings below are corrected.
+4. Full canonical comparison of Drizzle `0080` against accepted `0079` shows only the intended `workers_ai_budget` and `workers_ai_attempts` additions after semantic/key-order normalization; no existing table/enum/schema/sequence/role/policy/view drift was established. Production-manifest and migration reverse consumers were also checked.
+5. No new raw Editor/private/session/attachment provider egress, model-built links/tools/arbitrary fetch, production binding/secret/cron activation, persistent transcript or task #1/#3 implementation was established.
+
+### U5-F04 — OPEN: direct Search/Help unknown turn blocks different queries of the same actor
+
+The correction changed the intended short-window direct-query dedupe into an actor-wide one-in-flight gate:
+
+1. For direct Search/Help, `WorkersAiProvider.interactiveKeys()` derives one synthetic `consultationKey` from `actor + "retrieval"`, while `turnKey` separately includes the normalized query and minute.
+2. `WorkersAiAdmissionStore.turnState()` returns `in-progress` for **any** unfinished turn with the same consultation key, not only the same turn key.
+3. After F01 correction, a timed-out/unknown Q1 correctly keeps its parent turn unfinished.
+4. A different Q2 by the same actor therefore inherits Q1's `in-progress` solely through the actor-wide synthetic retrieval consultation and makes no provider call.
+5. The new real-PG/provider lifecycle test and connected browser test currently codify this regression by expecting a different query after timeout to be blocked until Q1 settles.
+
+This conflicts with the accepted PLAN: topic discovery deduplicates the **same current query** of the same user in a short window; one-in-flight is per consultation. Checkpoint-1 F01 also explicitly required re-auditing Search/Help without changing their intended short-window dedupe semantics. Account/per-user quota and concurrency remain the cross-query safety controls.
+
+**Required correction F04**
+
+1. Keep the same direct query occurrence deduplicated/fail-closed while its physical call is unknown.
+2. Do not classify a distinct direct query as the same in-progress turn solely because it belongs to the same actor.
+3. Preserve account/per-user daily limits, concurrency and occurrence dedupe.
+4. Replace the current tests that expect a different Q2 to be blocked with a matrix proving: same Q1 is deduped; distinct Q2 is not rejected as Q1 replay/in-progress; Search/Help cross-surface behavior remains deliberate and bounded.
+
+### U5-F05 — OPEN: U4/U5 retrieval links pre-encode route params before React Router 8.3.1 encodes them
+
+The pinned project runtime is React Router 8.3.1. Since 8.3.0, `generatePath()` encodes path params itself using RFC 3986 path-segment rules. The current feature still applies the old pre-encoding assumption:
+
+1. `app/consultant/grounded.server.ts` passes `encodeURIComponent(source.id)` into `forumTopicPath()`; this is U5-added grounded citation code.
+2. `app/consultant/discovery.server.ts` passes pre-encoded section IDs into `forumSectionPath()`.
+3. Accepted U4 `app/forum/retrieval-presentation.ts` has the same pre-encoded topic-ID pattern and `isRetrievalTopicHref()` validates against `encodeURIComponent(topicId)`.
+4. `isRetrievalRouteId()` deliberately permits Unicode letters/numbers and `:`; forum entity IDs are text. These are therefore supported/legacy IDs, not impossible input.
+5. Under React Router 8.3.1, a pre-existing percent escape is itself escaped, while RFC3986 path-segment characters such as `:` may remain literal. The current builder/validator pair can therefore double-encode or reject a valid canonical route.
+
+Consequences: U5 grounded citations can be rejected by the client or point to the wrong route; retrieval cards and Editor section suggestions can disappear or navigate incorrectly for admitted non-plain IDs. Current tests use UUID/plain IDs and do not cover this contract.
+
+**Required correction F05**
+
+1. Pass raw path-param values to React Router path helpers; do not pre-encode params owned by `generatePath()`.
+2. Make retrieval href validation use the same current router path-segment canonicalization instead of a separate `encodeURIComponent` assumption.
+3. Keep fragment/anchor encoding separate from path-param encoding.
+4. Scan the whole U4/U5 retrieval/Consultant path-builder class.
+5. Add regressions with at least one allowed `:` ID and one non-ASCII ID across retrieval cards, Editor/section suggestions, grounded citations and client decode.
+
+### U5-F06 — OPEN: durable settlement/request-finish writes are one-shot and their failures are swallowed
+
+F01 requires the durable turn to remain busy only while the physical provider operation is actually unknown, and to transition safely after physical settlement/reconciliation. The corrected source still has no durable recovery path when its bookkeeping write fails:
+
+1. After `binding.run()` physically settles, `WorkersAiProvider.call()` runs `admission.complete(...).catch(() => undefined)`. A failed completion write is swallowed and the original provider result can still flow to query/index/generation/translation consumers.
+2. `WorkersAiProvider.endTurn()` likewise catches and suppresses admission/end-turn failures.
+3. An unfinished child or parent is never released by `cleanup()`; cleanup intentionally deletes only rows already marked completed. `UserAiAdmission` exposes no reconciliation operation.
+4. Therefore a provider call can be physically settled — and its answer/vector/translation may even be consumed — while the durable child/turn remains `in-progress` indefinitely, leaking concurrency and blocking replay/next-turn admission.
+5. The same class exists on acknowledgment loss before dispatch: `beginTurn/reserve` can have an uncertain DB outcome, but `binding.run()` is invoked only after a successful return. If the row was committed but the acknowledgment was lost, no provider call has started; the deterministic turn/occurrence can be safely finalized/reconciled without an external retry. Current code has no such path.
+6. No unit, real-PG or connected case injects `complete/endTurn` persistence failure or commit-then-error admission acknowledgment loss.
+
+**Required correction F06**
+
+1. Add an idempotent durable reconciliation path for request-finished and physically-settled occurrences. Do **not** retry the external provider automatically and do not refund already charged usage.
+2. Preserve the distinction between a truly unknown external call (must remain fail-closed) and bookkeeping whose external call is known settled or never dispatched.
+3. A failed `complete/endTurn` write must not be silently treated as durable success; retry/reconcile it through an explicit bounded/durable mechanism appropriate to the Worker lifetime.
+4. Handle begin/reserve acknowledgment-loss safely using deterministic keys: if dispatch never started, a possibly committed reservation/turn must not become an eternal unknown provider call.
+5. Add provider + real-PG regressions for transient/commit-then-error `beginTurn/reserve/complete/endTurn` cases across query/generation/document and the shared translation path, proving no duplicate provider call, no refund/double charge, no leaked concurrency and correct replay marker after reconciliation.
+
+### Decision
+
+U5 checkpoint 2: **HOLD** on exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`.
+
+One aggregate correction package to **Ада**: **U5-F04–U5-F06**. Re-audit the full U1–U5 result after all three fixes; do not hand off findings separately. Business-Мира then repeats the full exact-head source checkpoint. Only a source-clean head proceeds to coordinator CI, full database regression and U5 connected acceptance. U6 remains blocked and #416 remains draft/no merge.
+
