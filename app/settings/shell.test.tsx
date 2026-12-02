@@ -195,11 +195,17 @@ describe("SET-02 stale Owner registration policy UI", () => {
     let snapshot = { googleRegistrationEnabled: true, emailRegistrationEnabled: true, version: 7 };
     const writes: FormData[] = [];
     const reads: number[] = [];
+    // Hold only the refreshed loader response until the actual 409 UI has
+    // committed. This controls the test's async boundary, not product state.
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>(resolve => { releaseRefresh = resolve; });
     const router = createMemoryRouter([{
       path: "/en/settings/forum",
-      loader: () => {
-        reads.push(snapshot.version);
-        return { ...ownerState, registration: snapshot };
+      loader: async () => {
+        const registration = snapshot;
+        reads.push(registration.version);
+        if (registration.version === 8) await refreshGate;
+        return { ...ownerState, registration };
       },
       action: async ({ request }) => {
         writes.push(await request.formData());
@@ -222,18 +228,28 @@ describe("SET-02 stale Owner registration policy UI", () => {
       }, { timeout: 10_000 });
       expect(reads).toEqual([7]);
       const staleForm = page.container.querySelector(".settings-registration-form");
+      expect(staleForm).toBeInTheDocument();
       snapshot = { googleRegistrationEnabled: false, emailRegistrationEnabled: true, version: 8 };
       await userEvent.click(screen.getByRole("button", { name: "Save registration settings" }));
-      // A 409 is followed by the route's explicit refresh. Wait for the
-      // actual conflict and the committed replacement form, not just a write.
+      // Observe the conflict before allowing the real refresh to finish.
       await waitFor(() => {
         expect(writes).toHaveLength(1);
         expect(writes[0]!.get("expectedVersion")).toBe("7");
         expect(writes[0]!.get("googleRegistrationEnabled")).toBe("on");
         expect(writes[0]!.get("emailRegistrationEnabled")).toBe("on");
         expect(screen.getByRole("alert")).toHaveTextContent("Settings changed. Review the current values and try again.");
+        expect(staleForm).toBeInTheDocument();
+        expect(page.container.querySelector('input[name="expectedVersion"]')).toHaveValue("7");
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("loading");
+        expect(reads).toEqual([7, 8]);
+      }, { timeout: 10_000 });
+      releaseRefresh();
+      // The conflict receipt need not survive the completed revalidation.
+      await waitFor(() => {
         expect(router.state.navigation.state).toBe("idle");
         expect(router.state.revalidation).toBe("idle");
+        expect(router.state.errors).toBeNull();
         expect(reads).toEqual([7, 8]);
         expect(staleForm).not.toBeInTheDocument();
         expect(page.container.querySelector('input[name="expectedVersion"]')).toHaveValue("8");
@@ -244,7 +260,8 @@ describe("SET-02 stale Owner registration policy UI", () => {
       expect(router.state.location.pathname).toBe("/en/settings/forum");
       expect(writes).toHaveLength(1);
     } finally {
+      releaseRefresh();
       page.unmount(); router.dispose();
     }
-  }, 30_000); // Two sequential 10s waits plus setup, user interaction and cleanup.
+  }, 40_000); // Three sequential 10s waits plus setup, interaction and cleanup.
 });
