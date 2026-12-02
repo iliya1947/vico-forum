@@ -49,7 +49,7 @@ Draft #417, exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted
 
 ## User AI U5 correction 1 — F01–F03
 
-**Owner override 02.12.2026:** текущий correction F01–F03 переназначен Аде. Business-Лёва не изменяет #416 в рамках этого correction package без нового прямого назначения. Исходное авторство U5 сохраняется; U6 остаётся blocked до coordinator PASS U5 и этим override не переназначен.
+**Owner override 02.12.2026:** U5 correction-циклы после coordinator HOLD переназначены Аде; текущий active package после checkpoint 2 — F04–F06. Business-Лёва не изменяет #416 в рамках этих corrections без нового прямого назначения. Исходное авторство U5 сохраняется; U6 остаётся blocked до coordinator PASS U5 и этим override не переназначен.
 
 
 Business-Мира completed U5 checkpoint 1 on exact #416 head `8867f21b0a310e10143e8a9b6864407031726f86`. Decision: **HOLD**. [Review](../stages/user-ai/U5-REVIEW.md)
