@@ -1,0 +1,358 @@
+"""P4 Chromium acceptance against a release artifact, with no backend.
+
+Run after ui-preview:p3-build. Every UI transition uses real controls; the
+init script only observes native resources and transport cleanup.
+"""
+import argparse
+import json
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from playwright.sync_api import expect, sync_playwright
+
+from host import artifact_host
+
+expect.set_options(timeout=15000)
+
+TOPIC = "/en/topics/p0-preview-topic"
+INIT = """(() => {
+  if (!['http:', 'https:'].includes(location.protocol)) return;
+  const originalFetch = window.fetch;
+  const originalXHR = window.XMLHttpRequest;
+  const create = URL.createObjectURL.bind(URL);
+  const revoke = URL.revokeObjectURL.bind(URL);
+  const live = new Set();
+  const created = [];
+  const timeout = window.setTimeout.bind(window);
+  const clear = window.clearTimeout.bind(window);
+  const pendingDelays = new Set();
+  let nextDelay;
+  window.setTimeout = (callback, delay, ...args) => {
+    const id = timeout((...values) => { pendingDelays.delete(id); callback(...values); }, delay, ...args);
+    // The selected delayed-upload capability has one 250ms timer. Observe its
+    // admission without replacing the callback, duration, result or signal.
+    if (delay === 250 && nextDelay) {
+      pendingDelays.add(id); const resolve = nextDelay; nextDelay = null; resolve();
+    }
+    return id;
+  };
+  window.clearTimeout = id => { pendingDelays.delete(id); clear(id); };
+  URL.createObjectURL = blob => {
+    const value = create(blob); live.add(value); created.push(value); return value;
+  };
+  URL.revokeObjectURL = value => { live.delete(value); revoke(value); };
+  window.__p4 = {
+    live, created, pendingDelays, originalFetch, originalXHR,
+    delayStarted: () => new Promise(resolve => { nextDelay = resolve; }),
+    fetchRestored: () => window.fetch === originalFetch,
+    xhrRestored: () => window.XMLHttpRequest === originalXHR,
+  };
+  localStorage.setItem('p4-unrelated-key', 'preserved');
+})()"""
+
+
+class Acceptance:
+    def __init__(self, browser, base):
+        self.base = base
+        self.context = browser.new_context(service_workers="block", accept_downloads=True,
+                                           permissions=["clipboard-read", "clipboard-write"])
+        self.context.add_init_script(INIT)
+        # Date only: do not freeze timers used by auth, UI and upload delays.
+        self.context.add_init_script("""{
+          const OriginalDate = Date;
+          window.Date = class extends OriginalDate {
+            constructor(...args) { super(...(args.length ? args : ['2026-12-03T00:00:00Z'])); }
+            static now() { return new OriginalDate('2026-12-03T00:00:00Z').getTime(); }
+          };
+        }""")
+        self.errors = []
+        self.network = []
+        self.logs = []
+        self.completed = []
+        self.context.route("**/*", self.allow_artifact_only)
+        self.context.route_web_socket("**/*", self.block_socket)
+        self.context.on("page", self.observe)
+        self.page = self.context.new_page()
+        self.page.set_default_timeout(15000)
+
+    def observe(self, page):
+        page.on("pageerror", lambda error: self.errors.append(str(error)))
+        page.on("console", lambda msg: self.logs.append(msg.text))
+
+    def block_socket(self, socket):
+        self.network.append({"method": "WEBSOCKET", "url": socket.url})
+        socket.close()
+
+    def allow_artifact_only(self, route):
+        request = route.request
+        url = urlsplit(request.url)
+        base = urlsplit(self.base)
+        # No locale/API paths, CDN, external provider or WebSocket may escape
+        # the in-process runtime, even when a server could return a fallback.
+        allowed = (url.scheme, url.netloc) == (base.scheme, base.netloc) and (
+            url.path == base.path or url.path == base.path + "index.html"
+            or url.path.startswith(base.path + "assets/")) and request.method == "GET"
+        if allowed:
+            route.continue_()
+        else:
+            self.network.append({"method": request.method, "url": request.url})
+            route.abort()
+
+    def open(self, path=TOPIC, actor="member", scenario="baseline", width=1440):
+        self.page.set_viewport_size({"width": width, "height": 960})
+        response = self.page.goto(self.base + "?" + urlencode(
+            {"embed": "1", "path": path, "actor": actor, "scenario": scenario}),
+            wait_until="domcontentloaded")
+        assert response and response.status == 200
+        expect(self.page.locator("#root")).to_have_attribute("data-status", "router-mounted")
+        expect(self.page.locator("main")).to_be_visible()
+
+    def path(self, path, page=None):
+        page = page or self.page
+        page.wait_for_function("expected => new URLSearchParams(location.search).get('path') === expected", arg=path)
+        assert urlsplit(page.url).path == urlsplit(self.base).path, page.url
+
+    def finish(self, name):
+        assert not self.errors, self.errors
+        assert not self.network, self.network
+        self.completed.append(name)
+        print("P4_CASE " + name, flush=True)
+
+    def navigation(self):
+        initial = TOPIC + "?source=p4#post-p0-first-post"
+        self.open(initial)
+        expect(self.page.locator("html")).to_have_attribute("lang", "en")
+        expect(self.page.locator("html")).to_have_attribute("dir", "ltr")
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.locator("main.topic-shell")).to_be_visible()
+        self.path(initial)
+        profile = self.page.locator("a.topic-message-profile-link").first
+        target = parse_qs(urlsplit(profile.get_attribute("href")).query)["path"][0]
+        assert target == "/en/users/sample-author"
+        with self.context.expect_page() as event:
+            profile.click(button="middle")
+        tab = event.value
+        expect(tab.locator("main")).to_contain_text("Preview author")
+        self.path(target, tab)
+        tab.close()
+        profile.click()
+        self.path(target)
+        expect(self.page.locator("main")).to_contain_text("Preview author")
+        self.page.go_back()
+        self.path(initial)
+        expect(self.page.locator("main.topic-shell")).to_be_visible()
+        self.page.go_forward()
+        self.path(target)
+        expect(self.page.locator("main")).to_contain_text("Preview author")
+        self.finish("pages-deep-link-refresh-new-tab-back-forward")
+
+    def locale_mobile(self):
+        for locale, width, direction in [("en", 1440, "ltr"), ("ru", 390, "ltr"), ("he", 390, "rtl")]:
+            self.open(f"/{locale}/topics/p0-preview-topic", width=width)
+            expect(self.page.locator("main.topic-shell")).to_be_visible()
+            expect(self.page.locator("html")).to_have_attribute("lang", locale)
+            expect(self.page.locator("html")).to_have_attribute("dir", direction)
+            # Exercise the actual localized fetcher form, independent of label.
+            watch = self.page.locator(".topic-watch-control button[type=submit]")
+            expect(watch).to_have_attribute("aria-pressed", "true")
+            watch.click()
+            expect(watch).to_have_attribute("aria-pressed", "false")
+            expect(watch).to_be_enabled()
+            assert self.page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (locale, width)
+        self.finish("en-ru-he-mobile-rtl-real-watch-form")
+
+    def editor_attachments(self):
+        self.open()
+        form = self.page.locator("form.topic-reply-form")
+        form.get_by_role("button", name="Advanced", exact=True).click()
+        source = form.locator("textarea#reply-body")
+        body = "P4 actual editor **bold**\n\n```js\nconst p4 = 1;\n```"
+        source.fill(body)
+        # Browser keyboard handling, focus, source-preserving mode switches.
+        source.focus()
+        expect(source).to_be_focused()
+        form.get_by_role("button", name="Simple", exact=True).click()
+        form.get_by_role("button", name="Advanced", exact=True).click()
+        expect(source).to_have_value(body)
+        form.locator(".markdown-editor-preview-menu summary").click()
+        form.get_by_role("button", name="Split", exact=True).click()
+        expect(form.locator(".markdown-editor")).to_have_attribute("data-mode", "split")
+        expect(form.locator(".markdown-editor-preview")).to_contain_text("const p4 = 1;")
+        form.get_by_role("button", name="Full screen", exact=True).click()
+        expect(form.get_by_role("dialog")).to_be_visible()
+        source.press("Escape")
+        expect(form.get_by_role("dialog")).to_have_count(0)
+        # Real XHR upload through the original editor, then real publication.
+        form.locator("input[type=file]").set_input_files(
+            {"name": "p4-note.txt", "mimeType": "text/plain", "buffer": b"P4 native text attachment\n"})
+        expect(form.locator(".markdown-editor-attachment-list")).to_contain_text("p4-note.txt")
+        expect(form.locator("input[name=editorAttachmentIds]")).not_to_have_value("[]")
+        form.get_by_role("button", name="Post reply", exact=True).click()
+        reply = self.page.locator("li[id^=post-]:not(#post-p0-first-post)").last
+        expect(reply).to_contain_text("P4 actual editor")
+        expect(reply).to_contain_text("p4-note.txt")
+        reply.get_by_role("button", name="Copy code", exact=True).click()
+        assert self.page.evaluate("navigator.clipboard.readText()") == "const p4 = 1;"
+        reply.locator("button.topic-message-copy-link").click()
+        copied = self.page.evaluate("navigator.clipboard.readText()")
+        assert urlsplit(copied).path == urlsplit(self.base).path
+        assert parse_qs(urlsplit(copied).query)["path"] == parse_qs(urlsplit(self.page.url).query)["path"]
+        assert "#post-" in parse_qs(urlsplit(self.page.url).query)["path"][0]
+        download = reply.locator("a[download='p4-note.txt']")
+        with self.page.expect_download() as event:
+            download.click()
+        assert Path(event.value.path()).read_bytes() == b"P4 native text attachment\n"
+        assert event.value.suggested_filename == "p4-note.txt"
+        text = reply.get_by_role("link", name="Preview", exact=True)
+        with self.context.expect_page() as event:
+            text.click()
+        tab = event.value
+        expect(tab.locator("body")).to_contain_text("P4 native text attachment")
+        assert tab.url.startswith("blob:")
+        tab.close()
+        image = self.page.locator("img[alt='p0-preview-swatch.png']").first
+        image.scroll_into_view_if_needed()
+        expect(image).to_have_js_property("naturalWidth", 2)
+        assert image.get_attribute("src").startswith("blob:")
+        self.finish("editor-modes-keyboard-upload-publish-image-text-download")
+
+    def auth_private_owner(self):
+        self.open("/en/bookmarks", actor="guest")
+        expect(self.page.get_by_role("heading", name="Sign in required")).to_be_visible()
+        expect(self.page.locator("main")).not_to_contain_text("P0 shared forum topic")
+        self.open("/en/sign-in", actor="guest")
+        self.page.locator("input[type=email]").fill("p0-preview-user@preview.invalid")
+        self.page.locator("input[type=password]").fill("Preview-Member-2026!")
+        self.page.get_by_role("button", name="Sign in with email", exact=True).click()
+        expect(self.page.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
+        self.page.get_by_role("link", name="Bookmarks", exact=True).click()
+        expect(self.page.locator("main")).to_contain_text("P0 shared forum topic")
+        self.page.get_by_role("button", name="Sign out", exact=True).click()
+        expect(self.page.get_by_role("button", name="Sign out", exact=True)).to_have_count(0)
+        self.page.reload(wait_until="domcontentloaded")
+        expect(self.page.get_by_role("button", name="Sign out", exact=True)).to_have_count(0)
+        self.open("/en/super-admin", actor="member")
+        expect(self.page.get_by_role("heading", name="Access denied")).to_be_visible()
+        expect(self.page.get_by_role("heading", name="Overview", exact=True)).to_have_count(0)
+        self.open("/en/super-admin", actor="owner")
+        expect(self.page.locator("main")).to_contain_text("Overview")
+        self.page.get_by_role("link", name="Infrastructure", exact=True).first.click()
+        self.path("/en/super-admin/infrastructure")
+        expect(self.page.locator("main")).to_contain_text("Under development")
+        self.open("/en/settings/privacy", actor="member")
+        checkbox = self.page.locator("input[type=checkbox]")
+        expect(checkbox).not_to_be_checked()
+        checkbox.check()
+        self.page.get_by_role("button", name="Save privacy setting", exact=True).click()
+        expect(self.page.get_by_role("status")).to_contain_text("Online visibility saved.")
+        expect(checkbox).to_be_checked()
+        self.open(TOPIC, actor="inactive")
+        expect(self.page.locator("main.topic-shell")).to_be_visible()
+        expect(self.page.locator("form.topic-reply-form")).to_have_count(0)
+        self.finish("canonical-auth-private-settings-owner-inactive")
+
+    def complaints(self):
+        self.open()
+        self.page.get_by_role("button", name="Report topic title", exact=True).click()
+        report = self.page.locator("form.complaint-form")
+        report.locator("select[name=reason]").select_option("other")
+        report.locator("textarea[name=explanation]").fill("P4 actual report submission")
+        report.get_by_role("button", name="Submit report", exact=True).click()
+        expect(self.page.locator(".complaint-confirmation")).to_have_text("Your report has been received.")
+        self.open("/en/attention/complaints/preview-case-open/review", actor="owner")
+        note = self.page.locator("form").filter(has=self.page.locator("input[name=intent][value=note]"))
+        note.locator("textarea").fill("P4 real Chromium reviewer note")
+        note.get_by_role("button", name="Save note", exact=True).click()
+        expect(self.page.locator("main")).to_contain_text("P4 real Chromium reviewer note")
+        decision = self.page.locator("form").filter(has=self.page.locator("input[name=intent][value=decision]"))
+        decision.get_by_role("button", name="Accept updated case version", exact=True).click()
+        decision.locator("select[name=outcome]").select_option("not-confirmed")
+        decision.locator("textarea[name=reasoning]").fill("P4 browser decision through original action")
+        decision.get_by_role("button", name="Resolve case", exact=True).click()
+        expect(self.page.locator("main")).to_contain_text("P4 browser decision through original action")
+        self.finish("complaint-submit-review-note-decision")
+
+    def faults_and_cleanup(self):
+        self.open(scenario="attachment-bucket-unavailable")
+        form = self.page.locator("form.topic-reply-form")
+        form.locator("input[type=file]").set_input_files(
+            {"name": "p4-fault.txt", "mimeType": "text/plain", "buffer": b"fault"})
+        expect(form.locator(".markdown-editor-attachment-list")).to_contain_text("unavailable")
+        self.open(scenario="attachment-delayed")
+        # Wait for the real delayed capability to start, then dispose before it
+        # can commit. The init observer preserves the actual timer and signal.
+        self.page.evaluate("""() => {
+          __p4.savedFetch = window.fetch;
+          const send = XMLHttpRequest.prototype.send;
+          __p4.completion = new Promise(resolve => {
+            XMLHttpRequest.prototype.send = function(body) {
+              this.addEventListener('abort', () => resolve('abort'));
+              this.addEventListener('load', () => resolve('load:' + this.status));
+              this.addEventListener('error', () => resolve('error'));
+              return send.call(this, body);
+            };
+          });
+          void __p4.delayStarted().then(() => {
+            __p4.pendingAtDispose = __p4.pendingDelays.size;
+            window.dispatchEvent(new Event('pagehide'));
+          });
+        }""")
+        self.page.locator("form.topic-reply-form input[type=file]").set_input_files(
+            {"name": "pending.txt", "mimeType": "text/plain", "buffer": b"pending bytes"})
+        result = self.page.evaluate("""async () => {
+          let watchdog;
+          const outcome = await Promise.race([__p4.completion, new Promise((_, reject) => {
+            watchdog = setTimeout(() => reject(new Error('P4 upload did not terminate')), 10000);
+          })]).finally(() => clearTimeout(watchdog));
+          let retained;
+          try { await __p4.savedFetch('/api/auth/get-session'); retained = 'unexpected success'; }
+          catch (e) { retained = e.message; }
+          return {outcome, retained, pending: __p4.pendingAtDispose, timers: __p4.pendingDelays.size, live: __p4.live.size,
+            created: __p4.created.length, fetch: __p4.fetchRestored(), xhr: __p4.xhrRestored(),
+            unrelated: localStorage.getItem('p4-unrelated-key'), roots: document.querySelector('#root').childElementCount};
+        }""")
+        assert result["outcome"] == "abort", result
+        assert result["pending"] == 1 and result["timers"] == 0, result
+        assert "disposed" in result["retained"], result
+        assert result["live"] == 0 and result["created"] > 0, result
+        assert result["fetch"] and result["xhr"] and result["roots"] == 0, result
+        assert result["unrelated"] == "preserved"
+        # Same browser origin, fresh instance/actor: private Owner state and
+        # abandoned upload must not survive the iframe/page replacement.
+        self.open("/en/settings/account", actor="guest")
+        expect(self.page.locator("main")).not_to_contain_text("Preview member")
+        self.open(actor="member")
+        expect(self.page.locator(".markdown-editor-attachment-list")).to_have_count(0)
+        expect(self.page.locator("li[id^=post-]:not(#post-p0-first-post)")).to_have_count(0)
+        self.finish("fault-pending-xhr-abort-dispose-blob-cleanup-actor-reset")
+
+    def run(self):
+        try:
+            self.navigation()
+            self.locale_mobile()
+            self.editor_attachments()
+            self.auth_private_owner()
+            self.complaints()
+            self.faults_and_cleanup()
+            return {"cases": self.completed, "page_errors": self.errors, "unexpected_network": self.network}
+        except BaseException:
+            print("P4_FAILURE " + json.dumps({"url": self.page.url, "cases": self.completed,
+                  "errors": self.errors, "network": self.network, "logs": self.logs[-20:],
+                  "body": self.page.locator("body").inner_text()[-10000:]}, ensure_ascii=False), flush=True)
+            raise
+        finally:
+            self.context.close()
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--artifact", default="dist/ui-preview-p3")
+    parser.add_argument("--browser", help="Optional installed Chromium executable; default is Chrome channel")
+    args = parser.parse_args()
+    with artifact_host(args.artifact) as base, sync_playwright() as playwright:
+        options = {"executable_path": args.browser} if args.browser else {"channel": "chrome"}
+        browser = playwright.chromium.launch(**options, headless=True, args=["--no-sandbox"])
+        try:
+            print("P4_ACCEPTANCE " + json.dumps(Acceptance(browser, base).run()), flush=True)
+        finally:
+            browser.close()

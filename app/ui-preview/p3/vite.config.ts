@@ -4,6 +4,7 @@ import { defineConfig } from "vite";
 import routes from "../../routes";
 import { THEME_BOOTSTRAP_SCRIPT } from "../../theme";
 import { previewRoutesPlugin } from "../build/route-modules";
+import { previewBrowserGraphPlugin } from "../build/browser-graph";
 
 const root = dirname(fileURLToPath(import.meta.url));
 const appDirectory = resolve(root, "../..");
@@ -26,6 +27,7 @@ export default defineConfig({
       },
     },
     previewRoutesPlugin(routes, appDirectory),
+    previewBrowserGraphPlugin(),
   ],
   build: {
     outDir: resolve(root, "../../../dist/ui-preview-p3"),

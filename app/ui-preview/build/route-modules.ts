@@ -1,7 +1,9 @@
 import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import type { RouteConfigEntry } from "@react-router/dev/routes";
 import type { Plugin } from "vite";
 import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "./route-manifest";
+import { assertPreviewRouteExports } from "./route-exports";
 
 export const PREVIEW_ROUTES_MODULE_ID = "virtual:vico-ui-preview-routes";
 const resolvedModuleId = "\0" + PREVIEW_ROUTES_MODULE_ID;
@@ -59,6 +61,13 @@ export function previewRoutesPlugin(
   const source = createPreviewRouteModuleSource(manifest, appDirectory, moduleIds);
   return {
     name: "vico-ui-preview-route-modules",
+    buildStart() {
+      for (const route of collectRoutes(manifest)) {
+        if (moduleIds && !moduleIds.includes(route.id)) continue;
+        const file = resolve(appDirectory, route.file);
+        assertPreviewRouteExports(route.id, file, readFileSync(file, "utf8"));
+      }
+    },
     resolveId(id) {
       if (id === PREVIEW_ROUTES_MODULE_ID) return resolvedModuleId;
     },
