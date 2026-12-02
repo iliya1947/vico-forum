@@ -740,7 +740,7 @@ describe("U5 grounded responses over real public sources and sessions", () => {
       await mutate?.(topic, token);
       return { choices: [{ message: { content: JSON.stringify({ text: "OAuth redirect_uri matching is discussed.", evidenceIds }) }, finish_reason: "stop" }] };
     } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", new WorkersAiAdmissionStore(database, providerPolicy), actor,
-    async () => { await deps.assertActive(actor); return await deps.freshSession(session) && (await deps.disclosure(actor, true)).complete; });
+    async () => { await deps.assertActive(actor); return (await deps.disclosure(actor, true)).complete && await deps.freshSession(session); });
     context.set(consultantProviderContext, provider);
     const input: ConsultantRequest = { consultationId: randomUUID(), turnId: randomUUID(), question: "What is this topic about?", page: { kind: "topic", topicId: topic.topicId } };
     const response = await consultantAction({ context, request: new Request("https://forum.example/en/consultant", {
@@ -775,6 +775,17 @@ describe("U5 grounded responses over real public sources and sessions", () => {
   it("suppresses output after the persisted session is revoked during inference", async () => {
     const r = await requestExplanation(async (_topic, token) => { await client.query('delete from "session" where token=$1', [token]); });
     expect(r.payloads).toHaveLength(1); expect(r.response.status).toBe(401); expect(r.body).toEqual({ error: "unauthenticated" });
+  });
+
+  it("discards a grounded answer if persisted disclosure changes during inference", async () => {
+    const r = await requestExplanation(async (_topic, token) => {
+      const active = (await client.query<{ user_id: string }>('select user_id from "session" where token=$1', [token])).rows[0];
+      await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.topic.create','deny')", [active.user_id]);
+    });
+    expect(r.payloads).toHaveLength(1);
+    expect(r.response.status).toBe(200);
+    expect(r.body).toMatchObject({ kind: "fallback" });
+    expect(r.body).not.toHaveProperty("answer");
   });
 
   it("rejects a made-up source without presenting model text", async () => {

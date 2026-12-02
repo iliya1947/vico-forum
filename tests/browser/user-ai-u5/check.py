@@ -380,8 +380,12 @@ try:
         page.locator(".help-solutions-ask-toggle").click()
         form = page.locator("#help-question-create-form")
         form.locator('input[name="title"]').fill("HELPSEMANTICMARKER")
-        form.locator("textarea").first.fill(draft_canary)
-        expect(form.locator('input[name="body"]')).to_have_value(draft_canary)
+        editor = form.locator(".markdown-editor")
+        if editor.get_attribute("data-authoring") == "simple":
+            editor.get_by_role("button", name="Advanced", exact=True).click()
+        expect(editor).to_have_attribute("data-authoring", "advanced")
+        editor.locator("textarea").fill(draft_canary)
+        expect(editor.locator('input[type="hidden"][name="body"]')).to_have_value(draft_canary)
         form.locator(".help-similar-check").click()
         expect(form.locator('.help-similar-results a[href="' + link("help") + '"]')).to_be_visible()
         assert len(calls("help-ui")) == 1

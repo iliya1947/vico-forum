@@ -188,10 +188,11 @@ export class WorkersAiProvider {
 
   embedQuery(query: string, signal: AbortSignal): Promise<readonly number[]> {
     const work = this.queryEmbedding(query, signal);
-    // The retrieval deadline may win before the provider's own deadline.
-    // Preserve direct Search/Help request-finish bookkeeping independently
-    // of the physical-call continuation registered inside call().
-    if (!this.turn) this.hold(work);
+    // The outer retrieval deadline can win before admission or inference
+    // settles, for both direct Search/Help and a bound Consultant lookup.
+    // Keep that continuation alive independently of the physical-call hold.
+    // A bound turn is closed by the route; a direct turn closes in finally.
+    this.hold(work);
     return work;
   }
 

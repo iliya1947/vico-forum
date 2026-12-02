@@ -166,6 +166,28 @@ describe("Workers AI hard boundary", () => {
     expect(t.admission.complete).toHaveBeenCalledOnce();
   });
 
+  it("keeps a bound lookup's aborted admission continuation alive without dispatching", async () => {
+    const t = setup();
+    let release!: (allowed: boolean) => void;
+    vi.mocked(t.admission.reserve).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
+    const lifetime: Promise<void>[] = [];
+    const provider = new WorkersAiProvider({ run: t.run }, policy, "synthetic-secret-that-is-at-least-32-bytes",
+      t.admission, "actor", t.authorize, undefined, work => { lifetime.push(work); });
+    provider.bindTurn("consultation", "turn");
+    const signal = new AbortController();
+    const work = provider.embedQuery("OAuth", signal.signal);
+    expect(lifetime).toHaveLength(1);
+    await vi.waitFor(() => expect(t.admission.reserve).toHaveBeenCalledOnce());
+    signal.abort();
+    await provider.endTurn();
+    release(true);
+    expect(await work).toEqual([]);
+    await Promise.all(lifetime);
+    expect(t.admission.endTurn).toHaveBeenCalledOnce();
+    expect(t.admission.complete).toHaveBeenCalledOnce();
+    expect(t.run).not.toHaveBeenCalled();
+  });
+
   it("retains an unknown call's reservation/concurrency after timeout and never retries", async () => {
     vi.useFakeTimers(); let resolve!: (value: unknown) => void;
     const t = setup(vi.fn(() => new Promise(r => { resolve = r; })));

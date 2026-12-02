@@ -25,7 +25,7 @@ const request = (id: number, purpose: ProviderReservation["purpose"] = "document
 const interactive = (id: number, cost = 10): ProviderReservation => ({ ...request(id, "query", cost), subjectKey: subject, consultationKey: consultation, turnKey: turn });
 async function counters() { return (await pool.query("select * from workers_ai_budget where account_key=$1", [account])).rows[0]; }
 beforeAll(async () => {
-  await pool.query("create schema " + schema);
+  await pool.query("drop schema if exists " + schema + " cascade; create schema " + schema);
   await pool.query((await readFile("drizzle/0080_workers_ai_admission.sql", "utf8")).replaceAll('"public".', '"' + schema + '".'));
 });
 beforeEach(async () => { await pool.query("truncate workers_ai_attempts, workers_ai_budget"); });
