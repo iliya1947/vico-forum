@@ -367,6 +367,49 @@ try:
         assert len(calls("search-independent")) == 1
         assert counts()["calls"] == before["calls"] + 1
         assert calls("search-timeout")[0]["returned_at"] is None
+        # Search and Help deliberately share the same normalized embedding
+        # identity, not one actor-wide busy state. Use the real Help action
+        # with the same request/session correlation as the interactive form.
+        def help_lookup(title, case):
+            form_headers = headers(case, "rotated")
+            form_headers.pop("Content-Type")
+            return signed.request.post(base + "/en/categories/help-solutions", headers=form_headers, form={
+                "intent": "checkSimilarHelpQuestions", "title": title, "body": "", "tags": "",
+                "editorActorId": actor, "retrievalRequestId": str(uuid4()),
+                "retrievalSessionBinding": binding,
+            })
+
+        before_cross = counts()
+        control("help-cross-same")
+        same_help = help_lookup(" VICOTIMEOUTMARKER ", "help-cross-same")
+        assert same_help.status == 200, "Same-query Help must retain its native fallback"
+        assert not calls("help-cross-same") and counts() == before_cross
+        assert calls("search-timeout")[0]["returned_at"] is None
+
+        # A different Help title must reach inference while the original Search
+        # query remains unresolved. Keep it physically pending to test reverse
+        # dedupe (Help -> Search) without a wall-clock minute-boundary race.
+        cross_query = "U5HELPCROSSSURFACEMARKER"
+        control("help-cross-independent", "pause")
+        other_help = help_lookup(cross_query, "help-cross-independent")
+        assert other_help.status == 200
+        captured_help = calls("help-cross-independent")
+        assert len(captured_help) == 1 and captured_help[0]["model"] == embedding
+        assert captured_help[0]["payload"]["input"] == ["task: search result | query: " + cross_query]
+        assert captured_help[0]["returned_at"] is None
+        assert calls("search-timeout")[0]["returned_at"] is None
+        after_cross = counts()
+        assert after_cross["calls"] == before_cross["calls"] + 1
+        assert after_cross["turns"] == before_cross["turns"] + 1
+        assert after_cross["attempts"] == before_cross["attempts"] + 2
+        assert after_cross["inference"] == before_cross["inference"] + 1
+        control("search-cross-same")
+        reverse = signed.request.post(base + "/en/search/related",
+                                      headers=headers("search-cross-same", "rotated"), data={"query": cross_query})
+        assert reverse.status == 200 and reverse.json()["cards"] == []
+        assert not calls("search-cross-same") and counts() == after_cross
+        assert captured_help[0]["returned_at"] is None and calls("help-cross-independent")[0]["returned_at"] is None
+        release("help-cross-independent")
         release("search-timeout")
         poll(lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Direct retrieval turn did not settle")
         page.goto(base + link("main"))
