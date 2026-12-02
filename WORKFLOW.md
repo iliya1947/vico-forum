@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I — AUTHOR HANDOFF, coordinator review pending.** Draft [#417](https://github.com/iliya1947/vico-forum/pull/417), exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Лёва реализовал opt-in Actions reserve, durable account budgets и common acceptance scenarios; author source/blast-radius self-check завершён. Compiler/tests/CI/acceptance не запускались/не анализировались автором; runtime/cost/account UX не подтверждены. [Handoff](stages/I/RESULT.md) · [Stage-6 protocol](stages/I/STAGE6.md). Внешняя активация и сборка stack до I PASS не выполняются.
+**Stage I #417 — coordinator source review in progress by bounded blocks.** Exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. I-R1 scope/contracts/schema/external-activation boundary — **PASS**; I-R2…R6 pending. CI/acceptance forbidden until all source blocks complete without open findings. [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Мира выполняет полный bounded Stage-I review #417 на exact head `c95c47637037f6b0e86027d06e790de54a1fedaf` по [handoff](stages/I/RESULT.md). После завершения самостоятельной проверки без открытых findings запускает применимые coordinator CI/acceptance, включая migration/ACL, inherited A–H и новый I сценарий/cost samples. При подтверждённых defects — один полный correction package автору. Только после PASS I организовать сборку A–I в #399, final author/whole-feature/independent review и отдельный docs PR. External Stage 6 остаётся отдельно запрещён без явного допуска владельца.
+Мира продолжает Stage-I review блоком **I-R2 — recovery identity and ingress security** на том же exact head. Findings накапливаются до завершения I-R1…R6 и не передаются автору по одному. После каждого законченного блока Мира фиксирует результат и останавливается. Coordinator CI/acceptance — только после полного source review без открытых findings. External Stage 6 остаётся запрещён без отдельного допуска владельца.
 
 ## Независимая финальная проверка
 
