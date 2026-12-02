@@ -12,7 +12,7 @@ Author: Лёва.
 
 1. **I-R1 — scope / contracts / schema / external-activation boundary** — PASS.
 2. **I-R2 — recovery identity and ingress security** — PASS.
-3. **I-R3 — request lifecycle, reservation, races, replay and unknown-outcome semantics** — pending.
+3. **I-R3 — request lifecycle, reservation, races, replay and unknown-outcome semantics** — PASS.
 4. **I-R4 — budgets, retention, cost accounting and zero-budget behavior** — pending.
 5. **I-R5 — test/acceptance fixtures and coverage against Stage-I requirements** — pending.
 6. **I-R6 — reverse consumers, A–H blast radius and final whole-source synthesis** — pending.
@@ -65,3 +65,28 @@ Checked on exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`:
 ### Result
 
 No confirmed current-Stage-I defect in I-R2. Runtime behavior is not inferred from this source pass. Continue with I-R3; do not run CI and do not hand off corrections yet.
+
+
+## I-R3 — PASS
+
+Checked on exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`:
+
+- Original request registration, durable App publication, webhook acceptance, optional recovery reservation, Actions callback acceptance, single durable claim, canonical execution, receipt publication and status reconciliation were traced end-to-end for reads and writes.
+- `reserveRecovery` is serialized under the existing account/session/grant/request lock order. Competing recover calls cannot create two reservations; recovery budget debit and reservation update share the same transaction.
+- The main webhook and Actions callback may both accept the same original delivery, including accepted-with-lost-wake state, but both converge on the existing `claim` CAS. Only one path can set `started_at`; later webhook/OIDC deliveries cannot create a second attempt.
+- A late primary webhook after recovery, repeated Actions callbacks, duplicate OIDC tokens/runs and repeated status calls cannot reset `started_at`, clear a reservation or create another domain execution.
+- Recovery does not bypass task ordering or causal baselines. A write row can only exist after the ordinary registration/preparation checks; the recovered claimant then enters the same `completeTopicFlag` path with fresh grant, permission, prepared-artifact and canonical baseline admission.
+- Grant/session/Owner changes are rechecked at webhook/recovery acceptance, claim and execution. Revocation between any of these boundaries prevents the later boundary from executing the command.
+- Write domain effect and terminal receipt remain atomic in the native transaction. A committed receipt requires the request to remain unexpired; if expiry or admission changes before commit, the domain transaction rolls back rather than leaving a committed effect without its receipt.
+- Unknown transaction control outcomes remain conservative: an unusable connection cannot manufacture a negative receipt. `noteUncertain` records only the original started attempt when a fresh row lock still proves it unfinished.
+- Expired started writes are reconciled only after acquiring the same authoritative locks. If the original transaction actually committed, its terminal row wins; if it rolled back, the reconciler can close the attempt as `not-committed`. Lock uncertainty remains `outcome-unknown`.
+- Unstarted expired deliveries are never executed by either webhook or recovery. Started/unknown/finished rows are never handed to a new recovery executor.
+- Lost receipt publication/ACK does not repeat the mutation: terminal DB state is retained, publication uses the same receipt ref, and later status can reconcile/publish the existing result.
+- Write replay aliases remain idempotency handles only. Status/recovery resolution can reach the canonical original row only under the same admitted grant and exact canonical App envelope; it cannot create another command, request ref or claim.
+- The recovery reservation intentionally survives ambiguous/failed dispatch acknowledgement. A second dispatch is not inferred safe from absence of a callback.
+- A DB COMMIT acknowledgement lost while creating the reservation, or a process failure after reservation but before external dispatch, can conservatively strand the optional recovery attempt. This is not a current Stage-I correctness defect: no external/domain effect is falsely reported or retried, and the accepted plan explicitly treats DB/GitHub availability as a shared dependency rather than guaranteeing recovery through infrastructure uncertainty.
+- Time-boundary races after reservation can spend a recovery slot whose callback later finds the request expired; callback admission still prevents execution. Cost/headroom consequences are reviewed under I-R4 rather than treated as a second-effect defect here.
+
+### Result
+
+No confirmed current-Stage-I defect in I-R3. The lifecycle remains single-attempt and fail-closed across webhook/Actions races, replay and unknown outcomes. Runtime behavior is not inferred from this source pass. Continue with I-R4; do not run CI and do not hand off corrections yet.
