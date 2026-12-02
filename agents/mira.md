@@ -2,12 +2,15 @@
 
 - Service PR #369; canonical PLAN.md; stacked P0→P5, then P6.
 - P0/P1 PASS. P2 whole-stage coordinator PASS exact `57637a768ce71161289b20c7e088a9e54c19b015`.
-- P3 Draft #412 tested exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
-- Fourth corrected-head three-part source review completed before execution with no open source findings; provisional F34…F40 were correctly retracted and do not exist.
-- Coordinator CI `46959024876`: database SUCCESS; checks failed only at Test. 295/296 files and 3833/3834 tests passed; sole failure is SET-02 stale Owner registration policy UI, killed by Vitest at 5000ms after 5020ms.
-- P3-X01 is still open as residual **P3-X01-R1**: fourth correction added two local 10s `waitFor` bounds but left the enclosing test on Vitest's 5s default.
-- Same-class scan of the entire fourth-correction test scope found no second timeout-budget mismatch; `forum-interactions.test.tsx` fourth-correction 10s waits are enclosed by explicit 30–120s test budgets.
-- Product Settings route is unchanged and no product defect is established.
-- Active owner: Lena. Assignment is `stages/P3-FIFTH-CORRECTION.md`.
-- After Lena returns one new stable exact #412 head, repeat full corrective-diff/blast-radius source review. CI remains forbidden until that review has no open finding/unverified scope.
-- P3 HOLD. P4/P5/Stage 6 inactive.
+- P3 Draft #412 current reviewed exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`.
+- Previous coordinator CI `46959024876` on predecessor `e0ee572f...`: database SUCCESS; checks Test failed only SET-02 at Vitest 5000ms enclosing timeout.
+- Lena corrected residual P3-X01-R1 with one commit / one file / one-line change: SET-02 enclosing test timeout is now local 30s.
+- Mira complete corrective-diff/blast-radius review PASS:
+  - predecessor→current diff is exactly `app/settings/shell.test.tsx`, +1 −1;
+  - both 10s bounded waits and all seven X01 semantic assertions are unchanged;
+  - 30s enclosing budget is compatible with the two sequential 10s waits plus setup/interaction/cleanup;
+  - no global timeout/config, product code, sleep, retry, assertion weakening, or unrelated scope change;
+  - prior same-class scan remains valid because `forum-interactions.test.tsx` did not change and its 10s waits sit under explicit 30–120s test budgets.
+- Current source result: PASS, no open source finding or unverified current source scope.
+- Next allowed step: Mira coordinator execution verification on exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`.
+- CI/browser have not been run on this corrected exact head. P3 HOLD until execution. P4/P5/Stage 6 inactive.
