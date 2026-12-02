@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — aggregate correction I-F08/I-F09 передан Мире.** Stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. Убран DOM-only JWK alias с сохранением всей metadata; native scope scenario изолирован после inherited A–H coverage с явными token-budget boundaries. Cumulative author source self-check завершён; compiler/tests/CI/acceptance автор не запускал и не анализировал. I-F01…I-F07 закрыты Мирой на предыдущем head; текущий head ещё не проверен координатором. [Correction и границы доказанного](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
+**Stage I #417 — correction source checkpoint PASS; coordinator checks pending.** Stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. C3 correction/source blast-radius verification — **PASS**: I-F08/I-F09 source-closed, I-F01…I-F07 remain closed, no new source finding. Stage I is not yet PASS because pinned typecheck/CI and Forum-control acceptance have not been rerun on this head. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
