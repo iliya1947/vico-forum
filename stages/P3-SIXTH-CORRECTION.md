@@ -130,3 +130,33 @@ Before returning work to Mira:
 - Prior same-class scan remains valid outside the local corrections because no shared helper or unrelated interaction flow changed.
 - **Coordinator source/blast-radius review: PASS. Execution unverified.**
 - No CI, tests, build or browser acceptance was run in this review subtask. Next allowed action is Mira coordinator CI on this exact head; browser/connected acceptance follows only after the CI gate.
+
+
+## Coordinator execution result — HOLD / P3-F43…P3-F45
+
+- Coordinator CI `46971568179` tested stable exact `33182e33f827035d183484c9661b68d3192dd33d`.
+- Database job: SUCCESS. Checks: all pre-Test guards/static/P0/P1 proofs SUCCESS, then Test FAILURE.
+- Test totals: **295/296 files and 3833/3834 tests PASS**; exactly one observed failure.
+- The assigned sixth-correction items themselves are execution-confirmed:
+  - SET-02 suite 9/9 PASS (X01-R2 closed);
+  - Complaint priority corrections passed far enough for the scenario to continue (F41 closed);
+  - Help similar→publish scenario PASS in 2.680s (F42 closed).
+- Observed failure is later in the same Complaint scenario: after the real note submit, the default 1s terminal wait still sees review version 3 / notes total 0 instead of version 4 / total 1.
+- Product/P2 complaint state is unchanged. Preview `addNote` appends the note and increments the Case version; `ComplaintReviewView` posts through a real fetcher and relies on route revalidation for the new loader projection. The predecessor CI ran this complete scenario successfully in 13.935s. No product defect is established.
+
+Complete same-class scan of the remainder of this scenario establishes:
+1. **P3-F43** — note mutation → updated review + committed stale Decision form still uses default 1s convergence boundaries.
+2. **P3-F44** — Decision mutation → resolved version 5 still uses a default 1s post-fetcher/revalidation boundary.
+3. **P3-F45** — Appeal resolve mutation → resolved appeal state still uses a default 1s post-fetcher/revalidation boundary.
+
+The current run stops at F43, so F44/F45 were not runtime-executed in this run; they are source-confirmed current harness defects of the same already-proven mechanism and must not be deferred to later CI runs.
+
+Not promoted:
+- priority current/replacement form boundaries are now bounded;
+- participant Appeal submit is already bounded at 10s;
+- context fetcher GET, notification redirect and local Accept-changes state are different mechanisms without current evidence of failure;
+- separate Owner priority-settings scenario passed this CI.
+
+All acceptance workflows awakened by the CI label event skipped; no `run:acceptance` was issued. Downstream checks-job builds/parity were skipped after Test.
+
+**P3 remains HOLD. No CI rerun or browser/connected acceptance before one consolidated correction closes F43–F45 and a renewed coordinator source/blast-radius review passes.**
