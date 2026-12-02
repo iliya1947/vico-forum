@@ -14,7 +14,7 @@ Author: Лёва.
 2. **I-R2 — recovery identity and ingress security** — PASS.
 3. **I-R3 — request lifecycle, reservation, races, replay and unknown-outcome semantics** — PASS.
 4. **I-R4 — budgets, retention, cost accounting and zero-budget behavior** — HOLD (I-F01, I-F02).
-5. **I-R5 — test/acceptance fixtures and coverage against Stage-I requirements** — pending.
+5. **I-R5 — test/acceptance fixtures and coverage against Stage-I requirements** — HOLD (I-F03, I-F04, I-F05).
 6. **I-R6 — reverse consumers, A–H blast radius and final whole-source synthesis** — pending.
 7. Coordinator CI/acceptance — forbidden until I-R1…R6 source review has no open findings.
 
@@ -154,3 +154,91 @@ sample reports the real designed call classes).
 I-R4 is **HOLD** with two confirmed current-Stage-I defects: I-F01 and I-F02.
 Do not hand them off separately. Continue source review with I-R5 and I-R6, accumulate
 any additional findings, then issue one correction package. CI/acceptance remains forbidden.
+
+
+## I-R5 — HOLD
+
+Checked on exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`.
+
+Coverage was mapped against the accepted Stage-I scenario matrix, not only against test names.
+All changed Stage-I unit/database/browser fixtures and the CI/acceptance entrypoints were read.
+
+### Confirmed current-Stage-I findings
+
+#### I-F03 — required fail-closed recovery boundaries are not actually exercised after reservation
+
+The Stage-I database test named
+`denies stale, revoked, already-started, foreign-grant and too-early recovery without charging`
+never creates an already-started request. It tests early age, foreign grant, revocation
+before reservation, and expiry before reservation only.
+
+The current suite also does not exercise the critical post-reservation invalidation
+boundary: reserve first, then revoke/expire/start the original request before the
+Actions callback. The browser scenario's later `/recover` 409 is against an already
+**finished** committed write, so it does not cover `started_at != null && finished_at == null`
+(the unknown/in-flight state that Stage I explicitly forbids handing to a new executor).
+
+Finally, the new `/recover` write-specific scope upgrade is not covered end-to-end:
+the inherited read-only tool denial happens before a write request exists, while every
+Stage-I write recovery uses a read+write token. A regression removing the second
+`admit(..., write)` from the recovery endpoint would not be isolated by the new tests.
+
+Expected correction: add bounded recovery tests which reserve the original delivery,
+then separately prove denial/no second claim for started-but-unfinished, post-reservation
+revoked and post-reservation expired state; add an ingress/OAuth case proving a registered
+write cannot be recovered with a bearer lacking write scope and cannot dispatch.
+
+#### I-F04 — one-shot transport semantics are not tested through a lost/ambiguous Actions dispatch ACK
+
+The store test proves that one reservation consumes the recovery budget and cannot be
+reserved twice, but it never calls the `/recover` ingress with a failing/ambiguous
+`dispatchRecovery`.
+
+The browser GitHub fixture always returns successful 200 run metadata for the Actions
+dispatch and immediately starts the callback. Consequently the accepted Stage-I rule
+"lost dispatch ACK keeps the reservation/charge and never dispatches a second job" is
+source-reviewed but has no endpoint/acceptance regression test.
+
+The same browser adapter observes `/status` and then itself calls `/recover` after the
+grace interval. It therefore does not independently prove the related invariant that a
+status-only request cannot schedule the reserve.
+
+Expected correction: add a fixture case where the first dispatch is durably recorded
+but its acknowledgement is lost/fails; assert first `/recover` is unavailable, the
+reservation and budget remain spent, repeated `/recover` cannot dispatch again, and a
+plain status observation never increases the dispatch count.
+
+#### I-F05 — the zero-budget test does not prove the accepted “no DB/introspection/GitHub work” boundary
+
+The browser case checks 429 for `/request` and `/status` and checks that no additional
+Actions dispatch occurs. However the fixture Worker performs
+`isDisposableDatabase(webConnectionString)` before routing every request into
+`createOverviewIngress`, so that acceptance path necessarily touches PostgreSQL even
+when the application request limit is zero.
+
+The unit test only proves that `debitControlBudget(db, "request", 0)` itself does not
+query. It does not exercise `createOverviewIngress` with `requestLimitPerDay: 0`.
+Therefore a regression that removed/moved the ingress-level
+`if (requestLimit === 0) return 429` and still reached `withDb` could pass the current
+tests while violating the explicit Stage-I no-DB gate.
+
+Expected correction: add a direct ingress-level zero-budget test with DB/auth/GitHub
+seams that fail if touched, and prove 429 occurs before any of them. Keep the browser
+case for the built-Worker/user-visible 429 and no-dispatch behavior.
+
+### Checked and not findings
+
+- `stage-i-contract.test.ts` closes the accepted read/inspection/write registry, excludes a model-facing recovery executor, verifies a real RSA signature, fixed JWKS origin, immutable OIDC boundaries, invalid JOSE/key/signature cases, conditional Actions authority, exact opaque dispatch payload, and structural budget validation.
+- `forum-control-stage-i.test.ts` does exercise concurrent PostgreSQL cap serialization across two Clients, separate recovery debit, one reservation, mismatched comment/ref rejection, accepted-lost-wake, and competing single claim.
+- The built Worker acceptance exercises native OAuth/MCP, the private GitHub fixture, read recovery, recovered native write, late webhook race, replay without a second event/job, bad OIDC claims, mixed Forum/Complaints bulk, and private-payload exclusion.
+- The five requested aggregate sample labels exist. Their recovered-dispatch call-class accounting remains the already-recorded I-F02 and is not duplicated as a new finding here.
+- The standard coordinator CI path would include unit/type/lint/build plus PostgreSQL migrations/database tests/runtime privilege probes; the separate acceptance workflow checks out the exact PR-event head and exercises the built Worker fixture.
+- The real hosted GitHub Actions job/OIDC token, account quota/hard stop and production permissions remain explicitly Stage-6 external checks. Their absence from current local runtime tests is therefore not a Stage-I defect.
+- Tests/CI/acceptance have not been executed during this review; this block evaluates source coverage only, as required before source-clean CI.
+
+### Result
+
+I-R5 is **HOLD** with three additional current-Stage-I coverage defects:
+I-F03, I-F04 and I-F05. Together with I-F01/I-F02, five findings are now accumulated.
+Do not hand them off separately. Continue with I-R6 reverse-consumer/blast-radius/final
+source synthesis. CI/acceptance remains forbidden.
