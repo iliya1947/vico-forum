@@ -33,6 +33,7 @@ import { createP3ResourceDownload } from "./resource-download";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { MAX_AUTOMATIC_POST_TRANSLATION_SEMANTIC_CHARACTERS } from "../../localization/content-generation-policy";
 import { createTranslationRuntime } from "../../localization/runtime";
+import type { UiKey } from "../../localization/catalog";
 
 // Product modules are cached across this jsdom file. Install a stable, fail-closed
 // fetch entry before *any* imports can initialize the Better Auth singleton.
@@ -80,7 +81,10 @@ afterEach(()=>{
 const origin=window.location.origin;
 const topicPath=(id:string)=>"/en/topics/"+encodeURIComponent(id);
 const reviewPath=topicPath("preview-review-topic");
-function element<T extends HTMLElement=HTMLElement>(selector:string,parent:ParentNode=document):T{
+// Only the DOM query methods are needed here, not the ambient mutation API
+// shared with Cloudflare HTMLRewriter.
+type QueryRoot=Pick<Document,"querySelector"|"querySelectorAll">;
+function element<T extends HTMLElement=HTMLElement>(selector:string,parent:QueryRoot=document):T{
   const node=parent.querySelector<T>(selector);
   if(!node)throw new Error("Missing actual UI control: "+selector);
   return node;
@@ -88,10 +92,20 @@ function element<T extends HTMLElement=HTMLElement>(selector:string,parent:Paren
 async function visible<T extends HTMLElement=HTMLElement>(selector:string){
   return waitFor(()=>{const node=element<T>(selector);expect(node).toBeVisible();return node;},{timeout:10_000});
 }
-const submit=(form:HTMLElement,label:string)=>within(form).getByRole("button",{name:label,exact:true});
+// HTMLSelectElement has its own remove overload; use a real DOM subtype
+// check rather than forcing it through the HTMLElement generic constraint.
+function selectElement(selector:string,parent:QueryRoot=document):HTMLSelectElement{
+  const node=parent.querySelector(selector);
+  if(!(node instanceof HTMLSelectElement))throw new Error("Missing actual select control: "+selector);
+  return node;
+}
+async function visibleSelect(selector:string){
+  return waitFor(()=>{const node=selectElement(selector);expect(node).toBeVisible();return node;},{timeout:10_000});
+}
+const submit=(form:HTMLElement,label:string)=>within(form).getByRole("button",{name:label});
 const advanced=(form:HTMLElement)=>{
   const editor=element(".markdown-editor",form);
-  if(editor.dataset.authoring==="simple")fireEvent.click(within(form).getByRole("button",{name:"Advanced",exact:true}));
+  if(editor.dataset.authoring==="simple")fireEvent.click(within(form).getByRole("button",{name:"Advanced"}));
   expect(editor).toHaveAttribute("data-authoring","advanced");
   return editor;
 };
@@ -181,7 +195,10 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     const revoked=vi.fn<(url:string)=>void>();
     const download=createP3ResourceDownload(origin,{
       fetch:(input,init)=>window.fetch(input,init),
-      createObjectURL:blob=>{const url="blob:download/"+(downloaded.length+1);downloaded.push({blob,url});return url;},
+      createObjectURL:blob=>{
+        if(!("size" in blob))throw new Error("Expected a Blob, not a MediaSource");
+        const url="blob:download/"+(downloaded.length+1);downloaded.push({blob,url});return url;
+      },
       revokeObjectURL:revoked,save,
     },async()=>{
       const {session}=await flow.runtime.getSession(new Headers());
@@ -214,7 +231,7 @@ type AuthorizationData=Awaited<ReturnType<typeof import("../../routes/authorizat
 type CategoryData=Awaited<ReturnType<typeof import("../../routes/admin-category").loader>>["data"];
 type SectionData=Awaited<ReturnType<typeof import("../../routes/admin-section").loader>>["data"];
 
-function intentForm(intent:string,parent:ParentNode=document,fields:Record<string,string>={}){
+function intentForm(intent:string,parent:QueryRoot=document,fields:Record<string,string>={}){
   const forms=Array.from(parent.querySelectorAll<HTMLFormElement>("form"));
   const form=forms.find(form=>Array.from(form.querySelectorAll<HTMLInputElement>('input[name="intent"]')).some(input=>input.value===intent)
     &&Object.entries(fields).every(([name,value])=>Array.from(form.querySelectorAll<HTMLInputElement>("input"))
@@ -357,7 +374,7 @@ describe("P3 real Complaint and Attention interactions",()=>{
       const resolution=await waitFor(()=>intentForm("resolve"));
       expect(appealReview().appeal).toMatchObject({status:"pending",argument:"P3 participant appeal"});
       expect(appealReview().appeal).not.toHaveProperty("appellant");
-      const expand=within(await visible(".complaint-review")).getByRole("button",{name:"Show full message",exact:true});
+      const expand=within(await visible(".complaint-review")).getByRole("button",{name:"Show full message"});
       const appealContext=expand.closest("li")!;
       expect(appealContext.querySelector(".complaint-review-source")).toBeNull();
       fireEvent.click(expand);
@@ -587,7 +604,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       expect(element("button[type=submit]",create)).toBeDisabled();
       fireEvent.change(input,{target:{value:"P3 new category"}});
       await clickSubmit(create);
-      const categoryLink=await waitFor(()=>within(element(".admin-forum-objects")).getByRole("link",{name:"P3 new category",exact:true}));
+      const categoryLink=await waitFor(()=>within(element(".admin-forum-objects")).getByRole("link",{name:"P3 new category"}));
       const categoryPath=categoryLink.getAttribute("href")!;
       fireEvent.click(categoryLink);
       await visible("#admin-category-heading");
@@ -616,7 +633,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       await clickSubmit(intentForm("reorderSection"),'button[value="down"]');
       await waitFor(()=>expect(section().structureVersion).toBe("7"));
       const reparent=intentForm("moveSection");
-      const select=element<HTMLSelectElement>('select[name="targetCategoryId"]',reparent);
+      const select=selectElement('select[name="targetCategoryId"]',reparent);
       await waitFor(()=>expect(Array.from(select.options).map(option=>option.value)).toContain("projects-category"));
       fireEvent.change(select,{target:{value:"projects-category"}});
       await clickSubmit(reparent);
@@ -626,7 +643,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       await f.go("/en/admin/forum/topics/"+P0_TOPIC_ID);
       const tools=await openTools(".topic-admin-tools");
       fireEvent.click(element(".topic-move-control > button",tools));
-      const picker=await visible<HTMLSelectElement>('.topic-move-form select[name="targetSectionId"]');
+      const picker=await visibleSelect('.topic-move-form select[name="targetSectionId"]');
       await waitFor(()=>{expect(picker).toBeEnabled();expect(Array.from(picker.options).map(option=>option.value)).toContain(firstId);});
       fireEvent.change(picker,{target:{value:firstId}});
       await clickSubmit(intentForm("moveTopic"));
@@ -827,7 +844,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       fireEvent.click(dark);
       expect(document.documentElement.dataset.theme).toBe("dark");
       expect(localStorage.getItem("vico-theme")).toBe("dark");
-      const mode=element<HTMLSelectElement>("#settings-editor-mode");
+      const mode=selectElement("#settings-editor-mode");
       await waitFor(()=>expect(mode).toBeEnabled());
       fireEvent.change(mode,{target:{value:"advanced"}});
       fireEvent.change(element("#settings-editor-spellcheck"),{target:{value:"false"}});
@@ -839,7 +856,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(localStorage.getItem("vico:editor:spellcheck:"+accountId)).toBe("false");
       expect(localStorage.getItem("vico:editor:code-wrap:"+accountId)).toBe("true");
       expect(localStorage.getItem("vico:editor:code-lines:"+accountId)).toBe("true");
-      const locale=element<HTMLSelectElement>("#settings-preferred-locale");
+      const locale=selectElement("#settings-preferred-locale");
       fireEvent.change(locale,{target:{value:"he"}});
       fireEvent.click(element(".settings-locale-form button[type=submit]"));
       await waitFor(()=>{
@@ -925,7 +942,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
         expect(element(".settings-registration > p[role=status]")).toBeInTheDocument();
       },{timeout:10_000});
       fireEvent.click(await visible('.settings-panel-nav a[href="/en/settings/administrator"]'));
-      const density=await visible<HTMLSelectElement>("#settings-admin-density");
+      const density=await visibleSelect("#settings-admin-density");
       await waitFor(()=>expect(density).toBeEnabled());
       fireEvent.change(density,{target:{value:"compact"}});
       fireEvent.change(element("#settings-admin-entry"),{target:{value:"default"}});
@@ -1056,7 +1073,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       function presentation(mode:"Preview"|"Split"|"Markdown"){
         const menu=element<HTMLDetailsElement>(".markdown-editor-preview-menu",form);
         if(!menu.open)fireEvent.click(element("summary",menu));
-        fireEvent.click(within(menu).getByRole("button",{name:mode,exact:true}));
+        fireEvent.click(within(menu).getByRole("button",{name:mode}));
       }
       presentation("Preview");
       expect(editor).toHaveAttribute("data-mode","preview");
@@ -1070,11 +1087,11 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(spoiler.open).toBe(true);
       presentation("Markdown");
       expect(editor).toHaveAttribute("data-mode","write");
-      fireEvent.click(within(form).getByRole("button",{name:"Full screen",exact:true}));
+      fireEvent.click(within(form).getByRole("button",{name:"Full screen"}));
       expect(editor).toHaveClass("is-fullscreen");
       fireEvent.keyDown(editor,{key:"Escape"});
       expect(editor).not.toHaveClass("is-fullscreen");
-      fireEvent.click(within(form).getByRole("button",{name:"Simple",exact:true}));
+      fireEvent.click(within(form).getByRole("button",{name:"Simple"}));
       expect(editor).toHaveAttribute("data-authoring","simple");
       advanced(form);
       expect(textarea.value).toBe(text);
@@ -1092,7 +1109,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await pressSubmit(element("form",titleEditor),"Save changes");
       await waitFor(()=>expect(f.currentTopic().title.originalContent).toBe("P3 revised title"),{timeout:10_000});
       const original=element("[id="+JSON.stringify("post-"+first.id)+"]");
-      fireEvent.click(within(original).getByRole("button",{name:"Quote entire message",exact:true}));
+      fireEvent.click(within(original).getByRole("button",{name:"Quote entire message"}));
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
       const quoted=element<HTMLTextAreaElement>("#reply-body",reply).value;
@@ -1107,7 +1124,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(published.parentPostId).toBe(first.id);
       expect(f.router.state.location.hash).toBe("#post-"+encodeURIComponent(published.id));
       expect(published.body.originalContent).toContain("P3 quoted response");
-      fireEvent.click(within(element("[id="+JSON.stringify("post-"+published.id)+"]")).getByRole("button",{name:"Edit",exact:true}));
+      fireEvent.click(within(element("[id="+JSON.stringify("post-"+published.id)+"]")).getByRole("button",{name:"Edit"}));
       const edit=await visible<HTMLFormElement>("form.topic-post-edit-form");
       advanced(edit);
       source(edit,"edit-post-"+published.id,"P3 edited response");
@@ -1155,7 +1172,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
       await f.go(reviewPath);
       const collapsed=await visible("#post-preview-review-reply [data-filtered-post]");
-      fireEvent.click(within(collapsed).getByRole("button",{name:"Show message",exact:true}));
+      fireEvent.click(within(collapsed).getByRole("button",{name:"Show message"}));
       await visible("#post-preview-review-reply [data-message-body]");
       expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
       await f.go("/en/notifications");
@@ -1197,14 +1214,14 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       input.focus();input.setSelectionRange(input.value.length,input.value.length);
       fireEvent.select(input);
       const suggestions=await visible(".markdown-editor-mentions");
-      fireEvent.click(within(suggestions).getByRole("button",{name:"Preview moderator",exact:true}));
+      fireEvent.click(within(suggestions).getByRole("button",{name:"Preview moderator"}));
       const mention=element<HTMLInputElement>('input[name="body"]',reply).value;
       expect(publishedMentionRecipients(mention)).toEqual([f.baseline.actorIds.moderator]);
       input.focus();input.setSelectionRange(input.value.length,input.value.length);
       fireEvent.select(input);
       const extra=element<HTMLDetailsElement>('.markdown-editor-extra-menu:has(summary[aria-label="More tools"])',reply);
       if(!extra.open)fireEvent.click(element("summary",extra));
-      fireEvent.click(within(extra).getByRole("button",{name:"Paste as code",exact:true}));
+      fireEvent.click(within(extra).getByRole("button",{name:"Paste as code"}));
       await waitFor(()=>expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText));
       expect(readText).toHaveBeenCalledTimes(1);
       const body=element<HTMLInputElement>('input[name="body"]',reply).value;
@@ -1223,10 +1240,10 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       const failed=await visible(".markdown-editor-attachment.is-error");
       expect(failed).toHaveTextContent("The file contents do not match a valid supported file of this type.");
       expect(submit(reply,"Post reply")).toBeDisabled();
-      fireEvent.click(within(failed).getByRole("button",{name:"Retry",exact:true}));
+      fireEvent.click(within(failed).getByRole("button",{name:"Retry"}));
       expect(element(".markdown-editor-attachment.is-uploading",reply)).toBeInTheDocument();
       const again=await visible(".markdown-editor-attachment.is-error");
-      fireEvent.click(within(again).getByRole("button",{name:"Remove",exact:true}));
+      fireEvent.click(within(again).getByRole("button",{name:"Remove"}));
       expect(element<HTMLInputElement>('input[name="body"]',reply).value).toContain(clipboardText);
       await pressSubmit(reply,"Post reply");
       await waitFor(()=>expect(f.currentTopic().posts).toHaveLength(2),{timeout:10_000});
@@ -1235,9 +1252,9 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       expect(post.attachments).toEqual([{id:selected[0],fileName:file.name,byteSize:file.size,detectedType:"text"}]);
       expect(publishedMentionRecipients(post.body.originalContent)).toEqual([f.baseline.actorIds.moderator]);
       const rendered=element("[id="+JSON.stringify("post-"+post.id)+"]");
-      const link=within(rendered).getByRole("link",{name:"Preview moderator",exact:true}) as HTMLAnchorElement;
+      const link=within(rendered).getByRole("link",{name:"Preview moderator"}) as HTMLAnchorElement;
       expect(new URL(link.href).searchParams.get("path")).toBe("/en/users/"+f.baseline.actorIds.moderator);
-      fireEvent.click(within(rendered).getByRole("button",{name:"Copy code",exact:true}));
+      fireEvent.click(within(rendered).getByRole("button",{name:"Copy code"}));
       await waitFor(()=>expect(writeText).toHaveBeenCalledWith(clipboardText));
       const textAttachment=element(".topic-message-attachments .forum-attachment-display",rendered);
       const downloadLink=element<HTMLAnchorElement>("a[download]",textAttachment);
@@ -1285,11 +1302,11 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       const answer=f.currentTopic().posts[1]!;
       const best=await visible<HTMLDetailsElement>(".topic-best-answer-tools");
       fireEvent.click(element("summary",best));
-      fireEvent.click(within(best).getByRole("button",{name:"Message #2",exact:true}));
+      fireEvent.click(within(best).getByRole("button",{name:"Message #2"}));
       const prompt=await visible(".solution-confirmation");
       expect(f.currentTopic().bestAnswerPostId).toBe(answer.id);
       expect(f.currentTopic().isSolved).toBe(false);
-      fireEvent.click(within(prompt).getByRole("button",{name:"Yes, mark as solved",exact:true}));
+      fireEvent.click(within(prompt).getByRole("button",{name:"Yes, mark as solved"}));
       await waitFor(()=>expect(f.currentTopic().isSolved).toBe(true),{timeout:10_000});
       expect((await f.read(reader=>reader.readHelpSolutionsSolved()))?.questions.map(row=>row.id)).toContain(created.id);
       expect(f.router.state.errors).toBeNull();
@@ -1468,7 +1485,7 @@ describe("P3 real Help Signals and Security Attention",()=>{
       fireEvent.change(fileInput,{target:{files:[file]}});
       const failure=await visible(".markdown-editor-attachment.is-error");
       expect(failure).toHaveTextContent("The file contents do not match a valid supported file of this type.");
-      fireEvent.click(within(failure).getByRole("button",{name:"Remove",exact:true}));
+      fireEvent.click(within(failure).getByRole("button",{name:"Remove"}));
       await act(async()=>{await f.router.navigate(securityPath);});
       await visible('.system-state[data-status="403"]');
       await act(async()=>{
@@ -1636,7 +1653,7 @@ describe("P3 real Owner interactions",()=>{
       await visible("[data-owner-overview]");
       await link(events+"?area=forum",'[data-overview-area="forum"]');
       const filters=await visible<HTMLFormElement>("form.super-admin-history-filters");
-      expect(element<HTMLSelectElement>('select[name="area"]',filters).value).toBe("forum");
+      expect(selectElement('select[name="area"]',filters).value).toBe("forum");
       fireEvent.change(element('select[name="monitor"]',filters),{target:{value:"forum.content"}});
       await clickSubmit(filters);
       await waitFor(()=>{
@@ -2042,7 +2059,7 @@ describe("P3 canonical Auth and mail interactions",()=>{
         expect(account().pendingEmailChange?.phase).toBe(phase);
         const token=proof(f.flow.runtime.emailChangeProofFor(id));
         await f.go(accountPath+"#"+new URLSearchParams({purpose:"email-change",token}));
-        const confirm=await waitFor(()=>within(element('section[aria-labelledby="account-email-heading"]')).getByRole("button",{name:"Confirm email change",exact:true}));
+        const confirm=await waitFor(()=>within(element('section[aria-labelledby="account-email-heading"]')).getByRole("button",{name:"Confirm email change"}));
         expect(browserAddress().read().hash).toBe("");
         await waitFor(()=>expect(confirm).toBeEnabled());
         fireEvent.click(confirm);
@@ -2052,7 +2069,7 @@ describe("P3 canonical Auth and mail interactions",()=>{
       }
       const emailSection=await visible('section[aria-labelledby="account-email-heading"]');
       await waitFor(()=>expect(emailSection).toHaveTextContent(newEmail));
-      const unlink=within(emailSection).getByRole("button",{name:"Disconnect Google",exact:true});
+      const unlink=within(emailSection).getByRole("button",{name:"Disconnect Google"});
       await waitFor(()=>expect(unlink).toBeEnabled());
       fireEvent.click(unlink);
       await waitFor(()=>expect(account().linkedMethods).toEqual(["password"]));
@@ -2161,7 +2178,7 @@ describe("P3 cross-cutting original screens",()=>{
   type TopicData=Awaited<ReturnType<typeof import("../../routes/topic").loader>>["data"];
   type LocaleData=Awaited<ReturnType<typeof import("../../routes/locale-boundary").loader>>;
   const topicData=(f:Awaited<ReturnType<typeof mount>>)=>f.router.state.loaderData["routes/topic"] as TopicData;
-  const t=(f:Awaited<ReturnType<typeof mount>>,key:string,options?:{seconds:number})=>createTranslationRuntime(
+  const t=(f:Awaited<ReturnType<typeof mount>>,key:Extract<UiKey<"common">,"translationPending"|"translationRetryAfter"|"translationUnavailable">,options?:{seconds:number})=>createTranslationRuntime(
     f.router.state.loaderData["routes/locale-boundary"] as LocaleData).t(key,options??{});
   const reviewTopic="preview-review-topic",postId="preview-review-post";
   const reviewIn=(locale:string)=>"/"+locale+"/topics/"+reviewTopic;
@@ -2181,7 +2198,7 @@ describe("P3 cross-cutting original screens",()=>{
       expect(document.documentElement.lang).toBe("en");
       expect(document.documentElement.dir).toBe("ltr");
       const switchLocale=async(locale:string)=>{
-        const select=await visible<HTMLSelectElement>(".language-switcher select");
+        const select=await visibleSelect(".language-switcher select");
         fireEvent.change(select,{target:{value:locale}});
         await waitFor(()=>{
           expect(f.router.state.location.pathname).toBe(reviewIn(locale));
@@ -2203,7 +2220,7 @@ describe("P3 cross-cutting original screens",()=>{
       expect(document.documentElement.dir).toBe("rtl");
       await waitFor(()=>expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en"));
       expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr");
-      await waitFor(()=>expect(element<HTMLSelectElement>(".language-switcher select").value).toBe("he"));
+      await waitFor(()=>expect(selectElement(".language-switcher select").value).toBe("he"));
       const link=element<HTMLAnchorElement>(".topic-breadcrumb-row a[href]");
       const publicUrl=new URL(link.href);
       expect(publicUrl.pathname).toBe("/preview/");
@@ -2331,7 +2348,7 @@ describe("P3 cross-cutting original screens",()=>{
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
       const textarea=element<HTMLTextAreaElement>("#reply-body",reply);
-      fireEvent.click(within(reply).getByRole("button",{name:"Cancel",exact:true}));
+      fireEvent.click(within(reply).getByRole("button",{name:"Cancel"}));
       const resume=await visible<HTMLButtonElement>(".forum-composer-resume");
       expect(resume).toHaveFocus();
       expect(reply).not.toBeVisible();
@@ -2351,7 +2368,7 @@ describe("P3 cross-cutting original screens",()=>{
       fireEvent.click(target);
       expect(element<HTMLInputElement>('input[name="parentPostId"]',reply).value).toBe("p0-first-post");
       expect(textarea).toHaveFocus();
-      fireEvent.click(within(reply).getByRole("button",{name:"Reply to topic instead",exact:true}));
+      fireEvent.click(within(reply).getByRole("button",{name:"Reply to topic instead"}));
       expect(reply.querySelector('input[name="parentPostId"]')).toBeNull();
       expect(textarea).toHaveFocus();
       if(toggle.getAttribute("aria-expanded")==="true")fireEvent.click(toggle);
@@ -2374,7 +2391,7 @@ describe("P3 cross-cutting original screens",()=>{
       const error=await visible(".markdown-editor-attachment.is-error");
       expect(error).toHaveTextContent("Attachment storage is temporarily unavailable.");
       expect(submit(reply,"Post reply")).toBeDisabled();
-      fireEvent.click(within(error).getByRole("button",{name:"Remove",exact:true}));
+      fireEvent.click(within(error).getByRole("button",{name:"Remove"}));
       await waitFor(()=>expect(reply.querySelector(".markdown-editor-attachment.is-error")).toBeNull());
       source(reply,"reply-body","P3 text remains usable during attachment outage");
       await pressSubmit(reply,"Post reply");
@@ -2764,7 +2781,7 @@ describe("P3 real permalink, selected quote and editor commands",()=>{
       await waitFor(()=>expect(element(".message-link-status.is-error",desktop)).toHaveTextContent("Could not copy link."));
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
-      const quote=within(desktop).getByRole("button",{name:"Quote",exact:true});
+      const quote=within(desktop).getByRole("button",{name:"Quote"});
       const selected=window.getSelection();
       if(!selected)throw new Error("Selection unavailable");
       selected.removeAllRanges();
@@ -2806,33 +2823,33 @@ describe("P3 real permalink, selected quote and editor commands",()=>{
       input.focus();input.setSelectionRange(0,5);fireEvent.select(input);
       fireEvent.keyDown(input,{key:"b",ctrlKey:true});
       expect(body()).toBe("**alpha** alpha");
-      fireEvent.click(within(reply).getByRole("button",{name:"Simple",exact:true}));
+      fireEvent.click(within(reply).getByRole("button",{name:"Simple"}));
       expect(editor).toHaveAttribute("data-authoring","simple");
       expect(body()).toBe("**alpha** alpha");
-      fireEvent.click(within(reply).getByRole("button",{name:"Undo",exact:true}));
+      fireEvent.click(within(reply).getByRole("button",{name:"Undo"}));
       expect(body()).toBe("alpha alpha");
       advanced(reply);
-      fireEvent.click(within(reply).getByRole("button",{name:"Redo",exact:true}));
+      fireEvent.click(within(reply).getByRole("button",{name:"Redo"}));
       expect(body()).toBe("**alpha** alpha");
       const sourceInput=element<HTMLTextAreaElement>("#reply-body",reply);
       sourceInput.focus();sourceInput.setSelectionRange(0,0);
       fireEvent.keyDown(sourceInput,{key:"f",ctrlKey:true});
       const find=await visible(".markdown-editor-find");
       fireEvent.change(element('input[aria-label="Find"]',find),{target:{value:"alpha"}});
-      fireEvent.click(within(find).getByRole("button",{name:"Find next",exact:true}));
+      fireEvent.click(within(find).getByRole("button",{name:"Find next"}));
       expect(sourceInput.value.slice(sourceInput.selectionStart,sourceInput.selectionEnd)).toBe("alpha");
       fireEvent.change(element('input[aria-label="Replace with"]',find),{target:{value:"beta"}});
-      fireEvent.click(within(find).getByRole("button",{name:"Replace all",exact:true}));
+      fireEvent.click(within(find).getByRole("button",{name:"Replace all"}));
       expect(body()).toBe("**beta** beta");
-      fireEvent.click(within(find).getByRole("button",{name:"Cancel",exact:true}));
+      fireEvent.click(within(find).getByRole("button",{name:"Cancel"}));
       expect(reply.querySelector(".markdown-editor-find")).toBeNull();
       sourceInput.focus();sourceInput.setSelectionRange(0,0);
       fireEvent.select(sourceInput);
       const tools=element<HTMLDetailsElement>('.markdown-editor-extra-menu:has(summary[aria-label="More tools"])',reply);
       if(!tools.open)fireEvent.click(element("summary",tools));
-      fireEvent.click(within(tools).getByRole("button",{name:"Right to left",exact:true}));
+      fireEvent.click(within(tools).getByRole("button",{name:"Right to left"}));
       expect(body()).toContain("{:vico-dir=rtl}");
-      fireEvent.click(within(tools).getByRole("button",{name:"Automatic",exact:true}));
+      fireEvent.click(within(tools).getByRole("button",{name:"Automatic"}));
       expect(body()).toBe("**beta** beta");
       await waitFor(()=>expect(submit(reply,"Post reply")).toBeEnabled());
       fireEvent.keyDown(sourceInput,{key:"Enter",ctrlKey:true});
