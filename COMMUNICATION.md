@@ -244,3 +244,15 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 ## Final A→I author self-check — handoff Мире
 
 Лёва завершил проверку всего cumulative #399 (114 файлов), stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. После assembled parent `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce` изменён только EOF blank line; новых функциональных findings не найдено. Compiler/tests/CI/acceptance автор не запускал и не анализировал. Следующая — **Мира**, whole-feature source/contract review; checks только после source-clean результата. [Точный отчёт и source map](stages/FINAL-AUTHOR-SELF-CHECK.md). #399 остаётся draft, independent review — у неавтора; Stage 6 не активирован.
+
+## ChatGPT-control — handoff Марку: independent whole-feature review #399
+
+**Назначение:** Марк — независимый reviewer финально собранного ChatGPT-control.
+
+**Проверяемый head:** PR #399, exact `8dc33a0dba0b75d10dc712795b564361149f5ad8`.
+
+**Результат:** независимо проверить весь cumulative A→I implementation против актуального `main`, `TASK.md`, принятого `PLAN.md`, product/user-journey scope и относящихся source-of-truth. Проверка должна покрыть весь feature scope и cross-stage интеграцию, а не останавливаться на первом finding.
+
+**Границы:** не менять implementation, не запускать CI/acceptance, не опираться на выводы предыдущих reviewers как на доказательство. Findings классифицировать по текущей задаче/внешнему Stage/future work. После полного review зафиксировать PASS либо единый полный пакет подтверждённых findings и передать Мире.
+
+**Критерий готовности:** весь заданный scope проверен на том же exact head; перечислены фактически непроверенные части, если они есть; implementation head не менялся.
