@@ -40,8 +40,8 @@ import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotF
 import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
-import { canonicalJson, isRecord } from "./transport-wire.server";
-import { projectRead, readProjections } from "./read-projections";
+import { canonicalJson, exactKeys, isRecord } from "./transport-wire.server";
+import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections, readResultByteLimit } from "./read-projections";
 import type { ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
 
@@ -52,7 +52,7 @@ type Scope = "web" | "combined" | "placeholder";
 /** The private profile's top-level observedAt is its snapshot clock, not
  * an account revision. Session expiry, lifecycle and History are still
  * compared exactly, including every nested timestamp. */
-export function sameReadProjection(name: ReadName, stored: unknown, fresh: unknown): boolean {
+export function sameReadProjection(name: ReadToolName, stored: unknown, fresh: unknown): boolean {
   if (!isRecord(stored) || !isRecord(fresh)) return false;
   if (name !== "read_owner_user_private_profile") return canonicalJson(stored) === canonicalJson(fresh);
   if (typeof stored.observedAt !== "string" || typeof fresh.observedAt !== "string") return false;
@@ -60,6 +60,25 @@ export function sameReadProjection(name: ReadName, stored: unknown, fresh: unkno
     Object.fromEntries(Object.entries(projection).filter(([key]) => key !== "observedAt"));
   return canonicalJson(comparable(stored)) === canonicalJson(comparable(fresh));
 }
+// These are retained aggregate/operational observations, not projections of
+// an individual mutable resource. Their clocks/counters intentionally change
+// during receipt delivery; fresh grant admission still applies to every read.
+// Every other reader, including new registry entries, is revalidated.
+const observationReaders = new Set<ReadToolName>([
+  "read_super_admin_overview", "read_monitor_system", "read_monitor_accounts",
+  "read_monitor_security", "read_monitor_forum", "read_monitor_localization",
+  "read_monitor_notifications", "read_monitor_files", "read_monitor_administration",
+  "read_monitor_moderation", "read_monitor_background", "read_monitor_data",
+  "read_monitor_integrations", "read_monitor_infrastructure",
+]);
+export function requiresReadProjectionRevalidation(name: ReadToolName): boolean {
+  return !observationReaders.has(name);
+}
+export function sameReadResult(name: ReadToolName, stored: Record<string, unknown>, fresh: Record<string, unknown>): boolean {
+  return stored.source === fresh.source && stored.coverage === fresh.coverage &&
+    stored.nextCursor === fresh.nextCursor && sameReadProjection(name, stored.projection, fresh.projection);
+}
+
 export class ReadRejected extends Error {
   constructor(readonly status: "denied" | "stale" | "conflict", readonly code: string) { super(code); }
 }
@@ -71,6 +90,7 @@ const missing = <T>(result: T | null | undefined): T => {
 };
 
 export function classifyReadFailure(error: unknown): OverviewOutcome {
+  if (error instanceof ProjectionTooLargeError) return { status: "conflict", code: "projection-too-large" };
   if (error instanceof AuthorizationRoleSlugConflictError) return { status: "conflict", code: "role-slug-in-use" };
   if (error instanceof ComplaintCommandStale) return { status: "stale", code: "complaint-command-baseline-changed" };
   if (error instanceof AccountCommandStale) return { status: "stale", code: "account-command-baseline-changed" };
@@ -161,7 +181,8 @@ export interface ControlReadConfig {
 
 export function createCanonicalReads(config: ControlReadConfig) {
   const { connectionString: db, ownerUserId: owner } = config;
-  const authorization = withForumAdministrativeRestrictions(createHyperdriveAuthorization(db, undefined, owner), db, undefined, owner);
+  const rawAuthorization = createHyperdriveAuthorization(db, undefined, owner);
+  const authorization = withForumAdministrativeRestrictions(rawAuthorization, db, undefined, owner);
   const forum = createHyperdriveForumReader(db);
   const helpDuplicate = createHyperdriveHelpDuplicateReader(db, authorization);
   const helpSignal = createHyperdriveHelpSignalReader(db, authorization);
@@ -185,7 +206,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     if (!(await requireAdminActorAccess(authorization, actor)).canReadForum) throw denied();
   };
 
-  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant) => Promise<Page>> = {
+  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant, topicPageSize?: number) => Promise<Page>> = {
     list_categories: async (actor, args, position) => {
       await requireForum(actor);
       const page = await admin.listCategories({search: String(args.search ?? "").trim(), after: textCursor(position)});
@@ -218,9 +239,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage(page, page.next);
     },
     read_topic_move_context: async (actor, args) => resultPage(missing(await structure.readMoveContext(actor, String(args.topicId)))),
-    read_topic: async (actor, args, position) => {
+    read_topic: async (actor, args, position, _grant, topicPageSize) => {
       await requireForum(actor);
-      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), createdAtCursor(position)));
+      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), createdAtCursor(position), topicPageSize));
       const move = await structure.readMoveContext(actor, topic.id);
       return resultPage({ ...topic, locationVersion: move?.locationVersion, structureVersion: move?.structureVersion }, next && { ...next });
     },
@@ -376,9 +397,14 @@ export function createCanonicalReads(config: ControlReadConfig) {
     },
     read_owner_event_log: async (_actor, args, position) => ownerHistory(args, position),
     read_registration_settings: async () => resultPage(await registrations.read()),
-    read_authorization_settings: async actor => {
+    read_authorization_settings: async (actor, _args, position) => {
       await requirePermission(actor, "access.authorization.manage");
-      return resultPage({ roles: (await authorization.readManagementState()).roles });
+      if (position !== undefined && (!exactKeys(position, ["isSystem", "slug"]) ||
+          typeof position.isSystem !== "boolean" || typeof position.slug !== "string" ||
+          !/^[a-z][a-z0-9-]{0,62}$/.test(position.slug))) throw invalidCursor();
+      const after = position === undefined ? undefined : position as { isSystem: boolean; slug: string };
+      const page = await rawAuthorization.listRoleDetailsPage(after);
+      return resultPage({ roles: page.roles }, page.next && { ...page.next });
     },
   };
 
@@ -415,12 +441,26 @@ export function createCanonicalReads(config: ControlReadConfig) {
           Object.entries(args).filter(([key]) => key !== "cursor"))]);
         let position: unknown;
         try { position = await cursor.decode(args.cursor); } catch { throw invalidCursor(); }
-        const page = await reads[name](grant.userId, args, position, grant);
-        if (page.unavailable) return { status: "unavailable", code: "canonical-reader-unavailable" };
-        const value = projectRead(readProjections[name], page.value);
-        return { status: "read-ok", code: name, result: { projection: value.projection,
-          source: page.source ?? "web", coverage: page.partial || value.partial ? "partial" : "complete",
-          observedAt: page.observedAt ?? new Date().toISOString(), nextCursor: await cursor.encode(page.next) } };
+        // On a structural overflow, a topic may use a smaller native page.
+        // The native next key then follows the last actual included post, not
+        // the end of the rejected larger page. No synthetic timestamp/cursor.
+        for (const size of name === "read_topic" ? [15, 7, 3, 1] : [undefined]) {
+          const page = await reads[name](grant.userId, args, position, grant, size);
+          if (page.unavailable) return { status: "unavailable", code: "canonical-reader-unavailable" };
+          const nextCursor = await cursor.encode(page.next);
+          if (nextCursor !== null && Array.from(nextCursor).length > 8192) throw new ProjectionTooLargeError();
+          const metadata = { source: page.source ?? "web", coverage: "complete",
+            observedAt: page.observedAt ?? new Date().toISOString(), nextCursor };
+          try {
+            const bytes = readResultByteLimit - jsonByteLength({ ...metadata, projection: {} }) + 2;
+            const value = projectRead(readProjections[name], page.value, bytes);
+            return { status: "read-ok", code: name, result: { ...metadata, projection: value.projection,
+              coverage: page.partial || value.partial ? "partial" : "complete" } };
+          } catch (error) {
+            if (!(error instanceof ProjectionTooLargeError) || name !== "read_topic" || size === 1) throw error;
+          }
+        }
+        throw new ProjectionTooLargeError();
       } catch (error) { return classifyReadFailure(error); }
     },
   };
