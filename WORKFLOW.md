@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final whole-feature review #399 — Pass 2/3 D–H PASS.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Durable write/replay/outcome, compound/bulk, Forum/Help/structure/Move, authorization/account и Complaints проверены; подтверждённых current-task findings нет. CI/acceptance на final head не запускались. [Текущий review](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
+**Final whole-feature source review #399 — SOURCE-CLEAN.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Pass 1/3 A–C, Pass 2/3 D–H и Pass 3/3 I + cross-stage завершены PASS; подтверждённых current-task findings нет. Финальный head отличается от принятого I только удалением одного trailing blank line в `app/forum-control/pin-command.server.ts`. Coordinator CI/acceptance на final head ещё не запускались. [Текущий review](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-После отдельной команды владельца Мира выполняет **Pass 3/3 I + cross-stage** того же whole-feature review на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`: recovery/budgets, schema/runtime privileges, migrations/manifests, fixtures/reverse consumers и итоговая агрегация всех findings с source-clean решением. Correction handoff выполняется только после завершения Pass 3. Только итоговый source-clean final head допускается к coordinator CI/acceptance.
+После отдельной команды владельца Мира запускает **coordinator CI + applicable acceptance** на том же exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. До запуска повторно сверить exact head/base и текущий main. Если head изменился — сначала проверить новый delta; если нет — запускать проверки без дополнительной source-диагностики. Независимая whole-feature проверка назначается только после успешного coordinator runtime checkpoint. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
