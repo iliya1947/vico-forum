@@ -446,6 +446,40 @@ def run():
                     return value
                 sleep(min(1.0, remaining))
 
+        def listed_tools(bearer):
+            # MCP 2025-11-25 ListToolsResult/Tool schema, restricted to the
+            # actual emitted descriptor fields. No validator/network dependency.
+            # https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.json
+            reply = mcp(bearer, "tools/list", {})
+            assert reply.status == 200
+            result = reply.json()["result"]
+            assert isinstance(result, dict) and isinstance(result["tools"], list)
+            assert "nextCursor" not in result  # this fixture returns the complete catalog
+            assert "_meta" not in result or isinstance(result["_meta"], dict)
+            for tool in result["tools"]:
+                assert isinstance(tool, dict) and isinstance(tool["name"], str)
+                assert set(tool) <= {"name", "title", "description", "inputSchema", "outputSchema", "annotations", "_meta"}
+                for key in ("title", "description"):
+                    assert key not in tool or isinstance(tool[key], str)
+                assert "_meta" not in tool or isinstance(tool["_meta"], dict)
+                if "annotations" in tool:
+                    annotations = tool["annotations"]
+                    assert isinstance(annotations, dict)
+                    assert "title" not in annotations or isinstance(annotations["title"], str)
+                    for key in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
+                        assert key not in annotations or type(annotations[key]) is bool
+                for key in ("inputSchema", "outputSchema"):
+                    schema = tool[key]
+                    assert isinstance(schema, dict) and schema.get("type") == "object"
+                    assert "$schema" not in schema or isinstance(schema["$schema"], str)
+                    if "properties" in schema:
+                        assert isinstance(schema["properties"], dict)
+                        assert all(isinstance(value, dict) for value in schema["properties"].values())
+                    if "required" in schema:
+                        assert isinstance(schema["required"], list)
+                        assert all(isinstance(value, str) for value in schema["required"])
+            return result["tools"]
+
         owner = context()
         page = owner.new_page()
         # Start from a guest authorize navigation and continue the signed
@@ -463,7 +497,7 @@ def run():
 
         diagnose = True
         diagnostic("stage-b-list-tools")
-        listed = mcp(read_token, "tools/list", {}).json()["result"]["tools"]
+        listed = listed_tools(read_token)
         tool_names = [x["name"] for x in listed]
         assert len(tool_names) == len(set(tool_names))
         assert {"read_admin_overview", "read_request_status", "read_owner_event_log", "read_complaint_review",
@@ -511,7 +545,10 @@ def run():
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER canonical-overview-through-github-receipt", flush=True)
         diagnose = False
-        names = [x["name"] for x in mcp(both["access_token"], "tools/list", {}).json()["result"]["tools"]]
+        all_listed = listed_tools(both["access_token"])
+        names = [x["name"] for x in all_listed]
+        all_by_name = {tool["name"]: tool for tool in all_listed}
+        assert all(all_by_name.get(tool["name"]) == tool for tool in listed)
         assert len(names) == len(set(names))
         assert {"pin_topic", "unpin_topic"} <= set(names)
         assert {"close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale"} <= set(names)
@@ -1222,6 +1259,59 @@ def run():
         assert all("stage-f-private-move-reason" not in c["body"] and "stage-f-move-hidden-private-title" not in c["body"] for c in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-f-native-topic-move", flush=True)
+        reset_introspection_budget()
+
+        # M-03: two ordinary topics share the structure read baseline, not
+        # a structure mutation. The existing compound checks above retain
+        # the write -> Move causal edge and exact native CAS.
+        def move_group(topic_id, section_id):
+            return [("move_topic", {"topicId": topic_id, "targetSectionId": section_id})]
+
+        def bulk_moves(first_destination, second_destination):
+            reset_introspection_budget()
+            return prepare_group("bulk", [move_group(visible_topic, first_destination),
+                move_group(hidden_topic, second_destination)])
+
+        def execute_bulk_move(task, index):
+            reset_introspection_budget()
+            return call_write("move_topic", coords(task, index, 0))
+
+        independent_moves = bulk_moves("stage-b-section", "stage-b-section")
+        first_move = execute_bulk_move(independent_moves, 0)
+        second_move = execute_bulk_move(independent_moves, 1)
+        for result, topic_id in [(first_move, visible_topic), (second_move, hidden_topic)]:
+            assert result["status"] == "committed" and result["changed"] is True
+            assert result["target"] == {"kind": "topic", "id": topic_id}
+            assert result["currentSectionId"] == "stage-b-section"
+        assert first_move["structureVersion"] == second_move["structureVersion"]
+        reset_introspection_budget()
+        assert states(progress(independent_moves)) == [["committed"], ["committed"]]
+
+        stale_one = bulk_moves(destination, sid)
+        reset_introspection_budget()
+        intervening = structure_write("move_topic", {"topicId": visible_topic, "targetSectionId": sid})
+        assert intervening["changed"] is True
+        assert execute_bulk_move(stale_one, 0)["status"] == "stale"
+        independent = execute_bulk_move(stale_one, 1)
+        assert independent["status"] == "committed" and independent["changed"] is True
+        assert independent["currentSectionId"] == sid
+        reset_introspection_budget()
+        assert states(progress(stale_one)) == [["stale"], ["committed"]]
+
+        stale_structure = bulk_moves("stage-b-section", "stage-b-section")
+        reset_introspection_budget()
+        changed_structure = structure_write("rename_category", {"categoryId": bid, "name": "Final correction Move baseline"})
+        assert changed_structure["changed"] is True
+        assert execute_bulk_move(stale_structure, 0)["status"] == "stale"
+        assert execute_bulk_move(stale_structure, 1)["status"] == "stale"
+        reset_introspection_budget()
+        assert states(progress(stale_structure)) == [["stale"], ["stale"]]
+        for topic_id in (visible_topic, hidden_topic):
+            reset_introspection_budget()
+            actual_move_context = completed_tool("read_topic_move_context", {"topicId": topic_id})["result"]["projection"]
+            assert actual_move_context["currentSection"]["id"] == sid
+            assert actual_move_context["structureVersion"] == changed_structure["version"]
+        print("FORUM_CONTROL_BROWSER final-independent-moves", flush=True)
         reset_introspection_budget()
 
         # Stage G: the real OAuth/MCP/GitHub route and native web actions
