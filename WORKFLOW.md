@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final whole-feature source review #399 — SOURCE-CLEAN.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Pass 1/3 A–C, Pass 2/3 D–H и Pass 3/3 I + cross-stage завершены PASS; подтверждённых current-task findings нет. Финальный head отличается от принятого I только удалением одного trailing blank line в `app/forum-control/pin-command.server.ts`. Coordinator CI/acceptance на final head ещё не запускались. [Текущий review](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
+**Coordinator runtime checkpoint #399 — BLOCKED внешним GitHub Actions incident.** Source review остаётся SOURCE-CLEAN на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Мира запустила main CI `46974195241` и 21 applicable acceptance на том же head; все 22 target runs созданы, но ни один job не получил runner и все остаются queued. Runtime PASS/FAIL не установлен. Дубликаты не запускать; следующий шаг — сначала проверить существующие queued runs. Stage 6 закрыт. [Review/checkpoint](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-После отдельной команды владельца Мира запускает **coordinator CI + applicable acceptance** на том же exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. До запуска повторно сверить exact head/base и текущий main. Если head изменился — сначала проверить новый delta; если нет — запускать проверки без дополнительной source-диагностики. Независимая whole-feature проверка назначается только после успешного coordinator runtime checkpoint. Stage 6 не активировать.
+После следующей команды владельца Мира сначала проверяет существующие exact-head runs: CI `46974195241` и уже созданные applicable acceptance. Если они завершились — разобрать результаты и дать coordinator runtime checkpoint. Если они всё ещё queued из-за GitHub Actions incident — не создавать дубликаты и зафиксировать продолжающийся внешний blocker. При terminal infrastructure cancellation/failure сначала установить причину, затем решать о точечном rerun. Независимая whole-feature проверка назначается только после успешного coordinator runtime PASS.
 
 ## Независимая финальная проверка
 
