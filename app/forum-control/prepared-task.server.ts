@@ -33,8 +33,11 @@ const strings = (value: unknown): value is string[] => Array.isArray(value) && v
 // Authorization writes invalidate the global revision read by measure preparation.
 // Two measure reads of that revision are not a dependency on each other.
 export const authorizationReadDependency = "authorization:read";
+// Move reads the shared container baseline but writes only its own topic.
+export const forumStructureReadDependency = "forum-structure:read";
 export function taskDependenciesConflict(left: Iterable<string>, right: readonly string[]): boolean {
-  const pairs = [[authorizationReadDependency, "authorization"], ["complaint-priority-settings:read", "complaint-priority-settings"]] as const;
+  const pairs = [[authorizationReadDependency, "authorization"], ["complaint-priority-settings:read", "complaint-priority-settings"],
+    [forumStructureReadDependency, "forum-structure"]] as const;
   return Array.from(left).some(key => {
     const read = pairs.find(([name]) => name === key);
     if (read) return right.includes(read[1]);
