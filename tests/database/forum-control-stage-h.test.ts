@@ -30,7 +30,7 @@ function fixture(schema: string) {
   const db = new Client({ connectionString: scoped.href }), pool = new Pool({ connectionString: scoped.href });
   const auth = createAuthorizationCapability(new PostgresAuthorizationRepository(pool, owner));
   return { schema, db, pool, url: scoped.href, service: new ComplaintsService(new DrizzleComplaintsRepository(drizzle(db), { tenMinutes: 10000, day: 10000 }), auth),
-    forum: new DrizzleForumRepository(drizzle(db), { cooldownMs: 0, now: () => new Date() }) };
+    forum: new DrizzleForumRepository(drizzle(db), { cooldownMs: 0, now: () => new Date() }, undefined, undefined, owner) };
 }
 const web = fixture("forum_control_h_web"), mcp = fixture("forum_control_h_mcp");
 const store = new PostgresOverviewRequests(mcp.db, config);
@@ -274,7 +274,7 @@ describe("Stage H real preflight, native writers and atomic request receipts", (
     await mcp.db.query("insert into forum_post_revisions(id,post_id,author_id,original_content,source_locale) values($1,$2,$3,'new live text','en')", [edited, postId, owner]);
     await mcp.db.query("update forum_posts set current_revision_id=$1 where id=$2", [edited, postId]);
     await mcp.db.query("delete from forum_post_attachments where post_id=$1", [postId]); await mcp.db.query("commit");
-    await mcp.forum.setPostVisibility({ topicId, postId, actorId: owner, hidden: true, reason: "Hide live source", expectedVisibilityVersion: 0, expectedRevisionId: edited });
+    expect(await mcp.forum.setPostVisibility({ topicId, postId, actorId: owner, hidden: true, reason: "Hide live source", expectedVisibilityVersion: 0, expectedRevisionId: edited })).toEqual({ hidden: true, visibilityVersion: 1, changed: true });
     expect(await dispatch(prepared)).toMatchObject({ status: "committed" });
     expect((await mcp.db.query("select * from forum_complaint_evidence_attachments where attachment_id=$1", [attachmentId])).rows).toEqual(retained);
     const admitted = await reads.read("read_complaint_evidence", { caseId, attachmentId }, grant);
