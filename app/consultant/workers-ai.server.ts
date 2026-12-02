@@ -25,6 +25,22 @@ export function utf8Prefix(text: string, maximum: number): string {
   }
   return result;
 }
+/** Fixed per-kind allocation, independent of the account's framing envelope.
+ * A long tag inventory or question must not crowd out the visible best answer.
+ * Reserve room for primary evidence, tags and the deterministic reply prefix.
+ * The resulting UTF-8 payload still passes the existing token/cost gate. */
+function boundedDocumentInput(parts: readonly RetrievalInputPart[]): string {
+  const title = parts.find(p => p.kind === "title")?.text ?? "";
+  const primary = ["question", "best-answer"].flatMap(kind => {
+    const part = parts.find(p => p.kind === kind);
+    return part ? [part.text] : [];
+  });
+  const primaryLimit = primary.length === 2 ? 240 : 360;
+  const tags = utf8Prefix(parts.filter(p => p.kind === "tag").map(p => p.text).join("\n"), 120);
+  const body = [...primary.map(text => utf8Prefix(text, primaryLimit)), tags,
+    ...parts.filter(p => p.kind === "reply").map(p => p.text)].filter(text => text.trim()).join("\n");
+  return "title: " + utf8Prefix(title, 160) + " | text: " + utf8Prefix(body, 650);
+}
 function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : null;
 }
@@ -301,8 +317,7 @@ export class WorkersAiProvider {
 
   private async documentEmbedding(parts: readonly RetrievalInputPart[], context?: RetrievalDocumentContext): Promise<readonly number[]> {
     if (!context || !parts.length || parts.length > 17 || parts.some(part => unsuitableText(part.text))) return [];
-    const title = parts.find(p => p.kind === "title")?.text ?? "";
-    const text = "title: " + utf8Prefix(title, 160) + " | text: " + utf8Prefix(parts.filter(p => p.kind !== "title").map(p => p.text).join("\n"), 650);
+    const text = boundedDocumentInput(parts);
     const tokens = encoder.encode(text).length + this.policy.framingTokens;
     if (tokens > 1000) return [];
     const value = await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" }, tokens, 0,

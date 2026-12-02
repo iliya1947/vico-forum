@@ -199,6 +199,40 @@ describe("Workers AI hard boundary", () => {
     expect(t.run.mock.calls[0][1]).toEqual({ input: ["title: OAuth | text: "], dimensions: 256, encoding_format: "float" });
   });
 
+  it.each(["both", "question", "best-answer", "neither"] as const)(
+    "keeps primary document evidence ahead of a long tag inventory (%s)", async primary => {
+      const t = setup();
+      const title = { kind: "title" as const, locale: "en", text: "TITLE " + "🧪".repeat(100) };
+      const tags = Array.from({ length: 10 }, (_, i) => ({ kind: "tag" as const, locale: null, text: "tag-" + i + "-" + "界".repeat(40) }));
+      const question = { kind: "question" as const, locale: "he", text: "QUESTION EPIPE " + "א".repeat(300) };
+      const answer = { kind: "best-answer" as const, locale: "ru", text: "ANSWER redirect_uri " + "я".repeat(300) };
+      const replies = Array.from({ length: 4 }, (_, i) => ({ kind: "reply" as const, locale: "en", text: "REPLY-" + i + " " + "界".repeat(150) }));
+      const parts = [title, ...tags, ...(primary === "both" || primary === "question" ? [question] : []),
+        ...(primary === "both" || primary === "best-answer" ? [answer] : []), ...replies];
+      expect(await t.provider.embed(parts, { occurrence: "long-document", revalidate: async () => true })).toEqual(vector);
+      expect(t.run).toHaveBeenCalledOnce();
+      const input = t.run.mock.calls[0][1].input as string[];
+      expect(input).toHaveLength(1);
+      const text = input[0];
+      const bytes = new TextEncoder();
+      expect(text).toMatch(/^title: TITLE /u);
+      const [heading, body] = text.split(" | text: ");
+      expect(bytes.encode(heading.slice("title: ".length)).length).toBeLessThanOrEqual(160);
+      expect(bytes.encode(body).length).toBeLessThanOrEqual(650);
+      expect(text).not.toContain("\uFFFD");
+      expect(body).toContain("tag-0-");
+      expect(body).toContain("REPLY-0");
+      if (primary === "both" || primary === "question") expect(body.indexOf("QUESTION EPIPE")).toBe(0);
+      else expect(body).not.toContain("QUESTION EPIPE");
+      if (primary === "both" || primary === "best-answer") {
+        expect(body.indexOf("ANSWER redirect_uri")).toBeGreaterThanOrEqual(0);
+        expect(body.indexOf("ANSWER redirect_uri")).toBeLessThan(body.indexOf("tag-0-"));
+      } else expect(body).not.toContain("ANSWER redirect_uri");
+      expect(body.indexOf("tag-0-")).toBeLessThan(body.indexOf("REPLY-0"));
+      expect(vi.mocked(t.admission.reserve).mock.calls[0][0].microNeurons)
+        .toBe((bytes.encode(text).length + policy.framingTokens) * 154);
+    });
+
   it("fences late authorization when the enclosing consultation has already finished", async () => {
     const t = setup();
     t.provider.bindTurn("consultation", "turn");
