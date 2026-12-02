@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (residual Typecheck correction), Draft #412** exact `ac073ad847cb7c772d10e9854516871dd88f7dc7`. Mira completed corrected-head source review; coordinator CI `46791363075` found one residual strict-i18n Typecheck defect. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`. Residual strict-i18n correction addressed; corrected-head review and full CI pending. P3 HOLD until coordinator PASS.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -202,8 +202,10 @@ Coordinator CI `46791363075`:
 - The remaining diagnostic is the same strict-i18n helper class: the helper unions three keys but passes `options ?? {}`; `translationRetryAfter` requires `{ seconds }` while `translationPending` and `translationUnavailable` require no interpolation options. The union therefore cannot satisfy the strict i18next overload.
 - The Typecheck log contains no other diagnostics. Downstream P0/P1 import proofs, Test, production/UI-preview builds and checks after Typecheck were skipped and remain unverified on P3.
 
-**Lena correction assignment:** correct this one typed helper boundary so the `translationRetryAfter` path supplies its required `seconds` options and the two non-interpolated keys are called without fabricated options. Preserve current test semantics and strict key checking; no `any`, unchecked cast, suppression or scope expansion. Source-check the corrective diff and hand a new stable exact #412 head to Mira. **Do not run CI.**
 
-After Lena handoff, Mira re-reviews the new exact head/blast radius and reruns full CI. If that run advances into Test/build failures, Mira must diagnose the complete available layer before any further correction handoff.
+### P3 residual strict-i18n correction handoff — Лена → Мира
 
-**P3 coordinator status: HOLD. P4/P5/Stage 6 not started.**
+- Stable #412 exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`, accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Correction diff from `ac073ad847cb7c772d10e9854516871dd88f7dc7`: one existing test file, +6 −7; whole P3 48 files / 66 commits.
+- Removed the helper that erased the relationship between translation key and interpolation options. The replacement returns the existing typed i18next instance; all five calls use literal catalog keys directly. Four calls with translationPending/translationUnavailable use no options; translationRetryAfter retains {seconds:60}. Existing four text assertions, other assertions, and production code are unchanged.
+- Inspected the entire corrective diff, all affected call sites, catalog entries, createTranslationRuntime return type and strict module augmentation. No type suppression, unchecked key cast, dependency or P4 changes. Author source correction check complete. Compiler/runtime execution remains unverified; no CI, lint, typecheck, tests, build or browser execution by Lena.
+- **Next: Мира**, corrected exact-head coordinator review and full applicable CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
