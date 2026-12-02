@@ -129,6 +129,27 @@ try {
     await complaints.submit(config.ownerUserId, { target, reason: "spam", explanation: "stage-h-private-report", operationId: crypto.randomUUID() });
     if (id === "stage-h-case-a") await complaints.submit("fixture-nonowner", { target, reason: "spam", explanation: null, operationId: crypto.randomUUID() });
   }
+  // M-04: a genuine native topic page whose long bodies exhaust the
+  // descriptive text allowance well before the final post in that page.
+  const budgetTopic = "final-projection-topic";
+  const budgetBody = (i: number) => i < 3 ? "界".repeat(9000) : "Addressable post " + i;
+  const budgetPost = (i: number) => budgetTopic + "-" + String(i).padStart(2, "0");
+  await forum.createTopicWithInitialPost({ id: budgetTopic, sectionId: "stage-b-section", authorId: "fixture-nonowner",
+    titleRevision: { id: budgetTopic + "-title", originalContent: "Projection budget fixture", sourceLocale: "en" },
+    initialPost: { id: budgetPost(0), topicId: budgetTopic, authorId: "fixture-nonowner",
+      bodyRevision: { id: budgetPost(0) + "-revision", originalContent: budgetBody(0), sourceLocale: "en" } } });
+  for (let i = 1; i < 17; i++) {
+    await forum.createPost({ id: budgetPost(i), topicId: budgetTopic, authorId: "fixture-nonowner",
+      bodyRevision: { id: budgetPost(i) + "-revision", originalContent: budgetBody(i), sourceLocale: "en" } });
+  }
+  // M-05: more than the old 200-role projection ceiling. These slugs sort
+  // after all existing Stage G roles so its ordinary first-page checks stay valid.
+  await client.query(`insert into authz_roles(id,slug,display_name)
+    select 'final-role-'||lpad(i::text,3,'0'), 'zz-final-role-'||lpad(i::text,3,'0'), 'Final role '||i
+    from generate_series(0,200) i`);
+  await client.query(`insert into authz_role_permissions(role_id,permission_key)
+    select 'final-role-'||lpad(i::text,3,'0'), case when i%2=0 then 'forum.topic.pin' else 'forum.reply.create' end
+    from generate_series(0,200) i`);
   // The Stage B overview shows the five newest events, not the full History.
   // Keep its independent marker newest after all Stage F seed mutations.
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
