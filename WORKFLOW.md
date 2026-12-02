@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (fourth consolidated correction), Draft #412** exact `d949644d32b0fce119f76262778899d577d15f03`. Mira completed the full current diagnostic before handoff: P3-F22…P3-F33 plus external required-CI blocker P3-X01 are assigned together in `stages/P3-FOURTH-CORRECTION.md`. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (fourth corrected-head checkpoint), Draft #412** exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`. All P3-F22…P3-F33 and P3-X01 implemented and source-checked by Lena; independent corrected-head review and CI pending. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -306,3 +306,9 @@ Not defects / no scope expansion:
 - Complete single package: `stages/P3-FOURTH-CORRECTION.md`. Lena owns all 13 correction items in one pass and returns one new stable exact #412 head without CI.
 - After Lena handoff, Mira repeats whole corrective-diff/blast-radius review of the new exact head. CI is forbidden until that source review has no open findings or unverified current scope.
 - P3 HOLD. P4/P5/Stage 6 not started.
+
+### P3 fourth consolidated correction handoff — Лена → Мира
+
+- Draft #412 stable exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`; accepted P2 base unchanged. Increment: two test files, five commits, +243 −170.
+- All 13 assigned findings addressed together. Full mapping, source-check and additional committed-UI barriers: `stages/P3-FOURTH-CORRECTION.md`.
+- **Execution unverified. Next: Мира** — independent complete corrective-diff/blast-radius review, then full applicable CI on this exact head. Lena STOP. P3 HOLD; P4/P5/Stage 6 not started.
