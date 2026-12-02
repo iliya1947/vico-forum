@@ -47,13 +47,15 @@ def sql(query, params=None):
     return rpc({"operation": "sql", "sql": query, "params": params or []})
 
 
-def poll(read, description, timeout=10):
+def poll(page, read, description, timeout=10):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         value = read()
         if value:
             return value
-        time.sleep(0.02)
+        # Sync Playwright dispatches our route handlers only while its event
+        # loop runs. A blocking sleep can strand the very fetch being polled.
+        page.wait_for_timeout(20)
     raise AssertionError(description)
 
 
@@ -318,7 +320,7 @@ try:
               window.u5Pending = fetch(endpoint, {method:"POST",credentials:"same-origin",
                 headers,body:JSON.stringify(body)}).then(async r => ({status:r.status,body:await r.json()}));
             }""", {"endpoint": endpoint, "body": body, "headers": request_headers})
-            poll(lambda: calls(case), "Physical mock call not reached")
+            poll(page, lambda: calls(case), "Physical mock call not reached")
 
         def finish(expected=200):
             response = page.evaluate("() => window.u5Pending")
@@ -327,7 +329,7 @@ try:
 
         def release(case, quick=False):
             sql("update u5_fixture_controls set released=true where case_id=$1", [case])
-            poll(lambda: [row for row in calls(case) if row["returned_at"] is not None], "Physical mock call did not settle")
+            poll(page, lambda: [row for row in calls(case) if row["returned_at"] is not None], "Physical mock call did not settle")
             if quick:
                 assert sql("""select extract(epoch from returned_at-started_at)*1000 < 1000 as timely
                               from u5_fixture_inference where case_id=$1""", [case]) == [{"timely": True}], \
@@ -403,7 +405,7 @@ try:
         assert post({**local_replay, "turnId": str(uuid4())}, config="rotated", expected=202) == {"status": "in-progress"}
         assert counts() == before, "Rotation or a changed intent bypassed the pending turn gate"
         release("timeout")
-        poll(lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Unknown turn was not closed after actual settlement")
+        poll(page, lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Unknown turn was not closed after actual settlement")
         assert post(first, config="rotated", expected=202) == {"status": "completed"}
         assert post(alias_first, config="rotated", expected=202) == {"status": "completed"}
         assert post(local_replay, config="rotated", expected=202) == {"status": "completed"}
@@ -429,7 +431,7 @@ try:
         assert response.status == 200 and response.json()["cards"] == []
         expect(page.locator('a[href="' + link("main") + '"]').first).to_be_visible()
         assert len(calls("search-timeout")) == 1 and calls("search-timeout")[0]["returned_at"] is None
-        poll(lambda: sql("select 1 from workers_ai_attempts where purpose='turn' and completed_at is null and finish_requested_at is not null"),
+        poll(page, lambda: sql("select 1 from workers_ai_attempts where purpose='turn' and completed_at is null and finish_requested_at is not null"),
              "Direct retrieval request-finish was lost after outer deadline")
         before = counts()
         blocked = signed.request.post(base + "/en/search/related", headers=headers(config="rotated"), data={"query": "VICOTIMEOUTMARKER"})
@@ -486,7 +488,7 @@ try:
         assert captured_help[0]["returned_at"] is None and calls("help-cross-independent")[0]["returned_at"] is None
         release("help-cross-independent")
         release("search-timeout")
-        poll(lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Direct retrieval turn did not settle")
+        poll(page, lambda: not sql("select 1 from workers_ai_attempts where completed_at is null"), "Direct retrieval turn did not settle")
         page.goto(base + link("main"))
 
         # Sensitive explicitly submitted terms are locally rejected, without
