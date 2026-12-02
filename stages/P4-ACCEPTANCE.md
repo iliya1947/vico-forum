@@ -110,3 +110,16 @@ pnpm exec vitest run app/ui-preview/build/route-manifest.test.ts app/ui-preview/
 - No arbitrary sleep/retry/global timeout inflation or external backend dependency was found. The 15s Playwright expectation timeout is a harness bound; the only observed 250ms capability timer remains product-preview scenario behavior and is abort-aware.
 - **Part 2 result: PASS. No current-P4 finding established in browser/transport/resource/cancellation scope.** Coordinator CI/acceptance still not run.
 - Remaining coordinator review: part 3 whole P4 blast-radius/requirements completeness and final decision whether the stable exact head may enter `run:ci` + `run:acceptance`.
+
+
+## Coordinator source review — part 3/3 PASS
+
+- Reconfirmed stable Draft #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b`; base remains accepted P3 exact `8f1e204f4ec4a422e5313037655192782813af47`, with P4 exactly three commits ahead and no base divergence.
+- Whole P4 diff/blast radius is now covered by coordinator review parts 1–3. No open finding remains from the complete bounded source review.
+- Canonical PLAN P4 gate is represented: real Chromium against the built release candidate under a Pages-like project subpath and no backend; EN/RU/HE desktop/mobile; auth/private/Owner, editor, Complaints and attachments; deep-link/new-tab/refresh/Back/Forward/hash; delayed-request abort/dispose/reset cleanup; unexpected HTTP/WebSocket fails the acceptance.
+- One-off anti-drift proof changes shared button/link/handler plus an ordinary new route in a disposable checkout with zero preview screen/router edits. Permanent source/build guards cover generated routes, unsupported exports, capability inventory and forbidden browser graph dependencies.
+- Current project source-of-truth remains UI/UX product-first with Stage 6 external integration paused. P4 does not activate production/external infrastructure and therefore stays inside current priority.
+- P5 atomic cutover, removal of the old parallel preview, main-only publication/source metadata and final CI wiring are explicitly later P5 work. Final GitHub Pages deployment smoke and final real-runtime UI/UX/product acceptance are later P6/UI-UX gates. Their absence is not a current P4 defect.
+- Current `main` movement does not alter this stacked P4 checkpoint: #418 is intentionally based on the accepted P3 exact head; main integration/fold is a later step after P5.
+- **Part 3 result: PASS. Coordinator source/blast-radius review 3/3 complete, with no open current-P4 findings.**
+- #418 is now eligible for coordinator PR tests. Next action: on the unchanged exact head, run and analyze applicable main CI and P4 browser acceptance; only their successful completion can produce P4 coordinator PASS.
