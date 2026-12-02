@@ -15,7 +15,7 @@ Author: Лёва.
 3. **I-R3 — request lifecycle, reservation, races, replay and unknown-outcome semantics** — PASS.
 4. **I-R4 — budgets, retention, cost accounting and zero-budget behavior** — HOLD (I-F01, I-F02).
 5. **I-R5 — test/acceptance fixtures and coverage against Stage-I requirements** — HOLD (I-F03, I-F04, I-F05).
-6. **I-R6 — reverse consumers, A–H blast radius and final whole-source synthesis** — pending.
+6. **I-R6 — reverse consumers, A–H blast radius and final whole-source synthesis** — HOLD (I-F06, I-F07).
 7. Coordinator CI/acceptance — forbidden until I-R1…R6 source review has no open findings.
 
 Findings are accumulated across all blocks. The first finding does not trigger correction handoff.
@@ -242,3 +242,95 @@ I-R5 is **HOLD** with three additional current-Stage-I coverage defects:
 I-F03, I-F04 and I-F05. Together with I-F01/I-F02, five findings are now accumulated.
 Do not hand them off separately. Continue with I-R6 reverse-consumer/blast-radius/final
 source synthesis. CI/acceptance remains forbidden.
+
+
+## I-R6 — HOLD
+
+Checked on exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`.
+
+Reverse consumers of the Stage-I schema, runtime privilege contract, GitHub transport,
+overview ingress, request store, local OAuth/MCP fixtures, production/manual workflows
+and inherited A–H database/browser paths were traced before final source synthesis.
+
+### Confirmed current-Stage-I findings
+
+#### I-F06 — production schema manifest was not advanced with migration 0085
+
+Stage I adds `0085_forum_control_reserve_budget`, the
+`forum_control_budget` table and `recovery_reserved_at` /
+`recovery_comment_id` on `forum_control_request`, and the Drizzle journal now ends at
+0085. However `.github/production-schema-manifest.json` still targets
+`0084_forum_control_solution_version`, contains no `forum_control_budget` table and
+contains neither recovery column.
+
+This is a current repository-contract defect, not a Stage-6 deployment issue.
+Existing CI runs `verify-production-schema-manifest.mjs` after applying the full
+migration chain and explicitly requires manifest.targetMigration to equal the newest
+journal entry, then compares the complete public schema. The reviewed head therefore
+cannot pass the existing database CI as written.
+
+Expected correction: advance the checked-in production schema manifest to exact 0085
+schema parity, including the new table, both request columns and exact generated
+constraint/default metadata/hashes, without changing unrelated schema.
+
+#### I-F07 — inherited minimal OAuth database fixture is incompatible with the new request-store prune dependency
+
+`tests/database/forum-control-oauth.test.ts` deliberately installs a minimal
+forum-control schema only through 0083 because 0084 requires the full forum domain.
+It then instantiates `PostgresOverviewRequests` and calls `register()`.
+
+Stage I changed every `register()` / `registerWrite()` transaction to call
+`prune()`, whose first query now deletes old rows from `forum_control_budget`.
+That table does not exist in the inherited minimal OAuth schema. The test therefore
+fails before exercising its accepted OAuth/request-store assertions.
+
+This is a direct A–H blast-radius regression introduced by Stage I and is part of the
+current `pnpm db:test` suite.
+
+Expected correction: preserve the intentionally minimal OAuth fixture while adding the
+Stage-I request-storage schema it now requires (or equivalent bounded fixture setup).
+Do not pull unrelated full forum-domain migration requirements into this OAuth test.
+
+### Reverse-consumer checks with no additional finding
+
+- Production Worker default composition still does not instantiate forum-control ingress;
+  Stage-I recovery remains absent unless an explicit trusted ingress is injected later.
+- Existing production database privilege/provision workflows are manual
+  `workflow_dispatch`, main-only and environment-gated; changing the repository
+  capability contract does not itself apply production ACL.
+- The default GitHub inbox client remains Issues-only when no recovery binding is supplied.
+  Extra Actions authority exists only in the explicit recovery-enabled composition.
+- Existing GitHub transport unit tests continue to exercise the default Issues-only path;
+  the Stage-I browser fixture intentionally exercises the recovery-enabled path.
+- Stage G/H database suites and Stage-I database acceptance load the full migration chain,
+  so the new budget table exists there. The inherited OAuth fixture is the identified
+  partial-schema exception.
+- Schema/journal/snapshot `0085` representation itself is internally aligned; the missed
+  reverse consumer is the separate production schema manifest.
+- Runtime capability contract/probe includes the new budget table and keeps localization
+  denied. Production grant/provision actions remain behind the existing explicit manual gate.
+- A–H canonical command, History, replay, grant/session, complaint and authorization code
+  paths are not otherwise changed by the Stage-I delta; the shared request store retains
+  their existing claim/execution semantics apart from the bounded prune addition above.
+- Permanent docs/PROJECT_STATE remain intentionally deferred to the later docs PR.
+  That accepted sequencing is not a Stage-I defect.
+- No User-AI or Admin/Moderation-AI implementation files are in #417.
+
+### Final source synthesis
+
+The complete bounded Stage-I source review is now finished. Results:
+
+- I-R1 PASS.
+- I-R2 PASS.
+- I-R3 PASS.
+- I-R4 HOLD: I-F01, I-F02.
+- I-R5 HOLD: I-F03, I-F04, I-F05.
+- I-R6 HOLD: I-F06, I-F07.
+
+Total confirmed current-Stage-I findings: **7**.
+
+No coordinator CI, database suite or browser acceptance may run on this head. The next
+step is one aggregate author correction cycle covering I-F01…I-F07, followed by a full
+author self-check and one stable exact-head handoff. Coordinator review then restarts as
+a whole Stage-I source checkpoint on the corrected head; findings are not accepted by
+spot-checking only their edited lines.
