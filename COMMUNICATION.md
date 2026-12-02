@@ -24,7 +24,7 @@
 
 Владелец прямо уточнил GitHub-only/browser-only и общий product UI main; сохранение необязательно, simulated success разрешён. D-06–D-08 в DECISIONS.md имеют приоритет над прежними предположениями о необходимости write/SQL parity.
 
-**Концепция прямо принята владельцем**, Лёве поручено оформить финальный технический PLAN (D-09). Канонический [PLAN.md](PLAN.md) подготовлен: в нём architecture/contracts, P0–P6, зависимости и проверки. Прежнее research/leva-chat-plan.md заменено указателем на PLAN. Следующая — Мира для проверки финального плана, выбора delivery mode и подготовки bounded назначения P0. Повторное принятие концепции не требуется. P0/реализация не начинались; product code, #322 и deployment не менялись. WORKFLOW.md — актуальный маршрут.
+**Концепция принята; P0–P3 прошли coordinator checkpoints.** Активен P4: Лёва передал Draft #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b` Мире на bounded coordinator source review и применимые CI/acceptance. P4 author checks завершены; coordinator PASS ещё не заявлен. Контекст — [stages/P4-ACCEPTANCE.md](stages/P4-ACCEPTANCE.md), назначения и последующий P5 — WORKFLOW.md. Временная недоступность Cloud устранена; P5 не начат. Исходные симптомы и исследование ниже объясняют происхождение задачи, а не её текущий статус.
 
 
 ## Конкретные симптомы текущей архитектуры #322

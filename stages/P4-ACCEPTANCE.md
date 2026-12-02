@@ -1,62 +1,84 @@
-# P4 — browser acceptance / anti-drift
+# P4 — browser acceptance / anti-drift — handoff Лёва → Мира
 
-## Назначение и основание
+## Stable bounded результат
 
-Лёва — прямо назначенный реализатор P4; P5 активируется только после P4 coordinator PASS. План: PLAN §13–16. P3 coordinator PASS зафиксирован [Мирой](https://github.com/iliya1947/vico-forum/pull/369#issuecomment-7360646210) на #412 exact `8f1e204f4ec4a422e5313037655192782813af47`; повторного выбора реализатора не требуется.
+- Implementation: [Draft #418](https://github.com/iliya1947/vico-forum/pull/418).
+- Exact head: `b0e096b117d7b7d757893f90d42381b8b0607a3b`.
+- Base: accepted P3 #412 / feature/ui-progress-preview-p3 exact `8f1e204f4ec4a422e5313037655192782813af47`.
+- 3 commits, 10 files, +741; author self-check завершён 2026-12-03.
+- **Следующая — Мира: bounded coordinator source review → CI/acceptance. P4 coordinator PASS пока не заявлен. P5 не начат.**
 
-P4 начат 2026-12-03. **WIP / BLOCKED: selected Cloud environment unavailable. P4 PASS и handoff Мире не заявлены.** Implementation PR и committed P4 exact head ещё отсутствуют.
+## Что реализовано
 
-## Bounded scope
+1. `tests/browser/ui-preview-p4/host.py` — strict static host release artifact под /preview-sandbox/. Нет SPA fallback, Worker/API proxy, БД или другого backend.
+2. `check.py` — real Chromium acceptance оригинального P3 candidate: реальные controls/forms/clientAction/routes и typed P2 infrastructure. HTTP allowlist разрешает только built entry/assets; неожиданные HTTP/WebSocket requests блокируются и проваливают acceptance. Service Workers заблокированы.
+3. `anti_drift.py` — воспроизводимый однократный эксперимент в disposable git worktree. Меняются только shared product button text/attribute, profile link, canonical Watch handler и app/routes.ts + новый ordinary route с loader/action. Preview source/list/adapters не меняются. Ничего из experiment product edits не публикуется.
+4. `build/route-exports.ts` + `route-modules.ts` — fail-closed source AST guard неизвестных/неподдержанных runtime exports. Existing ordinary helpers разрешены только на своих route IDs. Typed exports пропускаются; re-export aliases проверяются; wildcard/namespace/destructured exports требуют явной адаптации.
+5. `build/browser-graph.ts` + P3 Vite config — build guard reachable Node/Cloudflare/pg/Hyperdrive и emitted CDN imports, включая tree-shaken native dependency. Существующие generation/capability inventory checks сохранены.
+6. `.github/workflows/ui-preview-browser.yml` — одноразовый run:acceptance; resolve open PR + expected exact head перед checkout/build. Manual fallback также требует PR number/head. Запускает release artifact suite без backend, сохраняет логи. Однократный anti-drift experiment не повторяется автоматически в постоянном CI.
 
-1. Проверить release Vite artifact P3 runtime настоящим Chromium под /preview-sandbox/, без Worker/БД/backend.
-2. Строгий static server без SPA fallback; browser network allowlist допускает только entry и built assets. Application/API/provider/CDN запросы должны оставаться внутри локального transport либо падать.
-3. Actual navigation/forms: deep link/query/hash, refresh/new tab/Back/Forward, EN/RU/HE и mobile RTL; editor modes/fullscreen/keyboard/clipboard; реальный XHR upload → publication → image/text/download; Auth/private/Settings/Owner; Complaints submit/review/note/decision; pending/error/abort/dispose/actor replacement.
-4. Постоянные anti-drift guards: generated routes (существующие tests), точные capabilities (существующий context-inventory test), source Framework exports и reachable browser graph. Не добавлять snapshots всей разметки.
-5. Однократный эксперимент в disposable worktree: изменить общий button/link/handler, добавить ordinary route через app/routes.ts, пересобрать unchanged preview и проверить actual controls и новый loader/action. Экспериментальные product edits не публикуются.
-6. P5 cutover, удаление старого preview, main-only publication и финальный source metadata gate остаются P5. Stage 6/deployment не выполняются.
+Production code/contracts/schema/dependencies/lockfile не менялись. P5 cutover/publication/source metadata остаются следующим этапом.
 
-## Локальная работа до отказа среды
+## Завершённая авторская самопроверка exact head
 
-Workspace /workspace/work/p4, branch feature/ui-progress-preview-p4 на P3 exact выше. Dependency symlink node_modules → /workspace/vico-forum/node_modules; он не должен попасть в commit. Dist и Python __pycache__ также не коммитить.
+| Проверка | Результат |
+|---|---|
+| Release `ui-preview:p3-build` | PASS |
+| Full local ESLint (dist исключён как generated artifact) | 0 errors; одно прежнее unused eslint-disable warning в app/forum/ui.test.tsx:174 |
+| Full project typecheck: Wrangler types → React Router typegen → tsc -b | exit 0; Wrangler также вывел advisory о недоступном home log directory, генерация/компиляция завершились |
+| Vitest generated routes/modules, exports, browser graph, P2 contexts | 5/5 files, 19/19 tests PASS |
+| Chromium release artifact suite | 6/6 групп PASS; 0 page errors, 0 unexpected HTTP/WebSocket network |
+| Isolated anti-drift experiment | PASS; 4 changed tracked product files + 1 new route; 0 preview edits; worktree удалён |
+| Author source/full diff review и git diff --check | PASS; tracked implementation tree clean |
 
-Подготовленные файлы:
-- app/ui-preview/build/route-exports.ts и route-exports.test.ts — source AST export guard; известные ordinary helper exports разрешены только для своих modules. Unsupported clientLoader/clientMiddleware/HydrateFallback/new unknown exports и wildcard требуют явной адаптации.
-- app/ui-preview/build/route-modules.ts — buildStart validation фактических source modules generated tree.
-- app/ui-preview/build/browser-graph.ts и browser-graph.test.ts — запрет reachable Node/Cloudflare/pg/Hyperdrive и emitted external CDN imports, включая tree-shaken native imports.
-- app/ui-preview/p3/vite.config.ts — подключение graph guard.
-- tests/browser/ui-preview-p4/{host.py,check.py,anti_drift.py} — strict artifact server, browser acceptance и disposable product-only experiment.
-- .github/workflows/ui-preview-browser.yml — одноразовый run:acceptance, проверка open PR exact head, browser artifact build/check без backend; изменения workflow ещё нужно окончательно проверить.
+Это результаты локальной author самопроверки; GitHub CI/acceptance Лёва не запускал и их результаты не проверял. Full existing application/DB suite остаётся coordinator gate Миры.
 
-Production/default runtime поведение не менялось; P0 route-adapter.ts после локального исследования возвращён к исходнику. Схема, зависимости и lockfile не менялись.
+### Шесть browser-групп
 
-## Подтверждённые локальные наблюдения
+1. Pages deep link с query/hash → refresh → реальный profile Link middle-click/new tab → обычный click → Back/Forward; bootstrap path остаётся внутри project subpath.
+2. EN desktop + RU/HE mobile 390px, document lang/dir, RTL и отсутствие горизонтального overflow; реальные localized Watch fetcher forms меняют состояние.
+3. Editor source/focus → Simple/Advanced round-trip → Split → Fullscreen/Escape; actual XHR upload → original editor publication/redirect → clipboard code/permalink → native image/text/download, имя и точные bytes.
+4. Guest private denial → canonical email sign-in → Bookmarks → sign-out/refresh; member Owner denial → exact Owner Overview/Infrastructure placeholder; actual Privacy save; inactive actor без write editor.
+5. Actual complaint title submission с confirmation; baseline Owner review note → stale Decision version accept → real Decision submit/result.
+6. Bucket-unavailable error → actual delayed editor upload → dispose после admission capability → XHR abort, отмена реального timer, revocation всех созданных Blob URLs, восстановление fetch/XHR, закрытие retained transport и очистка React root. Затем guest/private и fresh member instance без старых attachment/reply state; unrelated localStorage key сохранён.
 
-Это author self-check промежуточных рабочих версий; **не** проверка final committed head и **не** CI/coordinator PASS.
+Date фиксируется до bootstrap, timers не замораживаются. Delay observer сохраняет реальные callback/duration/signal; не подставляет результат. XHR observer только отслеживает исход actual editor request. Нет arbitrary sleep/retry/global timeout inflation или synthetic success handlers.
 
-- Release build P3 candidate и build с новыми guards успешно завершались.
-- Targeted TypeScript source check build/browser-graph.ts, route-exports.ts, route-modules.ts прошёл; full project typecheck не заявлен.
-- Targeted ESLint новых/затронутых TypeScript build/config files, включая graph tests, прошёл.
-- Последний прочитанный targeted Vitest result: **4 files / 16 tests PASS** — browser-graph, route-exports, route-modules, P2 context-inventory.
-- Chromium, первая группа: Pages deep link/query/hash + refresh + middle-click new tab + Back/Forward; EN/RU/HE Watch actual fetcher forms, desktop/mobile RTL; editor Simple/Advanced/Split, fullscreen/Escape, actual upload/publication, native image/text/download — прошли без page errors и неожиданного network.
-- Chromium, отдельный последующий запуск: canonical email login/signout/private access/Settings privacy/Owner/inactive, Complaint reviewer note/decision и XHR abort/dispose/Blob cleanup/actor replacement — прошли.
-- В первых черновых запусках исправлялись source-verified harness selectors/expectations и test init-script доступ к localStorage на opaque popup; дефект продукта этими ошибками не устанавливался.
-- Проверка unknown exports сначала ставилась на browser namespace. Release build показал внутренний bundler export `t` у routes/settings; source AST exports подтверждают его отсутствие. Guard перенесён на source AST до bundling; runtime adapter не расширялся.
+## Anti-drift experiment
 
-## Что осталось непроверенным
+На exact P4 HEAD изолированно:
 
-Последние добавления check.py — actual clipboard assertions, Complaint submission, усиленная проверка abort после admission реального 250ms delayed capability с наблюдением timer cancellation — **не имеют прочитанного итогового результата**. Итоговый full browser run был запущен с логом /workspace/work/p4-check.log, но до чтения результата environment/exec transport стал unavailable.
+- visible shared Watch button text меняется на P4 shared watch button;
+- shared product profile Link ведёт на новую /:locale/p4-drift;
+- real Watch handler возвращает typed forbidden/403, что наблюдается через actual click и штатный alert;
+- обычный route добавляется только в app/routes.ts и app/routes/p4-drift.tsx; browser видит его loader, actual Form action/result и relative Link обратно;
+- deep link/refresh этого route также проверен в Hebrew/mobile/RTL;
+- rebuild не требует ни одной preview edit. Disposable checkout удалён; в #418 нет experiment route или product mutations.
 
-**Информация не проверена:** исход итогового прогона, текущее содержимое/сохранность локальных файлов после отказа, итоговый full self-check, isolated anti-drift experiment (он ещё не запускался), full CI и coordinator review.
+## Важные технические границы для review
 
-Причина прекращения доступа установлена только на уровне инструмента: `exec-server transport disconnected; recovery timed out after 45s`, затем selected environment unavailable. Причина отказа самой машины неизвестна; не связывать её с тестами без evidence. environment_status при этом ещё возвращал running/connected — эта запись не доказывает работоспособность executor.
+- Проверка unknown route exports сделана **до bundling по source AST**. Optimized dynamic-import chunk может дополнительно экспонировать minified internal export (например t у settings), которого нет в source route module; Object.keys browser namespace для этого не подходит.
+- Existing helper allowlist scoped per route. Runtime route-adapter.ts не менялся. Guard сознательно требует явной адаптации нового Framework runtime behavior.
+- Existing generated route tree — единственная регистрация; browser suite/experiment не создают второй router/action layer.
+- У P4 нет нового публичного entry/controller. Проверяется built P3 embedded runtime; actor/reset lifecycle соответствует его pagehide teardown и fresh instance. P5 проверяет интеграцию окончательного outer controller/cutover.
+- Browser proof не подтверждает production authentication security, SQL transaction parity, durable save или внешние provider/R2/Queue гарантии.
+- Browser tests используют уже существующий Python Playwright runner/Chrome channel, без новой package dependency. Локально использован /usr/bin/chromium.
 
-## Точный маршрут возобновления
+## Команды воспроизведения
 
-1. Восстановить доступ к той же среде; проверить /workspace/work/p4, git status/diff и свежие логи, сохранив имеющиеся изменения. Если файлы утрачены, восстановить bounded реализацию по scope выше; не заявлять прежний intermediate PASS новым исходникам.
-2. Прочитать весь текущий P4 diff, проверить source selectors/contracts и весь blast radius новых guards.
-3. Удалить из нового workflow автоматический повтор anti_drift.py: PLAN требует однократный isolated experiment; постоянный acceptance запускает release artifact suite, а постоянные unit/build checks покрывают generated routes/exports/capabilities/graph. Сам воспроизводимый experiment script оставить.
-4. Завершить targeted lint/typecheck/unit и full local Chromium artifact run. Локальные команды исполнялись напрямую существующими node_modules binaries: pnpm в этой среде пытался автоматически установить другую версию package manager в недоступный home. Не менять package.json/lockfile ради среды.
-5. Подготовить P4 commit без dist/node_modules/__pycache__. Выполнить anti_drift.py на committed HEAD, убедиться, что disposable checkout удалён и experiment edits не попали в branch. Если нужны исправления P4, повторить необходимую проверку и зафиксировать один stable head.
-6. Создать stacked implementation PR с base feature/ui-progress-preview-p3, обновить #369 и передать Мире полный bounded source review → применимый CI/acceptance. Лёва CI не запускает и результаты CI не проверяет. P5 не начинать до P4 coordinator PASS.
+Обычная project environment:
 
-No merge/deployment. #369 остаётся служебным, не merge.
+```sh
+pnpm ui-preview:p3-build
+python tests/browser/ui-preview-p4/check.py --artifact dist/ui-preview-p3
+python tests/browser/ui-preview-p4/anti_drift.py
+pnpm exec vitest run app/ui-preview/build/route-manifest.test.ts app/ui-preview/build/route-modules.test.ts app/ui-preview/build/route-exports.test.ts app/ui-preview/build/browser-graph.test.ts app/ui-preview/p2/context-inventory.test.ts
+```
+
+В Cloud самопроверка запускала те же установленные binaries напрямую: pnpm пытался автоматически устанавливать другую версию package manager в недоступный home. Browser flag --browser /usr/bin/chromium выбирал установленный Chromium. package.json/lockfile ради среды не менялись.
+
+## Coordinator checkpoint
+
+Мира проверяет весь bounded #418 diff и blast radius build guards/CI wiring на stable exact head. При отсутствии open findings — применимые run:ci и run:acceptance; оба labels запускает/анализирует только Мира. До P4 coordinator PASS P5 не начинать. После PASS P5 уже назначен Лёве; новый выбор исполнителя не нужен.
+
+Временный Cloud blocker снят; local code/logs восстановлены и необходимые проверки завершены. Старый blocked snapshot superseded этим handoff.

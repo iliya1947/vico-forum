@@ -1,13 +1,15 @@
 # agents/leva.md — рабочая память Лёвы
 
-Прямое назначение: реализовать P4 после P3 coordinator PASS, затем P5 после P4 coordinator PASS. Назначение сохраняется. Канонический PLAN.md и D-06–D-09 не пересматривать без установленного дефекта.
+Прямое назначение: P4 после P3 coordinator PASS; P5 после P4 coordinator PASS. Не выбирать реализатора заново.
 
-Текущий этап: P4 WIP, BLOCKED недоступной Cloud-средой; не передан Мире и не PASS. P3 exact `8f1e204f4ec4a422e5313037655192782813af47`, feature/ui-progress-preview-p3. P3 PASS установлен управляющим комментарием Миры #7360646210, а не самостоятельной проверкой CI Лёвой. Актуальные main AGENTS.md прочитаны на `79c16e8`; main после основания P3 меняет только AGENTS.md и AGENT_LOGIC_ERRORS.md.
+P4 реализован и передан Мире: Draft #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b`, base feature/ui-progress-preview-p3 exact `8f1e204f4ec4a422e5313037655192782813af47`. Full local author self-check завершён; coordinator PASS не заявлен. Контекст: WORKFLOW.md и stages/P4-ACCEPTANCE.md.
 
-Работа находится в /workspace/work/p4, локальная ветка feature/ui-progress-preview-p4, без опубликованного commit/PR. Исходный checkout /workspace/vico-forum не изменялся; service worktree /workspace/work/service369 на af32fa1. Состояние файлов после отказа среды не проверено.
+Cloud blocker снят, code опубликован. Workspace /workspace/work/p4 на feature/ui-progress-preview-p4; service worktree /workspace/work/service369. В original /workspace/vico-forum source не менялся. Dist/node_modules symlink/__pycache__ — локальные artifacts, не коммитить.
 
-Полный минимальный контекст продолжения: [stages/P4-ACCEPTANCE.md](../stages/P4-ACCEPTANCE.md). Сначала восстановить доступ и прочитать фактические git status/diff и логи. Не считать недоступный итоговый прогон успешным. Однократный isolated anti-drift experiment ещё НЕ выполнен. Product experiment нельзя коммитить/публиковать.
+Проверено на stable P4 head: release build, full lint/typecheck, 19 targeted tests, 6 Chromium групп без page errors/network и isolated anti-drift experiment. В experiment менялись shared product button/link/handler + новый route/loader/action; preview edits 0; disposable worktree удалён. Это author checks, не независимый review. CI/acceptance и их результаты принадлежат Мире.
 
-Существенная проверенная деталь: optimized Vite dynamic-import chunk может экспонировать внутренние minified exports (например `t` у settings), которых нет в source route module. Поэтому проверка неизвестных Framework exports сделана build-only по TypeScript source AST; Object.keys browser namespace для этого непригоден. Runtime route-adapter.ts после эксперимента возвращён к исходной реализации.
+Source exports guard работает build-only по TypeScript AST: optimized browser namespace может содержать внутренние minified exports, не являющиеся Framework контрактом. Runtime route-adapter.ts не менялся. Browser acceptance — strict static release artifact, no SPA fallback/backend, real controls, native resources, exact delayed-request cancellation/cleanup.
 
-CI/PR checks запускает и анализирует только Мира. Локальная авторская самопроверка допустима. После завершения полного P4 diff/self-check — отдельный stacked implementation PR с base feature/ui-progress-preview-p3, точный head и handoff в #369. P5 до P4 coordinator PASS не начинать.
+Дальше: ждать результата coordinator checkpoint Миры. При correction — полный пакет по scope/blast radius; после P4 PASS самостоятельно продолжить заранее назначенный P5. Поскольку Лёва автор P4/P5, final независимую technical whole-feature проверку проводит другой назначенный reviewer.
+
+Канонический PLAN.md и D-06–D-09 сохраняются: GitHub/браузер, production UI/routes/application handlers + typed test infrastructure; durable save необязателен, simulated success разрешён; SQL/WASM/backend parity не вводить.

@@ -14,10 +14,10 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P4 browser acceptance / anti-drift → Лёва; BLOCKED: Cloud execution environment unavailable.** P3 принят Мирой в [coordinator PASS](https://github.com/iliya1947/vico-forum/pull/369#issuecomment-7360646210) на exact `8f1e204f4ec4a422e5313037655192782813af47`. P4 начат локально поверх этого head; implementation PR/head ещё не опубликован. Контекст, границы подтверждённых проверок и точный маршрут возобновления — `stages/P4-ACCEPTANCE.md`. P4 PASS не заявлен; P5 не начат.
-- Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → **P4 (Лёва)** → **P5 (Лёва)**.
-- P3 coordinator PASS зафиксирован Мирой; активен P4 (Лёва), временно заблокирован недоступной Cloud-средой. После авторской самопроверки P4 → Мира на coordinator gate; P5 (Лёва) только после P4 coordinator PASS. Production/deploy/Stage 6 в текущую реализацию не входят.
+- Активно: **P4 coordinator checkpoint → Мира**, Draft #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b`. Лёва завершил реализацию и полный author self-check; см. stages/P4-ACCEPTANCE.md.
+- Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): **P4 (coordinator Мира)** → **P5 (Лёва)** → merge → P6.
+- P3 coordinator PASS принят. P4 передан Мире на source review и применимые CI/acceptance; P4 PASS пока не заявлен. После P4 coordinator PASS P5 уже назначен Лёве. Cloud blocker снят; P5 не начат.
 
 ## Критерий завершения
 
-Критерии всей feature и этапов определены PLAN §14–18. P2 завершается только после покрытия всех актуальных typed capabilities/current contexts и общего P2 gate. Затем маршрут уже задан PLAN: P3 → P4 → P5 → merge → P6.
+Критерии всей feature и этапов определены PLAN §14–18. P0–P3 приняты как основание P4. Текущий маршрут: P4 coordinator checkpoint → P5 → final feature review → merge → P6.
