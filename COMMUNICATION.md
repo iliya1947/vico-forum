@@ -219,3 +219,13 @@ cumulative author self-check и один stable exact head. Новые coordinat
 ## Stage I — aggregate correction I-F08/I-F09 handoff
 
 Лёва передал #417 на stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. Оба findings independently подтверждены и исправлены одним пакетом; cumulative source self-check завершён. Compiler/tests/CI/acceptance автор не запускал и не анализировал. **Следующая — Мира:** source/correction blast-radius checkpoint, затем повторные применимые checks только на source-clean head. [Точный handoff, source census 20/2/2 и непроверенные границы](stages/I/CORRECTION.md).
+
+
+## Stage I — correction I-F08/I-F09 source checkpoint PASS
+
+Мира проверила exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`:
+**C3 PASS**. I-F08/I-F09 source-closed; I-F01…I-F07 остаются закрытыми;
+новых source findings в четырёхфайловой correction и её blast radius нет.
+
+CI/typecheck/tests/build/Forum-control acceptance на новом head ещё не запускались.
+Следующий шаг — coordinator checks только этого exact head. External Stage 6 закрыт.
