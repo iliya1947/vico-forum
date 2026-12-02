@@ -456,7 +456,7 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     };
     const admission: UserAiAdmission = {
       observeTurn: async () => "available", beginTurn: async () => "started",
-      reserve: async () => true, endTurn: async () => undefined, complete: async () => undefined,
+      reserve: async () => true, startDispatch: async () => true, endTurn: async () => undefined, complete: async () => undefined,
     };
     const provider = new WorkersAiProvider({ run: async () => ({}) }, policy,
       "synthetic-late-evidence-key-at-least-32-bytes", admission, actor, async () => true);
@@ -467,7 +467,7 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       // specifically between the result construction and the late gate.
       expect(adapter.readSnapshot).toHaveBeenCalled();
       if (mutated) sources.length = 0;
-      await close();
+      return close();
     });
     const result = surface === "discovery"
       ? await ask(env, "Find a topic about EPIPE")

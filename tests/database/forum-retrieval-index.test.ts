@@ -706,7 +706,7 @@ const providerPolicy: UserAiPolicy = {
 };
 
 describe("U5 grounded responses over real public sources and sessions", () => {
-  async function requestExplanation(mutate?: (topic: Topic, token: string) => Promise<void>, evidenceIds = ["e0", "e1"], title = "OAuth redirect_uri matching", topicId = randomUUID()) {
+  async function requestExplanation(mutate?: (topic: Topic, token: string) => Promise<void>, evidenceIds = ["e0", "e1"], title = "OAuth redirect_uri matching", topicId: string = randomUUID()) {
     const topic = await seed(topicId, title);
     const token = randomUUID(), actor = randomUUID(), sessionId = randomUUID();
     const now = new Date();
@@ -843,15 +843,20 @@ it("U5 uses one registered vector space for admitted document and query adapters
   } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", admission, null, async () => true);
   const index = new ForumRetrievalIndex(database, background);
   expect(await index.drainOne()).toBe("ready");
-  const query = new WorkersAiProvider({ run: async (name, payload) => {
+  const actor = randomUUID();
+  const lookup = (expected: string) => createForumFixtureSemanticLookup(database, new WorkersAiProvider({ run: async (name, payload) => {
     models.push(name);
-    expect(payload).toHaveProperty("input", ["task: search result | query: paraphrase"]);
+    expect(payload).toHaveProperty("input", ["task: search result | query: " + expected]);
     return { data: [{ embedding: vector }] };
-  } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", admission, randomUUID(), async () => true);
-  const lookup = createForumFixtureSemanticLookup(database, query);
-  const hits = await lookup.lookup("forum", "paraphrase", new AbortController().signal);
+  } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", admission, actor, async () => true));
+  const hits = await lookup("paraphrase").lookup("forum", "paraphrase", new AbortController().signal);
   expect(hits.map(hit => hit.topicId)).toEqual([f.topicId]);
+  // Direct Search and Help share the same query embedding occurrence, not
+  // results or scope. A distinct query can still use the shared provider.
+  expect(await lookup("paraphrase").lookup("help", " paraphrase ", new AbortController().signal)).toEqual([]);
   expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
+  expect(await lookup("independent").lookup("help", "independent", new AbortController().signal)).toEqual([]);
+  expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
   expect((await index.readCurrent([f.topicId]))[0].source.title).toBe(f.title);
   await topicVisibility(f, true, 0);
   expect(await index.readCurrent([f.topicId])).toEqual([]);

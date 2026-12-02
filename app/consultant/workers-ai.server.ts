@@ -68,7 +68,8 @@ export class WorkersAiProvider {
     return Array.from(new Uint8Array(bytes), n => n.toString(16).padStart(2, "0")).join("");
   }
   private async current(): Promise<boolean> {
-    return !this.turnClosed && !this.requestSignal?.aborted && await this.authorize() && !this.turnClosed && !this.requestSignal?.aborted;
+    return this.bookkeepingHealthy && !this.turnClosed && !this.requestSignal?.aborted &&
+      await this.authorize() && this.bookkeepingHealthy && !this.turnClosed && !this.requestSignal?.aborted;
   }
   private async interactiveKeys(query: string) {
     const account = await this.identity("account");

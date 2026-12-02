@@ -18,7 +18,7 @@ function setup(implementation: WorkersAiBinding["run"] = async () => ({ data: [{
   const admission: UserAiAdmission = {
     observeTurn: vi.fn(async () => "available" as const),
     beginTurn: vi.fn(async () => "started" as const), endTurn: vi.fn(async () => undefined),
-    reserve: vi.fn(async () => true), complete: vi.fn(async () => undefined),
+    reserve: vi.fn(async () => true), startDispatch: vi.fn(async () => true), complete: vi.fn(async () => undefined),
   };
   const authorize = vi.fn(async () => true);
   const provider = new WorkersAiProvider({ run }, policy, "synthetic-secret-that-is-at-least-32-bytes", admission, "actor", authorize);
@@ -89,7 +89,11 @@ describe("Workers AI hard boundary", () => {
     await other.embedQuery("OAuth", new AbortController().signal);
     await other.endTurn();
     const calls = vi.mocked(t.admission.reserve).mock.calls;
-    expect(calls[0][0]).toEqual(calls[1][0]);
+    for (const key of ["accountKey", "identityKeyProof", "subjectKey", "consultationKey", "turnKey", "occurrenceKey", "purpose", "microNeurons"] as const) {
+      expect(calls[0][0][key]).toEqual(calls[1][0][key]);
+    }
+    expect(calls[0][0].ownerToken).not.toBe(calls[1][0].ownerToken);
+    expect(calls[0][0].turnOwnerToken).not.toBe(calls[1][0].turnOwnerToken);
     const replacement = new WorkersAiProvider({ run: t.run }, policy, "different-stable-identity-key-at-least-32-bytes", t.admission, "actor", t.authorize);
     replacement.bindTurn("consultation", "turn");
     await replacement.embedQuery("OAuth", new AbortController().signal);
@@ -98,6 +102,51 @@ describe("Workers AI hard boundary", () => {
     for (const key of ["identityKeyProof", "subjectKey", "consultationKey", "turnKey", "occurrenceKey"] as const) {
       expect(calls[0][0][key]).not.toBe(calls[2][0][key]);
     }
+  });
+
+  it.each(["beginTurn", "reserve", "startDispatch"] as const)("reconciles an ambiguous %s acknowledgment without dispatching", async phase => {
+    const t = setup();
+    vi.mocked(t.admission[phase]).mockRejectedValueOnce(new Error("Synthetic acknowledgment loss"));
+    expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual([]);
+    expect(t.run).not.toHaveBeenCalled();
+    const begin = vi.mocked(t.admission.beginTurn).mock.calls[0];
+    expect(t.admission.endTurn).toHaveBeenCalledExactlyOnceWith(begin[0], begin[3], begin[4], begin[5]);
+    if (phase === "beginTurn") {
+      expect(t.admission.reserve).not.toHaveBeenCalled();
+      expect(t.admission.complete).not.toHaveBeenCalled();
+    } else {
+      const reservation = vi.mocked(t.admission.reserve).mock.calls[0][0];
+      expect(t.admission.complete).toHaveBeenCalledExactlyOnceWith(reservation.accountKey,
+        reservation.occurrenceKey, reservation.identityKeyProof, reservation.ownerToken);
+    }
+  });
+
+  it("retries only the owned settlement and request finish, not inference or admission", async () => {
+    const t = setup();
+    vi.mocked(t.admission.complete).mockRejectedValueOnce(new Error("Synthetic completion loss"));
+    vi.mocked(t.admission.endTurn).mockRejectedValueOnce(new Error("Synthetic finish loss"));
+    expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual(vector);
+    expect(t.run).toHaveBeenCalledOnce();
+    expect(t.admission.beginTurn).toHaveBeenCalledOnce();
+    expect(t.admission.reserve).toHaveBeenCalledOnce();
+    expect(t.admission.startDispatch).toHaveBeenCalledOnce();
+    expect(t.admission.complete).toHaveBeenCalledTimes(2);
+    expect(t.admission.endTurn).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(t.admission.complete).mock.calls[1]).toEqual(vi.mocked(t.admission.complete).mock.calls[0]);
+    expect(vi.mocked(t.admission.endTurn).mock.calls[1]).toEqual(vi.mocked(t.admission.endTurn).mock.calls[0]);
+  });
+
+  it("suppresses inference output if settlement cannot be durably acknowledged", async () => {
+    const t = setup();
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      vi.mocked(t.admission.complete).mockRejectedValue(new Error("private-diagnostic-canary"));
+      expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual([]);
+      expect(await t.provider.endTurn()).toBe(false);
+      expect(t.run).toHaveBeenCalledOnce();
+      expect(t.admission.complete).toHaveBeenCalledTimes(4);
+      expect(warning).toHaveBeenCalledExactlyOnceWith("workers-ai settlement reconciliation exhausted", { kind: "query" });
+    } finally { warning.mockRestore(); }
   });
 
   it("rejects secrets, bidi, over-budget UTF-8, and invalid vectors before egress or use", async () => {
