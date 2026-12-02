@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — aggregate author correction передан Мире.** Stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Автор исправил I-F01…I-F07 одним пакетом и завершил cumulative source self-check. Coordinator решение по исходному head остаётся HOLD; новый head ещё не проверен Мирой. Compiler/tests/CI/acceptance автор не запускал и не анализировал. [Correction и границы доказанного](stages/I/CORRECTION.md) · [Исходный review](stages/I/REVIEW.md).
+**Stage I #417 — corrected-head repeat checkpoint in progress.** Stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Repeat C1 aggregate correction verification — **PASS**: I-F01…I-F07 source corrections match closure criteria, no new correction-specific finding. Repeat C2 whole Stage-I/same-class blast-radius re-audit pending. CI/acceptance remains forbidden until C2 source-clean. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Мира повторяет полный Stage-I source/contract/blast-radius checkpoint на stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`. Контекст — [CORRECTION.md](stages/I/CORRECTION.md). Только source-clean head допускается к coordinator CI/database/browser/ACL/migration checks; проверить inherited A–H и новые scope/ACK/zero-IO regressions, production manifest и минимальный OAuth fixture. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
+Мира выполняет repeat **C2 — полный whole Stage-I source/contract/same-class blast-radius re-audit** на exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, не ограничиваясь edited correction lines. Только C2 source-clean head допускается к coordinator CI/database/browser/ACL/migration checks. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
 
 ## Независимая финальная проверка
 
