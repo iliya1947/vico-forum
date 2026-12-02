@@ -29,7 +29,28 @@ Scope: OAuth/identity, protected GitHub transport, bounded reads/privacy, inspec
 
 Findings: **none confirmed** in Pass 1. Stage-6 live Site/account/provider behavior remains an explicit external gate, not a current implementation defect.
 
+## Pass 2/3 — D–H: PASS
+
+Scope: durable write lifecycle, replay/outcome semantics, compound/bulk causal execution, Forum/Help/structure/Move, authorization/registration/measures/account lifecycle и Complaints.
+
+Проверено:
+1. Durable write orchestration: exact task coordinates, one canonical command per coordinate, replay aliases without second effect, single durable claim, request/receipt refs, 5-minute delivery expiry, protected retained receipts and no domain retry after unknown commit state.
+2. Outcome semantics: ordinary proven rollback maps to a negative terminal result; uncertain transaction control remains nonterminal `write-unconfirmed/outcome-unknown`; status/reconciliation observes the same durable command and never redispatches it.
+3. Compound/bulk: immutable full manifest, recomputed dependency graph, no skipped predecessor, stop-on-first-failure inside one goal, independent later bulk goals may continue, all goals execute sequentially, retained receipt-only status cannot resurrect missing private preparation.
+4. Forum writes: Pin/Unpin, Close/Reopen, Solved/Best answer, source-locale correction, visibility, Help moderation, duplicate lifecycle and signal review all use the shared canonical writer transaction with exact prepared baselines, current account/measure admission, CAS/History and bounded affected-signal sets.
+5. Structure/Move: reserved Help resources stay outside ordinary structure operations; global structure version and adjacent/reparent facts are frozen; Move preserves topic/content identity, uses independent location/structure/visibility versions, requires visibility authority for hidden-topic Move and composes causally with reparent/visibility/topic writes.
+6. Native web parity around Forum writers was checked beyond the shared function itself: route/service wrappers do not add a missing separate domain/notification effect outside the shared transaction.
+7. Account/authorization: all 13 operations remain individual; created role/measure IDs can come only from a proven earlier committed receipt in the same goal; authorization History position detects A→B→A; registration singleton version, measure versions/appeals/overlap/authority floor and Owner-only deactivation are rechecked at native commit admission.
+8. G native transaction injection preserves ordinary web behavior when no server-owned `CommandTransaction` is supplied; external command mode joins the caller-owned transaction and runs its late `admit()` before effect.
+9. Account and Complaint private frozen CAS facts stay in the private artifact; model-facing preparation exposes only explicitly selected explanatory fields.
+10. Complaints: priority weights/automatic dependency, priority override, immutable notes, initial Decision, Appeal resolution, participant notification fanout and evidence membership use canonical repositories. Decision/Appeal notifications are in the same transaction as domain event and durable receipt; extra reports/intervening outcomes invalidate frozen preparation.
+11. H command injection preserves normal web repository transactions when absent; connected mode joins the caller-owned transaction after actor/Case or settings locks and repeats canonical permission/baseline admission.
+12. Source contract/acceptance coverage was matched against the implementation for D–H, including stale/ABA, rollback, replay, unknown outcome, independent bulk continuation, hidden Move, reserved structure, causal role→measure, registration/measure web ABA, Complaint stale/fanout/evidence and exact receipts.
+
+Findings: **none confirmed** in Pass 2. No D–H correction handoff is warranted from this pass.
+
+Runtime note: this is a final-head source/contract review. CI/acceptance has not been run on exact final head `8dc33a0dba0b75d10dc712795b564361149f5ad8`; earlier Stage D–H runtime evidence belongs to their accepted stage heads and is not transferred as final-head runtime proof.
+
 ## Remaining
 
-- Pass 2/3: D–H — write lifecycle, replay/outcome semantics, compound/bulk, Forum/structure, authorization/account, Complaints.
 - Pass 3/3: I + cross-stage — recovery/budgets, schema/privileges, fixtures/reverse consumers, final findings aggregation and source-clean decision.
