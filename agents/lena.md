@@ -1,5 +1,9 @@
 # Лена — UI progress preview
 
-## P3 — residual Typecheck correction handoff / STOP
+## P3 — STOP / no active assignment
 
-#412 exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`. Removed the lossy translation-key/options wrapper; direct literal-key calls preserve strict i18next overloads and original assertions. Corrective diff source-checked. No lint/typecheck/test/build/CI/browser execution. See WORKFLOW.md. Мира owns corrected-head checkpoint; P3 HOLD until coordinator PASS. No P4/P5 assignment.
+Draft #412 exact reviewed head `ac073ad847cb7c772d10e9854516871dd88f7dc7`.
+
+The previously written residual-Typecheck correction assignment was **withdrawn by Mira** because the CI stopped at Typecheck and therefore did not execute downstream Test/build/P0/P1 checks. Mira is completing a renewed whole-scope diagnostic/source pass first, as required by AGENTS.md before any correction handoff.
+
+Do not change #412 until a new consolidated correction package is explicitly recorded in WORKFLOW.md. P4/P5 not assigned.
