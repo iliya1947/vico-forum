@@ -166,6 +166,17 @@ try:
             result = post(request_body(topics["main"]), config=config, expected=503 if config == "consultant-off" else 200)
             if config != "consultant-off":
                 assert_fallback(result)
+        for config in ("off", "invalid-policy", "missing-identity"):
+            disabled_page = signed.new_page()
+            disabled_page.set_extra_http_headers({"X-U5-Fixture-Config": config})
+            related_posts = []
+            disabled_page.on("request", lambda req: related_posts.append(1) if req.method == "POST" and
+                             urlparse(req.url).path.endswith("/search/related") else None)
+            disabled_page.goto(base + "/en/search?q=VICOEXACTMARKER")
+            expect(disabled_page.locator('a[href="' + link("main") + '"]').first).to_be_visible()
+            disabled_page.wait_for_load_state("networkidle")
+            assert not related_posts, "Disabled or invalid configuration advertised Search inference"
+            disabled_page.close()
         assert counts() == empty, "Guest/GET/off/invalid configuration made admission or inference calls"
 
         # Seed current vectors through the production index, provider and
@@ -221,6 +232,7 @@ try:
         assert len(calls("ui-search")) == 1
         assert calls("ui-search")[0]["payload"] == {"input": ["task: search result | query: VICOEXACTMARKER"],
                                                     "dimensions": 256, "encoding_format": "float"}
+        page.set_extra_http_headers({})
         page.goto(base + link("main"))
 
         for mode in ("bad-source", "bad-url", "malformed", "throw"):
@@ -382,6 +394,7 @@ try:
         assert len(calls("editor-ui")) == 1
 
         # Exact original persisted session is revoked during inference.
+        page.set_extra_http_headers({})
         page.goto(base + link("main"))
         control("session-revoke", "pause")
         start(request_body(topics["main"]), "session-revoke")

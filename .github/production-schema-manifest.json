@@ -10653,6 +10653,13 @@
       "foreignKeys": [],
       "checks": [
         {
+          "name": "workers_ai_budget_identity_key_proof_check",
+          "columns": [
+            "identity_key_proof"
+          ],
+          "definitionSha256": "db9a70eff730631ce94323f5412dc9cbb031f21258fbb7ce2144dcd8935b69a7"
+        },
+        {
           "name": "workers_ai_budget_key_check",
           "columns": [
             "account_key"

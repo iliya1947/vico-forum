@@ -163,6 +163,11 @@ describe("U5 durable request-finished and physical-settlement state", () => {
     expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
   });
 
+  it("database-rejects a raw or malformed namespace proof", async () => {
+    await expect(pool.query("insert into workers_ai_budget(account_key,identity_key_proof,window_start) values($1,$2,now())",
+      [account, "raw-secret-not-a-proof"])).rejects.toMatchObject({ code: "23514", constraint: "workers_ai_budget_identity_key_proof_check" });
+  });
+
   it("fails closed on accidental identity-key replacement, including completion", async () => {
     const admission = store();
     expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");

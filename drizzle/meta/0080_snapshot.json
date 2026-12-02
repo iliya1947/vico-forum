@@ -10342,6 +10342,10 @@
           "name": "workers_ai_budget_key_check",
           "value": "\"workers_ai_budget\".\"account_key\" ~ '^[a-f0-9]{64}$'"
         },
+        "workers_ai_budget_identity_key_proof_check": {
+          "name": "workers_ai_budget_identity_key_proof_check",
+          "value": "\"workers_ai_budget\".\"identity_key_proof\" ~ '^[a-f0-9]{64}$'"
+        },
         "workers_ai_budget_units_check": {
           "name": "workers_ai_budget_units_check",
           "value": "\"workers_ai_budget\".\"reserved\" >= 0 and \"workers_ai_budget\".\"reserved\" <= 10000000000 and \"workers_ai_budget\".\"interactive\" >= 0 and \"workers_ai_budget\".\"backfill\" >= 0 and \"workers_ai_budget\".\"interactive\" + \"workers_ai_budget\".\"backfill\" <= \"workers_ai_budget\".\"reserved\" and \"workers_ai_budget\".\"calls\" >= 0 and \"workers_ai_budget\".\"ai_calls\" >= 0 and \"workers_ai_budget\".\"ai_calls\" <= \"workers_ai_budget\".\"calls\" and \"workers_ai_budget\".\"turns\" >= 0"

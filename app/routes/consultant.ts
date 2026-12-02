@@ -53,6 +53,9 @@ export async function action({ request, context }: { request: Request; context: 
     let usedU4 = false;
     const result = await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; });
     const explanation = disclosure.complete && wantsTopicExplanation(input) ? await explainCurrentTopic(input, deps) : null;
+    // Close only the request side before the final publication gates. The
+    // durable parent remains in-progress while any physical child is unknown.
+    await deps.provider()?.endTurn();
     if (request.signal.aborted) return failure(401, "unauthenticated");
     if (usedU4 || explanation || deps.provider()) {
       await deps.assertActive(session.user.id);
