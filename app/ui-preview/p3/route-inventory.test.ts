@@ -223,7 +223,10 @@ describe("P3 source-driven route-entry inventory", () => {
     const created: Blob[] = [];
     const revokeObjectURL = vi.fn();
     const urls = createPreviewAttachmentUrls(flow.readAttachmentAsset, {
-      createObjectURL: blob => { created.push(blob); return "blob:preview/" + created.length; },
+      createObjectURL: blob => {
+        if (!("size" in blob)) throw new Error("Expected a Blob, not a MediaSource");
+        created.push(blob); return "blob:preview/" + created.length;
+      },
       revokeObjectURL,
     });
     const published = publishedAttachmentReference("p0-first-post", P0_ATTACHMENT_ID);
@@ -286,7 +289,10 @@ describe("P3 source-driven route-entry inventory", () => {
       const save = vi.fn(), revokeObjectURL = vi.fn();
       const download = createP3ResourceDownload(origin,{
         fetch: (input,init) => dispatch(flow,new Request(input,init),routeId),
-        createObjectURL: blob => {blobs.push(blob);return "blob:fixture";},
+        createObjectURL: blob => {
+          if (!("size" in blob)) throw new Error("Expected a Blob, not a MediaSource");
+          blobs.push(blob);return "blob:fixture";
+        },
         revokeObjectURL,save,
       },async () => {
         const {session} = await flow.runtime.getSession(new Headers());
