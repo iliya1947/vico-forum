@@ -22,7 +22,7 @@
 - Исходную реализацию Stage G выполнил Лёва; handoff exact head `85981e283e268b3ac3622a259ea28136e7fc540a`.
 - Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
 - Stage H implementation PR — #415, ветка `feature/chatgpt-forum-control-stage-h`, base `feature/chatgpt-forum-control-stage-g`; author handoff head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
-- По прежнему прямому назначению владельца Stage H и Stage I после соответствующих coordinator PASS выполняет Лёва.
+- Исходную реализацию Stage H выполнил Лёва. По прямой команде владельца **текущий H-F01–H-F02 correction package передан Лене**; это не меняет авторство уже выполненной Stage-H реализации и само по себе не переназначает Stage I.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-Лёва исправляет **единый blocker-unblocking H-F01–H-F02 package** в #415. H-F01 включает все raw attachment timestamp schema drifts в browser seed и Stage-H DB evidence fixture: обязательные `created_at` нужны и для `forum_attachments`, и для `forum_post_attachments`. H-F02 исправляет Complaint authorization capability и UUID typing так, чтобы все 10 H DB tests действительно стартовали. После author source self-check Лёва передаёт один stable exact head без запуска coordinator CI. Мира затем повторяет whole-Stage source review и только после source-clean запускает runtime, который обязан фактически достигнуть ранее заблокированных H DB/browser сценариев. H-F01/H-F02 не считать окончательным defect list до завершения этого runtime. Stage I не начинать.
+**Лена** исправляет единый blocker-unblocking H-F01–H-F02 package в #415. H-F01 включает все raw attachment timestamp schema drifts в browser seed и Stage-H DB evidence fixture: обязательные `created_at` нужны и для `forum_attachments`, и для `forum_post_attachments`. H-F02 исправляет Complaint authorization capability и UUID typing так, чтобы все 10 H DB tests действительно стартовали. После полного source/blast-radius self-check Лена передаёт один stable exact head без запуска/анализа coordinator CI. Мира затем повторяет whole-Stage source review и только после source-clean запускает runtime, который обязан фактически достигнуть ранее заблокированных H DB/browser сценариев. H-F01/H-F02 не считать окончательным defect list до завершения этого runtime. Stage I не начинать.
 
 ## Независимая финальная проверка
 
