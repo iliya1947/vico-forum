@@ -16,3 +16,9 @@
 
 - Fourth corrected-head review part 1/3 complete on exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`: full 2-file/5-commit corrective diff maps cleanly to P3-F22…F33 + P3-X01; no source blocker found.
 - Still pending before any CI: part 2 full interaction-file/blast-radius rescan, then part 3 outside-contract review/CI decision.
+
+- Fourth corrected-head review part 2/3 completed on exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
+- Full 3137-line interaction-file scan covered all 84 `f.go()` calls, direct router navigation, navigation helpers, actor/session mutations, state→DOM waits and captured forms.
+- Seven additional current-P3 harness defects remain: P3-F34…P3-F40, all destination-render gaps after `f.go()`.
+- No extra raw cross-actor Auth path remains outside centralized `switchTo`; same-actor session rotations are not actor-transition defects.
+- Do not hand off yet. Part 3/3 outside-contract review must complete first; then assemble one correction package. No CI.
