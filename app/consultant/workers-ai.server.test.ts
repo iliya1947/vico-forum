@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { WorkersAiProvider, type WorkersAiBinding } from "./workers-ai.server";
 import { validUserAiPolicy, USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, type UserAiAdmission, type UserAiPolicy } from "./provider-policy.server";
 import { CloudflareM2m100TranslationProvider } from "../localization/cloudflare-m2m100-provider";
+import { RetrievalAdmissionDeferredError, RetrievalFixtureRetryableError } from "../../db/forum-retrieval-document";
 
 export const policy: UserAiPolicy = {
   account: "synthetic-account", freePlanVerified: true, accountWideCutoffVerified: true,
@@ -117,9 +118,22 @@ describe("Workers AI hard boundary", () => {
 
   it("does not dispatch stale documents after waiting for the account lock", async () => {
     const t = setup(); const current = vi.fn(async () => false);
-    expect(await t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }], { occurrence: "topic-generation", revalidate: current })).toEqual([]);
+    await expect(t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }], { occurrence: "topic-generation", revalidate: current })).rejects.toBeInstanceOf(RetrievalFixtureRetryableError);
     expect(current).toHaveBeenCalledOnce(); expect(t.run).not.toHaveBeenCalled();
     expect(t.admission.reserve).toHaveBeenCalledOnce();
+  });
+
+  it("distinguishes unadmitted document work from an invalid embedding", async () => {
+    const t = setup();
+    const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
+    const context = { occurrence: "topic-generation", revalidate: async () => true };
+    vi.mocked(t.admission.reserve).mockResolvedValueOnce(false);
+    await expect(t.provider.embed(parts, context)).rejects.toBeInstanceOf(RetrievalAdmissionDeferredError);
+    expect(t.run).not.toHaveBeenCalled();
+    expect(t.admission.complete).not.toHaveBeenCalled();
+    t.run.mockResolvedValueOnce({ data: [{ embedding: [] }] });
+    expect(await t.provider.embed(parts, context)).toEqual([]);
+    expect(t.admission.complete).toHaveBeenCalledOnce();
   });
 
   it("bounds document inputs and never admits a document without a current-source gate", async () => {

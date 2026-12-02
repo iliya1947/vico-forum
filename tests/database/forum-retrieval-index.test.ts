@@ -799,6 +799,26 @@ describe("U5 grounded responses over real public sources and sessions", () => {
   });
 });
 
+it("U5 defers unadmitted document work without consuming retries, then resumes when budget permits", async () => {
+  const f = await seed(randomUUID(), "Deferred public document");
+  const low = { ...providerPolicy, account: "synthetic-u5-deferred", backfillMicroNeurons: 1 };
+  const restored = { ...providerPolicy, account: low.account };
+  let calls = 0;
+  const binding = { run: async () => { calls++; return { data: [{ embedding: vector }] }; } };
+  const instance = (policy: UserAiPolicy) => new ForumRetrievalIndex(database,
+    new WorkersAiProvider(binding, policy, "synthetic-u5-only-secret-at-least-32-bytes",
+      new WorkersAiAdmissionStore(database, policy), null, async () => true));
+  const paused = instance(low);
+  expect(await paused.drainOne()).toBe("retry");
+  expect(calls).toBe(0);
+  expect(await row(f.topicId)).toMatchObject({ status: "dirty", attempts: 0, lease_token: null, embedding: null });
+  expect(await paused.drainOne()).toBe("idle");
+  await due(f.topicId);
+  expect(await instance(restored).drainOne()).toBe("ready");
+  expect(calls).toBe(1);
+  expect(await row(f.topicId)).toMatchObject({ status: "ready", attempts: 1 });
+});
+
 it("U5 uses one registered vector space for admitted document and query adapters", async () => {
   const f = await seed(randomUUID(), "Bounded canonical document");
   const models: string[] = [];

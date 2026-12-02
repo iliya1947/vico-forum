@@ -1,4 +1,4 @@
-import { boundedRetrievalQuery, normalizeRetrievalVector, unsuitableText, type RetrievalInputPart } from "../../db/forum-retrieval-document";
+import { boundedRetrievalQuery, normalizeRetrievalVector, unsuitableText, RetrievalAdmissionDeferredError, RetrievalFixtureRetryableError, type RetrievalInputPart } from "../../db/forum-retrieval-document";
 import { USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, USER_AI_INDEX_MODEL, USER_AI_TIMEOUT_MS,
   validUserAiPolicy, validUserAiSecret, type UserAiAdmission, type UserAiPolicy, type UserAiPurpose } from "./provider-policy.server";
 import { CLOUDFLARE_M2M100_MODEL, type CloudflareWorkersAiRunner } from "../localization/cloudflare-m2m100-provider";
@@ -141,7 +141,10 @@ export class WorkersAiProvider {
       const microNeurons = approvedMicroNeurons ?? Math.ceil(inputTokens * (model === USER_AI_EMBEDDING_MODEL ? 154 : 9091) + outputTokens * 27273);
       if (!Number.isSafeInteger(microNeurons) || microNeurons <= 0 || this.turnClosed || lookupSignal?.aborted) return null;
       if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, subjectKey: ids?.subject ?? null,
-        consultationKey: ids?.consultation ?? null, turnKey: ids?.turn ?? null, purpose, microNeurons })) return null;
+        consultationKey: ids?.consultation ?? null, turnKey: ids?.turn ?? null, purpose, microNeurons })) {
+        if (purpose === "document") throw new RetrievalAdmissionDeferredError("Document inference not admitted");
+        return null;
+      }
       reserved = true;
       // Admission can wait for a lock. Revalidate auth and source AFTER it,
       // immediately before dispatching the only external call.
@@ -157,7 +160,13 @@ export class WorkersAiProvider {
       // released. Neither a timer nor waitUntil is proof of cancellation.
       this.hold(settled);
       return await Promise.race([settled, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), USER_AI_TIMEOUT_MS); })]);
-    } catch { return null; }
+    } catch (error) {
+      if (purpose === "document" && !reserved) {
+        if (error instanceof RetrievalAdmissionDeferredError) throw error;
+        throw new RetrievalAdmissionDeferredError("Document admission unavailable");
+      }
+      return null;
+    }
     finally {
       if (timer !== undefined) clearTimeout(timer);
       if (reserved && !started && account && occurrenceKey && identityKeyProof) await this.admission.complete(account, occurrenceKey, identityKeyProof).catch(() => undefined);
@@ -209,15 +218,22 @@ export class WorkersAiProvider {
     } finally { if (!this.turn) await this.endTurn(); }
   }
 
-  async embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]> {
+  embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]> {
+    const work = this.documentEmbedding(parts, context);
+    this.hold(work);
+    return work;
+  }
+
+  private async documentEmbedding(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]> {
     if (!context || !parts.length || parts.length > 17 || parts.some(part => unsuitableText(part.text))) return [];
     const title = parts.find(p => p.kind === "title")?.text ?? "";
     const text = "title: " + utf8Prefix(title, 160) + " | text: " + utf8Prefix(parts.filter(p => p.kind !== "title").map(p => p.text).join("\n"), 650);
     const tokens = encoder.encode(text).length + this.policy.framingTokens;
     if (tokens > 1000) return [];
-    const output = record(await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" }, tokens, 0,
-      "document", context.occurrence, context.revalidate));
-    const items = output?.data;
+    const value = await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" }, tokens, 0,
+      "document", context.occurrence, context.revalidate);
+    if (value === null) throw new RetrievalFixtureRetryableError("Document inference unavailable");
+    const items = record(value)?.data;
     return Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
   }
 

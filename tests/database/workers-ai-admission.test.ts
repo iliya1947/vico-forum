@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { WorkersAiAdmissionStore } from "../../db/workers-ai-admission";
 import { WorkersAiProvider, type WorkersAiBinding } from "../../app/consultant/workers-ai.server";
+import { RetrievalAdmissionDeferredError } from "../../db/forum-retrieval-document";
 import { USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, type ProviderReservation, type UserAiPolicy } from "../../app/consultant/provider-policy.server";
 
 const url = process.env.DATABASE_URL;
@@ -307,7 +308,7 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
     const source = [{ kind: "title" as const, locale: "en", text: "Public OAuth source" }];
     const occurrence = { occurrence: "public-topic-generation", revalidate: async () => true };
     expect(await instance(a, null).embed(source, occurrence)).toEqual(vector);
-    expect(await instance(b, null).embed(source, occurrence)).toEqual([]);
+    await expect(instance(b, null).embed(source, occurrence)).rejects.toBeInstanceOf(RetrievalAdmissionDeferredError);
     const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 1000 };
     const translation = { text: "Hello", source_lang: "en", target_lang: "he" };
     const model = "@cf/meta/m2m100-1.2b";

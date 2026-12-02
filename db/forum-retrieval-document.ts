@@ -23,6 +23,10 @@ export interface RetrievalIndexDocument {
 // No binding or external activation is implied by a registered model ID.
 export class RetrievalFixtureRetryableError extends Error {}
 
+/** No document inference was admitted. Budget/concurrency/dedupe availability
+ * can change independently of the source; defer without burning a retry. */
+export class RetrievalAdmissionDeferredError extends Error {}
+
 export interface RetrievalFixtureProvider {
   readonly modelId: string;
   embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]>;

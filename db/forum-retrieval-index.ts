@@ -5,7 +5,7 @@ import {
   type PublicRetrievalSource, type RetrievalScope,
 } from "./forum-retrieval-source";
 import {
-  buildRetrievalIndexDocument, fixtureModelId, isRetrievalModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, boundedRetrievalQuery,
+  buildRetrievalIndexDocument, fixtureModelId, isRetrievalModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, RetrievalAdmissionDeferredError, boundedRetrievalQuery,
   type RetrievalFixtureProvider, type RetrievalIndexDocument,
 } from "./forum-retrieval-document";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "./forum-identifiers";
@@ -352,6 +352,25 @@ export class ForumRetrievalIndex {
     });
   }
 
+  /** No physical inference was admitted. Release the exact claim, preserve
+   * its retry budget and delay the next low-priority eligibility check.
+   * A duplicate or uncertain reservation remains charged/blocked in admission. */
+  private async deferAdmission(claim: RetrievalClaim): Promise<"lost" | "retry"> {
+    if (claim.modelId !== this.modelId) return "lost";
+    return this.database.transaction(async tx => {
+      await deadlines(tx);
+      const result = await tx.execute<{ topic_id: string }>(sql`
+        UPDATE forum_retrieval_index i SET
+          attempts = greatest(i.attempts - 1, 0),
+          next_eligible_at = clock_timestamp() + interval '5 minutes',
+          updated_at = clock_timestamp(), ${clearLease}, ${clearEmbedding}
+        WHERE ${leasePredicate(claim)}
+        RETURNING i.topic_id
+      `);
+      return result.rows.length ? "retry" : "lost";
+    });
+  }
+
   /** At most one provider call. No automatic retry within a single drain. */
   async drainOne(): Promise<DrainOutcome> {
     const claim = await this.claim();
@@ -381,6 +400,7 @@ export class ForumRetrievalIndex {
         }),
       ]);
     } catch (error) {
+      if (error instanceof RetrievalAdmissionDeferredError) return this.deferAdmission(claim);
       return this.fail(claim, error instanceof RetrievalFixtureRetryableError);
     } finally {
       if (timer !== undefined) clearTimeout(timer);
