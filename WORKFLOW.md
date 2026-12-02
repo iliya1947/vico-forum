@@ -79,7 +79,7 @@ External provider/production activation remains forbidden without the separate U
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 #416 aggregate F01–F03 correction handed off by Ада to Business-Мира, exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`; prior HOLD, next coordinator checkpoint and applicable checks; U6 blocked. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 #416 checkpoint 2 HOLD on `268eeb96bfb0d7cb93444f312f365c030a9612b7`; active aggregate F04–F06 correction у Ады, U6 blocked; актуальный head и переход указаны выше. Общий смешанный embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept
