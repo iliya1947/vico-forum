@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final author self-check #399 — завершён, передан Мире.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`, assembled A→I parent `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Whole-feature source/contract/cross-stage scope (114 files) проверен; новых функциональных findings не найдено. Единственная correction — один лишний blank line в EOF, без semantic change. #399 остаётся draft; author compiler/tests/CI/acceptance не запускал и не анализировал. [Точный отчёт, source map, проверки и непроверенные границы](stages/FINAL-AUTHOR-SELF-CHECK.md).
+**Final whole-feature review #399 — Pass 1/3 A–C PASS.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. OAuth/identity, protected transport, canonical reads/privacy, preflight/task immutability и native read-pagination seams проверены; подтверждённых current-task findings нет. CI/acceptance на final head не запускались. [Текущий review](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Мира выполняет whole-feature review всего #399 на stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8` против TASK/PLAN/product contract и native cross-stage boundaries. Handoff — [FINAL-AUTHOR-SELF-CHECK.md](stages/FINAL-AUTHOR-SELF-CHECK.md). Только source-clean final head допускается к coordinator CI/acceptance; затем независимый неавтор того же head. PR остаётся draft до требуемого final cycle. External Stage 6 отдельно, permanent docs PR после feature review.
+После отдельной команды владельца Мира выполняет **Pass 2/3 D–H** того же whole-feature review на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`: write lifecycle, replay/outcome semantics, compound/bulk, Forum/structure, authorization/account и Complaints. Correction handoff до завершения всех трёх review passes не выполняется. Только итоговый source-clean final head допускается к coordinator CI/acceptance.
 
 ## Независимая финальная проверка
 
