@@ -27,22 +27,8 @@ CREATE TABLE "workers_ai_budget" (
 	"calls" integer DEFAULT 0 NOT NULL,
 	"ai_calls" integer DEFAULT 0 NOT NULL,
 	"turns" integer DEFAULT 0 NOT NULL,
-	CONSTRAINT "workers_ai_budget_key_check" CHECK ("workers_ai_budget"."account_key" ~ '^[a-f0-9]{64}
-	CONSTRAINT "workers_ai_budget_units_check" CHECK ("workers_ai_budget"."reserved" >= 0 and "workers_ai_budget"."reserved" <= 10000000000 and "workers_ai_budget"."interactive" >= 0 and "workers_ai_budget"."backfill" >= 0 and "workers_ai_budget"."interactive" + "workers_ai_budget"."backfill" <= "workers_ai_budget"."reserved" and "workers_ai_budget"."calls" >= 0 and "workers_ai_budget"."ai_calls" >= 0 and "workers_ai_budget"."ai_calls" <= "workers_ai_budget"."calls" and "workers_ai_budget"."turns" >= 0)
-);
---> statement-breakpoint
-ALTER TABLE "workers_ai_attempts" ADD CONSTRAINT "workers_ai_attempts_account_key_workers_ai_budget_account_key_fk" FOREIGN KEY ("account_key") REFERENCES "public"."workers_ai_budget"("account_key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "workers_ai_attempts_active_idx" ON "workers_ai_attempts" USING btree ("account_key","completed_at","expires_at");--> statement-breakpoint
-CREATE INDEX "workers_ai_attempts_subject_idx" ON "workers_ai_attempts" USING btree ("account_key","subject_key","created_at");--> statement-breakpoint
-CREATE INDEX "workers_ai_attempts_consultation_idx" ON "workers_ai_attempts" USING btree ("account_key","consultation_key","created_at");),
-	CONSTRAINT "workers_ai_budget_identity_key_proof_check" CHECK ("workers_ai_budget"."identity_key_proof" ~ '^[a-f0-9]{64}
-	CONSTRAINT "workers_ai_budget_units_check" CHECK ("workers_ai_budget"."reserved" >= 0 and "workers_ai_budget"."reserved" <= 10000000000 and "workers_ai_budget"."interactive" >= 0 and "workers_ai_budget"."backfill" >= 0 and "workers_ai_budget"."interactive" + "workers_ai_budget"."backfill" <= "workers_ai_budget"."reserved" and "workers_ai_budget"."calls" >= 0 and "workers_ai_budget"."ai_calls" >= 0 and "workers_ai_budget"."ai_calls" <= "workers_ai_budget"."calls" and "workers_ai_budget"."turns" >= 0)
-);
---> statement-breakpoint
-ALTER TABLE "workers_ai_attempts" ADD CONSTRAINT "workers_ai_attempts_account_key_workers_ai_budget_account_key_fk" FOREIGN KEY ("account_key") REFERENCES "public"."workers_ai_budget"("account_key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "workers_ai_attempts_active_idx" ON "workers_ai_attempts" USING btree ("account_key","completed_at","expires_at");--> statement-breakpoint
-CREATE INDEX "workers_ai_attempts_subject_idx" ON "workers_ai_attempts" USING btree ("account_key","subject_key","created_at");--> statement-breakpoint
-CREATE INDEX "workers_ai_attempts_consultation_idx" ON "workers_ai_attempts" USING btree ("account_key","consultation_key","created_at");),
+	CONSTRAINT "workers_ai_budget_key_check" CHECK ("workers_ai_budget"."account_key" ~ '^[a-f0-9]{64}$'),
+	CONSTRAINT "workers_ai_budget_identity_key_proof_check" CHECK ("workers_ai_budget"."identity_key_proof" ~ '^[a-f0-9]{64}$'),
 	CONSTRAINT "workers_ai_budget_units_check" CHECK ("workers_ai_budget"."reserved" >= 0 and "workers_ai_budget"."reserved" <= 10000000000 and "workers_ai_budget"."interactive" >= 0 and "workers_ai_budget"."backfill" >= 0 and "workers_ai_budget"."interactive" + "workers_ai_budget"."backfill" <= "workers_ai_budget"."reserved" and "workers_ai_budget"."calls" >= 0 and "workers_ai_budget"."ai_calls" >= 0 and "workers_ai_budget"."ai_calls" <= "workers_ai_budget"."calls" and "workers_ai_budget"."turns" >= 0)
 );
 --> statement-breakpoint
