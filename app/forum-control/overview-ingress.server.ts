@@ -6,7 +6,7 @@ import { ForumControlDenied, type ForumControlGrant, type ForumControlScope } fr
 import { admitForumControlAccessToken, loadForumControlGrant } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import { createAdminOverviewReader } from "./admin-overview.server";
-import { createCanonicalReads, sameReadProjection, type ControlReadConfig } from "./canonical-reads.server";
+import { createCanonicalReads, requiresReadProjectionRevalidation, sameReadResult, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
@@ -258,16 +258,9 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       async (_grant, _tool, input) => { args = input; return true; }));
     if (outcome?.status === "read-ok") {
       const tool = row.tool;
-      if (tool === "read_admin_overview" && !await reader.canReadResult(current))
-        return reply(row.id, "denied", "result-unavailable", statusOnly, undefined, tool);
-      if (isReadToolName(tool) && tool !== "read_admin_overview" && (
-          tool === "read_topic" || tool === "search_topics" || tool === "list_section_topics" || tool === "read_post_revisions" ||
-          tool.startsWith("read_hidden_") || tool.startsWith("list_hidden_") || tool.startsWith("inspect_hidden_") ||
-          tool.startsWith("read_complaint_") || tool.startsWith("list_complaint_") ||
-          tool.startsWith("list_pending_complaint_") || tool.startsWith("list_resolved_") ||
-          tool.startsWith("read_user_") || tool === "read_measure" || tool === "read_owner_user_private_profile")) {
-        const fresh = await canonical().read(tool, args, current);
-        if (fresh.status !== "read-ok" || !sameReadProjection(tool, outcome.result.projection, fresh.result.projection))
+      if (isReadToolName(tool) && requiresReadProjectionRevalidation(tool)) {
+        const fresh = tool === "read_admin_overview" ? await reader.read(current) : await canonical().read(tool, args, current);
+        if (fresh.status !== "read-ok" || !sameReadResult(tool, outcome.result, fresh.result))
           return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
       }
       const finalGrant = await admit(request);
