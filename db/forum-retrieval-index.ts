@@ -392,6 +392,7 @@ export class ForumRetrievalIndex {
         this.provider.embed(prepared.document.parts, {
           signal: abort.signal,
           occurrence: JSON.stringify([claim.topicId, claim.generation, this.modelId, prepared.document.inputDigest]),
+          attempt: claim.token,
           revalidate: async () => {
             const fresh = await this.prepare(claim);
             return !!fresh && fresh.document.sourceSignature === prepared.document.sourceSignature && fresh.document.inputDigest === prepared.document.inputDigest;

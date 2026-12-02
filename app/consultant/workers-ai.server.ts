@@ -188,7 +188,7 @@ export class WorkersAiProvider {
   }
 
   private async call(model: string, payload: Record<string, unknown>, inputTokens: number, outputTokens: number,
-    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal): Promise<unknown> {
+    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal, documentAttempt?: string): Promise<unknown> {
     let started = false;
     let reserved = false;
     let mayOwnReservation = false;
@@ -204,12 +204,17 @@ export class WorkersAiProvider {
       if ((purpose === "query" || purpose === "generation") && !ids) return null;
       account = ids?.account ?? await this.identity("account");
       identityKeyProof = ids?.identityKeyProof ?? await this.identity("namespace");
-      occurrenceKey = await this.identity("call", purpose, ids?.turn ?? occurrence);
+      // Each document attempt has its own charge and replay marker, but
+      // every unresolved attempt excludes another in the same document scope.
+      const documentKey = purpose === "document" ? await this.identity("document", occurrence) : null;
+      occurrenceKey = purpose === "document"
+        ? await this.identity("call", purpose, occurrence, documentAttempt)
+        : await this.identity("call", purpose, ids?.turn ?? occurrence);
       // Prices in neurons per million tokens equal micro-neurons per token.
       const microNeurons = approvedMicroNeurons ?? Math.ceil(inputTokens * (model === USER_AI_EMBEDDING_MODEL ? 154 : 9091) + outputTokens * 27273);
       if (!Number.isSafeInteger(microNeurons) || microNeurons <= 0 || this.turnClosed || lookupSignal?.aborted) return null;
       mayOwnReservation = true;
-      if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, ownerToken,
+      if (!await this.admission.reserve({ accountKey: account, identityKeyProof, occurrenceKey, documentKey, ownerToken,
         turnOwnerToken: ids?.ownerToken ?? null, subjectKey: ids?.subject ?? null,
         consultationKey: ids?.consultation ?? null, turnKey: ids?.turn ?? null, purpose, microNeurons })) {
         mayOwnReservation = false; // Definitive denial: never close someone else's occurrence.
@@ -297,7 +302,7 @@ export class WorkersAiProvider {
     const text = safe ? "task: search result | query: " + safe : "";
     const tokens = encoder.encode(text).length + this.policy.framingTokens;
     if (!safe || tokens > 256 || signal.aborted) return [];
-    let vector: readonly number[] = [];
+    let vector: readonly number[];
     try {
       const output = record(await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" },
         tokens, 0, "query", safe, async () => !signal.aborted, safe, undefined, signal));
@@ -316,12 +321,13 @@ export class WorkersAiProvider {
   }
 
   private async documentEmbedding(parts: readonly RetrievalInputPart[], context?: RetrievalDocumentContext): Promise<readonly number[]> {
-    if (!context || !parts.length || parts.length > 17 || parts.some(part => unsuitableText(part.text))) return [];
+    if (!context || !context.occurrence || !context.attempt || !parts.length || parts.length > 17 ||
+        parts.some(part => unsuitableText(part.text))) return [];
     const text = boundedDocumentInput(parts);
     const tokens = encoder.encode(text).length + this.policy.framingTokens;
     if (tokens > 1000) return [];
     const value = await this.call(USER_AI_EMBEDDING_MODEL, { input: [text], dimensions: 256, encoding_format: "float" }, tokens, 0,
-      "document", context.occurrence, context.revalidate, "", undefined, context.signal);
+      "document", context.occurrence, context.revalidate, "", undefined, context.signal, context.attempt);
     if (value === null) throw new RetrievalFixtureRetryableError("Document inference unavailable");
     const items = record(value)?.data;
     return Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];

@@ -28,7 +28,10 @@ export class RetrievalFixtureRetryableError extends Error {}
 export class RetrievalAdmissionDeferredError extends Error {}
 
 export interface RetrievalDocumentContext {
+  /** Stable logical document identity shared by its bounded retries. */
   occurrence: string;
+  /** Exact index claim token; replay of this attempt must not dispatch twice. */
+  attempt: string;
   revalidate: () => Promise<boolean>;
   signal?: AbortSignal;
 }

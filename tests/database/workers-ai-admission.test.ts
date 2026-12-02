@@ -23,7 +23,8 @@ const account = k(1), subject = k(2), consultation = k(3), turn = k(4), proof = 
 const token = (identity: string) => "00000000-0000-4000-8000-" + identity.slice(-12);
 const request = (id: number, purpose: ProviderReservation["purpose"] = "document", cost = 10): ProviderReservation => ({
   accountKey: account, identityKeyProof: proof, occurrenceKey: k(id), ownerToken: token(k(id)),
-  turnOwnerToken: null, subjectKey: null, consultationKey: null, turnKey: null, purpose, microNeurons: cost,
+  turnOwnerToken: null, subjectKey: null, consultationKey: null, turnKey: null,
+  documentKey: purpose === "document" ? k(id + 10000) : null, purpose, microNeurons: cost,
 });
 const interactive = (id: number, cost = 10): ProviderReservation => ({ ...request(id, "query", cost), subjectKey: subject, consultationKey: consultation, turnKey: turn, turnOwnerToken: token(turn) });
 async function counters() { return (await pool.query("select * from workers_ai_budget where account_key=$1", [account])).rows[0]; }
@@ -48,6 +49,26 @@ describe("shared account Workers AI reservation", () => {
     await store().complete(account, k(100), proof, token(k(100)));
     expect(await store().reserve(request(100))).toBe(false);
     expect(await counters()).toMatchObject({ calls: 1, reserved: "10" });
+  });
+
+  it("serializes document retry scope across distinct attempts and deduplicates each settled attempt", async () => {
+    const first = request(100);
+    const next = { ...request(101), documentKey: first.documentKey };
+    const separate = request(102);
+    expect(await store().reserve(first)).toBe(true);
+    expect(await store().startDispatch(account, first.occurrenceKey, proof, first.ownerToken)).toBe(true);
+    expect(await store().reserve(next)).toBe(false);
+    expect(await store().reserve(separate)).toBe(true);
+    expect(await counters()).toMatchObject({ calls: 2, reserved: "20" });
+    await pool.query("update workers_ai_attempts set created_at=clock_timestamp()-interval '61 seconds' where occurrence_key=$1", [first.occurrenceKey]);
+    expect(await store().cleanup()).toBe(0);
+    expect(await store().reserve(next)).toBe(false);
+    await store().complete(account, first.occurrenceKey, proof, first.ownerToken);
+    expect(await store().reserve(first)).toBe(false);
+    expect(await store().reserve(next)).toBe(true);
+    await store().complete(account, next.occurrenceKey, proof, next.ownerToken);
+    expect(await store().reserve(next)).toBe(false);
+    expect(await counters()).toMatchObject({ calls: 3, reserved: "30" });
   });
 
   it("preserves the full translation reserve after interactive and backfill exhaustion", async () => {
@@ -417,7 +438,7 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
     expect(callsA).toBe(1); expect(callsB).toBe(0);
 
     const source = [{ kind: "title" as const, locale: "en", text: "Public OAuth source" }];
-    const occurrence = { occurrence: "public-topic-generation", revalidate: async () => true };
+    const occurrence = { occurrence: "public-topic-generation", attempt: "attempt-1", revalidate: async () => true };
     expect(await instance(a, null).embed(source, occurrence)).toEqual(vector);
     await expect(instance(b, null).embed(source, occurrence)).rejects.toBeInstanceOf(RetrievalAdmissionDeferredError);
     const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 1000 };
@@ -490,7 +511,7 @@ describe("U5-F06 real PostgreSQL reconciliation, no inference retry or refund", 
         expect(await provider.generate(explanation, async () => true)).toEqual(successful
           ? { text: "OAuth redirect URI matching.", evidenceIds: ["e0"] } : null);
       } else if (purpose === "document") {
-        const work = provider.embed(source, { occurrence: "fault-document-" + id, revalidate: async () => true });
+        const work = provider.embed(source, { occurrence: "fault-document-" + id, attempt: "attempt-1", revalidate: async () => true });
         if (successful) expect(await work).toEqual(vector);
         else await expect(work).rejects.toThrow();
       } else {
@@ -540,7 +561,7 @@ describe("U5-F06 real PostgreSQL reconciliation, no inference retry or refund", 
     const a = new WorkersAiProvider({ run: async () => { physicalCalls++; return pending.promise; } },
       providerPolicy, stableKey, actual, null, async () => true, undefined, work => lifetime.push(work));
     const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
-    const context = { occurrence: "shared-document", revalidate: async () => true };
+    const context = { occurrence: "shared-document", attempt: "attempt-1", revalidate: async () => true };
     const first = a.embed(parts, context).catch(() => []);
     try {
       await vi.waitFor(() => expect(physicalCalls).toBe(1));

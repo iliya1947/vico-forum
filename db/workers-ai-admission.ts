@@ -159,6 +159,7 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     if (!key(r.identityKeyProof) || !key(r.occurrenceKey) || !owner(r.ownerToken) || (r.subjectKey !== null && !key(r.subjectKey)) ||
         (r.consultationKey !== null && !key(r.consultationKey)) || (r.turnKey !== null && !key(r.turnKey)) ||
         !["query", "document", "generation", "translation"].includes(r.purpose) ||
+        (r.purpose === "document" ? !key(r.documentKey) : r.documentKey !== null) ||
         !Number.isSafeInteger(r.microNeurons) || r.microNeurons <= 0 || r.microNeurons > this.policy.dailyMicroNeurons ||
         (["query", "generation"].includes(r.purpose)
           ? !r.subjectKey || !r.consultationKey || !r.turnKey || !owner(r.turnOwnerToken)
@@ -178,6 +179,14 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
           WHERE account_key=${r.accountKey} AND consultation_key=${r.consultationKey}
             AND turn_key=${r.turnKey} AND purpose<>'turn' AND completed_at IS NULL LIMIT 1`);
         if (child.rows.length) return false;
+      }
+      if (r.documentKey) {
+        // The account lock serializes this check with reservation and
+        // settlement. A new claim cannot overlap an unknown prior attempt.
+        const pending = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts
+          WHERE account_key=${r.accountKey} AND purpose='document'
+            AND document_key=${r.documentKey} AND completed_at IS NULL LIMIT 1`);
+        if (pending.rows.length) return false;
       }
       const state = (await tx.execute<{ reserved: string; interactive: string; backfill: string; calls: number; ai_calls: number }>(sql`
         SELECT reserved::text, interactive::text, backfill::text, calls, ai_calls FROM workers_ai_budget WHERE account_key=${r.accountKey}`)).rows[0];
@@ -200,8 +209,8 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
         if (used >= this.policy.perUserDailyCalls) return false;
       }
       const inserted = await tx.execute(sql`INSERT INTO workers_ai_attempts
-        (account_key, occurrence_key, owner_token, subject_key, consultation_key, turn_key, purpose, micro_neurons, created_at, expires_at)
-        VALUES (${r.accountKey}, ${r.occurrenceKey}, ${r.ownerToken}::uuid, ${r.subjectKey}, ${r.consultationKey}, ${r.turnKey}, ${r.purpose}, ${r.microNeurons}, ${now}, ${replayExpiry(now)})
+        (account_key, occurrence_key, owner_token, subject_key, consultation_key, turn_key, document_key, purpose, micro_neurons, created_at, expires_at)
+        VALUES (${r.accountKey}, ${r.occurrenceKey}, ${r.ownerToken}::uuid, ${r.subjectKey}, ${r.consultationKey}, ${r.turnKey}, ${r.documentKey}, ${r.purpose}, ${r.microNeurons}, ${now}, ${replayExpiry(now)})
         ON CONFLICT DO NOTHING RETURNING 1`);
       if (!inserted.rows.length) return false;
       await tx.execute(sql`UPDATE workers_ai_budget SET reserved=reserved+${r.microNeurons}, calls=calls+1, ai_calls=ai_calls+${r.purpose === "translation" ? 0 : 1},

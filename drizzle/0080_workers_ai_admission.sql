@@ -5,6 +5,7 @@ CREATE TABLE "workers_ai_attempts" (
 	"subject_key" text,
 	"consultation_key" text,
 	"turn_key" text,
+	"document_key" text,
 	"purpose" text NOT NULL,
 	"micro_neurons" bigint NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -14,6 +15,7 @@ CREATE TABLE "workers_ai_attempts" (
 	"dispatch_started_at" timestamp with time zone,
 	CONSTRAINT "workers_ai_attempts_account_key_occurrence_key_pk" PRIMARY KEY("account_key","occurrence_key"),
 	CONSTRAINT "workers_ai_attempts_keys_check" CHECK ("workers_ai_attempts"."occurrence_key" ~ '^[a-f0-9]{64}$' and ("workers_ai_attempts"."subject_key" is null or "workers_ai_attempts"."subject_key" ~ '^[a-f0-9]{64}$') and ("workers_ai_attempts"."consultation_key" is null or "workers_ai_attempts"."consultation_key" ~ '^[a-f0-9]{64}$') and ("workers_ai_attempts"."turn_key" is null or "workers_ai_attempts"."turn_key" ~ '^[a-f0-9]{64}$')),
+	CONSTRAINT "workers_ai_attempts_document_key_check" CHECK ("workers_ai_attempts"."document_key" is null or "workers_ai_attempts"."document_key" ~ '^[a-f0-9]{64}$'),
 	CONSTRAINT "workers_ai_attempts_purpose_check" CHECK ("workers_ai_attempts"."purpose" in ('turn', 'query', 'document', 'generation', 'translation')),
 	CONSTRAINT "workers_ai_attempts_units_check" CHECK ("workers_ai_attempts"."micro_neurons" >= 0 and "workers_ai_attempts"."micro_neurons" <= 10000000000 and ("workers_ai_attempts"."purpose" = 'turn') = ("workers_ai_attempts"."micro_neurons" = 0)),
 	CONSTRAINT "workers_ai_attempts_expiry_check" CHECK ("workers_ai_attempts"."expires_at" > "workers_ai_attempts"."created_at")

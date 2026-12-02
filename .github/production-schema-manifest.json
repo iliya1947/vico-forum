@@ -10421,6 +10421,12 @@
           "defaultSha256": null
         },
         {
+          "name": "document_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
           "name": "purpose",
           "type": "text",
           "nullable": false,
@@ -10490,6 +10496,13 @@
         }
       ],
       "checks": [
+        {
+          "name": "workers_ai_attempts_document_key_check",
+          "columns": [
+            "document_key"
+          ],
+          "definitionSha256": "59d7e080c8d4dd9a4ff567a9d9f746abfcca98e7712211ea13d5ad344a3a446e"
+        },
         {
           "name": "workers_ai_attempts_expiry_check",
           "columns": [

@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
@@ -829,6 +829,92 @@ it("U5 defers unadmitted document work without consuming retries, then resumes w
   expect(await instance(restored).drainOne()).toBe("ready");
   expect(calls).toBe(1);
   expect(await row(f.topicId)).toMatchObject({ status: "ready", attempts: 1 });
+});
+
+describe("U5 durable document retry lifecycle", () => {
+  function fixture(run: () => Promise<unknown>) {
+    const policy = { ...providerPolicy, account: "retry-" + randomUUID() };
+    const account = createHash("sha256").update(JSON.stringify(["vico-workers-ai-v1", policy.account, "account"])).digest("hex");
+    const held: Promise<void>[] = [];
+    const binding = { run: vi.fn(run) };
+    const instance = () => new ForumRetrievalIndex(database,
+      new WorkersAiProvider(binding, policy, "synthetic-u5-only-secret-at-least-32-bytes",
+        new WorkersAiAdmissionStore(database, policy), null, async () => true, undefined, work => { held.push(work); }));
+    const attempts = async () => (await client.query(
+      "select occurrence_key,document_key,completed_at,micro_neurons from workers_ai_attempts where account_key=$1 order by created_at,occurrence_key", [account])).rows;
+    const budget = async () => (await client.query("select calls,reserved from workers_ai_budget where account_key=$1", [account])).rows[0];
+    return { binding, instance, held, attempts, budget };
+  }
+
+  it("admits a new claim after a known-settled provider error and index backoff", async () => {
+    const f = await seed(randomUUID(), "Retryable canonical document");
+    let physical = 0;
+    const t = fixture(async () => {
+      if (++physical === 1) throw new Error("Synthetic settled provider failure");
+      return { data: [{ embedding: vector }] };
+    });
+    expect(await t.instance().drainOne()).toBe("retry");
+    expect(await row(f.topicId)).toMatchObject({ status: "dirty", attempts: 1, lease_token: null });
+    expect(await t.instance().drainOne()).toBe("idle");
+    const first = (await t.attempts())[0];
+    expect(first.completed_at).toBeInstanceOf(Date);
+    await due(f.topicId);
+    expect(await t.instance().drainOne()).toBe("ready");
+    expect(await row(f.topicId)).toMatchObject({ status: "ready", attempts: 2 });
+    expect(t.binding.run).toHaveBeenCalledTimes(2);
+    const rows = await t.attempts();
+    expect(rows).toHaveLength(2);
+    expect(rows[1].document_key).toBe(first.document_key);
+    expect(rows[1].occurrence_key).not.toBe(first.occurrence_key);
+    expect(rows[1].completed_at).toBeInstanceOf(Date);
+    expect(await t.budget()).toMatchObject({ calls: 2, reserved: String(2 * Number(first.micro_neurons)) });
+  });
+
+  it("defers later claims while the physical attempt is unknown, then allows a bounded retry after settlement", async () => {
+    const f = await seed(randomUUID(), "Unknown canonical document");
+    let release!: (value: unknown) => void;
+    const pending = new Promise(resolve => { release = resolve; });
+    let physical = 0;
+    const t = fixture(async () => ++physical === 1 ? pending : { data: [{ embedding: vector }] });
+    try {
+      expect(await t.instance().drainOne()).toBe("retry");
+      expect(await row(f.topicId)).toMatchObject({ status: "dirty", attempts: 1 });
+      expect((await t.attempts())[0].completed_at).toBeNull();
+      await due(f.topicId);
+      expect(await t.instance().drainOne()).toBe("retry");
+      expect(await row(f.topicId)).toMatchObject({ status: "dirty", attempts: 1 });
+      expect(t.binding.run).toHaveBeenCalledOnce();
+      expect(await t.budget()).toMatchObject({ calls: 1 });
+      expect(await t.attempts()).toHaveLength(1);
+      release({ data: [{ embedding: vector }] });
+      await Promise.all(t.held);
+      expect((await t.attempts())[0].completed_at).toBeInstanceOf(Date);
+      await due(f.topicId);
+      expect(await t.instance().drainOne()).toBe("ready");
+      expect(await row(f.topicId)).toMatchObject({ status: "ready", attempts: 2 });
+      expect(t.binding.run).toHaveBeenCalledTimes(2);
+      expect(await t.budget()).toMatchObject({ calls: 2 });
+    } finally { release(null); await Promise.all(t.held); }
+  });
+
+  it("keeps known-settled retries bounded and terminal at the existing index limit", async () => {
+    const f = await seed(randomUUID(), "Exhausted canonical document");
+    const t = fixture(async () => { throw new Error("Synthetic settled provider failure"); });
+    for (let n = 1; n <= RETRIEVAL_MAX_ATTEMPTS; n++) {
+      expect(await t.instance().drainOne()).toBe(n < RETRIEVAL_MAX_ATTEMPTS ? "retry" : "terminal");
+      expect((await row(f.topicId)).attempts).toBe(n);
+      if (n < RETRIEVAL_MAX_ATTEMPTS) await due(f.topicId);
+    }
+    expect(await row(f.topicId)).toMatchObject({ status: "terminal", embedding: null, lease_token: null });
+    expect(await t.instance().drainOne()).toBe("idle");
+    const rows = await t.attempts();
+    expect(rows).toHaveLength(RETRIEVAL_MAX_ATTEMPTS);
+    expect(new Set(rows.map(item => item.document_key)).size).toBe(1);
+    expect(new Set(rows.map(item => item.occurrence_key)).size).toBe(RETRIEVAL_MAX_ATTEMPTS);
+    expect(rows.every(item => item.completed_at instanceof Date)).toBe(true);
+    expect(t.binding.run).toHaveBeenCalledTimes(RETRIEVAL_MAX_ATTEMPTS);
+    expect(await t.budget()).toMatchObject({ calls: RETRIEVAL_MAX_ATTEMPTS });
+  });
 });
 
 it("U5 uses one registered vector space for admitted document and query adapters", async () => {

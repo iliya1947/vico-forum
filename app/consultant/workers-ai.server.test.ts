@@ -174,7 +174,7 @@ describe("Workers AI hard boundary", () => {
 
   it("does not dispatch stale documents after waiting for the account lock", async () => {
     const t = setup(); const current = vi.fn(async () => false);
-    await expect(t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }], { occurrence: "topic-generation", revalidate: current })).rejects.toBeInstanceOf(RetrievalFixtureRetryableError);
+    await expect(t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }], { occurrence: "topic-generation", attempt: "attempt-1", revalidate: current })).rejects.toBeInstanceOf(RetrievalFixtureRetryableError);
     expect(current).toHaveBeenCalledOnce(); expect(t.run).not.toHaveBeenCalled();
     expect(t.admission.reserve).toHaveBeenCalledOnce();
   });
@@ -182,7 +182,7 @@ describe("Workers AI hard boundary", () => {
   it("distinguishes unadmitted document work from an invalid embedding", async () => {
     const t = setup();
     const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
-    const context = { occurrence: "topic-generation", revalidate: async () => true };
+    const context = { occurrence: "topic-generation", attempt: "attempt-1", revalidate: async () => true };
     vi.mocked(t.admission.reserve).mockResolvedValueOnce(false);
     await expect(t.provider.embed(parts, context)).rejects.toBeInstanceOf(RetrievalAdmissionDeferredError);
     expect(t.run).not.toHaveBeenCalled();
@@ -195,7 +195,7 @@ describe("Workers AI hard boundary", () => {
   it("bounds document inputs and never admits a document without a current-source gate", async () => {
     const t = setup(); const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
     expect(await t.provider.embed(parts)).toEqual([]); expect(t.run).not.toHaveBeenCalled();
-    expect(await t.provider.embed(parts, { occurrence: "topic-1:2", revalidate: async () => true })).toEqual(vector);
+    expect(await t.provider.embed(parts, { occurrence: "topic-1:2", attempt: "attempt-1", revalidate: async () => true })).toEqual(vector);
     expect(t.run.mock.calls[0][1]).toEqual({ input: ["title: OAuth | text: "], dimensions: 256, encoding_format: "float" });
   });
 
@@ -209,7 +209,7 @@ describe("Workers AI hard boundary", () => {
       const replies = Array.from({ length: 4 }, (_, i) => ({ kind: "reply" as const, locale: "en", text: "REPLY-" + i + " " + "界".repeat(150) }));
       const parts = [title, ...tags, ...(primary === "both" || primary === "question" ? [question] : []),
         ...(primary === "both" || primary === "best-answer" ? [answer] : []), ...replies];
-      expect(await t.provider.embed(parts, { occurrence: "long-document", revalidate: async () => true })).toEqual(vector);
+      expect(await t.provider.embed(parts, { occurrence: "long-document", attempt: "attempt-1", revalidate: async () => true })).toEqual(vector);
       expect(t.run).toHaveBeenCalledOnce();
       const input = t.run.mock.calls[0][1].input as string[];
       expect(input).toHaveLength(1);
@@ -232,6 +232,22 @@ describe("Workers AI hard boundary", () => {
       expect(vi.mocked(t.admission.reserve).mock.calls[0][0].microNeurons)
         .toBe((bytes.encode(text).length + policy.framingTokens) * 154);
     });
+
+  it("separates each document claim identity from its stable retry scope", async () => {
+    const t = setup();
+    const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
+    const context = { occurrence: "public-generation", attempt: "claim-one", revalidate: async () => true };
+    await t.provider.embed(parts, context);
+    await t.provider.embed(parts, { ...context, attempt: "claim-two" });
+    await t.provider.embed(parts, context);
+    const [first, second, replay] = vi.mocked(t.admission.reserve).mock.calls.map(args => args[0]);
+    expect(first.documentKey).toMatch(/^[a-f0-9]{64}$/u);
+    expect(first.documentKey).toBe(second.documentKey);
+    expect(first.occurrenceKey).not.toBe(second.occurrenceKey);
+    expect(replay.occurrenceKey).toBe(first.occurrenceKey);
+    expect(JSON.stringify(first)).not.toContain("public-generation");
+    expect(JSON.stringify(first)).not.toContain("claim-one");
+  });
 
   it("fences late authorization when the enclosing consultation has already finished", async () => {
     const t = setup();
@@ -276,7 +292,7 @@ describe("Workers AI hard boundary", () => {
     vi.mocked(t.admission.startDispatch).mockImplementationOnce(() => new Promise(resolve => { release = resolve; }));
     const signal = new AbortController();
     const work = t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }],
-      { occurrence: "doc-abort", revalidate: async () => true, signal: signal.signal });
+      { occurrence: "doc-abort", attempt: "attempt-1", revalidate: async () => true, signal: signal.signal });
     const outcome = work.catch(error => error);
     await vi.waitFor(() => expect(t.admission.startDispatch).toHaveBeenCalledOnce());
     signal.abort();

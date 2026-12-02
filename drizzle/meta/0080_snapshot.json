@@ -10106,6 +10106,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "document_key": {
+          "name": "document_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "purpose": {
           "name": "purpose",
           "type": "text",
@@ -10263,6 +10269,10 @@
         "workers_ai_attempts_keys_check": {
           "name": "workers_ai_attempts_keys_check",
           "value": "\"workers_ai_attempts\".\"occurrence_key\" ~ '^[a-f0-9]{64}$' and (\"workers_ai_attempts\".\"subject_key\" is null or \"workers_ai_attempts\".\"subject_key\" ~ '^[a-f0-9]{64}$') and (\"workers_ai_attempts\".\"consultation_key\" is null or \"workers_ai_attempts\".\"consultation_key\" ~ '^[a-f0-9]{64}$') and (\"workers_ai_attempts\".\"turn_key\" is null or \"workers_ai_attempts\".\"turn_key\" ~ '^[a-f0-9]{64}$')"
+        },
+        "workers_ai_attempts_document_key_check": {
+          "name": "workers_ai_attempts_document_key_check",
+          "value": "\"workers_ai_attempts\".\"document_key\" is null or \"workers_ai_attempts\".\"document_key\" ~ '^[a-f0-9]{64}$'"
         },
         "workers_ai_attempts_purpose_check": {
           "name": "workers_ai_attempts_purpose_check",
