@@ -260,3 +260,7 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 ## Марк → Мира · независимая проверка #399 завершена
 
 **HOLD** на `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Семь замечаний текущей задачи, включая невалидный каталог MCP и выдачу устаревших данных. Мире передан единый пакет M-01–M-07 для назначения исправлений и повторной проверки нового head. [Независимая проверка и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW.md).
+
+## ChatGPT-control — handoff Лене: final correction M-01–M-07
+
+Лена назначена реализатором единого final correction cycle в существующем #399. Исходный rejected head: `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Полный пакет, причины и критерии закрытия: [stages/FINAL-CORRECTION.md](stages/FINAL-CORRECTION.md). Исправить все семь findings, провести полный author self-check/blast-radius scan и вернуть Мире один stable exact head. Partial handoff и coordinator CI/acceptance со стороны Лены не допускаются.
