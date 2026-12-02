@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (second consolidated correction), Draft #412** reviewed exact `ab5d77c859e63428b4f4794c39479f1cf81497db`. Coordinator CI `46880139503`: pre-Test checks/database PASS, Test 11 failed / 3822 passed; all 11 classified. Package: `stages/P3-SECOND-CORRECTION.md`. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Лена (second consolidated correction), Draft #412** reviewed exact `ab5d77c859e63428b4f4794c39479f1cf81497db`. Coordinator CI `46880139503`: pre-Test checks/database PASS, Test 11 failed / 3822 passed; all 11 classified and explicitly enumerated as P3-F01…P3-F11 in `stages/P3-SECOND-CORRECTION.md`. Lena owns the whole eleven-finding package in one pass. P3 HOLD; P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -261,6 +261,6 @@ Not defects / no scope expansion:
 
 - Reviewed #412 exact `ab5d77c859e63428b4f4794c39479f1cf81497db`.
 - CI `46880139503`: Lint/Typecheck/P0-P1 proofs/database SUCCESS; Test 11 failed / 3822 passed; Build/UI-preview Build skipped behind Test.
-- Complete failure classification and Lena assignment: `stages/P3-SECOND-CORRECTION.md`.
+- Complete failure classification and Lena assignment: `stages/P3-SECOND-CORRECTION.md`; findings are individually enumerated P3-F01…P3-F11 and must be corrected together, not handed back incrementally.
 - Lena returns one new stable exact #412 head without CI; Mira then repeats whole corrective-diff/blast-radius review before rerun.
 - P3 HOLD. P4/P5/Stage 6 not started.
