@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { WorkersAiAdmissionStore } from "../../db/workers-ai-admission";
 import { WorkersAiProvider, type WorkersAiBinding } from "../../app/consultant/workers-ai.server";
 import { RetrievalAdmissionDeferredError } from "../../db/forum-retrieval-document";
@@ -32,6 +32,7 @@ beforeAll(async () => {
   await pool.query((await readFile("drizzle/0080_workers_ai_admission.sql", "utf8")).replaceAll('"public".', '"' + schema + '".'));
 });
 beforeEach(async () => { await pool.query("truncate workers_ai_attempts, workers_ai_budget"); });
+afterEach(() => vi.restoreAllMocks());
 afterAll(async () => { await pool.query("drop schema " + schema + " cascade"); await pool.end(); });
 
 describe("shared account Workers AI reservation", () => {
@@ -387,5 +388,130 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
     for (const raw of ["ordinary-actor", "consultation-a", "turn-a", "public-topic-generation", "translation-occurrence", stableKey]) {
       expect(persisted).not.toContain(raw);
     }
+  });
+});
+
+type FaultPhase = "beginTurn" | "reserve" | "startDispatch" | "complete" | "endTurn";
+type FaultMode = "before-write" | "commit-then-error";
+function faultyAdmission(store: WorkersAiAdmissionStore, phase: FaultPhase, mode: FaultMode) {
+  let injected = 0;
+  async function failOnce<T>(name: FaultPhase, operation: () => Promise<T>): Promise<T> {
+    if (phase !== name || injected) return operation();
+    injected++;
+    if (mode === "commit-then-error") await operation();
+    throw new Error("Synthetic admission persistence fault");
+  }
+  const admission: UserAiAdmission = {
+    observeTurn: (...args) => store.observeTurn(...args),
+    beginTurn: (...args) => failOnce("beginTurn", () => store.beginTurn(...args)),
+    reserve: r => failOnce("reserve", () => store.reserve(r)),
+    startDispatch: (...args) => failOnce("startDispatch", () => store.startDispatch(...args)),
+    complete: (...args) => failOnce("complete", () => store.complete(...args)),
+    endTurn: (...args) => failOnce("endTurn", () => store.endTurn(...args)),
+  };
+  return { admission, injected: () => injected };
+}
+const faultCases = (["query", "generation", "document", "translation"] as const).flatMap(purpose =>
+  (["beginTurn", "reserve", "startDispatch", "complete", "endTurn"] as const)
+    .filter(phase => purpose === "query" || purpose === "generation" || (phase !== "beginTurn" && phase !== "endTurn"))
+    .flatMap(phase => (["before-write", "commit-then-error"] as const).map(mode => ({ purpose, phase, mode }))));
+describe("U5-F06 real PostgreSQL reconciliation, no inference retry or refund", () => {
+  it.each(faultCases)("$purpose / $phase / $mode", async ({ purpose, phase, mode }) => {
+    // Only the direct-query occurrence clock is mocked; the store's real
+    // PostgreSQL-owned quota/lease clock and all transactions remain intact.
+    vi.spyOn(Date, "now").mockReturnValue(1_796_000_000_000);
+    const actual = new WorkersAiAdmissionStore(db, providerPolicy);
+    const fault = faultyAdmission(actual, phase, mode);
+    let calls = 0;
+    const binding: WorkersAiBinding = { run: async model => {
+      calls++;
+      return model === USER_AI_EMBEDDING_MODEL ? { data: [{ embedding: vector }] }
+        : model === USER_AI_GENERATION_MODEL ? generationOutput : { translated_text: "Synthetic translation" };
+    } };
+    const interactivePurpose = purpose === "query" || purpose === "generation";
+    const instance = (admission: UserAiAdmission, id = "first") => {
+      const provider = new WorkersAiProvider(binding, providerPolicy, stableKey, admission,
+        interactivePurpose ? "actor" : null, async () => true);
+      if (purpose === "generation") provider.bindTurn("fault-consultation", "fault-turn-" + id);
+      return provider;
+    };
+    const source = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
+    const translation = { text: "Hello", source_lang: "en", target_lang: "he" };
+    const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 1000 };
+    async function invoke(provider: WorkersAiProvider, successful: boolean, id = "first") {
+      if (purpose === "query") {
+        expect(await provider.embedQuery("OAuth " + id, new AbortController().signal)).toEqual(successful ? vector : []);
+      } else if (purpose === "generation") {
+        expect(await provider.generate(explanation, async () => true)).toEqual(successful
+          ? { text: "OAuth redirect URI matching.", evidenceIds: ["e0"] } : null);
+      } else if (purpose === "document") {
+        const work = provider.embed(source, { occurrence: "fault-document-" + id, revalidate: async () => true });
+        if (successful) expect(await work).toEqual(vector);
+        else await expect(work).rejects.toThrow();
+      } else {
+        const work = provider.translationRunner("fault-translation-" + id, envelope, async () => true).run("@cf/meta/m2m100-1.2b", translation);
+        if (successful) expect(await work).toEqual({ translated_text: "Synthetic translation" });
+        else await expect(work).rejects.toThrow();
+      }
+      expect(await provider.endTurn()).toBe(true);
+    }
+    const successful = phase === "complete" || phase === "endTurn";
+    await invoke(instance(fault.admission), successful);
+    expect(fault.injected()).toBe(1);
+    expect(calls).toBe(successful ? 1 : 0);
+    const charged = successful || phase === "startDispatch" || phase === "reserve" && mode === "commit-then-error" ? 1 : 0;
+    const turns = interactivePurpose && (phase !== "beginTurn" || mode === "commit-then-error") ? 1 : 0;
+    expect((await pool.query("select calls,turns from workers_ai_budget")).rows).toEqual([{ calls: charged, turns }]);
+    const rows = (await pool.query("select purpose,completed_at,dispatch_started_at,owner_token,micro_neurons from workers_ai_attempts")).rows;
+    expect(rows).toHaveLength(charged + turns);
+    expect(rows.every(row => row.completed_at instanceof Date)).toBe(true);
+    expect(rows.filter(row => row.purpose !== "turn" && row.dispatch_started_at !== null)).toHaveLength(
+      successful || phase === "startDispatch" && mode === "commit-then-error" ? 1 : 0);
+    const reserved = String(rows.reduce((sum, row) => sum + Number(row.micro_neurons), 0));
+    expect((await pool.query("select reserved from workers_ai_budget")).rows[0].reserved).toBe(reserved);
+    // A committed marker remains authoritative across a fresh invocation.
+    // An admission that never committed did not create a marker or a charge.
+    if (turns || charged) {
+      const replay = instance(actual);
+      await invoke(replay, false);
+      if (interactivePurpose) expect(replay.replayStatus).toBe("completed");
+      expect(calls).toBe(successful ? 1 : 0);
+      expect((await pool.query("select calls,turns,reserved from workers_ai_budget")).rows).toEqual([{ calls: charged, turns, reserved }]);
+    }
+    // A distinct request can use the same account immediately, without a
+    // leaked in-flight slot, new identity namespace or a refunded charge.
+    await invoke(instance(actual, "next"), true, "next");
+    expect(calls).toBe((successful ? 1 : 0) + 1);
+    expect((await pool.query("select calls,turns from workers_ai_budget")).rows)
+      .toEqual([{ calls: charged + 1, turns: turns + (interactivePurpose ? 1 : 0) }]);
+    expect((await pool.query("select count(*)::int as n from workers_ai_attempts where completed_at is null")).rows[0].n).toBe(0);
+  }, 15_000);
+
+  it("a lost rejection acknowledgment must not finalize another invocation's active reservation", async () => {
+    const actual = new WorkersAiAdmissionStore(db, providerPolicy);
+    const pending = deferred<unknown>();
+    const lifetime: Promise<void>[] = [];
+    let physicalCalls = 0;
+    const a = new WorkersAiProvider({ run: async () => { physicalCalls++; return pending.promise; } },
+      providerPolicy, stableKey, actual, null, async () => true, undefined, work => lifetime.push(work));
+    const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
+    const context = { occurrence: "shared-document", revalidate: async () => true };
+    const first = a.embed(parts, context).catch(() => []);
+    try {
+      await vi.waitFor(() => expect(physicalCalls).toBe(1));
+      const fault = faultyAdmission(actual, "reserve", "commit-then-error");
+      const b = new WorkersAiProvider({ run: async () => { physicalCalls++; return { data: [{ embedding: vector }] }; } },
+        providerPolicy, stableKey, fault.admission, null, async () => true);
+      await expect(b.embed(parts, context)).rejects.toBeInstanceOf(RetrievalAdmissionDeferredError);
+      expect(physicalCalls).toBe(1);
+      expect((await pool.query("select completed_at,dispatch_started_at from workers_ai_attempts")).rows)
+        .toEqual([{ completed_at: null, dispatch_started_at: expect.any(Date) }]);
+      expect((await pool.query("select calls from workers_ai_budget")).rows).toEqual([{ calls: 1 }]);
+    } finally {
+      pending.resolve({ data: [{ embedding: vector }] });
+      await first;
+      await Promise.all(lifetime);
+    }
+    expect((await pool.query("select completed_at from workers_ai_attempts")).rows[0].completed_at).toBeInstanceOf(Date);
   });
 });
