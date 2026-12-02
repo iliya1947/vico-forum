@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Реализатор — Ада; реализация начинается только после принятия полного плана и отдельного handoff первого этапа.
+4. Реализация идёт stacked U1→U6 по принятому плану: U1–U4 реализовала Ада; по прямому назначению владельца U5/U6 реализует Business-Лёва. Business-Мира остаётся координатором задачи №2 и проводит bounded coordinator checkpoints.
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:
