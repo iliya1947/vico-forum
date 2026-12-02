@@ -64,18 +64,18 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     }, { accessMode: "read only" });
   }
 
-  async beginTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): ReturnType<UserAiAdmission["beginTurn"]> {
-    if (!key(consultationKey) || !key(turnKey)) return "denied";
+  async beginTurn(accountKey: string, subjectKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): ReturnType<UserAiAdmission["beginTurn"]> {
+    if (!key(subjectKey) || !key(consultationKey) || !key(turnKey)) return "denied";
     return this.account(accountKey, identityKeyProof, async (tx, now, day) => {
       const state = await this.turnState(tx, accountKey, consultationKey, turnKey, identityKeyProof);
       if (state !== "available") return state;
       const budget = (await tx.execute<{ turns: number }>(sql`SELECT turns FROM workers_ai_budget WHERE account_key=${accountKey}`)).rows[0];
       if (budget.turns >= this.policy.dailyCalls) return "denied";
       const userTurns = (await tx.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM workers_ai_attempts
-        WHERE account_key=${accountKey} AND consultation_key=${consultationKey} AND purpose='turn' AND created_at>=${day}`)).rows[0].count;
+        WHERE account_key=${accountKey} AND subject_key=${subjectKey} AND purpose='turn' AND created_at>=${day}`)).rows[0].count;
       if (userTurns >= this.policy.perUserDailyCalls) return "denied";
-      await tx.execute(sql`INSERT INTO workers_ai_attempts (account_key, occurrence_key, consultation_key, purpose, micro_neurons, created_at, expires_at)
-        VALUES (${accountKey}, ${turnKey}, ${consultationKey}, 'turn', 0, ${now}, ${new Date(now.getTime() + 86_400_000)})`);
+      await tx.execute(sql`INSERT INTO workers_ai_attempts (account_key, occurrence_key, subject_key, consultation_key, purpose, micro_neurons, created_at, expires_at)
+        VALUES (${accountKey}, ${turnKey}, ${subjectKey}, ${consultationKey}, 'turn', 0, ${now}, ${new Date(now.getTime() + 86_400_000)})`);
       await tx.execute(sql`UPDATE workers_ai_budget SET turns=turns+1 WHERE account_key=${accountKey}`);
       return "started";
     });
@@ -107,11 +107,13 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
         (r.consultationKey !== null && !key(r.consultationKey)) || (r.turnKey !== null && !key(r.turnKey)) ||
         !["query", "document", "generation", "translation"].includes(r.purpose) ||
         !Number.isSafeInteger(r.microNeurons) || r.microNeurons <= 0 || r.microNeurons > this.policy.dailyMicroNeurons ||
-        (["query", "generation"].includes(r.purpose) && (!r.subjectKey || !r.consultationKey || !r.turnKey))) return false;
+        (["query", "generation"].includes(r.purpose)
+          ? !r.subjectKey || !r.consultationKey || !r.turnKey
+          : r.subjectKey !== null || r.consultationKey !== null || r.turnKey !== null)) return false;
     return this.account(r.accountKey, r.identityKeyProof, async (tx, now, day) => {
       if (r.turnKey) {
         const turn = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts WHERE account_key=${r.accountKey}
-          AND occurrence_key=${r.turnKey} AND consultation_key=${r.consultationKey} AND purpose='turn'
+          AND occurrence_key=${r.turnKey} AND consultation_key=${r.consultationKey} AND subject_key=${r.subjectKey} AND purpose='turn'
           AND completed_at IS NULL AND finish_requested_at IS NULL AND expires_at>${now}`);
         if (!turn.rows.length) return false;
         // A timed-out physical child must not overlap another provider call
@@ -183,7 +185,7 @@ export function createHyperdriveUserAiAdmission(connection: string, policy: User
   }
   return {
     observeTurn: (a, c, t, proof) => run(store => store.observeTurn(a, c, t, proof)),
-    beginTurn: (a, c, t, proof) => run(store => store.beginTurn(a, c, t, proof)),
+    beginTurn: (a, s, c, t, proof) => run(store => store.beginTurn(a, s, c, t, proof)),
     endTurn: (a, t, proof) => run(store => store.endTurn(a, t, proof)),
     reserve: r => run(store => store.reserve(r)),
     complete: (a, o, proof) => run(store => store.complete(a, o, proof)),

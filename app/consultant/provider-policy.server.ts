@@ -58,7 +58,7 @@ export interface ProviderReservation {
 export type UserAiTurnState = "available" | "in-progress" | "completed" | "denied";
 export interface UserAiAdmission {
   observeTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<UserAiTurnState>;
-  beginTurn(accountKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<"started" | "in-progress" | "completed" | "denied">;
+  beginTurn(accountKey: string, subjectKey: string, consultationKey: string, turnKey: string, identityKeyProof: string): Promise<"started" | "in-progress" | "completed" | "denied">;
   endTurn(accountKey: string, turnKey: string, identityKeyProof: string): Promise<void>;
   reserve(request: ProviderReservation): Promise<boolean>;
   complete(accountKey: string, occurrenceKey: string, identityKeyProof: string): Promise<void>;

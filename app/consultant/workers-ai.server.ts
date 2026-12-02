@@ -99,7 +99,7 @@ export class WorkersAiProvider {
       if (!await this.current()) return null;
       const ids = await this.interactiveKeys(query);
       if (this.turnClosed || this.requestSignal?.aborted) return null;
-      const decision = await this.admission.beginTurn(ids.account, ids.consultation, ids.turn, ids.identityKeyProof);
+      const decision = await this.admission.beginTurn(ids.account, ids.subject, ids.consultation, ids.turn, ids.identityKeyProof);
       if (decision === "in-progress" || decision === "completed") this.replay = decision;
       return decision === "started" ? ids : null;
     })();

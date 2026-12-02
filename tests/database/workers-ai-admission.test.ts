@@ -48,7 +48,7 @@ describe("shared account Workers AI reservation", () => {
   });
 
   it("preserves the full translation reserve after interactive and backfill exhaustion", async () => {
-    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await store().beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await store().reserve(interactive(100, 500))).toBe(true);
     await store().complete(account, k(100), proof);
     expect(await store().reserve(request(101, "document", 100))).toBe(true);
@@ -86,21 +86,37 @@ describe("shared account Workers AI reservation", () => {
   });
 
   it("allows only one in-flight turn per consultation and rejects replay after completion", async () => {
-    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("started");
-    expect(await store().beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await store().beginTurn(account, subject, consultation, turn, proof)).toBe("started");
+    expect(await store().beginTurn(account, subject, consultation, k(5), proof)).toBe("in-progress");
     await store().endTurn(account, turn, proof);
-    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("completed");
-    expect(await store().beginTurn(account, consultation, k(5), proof)).toBe("started");
+    expect(await store().beginTurn(account, subject, consultation, turn, proof)).toBe("completed");
+    expect(await store().beginTurn(account, subject, consultation, k(5), proof)).toBe("started");
     expect(await store().reserve(interactive(100))).toBe(false);
   });
 
   it("enforces per-user calls independently of new consultations", async () => {
     const admission = new WorkersAiAdmissionStore(db, { ...policy, perUserDailyCalls: 1 });
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true); await admission.complete(account, k(100), proof);
     await admission.endTurn(account, turn, proof);
-    expect(await admission.beginTurn(account, k(6), k(7), proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, k(6), k(7), proof)).toBe("denied");
     expect(await admission.reserve({ ...interactive(101), consultationKey: k(6), turnKey: k(7) })).toBe(false);
+    // Another subject can still be admitted; quota is not a consultation ID.
+    const another = k(88);
+    expect(await admission.beginTurn(account, another, k(6), k(7), proof)).toBe("started");
+    expect(await admission.reserve({ ...interactive(101), subjectKey: another, consultationKey: k(6), turnKey: k(7) })).toBe(true);
+  });
+
+  it("bounds no-call turn attempts across consultation IDs and verifies the parent subject", async () => {
+    const admission = new WorkersAiAdmissionStore(db, { ...policy, perUserDailyCalls: 1 });
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
+    expect(await admission.reserve({ ...interactive(100), subjectKey: k(88) })).toBe(false);
+    expect(await admission.reserve({ ...interactive(101), purpose: "document" })).toBe(false);
+    await admission.endTurn(account, turn, proof);
+    expect(await admission.beginTurn(account, subject, k(6), k(7), proof)).toBe("denied");
+    expect(await counters()).toMatchObject({ turns: 1, calls: 0 });
+    expect(await admission.beginTurn(account, k(88), k(6), k(7), proof)).toBe("started");
+    expect(await counters()).toMatchObject({ turns: 2, calls: 0 });
   });
 
   it("resets only at a database-owned UTC day and not when deployment limits change", async () => {
@@ -121,7 +137,7 @@ describe("U5 durable request-finished and physical-settlement state", () => {
     const admission = store();
     expect(await admission.observeTurn(account, consultation, turn, proof)).toBe("available");
     expect(await counters()).toBeUndefined();
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await admission.observeTurn(account, consultation, k(5), proof)).toBe("in-progress");
     expect(await admission.observeTurn(account, consultation, turn, proof)).toBe("in-progress");
     expect(await admission.observeTurn(account, consultation, turn, k(9001))).toBe("denied");
@@ -134,49 +150,49 @@ describe("U5 durable request-finished and physical-settlement state", () => {
 
   it("does not finish on the first settled child while the request remains open", async () => {
     const admission = store();
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true);
     const generation = { ...interactive(101), purpose: "generation" as const };
     expect(await admission.reserve(generation)).toBe(false); // physical child still pending
     await admission.complete(account, k(100), proof);
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("in-progress");
-    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("in-progress");
+    expect(await admission.beginTurn(account, subject, consultation, k(5), proof)).toBe("in-progress");
     expect(await admission.reserve(generation)).toBe(true);
     await admission.endTurn(account, turn, proof);
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("in-progress");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("in-progress");
     expect(await admission.reserve(interactive(102))).toBe(false);
     await admission.complete(account, k(101), proof);
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
-    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("completed");
+    expect(await admission.beginTurn(account, subject, consultation, k(5), proof)).toBe("started");
     expect(await counters()).toMatchObject({ calls: 2, reserved: "20" });
   });
 
   it("serializes either ordering of request finish and physical settlement", async () => {
     const admission = store();
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true);
     await Promise.all([store().endTurn(account, turn, proof), store().complete(account, k(100), proof)]);
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("completed");
     await admission.complete(account, turn, proof); // not a child capability
-    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, k(5), proof)).toBe("started");
     await admission.complete(account, k(5), proof);
-    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await admission.beginTurn(account, subject, consultation, k(5), proof)).toBe("in-progress");
   });
 
   it("retains an unresolved turn and its physical child beyond expiry and cleanup", async () => {
     const admission = store();
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true);
     await admission.endTurn(account, turn, proof);
     await pool.query("update workers_ai_attempts set created_at=clock_timestamp()-interval '2 days', expires_at=clock_timestamp()-interval '1 day'");
     expect(await admission.cleanup()).toBe(0);
-    expect(await store().beginTurn(account, consultation, turn, proof)).toBe("in-progress");
-    expect(await store().beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await store().beginTurn(account, subject, consultation, turn, proof)).toBe("in-progress");
+    expect(await store().beginTurn(account, subject, consultation, k(5), proof)).toBe("in-progress");
     expect(await admission.reserve(interactive(101))).toBe(false);
     await store().complete(account, k(100), proof);
     expect(await admission.cleanup()).toBe(0); // recently settled marker
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
-    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("completed");
+    expect(await admission.beginTurn(account, subject, consultation, k(5), proof)).toBe("started");
   });
 
   it("database-rejects a raw or malformed namespace proof", async () => {
@@ -186,18 +202,18 @@ describe("U5 durable request-finished and physical-settlement state", () => {
 
   it("fails closed on accidental identity-key replacement, including completion", async () => {
     const admission = store();
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("started");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("started");
     expect(await admission.reserve(interactive(100))).toBe(true);
     const replacement = k(9001);
-    await expect(store().beginTurn(account, k(6), k(7), replacement)).rejects.toThrow("namespace mismatch");
+    await expect(store().beginTurn(account, subject, k(6), k(7), replacement)).rejects.toThrow("namespace mismatch");
     await expect(store().reserve({ ...request(101), identityKeyProof: replacement })).rejects.toThrow("namespace mismatch");
     await expect(store().complete(account, k(100), replacement)).rejects.toThrow("namespace mismatch");
     await expect(store().endTurn(account, turn, replacement)).rejects.toThrow("namespace mismatch");
     expect(await counters()).toMatchObject({ identity_key_proof: proof, calls: 1, turns: 1 });
-    expect(await admission.beginTurn(account, consultation, k(5), proof)).toBe("in-progress");
+    expect(await admission.beginTurn(account, subject, consultation, k(5), proof)).toBe("in-progress");
     await admission.endTurn(account, turn, proof);
     await admission.complete(account, k(100), proof);
-    expect(await admission.beginTurn(account, consultation, turn, proof)).toBe("completed");
+    expect(await admission.beginTurn(account, subject, consultation, turn, proof)).toBe("completed");
   });
 });
 
