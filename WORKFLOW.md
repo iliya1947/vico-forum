@@ -312,3 +312,17 @@ Not defects / no scope expansion:
 - Draft #412 stable exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`; accepted P2 base unchanged. Increment: two test files, five commits, +243 −170.
 - All 13 assigned findings addressed together. Full mapping, source-check and additional committed-UI barriers: `stages/P3-FOURTH-CORRECTION.md`.
 - **Execution unverified. Next: Мира** — independent complete corrective-diff/blast-radius review, then full applicable CI on this exact head. Lena STOP. P3 HOLD; P4/P5/Stage 6 not started.
+
+
+### P3 fourth corrected-head coordinator review — part 1/3 PASS
+
+- Stable reviewed #412 exact `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`; accepted P2 base unchanged.
+- Reviewed the complete fourth corrective increment `d949644… → e0ee572…`: exactly 2 test files / 5 commits / +243 −170. No product source, P2 runtime, schema, dependency or public-contract change.
+- P3-F22…F28: one strengthened `mount.switchTo` now replaces all seven unsafe cross-actor raw Auth sequences. It commits guest session + locale/header + idle on the public route, preserves canonical email/Google outcomes, commits the new session + locale/header before the protected destination, and reasserts identity after navigation. Existing Measures actor-switch flow is centralized into the stronger helper without semantic loss.
+- P3-F29…F31: Help transitions now bind to exact current answer/relationship forms and committed replacement/removal state before the next submit.
+- P3-F32: Owner contextual navigation waits destination-specific committed UI, including Monitoring cards/history links, Attention selected group and canonical Admin/Settings controls; filtered/reset History also proves rendered row identity.
+- P3-F33: explicit generation retains the real submit and pending assertions, with bounded 10s convergence for current DOM + fresh loader + idle route state; automatic-generation F17 and product code are unchanged.
+- P3-X01: SET-02 now proves initial v7 state, exactly one stale write with original values, actual 409 alert, one explicit refresh to v8, detached stale form, refreshed checkbox state and no replay; cleanup is in finally.
+- No assigned assertion was weakened; no arbitrary sleep or global timeout was added. Extra Help/Security DOM identity checks are within the already-proven synchronization blast radius.
+- **Part 1 source result: PASS — no blocker found in the corrective diff itself.**
+- Parts 2–3 remain pending: full-file/blast-radius rescan, then outside-contract review and CI decision. **No CI yet.**
