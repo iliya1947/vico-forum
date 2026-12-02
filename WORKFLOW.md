@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final whole-feature review #399 — Pass 1/3 A–C PASS.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. OAuth/identity, protected transport, canonical reads/privacy, preflight/task immutability и native read-pagination seams проверены; подтверждённых current-task findings нет. CI/acceptance на final head не запускались. [Текущий review](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
+**Final whole-feature review #399 — Pass 2/3 D–H PASS.** Stable exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Durable write/replay/outcome, compound/bulk, Forum/Help/structure/Move, authorization/account и Complaints проверены; подтверждённых current-task findings нет. CI/acceptance на final head не запускались. [Текущий review](stages/FINAL-WHOLE-FEATURE-REVIEW.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-После отдельной команды владельца Мира выполняет **Pass 2/3 D–H** того же whole-feature review на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`: write lifecycle, replay/outcome semantics, compound/bulk, Forum/structure, authorization/account и Complaints. Correction handoff до завершения всех трёх review passes не выполняется. Только итоговый source-clean final head допускается к coordinator CI/acceptance.
+После отдельной команды владельца Мира выполняет **Pass 3/3 I + cross-stage** того же whole-feature review на exact head `8dc33a0dba0b75d10dc712795b564361149f5ad8`: recovery/budgets, schema/runtime privileges, migrations/manifests, fixtures/reverse consumers и итоговая агрегация всех findings с source-clean решением. Correction handoff выполняется только после завершения Pass 3. Только итоговый source-clean final head допускается к coordinator CI/acceptance.
 
 ## Независимая финальная проверка
 
