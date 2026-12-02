@@ -1,5 +1,5 @@
 import { isPermissionKey, PERMISSION_CATALOG, type PermissionKey } from "../app/authorization/catalog";
-import { PostgresAuthorizationRepository, type OverrideEffect, type UserAuthorization } from "./authorization-repository";
+import { PostgresAuthorizationRepository, type OverrideEffect, type UserAuthorization, type AuthorizationRoleCursor } from "./authorization-repository";
 
 export class InvalidAuthorizationInputError extends Error {}
 
@@ -36,6 +36,10 @@ export interface AuthorizationManagementCapability extends AuthorizationCapabili
 export class AuthorizationService {
   constructor(private readonly repository: PostgresAuthorizationRepository) {}
   listRoles() { return this.repository.listRoles(); }
+  listRoleDetailsPage(after?: AuthorizationRoleCursor) {
+    if (after && (typeof after.isSystem !== "boolean" || slug(after.slug) !== after.slug)) invalid("invalid role cursor");
+    return this.repository.listRoleDetailsPage(after);
+  }
   listUsers() { return this.repository.listUsers(); }
   readManagementState() { return this.repository.readManagementState(); }
   readUserManagementState(userId: string) { return this.repository.readUserManagementState(text(userId, "user id")); }
