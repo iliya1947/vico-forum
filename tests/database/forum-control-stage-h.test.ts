@@ -6,7 +6,7 @@ import { complaintWriteTools, type ComplaintWriteTool } from "../../db/complaint
 import { DrizzleComplaintsRepository } from "../../db/complaints-repository";
 import { ComplaintsService } from "../../db/complaints-service";
 import { DrizzleForumRepository } from "../../db/forum-repository";
-import { AuthorizationService } from "../../db/authorization-service";
+import { createAuthorizationCapability } from "../../db/authorization-service";
 import { PostgresAuthorizationRepository } from "../../db/authorization-repository";
 import { PostgresOverviewRequests, type OverviewRequestRow } from "../../app/forum-control/request-store.server";
 import type { ForumControlOAuthConfig } from "../../app/forum-control/oauth-provider.server";
@@ -28,7 +28,7 @@ const grant: ForumControlGrant = { id: crypto.randomUUID(), userId: owner, sessi
 function fixture(schema: string) {
   const scoped = new URL(url!); scoped.searchParams.set("options", "-c search_path=" + schema);
   const db = new Client({ connectionString: scoped.href }), pool = new Pool({ connectionString: scoped.href });
-  const auth = new AuthorizationService(new PostgresAuthorizationRepository(pool, owner));
+  const auth = createAuthorizationCapability(new PostgresAuthorizationRepository(pool, owner));
   return { schema, db, pool, url: scoped.href, service: new ComplaintsService(new DrizzleComplaintsRepository(drizzle(db), { tenMinutes: 10000, day: 10000 }), auth),
     forum: new DrizzleForumRepository(drizzle(db), { cooldownMs: 0, now: () => new Date() }) };
 }
@@ -262,9 +262,9 @@ describe("Stage H real preflight, native writers and atomic request receipts", (
     const topicId = crypto.randomUUID(), postId = crypto.randomUUID(), revisionId = crypto.randomUUID(), attachmentId = crypto.randomUUID(), foreignId = crypto.randomUUID();
     await mcp.forum.createTopicWithInitialPost({ id: topicId, sectionId: "h-section", authorId: owner, titleRevision: { id: crypto.randomUUID(), originalContent: "Evidence title", sourceLocale: "en" },
       initialPost: { id: postId, topicId, authorId: owner, bodyRevision: { id: revisionId, originalContent: "immutable evidence", sourceLocale: "en" } } });
-    for (const id of [attachmentId, foreignId]) await mcp.db.query(`insert into forum_attachments(id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status)
-      values($1,$2,$3,'evidence.txt','text/plain','text','text/plain',4,'type-checked')`, [id, owner, "h-private-key/" + id]);
-    await mcp.db.query("insert into forum_post_attachments(post_id,attachment_id) values($1,$2)", [postId, attachmentId]);
+    for (const id of [attachmentId, foreignId]) await mcp.db.query(`insert into forum_attachments(id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status,created_at)
+      values($1,$2,$3,'evidence.txt','text/plain','text','text/plain',4,'type-checked',now())`, [id, owner, "h-private-key/" + id]);
+    await mcp.db.query("insert into forum_post_attachments(post_id,attachment_id,created_at) values($1,$2,now())", [postId, attachmentId]);
     const { caseId } = await mcp.service.submit(reporter, { target: { kind: "post", topicId, postId, revisionId }, reason: "spam", explanation: null, operationId: crypto.randomUUID() });
     const retained = (await mcp.db.query("select * from forum_complaint_evidence_attachments where attachment_id=$1", [attachmentId])).rows;
     expect(retained).toHaveLength(1);
@@ -286,9 +286,11 @@ describe("Stage H real preflight, native writers and atomic request receipts", (
   it("binds a transport ID to its original digest and keeps a repeated step on the original command", async () => {
     const c = await newCase();
     const prepared = await ready([[["append_complaint_note", { caseId: c.caseId, body: "Digest-bound note" }]]]);
-    const row = await register(prepared), same = await register(prepared, 0, 0, row.id);
+    const requestId = crypto.randomUUID();
+    const row = await register(prepared, 0, 0, requestId), same = await register(prepared, 0, 0, requestId);
+    expect(row.id).toBe(requestId);
     expect(same.id).toBe(row.id);
-    await expect(store.registerWrite({ version: 1, tool: "decide_complaint", requestId: row.id,
+    await expect(store.registerWrite({ version: 1, tool: "decide_complaint", requestId,
       arguments: { taskId: prepared.taskId, targetIndex: 0, stepIndex: 0 } }, grant)).rejects.toThrow();
     const result = await dispatch(prepared);
     expect(result).toMatchObject({ requestId: row.id, commandId: row.commandId, status: "committed" });
