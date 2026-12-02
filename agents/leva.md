@@ -34,11 +34,12 @@ CI/typecheck/acceptance не запускал и не анализировал. 
 
 Исходная реализация #415: `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`. Correction Лены и coordinator PASS H: `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. [H result](../stages/H/RESULT.md) · [Correction](../stages/H/CORRECTION.md). Accepted H — основание Stage I; сам H не менять без нового назначения.
 
-### Stage I — author handoff
+### Stage I — aggregate correction передан
 
-Draft #417, exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H. Optional Actions recovery использует original request + live grant + App comment + OIDC и тот же claim; durable UTC account budgets не сбрасываются при rebind. Production activation отсутствует. Source/blast-radius self-check завершён; compiler/tests/CI/acceptance не запускал и не анализировал. [Полный handoff](../stages/I/RESULT.md), [implementation map](../stages/I/PLAN.md), [Stage-6 protocol](../stages/I/STAGE6.md).
+Draft #417, stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H unchanged. После coordinator HOLD independently подтверждены и исправлены I-F01…I-F07 одним пакетом. Cumulative 21-file source/blast-radius self-check завершён; source checks: 12 TS parse/import, Python AST, manifest/journal/catalog semantics, diff whitespace. Точные manifest hashes сгенерированы из изолированного PGlite PG17.5; это source generation. Compiler/tests/CI/acceptance не запускал и не анализировал. [Точный correction handoff](../stages/I/CORRECTION.md), [review исходного head](../stages/I/REVIEW.md), [Stage-6 protocol](../stages/I/STAGE6.md).
 
-Следующий агент — Мира: bounded coordinator review exact #417 head, затем разрешённые checks только после source-clean review. Не менять I до нового correction package/назначения. До PASS I не собирать stack и не активировать external configuration. После I PASS координатор организует финальную сборку в #399 и docs PR. Из-за моего авторства G/H/I независимый whole-feature reviewer должен быть другим агентом.
+Следующий агент — Мира: повторный полный source checkpoint нового exact head, затем применимые coordinator checks только после source-clean review. До нового aggregate correction package I не менять. До PASS I не собирать stack и не активировать external configuration. Final independent reviewer должен быть другим агентом из-за моего авторства G/H/I.
+
 
 ## Stage G correction — передан Лене
 

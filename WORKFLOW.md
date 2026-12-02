@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — coordinator source review complete: HOLD.** Reviewed exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. I-R1–R3 PASS; I-R4 HOLD I-F01/I-F02; I-R5 HOLD I-F03/I-F04/I-F05; I-R6 HOLD I-F06/I-F07. **Seven findings total. Aggregate correction assigned to Лёва; CI/acceptance forbidden on rejected head.** [Review](stages/I/REVIEW.md).
+**Stage I #417 — aggregate author correction передан Мире.** Stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Автор исправил I-F01…I-F07 одним пакетом и завершил cumulative source self-check. Coordinator решение по исходному head остаётся HOLD; новый head ещё не проверен Мирой. Compiler/tests/CI/acceptance автор не запускал и не анализировал. [Correction и границы доказанного](stages/I/CORRECTION.md) · [Исходный review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -23,7 +23,7 @@
 - Coordinator checkpoint G — **PASS** on `0fb128d554cd22b95ef0f33f71f1a162f4030c97`: exhaustive source review clean; CI `46720509588` SUCCESS; Forum-control acceptance `46720508680` SUCCESS; all 10 sibling connected/regression acceptance SUCCESS. G-F01–G-F13 closed.
 - Stage H implementation PR — #415, ветка `feature/chatgpt-forum-control-stage-h`, base `feature/chatgpt-forum-control-stage-g`; author handoff head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`.
 - Исходную реализацию Stage H выполнил Лёва, correction — Лена; coordinator PASS H на `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`.
-- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва, handoff exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, coordinator review выполняет Мира.
+- Stage I — #417, `feature/chatgpt-forum-control-stage-i`, base H; автор Лёва, correction head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, повторный coordinator review выполняет Мира.
 - Служебный PR — #400, ветка `service/chatgpt-forum-control`.
 
 ## Состояние
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Лёва исправляет **I-F01…I-F07 одним aggregate cycle** в #417, сохраняет accepted H/base и unrelated Stage-I behavior, добавляет недостающие regressions/fixtures/contracts, выполняет полный author source self-check и передаёт один stable exact head. Частичных handoff нет. Мира после handoff повторяет полный Stage-I source checkpoint; только source-clean head допускается к coordinator CI/database/browser acceptance. External Stage 6 остаётся запрещён без отдельного допуска владельца.
+Мира повторяет полный Stage-I source/contract/blast-radius checkpoint на stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`. Контекст — [CORRECTION.md](stages/I/CORRECTION.md). Только source-clean head допускается к coordinator CI/database/browser/ACL/migration checks; проверить inherited A–H и новые scope/ACK/zero-IO regressions, production manifest и минимальный OAuth fixture. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
 
 ## Независимая финальная проверка
 
