@@ -1152,3 +1152,12 @@ Business-Мира checkpoint 3: **HOLD** on #416 exact head `b13dd259b555bdff5b0
 
 After all F07–F09 fixes, re-read the complete U1–U5 result and the full current U5 blast radius. Continue after every finding. Recheck same-class document known-failure/unknown-outcome/retry/dedupe, all query/replay identities, route builders/validators, settlement/admission persistence, provider privacy/currentness/fallback, migration/privilege reverse consumers and every connected F03 scenario. Run final pinned lint/typecheck/tests/build and available local source checks where the environment permits. Hand Business-Мира one stable exact #416 head only after all confirmed current-scope defects are corrected. Ада does not launch/analyze coordinator CI/acceptance. U6 blocked.
 
+## U5 correction 3 — technical escalation routed to Business-Лёва, 03.12.2026
+
+Business-Мира confirmed the execution blocker and routed the **complete F07–F09 aggregate correction** to Business-Лёва under AGENTS.md §9.
+
+1. Detached WIP candidate remains `38d876511fc1b824011a72ee058246abd9f94672`; it is not a stable handoff and is not published as #416 head.
+2. F07/F08 source work and F09 privacy-safe diagnostic/readiness changes are continuation context only; no claim of F09 closure.
+3. Ада does not continue or independently publish correction 3 unless reassigned. No coordinator CI/acceptance is launched by Ада.
+4. #416 remains HOLD on `b13dd259b555bdff5b046df9b581889d941aa5af`; U6 blocked.
+
