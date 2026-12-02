@@ -232,12 +232,13 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
         expect((await flow.runtime.getSession(new Headers())).session).toBeNull();
         await router.revalidate();
       });
-      await visible('.auth-controls[data-state="guest"]');
       await waitFor(()=>{
+        expect(element('.auth-controls[data-state="guest"]')).toBeVisible();
+        expect(router.state.loaderData["routes/locale-boundary"]).toMatchObject({authUser:null});
         expect(router.state.location.pathname).toBe(publicPath);
         expect(router.state.navigation.state).toBe("idle");
         expect(router.state.revalidation).toBe("idle");
-      });
+      },{timeout:10_000});
       await beforeSignIn?.();
       expect((await flow.runtime.getSession(new Headers())).session).toBeNull();
       await act(async()=>{
@@ -260,8 +261,10 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
         // actual locale boundary while still on the public route.
         await router.revalidate();
       });
-      await visible('.auth-controls[data-state="signed-in"] .auth-user[href="/en/users/'+baseline.actorIds[actor]+'"]');
+      const actorLink='.auth-controls[data-state="signed-in"] .auth-user[href="/en/users/'+baseline.actorIds[actor]+'"]';
       await waitFor(()=>{
+        expect(element(actorLink)).toBeVisible();
+        expect(router.state.loaderData["routes/locale-boundary"]).toMatchObject({authUser:{id:baseline.actorIds[actor]}});
         expect(router.state.location.pathname).toBe(publicPath);
         expect(router.state.navigation.state).toBe("idle");
         expect(router.state.revalidation).toBe("idle");
@@ -272,7 +275,9 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
         expect(router.state.navigation.state).toBe("idle");
         expect(router.state.revalidation).toBe("idle");
         expect(router.state.errors).toBeNull();
-      });
+        expect(router.state.loaderData["routes/locale-boundary"]).toMatchObject({authUser:{id:baseline.actorIds[actor]}});
+        expect(element(actorLink)).toBeVisible();
+      },{timeout:10_000});
     }
     async function read<T>(work:(reader:ReturnType<typeof forumReaderForRequest>)=>Promise<T>){
       return flow.runRequest(new Request(origin+"/en"),async({context})=>work(forumReaderForRequest(context)));
@@ -1472,7 +1477,10 @@ describe("P3 real Help Signals and Security Attention",()=>{
         expect(form).toBeVisible();return form;
       });
       await clickSubmit(form,'button[name="intent"][value="'+intent+'"]');
-      await waitFor(()=>expect(attention().queue?.cases.some(row=>row.id===caseId)).toBe(false));
+      await waitFor(()=>{
+        expect(attention().queue?.cases.some(row=>row.id===caseId)).toBe(false);
+        expect(form).not.toBeInTheDocument();
+      },{timeout:10_000});
     }
     try{
       await visible("main.topic-shell");
@@ -1498,7 +1506,12 @@ describe("P3 real Help Signals and Security Attention",()=>{
       await group("needs-details");
       const details=attention().queue!.cases[0]!;
       expect(details.kind).toBe("needs-details");
-      const card=element(".attention-case");
+      const card=await waitFor(()=>{
+        const node=element('form.attention-case-actions:has(input[name="caseId"][value='+JSON.stringify(details.id)+'])').closest(".attention-case");
+        expect(node).toBeVisible();
+        if(!node)throw new Error("Missing current details card");
+        return node;
+      },{timeout:10_000});
       expect(card.querySelector('a[href="'+topicPath(openId)+'"]')).not.toBeNull();
       expect(card.querySelector('a[href="/en/users/'+f.baseline.actorIds.member+'"]')).not.toBeNull();
       await resolveCase(details.id,"acceptHelpSignal");
@@ -1523,7 +1536,7 @@ describe("P3 real Help Signals and Security Attention",()=>{
       const reviewCard=guidance.closest(".attention-case")!;
       expect(reviewCard.querySelector("form")).toBeNull();
       fireEvent.click(element('a[href="'+topicPath(solvedId)+'#post-preview-help-answer"]',reviewCard));
-      await visible("main.topic-shell");
+      await visible("#post-preview-help-answer");
       expect(f.router.state.location.hash).toBe("#post-preview-help-answer");
       await openTools(".topic-admin-tools");
       const answer=()=>f.currentTopic().posts.find(row=>row.id==="preview-help-answer");
@@ -1535,6 +1548,8 @@ describe("P3 real Help Signals and Security Attention",()=>{
       await openTools(".topic-admin-tools");
       const clearOutdated=await waitFor(()=>{
         expect(answer()).toMatchObject({solutionModerationStatus:"outdated",solutionOutdatedReason:"P3 obsolete answer"});
+        expect(markOutdated).not.toBeInTheDocument();
+        expect(element('textarea[name="outdatedReason"]',intentForm("markSolutionOutdated",element(".topic-admin-tools"),{expectedBestAnswerPostId:"preview-help-answer"}))).toHaveValue("P3 obsolete answer");
         return intentForm("clearSolutionModeration",element(".topic-admin-tools"),{expectedBestAnswerPostId:"preview-help-answer"});
       },{timeout:10_000});
       await clickSubmit(clearOutdated);
@@ -1653,7 +1668,10 @@ describe("P3 real Help Signals and Security Attention",()=>{
       fireEvent.click(await visible('.attention-group-nav a[href="'+securityPath+'"]'));
       await visible(".attention-security-attachment-event");
       await f.go(securityPath+"&page=1");
-      expect(attention().securityQueue?.events).toEqual([]);
+      await waitFor(()=>{
+        expect(attention().securityQueue?.events).toEqual([]);
+        expect(document.querySelector(".attention-security-attachment-event")).toBeNull();
+      },{timeout:10_000});
       fireEvent.click(await visible('.attention-case-pagination a[href="'+securityPath+'"]'));
       await visible(".attention-security-attachment-event");
       expect(attention().securityQueue?.events[0]?.id).toBe(event.id);
@@ -1746,10 +1764,11 @@ describe("P3 real Owner interactions",()=>{
           expect(f.router.state.errors).toBeNull();
           if(destination.startsWith(monitoring+"/")){
             const area=destination.slice(monitoring.length+1);
-            const keys=OWNER_MONITORS[area as keyof typeof OWNER_MONITORS];
-            expect(keys).toBeDefined();
+            const keys=Object.entries(OWNER_MONITORS).find(([name])=>name===area)?.[1];
+            if(!keys)throw new Error("Unknown monitoring area: "+area);
+            expect(document.querySelector("[data-owner-overview]")).toBeNull();
             expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
-            for(const key of keys)expect(element('[data-monitor-key='+JSON.stringify(key)+']')).toBeVisible();
+            for(const key of keys)expect(element('.super-admin-monitor a[href='+JSON.stringify(destination+"/"+key+"/history")+']')).toBeVisible();
           }else if(destination.startsWith("/en/attention?")){
             expect(element('.attention-group-nav a[href='+JSON.stringify(destination)+']')).toHaveAttribute("aria-current","page");
             expect(element(".attention-center-page")).toBeVisible();
@@ -1766,16 +1785,7 @@ describe("P3 real Owner interactions",()=>{
         await f.go(root);
         const card=await openTools('[data-overview-area="'+area+'"] details');
         for(const key of keys)expect(element('a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']',card)).toBeVisible();
-        async function areaRendered(){
-          await waitFor(()=>{
-            expect(f.router.state.location.pathname).toBe(areaPath);
-            expect(document.querySelector("[data-owner-overview]")).toBeNull();
-            expect(document.querySelectorAll(".super-admin-panel .super-admin-monitor")).toHaveLength(keys.length);
-            for(const key of keys){
-              expect(element('.super-admin-monitor a[href='+JSON.stringify(areaPath+"/"+key+"/history")+']')).toBeVisible();
-            }
-          },{timeout:10_000});
-        }
+        const areaRendered=()=>contextRendered(areaPath);
         await link(areaPath,'[data-overview-area="'+area+'"]');
         await areaRendered();
         const selected=keys[0]!;
@@ -2481,10 +2491,13 @@ describe("P3 cross-cutting original screens",()=>{
             expect(element(".message-generation-status",element("#post-"+postId))).toHaveTextContent(translation(f).t("translationPending"));
           },{timeout:10_000});
         }else{
-          await waitFor(()=>expect(element(".message-generation-status",post)).toHaveTextContent(
-            localization==="generation-budget-denied"?translation(f).t("translationRetryAfter",{seconds:60}):translation(f).t("translationUnavailable")));
-          expect(generation(f,postId)?.state).toBe("idle");
-          expect(element("button[type=submit]",form)).toBeEnabled();
+          await waitFor(()=>{
+            const currentPost=element("#post-"+postId);
+            expect(element(".message-generation-status",currentPost)).toHaveTextContent(
+              localization==="generation-budget-denied"?translation(f).t("translationRetryAfter",{seconds:60}):translation(f).t("translationUnavailable"));
+            expect(generation(f,postId)?.state).toBe("idle");
+            expect(element("button[type=submit]",intentForm("generateExplicitPostBodyTranslation",currentPost,{postId}))).toBeEnabled();
+          },{timeout:10_000});
         }
         expect(topicData(f).postPresentations.find(row=>row.contentId===postId)?.selected).toBe("original");
       }finally{f.close();}
