@@ -25,3 +25,15 @@ All ten DB scenarios traced against their actual source paths: five-write standa
 ## Handoff
 
 Mira: repeat whole-Stage source/blast-radius review at this stable exact head and only on source-clean result run coordinator checks. Verify that all ten previously blocked DB scenarios execute and both H browser markers are reached; do not treat the correction as a final runtime defect list. Stage I remains blocked until coordinator PASS; no merge or external activation.
+
+## H-F03 — source counterevidence, 2026-12-02
+
+Finding as stated in REVIEW.md is contradicted by the actual exact-head source. No implementation correction warranted for the alleged wrong actor.
+
+- [Browser check.py L374–382](https://github.com/iliya1947/vico-forum/blob/e959a7a1c6a97ac24cbb9c11e0159d1445244bb9/tests/browser/forum-control/check.py#L374-L382): owner context authenticates fixture-owner; other authenticates fixture-nonowner.
+- [L1177–1179](https://github.com/iliya1947/vico-forum/blob/e959a7a1c6a97ac24cbb9c11e0159d1445244bb9/tests/browser/forum-control/check.py#L1177-L1179): web_post(path, fields, actor_context=owner) dispatches actor_context.request.post.
+- [L1228–1231](https://github.com/iliya1947/vico-forum/blob/e959a7a1c6a97ac24cbb9c11e0159d1445244bb9/tests/browser/forum-control/check.py#L1228-L1231): **ha**, confirmed, explicitly passes other (affected author; eligible author side).
+- [L1258–1262](https://github.com/iliya1947/vico-forum/blob/e959a7a1c6a97ac24cbb9c11e0159d1445244bb9/tests/browser/forum-control/check.py#L1258-L1262): **hw**, not-confirmed, calls web_post with only path and fields; default owner context is the actual reporter. No other argument exists on this call.
+- seed.ts: all three cases reported by Owner; only case-a additionally reported by fixture-nonowner. Appeal policy and repository enforce author for confirmed and actual reporter for not-confirmed. Both browser cases already satisfy the intended opposite-side coverage. No permission change needed.
+
+check.py blob SHA `ecca17b08ba361582965d695b3ecbce9291c1bf6` is identical at original H head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` and current `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. This is not a fix made after the finding. H-F03 appears to conflate the two distinct call sites. Return to Mira to reconcile the finding at unchanged exact head. Runtime still unverified; no CI or acceptance by Lena. Stage I remains blocked.
