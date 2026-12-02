@@ -2,6 +2,16 @@
 
 # Общий контекст
 
+## ChatGPT-control — handoff Лёве: final author self-check #399
+
+**Результат:** передать собранный `#399` после полного author self-check на одном stable exact head.
+
+**Scope:** весь cumulative A→I implementation в `#399` на `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`; проверить целостность cross-stage поведения и соответствие `TASK.md`, `research/product-scope-v1.md`, `research/user-journey-v1.md`, принятому `PLAN.md` и релевантным постоянным source-of-truth из `main`.
+
+**Готовность:** весь scope проверен до конца; confirmed current-task defects, если есть, собраны до correction handoff, исправлены aggregate-пакетом и перепроверены; возвращён один stable exact head, полный source/check census и перечень runtime-проверок, которые автор фактически не выполнял. CI/acceptance не запускать и их результаты не использовать как замену самопроверке. External Stage 6 не трогать.
+
+
+
 ## Установленные факты
 
 1. Authentication lifecycle AUTH-01–AUTH-07 уже принят в repository/local-CI и находится в `main`; внешняя активация остаётся Stage 6.
