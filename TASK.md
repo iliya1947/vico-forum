@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Мира (fifth corrected-head execution gate)**, Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 corrected-head source review PASS: exact increment is one commit / one test file / one-line local timeout change; all X01 semantics unchanged; no product/global-timeout change. Details: `stages/P3-FIFTH-CORRECTION.md`.
+- Активно: **P3 interaction matrix → Мира (post-CI complete diagnosis / HOLD)**, Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. Coordinator CI `46964039137`: database SUCCESS; checks failed only at Test — 294/296 files and 3831/3834 tests passed. Complete diagnosis confirms exactly three current harness blockers: **P3-X01-R2**, **P3-F41**, **P3-F42**; no product defect is established. Details: `stages/P3-FIFTH-CORRECTION.md`.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD only for a new coordinator execution gate on the reviewed exact head. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD. Current diagnostic subtask is complete; no CI rerun and no browser acceptance before one consolidated next correction package is fixed and re-reviewed. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
