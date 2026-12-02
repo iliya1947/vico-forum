@@ -150,6 +150,21 @@ try {
   await client.query(`insert into authz_role_permissions(role_id,permission_key)
     select 'final-role-'||lpad(i::text,3,'0'), case when i%2=0 then 'forum.topic.pin' else 'forum.reply.create' end
     from generate_series(0,200) i`);
+  // M-07: independent hidden-post and security-evidence fixtures.
+  await forum.createTopicWithInitialPost({ id: "final-hidden-topic", sectionId: "stage-b-section", authorId: "fixture-nonowner",
+    titleRevision: { id: "final-hidden-title", originalContent: "Hidden reader fixture", sourceLocale: "en" },
+    initialPost: { id: "final-hidden-post", topicId: "final-hidden-topic", authorId: "fixture-nonowner",
+      bodyRevision: { id: "final-hidden-revision", originalContent: "final-hidden-private-body", sourceLocale: "en" } } });
+  await client.query(`insert into forum_attachments
+    (id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status,created_at)
+    values('final-hidden-asset','fixture-nonowner','final-hidden-private-key','hidden.txt','text/plain','text','text/plain',4,'type-checked',now())`);
+  await client.query("insert into forum_post_attachments(post_id,attachment_id,created_at) values('final-hidden-post','final-hidden-asset',now())");
+  await forum.setPostVisibility({ topicId: "final-hidden-topic", postId: "final-hidden-post", actorId: config.ownerUserId,
+    hidden: true, reason: "Final hidden reader fixture", expectedVisibilityVersion: 0, expectedRevisionId: "final-hidden-revision" });
+  await client.query(`insert into forum_attachment_security_events
+    (id,upload_id,uploaded_by_user_id,context_key,draft_id,file_name,declared_mime,detected_type,reason,declared_byte_size,created_at)
+    values($1,$2,'fixture-nonowner','new-topic:stage-b-section',$3,'final-blocked.exe','application/octet-stream','executable','blocked-executable',4,now())`,
+    [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]);
   // The Stage B overview shows the five newest events, not the full History.
   // Keep its independent marker newest after all Stage F seed mutations.
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
