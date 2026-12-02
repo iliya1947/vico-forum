@@ -4,7 +4,11 @@
 
 ## Активный этап
 
-**Stage I #417 — coordinator PASS.** Stable exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`, accepted H/base unchanged. I-F01…I-F09 closed. Main CI `46957673938` — SUCCESS; all 12 path-applicable sibling acceptance workflows — SUCCESS; Forum-control `46957682207` failed once during a non-reproduced local verification interruption, then the targeted same-head rerun job `143742974312` — SUCCESS with all Stage-I markers and final session termination. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
+**Final stacked assembly A→I — COMPLETE; final review cycle pending.** Первый/final implementation PR `#399` остаётся draft и теперь указывает на принятый cumulative exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce` (114 files, 369 commits against the original task base). Fast-forward выполнен с lease от принятого Stage-A head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`; нового implementation commit/rebase при сборке не было.
+
+После переноса GitHub автоматически ретаргетировал дочерние stacked PR `#402/#405/#407/#408/#409/#411/#415/#417` на `feature/chatgpt-forum-control` и записал их как merged в эту feature-ветку. Ни один из них не merge в `main`; merge API для них не вызывался. Предыдущие краткие комментарии «closed without merge» были сразу исправлены уточняющими комментариями с фактической GitHub-семантикой.
+
+Текущий `main` — `e2d246172c12bcf2debcb89bf7e2ab9e521c8d21`; 19 commits после исходного task base меняют только `AGENTS.md` и `AGENT_LOGIC_ERRORS.md`, без пересечения с cumulative ChatGPT-control files. `#399` остаётся mergeable/draft; final cycle ещё не начат.
 
 ## Назначение
 
@@ -37,9 +41,7 @@
 
 ## Следующий переход
 
-**Stacked-finalization preflight — PASS.** Актуальный `main` сдвинулся с исходного base `c49897181388b4a78f8e8248dc6508551df576c4` на `e2d246172c12bcf2debcb89bf7e2ab9e521c8d21`, но его 19 новых commits изменяют только `AGENTS.md` и `AGENT_LOGIC_ERRORS.md`; пересечения с 114 файлами cumulative ChatGPT-control diff нет. Текущий `AGENTS.md` полностью перечитан и применяется.
-
-Вся A→I цепочка сохранена как строгая ancestry: каждый принятый stage head является прямым предком следующего, а `#399` остаётся на принятом A head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`. Поэтому следующий bounded шаг — обычный fast-forward ветки `feature/chatgpt-forum-control` на уже принятый I exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce` с lease на текущий A head; rebase/новый implementation commit для сборки не требуется. После переноса промежуточные PR `#402/#405/#407/#408/#409/#411/#415/#417` закрываются как superseded. Затем — final author self-check → whole-feature review Миры → независимый whole-feature review того же stable exact head. До отдельного owner authorization не выполнять external Stage 6.
+Следующий bounded шаг — **final author self-check** assembled `#399` на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. После handoff стабильного head: whole-feature source review Миры → только при source-clean результате applicable coordinator CI/acceptance → независимый whole-feature review того же exact head. `#399` остаётся draft до завершения этого цикла; external Stage 6 закрыт без отдельного owner authorization.
 
 ## Независимая финальная проверка
 
