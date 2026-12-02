@@ -8,4 +8,6 @@ PLAN определяет generated manifest/route IDs, Framework→Data Router 
 
 P0/browser runtime не запускался. Авторский self-check документа не является независимым review или implementation PASS. Product/preview code, dependencies, #322 и deployment не менялись.
 
-Следующая — Мира: scope/fit финального PLAN, delivery mode и отдельное bounded назначение P0. Handoff в WORKFLOW.md. Повторное принятие концепции не требуется. Лёва не начинает реализацию сам.
+Текущее назначение владельца: после coordinator PASS P3 **Лёва заранее назначен реализатором P4**, а после coordinator PASS P4 — **реализатором P5**. Это прямое решение разработчика и не требует нового выбора исполнителя. До PASS предыдущего этапа P4/P5 не начинать.
+
+При активации читать актуальные AGENTS.md → RULES.md → TASK.md → WORKFLOW.md → этот файл → соответствующие P4/P5 разделы PLAN.md. P4 зависит от P3; P5 зависит от P4. CI/acceptance по implementation PR запускает только Мира.
