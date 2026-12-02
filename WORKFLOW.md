@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Лена (consolidated Test-layer correction), Draft #412** reviewed exact `b070ac54a3a35ffb5b606821d244c4413ba9664f`. Mira completed renewed whole-scope source pass and coordinator CI `46800904000`; all 19 Test failures are classified into 10 root causes, plus one additional source finding. P3 HOLD; P4 not started.
+- Активно: **P3 interaction matrix — Мира (corrected-head coordinator checkpoint), Draft #412** exact `ab5d77c859e63428b4f4794c39479f1cf81497db`. Complete consolidated correction package addressed; author corrective diff source-checked. P3 HOLD; corrected-head review and full CI pending.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -246,7 +246,13 @@ Not defects / no scope expansion:
 - P3's separate browser artifact/Chromium/native-history acceptance belongs to P4 by PLAN.
 - Database/Worker business logic is not implicated: the independent database job is fully green.
 
-**Lena assignment:** correct the complete package above on #412 as one bounded P3 correction, source-check the entire corrective diff and affected blast radius, and hand a new stable exact head back to Mira. Do **not** run CI or start P4. Mira will repeat whole-scope/blast-radius review before the next full CI.
 
-**P3 coordinator status: HOLD / Lena consolidated correction. P4/P5/Stage 6 not started.**
+### P3 consolidated correction handoff — Лена → Мира
 
+- Draft #412 stable exact `ab5d77c859e63428b4f4794c39479f1cf81497db`; accepted P2 base unchanged `57637a768ce71161289b20c7e088a9e54c19b015`. Corrective increment from reviewed `b070ac54a3a35ffb5b606821d244c4413ba9664f`: seven files, nine commits, +191 −58; whole P3: 51 files, 75 commits.
+- Addressed the complete eleven-point package (all ten classified Test-layer root causes and additional duplicate-key finding), not separate partial handoffs.
+- Product/adapter: opt-in action normalization covers all seven action-only routes while preserving explicit Origin refusal and existing clientAction/P0/P1 behavior; code paste leaves a prose-line caret outside the closing fence; blocked-message reveal is scoped to current actor/topic/block graph and stale snapshot, with synchronous reset; Watch/Bookmark/Title sibling keys are distinct.
+- Test/harness: configured lifecycle request rejection and unknown-endpoint P2 assertions; closed details opened via visible summary; actual DOM destination/control synchronization for authorization, discovery, profile Block, Owner deactivation and locale switching; public guest commit before measure actor switch; canonical virtual Owner History cursor query; Admin History paging against actual initial records plus 26 new actions; whole-operation DELETE without asset ID, with asset-specific refusal retained.
+- Source-check: inspected all corrective hunks, affected route/action contracts, UI controls, parsing/publication paths, cursor handling, actor lifecycle and prior regression assertions. Additional checks explicitly cover foreign Origin rejection, exact body restoration after failed image removal, and blocked-post collapse upon reentry. No suppression or invented handlers. Both error journals updated.
+- **Execution unverified:** Lena did not run lint, typecheck, tests, build, CI or browser. None of the 19 previous failures is claimed closed by runtime evidence on the new head.
+- **Next: Мира**, corrected-head whole-scope/blast-radius review followed by full applicable coordinator CI. P3 HOLD until coordinator PASS. Lena STOP; P4/P5/Stage 6 not started.
