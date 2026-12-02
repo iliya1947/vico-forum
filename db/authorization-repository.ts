@@ -21,6 +21,7 @@ export interface UserAuthorization {
 }
 export interface AuthorizationUserSummary { id: string; name: string; email: string; role: AuthorizationRole; explicitAssignment: boolean }
 export interface AuthorizationRoleDetails extends AuthorizationRole { grants: PermissionKey[] }
+export interface AuthorizationRoleCursor { isSystem: boolean; slug: string }
 export interface AuthorizationUserDetails extends AuthorizationUserSummary { authorization: UserAuthorization }
 export interface AuthorizationManagementState { roles: AuthorizationRoleDetails[]; users: AuthorizationUserDetails[] }
 export interface AuthorizationUserManagementState {
@@ -53,6 +54,32 @@ export class PostgresAuthorizationRepository {
 
   async listRoles(): Promise<AuthorizationRole[]> {
     return this.readRoles(this.transaction?.client ?? this.pool!);
+  }
+
+  /** Stable bounded role/grant projection; no user or override catalog reads. */
+  async listRoleDetailsPage(after?: AuthorizationRoleCursor): Promise<{ roles: AuthorizationRoleDetails[]; next: AuthorizationRoleCursor | null }> {
+    return this.withReadSnapshot(async database => {
+      const size = 25;
+      const selected = (await database.query<RoleRow>(
+        `select id, slug, display_name, is_system from authz_roles
+          where $1::boolean is null or ($1 and not is_system)
+            or (is_system=$1 and slug collate "C" > $2::text collate "C")
+          order by is_system desc, slug collate "C" limit $3`,
+        [after?.isSystem ?? null, after?.slug ?? null, size + 1])).rows;
+      const roles = selected.slice(0, size).map(mapRole);
+      const grants = roles.length ? (await database.query<{ role_id: string; permission_key: PermissionKey }>(
+        "select role_id, permission_key from authz_role_permissions where role_id=any($1::text[]) order by role_id, permission_key",
+        [roles.map(role => role.id)])).rows : [];
+      const grantsByRole = new Map<string, PermissionKey[]>();
+      for (const grant of grants) {
+        const list = grantsByRole.get(grant.role_id) ?? [];
+        list.push(grant.permission_key);
+        grantsByRole.set(grant.role_id, list);
+      }
+      const last = roles.at(-1);
+      return { roles: roles.map(role => ({ ...role, grants: grantsByRole.get(role.id) ?? [] })),
+        next: selected.length > size && last ? { isSystem: last.isSystem, slug: last.slug } : null };
+    });
   }
 
   async listUsers(): Promise<AuthorizationUserSummary[]> {
