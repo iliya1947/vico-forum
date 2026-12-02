@@ -14,9 +14,9 @@
 - P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P3 interaction matrix → Лена (third consolidated correction)**, Draft #412 reviewed exact `62f5d866705f9e315eb4a0ac2f48e9579a555907`; coordinator CI `46890452664` passed Lint/Typecheck/P0-P1 proofs/database and failed Test with 6 failures. Whole-file source review added 4 latent findings. Complete package `P3-F12…P3-F21` is in `stages/P3-THIRD-CORRECTION.md` and is assigned as one pass.
+- Активно: **P3 interaction matrix → Мира (third corrected-head coordinator checkpoint)**, Draft #412 exact `d949644d32b0fce119f76262778899d577d15f03`; P3-F12…P3-F21 addressed together, source review complete, runtime verification pending. See `stages/P3-THIRD-CORRECTION.md`.
 - Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD pending Lena correction of the complete P3-F12…P3-F21 package, then Mira whole corrective-diff/blast-radius review and full CI rerun. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- P3 coordinator checkpoint HOLD pending Mira whole corrective-diff/blast-radius review and full CI rerun. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
