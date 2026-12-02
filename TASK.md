@@ -66,3 +66,8 @@
 - AI не становится обязательной зависимостью базовой работы форума;
 - RU/HE/EN и technical/code content входят в quality acceptance без hard-coded locale ceiling;
 - external providers, production bindings/secrets и deployed acceptance остаются Stage 6 и требуют отдельного разрешения владельца.
+
+### Current technical-escalation override — 03.12.2026
+
+Ада не может завершить обязательную F09 repository-local runtime diagnosis в доступной ей среде. По AGENTS.md §9 Business-Мира назначила **Business-Лёву** техническим эскалационным исполнителем **всего aggregate F07–F09**, начиная с detached candidate `38d876511fc1b824011a72ee058246abd9f94672`. Пакет не разделять. Candidate не является handoff; #416 остаётся на reviewed HOLD head `b13dd259b555bdff5b046df9b581889d941aa5af`. До полного author self-check и stable exact #416 handoff coordinator CI/acceptance не запускать. U6 blocked.
+
