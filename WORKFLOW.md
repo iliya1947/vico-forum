@@ -10,7 +10,7 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (fifth corrected-head execution gate), Draft #412** exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. P3-X01-R1 corrected-head source review PASS: one commit, one test file, one-line local 30s test timeout; X01 semantics unchanged; no product/global timeout change. P3 HOLD only for coordinator execution; P4 not started.
+- Активно: **P3 interaction matrix — Мира (post-CI complete diagnosis / HOLD), Draft #412** exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`. CI `46964039137`: database SUCCESS; checks Test failed with exactly three diagnosed harness blockers — P3-X01-R2, P3-F41, P3-F42. 294/296 files and 3831/3834 tests passed. No product defect established; no rerun/browser acceptance before consolidated correction and new source review. P4 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
@@ -363,3 +363,15 @@ Not defects / no scope expansion:
 - Draft #412 exact `626c00b2021e2c35bf98bb6f84ed636992443fe0`; P2 base unchanged. One commit, one test file, +1 −1. SET-02 local enclosing test timeout 30s accommodates two sequential 10s waits plus setup/interaction/cleanup. All semantic assertions and product code unchanged.
 - Complete corrected test read; exact-file reverse comparison and corrective scope verified. See `stages/P3-FIFTH-CORRECTION.md`.
 - **Execution unverified. Next: Мира** — independent corrective-diff/blast-radius review and applicable CI. Lena STOP. P3 HOLD; P4/P5/Stage 6 not started.
+
+
+### P3 current execution diagnosis — HOLD
+
+- Exact head: `626c00b2021e2c35bf98bb6f84ed636992443fe0`; CI `46964039137`.
+- `database`: SUCCESS. `checks`: migration guards, lint, typecheck, P0/P1 import/browser proofs SUCCESS; `Test` FAILURE; downstream production Build, UI-preview Build, db metadata and Drizzle parity skipped.
+- Test result: **294/296 files PASS, 3831/3834 tests PASS; exactly 3 failures**.
+- **P3-X01-R2:** SET-02 outer 30s timeout fixed R1, but the test now reaches its second 10s wait and fails because it requires transient conflict alert and terminal refreshed v8 form/state in one callback. Product explicitly presents the 409 then revalidates; existing built-browser SET-02 acceptance verifies those phases sequentially. Harness defect, not product regression.
+- **P3-F41:** Complaint priority helper waits only Testing Library's default 1s after the real fetcher mutation for loader/DOM version transition. Current run timed out at v1; same unchanged test passed on predecessor CI in 13.9s. Product action and existing connected Complaint acceptance prove the real priority path; current evidence supports an insufficient harness convergence boundary.
+- **P3-F42:** Help flow sees similar-results actionData while the route can still be revalidating; the second `pressSubmit(..., "Ask question")` uses default 1s and can observe the real create button still disabled. Same unchanged test passed on predecessor CI in 4.7s; product intentionally disables publication while the similar-action navigation is busy.
+- Same-class scan completed before handoff: the Help consecutive-submit pattern is unique; other default waits are not promoted to findings without evidence. No additional confirmed current-stage blocker from these classes.
+- `run:ci` was consumed; acceptance workflows from the label event did not execute real acceptance jobs. **No correction handoff yet in this diagnostic subtask.**
