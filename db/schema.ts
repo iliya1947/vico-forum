@@ -2433,8 +2433,17 @@ export const forumControlRequest = pgTable("forum_control_request", {
   stepIndex: integer("step_index"),
   manifestDigest: text("manifest_digest"),
   taskMode: text("task_mode"),
+  recoveryReservedAt: timestamp("recovery_reserved_at", { withTimezone: true }),
+  recoveryCommentId: text("recovery_comment_id"),
 }, (table) => [
   index("forum_control_request_expires_at_idx").on(table.expiresAt),
   index("forum_control_request_artifact_expires_idx").on(table.artifactExpiresAt),
   unique("forum_control_request_task_step_unique").on(table.taskId, table.targetIndex, table.stepIndex),
 ]);
+
+/** Account-wide transport ceiling; does not reset with OAuth rebinding. */
+export const forumControlBudget = pgTable("forum_control_budget", {
+  windowStart: timestamp("window_start", { withTimezone: true }).primaryKey(),
+  requests: integer("requests").notNull().default(0),
+  recoveries: integer("recoveries").notNull().default(0),
+}, table => [check("forum_control_budget_nonnegative", sql`${table.requests} >= 0 and ${table.recoveries} >= 0`)]);

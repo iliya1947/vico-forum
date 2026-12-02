@@ -10,3 +10,5 @@ export const config: ForumControlOAuthConfig = {
   loginPage: origin + "/login", consentPage: origin + "/consent",
 };
 export const scopes = [forumControlScopes.read, forumControlScopes.write, "offline_access"];
+
+export const recoveryBinding = { ref: "refs/heads/main", sha: "a".repeat(40) } as const;

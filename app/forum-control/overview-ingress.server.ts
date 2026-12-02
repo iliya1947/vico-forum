@@ -1,3 +1,5 @@
+import { debitControlBudget, controlBudgetLimit, defaultControlRequestLimit } from "./budget.server";
+import { createActionsRecoveryVerifier, type ActionsRecoveryBinding } from "./recovery.server";
 import type { AuthRuntime } from "../auth/request-context";
 import { createWebClient, bestEffortDiscardClient } from "../../db/postgres-deadlines";
 import { ForumControlDenied, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
@@ -30,6 +32,9 @@ export interface OverviewIngressConfig extends Omit<ControlReadConfig, "ownerUse
   readonly connectionString: string;
   readonly auth: AuthRuntime;
   readonly github: GitHubInboxClient;
+  readonly requestLimitPerDay?: number;
+  /** Absent by default; trusted composition only after a verified $0 hard stop. */
+  readonly recovery?: { binding: ActionsRecoveryBinding; limitPerDay: number; jwksFetch?: typeof fetch };
 }
 function envelope(row: OverviewRequestRow, kind: InboxEnvelope["kind"]): InboxEnvelope {
   return { version: 1, kind, ref: kind === "request" ? row.requestRef : row.receiptRef, requestId: row.id };
@@ -63,6 +68,14 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   if (new URL(config.origin).origin !== config.origin || new URL(config.oauth.issuer).origin !== config.origin ||
       config.inbox.repositoryId !== config.oauth.repositoryId || !config.clientSecret || !config.webhookSecret)
     throw new Error("Invalid forum control ingress binding");
+  const requestLimit = controlBudgetLimit(config.requestLimitPerDay ?? defaultControlRequestLimit, 10000);
+  const recovery = config.recovery;
+  if (recovery) {
+    controlBudgetLimit(recovery.limitPerDay, 10);
+    if (!config.github.dispatchRecovery) throw new Error("Missing recovery transport");
+  }
+  const verifyRunner = recovery && createActionsRecoveryVerifier(config.inbox, recovery.binding,
+    config.origin + root + "actions", recovery.jwksFetch);
   const reader = createAdminOverviewReader(config.connectionString, config.oauth.ownerUserId);
   const canonical = () => createCanonicalReads({ ...config, cursorSecret: config.webhookSecret, ownerUserId: config.oauth.ownerUserId });
   async function withDb<T>(work: (db: ReturnType<typeof createWebClient>, store: PostgresOverviewRequests) => Promise<T>): Promise<T> {
@@ -274,6 +287,30 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   return async (request, defer) => {
     const url = new URL(request.url);
     if (url.origin !== config.origin || url.search || request.method !== "POST") return reject(404);
+    const routes = ["request", "status", "webhook", ...(recovery ? ["recover", "actions"] : [])];
+    if (!routes.some(route => url.pathname === root + route)) return reject(404);
+    // Shared durable account ceiling also bounds status/recovery polling and
+    // invalid callbacks before introspection, GitHub or canonical readers.
+    if (requestLimit === 0) return reject(429);
+    try { if (!await withDb(db => debitControlBudget(db, "request", requestLimit))) return reject(429); }
+    catch { return reject(503); }
+    if (url.pathname === root + "actions") {
+      if (!isJsonPost(request) || !verifyRunner || !await verifyRunner(request)) return reject(403);
+      try {
+        const body = decodeTransportJson(await readBoundedBody(request, 4096));
+        if (!exactKeys(body, ["commentId", "envelope"]) || typeof body.commentId !== "string" ||
+            !/^[1-9][0-9]{0,19}$/.test(body.commentId) || !exactKeys(body.envelope, ["version", "kind", "requestId", "ref"]) ||
+            body.envelope.version !== 1 || body.envelope.kind !== "request" || !isTransportUuid(body.envelope.requestId) ||
+            !isTransportUuid(body.envelope.ref)) return reject(400);
+        const message: InboxEnvelope & { kind: "request" } = { version: 1, kind: "request", requestId: body.envelope.requestId, ref: body.envelope.ref };
+        if (!await config.github.verify(body.commentId, message)) return reject(403);
+        const accepted = await storage(store => store.acceptRecovery({ deliveryId: crypto.randomUUID(), commentId: body.commentId as string, envelope: message }));
+        if (!accepted) return reject(404);
+        const task = execute(accepted).catch(() => undefined);
+        if (defer) defer(task); else await task;
+        return reject(202);
+      } catch (error) { return reject(error instanceof ForumControlDenied ? 403 : 503); }
+    }
     if (url.pathname === root + "webhook") {
       const verified = await verifyRequestWebhook(request, config.inbox, config.webhookSecret);
       if (!verified) return reject(403);
@@ -287,7 +324,29 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         return reject(202);
       } catch (error) { return reject(error instanceof ForumControlDenied ? 403 : 503); }
     }
-    if (url.pathname !== root + "request" && url.pathname !== root + "status") return reject(404);
+    if (url.pathname === root + "recover") {
+      if (!recovery || !isJsonPost(request)) return reject(415);
+      if (request.headers.has("Origin") && request.headers.get("Origin") !== config.origin) return reject(403);
+      try {
+        const body = decodeTransportJson(await readBoundedBody(request, 4096));
+        if (!exactKeys(body, ["requestId"]) || !isTransportUuid(body.requestId)) return reject(400);
+        let grant = await admit(request);
+        const row = await storage(store => store.inspect(body.requestId as string, grant));
+        if (!row || row.replayOf || row.expired || row.startedAt || row.finishedAt) return reject(409);
+        // Recovery must not upgrade a read-only token into a write dispatch.
+        if (row.commandId) grant = await admit(request, forumControlScopes.write);
+        const message = envelope(row, "request");
+        const commentId = await config.github.find(message, row.createdAt);
+        if (!commentId || !await config.github.verify(commentId, message)) return reject(409);
+        const reserved = await storage(store => store.reserveRecovery(row.id, grant, commentId, recovery.limitPerDay));
+        if (!reserved) return reject(409);
+        // A failed/lost dispatch ACK is terminal for this reservation. Status
+        // may observe the original request; it never schedules another job.
+        try { await config.github.dispatchRecovery!(commentId); }
+        catch { return reject(503); }
+        return reject(202);
+      } catch (error) { return reject(error instanceof ForumControlDenied ? 401 : 503); }
+    }
     if (!isJsonPost(request)) return reject(415);
     const origin = request.headers.get("Origin");
     if (origin !== null && origin !== config.origin) return reject(403);

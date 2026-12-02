@@ -1,3 +1,4 @@
+import { validateRecoveryBinding, recoveryWorkflow, type ActionsRecoveryBinding } from "./recovery.server";
 import {
   decodeTransportJson, InvalidTransportInput, isJsonPost, isRecord, isTransportUuid,
   parseInboxEnvelope, readBoundedBody, serializeInboxEnvelope, type InboxEnvelope,
@@ -107,14 +108,16 @@ export interface GitHubInboxClient {
   /** A null result is not proof of absence or a licence to execute again. */
   find(envelope: InboxEnvelope, since: Date): Promise<string | null>;
   verify(commentId: string, envelope: InboxEnvelope): Promise<boolean>;
+  dispatchRecovery?: (commentId: string) => Promise<void>;
 }
 
 /** Only a trusted composition supplies the key and optional local HTTP seam.
  * The API destination, installation, repo, issue, operations, request bodies
  * and maximum search work are closed here. No live credentials in Stage B. */
 export function createGitHubInboxClient(binding: GitHubInboxBinding,
-  privateKey: Parameters<typeof crypto.subtle.sign>[1], fetcher: typeof fetch = fetch): GitHubInboxClient {
+  privateKey: Parameters<typeof crypto.subtle.sign>[1], fetcher: typeof fetch = fetch, recovery?: ActionsRecoveryBinding): GitHubInboxClient {
   assertBinding(binding);
+  if (recovery) validateRecoveryBinding(recovery);
   const algorithm = privateKey.algorithm;
   if (privateKey.type !== "private" || algorithm.name !== "RSASSA-PKCS1-v1_5" ||
       !isRecord(algorithm) || !isRecord(algorithm.hash) || algorithm.hash.name !== "SHA-256" ||
@@ -148,11 +151,11 @@ export function createGitHubInboxClient(binding: GitHubInboxBinding,
       const signed = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", privateKey, new TextEncoder().encode(message));
       const result = await api("/app/installations/" + binding.installationId + "/access_tokens",
         message + "." + base64url(new Uint8Array(signed)), 201,
-        { repository_ids: [Number(binding.repositoryId)], permissions: { issues: "write" } });
+        { repository_ids: [Number(binding.repositoryId)], permissions: { issues: "write", ...(recovery ? { actions: "write" } : {}) } });
       if (!isRecord(result) || typeof result.token !== "string" || !/^[!-~]{1,4096}$/.test(result.token) || result.token.trim() !== result.token ||
-          typeof result.expires_at !== "string" || !isRecord(result.permissions) || result.permissions.issues !== "write" ||
+          typeof result.expires_at !== "string" || !isRecord(result.permissions) || result.permissions.issues !== "write" || (recovery && result.permissions.actions !== "write") ||
           !Object.entries(result.permissions).every(([name, level]) =>
-            (name === "issues" && level === "write") || (name === "metadata" && level === "read")) ||
+            (name === "issues" && level === "write") || (recovery && name === "actions" && level === "write") || (name === "metadata" && level === "read")) ||
           (Object.hasOwn(result, "repositories") && (!Array.isArray(result.repositories) || result.repositories.length !== 1 ||
             !isRecord(result.repositories[0]) || positiveId(result.repositories[0].id) !== binding.repositoryId))) {
         throw new GitHubTransportUnavailable();
@@ -177,6 +180,18 @@ export function createGitHubInboxClient(binding: GitHubInboxBinding,
   }
 
   return {
+    ...(recovery ? { async dispatchRecovery(commentId: string) {
+      if (!validId(commentId)) throw new InvalidTransportInput();
+      const bearer = await inboxToken();
+      const result = await api(repoPath(binding) + "/actions/workflows/" + recoveryWorkflow + "/dispatches", bearer, 200,
+        { ref: recovery.ref.slice("refs/heads/".length), inputs: { comment_id: commentId } });
+      // API 2026-03-10 returns run metadata, never a domain receipt. Do not
+      // follow either URL or expose it to the model as evidence of success.
+      const runId = isRecord(result) ? positiveId(result.workflow_run_id) : null;
+      if (!runId || !isRecord(result) || result.run_url !== apiOrigin + repoPath(binding) + "/actions/runs/" + runId ||
+          result.html_url !== "https://github.com/" + binding.owner + "/" + binding.repository + "/actions/runs/" + runId)
+        throw new GitHubTransportUnavailable();
+    } } : {}),
     async publish(envelope) {
       const body = serializeInboxEnvelope(envelope);
       const bearer = await inboxToken();

@@ -1,10 +1,11 @@
 /** Local acceptance entry only; not imported by production. */
 import { Client } from "pg";
+import { actionsIssuer } from "../../../app/forum-control/recovery.server";
 import { createApplication } from "../../../workers/app";
 import { createHyperdriveAuthRuntime, type BetterAuthEnvironment } from "../../../app/auth/auth.server";
 import { resolveRuntimeDatabaseConnectionStrings } from "../../../workers/database-bindings";
 import { createOAuthForumControlMcpFixture } from "../../fixtures/forum-control-oauth";
-import { config, databaseName, origin } from "./config";
+import { config, databaseName, origin, recoveryBinding } from "./config";
 import { createGitHubInboxClient, type GitHubInboxBinding } from "../../../app/forum-control/github-transport.server";
 import { createOverviewIngress, isForumControlIngress } from "../../../app/forum-control/overview-ingress.server";
 import { adminOverviewDescriptor } from "../../../app/forum-control/overview-tool-contract";
@@ -12,6 +13,14 @@ import { connectedReadDescriptors, requestStatusDescriptor } from "../../../app/
 import { topicFlagWriteTools, isTopicFlagWriteTool } from "../../../app/forum-control/pin-command.server";
 import { writeToolDescriptor } from "../../../app/forum-control/write-tool-contract";
 import { decodeTransportJson, inspectionOperation, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
+
+// Aggregate-only local cost probe. Never retain SQL text, parameters or DTOs.
+const cost = { sql: 0, ingress: 0, github: 0, jwks: 0 };
+const nativeQuery = Client.prototype.query;
+Client.prototype.query = function(this: Client, ...args: unknown[]) {
+  cost.sql++;
+  return Reflect.apply(nativeQuery, this, args);
+} as typeof Client.prototype.query;
 
 const inbox: GitHubInboxBinding = {
   repositoryId: "123", repositoryOwnerId: "456", appId: "789", installationId: "234", botUserId: "567",
@@ -23,12 +32,21 @@ const fixtureGitHubFetch: typeof fetch = (input, init) => {
   if (typeof input !== "string") throw new Error("Unexpected fixture transport");
   const url = new URL(input);
   if (url.origin !== "https://api.github.com") throw new Error("Unexpected fixture destination");
+  cost.github++;
   return fetch("http://127.0.0.1:4243" + url.pathname + url.search, init);
 };
 
 type FixtureEnv = Env & BetterAuthEnvironment & { FORUM_CONTROL_FIXTURE_CLIENT_SECRET?: string };
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 const webApplication = createApplication();
+let localRequestLimit = 10000;
+let localActionsKeys: Promise<CryptoKeyPair> | undefined;
+function actionsKeys() {
+  return localActionsKeys ??= crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048,
+    publicExponent: new Uint8Array([1, 0, 1]) }, true, ["sign", "verify"]);
+}
+const encode = (value: Uint8Array) => btoa(String.fromCharCode(...value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+
 
 // Canonical document actions and protected evidence routes exercised by the
 // local fixture enter the actual application, with the same DB guards.
@@ -54,12 +72,38 @@ const page = (body: string) => new Response("<!doctype html><html lang=en><meta 
 
 export default {
   async fetch(request: Request, env: FixtureEnv, ctx: ExecutionContext): Promise<Response> {
+    cost.ingress++;
     const url = new URL(request.url);
     if (url.origin !== origin || env.BETTER_AUTH_URL !== origin || !env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
       return new Response(null, { status: 404, headers });
     }
     const { webConnectionString, localizationConnectionString } = resolveRuntimeDatabaseConnectionStrings(env);
     if (!await isDisposableDatabase(webConnectionString)) return new Response(null, { status: 404, headers });
+    if (url.pathname === "/_fixture/budget" && request.method === "POST" &&
+        request.headers.get("X-Fixture-Secret") === env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
+      const body = decodeTransportJson(await readBoundedBody(request, 128));
+      if (!isRecord(body) || Object.keys(body).join() !== "limit" || (body.limit !== 0 && body.limit !== 10000)) return new Response(null, { status: 400 });
+      localRequestLimit = body.limit;
+      return new Response(null, { status: 204, headers });
+    }
+    if (url.pathname === "/_fixture/cost" && request.method === "GET" &&
+        request.headers.get("X-Fixture-Secret") === env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) return Response.json(cost, { headers });
+    // Local mock issuer only, behind both disposable DB and fixture secret.
+    if (url.pathname === "/_fixture/actions-token") {
+      if (request.method !== "POST" || request.headers.get("X-Fixture-Secret") !== env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) return new Response(null, { status: 404 });
+      const input = decodeTransportJson(await readBoundedBody(request, 4096));
+      if (!isRecord(input) || Object.keys(input).some(k => k !== "overrides") || (input.overrides !== undefined && !isRecord(input.overrides))) return new Response(null, { status: 400 });
+      const now = Math.floor(Date.now() / 1000), json = (v: unknown) => encode(new TextEncoder().encode(JSON.stringify(v)));
+      const claims = { iss: actionsIssuer, aud: origin + "/api/forum-control/actions", sub: "local-private-runner",
+        repository: inbox.owner + "/" + inbox.repository, repository_id: inbox.repositoryId, repository_owner_id: inbox.repositoryOwnerId,
+        repository_visibility: "private", ref: recoveryBinding.ref, sha: recoveryBinding.sha, workflow_sha: recoveryBinding.sha,
+        workflow_ref: inbox.owner + "/" + inbox.repository + "/.github/workflows/forum-control-recovery.yml@" + recoveryBinding.ref,
+        event_name: "workflow_dispatch", runner_environment: "github-hosted", run_id: "1234", run_attempt: "1", jti: crypto.randomUUID(), iat: now, nbf: now - 1, exp: now + 300,
+        ...(isRecord(input.overrides) ? input.overrides : {}) };
+      const message = json({ alg: "RS256", typ: "JWT", kid: "local-actions" }) + "." + json(claims);
+      const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", (await actionsKeys()).privateKey, new TextEncoder().encode(message));
+      return Response.json({ token: message + "." + encode(new Uint8Array(signature)) }, { headers });
+    }
     if (isCanonicalWebRoute(request, url.pathname)) {
       // The real application also loads localization through its own binding.
       // Never enter it on a different database or activate any mail transport.
@@ -79,14 +123,20 @@ export default {
       const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256",
         modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, false, ["sign", "verify"]);
       if (!("privateKey" in pair)) throw new Error("Invalid fixture key pair");
-      const ingress = createOverviewIngress({ origin, oauth: config, inbox,
+      const ingress = createOverviewIngress({ origin, oauth: config, inbox, requestLimitPerDay: localRequestLimit,
         webhookSecret: secret, clientSecret: secret, connectionString: webConnectionString, auth: runtime,
         localizationConnectionString, mode: "local", integrationFacts: {
           webBindingPresent: true, localizationBindingPresent: true,
           googleParametersPresent: false, bucketBound: false,
           generationEnabled: false, generationAdmissionWired: false, providerWired: false, enqueuerWired: false, consumerWired: false,
         },
-        github: createGitHubInboxClient(inbox, pair.privateKey, fixtureGitHubFetch) });
+        github: createGitHubInboxClient(inbox, pair.privateKey, fixtureGitHubFetch, recoveryBinding),
+        recovery: { binding: recoveryBinding, limitPerDay: 10, jwksFetch: async input => {
+          if (String(input) !== actionsIssuer + "/.well-known/jwks") throw new Error("Unexpected JWKS endpoint");
+          cost.jwks++;
+          const jwk = await crypto.subtle.exportKey("jwk", (await actionsKeys()).publicKey);
+          return Response.json({ keys: [{ ...jwk, kid: "local-actions", use: "sig", alg: "RS256" }] });
+        } } });
       if (isForumControlIngress(url.pathname)) return ingress(request, task => ctx.waitUntil(task));
 
       async function transport(source: Request, endpoint: "request" | "status", body: object) {
@@ -111,6 +161,8 @@ export default {
           const input = { version: 1, tool, requestId, arguments: args };
           const deadline = Date.now() + 8000;
           let retriedDelivery = false;
+          let recoveryAttempted = false;
+          const started = Date.now();
           let outcome: Record<string, unknown>;
           try { outcome = await transport(source, "request", input); }
           catch (error) {
@@ -123,12 +175,21 @@ export default {
           }
           // Bounded synchronous tool wait; the separate status tool continues
           // the SAME ID if GitHub delivery does not finish in this window.
-          for (let attempt = 0; outcome.status === "pending" && attempt < 6 && Date.now() < deadline; attempt++) {
+          for (let attempt = 0; outcome.status === "pending" && attempt < 24 && Date.now() < deadline; attempt++) {
             await new Promise(resolve => setTimeout(resolve, 200));
             const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
             let state: Record<string, unknown>;
             try {
               state = await status(source, canonicalId);
+              if (!recoveryAttempted && Date.now() - started >= 2200 && state.status === "pending" &&
+                  (state.code === "registered" || state.code === "accepted")) {
+                recoveryAttempted = true;
+                // Explicit bounded transport recovery inside this original
+                // tool request. read_request_status never dispatches anything.
+                await ingress(new Request(origin + "/api/forum-control/recover", { method: "POST",
+                  headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
+                  body: JSON.stringify({ requestId: canonicalId }) }));
+              }
               if (!retriedDelivery && canonicalId === requestId && outcome.code === "request-delivery-unconfirmed" &&
                   state.status === "pending" && state.code === "registered" && Date.now() < deadline) {
                 // Status only observes the row. Let the existing request path

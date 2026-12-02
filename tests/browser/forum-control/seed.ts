@@ -38,7 +38,7 @@ try {
     cooldownMs: 5000, now: () => new Date(seedTime += 5001),
   }, undefined, undefined, config.ownerUserId);
   const forum = new ForumService(repository);
-  for (const id of ["stage-d-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c", "stage-f-move-visible", "stage-f-move-hidden"]) {
+  for (const id of ["stage-d-topic", "stage-i-topic", "stage-e-topic-a", "stage-e-topic-b", "stage-e-topic-c", "stage-f-move-visible", "stage-f-move-hidden"]) {
     await forum.createTopicWithInitialPost({
       id, sectionId: "stage-b-section", authorId: "fixture-nonowner",
       titleRevision: { id: id + "-title", originalContent: id + "-private-title", sourceLocale: "en" },
@@ -133,6 +133,10 @@ try {
   // Keep its independent marker newest after all Stage F seed mutations.
   await client.query("insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context) values($1,$2,$2,'category.created','category','stage-b-category','stage-b-private-marker',$3::jsonb)",
     [crypto.randomUUID(), config.ownerUserId, JSON.stringify({ previousVersion: "0", version: "1", after: { name: "stage-b-private-marker", sortPosition: "100" } })]);
+  for (let i = 0; i < 26; i++) {
+    const id = "stage-i-cost-" + String(i).padStart(2, "0");
+    await client.query('insert into "user"(id,name,email) values($1,$1,$2)', [id, id + "@example.test"]);
+  }
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);

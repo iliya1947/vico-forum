@@ -1,3 +1,4 @@
+import { debitControlBudget } from "./budget.server";
 import { isComplaintWriteTool, prepareComplaintCommand, applyComplaintCommand, ComplaintCommandStale, type ComplaintPreparation } from "../../db/complaint-command";
 import { selectPreparedComplaint, complaintReceipt, verifyComplaintEffect, advanceComplaintPreparation, type ComplaintCausalEffect } from "./complaint-command.server";
 import { ComplaintConflictError, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
@@ -1040,6 +1041,8 @@ export class PostgresOverviewRequests {
   // Bounded opportunistic retention. Expiry gates issuance even when cleanup
   // has not run yet. Keep minimal correlation/digest after payload removal.
   private async prune(): Promise<void> {
+    await this.db.query("delete from forum_control_budget where window_start in (select window_start from forum_control_budget " +
+      "where window_start<clock_timestamp()-interval '32 days' order by window_start limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set result=null where id in (" +
       "select id from forum_control_request where expires_at<=clock_timestamp() and result is not null and command_id is null " +
       "order by expires_at limit 64 for update skip locked)");
@@ -1157,6 +1160,33 @@ export class PostgresOverviewRequests {
       }
       const accepted = await this.row(row.id);
       return accepted?.acceptedAt && !accepted.expired ? accepted : null;
+    }, true);
+  }
+
+  /** Reserve at most one optional workflow before external IO. A lost
+   * dispatch ACK spends this reservation; never dispatch it again. */
+  async reserveRecovery(id: string, expected: ForumControlGrant, commentId: string, dailyLimit: number): Promise<boolean> {
+    if (!validCommentId(commentId)) return false;
+    return await this.withRequest(id, expected, async row => {
+      if (row.expired || row.startedAt || row.finishedAt || Date.now() - row.createdAt.getTime() < 2000) return false;
+      const reserved = (await this.db.query("select recovery_reserved_at from forum_control_request where id=$1", [row.id])).rows[0];
+      if (reserved?.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
+      await this.db.query("update forum_control_request set recovery_reserved_at=clock_timestamp(),recovery_comment_id=$2 where id=$1", [row.id, commentId]);
+      return true;
+    }, true) ?? false;
+  }
+
+  /** OIDC proves the runner; only a prior owner-bound reservation and an
+   * independently verified App comment can recover the original delivery. */
+  async acceptRecovery(delivery: VerifiedRequestDelivery): Promise<OverviewRequestRow | null> {
+    if (delivery.envelope.version !== 1 || delivery.envelope.kind !== "request" ||
+        !isTransportUuid(delivery.envelope.ref) || !validCommentId(delivery.commentId)) return null;
+    return this.withRequest(delivery.envelope.requestId, undefined, async row => {
+      const reservation = (await this.db.query("select recovery_reserved_at,recovery_comment_id from forum_control_request where id=$1", [row.id])).rows[0];
+      if (!reservation?.recovery_reserved_at || reservation.recovery_comment_id !== delivery.commentId || row.expired ||
+          row.startedAt || row.finishedAt || row.requestRef !== delivery.envelope.ref) return null;
+      if (!row.acceptedAt) await this.db.query("update forum_control_request set accepted_at=clock_timestamp(),request_comment_id=$2 where id=$1", [row.id, delivery.commentId]);
+      return this.row(row.id);
     }, true);
   }
 

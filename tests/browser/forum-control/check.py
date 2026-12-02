@@ -45,6 +45,10 @@ failed_installation_token = threading.Event()
 lose_next_write_request_ack = []
 write_ack_faults = set()
 lost_write_receipt_acks = set()
+drop_next_delivery = []
+dropped_deliveries = {}
+actions_dispatches = []
+actions_callbacks = []
 
 
 def diagnostic(label):
@@ -131,12 +135,41 @@ def deliver(comment):
         raise
 
 
+def action_callback(comment):
+    try:
+        token_request = Request(origin + "/_fixture/actions-token", data=b"{}", method="POST", headers={
+            "Content-Type": "application/json", "X-Fixture-Secret": secret})
+        with urlopen(token_request, timeout=10) as response:
+            token = json.loads(response.read())["token"]
+        envelope = json.loads(comment["body"])
+        rival = None
+        if dropped_deliveries[envelope["requestId"]] == "race":
+            rival = threading.Thread(target=deliver, args=(comment,), daemon=True)
+            rival.start()
+        callback_request = Request(origin + "/api/forum-control/actions", method="POST", headers={
+            "Content-Type": "application/json", "Authorization": "Bearer " + token},
+            data=json.dumps({"commentId": str(comment["id"]), "envelope": envelope}).encode())
+        try:
+            with urlopen(callback_request, timeout=10) as response:
+                assert response.status == 202
+        except HTTPError as error:
+            assert error.code == 404 and rival is not None
+        if rival:
+            rival.join(timeout=10)
+            assert not rival.is_alive()
+        else:
+            deliver(comment)  # duplicate late webhook after the Actions claim
+        actions_callbacks.append(True)
+    except Exception:
+        fixture_errors.append(True)
+
+
 class GitHubFixture(BaseHTTPRequestHandler):
     def log_message(self, *_):
         pass  # Never print request bodies or authorization headers.
 
     def reply(self, code, data):
-        raw = json.dumps(data).encode()
+        raw = b"" if code == 204 else json.dumps(data).encode()
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
@@ -182,7 +215,7 @@ class GitHubFixture(BaseHTTPRequestHandler):
             if self.path == "/app/installations/234/access_tokens":
                 diagnostic("github-installation-token")
                 assert self.headers.get("Authorization", "").startswith("Bearer ey")
-                assert data == {"repository_ids": [123], "permissions": {"issues": "write"}}
+                assert data == {"repository_ids": [123], "permissions": {"issues": "write", "actions": "write"}}
                 if fail_next_installation_token.is_set():
                     fail_next_installation_token.clear()
                     failed_installation_token.set()
@@ -190,7 +223,15 @@ class GitHubFixture(BaseHTTPRequestHandler):
                     return self.reply(503, {})
                 return self.reply(201, {"token": "local-installation-token",
                     "expires_at": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
-                    "permissions": {"issues": "write", "metadata": "read"}, "repositories": [{"id": 123}]})
+                    "permissions": {"issues": "write", "actions": "write", "metadata": "read"}, "repositories": [{"id": 123}]})
+            if self.path == repo_path + "/actions/workflows/forum-control-recovery.yml/dispatches":
+                assert self.headers.get("Authorization") == "Bearer local-installation-token"
+                assert set(data) == {"ref", "inputs"} and data["ref"] == "main" and set(data["inputs"]) == {"comment_id"}
+                with fixture_lock:
+                    comment = next(c for c in comments if str(c["id"]) == data["inputs"]["comment_id"])
+                    actions_dispatches.append(comment["id"])
+                threading.Thread(target=action_callback, args=(comment,), daemon=True).start()
+                return self.reply(200, {"workflow_run_id": 1234, "run_url": "https://api.github.com" + repo_path + "/actions/runs/1234", "html_url": "https://github.com/local-owner/private-inbox/actions/runs/1234"})
             assert self.path == issue_path + "/comments"
             assert self.headers.get("Authorization") == "Bearer local-installation-token"
             assert set(data) == {"body"}
@@ -205,6 +246,10 @@ class GitHubFixture(BaseHTTPRequestHandler):
                     "updated_at": datetime.now(timezone.utc).isoformat()}
                 comments.append(comment)
                 first_request = envelope["kind"] == "request" and not deliveries
+                dropped = None
+                if envelope["kind"] == "request" and drop_next_delivery:
+                    dropped = drop_next_delivery.pop()
+                    dropped_deliveries[envelope["requestId"]] = dropped
                 write_request_fault = False
                 write_receipt_fault = False
                 if envelope["kind"] == "request":
@@ -218,7 +263,8 @@ class GitHubFixture(BaseHTTPRequestHandler):
                     write_receipt_fault = True
             diagnostic("github-published-" + envelope["kind"])
             if envelope["kind"] == "request":
-                deliver(comment)
+                if dropped is None:
+                    deliver(comment)
                 # The first request reached GitHub and its webhook, but its
                 # POST acknowledgement is deliberately lost.
                 if first_request:
@@ -1274,6 +1320,85 @@ def run():
         assert all("stage-h-private" not in c["body"] for c in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-h-native-web-parity-stale-independent-bulk", flush=True)
+        reset_introspection_budget()
+        def cost_snapshot():
+            value = client.get(origin + "/_fixture/cost", headers={"X-Fixture-Secret": secret}).json()
+            assert set(value) == {"sql", "ingress", "github", "jwks"} and all(isinstance(v, int) and v >= 0 for v in value.values())
+            return value
+        def measured(label, work):
+            reset_introspection_budget()
+            before = cost_snapshot()
+            start = monotonic()
+            result = work()
+            elapsed = int((monotonic() - start) * 1000)
+            after = cost_snapshot()
+            counts = {k: after[k] - before[k] for k in before}
+            assert counts["sql"] > 0 and counts["ingress"] > 0 and counts["github"] > 0 and all(v >= 0 for v in counts.values())
+            # Probe overhead remains included. This is local SQL/HTTP/wall
+            # evidence; it is not deployed CPU, remaining quota or a $0 proof.
+            print("FORUM_CONTROL_COST " + label + " " + " ".join(k + "=" + str(v) for k, v in counts.items()) + " wall_ms=" + str(elapsed), flush=True)
+            return result
+        measured("ordinary-read", lambda: completed_tool("read_topic", {"topicId": "stage-i-topic"}))
+        full_page = measured("full-read-page", lambda: completed_tool("list_users", {"search": "stage-i-cost-"}))
+        assert len(full_page["result"]["projection"]["items"]) == 25 and full_page["result"]["nextCursor"]
+        # Stage I: lost webhook → one explicit reserve; Actions and the late
+        # primary webhook share the same claim and published native receipt.
+        reset_introspection_budget()
+        drop_next_delivery.append("actions-only")
+        reserve_read = completed_tool("read_admin_overview", {})
+        assert reserve_read["status"] == "read-ok"
+        assert len(actions_dispatches) == 1
+        i_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-topic"})]])
+        reset_introspection_budget()
+        drop_next_delivery.append("race")
+        reserved_write = measured("recovered-write-dispatch", lambda: call_write("pin_topic", coords(i_task, 0, 0)))
+        assert reserved_write["status"] == "committed" and reserved_write["changed"] is True
+        assert len(actions_dispatches) == 2 and len(set(actions_dispatches)) == 2
+        reset_introspection_budget()
+        assert call_write("pin_topic", coords(i_task, 0, 0)) == reserved_write
+        assert len(actions_dispatches) == 2
+        history = h_read("read_admin_history", {})["events"]
+        assert len([e for e in history if e["eventId"] == reserved_write["eventId"]]) == 1
+        with fixture_lock:
+            pending_comment = next(c for c in comments if json.loads(c["body"])["requestId"] == reserved_write["requestId"] and json.loads(c["body"])["kind"] == "request")
+        callback_body = {"commentId": str(pending_comment["id"]), "envelope": json.loads(pending_comment["body"])}
+        for overrides in [{"repository_id": "999"}, {"workflow_sha": "b" * 40}, {"event_name": "pull_request"}, {"aud": "other"}]:
+            issued = client.post(origin + "/_fixture/actions-token", headers={"X-Fixture-Secret": secret}, data={"overrides": overrides}).json()
+            assert client.post(origin + "/api/forum-control/actions", headers={"Authorization": "Bearer " + issued["token"]}, data=callback_body).status == 403
+        reset_introspection_budget()
+        assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + token}, data={"requestId": reserved_write["requestId"]}).status == 409
+        assert len(actions_dispatches) == 2 and not fixture_errors
+        def complete_goal():
+            prepared = h_prepare("single", [[("set_complaint_priority_override", {"caseId": hb, "priority": 3})]])
+            result = h_call("set_complaint_priority_override", prepared)
+            assert result["status"] == "committed"
+            return result
+        measured("full-single-goal", complete_goal)
+        assert client.post(origin + "/_fixture/budget", headers={"X-Fixture-Secret": secret}, data={"limit": 0}).status == 204
+        try:
+            blocked = client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + token},
+                data={"version": 1, "tool": "read_admin_overview", "requestId": str(uuid.uuid4()), "arguments": {}})
+            assert blocked.status == 429
+            assert client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + token}, data={"requestId": reserved_write["requestId"]}).status == 429
+            assert len(actions_dispatches) == 2
+        finally:
+            assert client.post(origin + "/_fixture/budget", headers={"X-Fixture-Secret": secret}, data={"limit": 10000}).status == 204
+        mixed = h_prepare("bulk", [[("unpin_topic", {"topicId": "stage-i-topic"}),
+            ("close_topic", {"topicId": "stage-i-topic"})], [("append_complaint_note", {"caseId": ha, "body": "stage-i-private-bulk-note"})]])
+        def measured_bulk():
+            results = []
+            for ti, group in enumerate(mixed["targets"]):
+                for si, step in enumerate(group["steps"]):
+                    results.append(h_call(step["op"], mixed, ti, si))
+            assert all(r["status"] == "committed" for r in results)
+            return results
+        measured("mixed-family-bulk-goal", measured_bulk)
+        assert all("stage-i-private" not in c["body"] for c in comments)
+        end = monotonic() + 5
+        while len(actions_callbacks) < 2 and monotonic() < end:
+            sleep(0.05)
+        assert len(actions_callbacks) == 2 and not fixture_errors
+        print("FORUM_CONTROL_BROWSER stage-i-oidc-reserve-webhook-race-once", flush=True)
         reset_introspection_budget()
         creation = completed_tool("inspect_create_custom_role", {"slug": "stage-g-role", "displayName": "Stage G role A"})["inspection"]
         role_ref = {"createdBy": creation["inspectionId"]}

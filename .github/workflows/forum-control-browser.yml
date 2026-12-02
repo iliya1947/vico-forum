@@ -11,6 +11,7 @@ on:
       - "tests/browser/forum-control/**"
       - "tests/fixtures/forum-control-*"
       - ".github/workflows/forum-control-browser.yml"
+      - ".github/workflows/forum-control-recovery.yml"
       - "package.json"
       - "pnpm-lock.yaml"
   workflow_dispatch:

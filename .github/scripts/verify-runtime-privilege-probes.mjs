@@ -104,6 +104,9 @@ async function positiveWebLockProbes() {
       await client.query(`SELECT 1 FROM public.${table} WHERE false FOR SHARE`);
     await client.query("SELECT 1 FROM public.forum_control_grant WHERE false FOR UPDATE");
     await client.query("SELECT 1 FROM public.forum_control_request WHERE false FOR UPDATE SKIP LOCKED");
+    await client.query("INSERT INTO public.forum_control_budget(window_start,requests,recoveries) VALUES ('2000-01-01',1,0) ON CONFLICT(window_start) DO UPDATE SET requests=forum_control_budget.requests+1");
+    await client.query("SELECT window_start FROM public.forum_control_budget WHERE window_start='2000-01-01' FOR UPDATE");
+    await client.query("DELETE FROM public.forum_control_budget WHERE window_start='2000-01-01'");
     await client.query("SELECT 1 FROM public.forum_topics WHERE false FOR UPDATE");
     await client.query("SELECT 1 FROM public.forum_posts WHERE false FOR UPDATE");
     await client.query("SELECT 1 FROM public.forum_attachment_upload_objects WHERE false FOR UPDATE");
@@ -197,6 +200,7 @@ try {
   await positiveCapabilityProbe(webRole, runtimeCapabilityContracts.web);
   await positiveWebLockProbes();
 
+  await expectInsufficientPrivilege(localizationRole, "SELECT window_start FROM public.forum_control_budget LIMIT 0", "localization transport budget access");
   for (const table of ["oauth_client", "oauth_resource", "oauth_client_resource",
     "oauth_access_token", "oauth_refresh_token", "oauth_consent", "oauth_client_assertion", "forum_control_grant", "forum_control_request"])
     await expectInsufficientPrivilege(localizationRole, `SELECT id FROM public.${table} LIMIT 0`, "localization OAuth access");
