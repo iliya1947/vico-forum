@@ -15,8 +15,8 @@
 - P2 implementation: Draft #385.
 - **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
 - Активно: **P3 interaction matrix → Мира (sixth corrected-head checkpoint)**, Draft #412 exact `33182e33f827035d183484c9661b68d3192dd33d`. P3-X01-R2, P3-F41 and P3-F42 implemented and source-checked together; independent review and execution pending. Details: `stages/P3-SIXTH-CORRECTION.md`.
-- Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → P4 → P5.
-- P3 coordinator checkpoint HOLD pending Mira renewed exact-head source review before any CI/acceptance. P4/P5 не начаты. Production/deploy/Stage 6 в эту задачу не входят.
+- Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): P3 → **P4 (Лёва)** → **P5 (Лёва)**.
+- P3 coordinator checkpoint HOLD pending Mira renewed exact-head source review before any CI/acceptance. После P3 coordinator PASS заранее назначен **Лёва на P4**, затем после P4 PASS — **Лёва на P5**. P4/P5 ещё не начаты. Production/deploy/Stage 6 в эту задачу не входят.
 
 ## Критерий завершения
 
