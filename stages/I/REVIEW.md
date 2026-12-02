@@ -13,7 +13,7 @@ Author: Лёва.
 1. **I-R1 — scope / contracts / schema / external-activation boundary** — PASS.
 2. **I-R2 — recovery identity and ingress security** — PASS.
 3. **I-R3 — request lifecycle, reservation, races, replay and unknown-outcome semantics** — PASS.
-4. **I-R4 — budgets, retention, cost accounting and zero-budget behavior** — pending.
+4. **I-R4 — budgets, retention, cost accounting and zero-budget behavior** — HOLD (I-F01, I-F02).
 5. **I-R5 — test/acceptance fixtures and coverage against Stage-I requirements** — pending.
 6. **I-R6 — reverse consumers, A–H blast radius and final whole-source synthesis** — pending.
 7. Coordinator CI/acceptance — forbidden until I-R1…R6 source review has no open findings.
@@ -90,3 +90,67 @@ Checked on exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`:
 ### Result
 
 No confirmed current-Stage-I defect in I-R3. The lifecycle remains single-attempt and fail-closed across webhook/Actions races, replay and unknown outcomes. Runtime behavior is not inferred from this source pass. Continue with I-R4; do not run CI and do not hand off corrections yet.
+
+
+## I-R4 — HOLD
+
+Checked on exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`.
+
+### Confirmed current-Stage-I findings
+
+#### I-F01 — recovery grace mixes Worker wall clock with PostgreSQL request time
+
+`reserveRecovery` decides whether the required delivery grace elapsed using
+`Date.now() - row.createdAt.getTime() < 2000`. The persisted `created_at`, expiry,
+budget windows and all lifecycle locking/terminal checks are PostgreSQL-clock based.
+
+This makes the two-second recovery gate depend on clock agreement between the Worker
+runtime and PostgreSQL. If the Worker clock is ahead, recovery can reserve/dispatch
+before the intended grace has elapsed, spending the optional Actions budget and
+creating an avoidable webhook/Actions race. If it is behind, an otherwise recoverable
+request can remain ineligible until too late. The gate is part of the current Stage-I
+reserve semantics, not future hardening.
+
+Expected correction: derive the recovery-age predicate from the same authoritative DB
+clock inside the locked reservation transaction; do not compare a DB timestamp to
+`Date.now()`.
+
+#### I-F02 — local recovered-dispatch cost accounting does not model the real workflow call shape
+
+The reviewed workflow performs a GitHub API GET for the original issue comment using
+the runner `GH_TOKEN` before requesting OIDC and calling Vico. The local browser fixture
+does not perform that GitHub GET: `action_callback` receives the already-loaded Python
+comment object directly.
+
+At the same time, the fixture obtains the synthetic OIDC token through the
+fixture-only Worker endpoint `/_fixture/actions-token`, and the global
+`cost.ingress` counter counts that as a physical Worker ingress. The real hosted OIDC
+token request goes to GitHub's runner endpoint, not to Vico Worker.
+
+Therefore the emitted `FORUM_CONTROL_COST recovered-write-dispatch` sample
+systematically undercounts GitHub requests and overcounts Worker ingress for the real
+recovery shape. Stage I explicitly requires aggregate local SQL / physical Worker /
+GitHub-JWKS / wall measurements as inputs for the later Stage-6 budget allocation, so
+this sample is not an accurate implementation of the current acceptance requirement.
+
+Expected correction: make the local recovery fixture exercise/count the runner's
+original-comment GitHub GET and keep fixture-only OIDC mint traffic out of the Vico
+physical-ingress metric (or otherwise separate fixture-only traffic so the emitted
+sample reports the real designed call classes).
+
+### Checked and not findings
+
+- The UTC daily budget key is DB-clock based and account-wide; OAuth/session/client rebinding does not reset it.
+- Concurrent `INSERT ... ON CONFLICT DO UPDATE ... WHERE counter < limit` debits serialize on the single UTC-window row and cannot exceed the configured request/recovery cap.
+- Structural limits reject invalid/negative/fractional values; request zero is a true short-circuit in `createOverviewIngress` and `debitControlBudget` before DB/introspection/GitHub/domain work.
+- A recovery reservation and its recovery-budget debit are one transaction; failed or ambiguous external dispatch never refunds the reservation.
+- Budget rows are pruned opportunistically after 32 days; request payload/result/artifact retention keeps the pre-existing bounded cleanup semantics.
+- Runtime privilege contracts include the new budget table with SELECT/INSERT/UPDATE/DELETE, and the positive probe exercises insert/update/lock/delete. Localization remains denied.
+- The application request ceiling intentionally runs before authentication and therefore can be consumed by invalid callbacks; that availability trade-off is explicit in the accepted Stage-I plan and is not reclassified as a defect here.
+- Account/platform hard stops, remaining quotas and deployed billing remain Stage-6 external gates; local counters are not treated as proof of $0.
+
+### Result
+
+I-R4 is **HOLD** with two confirmed current-Stage-I defects: I-F01 and I-F02.
+Do not hand them off separately. Continue source review with I-R5 and I-R6, accumulate
+any additional findings, then issue one correction package. CI/acceptance remains forbidden.
