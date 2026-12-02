@@ -117,3 +117,13 @@ Before handoff:
 - Outside product contracts for the affected screens were checked and remain consistent with the tests; the fourth correction changed only test files.
 - **Final source result: PASS. No P3-F34…P3-F40 exist. No fifth correction package.**
 - Execution is still unverified. Next gate is Mira's coordinator execution verification on the exact reviewed head. P3 HOLD until that result.
+
+
+## Coordinator execution — CI 46959024876
+
+- Exact head `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`.
+- Database job: SUCCESS.
+- Checks job: FAILURE only at Test; 295/296 files and 3833/3834 tests passed.
+- Sole failure: SET-02 stale Owner registration policy UI, Vitest enclosing timeout 5000ms, observed 5020ms.
+- P3-X01 therefore remains open. The residual timeout-budget defect is tracked as **P3-X01-R1** in `P3-FIFTH-CORRECTION.md`.
+- No CI rerun and no acceptance were started after the finding. P3 remains HOLD.
