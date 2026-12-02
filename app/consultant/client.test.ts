@@ -13,6 +13,19 @@ const valid = { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: requ
   turnId: request.turnId, kind: "navigation", cards: [card] };
 const known = (key: string) => key === card.labelKey || key === card.instructionKey;
 
+it("decodes a bounded grounded answer and rejects nonpublic, wrong-locale or model-shaped citations", () => {
+  const topicRequest: ConsultantRequest = { ...request, page: { kind: "topic", topicId: "oauth" } };
+  const answer = { text: "OAuth redirect_uri must match.", sources: [{ href: "/en/topics/oauth#post-reply", label: "OAuth" }] };
+  expect(decodeConsultantResult({ ...valid, answer }, topicRequest, "en", known)?.answer).toEqual(answer);
+  expect(decodeConsultantResult({ ...valid, answer }, request, "en", known)).toBeNull();
+  for (const href of ["https://evil.invalid", "/en/admin/history", "/he/topics/oauth", "/en/topics/..%2Fprivate", "/en/topics/oauth?fetch=x"]) {
+    expect(decodeConsultantResult({ ...valid, answer: { ...answer, sources: [{ href, label: "OAuth" }] } }, topicRequest, "en", known)).toBeNull();
+  }
+  for (const bad of [{ ...answer, text: "<script>" }, { ...answer, sources: [] }, { ...answer, text: "x".repeat(801) }, { ...answer, tool: "execute" }]) {
+    expect(decodeConsultantResult({ ...valid, answer: bad }, topicRequest, "en", known)).toBeNull();
+  }
+});
+
 describe("Consultant resource client", () => {
   it("decodes bounded same-locale cards and rejects unknown shapes, mismatched turns and arbitrary links", () => {
     expect(decodeConsultantResult(valid, request, "en", known)).toEqual(valid);

@@ -366,6 +366,11 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
               : consultation.error === "changed" ? "consultantChanged" : "consultantUnavailable")}</p> : null}
             {consultation?.result ? <>
               <p>{t(consultation.result.kind === "fallback" ? "consultantFallback" : "consultantResult")}</p>
+              {consultation.result.answer ? <>
+                <p><bdi dir="auto">{consultation.result.answer.text}</bdi></p>
+                <ul>{consultation.result.answer.sources.map((source, index) =>
+                  <li key={index}><Link to={source.href}><bdi dir="auto">{source.label}</bdi></Link></li>)}</ul>
+              </> : null}
               <ul className="consultant-cards">
                 {consultation.result.cards.map((card, index) => <li key={card.feature + ":" + index}>
                   {card.labelKey === "retrievalSuggestedTitle" ? <strong>{t(card.labelKey)}: <bdi dir="auto">{card.resourceLabel}</bdi></strong>

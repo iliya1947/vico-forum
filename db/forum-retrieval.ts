@@ -4,7 +4,7 @@ import type {
   ForumHelpSimilarQuestionQuery,
   ForumHelpSimilarQuestionSummary,
 } from "./forum-repository";
-import { buildRetrievalIndexDocument, isRetrievalFixtureModelId, boundedRetrievalQuery } from "./forum-retrieval-document";
+import { buildRetrievalIndexDocument, isRetrievalModelId, boundedRetrievalQuery } from "./forum-retrieval-document";
 import { isRetrievalId, RETRIEVAL_SOURCE_LIMIT, type PublicRetrievalSource, type RetrievalScope } from "./forum-retrieval-source";
 import { HYBRID_MIN_SIMILARITY, HYBRID_SEMANTIC_LIMIT, rankForumRetrieval, type RankedRetrievalTopic, type SemanticRetrievalHit } from "./forum-retrieval-ranking";
 
@@ -16,7 +16,7 @@ export type ForumRetrievalLexicalResult =
   | { readonly scope: "forum"; readonly items: ForumSearchResult[] }
   | { readonly scope: "help"; readonly items: ForumHelpSimilarQuestionSummary[] };
 
-/** Only a fixture is admitted in U4. Lookup hits are not current evidence.
+/** Local fixtures or the U5 admitted adapter. Lookup hits are not current evidence.
  * A fresh same-snapshot canonical/ready identity read is required before using a hit. */
 export interface FixtureSemanticLookup {
   readonly modelId: string;
@@ -86,7 +86,11 @@ export class ForumRetrievalService {
   constructor(private readonly lexical: Pick<ForumReader, "search" | "searchHelpSolutionsSimilar">,
     private readonly hybrid?: ForumHybridDependencies) {}
 
-  get semanticEnabled(): boolean { return isRetrievalFixtureModelId(this.hybrid?.fixture?.modelId); }
+  async publicSources(ids: readonly string[]): Promise<readonly PublicRetrievalSource[]> {
+    return this.hybrid ? (await this.hybrid.readSnapshot(ids, "forum")).sources : [];
+  }
+
+  get semanticEnabled(): boolean { return isRetrievalModelId(this.hybrid?.fixture?.modelId); }
 
   async lexicalSearch(request: Extract<ForumRetrievalRequest, { scope: "forum" }>): Promise<Extract<ForumRetrievalLexicalResult, { scope: "forum" }>>;
   async lexicalSearch(request: Extract<ForumRetrievalRequest, { scope: "help" }>): Promise<Extract<ForumRetrievalLexicalResult, { scope: "help" }>>;
@@ -113,7 +117,7 @@ export class ForumRetrievalService {
     if (!query) return { lexical, ranked: [] };
     const fixture = deps.fixture;
     let hits: readonly SemanticRetrievalHit[] = [];
-    if (fixture && isRetrievalFixtureModelId(fixture.modelId)) {
+    if (fixture && isRetrievalModelId(fixture.modelId)) {
       try { hits = await boundedFixtureLookup(fixture, request.scope, query, signal); }
       catch { /* The fixture is optional; native search is still authoritative. */ }
       // Canonical failure propagates; never substitute an earlier lexical

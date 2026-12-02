@@ -22,6 +22,43 @@ import {
 
 export type UiTranslationPayload = string | Record<string, string>;
 
+// Integer micro-neurons, never prompts, queries, results or account credentials.
+export const workersAiBudget = pgTable("workers_ai_budget", {
+  accountKey: text("account_key").primaryKey(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  reserved: bigint("reserved", { mode: "number" }).notNull().default(0),
+  interactive: bigint("interactive", { mode: "number" }).notNull().default(0),
+  backfill: bigint("backfill", { mode: "number" }).notNull().default(0),
+  calls: integer("calls").notNull().default(0),
+  aiCalls: integer("ai_calls").notNull().default(0),
+  turns: integer("turns").notNull().default(0),
+}, t => [
+  check("workers_ai_budget_key_check", sql`${t.accountKey} ~ '^[a-f0-9]{64}$'`),
+  check("workers_ai_budget_units_check", sql`${t.reserved} >= 0 and ${t.reserved} <= 10000000000 and ${t.interactive} >= 0 and ${t.backfill} >= 0 and ${t.interactive} + ${t.backfill} <= ${t.reserved} and ${t.calls} >= 0 and ${t.aiCalls} >= 0 and ${t.aiCalls} <= ${t.calls} and ${t.turns} >= 0`),
+]);
+
+export const workersAiAttempts = pgTable("workers_ai_attempts", {
+  accountKey: text("account_key").notNull().references(() => workersAiBudget.accountKey),
+  occurrenceKey: text("occurrence_key").notNull(),
+  subjectKey: text("subject_key"),
+  consultationKey: text("consultation_key"),
+  turnKey: text("turn_key"),
+  purpose: text("purpose").notNull(),
+  microNeurons: bigint("micro_neurons", { mode: "number" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+}, t => [
+  primaryKey({ columns: [t.accountKey, t.occurrenceKey] }),
+  index("workers_ai_attempts_active_idx").on(t.accountKey, t.completedAt, t.expiresAt),
+  index("workers_ai_attempts_subject_idx").on(t.accountKey, t.subjectKey, t.createdAt),
+  index("workers_ai_attempts_consultation_idx").on(t.accountKey, t.consultationKey, t.createdAt),
+  check("workers_ai_attempts_keys_check", sql`${t.occurrenceKey} ~ '^[a-f0-9]{64}$' and (${t.subjectKey} is null or ${t.subjectKey} ~ '^[a-f0-9]{64}$') and (${t.consultationKey} is null or ${t.consultationKey} ~ '^[a-f0-9]{64}$') and (${t.turnKey} is null or ${t.turnKey} ~ '^[a-f0-9]{64}$')`),
+  check("workers_ai_attempts_purpose_check", sql`${t.purpose} in ('turn', 'query', 'document', 'generation', 'translation')`),
+  check("workers_ai_attempts_units_check", sql`${t.microNeurons} >= 0 and ${t.microNeurons} <= 10000000000 and (${t.purpose} = 'turn') = (${t.microNeurons} = 0)`),
+  check("workers_ai_attempts_expiry_check", sql`${t.expiresAt} > ${t.createdAt}`),
+]);
+
 export const locales = pgTable(
   "locales",
   {

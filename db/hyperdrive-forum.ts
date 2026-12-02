@@ -24,7 +24,7 @@ import { forumWritePolicy, type ForumWritePolicy } from "./forum-write-policy";
 import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
 import { ForumRetrievalService, type FixtureSemanticLookup } from "./forum-retrieval";
 import { createForumFixtureSemanticLookup, readForumRetrievalSnapshot, type RetrievalQueryFixture } from "./forum-retrieval-index";
-import { isRetrievalFixtureModelId } from "./forum-retrieval-document";
+import { isRetrievalModelId } from "./forum-retrieval-document";
 
 export interface ForumWriter {
   setTopicWatch(input: { topicId: string; actorId: string; watching: boolean }): Promise<boolean>;
@@ -169,7 +169,7 @@ export function createHyperdriveForumRetrieval(
       throw error;
     } finally { bestEffortDiscardClient(client); }
   }
-  const fixture: FixtureSemanticLookup | undefined = queryFixture && isRetrievalFixtureModelId(queryFixture.modelId) ? {
+  const fixture: FixtureSemanticLookup | undefined = queryFixture && isRetrievalModelId(queryFixture.modelId) ? {
     modelId: queryFixture.modelId,
     lookup: (scope, query, signal) =>
       withDatabase(database => createForumFixtureSemanticLookup(database, queryFixture).lookup(scope, query, signal)),

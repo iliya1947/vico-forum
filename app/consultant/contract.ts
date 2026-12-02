@@ -50,6 +50,11 @@ export interface ConsultantResult {
   kind: "navigation" | "fallback";
   cards: readonly ConsultantCard[];
   moreHref?: string;
+  answer?: ConsultantAnswer;
+}
+export interface ConsultantAnswer {
+  text: string;
+  sources: readonly { href: string; label: string }[];
 }
 export function consultantPath(locale: string): string {
   return "/" + encodeURIComponent(locale) + "/consultant";

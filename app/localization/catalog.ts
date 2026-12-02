@@ -32,7 +32,7 @@ export const canonicalEnglishCatalog = {
     consultantClose: message("consultantClose", "Close", "Consultant in-tab interface: consultantClose."),
     consultantFinish: message("consultantFinish", "Finish", "Consultant in-tab interface: consultantFinish."),
     consultantGuestGate: message("consultantGuestGate", "Sign in or register to use the forum consultant.", "Consultant in-tab interface: consultantGuestGate."),
-    consultantIntro: message("consultantIntro", "Ask where to find something or what to do on Vico Forum. Only the question you send and limited page hints are used. Do not send passwords or secrets.", "Consultant in-tab interface: consultantIntro."),
+    consultantIntro: message("consultantIntro", "Ask where to find something or what to do on Vico Forum. AI may process your submitted question and limited public topic excerpts. Do not send passwords or secrets.", "Consultant in-tab interface: consultantIntro."),
     consultantContextNote: message("consultantContextNote", "Current page context is selected.", "Consultant in-tab interface: consultantContextNote."),
     consultantTurns: message("consultantTurns", "Your questions", "Consultant in-tab interface: consultantTurns."),
     consultantPending: message("consultantPending", "Finding the forum destination…", "Consultant in-tab interface: consultantPending."),

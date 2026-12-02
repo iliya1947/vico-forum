@@ -6,6 +6,7 @@ import { navigateConsultant } from "../consultant/navigation.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
+import { explainCurrentTopic, wantsTopicExplanation } from "../consultant/grounded.server";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 export function headers() { return privacy; }
@@ -48,18 +49,30 @@ export async function action({ request, context }: { request: Request; context: 
     if (session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     await deps.assertActive(session.user.id);
     const disclosure = await deps.disclosure(session.user.id);
+    deps.provider()?.bindTurn(input.consultationId, input.turnId);
     let usedU4 = false;
     const result = await navigateConsultant(input, session.user.id, disclosure, deps, request.signal, () => { usedU4 = true; });
+    const explanation = disclosure.complete && wantsTopicExplanation(input) ? await explainCurrentTopic(input, deps) : null;
     if (request.signal.aborted) return failure(401, "unauthenticated");
-    if (usedU4) {
+    if (usedU4 || explanation || deps.provider()) {
       await deps.assertActive(session.user.id);
       if (!await deps.freshSession(session)) return failure(401, "unauthenticated");
     }
     if (request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
+    const replay = deps.provider()?.replayStatus;
+    if (replay) return Response.json({ status: replay }, { status: 202, headers: privacy });
+    if (explanation) {
+      const fresh = await deps.disclosure(session.user.id, true);
+      try {
+        if (fresh.complete && await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
+      } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
+    }
     return Response.json(result, { headers: privacy });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return failure(401, "unauthenticated");
     if (error instanceof AccountStateUnavailableError) return failure(503, "unavailable");
     throw error;
+  } finally {
+    await deps.provider()?.endTurn();
   }
 }

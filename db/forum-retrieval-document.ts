@@ -1,4 +1,5 @@
 import { RETRIEVAL_PROJECTION_VERSION, type PublicRetrievalSource } from "./forum-retrieval-source";
+import { USER_AI_INDEX_MODEL } from "../app/consultant/provider-policy.server";
 
 export const RETRIEVAL_DIMENSIONS = 256;
 export const RETRIEVAL_INPUT_MAX_BYTES = 8192;
@@ -18,13 +19,13 @@ export interface RetrievalIndexDocument {
   readonly parts: readonly RetrievalInputPart[];
 }
 
-// No real provider is wired in U3. The only implemented adapter is a local
-// fixture in the database tests. Actual provider admission belongs to U5.
+// U3 fixtures and the U5 admitted adapter share the bounded vector contract.
+// No binding or external activation is implied by a registered model ID.
 export class RetrievalFixtureRetryableError extends Error {}
 
 export interface RetrievalFixtureProvider {
   readonly modelId: string;
-  embed(parts: readonly RetrievalInputPart[]): Promise<readonly number[]>;
+  embed(parts: readonly RetrievalInputPart[], context?: { occurrence: string; revalidate: () => Promise<boolean> }): Promise<readonly number[]>;
 }
 
 const encoder = new TextEncoder();
@@ -111,9 +112,13 @@ export function isRetrievalFixtureModelId(value: unknown): value is string {
   return typeof value === "string" && /^fixture:[a-z0-9][a-z0-9._-]{0,63}$/u.test(value);
 }
 
+export function isRetrievalModelId(value: unknown): value is string {
+  return isRetrievalFixtureModelId(value) || value === USER_AI_INDEX_MODEL;
+}
+
 export function fixtureModelId(provider: RetrievalFixtureProvider): string {
-  if (!isRetrievalFixtureModelId(provider.modelId)) {
-    throw new RangeError("U3 requires a local fixture model identifier");
+  if (!isRetrievalModelId(provider.modelId)) {
+    throw new RangeError("Unregistered retrieval model identifier");
   }
   return provider.modelId;
 }

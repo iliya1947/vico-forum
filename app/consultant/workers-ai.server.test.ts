@@ -1,0 +1,148 @@
+// @vitest-environment node
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WorkersAiProvider } from "./workers-ai.server";
+import { validUserAiPolicy, USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, type UserAiAdmission, type UserAiPolicy } from "./provider-policy.server";
+import { CloudflareM2m100TranslationProvider } from "../localization/cloudflare-m2m100-provider";
+
+export const policy: UserAiPolicy = {
+  account: "synthetic-account", freePlanVerified: true, accountWideCutoffVerified: true,
+  statelessDataPolicyVerified: true, tokenBoundVerified: true,
+  dailyMicroNeurons: 1_000_000_000, translationReserveMicroNeurons: 400_000_000,
+  interactiveMicroNeurons: 500_000_000, backfillMicroNeurons: 100_000_000,
+  dailyCalls: 100, translationReserveCalls: 10, perUserDailyCalls: 10, concurrency: 4, framingTokens: 32,
+};
+const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
+function setup(run = vi.fn<(model: string, input: Record<string, unknown>) => Promise<unknown>>(async () => ({ data: [{ embedding: vector }] }))) {
+  const admission: UserAiAdmission = {
+    beginTurn: vi.fn(async () => "started" as const), endTurn: vi.fn(async () => undefined),
+    reserve: vi.fn(async () => true), complete: vi.fn(async () => undefined),
+  };
+  const authorize = vi.fn(async () => true);
+  const provider = new WorkersAiProvider({ run }, policy, "synthetic-secret-that-is-at-least-32-bytes", admission, "actor", authorize);
+  return { provider, admission, authorize, run };
+}
+const grounded = { locale: "he", question: "על מה הנושא?", evidence: [{ id: "e0", text: "OAuth redirect_uri must match." }] };
+afterEach(() => vi.useRealTimers());
+
+describe("Workers AI hard boundary", () => {
+  it("requires verified Free/account/token/data gates and explicit reserves", () => {
+    expect(validUserAiPolicy(policy)).toBe(true);
+    for (const field of ["freePlanVerified", "accountWideCutoffVerified", "statelessDataPolicyVerified", "tokenBoundVerified"] as const) {
+      expect(validUserAiPolicy({ ...policy, [field]: false })).toBe(false);
+      expect(validUserAiPolicy({ ...policy, [field]: "true" } as unknown as UserAiPolicy)).toBe(false);
+    }
+    expect(validUserAiPolicy({ ...policy, translationReserveMicroNeurons: policy.dailyMicroNeurons })).toBe(false);
+    expect(validUserAiPolicy({ ...policy, translationReserveCalls: 0 })).toBe(false);
+    expect(validUserAiPolicy({ ...policy, concurrency: 1 })).toBe(false);
+  });
+
+  it("uses the documented query prefix, fixed dimension and normalized vector", async () => {
+    const t = setup();
+    expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual(vector);
+    expect(t.run).toHaveBeenCalledExactlyOnceWith(USER_AI_EMBEDDING_MODEL, {
+      input: ["task: search result | query: OAuth"], dimensions: 256, encoding_format: "float",
+    });
+    const r = vi.mocked(t.admission.reserve).mock.calls[0][0];
+    expect(r.purpose).toBe("query"); expect(r.microNeurons).toBeGreaterThan(0);
+    expect(JSON.stringify(r)).not.toContain("OAuth"); expect(JSON.stringify(r)).not.toContain('"actor"');
+  });
+
+  it("does not complete another reservation when duplicate/quota admission is denied", async () => {
+    const t = setup(); vi.mocked(t.admission.reserve).mockResolvedValue(false);
+    expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual([]);
+    expect(t.run).not.toHaveBeenCalled(); expect(t.admission.complete).not.toHaveBeenCalled();
+  });
+
+  it.each(["in-progress", "completed"] as const)("returns only a safe %s replay marker without inference", async status => {
+    const t = setup(); vi.mocked(t.admission.beginTurn).mockResolvedValue(status);
+    t.provider.bindTurn("consultation", "turn");
+    expect(await t.provider.generate(grounded, async () => true)).toBeNull();
+    expect(t.provider.replayStatus).toBe(status); expect(t.run).not.toHaveBeenCalled();
+    expect(t.admission.reserve).not.toHaveBeenCalled(); expect(t.admission.endTurn).not.toHaveBeenCalled();
+  });
+
+  it("keeps the same account allowance identity across admission-key rotation", async () => {
+    const t = setup();
+    await t.provider.embedQuery("OAuth", new AbortController().signal);
+    const other = new WorkersAiProvider({ run: t.run }, policy, "another-synthetic-secret-at-least-32-bytes", t.admission, "actor", t.authorize);
+    await other.embedQuery("OAuth", new AbortController().signal);
+    const calls = vi.mocked(t.admission.reserve).mock.calls;
+    expect(calls[0][0].accountKey).toBe(calls[1][0].accountKey);
+  });
+
+  it("rejects secrets, bidi, over-budget UTF-8, and invalid vectors before egress or use", async () => {
+    for (const query of ["api_key=CANARY", "hello\u202Eworld", "א".repeat(150)]) {
+      const t = setup(); expect(await t.provider.embedQuery(query, new AbortController().signal)).toEqual([]);
+      expect(t.admission.reserve).not.toHaveBeenCalled(); expect(t.run).not.toHaveBeenCalled();
+    }
+    const t = setup(vi.fn(async () => ({ data: [{ embedding: Array(256).fill(0) }] })));
+    expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual([]);
+  });
+
+  it("checks current authorization again after admission", async () => {
+    const t = setup();
+    vi.mocked(t.admission.reserve).mockImplementation(async () => { t.authorize.mockResolvedValue(false); return true; });
+    expect(await t.provider.embedQuery("OAuth", new AbortController().signal)).toEqual([]);
+    expect(t.run).not.toHaveBeenCalled(); expect(t.admission.complete).toHaveBeenCalledOnce();
+  });
+
+  it("does not dispatch stale documents after waiting for the account lock", async () => {
+    const t = setup(); const current = vi.fn(async () => false);
+    expect(await t.provider.embed([{ kind: "title", locale: "en", text: "OAuth" }], { occurrence: "topic-generation", revalidate: current })).toEqual([]);
+    expect(current).toHaveBeenCalledOnce(); expect(t.run).not.toHaveBeenCalled();
+    expect(t.admission.reserve).toHaveBeenCalledOnce();
+  });
+
+  it("bounds document inputs and never admits a document without a current-source gate", async () => {
+    const t = setup(); const parts = [{ kind: "title" as const, locale: "en", text: "OAuth" }];
+    expect(await t.provider.embed(parts)).toEqual([]); expect(t.run).not.toHaveBeenCalled();
+    expect(await t.provider.embed(parts, { occurrence: "topic-1:2", revalidate: async () => true })).toEqual(vector);
+    expect(t.run.mock.calls[0][1]).toEqual({ input: ["title: OAuth | text: "], dimensions: 256, encoding_format: "float" });
+  });
+
+  it("retains an unknown call's reservation/concurrency after timeout and never retries", async () => {
+    vi.useFakeTimers(); let resolve!: (value: unknown) => void;
+    const t = setup(vi.fn(() => new Promise(r => { resolve = r; })));
+    const result = t.provider.embedQuery("OAuth", new AbortController().signal);
+    await vi.waitFor(() => expect(t.run).toHaveBeenCalledOnce());
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(await result).toEqual([]); expect(t.admission.complete).not.toHaveBeenCalled();
+    resolve({ data: [{ embedding: vector }] });
+    await vi.waitFor(() => expect(t.admission.complete).toHaveBeenCalledOnce());
+    expect(t.run).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { text: "OAuth requires matching redirect_uri.", evidenceIds: ["false-source"] },
+    { text: "Read https://evil.test", evidenceIds: ["e0"] },
+    { text: "<script>alert(1)</script>", evidenceIds: ["e0"] },
+    { text: "Bearer ABCDEFGHIJKLMNOP", evidenceIds: ["e0"] },
+    { text: "Valid words", evidenceIds: [] },
+    { text: "Valid words", evidenceIds: ["e0"], url: "https://evil.test" },
+  ])("rejects false/unsafe generation output %j", async value => {
+    const t = setup(vi.fn(async () => ({ choices: [{ message: { content: JSON.stringify(value) }, finish_reason: "stop" }] })));
+    t.provider.bindTurn("consultation", "turn");
+    expect(await t.provider.generate(grounded, async () => true)).toBeNull();
+    expect(t.run.mock.calls[0][0]).toBe(USER_AI_GENERATION_MODEL);
+  });
+
+  it("returns bounded grounded text with only opaque evidence IDs and no tools", async () => {
+    const text = "OAuth requires matching redirect_uri.";
+    const t = setup(vi.fn(async () => ({ choices: [{ message: { content: JSON.stringify({ text, evidenceIds: ["e0"] }) }, finish_reason: "stop" }] })));
+    t.provider.bindTurn("consultation", "turn");
+    expect(await t.provider.generate(grounded, async () => true)).toEqual({ text, evidenceIds: ["e0"] });
+    const payload = t.run.mock.calls[0][1];
+    expect(payload).toMatchObject({ stream: false, store: false, max_completion_tokens: 240 });
+    expect(payload).not.toHaveProperty("tools"); expect(JSON.stringify(payload)).not.toContain("actor");
+  });
+
+  it("reuses the existing translation adapter through the same account admission", async () => {
+    const t = setup(vi.fn(async () => ({ translated_text: "שלום" })));
+    const runner = t.provider.translationRunner("translation-occurrence", { verified: true, maxSourceBytes: 100, microNeurons: 50_000 }, async () => true);
+    const translator = new CloudflareM2m100TranslationProvider(runner);
+    const result = await translator.translate({ domain: "ui", source: "Hello", sourceLocale: "en", targetLocale: "he", messageKind: "plain", operation: "plain" });
+    expect(result.value).toBe("שלום");
+    expect(vi.mocked(t.admission.reserve).mock.calls[0][0]).toMatchObject({ purpose: "translation", microNeurons: 50_000, subjectKey: null });
+    expect(t.admission.beginTurn).not.toHaveBeenCalled();
+  });
+});

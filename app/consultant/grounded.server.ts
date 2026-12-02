@@ -1,0 +1,52 @@
+import { buildRetrievalIndexDocument, unsuitableText } from "../../db/forum-retrieval-document";
+import { forumTopicPath } from "../forum/paths";
+import { boundedRetrievalLabel, isRetrievalRouteId } from "../forum/retrieval-presentation";
+import type { ConsultantAnswer, ConsultantRequest } from "./contract";
+import type { ConsultantDependencies } from "./dependencies.server";
+import { utf8Prefix } from "./workers-ai.server";
+
+/** No new mode or autonomous intent. Only an explicit explanation of the
+ * current public topic/post can invoke generation. Private navigation stays local. */
+export function wantsTopicExplanation(input: ConsultantRequest): boolean {
+  return input.page.kind === "topic" && /^(?:what (?:is this (?:topic|discussion|answer) about|are the (?:main|key) points)|summari[sz]e(?: this (?:topic|discussion|answer))?|explain (?:this )?(?:topic|answer)|о ч[её]м (?:эта )?тема|(?:кратко )?(?:объясни|суммируй)(?: эту)? (?:тему|ответ)|к чему (?:здесь )?пришли|что (?:здесь )?главное|על מה (?:הנושא|הדיון)(?: הזה)?|סכם(?: את)? (?:הנושא|הדיון)|הסבר(?: את)? (?:הנושא|התשובה))[.!?؟]?$/iu.test(input.question.normalize("NFKC").trim());
+}
+
+export async function explainCurrentTopic(input: ConsultantRequest, deps: ConsultantDependencies): Promise<{
+  answer: ConsultantAnswer;
+  revalidate: () => Promise<boolean>;
+} | null> {
+  const provider = deps.provider();
+  const retrieval = deps.retrieval();
+  if (!provider || !retrieval || !wantsTopicExplanation(input) || input.page.kind !== "topic" ||
+      unsuitableText(input.question) || !isRetrievalRouteId(input.page.topicId)) return null;
+  const page = input.page;
+  try {
+    const sources = await retrieval.publicSources([page.topicId]);
+    if (sources.length !== 1 || sources[0].id !== page.topicId) return null;
+    const source = sources[0];
+    const document = await buildRetrievalIndexDocument(source);
+    if (!document || !source.posts.length || page.postId && !source.posts.some(p => p.id === page.postId)) return null;
+    const posts = page.postId ? source.posts.filter(p => p.id === page.postId)
+      : source.posts.filter(p => p.kind === "question" || p.kind === "best-answer").slice(0, 2);
+    if (!posts.length) return null;
+    const href = forumTopicPath(deps.locale(), source.id);
+    const evidence = [
+      { id: "e0", text: utf8Prefix(source.title, 140), href },
+      ...posts.map((p, i) => ({ id: "e" + (i + 1), text: utf8Prefix(p.excerpt, 180), href: href + "#post-" + encodeURIComponent(p.id) })),
+    ].filter(e => e.text.trim());
+    const revalidate = async () => {
+      const current = await retrieval.publicSources([page.topicId]);
+      if (current.length !== 1) return false;
+      const next = await buildRetrievalIndexDocument(current[0]);
+      return !!next && next.sourceSignature === document.sourceSignature && next.inputDigest === document.inputDigest &&
+        source.isSolved === current[0].isSolved && source.bestAnswerPostId === current[0].bestAnswerPostId;
+    };
+    const result = await provider.generate({ locale: deps.locale(), question: input.question,
+      evidence: evidence.map(e => ({ id: e.id, text: e.text })) }, revalidate);
+    if (!result || !await revalidate()) return null;
+    return { answer: { text: result.text, sources: result.evidenceIds.map(id => {
+      const item = evidence.find(e => e.id === id)!;
+      return { href: item.href, label: boundedRetrievalLabel(source.title, 200) };
+    }) }, revalidate };
+  } catch { return null; }
+}

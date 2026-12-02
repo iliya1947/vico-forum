@@ -30,7 +30,7 @@ function fullSearchHref(href: unknown, locale: string): href is string {
 
 export function decodeConsultantResult(value: unknown, request: ConsultantRequest, locale: string,
   hasMessage: (key: string) => boolean): ConsultantResult | null {
-  const result = record(value, ["catalogVersion", "consultationId", "turnId", "kind", "cards", "moreHref"]);
+  const result = record(value, ["catalogVersion", "consultationId", "turnId", "kind", "cards", "moreHref", "answer"]);
   if (!result || result.catalogVersion !== CONSULTANT_CATALOG_VERSION ||
     result.consultationId !== request.consultationId || result.turnId !== request.turnId ||
     (result.kind !== "navigation" && result.kind !== "fallback") ||
@@ -57,9 +57,25 @@ export function decodeConsultantResult(value: unknown, request: ConsultantReques
       href: card.href, ...(typeof card.resourceLabel === "string" ? { resourceLabel: card.resourceLabel } : {}),
       ...(typeof card.evidence === "string" && typeof card.isSolved === "boolean" ? { evidence: card.evidence, isSolved: card.isSolved } : {}) });
   }
+  let answer: ConsultantResult["answer"];
+  if (result.answer !== undefined) {
+    if (request.page.kind !== "topic") return null;
+    const a = record(result.answer, ["text", "sources"]);
+    if (!a || typeof a.text !== "string" || !a.text.trim() || a.text.length > 800 || /[\p{Cc}\p{Cs}\p{Cf}<>]/u.test(a.text) ||
+        !Array.isArray(a.sources) || a.sources.length < 1 || a.sources.length > 3) return null;
+    const sources: { href: string; label: string }[] = [];
+    for (const source of a.sources) {
+      const s = record(source, ["href", "label"]);
+      if (!s || !sameLocalePath(s.href, locale) || typeof s.label !== "string" || !s.label.trim() || s.label.length > 200) return null;
+      const url = new URL(s.href, "https://consultant.invalid");
+      if (url.search || !isRetrievalTopicHref(locale, url.pathname) || url.hash && !/^#post-[A-Za-z0-9%._~-]+$/u.test(url.hash)) return null;
+      sources.push({ href: s.href, label: s.label });
+    }
+    answer = { text: a.text, sources };
+  }
   return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
     turnId: request.turnId, kind: result.kind, cards,
-    ...(typeof result.moreHref === "string" ? { moreHref: result.moreHref } : {}) };
+    ...(typeof result.moreHref === "string" ? { moreHref: result.moreHref } : {}), ...(answer ? { answer } : {}) };
 }
 
 export type ConsultantClientOutcome =

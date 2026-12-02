@@ -24,7 +24,7 @@ export const reviewedCommonFingerprints = {
   consultantClose: "5f4f9c3c3e40be097506b7649bb4d0eb08f48dae31ecb1be95dc3316ec1ec0c3",
   consultantFinish: "591b931dab407a2b18a13d63d78d65349dee5d6d139d751282d7c4359032a70a",
   consultantGuestGate: "facaf8a85a5d632e5a065187d85812a006149bf3aa13c968260c95e2e6abce83",
-  consultantIntro: "4e502182668fee8bc93f0ce658a81bd181dfab5db6f3df633973f9b2044ac393",
+  consultantIntro: "41785059d7cde2b5456d4d3b33896fe3ba78cf48574d3aa3c0e38d0f8504bd7c",
   consultantContextNote: "104d76c2f4c755af4a09cf8c96f6b7f98023f456ed9559e6c22d2e840c0e5c88",
   consultantTurns: "2fe0f843186185b7afcb8577f75b366d13553109ae4f287117b219c0decba80f",
   consultantPending: "609e24471779a525860022ea457842c09b4c793418b5bd0d358ae1e8022d9858",

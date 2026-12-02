@@ -58,6 +58,8 @@ export const runtimeCapabilityContracts = Object.freeze({
       forum_editor_drafts: Object.freeze(["INSERT", "SELECT", "UPDATE"]),
       forum_posts: Object.freeze(["INSERT", "SELECT", "UPDATE"]),
       forum_retrieval_index: Object.freeze(["INSERT", "SELECT", "UPDATE"]),
+      workers_ai_budget: Object.freeze(["INSERT", "SELECT", "UPDATE"]),
+      workers_ai_attempts: Object.freeze(["DELETE", "INSERT", "SELECT", "UPDATE"]),
       forum_reply_notifications: Object.freeze(["INSERT", "SELECT", "UPDATE"]),
       forum_post_notification_suppressions: Object.freeze(["INSERT", "SELECT"]),
       forum_sections: Object.freeze(["INSERT", "SELECT", "UPDATE"]),

@@ -28,6 +28,10 @@ import { HELP_RETRIEVAL_BINDING_FIELD, HELP_RETRIEVAL_REQUEST_FIELD } from "../.
 import { action as searchRelated } from "../../app/routes/search-related";
 import { action as consultantAction } from "../../app/routes/consultant";
 import { helpSolutionsCategoryAction } from "../../app/forum/actions.server";
+import { WorkersAiAdmissionStore } from "../../db/workers-ai-admission";
+import { WorkersAiProvider } from "../../app/consultant/workers-ai.server";
+import { consultantProviderContext } from "../../app/consultant/provider-context.server";
+import type { UserAiPolicy } from "../../app/consultant/provider-policy.server";
 
 const url = process.env.DATABASE_URL;
 if (!url || !["127.0.0.1", "localhost"].includes(new URL(url).hostname) || !new URL(url).pathname.endsWith("_test"))
@@ -693,4 +697,119 @@ describe("U4 late admission over persisted session and permission changes", () =
 
   it.each(["search", "help", "consultant"] as const)("rejects a revoked exact session on %s after retrieval", surface => fixture(surface, "session"));
   it.each(["help", "editor"] as const)("rejects a persisted permission downgrade on %s despite the cached initial allow", surface => fixture(surface, "permission"));
+});
+
+const providerPolicy: UserAiPolicy = {
+  account: "synthetic-u5", freePlanVerified: true, accountWideCutoffVerified: true, statelessDataPolicyVerified: true, tokenBoundVerified: true,
+  dailyMicroNeurons: 1_000_000_000, translationReserveMicroNeurons: 400_000_000, interactiveMicroNeurons: 500_000_000,
+  backfillMicroNeurons: 100_000_000, dailyCalls: 100, translationReserveCalls: 10, perUserDailyCalls: 10, concurrency: 4, framingTokens: 32,
+};
+
+describe("U5 grounded responses over real public sources and sessions", () => {
+  async function requestExplanation(mutate?: (topic: Topic, token: string) => Promise<void>, evidenceIds = ["e0", "e1"], title = "OAuth redirect_uri matching") {
+    const topic = await seed(randomUUID(), title);
+    const token = randomUUID(), actor = randomUUID(), sessionId = randomUUID();
+    const now = new Date();
+    await client.query('insert into "user"(id,name,email) values ($1,$2,$3)', [actor, "PRIVATE_PROFILE_CANARY", actor + "@private.invalid"]);
+    await client.query('insert into "session"(id,token,user_id,expires_at,updated_at) values ($1,$2,$3,$4,$5)',
+      [sessionId, token, actor, new Date(now.getTime() + 600_000), now]);
+    const session: AuthSession = {
+      user: { id: actor, name: "PRIVATE_PROFILE_CANARY", email: actor + "@private.invalid", emailVerified: true, createdAt: now, updatedAt: now },
+      session: { id: sessionId, token, userId: actor, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 600_000) },
+    };
+    const newClient = (connection: string) => new Client({ connectionString: connection, options });
+    const newPool = (connection: string) => new Pool({ connectionString: connection, options, max: 1 });
+    const context = new RouterContextProvider();
+    context.set(authSessionContext, session);
+    context.set(localeContext, { translationLocale: "en", fallbackLocales: [], direction: "ltr", formatting: { locale: "en", timeZone: "UTC" }, nativeName: "English", presentationMetadata: {} });
+    context.set(authorizationOwnerContext, undefined);
+    context.set(authorizationContext, withForumAdministrativeRestrictions(createHyperdriveAuthorization(url!, newPool), url!, newPool));
+    context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(url!, newPool));
+    context.set(forumRetrievalSessionFreshnessContext, createHyperdriveConsultantSessionFreshness(url!, newClient));
+    context.set(forumReaderContext, repository);
+    context.set(forumRetrievalContext, new ForumRetrievalService(repository, {
+      readSnapshot: (ids, scope, modelId) => readForumRetrievalSnapshot(database, ids, scope, modelId),
+    }));
+    const deps = createConsultantDependencies(context, createHyperdriveConsultantAdmission(url!, newClient), true);
+    context.set(consultantDependenciesContext, deps);
+    const payloads: string[] = [];
+    const provider = new WorkersAiProvider({ run: async (_model, input) => {
+      const active = await client.query<{ count: string }>("select count(*)::text as count from pg_stat_activity where application_name=$1 and xact_start is not null", [applicationName]);
+      expect(active.rows[0].count).toBe("0");
+      payloads.push(JSON.stringify(input));
+      await mutate?.(topic, token);
+      return { choices: [{ message: { content: JSON.stringify({ text: "OAuth redirect_uri matching is discussed.", evidenceIds }) }, finish_reason: "stop" }] };
+    } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", new WorkersAiAdmissionStore(database, providerPolicy), actor,
+    async () => { await deps.assertActive(actor); return await deps.freshSession(session) && (await deps.disclosure(actor, true)).complete; });
+    context.set(consultantProviderContext, provider);
+    const input: ConsultantRequest = { consultationId: randomUUID(), turnId: randomUUID(), question: "What is this topic about?", page: { kind: "topic", topicId: topic.topicId } };
+    const response = await consultantAction({ context, request: new Request("https://forum.example/en/consultant", {
+      method: "POST", headers: { Origin: "https://forum.example", "Content-Type": "application/json" }, body: JSON.stringify(input),
+    }) });
+    const body = await response.json() as Record<string, unknown>;
+    for (const payload of payloads) {
+      for (const forbidden of [actor, token, sessionId, session.user.email, "PRIVATE_PROFILE_CANARY"]) expect(payload).not.toContain(forbidden);
+    }
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    return { response, body, payloads, topic };
+  }
+
+  it("returns a grounded short response and server-built public citations", async () => {
+    const r = await requestExplanation();
+    expect(r.response.status).toBe(200); expect(r.payloads).toHaveLength(1);
+    expect(r.body.answer).toEqual({ text: "OAuth redirect_uri matching is discussed.", sources: [
+      { href: "/en/topics/" + r.topic.topicId, label: r.topic.title },
+      { href: "/en/topics/" + r.topic.topicId + "#post-" + r.topic.postId, label: r.topic.title },
+    ] });
+  });
+
+  it.each(["hide", "edit"] as const)("drops the entire answer after a concurrent canonical %s", async mutation => {
+    const r = await requestExplanation(async topic => {
+      if (mutation === "hide") await topicVisibility(topic, true, 0);
+      else await repository.revisePostBody(topic.postId, topic.bodyRevisionId,
+        { id: randomUUID(), originalContent: "Changed current question", sourceLocale: "en" }, "index-author");
+    });
+    expect(r.payloads).toHaveLength(1); expect(r.body).not.toHaveProperty("answer");
+  });
+
+  it("suppresses output after the persisted session is revoked during inference", async () => {
+    const r = await requestExplanation(async (_topic, token) => { await client.query('delete from "session" where token=$1', [token]); });
+    expect(r.payloads).toHaveLength(1); expect(r.response.status).toBe(401); expect(r.body).toEqual({ error: "unauthenticated" });
+  });
+
+  it("rejects a made-up source without presenting model text", async () => {
+    const r = await requestExplanation(undefined, ["e0", "invented"]);
+    expect(r.payloads).toHaveLength(1); expect(r.body).not.toHaveProperty("answer");
+  });
+
+  it("keeps sensitive public source fragments on the local path", async () => {
+    const r = await requestExplanation(undefined, ["e0"], "api_key=PUBLIC_SECRET_CANARY");
+    expect(r.payloads).toEqual([]); expect(r.body).not.toHaveProperty("answer");
+  });
+});
+
+it("U5 uses one registered vector space for admitted document and query adapters", async () => {
+  const f = await seed(randomUUID(), "Bounded canonical document");
+  const models: string[] = [];
+  const admission = new WorkersAiAdmissionStore(database, providerPolicy);
+  const background = new WorkersAiProvider({ run: async (name, payload) => {
+    models.push(name);
+    expect(payload).toHaveProperty("dimensions", 256);
+    expect(JSON.stringify(payload)).toContain("title: Bounded canonical document | text:");
+    return { data: [{ embedding: vector }] };
+  } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", admission, null, async () => true);
+  const index = new ForumRetrievalIndex(database, background);
+  expect(await index.drainOne()).toBe("ready");
+  const query = new WorkersAiProvider({ run: async (name, payload) => {
+    models.push(name);
+    expect(payload).toHaveProperty("input", ["task: search result | query: paraphrase"]);
+    return { data: [{ embedding: vector }] };
+  } }, providerPolicy, "synthetic-u5-only-secret-at-least-32-bytes", admission, randomUUID(), async () => true);
+  const lookup = createForumFixtureSemanticLookup(database, query);
+  const hits = await lookup.lookup("forum", "paraphrase", new AbortController().signal);
+  expect(hits.map(hit => hit.topicId)).toEqual([f.topicId]);
+  expect(models).toEqual(["@cf/google/embeddinggemma-2", "@cf/google/embeddinggemma-2"]);
+  expect((await index.readCurrent([f.topicId]))[0].source.title).toBe(f.title);
+  await topicVisibility(f, true, 0);
+  expect(await index.readCurrent([f.topicId])).toEqual([]);
 });

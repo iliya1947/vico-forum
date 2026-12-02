@@ -24,6 +24,8 @@ import {
 import { createHyperdriveRegistryLoader } from "../db/hyperdrive-registry";
 import { createHyperdriveForumReader, createHyperdriveForumWriter, createHyperdriveForumRetrieval } from "../db/hyperdrive-forum";
 import type { RetrievalQueryFixture } from "../db/forum-retrieval-index";
+import { createRequestUserAi, type RequestUserAiFactory } from "./user-ai";
+import { consultantProviderContext } from "../app/consultant/provider-context.server";
 import { createHyperdriveUiTranslationStore } from "../db/hyperdrive-ui-translations";
 import { ContentTranslationPresentationService } from "../app/localization/content-translation-presentation";
 import { createHyperdriveContentTranslationBatchReader } from "../db/hyperdrive-content-translations";
@@ -99,7 +101,7 @@ type RequestChallengeFactory = (env: Env) => RegistrationChallengeConfig | Promi
 
 async function applicationFetch(request: Request, env: Env, executionContext: ExecutionContext | undefined,
   createMailRuntime: RequestMailFactory, createChallengeRuntime?: RequestChallengeFactory,
-  retrievalFixture?: RetrievalQueryFixture): Promise<Response> {
+  retrievalFixture?: RetrievalQueryFixture, userAiFactory: RequestUserAiFactory = createRequestUserAi): Promise<Response> {
     const requestStarted = performance.now();
     const context = new RouterContextProvider();
     context.set(authMailRuntimeContext, createMailRuntime(
@@ -142,7 +144,6 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     const measureAdmission = withOwnerUserMeasureAdmission(ownerUserId);
     const forumReader = createHyperdriveForumReader(webConnectionString);
     context.set(forumReaderContext, forumReader);
-    context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture));
     const assertRetrievalAccountActive = createHyperdriveConsultantAdmission(webConnectionString);
     context.set(forumRetrievalAdmissionContext, assertRetrievalAccountActive);
     context.set(forumRetrievalSessionFreshnessContext, createHyperdriveConsultantSessionFreshness(webConnectionString));
@@ -205,6 +206,9 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     context.set(consultantDependenciesContext, createConsultantDependencies(context,
       assertRetrievalAccountActive,
       consultantSetting === undefined || consultantSetting === "true"));
+    const userAi = userAiFactory(request, env, context, webConnectionString);
+    context.set(consultantProviderContext, userAi);
+    context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture ?? userAi ?? undefined));
     const response = await requestHandler(request, context);
     const protectedResponse = protectFrameworkFailure(request, response);
     const finalResponse = authSessionForRequest(context)
@@ -231,7 +235,8 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
 /** The default entrypoint never supplies local mail fixtures. A separate CI-only
  * entrypoint can inject the existing request-local mail boundary. */
 export function createApplication(createMailRuntime: RequestMailFactory = createRequestAuthMailRuntime,
-  createChallengeRuntime?: RequestChallengeFactory, retrievalFixture?: RetrievalQueryFixture) {
+  createChallengeRuntime?: RequestChallengeFactory, retrievalFixture?: RetrievalQueryFixture,
+  userAiFactory: RequestUserAiFactory = createRequestUserAi) {
   return {
     async fetch(request: Request, env: Env, executionContext?: ExecutionContext) {
       const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
@@ -248,7 +253,7 @@ export function createApplication(createMailRuntime: RequestMailFactory = create
         return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
       };
       try {
-        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime, retrievalFixture));
+        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime, retrievalFixture, userAiFactory));
       } catch (error) {
         if (!privateBoundary && !guestVerification) throw error;
         if (error instanceof Response && error.status < 500) return protect(error);

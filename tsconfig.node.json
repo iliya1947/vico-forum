@@ -158,7 +158,8 @@
     "app/complaints/appeal-context.ts",
     "app/complaints/response.ts",
     "app/routes/complaint-submit.ts",
-    ".github/production-schema-manifest.json"
+    ".github/production-schema-manifest.json",
+    "app/consultant/*.server.ts"
   ],
   "compilerOptions": {
     "composite": true,

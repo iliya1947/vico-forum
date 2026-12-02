@@ -10,8 +10,9 @@ import { measureRestrictionsForPresentation } from "../measures/presentation.ser
 import { localeContext } from "../localization/request-context";
 import { administrativeRoutingForRequest } from "../administrative-routing/request-context";
 import { projectDisclosure } from "./disclosure.server";
+import { consultantProviderContext } from "./provider-context.server";
 
-/** Only request-local canonical dependencies; no model, network provider or write capability. */
+/** Request-local canonical readers and an optional separately admitted U5 provider. No domain write capability. */
 export function createConsultantDependencies(context: RouterContextProvider,
   assertActive: (actorId: string) => Promise<void>, enabled: boolean) {
   return {
@@ -26,6 +27,7 @@ export function createConsultantDependencies(context: RouterContextProvider,
     routing: () => administrativeRoutingForRequest(context),
     reader: () => forumReaderForRequest(context),
     retrieval: () => context.get(forumRetrievalContext),
+    provider: () => context.get(consultantProviderContext),
     restrictions: (actor: string) => measureRestrictionsForPresentation(context, actor),
     async disclosure(actor: string, fresh = false) {
       try {

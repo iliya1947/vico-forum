@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0079_forum_retrieval_index",
+  "targetMigration": "0080_workers_ai_admission",
   "tables": {
     "account": {
       "columns": [
@@ -10381,6 +10381,286 @@
           ]
         }
       ]
+    },
+    "workers_ai_attempts": {
+      "columns": [
+        {
+          "name": "account_key",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "occurrence_key",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "subject_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "consultation_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "turn_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "micro_neurons",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "workers_ai_attempts_account_key_occurrence_key_pk",
+          "columns": [
+            "account_key",
+            "occurrence_key"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "workers_ai_attempts_account_key_workers_ai_budget_account_key_f",
+          "columns": [
+            "account_key"
+          ],
+          "referencedTable": "workers_ai_budget",
+          "referencedColumns": [
+            "account_key"
+          ],
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "workers_ai_attempts_expiry_check",
+          "columns": [
+            "created_at",
+            "expires_at"
+          ],
+          "definitionSha256": "9d5bdd208670274caebe3861ad72fe6bf33ea8b579aec674c1f6a67b714be0f2"
+        },
+        {
+          "name": "workers_ai_attempts_keys_check",
+          "columns": [
+            "consultation_key",
+            "occurrence_key",
+            "subject_key",
+            "turn_key"
+          ],
+          "definitionSha256": "d232afc8f5d3b45409657533949923b1773b1c94c7bc2710dda2d44b07ebb961"
+        },
+        {
+          "name": "workers_ai_attempts_purpose_check",
+          "columns": [
+            "purpose"
+          ],
+          "definitionSha256": "f4bd4224bd01ba2792d14967f7b182f91177f438d3734167a33535a8ce182790"
+        },
+        {
+          "name": "workers_ai_attempts_units_check",
+          "columns": [
+            "micro_neurons",
+            "purpose"
+          ],
+          "definitionSha256": "a4e6f720d5104207fab061b8958345007340122e19609a05a9e08eebb9a92cd9"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "workers_ai_attempts_active_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "account_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "completed_at",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "expires_at",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
+        },
+        {
+          "name": "workers_ai_attempts_consultation_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "account_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "consultation_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "created_at",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
+        },
+        {
+          "name": "workers_ai_attempts_subject_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "account_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "subject_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "created_at",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
+        }
+      ]
+    },
+    "workers_ai_budget": {
+      "columns": [
+        {
+          "name": "account_key",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "reserved",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "interactive",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "backfill",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "calls",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "ai_calls",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "turns",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "workers_ai_budget_pkey",
+          "columns": [
+            "account_key"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "checks": [
+        {
+          "name": "workers_ai_budget_key_check",
+          "columns": [
+            "account_key"
+          ],
+          "definitionSha256": "f89ed9aa52e64c66eaf2add482421f9c8b4f7c41664c77cf69ce4f6b4ec269d5"
+        },
+        {
+          "name": "workers_ai_budget_units_check",
+          "columns": [
+            "ai_calls",
+            "backfill",
+            "calls",
+            "interactive",
+            "reserved",
+            "turns"
+          ],
+          "definitionSha256": "1ddd792b4e162a67306345ac7fac983adf9efff793325636d5ad953ce9d9dbab"
+        }
+      ],
+      "indexes": []
     }
   },
   "triggerFunctions": [

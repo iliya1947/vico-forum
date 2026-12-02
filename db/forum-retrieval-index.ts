@@ -5,7 +5,7 @@ import {
   type PublicRetrievalSource, type RetrievalScope,
 } from "./forum-retrieval-source";
 import {
-  buildRetrievalIndexDocument, fixtureModelId, isRetrievalFixtureModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, boundedRetrievalQuery,
+  buildRetrievalIndexDocument, fixtureModelId, isRetrievalModelId, normalizeRetrievalVector, RetrievalFixtureRetryableError, boundedRetrievalQuery,
   type RetrievalFixtureProvider, type RetrievalIndexDocument,
 } from "./forum-retrieval-document";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "./forum-identifiers";
@@ -98,7 +98,7 @@ async function readRetrievalEvidenceSnapshot(database: NodePgDatabase, ids: read
   Promise<{ sources: PublicRetrievalSource[]; evidence: CurrentRetrievalEvidence[] }> {
   const uniqueIds = validateRetrievalIds(ids);
   if (scope !== "forum" && scope !== "help") throw new RangeError("invalid retrieval scope");
-  if (modelId !== undefined && !isRetrievalFixtureModelId(modelId)) throw new RangeError("invalid fixture model");
+  if (modelId !== undefined && !isRetrievalModelId(modelId)) throw new RangeError("invalid retrieval model");
   if (!uniqueIds.length) return { sources: [], evidence: [] };
   return database.transaction(async tx => {
     await deadlines(tx);
@@ -150,11 +150,11 @@ export interface RetrievalQueryFixture {
 }
 type SemanticHitRow = { topic_id: string; generation: string; source_signature: string; input_digest: string; similarity: number };
 
-/** Read-only query adapter. No actual provider implementation is installed in
- * U4. The query vector is transient and never written to PostgreSQL. */
+/** Read-only lookup shared by fixtures and the admitted U5 provider. The query
+ * vector is transient and never written to PostgreSQL. */
 export function createForumFixtureSemanticLookup(database: NodePgDatabase, fixture: RetrievalQueryFixture): FixtureSemanticLookup {
   const modelId = fixture.modelId;
-  if (!isRetrievalFixtureModelId(modelId)) throw new RangeError("U4 requires a local fixture model identifier");
+  if (!isRetrievalModelId(modelId)) throw new RangeError("unregistered retrieval model identifier");
   return { modelId, async lookup(scope, query, signal): Promise<SemanticRetrievalHit[]> {
     if (scope !== "forum" && scope !== "help") throw new RangeError("invalid retrieval scope");
     const normalized = boundedRetrievalQuery(query);
@@ -203,8 +203,8 @@ const clearLease = sql`lease_token = NULL, lease_expires_at = NULL`;
  * Canonical evidence is read by MVCC snapshot, and completion CAS is repeated
  * after that read. The fixture provider is never called inside a transaction.
  *
- * No scheduled or request-path wiring in U3. The provider is a local fixture
- * only; U5 must introduce actual admission/egress policy before real inference.
+ * No scheduled wiring. U5 providers enforce admission and use the supplied
+ * current-source callback before inference; local fixtures need no external grant.
  */
 export class ForumRetrievalIndex {
   readonly modelId: string;
@@ -369,7 +369,13 @@ export class ForumRetrievalIndex {
     let vector: readonly number[];
     try {
       vector = await Promise.race([
-        this.provider.embed(prepared.document.parts),
+        this.provider.embed(prepared.document.parts, {
+          occurrence: JSON.stringify([claim.topicId, claim.generation, this.modelId, prepared.document.inputDigest]),
+          revalidate: async () => {
+            const fresh = await this.prepare(claim);
+            return !!fresh && fresh.document.sourceSignature === prepared.document.sourceSignature && fresh.document.inputDigest === prepared.document.inputDigest;
+          },
+        }),
         new Promise<never>((_, reject) => {
           timer = setTimeout(() => reject(new RetrievalFixtureRetryableError("fixture provider deadline")), PROVIDER_TIMEOUT_MS);
         }),
