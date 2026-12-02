@@ -373,3 +373,73 @@ This C1 PASS does not close the Stage-I checkpoint by itself. I-F01…I-F07 are
 source-corrected provisionally; final closure requires C2 whole Stage-I/same-class
 re-audit on this same exact head. CI/database/browser acceptance remains forbidden until
 C2 is source-clean.
+
+
+### C2 — whole Stage-I / same-class blast-radius re-audit — PASS
+
+Re-reviewed the cumulative 21-file Stage-I delta on exact head
+`a3e79feb8ade9ca3e899789faa0d5d051e0f3207` against accepted H
+`e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`, not only the correction commit.
+The PR head/base stayed unchanged throughout C2.
+
+Checked again as one system:
+
+- optional recovery remains absent from the default production Worker composition;
+  `/recover` and `/actions` exist only in an explicitly injected recovery-enabled ingress;
+- request admission, original OAuth/session/grant/scope, App comment verification,
+  durable reservation, OIDC callback, shared claim, native execution, History/receipt and
+  replay converge on the original request/command; status never schedules recovery;
+- recovery callback rechecks persisted live grant/scope/session and request expiry/start/
+  finish before a claim; late webhook/Actions races still have one durable claimant;
+- lost/ambiguous dispatch acknowledgement spends the one reservation/recovery debit and
+  cannot produce a second dispatch from the supported request path;
+- request budget is global/UTC/atomic and precedes DB-backed auth/GitHub/domain work;
+  zero request limit exits before DB/auth/GitHub/JWKS seams; recovery budget is separately
+  bounded and transactionally coupled to reservation;
+- budget retention, request/result/artifact retention and existing unknown-outcome paths
+  remain compatible with A–H request-store semantics;
+- fixed Actions OIDC issuer/JWKS/signature plus immutable repo/owner/private/ref/SHA/
+  workflow/event/hosted-runner/first-attempt claims are checked before the independent
+  App-comment and request-store admission; no token-controlled key URL or model-supplied
+  executor exists;
+- recovery workflow remains an inert Stage-6 template with only original comment ID,
+  Issues:read + id-token:write, private/enabled gates, no checkout/forum credential/
+  artifact/domain command;
+- default GitHub client remains Issues-only; Actions authority is requested only by an
+  explicitly recovery-enabled client;
+- migration 0085, Drizzle schema, journal and snapshot are semantically aligned:
+  normalized 0084→0085 snapshot delta is exactly the new `forum_control_budget` table
+  plus the two request recovery columns;
+- production schema manifest targets 0085 and preserves unrelated catalog entries;
+  runtime capability/provisioning derives the new budget relation through the existing
+  exact web-role contract, with localization denied and production grant workflows still
+  manual/Stage-6 gated;
+- inherited minimal OAuth fixture now installs transport-only 0085; Stage G/H/I DB suites
+  use the full migration chain; no other partial-schema request-store consumer was found;
+- browser fixture keeps fixture-only SQL/ingress separate from physical Vico classes,
+  counts the runner GitHub GET and hosted-OIDC request class, preserves the original
+  A–H scenarios, and the added scope/ACK topics do not collide with inherited assertions;
+- the widened bounded MCP wait remains below the pinned OAuth Provider introspection
+  ceiling in each reset fixture scenario; it does not create an acceptance-only limiter
+  failure;
+- no User-AI/Admin-AI implementation, production activation, secrets or external account
+  state entered the Stage-I implementation delta.
+
+Reviewed suspected same-class races rather than accepting them automatically:
+
+- a request can cross wall-clock expiry immediately after the locked recovery admission
+  point, but this is not a second-execution path: the reservation transaction has a
+  valid unexpired linearization point, and callback/claim independently reject an
+  expired request. A late job can at worst consume the already-spent one-shot reserve;
+  it cannot create a domain effect or another recovery reservation.
+- a raw JSON comparison initially suggested `forum_topics` snapshot drift; normalized
+  semantic comparison proved it was key-order-only. The only semantic snapshot changes
+  are the two intended Stage-I relations above.
+
+**C2 result: PASS. No new current-Stage-I source defect confirmed.**
+
+Therefore the corrected-head source checkpoint is clean. I-F01…I-F07 are closed at
+source-review level on `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`.
+Stage I itself is **not yet PASS**: coordinator compiler/unit/database/build/browser/ACL/
+migration checks have not been run or analyzed. Those checks are now permitted only on
+this same exact head; any head movement reopens exact-head source validation.
