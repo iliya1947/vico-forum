@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — corrected-head repeat checkpoint in progress.** Stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Repeat C1 aggregate correction verification — **PASS**: I-F01…I-F07 source corrections match closure criteria, no new correction-specific finding. Repeat C2 whole Stage-I/same-class blast-radius re-audit pending. CI/acceptance remains forbidden until C2 source-clean. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
+**Stage I #417 — corrected-head source checkpoint PASS; coordinator checks pending.** Stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Repeat C1 correction verification — **PASS**; repeat C2 whole Stage-I/same-class blast-radius re-audit — **PASS**. I-F01…I-F07 are source-closed; no new source finding. Stage I is not yet PASS because coordinator CI/database/browser/ACL/migration checks have not run. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Мира выполняет repeat **C2 — полный whole Stage-I source/contract/same-class blast-radius re-audit** на exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, не ограничиваясь edited correction lines. Только C2 source-clean head допускается к coordinator CI/database/browser/ACL/migration checks. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
+Мира запускает и анализирует применимые **coordinator checks** только на неизменном exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`: общий CI с unit/type/build/database/migration/runtime-ACL probes, Forum-control built-Worker Chromium acceptance и затронутые connected/regression acceptance. При движении head сначала повторить exact-head source validation. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
 
 ## Независимая финальная проверка
 
