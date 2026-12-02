@@ -96,7 +96,7 @@ External provider/U5/U6/production/tasks #1/#3 remain out of scope. Production f
 1. Business-Мира сохраняет текущую ответственность за полный U4 correction/checkpoint до **U4 PASS**.
 2. Ада после U4 PASS больше не реализует User AI U5/U6.
 3. После U4 PASS задача №2 передаётся **Business-Лёве** для U5 и U6 в принятом stacked порядке.
-4. Business-Мира не создаёт и не начинает U5/U6 без отдельного нового назначения; её ближайшая задача остаётся только завершение U4.
+4. Business-Лёва реализует U5/U6; Business-Мира сохраняет действующую роль координатора задачи №2 и проводит U5/U6 coordinator checkpoints, если владелец явно не изменит эту роль.
 5. Технический scope и gates U5/U6 из `stages/user-ai/PLAN.md` не меняются. External provider / Workers AI / production rollout по-прежнему требуют соответствующих stage gates и отдельного разрешения владельца там, где план это требует.
 6. Ранее предусмотренная независимая техническая проверка Лёвой финального U1–U6 head больше не является независимой после его авторства U5/U6. Перед final whole-feature acceptance назначить другого independent reviewer.
 7. Задачи №1 ChatGPT-control и №3 Admin/Moderation AI не смешивать с этой передачей.
