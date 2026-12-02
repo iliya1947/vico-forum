@@ -197,4 +197,4 @@ Business-Мира completed the whole 33-file U5 source/contract review before C
 
 ### Active assignment
 
-Business-Лёва fixes F01–F03 in one aggregate cycle, re-audits the whole U1–U5 result and same-class unknown-outcome/rotation/connected-boundary cases, then hands one stable exact #416 head to Business-Мира. No partial handoff.
+По прямой команде владельца текущий U5 correction F01–F03 переназначен Аде. Ада выполняет один aggregate cycle, re-audits the whole U1–U5 result and same-class unknown-outcome/rotation/connected-boundary cases, then hands one stable exact #416 head to Business-Мира. No partial handoff. Исходное авторство U5 остаётся у Business-Лёвы; U6 этим назначением не переназначен.
