@@ -10,11 +10,21 @@
 - B13 final same-head CI `46546182527`: **checks SUCCESS, database SUCCESS**; 287/287 test files, 3627/3627 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B14 final same-head CI `46563369426`: **checks SUCCESS, database SUCCESS**; 289/289 test files, 3638/3638 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, PG17/Worker/Better Auth/Owner smokes PASS.
 - B15 final same-head CI `46567840604`: **checks SUCCESS, database SUCCESS**; 291/291 test files, 3655/3655 tests; lint/typecheck, P0/P1 browser proofs, production/UI-preview builds, migration/schema parity and all DB/Worker smokes PASS.
-- Активно: **P3 interaction matrix — Мира (sixth corrected-head checkpoint), Draft #412** exact `33182e33f827035d183484c9661b68d3192dd33d`. Lena returned the consolidated P3-X01-R2 / P3-F41 / P3-F42 correction; renewed coordinator source review and execution gate are pending. P3 HOLD; P4/P5 not started.
+- Активно: **P3 interaction matrix — Мира (execution gate), Draft #412** exact `33182e33f827035d183484c9661b68d3192dd33d`. Sixth corrected-head coordinator source/blast-radius review is **PASS**; no open source finding remains. Execution is still unverified. P3 HOLD; next allowed step is coordinator CI on this exact head; P4/P5 not started.
 
 Внутренние B14–B15 — delivery labels уже спланированного P2. Следующая группа после PASS не определяется заново.
 
 **Future ownership fixed by developer:** after P3 coordinator PASS, **P4 → Лёва**. After P4 coordinator PASS, **P5 → Лёва**. This is an explicit assignment, not a request to rediscover or choose an implementer at those transitions.
+
+### P3 sixth corrected-head source review — PASS
+
+- Reviewed stable #412 exact `33182e33f827035d183484c9661b68d3192dd33d` against predecessor `626c00b2021e2c35bf98bb6f84ed636992443fe0`: exactly **3 commits, 2 test files, +50 −13**; no product source, schema, dependency, public contract or P2 runtime change.
+- **P3-X01-R2:** SET-02 now deterministically holds only the refreshed v8 loader response, proves the real 409 alert and one stale v7 write while explicit revalidation is loading, then releases the same real loader and separately proves terminal v8 form replacement, exact checkbox state, idle/no error, reads `[7,8]` and no replay. Existing real Chromium SET-02 acceptance confirms the same conflict→refresh sequence.
+- **P3-F41:** Complaint priority keeps the real fetcher/CAS mutation and both exact version/override transitions. The harness now gives the current-form and committed replacement-form boundaries local 10s budgets and still proves old form detachment, expectedVersion, selected override and enabled replacement submit. The enclosing scenario budget is locally adjusted from 60s to 100s for four 10s waits.
+- **P3-F42:** Help keeps the real similar-question action and real publication action. Before create submit it now proves route navigation/revalidation idle, no route error, current visible form `aria-busy=false`, retained title/body/tags, expected similar result and actual enabled `createHelpQuestion` control, then clicks that real control. Downstream publication/selected-answer/solved/read-back assertions are unchanged.
+- Previous complete same-class diagnosis remains applicable outside these local changes; no new shared helper or unrelated flow was changed. No assertion weakening, global timeout/config, arbitrary sleep, retry, fake success or product change was introduced.
+- **Coordinator source result: PASS. Execution unverified.** No CI/test/build/browser run in this review subtask. Next allowed action: Mira coordinator CI on the same exact head; browser/connected acceptance only after the CI gate.
+
 
 ## 2. Зафиксированная карта оставшегося P2
 
