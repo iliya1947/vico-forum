@@ -162,3 +162,19 @@ Do **not** run CI or browser/connected acceptance. Do not start P4/P5. Mira owns
 **Coordinator source/blast-radius result: PASS. Execution unverified.**
 
 No tests, CI, build or browser/connected acceptance were run in this review subtask. Next allowed action is Mira coordinator CI on this exact head; browser/connected acceptance only after the CI gate.
+
+
+## Coordinator CI result — PASS
+
+- Tested stable #412 exact `8f1e204f4ec4a422e5313037655192782813af47` with coordinator CI run `46981365279`.
+- `checks` job `143823025883`: **SUCCESS**.
+  - migration-history guard, Lint, Typecheck, shared P0 error identity, isolated P0 browser build/smoke and P1 complete Framework import proof: PASS;
+  - Test: **296/296 files, 3834/3834 tests PASS**;
+  - corrected full Complaint/Attention lifecycle scenario: **PASS in 9.109s**;
+  - production Build, UI-preview Build, migration metadata and Drizzle schema parity: PASS.
+- `database` job `143823025384`: **SUCCESS**.
+  - clean PostgreSQL 17 migrations/constraints, production schema manifest parity, runtime privilege/provisioning diagnostics, Worker build/Hyperdrive smoke, Better Auth Complaints HTTP smoke, SA04-J12 and SA05-2 built-Worker smokes: PASS.
+- All acceptance workflows awakened by the `run:ci` label event completed `skipped`; no browser/connected acceptance evidence is claimed.
+- The one-shot `run:ci` label was consumed; #412 labels are empty.
+
+**Coordinator CI gate: PASS. P3 is not yet coordinator PASS.** The remaining P3 checkpoint is applicable browser/connected acceptance on the same exact head via Mira `run:acceptance`. P4/P5 remain inactive until that gate is resolved.
