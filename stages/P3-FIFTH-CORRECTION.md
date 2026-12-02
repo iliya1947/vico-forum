@@ -65,3 +65,15 @@ Before handoff:
 - Corrective increment from `e0ee572f89a4a474d4e3387ad990a9a4360f6ddb`: one commit, one test file, +1 −1. SET-02 enclosing timeout is now 30s for two sequential 10s waits and remaining setup/interaction/cleanup. Vitest's documented individual test timeout API matches the existing project convention. Global configuration is untouched.
 - Read the complete corrected SET-02 test and compared the complete file against the predecessor: reversing the single timeout line gives identical content. All seven X01 semantic criteria, actual conflict/revalidation checks and finally cleanup are preserved. Source verification complete; no product change, sleep or retry.
 - Execution unverified. Lena did not run CI, tests, build or browser. **Next: Mira**, independent corrective-diff/blast-radius review and applicable execution gate. P3 HOLD; P4/P5/Stage 6 not started. Lena STOP.
+
+
+## Coordinator corrected-head source review — PASS
+
+- Reviewed exact #412 head: `626c00b2021e2c35bf98bb6f84ed636992443fe0`; accepted P2 base unchanged.
+- Complete predecessor→corrected increment: one commit, one file (`app/settings/shell.test.tsx`), +1 −1.
+- Only implementation change: enclosing SET-02 `it(...)` now has local `30_000` timeout. The two existing `waitFor(... timeout: 10_000)` bounds remain unchanged.
+- All seven P3-X01 semantic criteria remain present and unchanged: initial v7 state, exactly one stale v7 write with both original checked values, real conflict presentation, exact reads `[7,8]`, detached stale form, exact v8 checkbox/save state, no write replay.
+- Timeout hierarchy is internally coherent: 30s encloses two sequential bounded 10s waits plus setup/user interaction/cleanup. This is local to the one affected test; global Vitest configuration is untouched.
+- No product code, retries, sleeps, fake success, assertion weakening, or unrelated change.
+- Previous same-class scan remains applicable because no other test file changed; no additional timeout-budget mismatch is known.
+- **Coordinator source result: PASS.** Next gate is Mira CI on this exact head. Execution is still unverified; P3 remains HOLD.
