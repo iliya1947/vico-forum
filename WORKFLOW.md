@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage H #415 — HOLD on runtime blockers H-F01–H-F02; runtime review is NOT complete.** Exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c` passed exhaustive source review, but Forum-control browser stopped in seed before Stage-H flow and all 10 new H DB tests stopped in setup. H-F01/H-F02 are blocker-unblocking corrections, not a proven final defect list. Stage I blocked.
+**Stage H #415 — correction source self-check complete; coordinator checkpoint pending.** Stable exact head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. H-F01/H-F02 and the additional evidence-fixture Owner-binding blocker are corrected. See [correction evidence](stages/H/CORRECTION.md). Runtime remains unverified; Stage I blocked.
 
 ## Назначение
 
@@ -35,7 +35,7 @@
 
 ## Следующий переход
 
-**Лена** исправляет единый blocker-unblocking H-F01–H-F02 package в #415. H-F01 включает все raw attachment timestamp schema drifts в browser seed и Stage-H DB evidence fixture: обязательные `created_at` нужны и для `forum_attachments`, и для `forum_post_attachments`. H-F02 исправляет Complaint authorization capability и UUID typing так, чтобы все 10 H DB tests действительно стартовали. После полного source/blast-radius self-check Лена передаёт один stable exact head без запуска/анализа coordinator CI. Мира затем повторяет whole-Stage source review и только после source-clean запускает runtime, который обязан фактически достигнуть ранее заблокированных H DB/browser сценариев. H-F01/H-F02 не считать окончательным defect list до завершения этого runtime. Stage I не начинать.
+**Мира** получает stable exact #415 head `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9` после завершённой Лены correction H-F01–H-F02 + evidence-fixture Owner binding и source/blast-radius self-check. [Correction evidence](stages/H/CORRECTION.md). Мира повторяет whole-Stage source review и только после source-clean запускает применимые coordinator checks; все 10 ранее недостигнутых H DB scenarios и оба Stage-H browser markers должны быть фактически достигнуты. Не считать этот correction package окончательным runtime defect list. Stage I не начинать до H PASS.
 
 ## Независимая финальная проверка
 
