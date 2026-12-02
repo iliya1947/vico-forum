@@ -346,17 +346,24 @@ describe("P2 current email registration and verification through original Auth A
     expect(flow.runtime.verificationProofFor("preview-google-new@preview.invalid")).toBeTruthy();
   });
 
-  it("keeps not-yet-configured lifecycle operations fail-closed, with no synthetic success or session change", async () => {
+  it("rejects malformed or identity-unbound lifecycle requests and keeps unknown endpoints fail-closed", async () => {
     const flow = createP2AuthSessionFlow(baseline(), "member");
     const before = (await flow.runtime.getSession(new Headers())).session;
-    for (const endpoint of ["request-password-reset", "reset-password", "request-password-create", "create-password",
-      "change-email", "confirm-email-change", "unlink-account"]) {
+    for (const [endpoint, status] of [
+      ["request-password-reset", 400], ["reset-password", 400],
+      ["request-password-create", 409], ["create-password", 409],
+      ["change-email", 409], ["confirm-email-change", 409], ["unlink-account", 409],
+    ] as const) {
       const request = new Request(baseUrl + "/api/auth/" + endpoint, {
         method: "POST", headers: { Origin: baseUrl, "Content-Type": "application/json" }, body: "{}",
       });
-      await expect(routed(flow, request)).rejects.toThrow("P2 Auth API not configured");
+      const response = await routed(flow, request);
+      expect(response.status, endpoint).toBe(status);
       expect((await flow.runtime.getSession(new Headers())).session).toEqual(before);
     }
+    await expect(routed(flow, new Request(baseUrl + "/api/auth/set-password", { method: "POST" })))
+      .rejects.toThrow("P2 Auth API not configured");
+    expect((await flow.runtime.getSession(new Headers())).session).toEqual(before);
   });
 
   it("exposes exact closed-registration error through the actual SDK; no login transition", async () => {
