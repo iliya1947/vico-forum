@@ -66,6 +66,13 @@
 
 Ада fixes **F04–F06 in one aggregate cycle**, preserves accepted U4 and unrelated U5 provider/privacy/currentness/migration behavior, adds the required same-class regressions, performs a whole U1–U5 author source re-audit and hands one stable exact #416 head. No partial handoff. Business-Мира repeats the full source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
 
+### Ада — correction 2 work in progress (2026-12-02)
+- Detached candidate `dfb3f81ee5fffd3f60a31687b3faeaa25eca548d`, tree `4b6e01e5ce1926019da0ca2c6eeada34aa921de1`: seven commits / 20 changed files since checkpoint-2 HOLD; 46 cumulative files against accepted U4. #416 remains at the rejected head. No handoff, CI, acceptance or merge.
+- F04 query-specific direct consultation identity; same normalized query blocked across minute boundaries while unknown, distinct query subject to shared limits. F05 canonical raw path parameters and separate anchors; colon/Unicode regressions across consumers. F06 random invocation ownership, durable reserve/arm CAS, bounded idempotent settlement and finish retries, no inference retry or refund, output suppressed on failed durable confirmation. 60s lease recovers only provably never-armed work; armed unknown stays blocked. All provider continuations held; document deadline cancels late dispatch. Added 32 real-PG fault cases and additional ownership/expiry/cancellation tests; not executed against PG.
+- Exact provider blob `e776195644ef623a79d60b476fd2165e183f6c70`: 32/32 executable logic checks passed with mechanical TS annotation removal and synthetic crypto, validation/projection and admission seams. Not a TypeScript build or real PG runtime. Static snapshot/manifest delta limited to owner_token and dispatch_started_at in unmerged U5 attempts table. No accepted schema drift. Local DNS, pnpm/dependencies and PG unavailable.
+- Remaining: complete whole U1–U5 author source re-audit and test/type/SQL/connected consumer checks on candidate, correct any further defect before handoff. Actual pinned build/PG/Worker/Chromium results unverified. If every settlement write fails and Worker dies, durable proof is absent; armed marker intentionally remains fail-closed. No production activation. Continue with Ада.
+
+
 External provider/production activation remains forbidden without the separate U6/owner gate. Tasks #1/#3 remain separate.
 
 **Информация не проверена:** live Cloudflare account Free/Paid state and remaining allowance, production pgvector/migrator privileges, real provider latency/quality/token framing and deployed-resource behavior.
