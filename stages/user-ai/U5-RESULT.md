@@ -1,8 +1,8 @@
-Этот файл хранит author handoff User AI U5 и границы собственной проверки Business-Лёвы.
+Этот файл хранит author handoff User AI U5 и границы проверки авторов. Актуальное продолжение — correction 3 в конце файла; прежние counts относятся только к указанным историческим heads.
 
 # U5 — provider и grounded ответы
 
-Дата: 02.12.2026. **Author handoff; независимый coordinator checkpoint ещё не выполнен.**
+Дата: 02.12.2026. **Исторический исходный author handoff; последующие HOLD/corrections — ниже и в U5-REVIEW.md.**
 
 - Implementation: [#416](https://github.com/iliya1947/vico-forum/pull/416).
 - Stable exact head: `8867f21b0a310e10143e8a9b6864407031726f86`.
@@ -94,3 +94,34 @@ Cumulative source review covered U1–U5 interfaces (auth/disclosure, tab/client
 - If all durable reconciliation writes fail and Worker terminates, no durable proof of settlement exists; armed marker deliberately remains fail-closed. External account limits, all translation consumers, actual provider quality and activation remain Stage-6 gates.
 
 **Next — Business-Мира:** repeat whole U5 bounded coordinator checkpoint against this exact head and U1–U4 interactions; only after no open findings run applicable CI/database/connected checks. U5 not PASS; U6 blocked; no production activation or changes to tasks #1/#3.
+
+<a id="correction-3"></a>
+## Correction 3 — техническая эскалация Business-Лёве (03.12.2026)
+
+Stable exact implementation handoff: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`. Продолжение detached WIP Ады `38d876511fc1b824011a72ee058246abd9f94672`; один совокупный пакет F07–F09. Aggregate correction и whole U1–U5 author self-check завершены. Следующий — Business-Мира: полный exact-head source checkpoint, затем применимые coordinator CI/database/U5 connected checks. U5 coordinator PASS этим не присваивается.
+
+### Исправления и установленная причина
+
+- F07 независимо проверен: stable HMAC `documentKey` отделён от occurrence конкретного index claim (`attempt=claim.token`). Account lock не допускает второй unresolved вызов в том же scope; подтверждённое завершение позволяет следующую due claim после backoff. Тот же attempt остаётся deduped, charge не возвращается, неизвестный физический исход не освобождается по таймеру; прежний предел трёх index attempts сохранён. Проверены все reserve/embed/context consumers, schema/0080/snapshot/manifest и table-level privileges. Реальный PostgreSQL catalog подтверждает новый check hash, это уже не только предсказанный deparse.
+- F08 независимо проверен точным ESLint 10.10.0: снята только лишняя инициализация `vector`; `finally` по-прежнему подавляет результат при неподтверждённом `endTurn`. Project TypeScript также проходит.
+- F09 первая граница воспроизведена локально с исходной b13 UI-последовательностью на built candidate Worker: `click → request-dispatched → net::ERR_ABORTED`; публичный UI помечает запрос устаревшим. Статические Worker phases подтверждают вход, единственный физический mock и HTTP 200. Временная bounded диагностика локального client bundle установила событие: `loader-observation-changed → consultant-signal-aborted → header-user-changed`, без blur/visibility transitions. До завершения начальной loader/header reconciliation тест уже отправлял вопрос, а действующая защита U2 отменяла его. Контроль с той же старой submit-последовательностью и только document readiness (`networkidle`, foreground/focus) проходит. Readiness соответствует принятому U2 harness; production auth/focus/currentness guards и POST timeout не изменены.
+- После первой границы полный F03 выявил вторую ошибку самого harness: `start()` запускает browser fetch, а синхронный Python poll с `time.sleep` не обслуживает Playwright `ctx.route` callbacks. Вариант с Playwright event pumping прошёл всю матрицу. Итоговая минимальная правка: явный `page` у пяти poll consumers и `page.wait_for_timeout(20)` в прежнем 10-second loop. Одиночная 200-ms прокачка после истечения deadline сама по себе не дала результата и доказательством не считается. Повторный полный прогон реального исправленного файла также PASS. Таймауты, assertion gates и production logic не ослаблены.
+- Bounded request/requestfailed/response и Worker/mock diagnostics из candidate сохранены. stdout Node fixture остаётся чистым JSON RPC. Временная диагностика bundle, launcher wrapper, synthetic `.dev.vars`, wrangler entrypoint override и локальные canary/log artifacts не включены в implementation.
+
+### Whole U1–U5 author self-check
+
+Повторно прослежены closed request DTO и canonical Better Auth/AccountState/disclosure; tab-memory store, actor/session correlation, request cancellation и plain-text/server-built citations; public canonical projection, source generation/lease/digest и dirty/backoff lifecycle; единый Search/Help/Consultant retrieval, exact lexical fallback, Editor metadata и late source/capability fences; fixed-model/payload bounds, shared translation reserves, integer account/per-user/concurrency caps, stable identity/rotation/replay, ownership/CAS и metadata-only reconciliation, unknown physical settlement/keepAlive; schema/snapshot/journal/manifest/privileges и все reverse consumers. Инвентаризация: 47 cumulative U5 paths, 31 commits против U4; F07–F09 correction — 16 paths / четыре commits против b13. Новых подтверждённых дефектов текущего scope при этой самопроверке не установлено. Это author self-check, не независимый review и не coordinator PASS.
+
+### Локальные проверки и границы
+
+- Полный connected F03 на built production composition Worker + disposable PostgreSQL + настоящий Better Auth + Chromium, только inference mock: **PASS**. Выполнены guest/GET/SSR/off/invalid config zero-call gates, реальный index, grounded panel/citations, Search/Help/Editor, false source/URL/malformed/error, положительный pause-control, hide/edit/revoke/downgrade, quota/rotation/replay/unknown-settlement и privacy egress assertions.
+- Targeted real-PG F07/admission/index: **2 files / 91 tests PASS**; provider unit **36 tests PASS**.
+- Полный database suite в UTC, как в штатном CI: **126 files / 2094 tests PASS**, 319.81s. Первый локальный запуск с Node/PostgreSQL Asia/Jerusalem дал 12 failures в восьми старых файлах (sessions/retention/upgrade/localization); среди наблюдений было точное расхождение timestamp на 7200000 ms. После изменения только локального test runtime/database timezone на UTC весь suite проходит без изменений исходников.
+- Полная application suite: **262 files / 3521 tests**, первый совместный запуск с database/build дал **3520 PASS / 1 FAIL** (`app/forum/edit-recovery.test.tsx`, `destination-like-label`, ожидание снятия формы). Последующий отдельный прогон всего этого файла на том же head: **15/15 PASS**. Это проход с targeted rerun, не заявление о зелёном первом full run; точная причина transient unit failure не установлена.
+- Полные `pnpm lint`, `pnpm typecheck`, production build и UI-preview build, `pnpm db:check`, Drizzle generate parity (no schema changes) — **PASS**. Lint: ноль ошибок, один прежний unrelated warning в `app/forum/ui.test.tsx`.
+- Реальный PG structural manifest для **79 public tables**, runtime privilege positive/negative probes и migration-history guard against accepted U4 — **PASS**; script-level migration/manifest/privilege tests **32/32 PASS**. Accepted SQL/snapshots не изменены; только новая 0080 и её metadata.
+- Client build не содержит provider/admission config keys или implementation; обычный production build не содержит local-only entrypoint/diagnostic fixture. Временная конфигурация восстановлена, tree clean; `git diff --check` — **PASS**.
+- Пинованные Node **24.21.0**, pnpm **12.3.4**, project TS **5.9.3** / ESLint **10.10.0**; Playwright **1.62.0**, установленный Chromium **156.0.8078.79**, PostgreSQL **17.6**, local pgvector **0.8.0**. Локальный launcher меняет только `channel=chrome` на установленный executable; workflow остаётся на Chrome и pgvector **0.8.2-pg17-trixie**. Их GitHub exact-head исполнение — следующий coordinator gate, локальная проверка его не подменяет.
+- GitHub CI/acceptance автор не запускал и их результаты не анализировал. Временный `CI=true` используется только как guard disposable local fixture.
+
+**Информация не проверена:** live Cloudflare Free/Paid/остатки и все account consumers, реальные token/framing bounds/качество/locale/provider SLA, production pgvector/grants и deployed Worker limits. Внешний provider, binding/secret/cron/traffic не активированы. U6 blocked до coordinator PASS U5; ChatGPT-control и Admin AI не изменены.

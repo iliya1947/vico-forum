@@ -55,3 +55,5 @@
 24. Независимая проверка Марка завершена на `8dc33a0dba0b75d10dc712795b564361149f5ad8` со статусом **HOLD**. Мира получила единый пакет M-01–M-07. [Независимая проверка и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW.md).
 
 24. 03.12.2026 — Мира завершила независимую верификацию final-review findings Марка по #399 (`8dc33a0d...`): M-01–M-07 подтверждены 7/7 как дефекты текущей задачи. M-07 уточнён: 57 read tools, 22 имеют positive connected call, 35 отсутствуют. Final #399 остаётся HOLD до aggregate correction cycle.
+
+25. 03.12.2026 — Business-Лёва завершил техническую эскалацию всего U5 F07–F09 от candidate Ады `38d8765` и передал Business-Мире stable exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`. F09 runtime cause установлена локально; полный connected F03 PASS, PG suite 126 files / 2094 tests PASS, остальные проверки и initial failures/reruns зафиксированы в [U5 result](stages/user-ai/U5-RESULT.md#correction-3). Код и подробный service report опубликованы с разрешения владельца. U5 coordinator checkpoint pending; U6 blocked.

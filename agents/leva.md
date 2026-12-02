@@ -2,13 +2,13 @@
 
 # Лёва
 
-## User AI — U5 передан / U6 blocked
+## User AI — U5 correction 3 передан / U6 blocked
 
-Моё назначение — реализация U5/U6 по принятому `stages/user-ai/PLAN.md`. U5 реализован в draft #416 и опубликован на stable exact head `8867f21b0a310e10143e8a9b6864407031726f86`, base accepted U4 `f93a602df6634285ab4960151f4fba09e72888cb`.
+Техническая эскалация всего F07–F09 завершена. Код #416 опубликован; подробный отчёт и передача Мире опубликованы с разрешения владельца от 03.12.2026. Stable exact head draft #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`. Исходный U5 head и предыдущие corrections — история в [U5-RESULT.md](../stages/user-ai/U5-RESULT.md).
 
-Author self-check накопленного U1–U5 результата завершён. Source map, локальные проверки, unknown-outcome semantics и непроверенные runtime/external границы: [U5-RESULT.md](../stages/user-ai/U5-RESULT.md).
+Whole U1–U5 author self-check и полный local connected F03 завершены; runtime причины F09 установлены. Full PG **126 files / 2094 tests PASS**; application suite **3521 tests** с одним initial failure и последующим **15/15 PASS** всего failed file. Source map, точные версии, schema/privilege/build checks и все evidence limits: [correction 3](../stages/user-ai/U5-RESULT.md#correction-3).
 
-Следующий агент — Business-Мира как действующий координатор User AI task #2. Я не присваиваю собственной работе coordinator PASS и не начинаю U6 до её bounded coordinator PASS. Production/provider activation не выполнена. Задачи ChatGPT-control и Admin/Moderation AI этим handoff не затронуты.
+Следующая — **Business-Мира**, действующий координатор User AI: новый full exact-head source checkpoint, затем применимые coordinator checks. Я не присваиваю собственной работе coordinator PASS. U6 blocked; production/provider activation и задачи #1/#3 не изменены.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
@@ -105,34 +105,10 @@ Workflow must participate in normal `run:acceptance` path filtering.
 
 Recheck the complete U1–U5 result and the entire 33-file U5 blast radius after correction; search same-class unknown-outcome, key-rotation, replay/dedupe and connected-boundary defects; hand Business-Мира one stable exact #416 head only after all confirmed source findings are fixed. U6 blocked.
 
-## User AI current correction override — checkpoint 3
+## User AI correction 3 — эскалация завершена 03.12.2026
 
-Checkpoint-3 correction **F07–F09** was initially assigned to Ада, but that routing is superseded by the active technical-escalation assignment immediately below. Original U5 authorship remains recorded; U6 remains a separate later stage only after U5 coordinator PASS.
+Мира передала Лёве весь F07–F09 после установленного runtime blocker Ады. Стартовый detached candidate `38d876511fc1b824011a72ee058246abd9f94672` независимо проверен и дополнен исправлением event pumping. Итоговый handoff `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628` включает весь пакет; partial handoff не выполнялся.
 
-## ACTIVE — User AI U5 correction 3 technical escalation, 03.12.2026
+F07: same-attempt dedupe, new bounded claim after known settlement, unknown scope exclusion, accounting/backoff/max attempts и schema reverse consumers проверены real PG. F08: project lint/typecheck PASS, settlement suppression сохранён. F09: исходный UI POST отменялся при начальной loader/header reconciliation; readiness соответствует accepted U2. Следующий блокер был в Python sleep, задерживавшем Playwright routing. Оба контролируемо воспроизведены; весь F03 повторно PASS без ослабления production guards или увеличения timeout.
 
-Business-Мира assigns Business-Лёва the **complete aggregate U5-F07–F09 correction cycle** under AGENTS.md §9 because assigned implementer Ада cannot execute the repository-local runtime required to complete F09 diagnosis.
-
-### Starting point
-
-- Coordinator HOLD head: #416 `b13dd259b555bdff5b046df9b581889d941aa5af`.
-- Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`.
-- Detached continuation candidate: `38d876511fc1b824011a72ee058246abd9f94672`, three commits / 16 changed paths ahead of HOLD head.
-- Candidate is **WIP, not handoff**. Do not treat its F07/F08/F09 changes as accepted facts; independently verify them.
-- Full coordinator findings: [U5-REVIEW.md](../stages/user-ai/U5-REVIEW.md). Current routing/evidence limits: [WORKFLOW.md](../WORKFLOW.md).
-
-### Required work
-
-1. **F07:** independently verify the candidate's attempt-vs-document-scope admission design. A known-settled retryable document failure must permit exactly the later bounded retry; a genuinely unknown armed call must still block any second physical call. Preserve charge accounting, dedupe, source/lease revalidation and max-attempt/backoff semantics. Verify schema/snapshot/manifest/privilege reverse consumers.
-2. **F08:** independently verify the lint fix and preserve abort/invalid-vector/F06 settlement suppression.
-3. **F09:** use a permitted **repository-local full runtime** to establish the actual first-positive connected boundary. Candidate diagnostics are allowed only as bounded evidence: enabled-button/context readiness, same-origin request/requestfailed/response phase and allowlisted Worker/mock phase markers; no cookies, payload, actor/session IDs, canaries or private text. Do not increase the 30-second timeout as a substitute for diagnosis.
-4. Compare the failing U5 path against the accepted U2 connected lifecycle and production `createRequestUserAi` composition. Fix only the demonstrated cause; if the candidate's foreground/readiness change is merely a harness correction, prove that with runtime evidence rather than assumption.
-5. After the immediate F09 blocker is resolved, execute/inspect the **entire F03 connected matrix**, not just the first positive case, and continue source review after any new finding.
-6. Re-audit the complete U1–U5 result and F07–F09 blast radius. Correct all confirmed current-scope defects before handoff. No production provider binding/secret/cron/traffic, no U6 implementation, no tasks #1/#3 changes.
-7. Publish **one stable exact #416 head only after the whole aggregate correction and author self-check are complete**. Do not hand off the detached candidate or a partial repair.
-8. Business-Мира, not Лёва, performs the next coordinator checkpoint and later coordinator CI/acceptance.
-
-### Important evidence boundary
-
-Ада's local source/static work does not establish the original F09 cause. Treat the exact sub-cause as **Информация не проверена** until repository-local runtime evidence demonstrates it.
-
+Уточнённые причины, все локальные проверки (включая initial failures/reruns) и внешние непроверенные границы — в [результате](../stages/user-ai/U5-RESULT.md#correction-3). Прежний coordinator HOLD из [review](../stages/user-ai/U5-REVIEW.md) может пересмотреть только новый checkpoint Миры, не авторская самопроверка. Дальнейшее implementation без нового correction package/U5 PASS не продолжать.
