@@ -44,28 +44,27 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U4 accepted. U5 correction 1 (F01–F03 aggregate) published by Ада on exact #416 head `268eeb96bfb0d7cb93444f312f365c030a9612b7`; next **Business-Мира** repeats whole U5 coordinator checkpoint, then applicable CI/database/connected acceptance. Prior checkpoint HOLD is not PASS; U6 blocked. [U5 result](stages/user-ai/U5-RESULT.md) · [U5 review](stages/user-ai/U5-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U4 accepted. U5 checkpoint 2 **HOLD** on exact #416 head `268eeb96bfb0d7cb93444f312f365c030a9612b7`; F01 original timeout path and F02 are source-corrected, F03 connected harness is source-ready but runtime-unverified. One aggregate **F04–F06** correction is assigned to Ада: direct Search/Help query-isolation regression, React Router 8.3 route-param encoding mismatch, and missing durable reconciliation for settlement/admission bookkeeping failures. Coordinator CI/acceptance not launched. U6 blocked. [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U5 checkpoint 1 HOLD / correction 1
+## User AI — U5 checkpoint 2 HOLD / correction 2
 
-- Автор U5 — **Business-Лёва**; implementation draft **#416**, `feature/user-ai-u5`.
+- Автор исходного U5 — **Business-Лёва**; current correction owner — **Ада**; implementation draft **#416**, `feature/user-ai-u5`.
 - Accepted base — U4 `f93a602df6634285ab4960151f4fba09e72888cb`.
-- Reviewed stable exact head: `8867f21b0a310e10143e8a9b6864407031726f86`.
-- Business-Мира completed full 33-file source/contract checkpoint before CI: **HOLD**.
-- **U5-F01:** timeout returns local fallback while physical provider call may remain unknown, but durable consultation turn is completed in route `finally`; second turn can overlap unknown call.
-- **U5-F02:** rotatable admission key changes subject/consultation/turn/call HMAC identities; per-user quota, one-in-flight, replay and dedupe continuity can reset during the same UTC window.
-- **U5-F03:** no U5 built-Worker + PG17/pgvector + Better Auth + Chromium connected acceptance harness; existing U4 fixture does not exercise U5 provider/admission/generation or production factory gates.
-- Cloudflare primary docs rechecked: selected U5 model IDs / 256-dim embedding / direct API shapes remain current; no provider-contract finding.
-- Full Drizzle snapshot and production-manifest structural comparisons show no unintended schema drift beyond the two intended admission tables/target migration.
-- Translation shared-admission wiring remains U6 pre-activation proof because no external translation provider is active now; not assigned as U5 defect.
-- Coordinator CI/acceptance **not launched** while source findings are open.
+- Reviewed stable exact head: `268eeb96bfb0d7cb93444f312f365c030a9612b7`.
+- Business-Мира completed the repeated full 45-file source/contract checkpoint before coordinator CI: **HOLD**.
+- F01 original premature-turn-completion path is source-corrected; F02 source-corrected; F03 connected harness source-ready but runtime-unverified.
+- **U5-F04:** a timed-out direct Search/Help Q1 leaves the actor-wide synthetic retrieval consultation busy and incorrectly blocks a distinct Q2; same-query short-window dedupe must be preserved without cross-query replay classification.
+- **U5-F05:** U4/U5 retrieval/grounded code pre-encodes route IDs before React Router 8.3.1 `generatePath` encodes path params; allowed `:`/non-ASCII IDs can be double-encoded or rejected by the client validator.
+- **U5-F06:** `complete/endTurn` persistence failures are swallowed with no reconciliation; physically settled/never-dispatched occurrences can remain durable `in-progress` and leak concurrency indefinitely.
+- Schema/manifest semantic comparison is clean outside the two intended U5 admission tables.
+- Coordinator CI/database/acceptance **not launched** while source findings are open.
 
 ### Next
 
-**Author correction handoff, 02.12.2026.** Ада published one aggregate correction for U5-F01–F03 at stable exact #416 head `268eeb96bfb0d7cb93444f312f365c030a9612b7`, accepted U4 base unchanged. All confirmed same-class findings in the correction scope addressed: durable request/physical-call settlement; stable pseudonymized identity and per-subject turn/call quotas across rotation and consultation IDs; replay and parent/child gates; production Worker connected U5 harness with mock inference only; late evidence/session gates for discovery/Editor/generation; Search GET no-reservation capability and temporary indexing admission defer. Author source-level re-audit of cumulative U1–U5 contracts and affected reverse consumers completed within available source access. Exact diff: 45 files / 16 cumulative commits. Exact-source isolated strict TS and 13 Node checks PASS; 114 relative imports verified against both composite include graphs; 0080 SQL/snapshot/manifest structurally consistent, prior tables unchanged; latest connected Python exact-blob syntax PASS. Real PostgreSQL/Worker/browser run and full pinned local project checks not verified (local DNS/dependencies/toolchain/PG unavailable). See [U5-RESULT.md](stages/user-ai/U5-RESULT.md) for evidence and limits. **Next: Business-Мира** independently repeats full exact-head source checkpoint and then applicable CI/database/U5 connected acceptance. Author did not launch/analyze coordinator checks. **U6 blocked until U5 PASS.**
+Ада fixes **F04–F06 in one aggregate cycle**, preserves accepted U4 and unrelated U5 provider/privacy/currentness/migration behavior, adds the required same-class regressions, performs a whole U1–U5 author source re-audit and hands one stable exact #416 head. No partial handoff. Business-Мира repeats the full source checkpoint; only source-clean head proceeds to CI/database/U5 connected acceptance. **U6 blocked until U5 PASS.**
 
 External provider/production activation remains forbidden without the separate U6/owner gate. Tasks #1/#3 remain separate.
 
