@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Stage I #417 — corrected-head source checkpoint PASS; coordinator checks pending.** Stable exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Repeat C1 correction verification — **PASS**; repeat C2 whole Stage-I/same-class blast-radius re-audit — **PASS**. I-F01…I-F07 are source-closed; no new source finding. Stage I is not yet PASS because coordinator CI/database/browser/ACL/migration checks have not run. [Correction](stages/I/CORRECTION.md) · [Review](stages/I/REVIEW.md).
+**Stage I #417 — coordinator checks HOLD.** Exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Corrected-head source checkpoint C1/C2 remains PASS and I-F01…I-F07 remain closed. Coordinator checks found **I-F08** (TypeScript typecheck failure in recovery verifier) and **I-F09** (Stage-I browser scope scenario overruns inherited native token endpoint budget). CI database/ACL/migration/smoke job and 12 connected regression workflows passed; Forum-control acceptance failed twice on this head. No more checks on rejected head. [Review](stages/I/REVIEW.md).
 
 ## Назначение
 
@@ -36,7 +36,7 @@
 
 ## Следующий переход
 
-Мира запускает и анализирует применимые **coordinator checks** только на неизменном exact head `a3e79feb8ade9ca3e899789faa0d5d051e0f3207`: общий CI с unit/type/build/database/migration/runtime-ACL probes, Forum-control built-Worker Chromium acceptance и затронутые connected/regression acceptance. При движении head сначала повторить exact-head source validation. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
+Лёва исправляет **I-F08 и I-F09 одним aggregate cycle** в #417, выполняет cumulative author self-check и передаёт один stable exact head. Частичный handoff не нужен. Мира после handoff сначала проверяет correction/source blast radius; только source-clean head допускается к повторным coordinator checks. До I PASS не собирать stack. External Stage 6 остаётся запрещён без отдельного допуска владельца.
 
 ## Независимая финальная проверка
 
