@@ -1,13 +1,7 @@
 # Лена — UI progress preview
 
-## Active assignment — P3 seventh consolidated correction
+## Handoff complete — STOP
 
-- Implementation PR: Draft #412.
-- Exact head to correct: `33182e33f827035d183484c9661b68d3192dd33d`; accepted P2 base unchanged.
-- Read `stages/P3-SEVENTH-CORRECTION.md` after the normal AGENTS.md → RULES.md → TASK.md → WORKFLOW.md → this file path.
-- Close **P3-F43 + P3-F44 + P3-F45 together** in one correction package. Do not hand back after the first fix.
-- Current evidence is harness-only: preserve real Complaint forms/actions/revalidation and existing exact versions/outcomes. Product/P2/architecture changes require new concrete evidence, not timing speculation.
-- Primary current scope is `app/ui-preview/p3/forum-interactions.test.tsx`; keep the diff bounded unless the complete correction proves another file is necessary.
-- Re-read the complete corrected Complaint scenario through final Appeal result and verify all three findings plus existing downstream queue/history/notification/effective-outcome assertions before return.
-- Return one stable exact #412 head. Do **not** run CI or browser/connected acceptance. Do not start P4/P5.
-- Next owner after handoff: Mira for renewed corrected-head source/blast-radius review and execution gate.
+- P3-F43/F44/F45 implemented together on #412 exact `8f1e204f4ec4a422e5313037655192782813af47`; accepted P2 base unchanged.
+- Complete source self-check and scope: `stages/P3-SEVENTH-CORRECTION.md`. Execution unverified.
+- Next owner: Mira for corrected-head review and applicable CI. Lena STOP until new assignment. P4/P5 assigned to Лёва after respective predecessor PASS, not started.
