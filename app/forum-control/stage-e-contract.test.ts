@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson } from "./transport-wire.server";
-import { readPreparedTask, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
+import { readPreparedTask, forumStructureReadDependency, taskDependenciesConflict, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
 import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTool } from "./pin-command.server";
 import { selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
 import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
@@ -251,7 +251,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
   it("binds source-free Move facts and exact independent versions", async () => {
     const initial=step("move_topic","one",0);
     initial.args={topicId:"one",targetSectionId:"destination"};
-    initial.dependencies=["topic:one","forum-structure"];
+    initial.dependencies=["topic:one",forumStructureReadDependency];
     initial.preconditions=Object.entries({topicId:"one",oldSectionId:"source",targetSectionId:"destination",
       oldCategoryId:"a",targetCategoryId:"b",structureVersion:"9007199254740993",locationVersion:"9007199254740994",
       visibilityVersion:7,isHidden:true}).map(([name,value])=>({name,value}));
@@ -271,6 +271,34 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedMove(changed({dependencies:["topic:one"]}),coordinate)).toBeNull();
     expect(selectPreparedMove(changed({args:{...initial.args,targetSectionId:"other"}}),coordinate)).toBeNull();
     expect(selectPreparedMove(changed({preconditions:initial.preconditions.map(c=>c.name==="targetCategoryId"?{...c,value:"help-solutions"}:c)}),coordinate)).toBeNull();
+  });
+
+  it("admits independent Move readers but rejects same-topic and container-write bulk dependencies", async () => {
+    const move = (topicId: string, index: number): PreparedStep => ({
+      ...step("move_topic", topicId, index),
+      args: { topicId, targetSectionId: "destination-" + topicId },
+      dependencies: ["topic:" + topicId, forumStructureReadDependency],
+      preconditions: Object.entries({ topicId, oldSectionId: "source-" + topicId, targetSectionId: "destination-" + topicId,
+        oldCategoryId: "a", targetCategoryId: "b", structureVersion: "7", locationVersion: "2",
+        visibilityVersion: 0, isHidden: false }).map(([name, value]) => ({ name, value })),
+    });
+    const first = move("one", 0), second = move("two", 1);
+    const groups = [{ targetIndex: 0, steps: [first] }, { targetIndex: 1, steps: [second] }];
+    const parsed = await readPreparedTask(await manifest("bulk", groups), grantId, taskId);
+    if (!parsed) throw new Error("Expected independent Move manifest");
+    expect(selectPreparedMove(parsed, { taskId, targetIndex: 0, stepIndex: 0 })).toMatchObject({ topicId: "one", structureVersion: "7" });
+    expect(selectPreparedMove(parsed, { taskId, targetIndex: 1, stepIndex: 0 })).toMatchObject({ topicId: "two", structureVersion: "7" });
+    expect(taskDependenciesConflict(first.dependencies, second.dependencies)).toBe(false);
+    expect(taskDependenciesConflict(first.dependencies, ["forum-structure"])).toBe(true);
+    expect(taskDependenciesConflict(["forum-structure"], second.dependencies)).toBe(true);
+    expect(taskDependenciesConflict(first.dependencies, ["topic:one"])).toBe(true);
+    const sameTopic = { ...move("one", 1), args: { topicId: "one", targetSectionId: "different" } };
+    expect(await readPreparedTask(await manifest("bulk", [groups[0], { targetIndex: 1, steps: [sameTopic] }]), grantId, taskId)).toBeNull();
+    const structure = { ...step("rename_category", "category", 2), args: { categoryId: "category", name: "Renamed" },
+      target: { kind: "category", id: "category" }, dependencies: ["forum-structure"] };
+    expect(await readPreparedTask(await manifest("bulk", [groups[0], { targetIndex: 1, steps: [structure] }]), grantId, taskId)).toBeNull();
+    const wrongDependency = { ...parsed, targets: [{ targetIndex: 0, steps: [{ ...first, dependencies: ["topic:one", "forum-structure"] }] }, groups[1]] };
+    expect(selectPreparedMove(wrongDependency, { taskId, targetIndex: 0, stepIndex: 0 })).toBeNull();
   });
 
   it("accepts only bounded exact write coordinates", () => {
