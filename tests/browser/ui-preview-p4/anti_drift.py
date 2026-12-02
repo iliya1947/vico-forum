@@ -56,8 +56,8 @@ export default function DriftRoute() {
                          'className="topic-message-profile-link" to={forumProfilePath(locale, post.authorId)}',
                          'className="topic-message-profile-link" to={"/" + locale + "/p4-drift"}')
             replace_once(checkout / "app/forum/actions.server.ts",
-                         '  if (intent === "setTopicWatch") {',
-                         '  if (intent === "setTopicWatch") {\n    return data({ operation: "topicWatch", error: "forbidden" }, { status: 403 });')
+                         '  if (watchIntent) {',
+                         '  if (watchIntent) {\n    return data({ operation: "topicWatch", error: "forbidden" }, { status: 403 });')
             changed = subprocess.check_output(["git", "diff", "--name-only"], cwd=checkout, text=True).splitlines()
             assert sorted(changed) == sorted(["app/routes.ts", "app/forum/topic-watch-control.tsx",
                                               "app/forum/views.tsx", "app/forum/actions.server.ts"]), changed
