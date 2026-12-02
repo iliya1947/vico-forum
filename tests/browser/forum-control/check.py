@@ -564,12 +564,26 @@ def run():
             "append_complaint_note", "decide_complaint", "resolve_complaint_appeal", "set_complaint_priority_weights"} <= set(names)
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
+        # Derive canonical reader coverage from the actual connected catalog.
+        # Exclude only planning/status and inspections of registered writes.
+        canonical_reader_names = set(tool_names) - {"prepare_task", "read_task_status", "read_request_status"} - {
+            "inspect_" + name for name in set(names) - set(tool_names)}
+        positive_readers = {"read_admin_overview"}
+
         def completed_tool(name, tool_args):
             token = both["access_token"]
             output = mcp(token, "tools/call", {"name": name, "arguments": tool_args}).json()["result"]["structuredContent"]
             output = await_terminal(token, output)
-            assert output["status"] == "read-ok", "Stage C did not return a verified receipt"
+            assert output["status"] == "read-ok", "Verified receipt missing for " + name
+            if name in canonical_reader_names:
+                assert output["op"] == name
+                assert isinstance(output["result"]["projection"], dict)
+                positive_readers.add(name)
             return output
+
+        def reader_projection(name, arguments):
+            reset_introspection_budget()
+            return completed_tool(name, arguments)["result"]["projection"]
 
         def assert_read_replay(original, arguments, expected):
             # Observe the same persisted read through both ordinary same-ID
@@ -615,6 +629,39 @@ def run():
         assert after["result"]["projection"]["category"] == before["result"]["projection"]["category"]
         assert all("stage-c-proposed-name" not in c["body"] for c in comments)
         print("FORUM_CONTROL_BROWSER closed-read-preflight-immutable-task", flush=True)
+
+        categories = reader_projection("list_categories", {"search": "stage-b-private-marker"})
+        assert categories["total"] == 1 and categories["items"][0]["id"] == "stage-b-category"
+        assert categories["items"][0]["name"] == "stage-b-private-marker"
+        topics = reader_projection("list_section_topics", {"sectionId": "stage-b-section", "search": "stage-d-topic"})
+        assert topics["section"]["id"] == "stage-b-section"
+        assert any(t["id"] == "stage-d-topic" and t["sourceLocale"] == "en" for t in topics["topics"]["items"])
+        found = reader_projection("search_topics", {"search": "stage-d-topic-private-title"})
+        assert any(t["id"] == "stage-d-topic" and t["title"] == "stage-d-topic-private-title" for t in found["items"])
+        destinations = reader_projection("list_structure_destinations", {"kind": "sections", "parent": "stage-b-category"})
+        assert any(d["id"] == "stage-b-section" and d["category"]["id"] == "stage-b-category" for d in destinations["items"])
+        revisions = reader_projection("read_post_revisions", {"topicId": "stage-d-topic", "postId": "stage-d-topic-first"})
+        assert any(r["id"] == "stage-d-topic-body" and r["originalContent"] == "stage-d-topic-private-body"
+            and r["sourceLocale"] == "en" for r in revisions["items"])
+        hidden_topics = reader_projection("list_hidden_topics", {})
+        assert any(t["id"] == "stage-f-move-hidden" and t["visibilityVersion"] == 1 for t in hidden_topics["items"])
+        hidden_topic = reader_projection("inspect_hidden_topic", {"topicId": "stage-f-move-hidden"})
+        assert hidden_topic["isHidden"] and hidden_topic["currentRevisionId"] == "stage-f-move-hidden-title"
+        assert hidden_topic["lastEvent"]["action"] == "topic.hidden"
+        hidden_posts = reader_projection("list_hidden_posts", {})
+        assert any(p["id"] == "final-hidden-post" and p["topicId"] == "final-hidden-topic" and p["visibilityVersion"] == 1
+            for p in hidden_posts["items"])
+        hidden_args = {"topicId": "final-hidden-topic", "postId": "final-hidden-post"}
+        hidden_revisions = reader_projection("read_hidden_post_revisions", hidden_args)
+        assert any(r["id"] == "final-hidden-revision" and r["originalContent"] == "final-hidden-private-body"
+            and r["sourceLocale"] == "en" for r in hidden_revisions["items"])
+        hidden_asset = reader_projection("read_hidden_attachment", {**hidden_args, "attachmentId": "final-hidden-asset"})
+        assert hidden_asset == {"id": "final-hidden-asset", "fileName": "hidden.txt", "byteSize": 4, "detectedType": "text",
+            "path": "/en/admin/forum/topics/final-hidden-topic/posts/final-hidden-post/attachments/final-hidden-asset"}
+        security = reader_projection("read_attention_security", {})
+        assert any(e["fileName"] == "final-blocked.exe" and e["detectedType"] == "executable"
+            and e["uploadedByUserId"] == "fixture-nonowner" and e["reason"] == "blocked-executable" for e in security["events"])
+        print("FORUM_CONTROL_BROWSER final-positive-discovery-hidden-security-readers", flush=True)
         reset_introspection_budget()
         # Real Stage D write via native issued bearer, GitHub, durable step and
         # canonical writer. Never construct an effect directly in the fixture.
@@ -1431,10 +1478,22 @@ def run():
         assert review["state"] == "resolved" and review["decision"]["id"] == h_results[3]["decisionId"]
         assert [n["body"] for n in review["notes"]["items"]] == ["stage-h-private-note", "stage-h-private-resolved-note"]
         initial_decision = review["decision"]
+        full_context = h_read("read_complaint_context", {"caseId": ha, "postId": "stage-h-case-a-post"})
+        assert full_context["id"] == "stage-h-case-a-post" and full_context["topicId"] == "stage-h-case-a"
+        assert full_context["source"]["id"] == "stage-h-case-a-revision"
+        assert full_context["source"]["originalContent"] == "stage-h-case-a-private-evidence"
+        resolved_cases = h_read("list_resolved_complaints", {})
+        assert any(c["id"] == ha and c["outcome"] == "confirmed" and c["sourceLocale"] == "en" for c in resolved_cases["cases"])
         response = web_post("/en/complaints/" + ha + "/result", {"intent": "appeal", "decisionId": initial_decision["id"],
             "operationId": str(uuid.uuid4()), "argument": "stage-h-private-appeal"}, other)
         assert response.status == 200
         appeal = next(a for a in h_read("list_pending_complaint_appeals", {})["appeals"] if a["caseId"] == ha)
+        appeal_context = h_read("read_complaint_appeal_context", {"caseId": ha, "appealId": appeal["id"], "postId": "stage-h-case-a-post"})
+        assert appeal_context == full_context
+        appeal_evidence = h_read("read_complaint_appeal_evidence", {"caseId": ha, "appealId": appeal["id"], "attachmentId": "stage-h-evidence-a"})
+        assert appeal_evidence["id"] == "stage-h-evidence-a" and appeal_evidence["fileName"] == "evidence.txt"
+        assert appeal_evidence["byteSize"] == 4 and appeal_evidence["path"].endswith("/appeals/" + appeal["id"] + "/evidence/stage-h-evidence-a")
+        assert "objectKey" not in appeal_evidence
         appeal_task = h_prepare("single", [[("resolve_complaint_appeal", {"caseId": ha, "appealId": appeal["id"],
             "outcome": "overturned", "reasoning": "stage-h-private-appeal-result"})]])
         resolved = h_call("resolve_complaint_appeal", appeal_task)
@@ -1442,6 +1501,10 @@ def run():
         assert resolved["version"] == str(review["version"]) and resolved["notificationCount"] == 2
         assert h_call("resolve_complaint_appeal", appeal_task) == resolved
         assert h_read("read_complaint_review", {"caseId": ha})["decision"] == initial_decision
+        complaint_history = h_read("read_complaint_history", {"caseId": ha})
+        assert any(e["kind"] == "noted" and e["noteBody"] == "stage-h-private-note" for e in complaint_history["events"])
+        assert any(e["kind"] == "decided" and e["decisionOutcome"] == "confirmed" for e in complaint_history["events"])
+        assert any(e["kind"] == "appeal-resolved" and e["appealOutcome"] == "overturned" for e in complaint_history["events"])
         evidence = h_read("read_complaint_evidence", {"caseId": ha, "attachmentId": "stage-h-evidence-a"})
         assert evidence["fileName"] == "evidence.txt" and "stage-h-private-key" not in json.dumps(evidence)
         reset_introspection_budget()
@@ -1648,6 +1711,9 @@ def run():
         assert states(progress(group)) == [["committed"] * 5]
         state = g_auth_state()
         assert state["role"]["id"] == g_role and state["grants"] == ["forum.reply.create"]
+        exact_role = reader_projection("read_role", {"roleId": g_role})
+        assert exact_role["id"] == g_role and exact_role["slug"] == "stage-g-role"
+        assert exact_role["grants"] == ["forum.reply.create"]
         assert {"permission": "forum.topic.pin", "effect": "allow"} in state["overrides"]
         reset_introspection_budget()
         # Web writer remains live; an A→B→A cycle invalidates a frozen task.
@@ -1823,6 +1889,12 @@ def run():
             "body": "stage-g-private-measure-appeal"}, other)
         assert response.status == 200
         assert call_write("lift_measure", coords(frozen_lift, 0, 0))["status"] == "stale"
+        pending_measures = reader_projection("list_measures", {})
+        assert any(a["id"] == appeal_id and a["measureId"] == measure_id and a["targetUserId"] == g_target
+            for a in pending_measures["appeals"])
+        user_measures = reader_projection("read_user_measures", {"userId": g_target})
+        assert user_measures["id"] == g_target
+        assert any(m["id"] == measure_id and m["status"] == "active" and m["pendingAppeal"] for m in user_measures["measures"])
         reset_introspection_budget()
         group = prepare_group("compound", [[
             ("change_measure", {"measureId": measure_id, "restrictions": ["topics.create"], "expiresAt": None, "reason": "Canonical change"}),
