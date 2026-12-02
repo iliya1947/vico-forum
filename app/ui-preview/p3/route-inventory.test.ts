@@ -91,6 +91,25 @@ describe("P3 source-driven route-entry inventory", () => {
     }
   });
 
+  it("normalizes every actual action-only route at the opted-in Data Router boundary", () => {
+    const actionOnly = descriptors.filter(row => {
+      const module = modules.get(row.id);
+      return typeof module?.action === "function" && typeof module.default !== "function";
+    }).map(row => row.id).sort();
+    expect(actionOnly).toEqual([
+      "routes/api", "routes/attachment-upload", "routes/auth-api",
+      "routes/complaint-activity", "routes/complaint-submit",
+      "routes/owner-deactivate", "routes/presence",
+    ]);
+    for (const id of actionOnly) {
+      const probe = P3_ROUTE_PROBES.find(row => row.id === id)!;
+      const match = matchRoutes(routes, new URL(probe.path, origin).pathname)?.find(row => row.route.id === id);
+      expect(match?.route.Component, id).toBeUndefined();
+      expect(match?.route.action, id).toBeTypeOf("function");
+      expect(match?.route.action, id).not.toBe(modules.get(id)?.action);
+    }
+  });
+
   it("refuses an unknown API mutation in the original catch-all action", async () => {
     const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), "member");
     const result = await dispatch(flow, post("/api/p3-unknown", { intent: "unknown" }), "routes/api");
@@ -113,10 +132,22 @@ describe("P3 source-driven route-entry inventory", () => {
     const baseline = createP2RawBaseline(new Date());
     const member = createP2AuthSessionFlow(baseline, "member");
     const operationId = crypto.randomUUID();
-    const submitted = await dispatch(member, post("/en/topics/" + P0_TOPIC_ID + "/complaints", {
+    const complaintPath = "/en/topics/" + P0_TOPIC_ID + "/complaints";
+    const fields = {
       kind: "topic-title", revisionId: "p0-topic-title-revision", reason: "spam",
       explanation: "Representative preview complaint", operationId,
-    }), "routes/complaint-submit");
+    };
+    const request = (suppliedOrigin?: string) => new Request("http://localhost" + complaintPath, {
+      method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded",
+        ...(suppliedOrigin === undefined ? {} : { Origin: suppliedOrigin }) },
+      body: new URLSearchParams(fields),
+    });
+    // The Data Router's local origin is not authoritative, but an explicitly
+    // foreign Origin must still fail the real handler's unchanged guard.
+    const foreign = await dispatch(member, request("https://foreign.test"), "routes/complaint-submit");
+    expect(foreign.status).toBe(403);
+    expect(await foreign.json()).toEqual({ error: "forbidden" });
+    const submitted = await dispatch(member, request(), "routes/complaint-submit");
     expect(submitted.status).toBe(200);
     expect(await submitted.json()).toMatchObject({ ok: true, operationId });
     const owner = createP2AuthSessionFlow(baseline, "owner");
