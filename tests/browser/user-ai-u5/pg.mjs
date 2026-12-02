@@ -54,7 +54,7 @@ try {
         await forum.createCategory({ id: input.prefix, name: "U5 acceptance category" });
         await forum.createSection({ id: input.prefix, categoryId: input.prefix, name: "U5 acceptance section" });
         const topics = {
-          main: await createTopic(input.author, input.prefix, "OAuth callback configuration"),
+          main: await createTopic(input.author, input.prefix, "VICOEXACTMARKER VICOTIMEOUTMARKER OAuth configuration"),
           hide: await createTopic(input.author, input.prefix, "Callback visibility race"),
           edit: await createTopic(input.author, input.prefix, "Callback revision race"),
           related: await createTopic(input.author, input.prefix, "Redirect URI matching"),
@@ -77,7 +77,7 @@ try {
         const index = new ForumRetrievalIndex(db, provider);
         await index.backfill(null, 16);
         for (let i = 0; i < 16; i++) if (await index.drainOne() === "idle") break;
-        result = (await index.readCurrent(input.ids)).map(item => item.topicId ?? item.source.id);
+        result = (await index.readCurrent(input.ids)).map(item => item.source.id);
       } else if (input.operation === "hide") {
         result = await service.setTopicVisibility({ topicId: input.topic.id, actorId: input.moderator, hidden: true,
           expectedVisibilityVersion: 0, expectedRevisionId: input.topic.titleRevisionId, reason: "U5 visibility race" });
@@ -85,7 +85,7 @@ try {
         result = await forum.revisePostBody(input.topic.postId, input.topic.bodyRevisionId,
           { id: crypto.randomUUID(), originalContent: "Changed current public evidence.", sourceLocale: "en" }, input.author);
       } else throw new Error("Unknown fixture operation");
-      console.log(JSON.stringify({ result }));
+      console.log(JSON.stringify({ result: result ?? true }));
     } catch {
       // Never put session-bearing diagnostics or provider payloads in CI logs.
       console.log(JSON.stringify({ error: "U5 fixture operation failed" }));
