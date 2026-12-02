@@ -95,3 +95,18 @@ pnpm exec vitest run app/ui-preview/build/route-manifest.test.ts app/ui-preview/
 - The new workflow resolves an open PR and exact expected head before checkout/build; #418 itself matches its path filters. Final long-term publication/CI wiring remains P5 scope per PLAN and is not promoted into a P4 defect.
 - **Part 1 result: PASS. No current-P4 source finding established.** No CI or coordinator acceptance was run.
 - Remaining coordinator review: part 2 browser acceptance/transport/resource/cancellation; part 3 whole blast-radius and CI/acceptance decision.
+
+
+## Coordinator source review — part 2/3 PASS
+
+- Reviewed complete added browser harness `tests/browser/ui-preview-p4/check.py` and strict host `host.py`, plus the accepted runtime chain they exercise: Pages address/location adapters, local fetch/XHR resource transport, attachment URL resolver, request lifecycle, P2 delayed attachment capability, P3 resource download and runtime disposal.
+- Static host serves only the built artifact under `/preview-sandbox/`; it has no SPA fallback, application route, Worker/API proxy, database or provider path. Browser interception independently permits only same-origin artifact entry/index/assets GETs; unexpected HTTP and WebSocket attempts are recorded and fail each case.
+- Pages deep-link/query/hash/new-tab/Back/Forward proof stays on the single static bootstrap path while the Data Router uses virtual application URLs. Vite `base: "./"` and the shared Pages codec preserve the project-subpath boundary.
+- Browser scenarios use actual product controls/forms/navigation: localized Watch, editor modes/XHR upload/publication, Auth/private/Owner paths, privacy save and Complaints mutations. No test-only product action handler or synthetic success path is introduced by P4.
+- Native attachment presentation uses the accepted P0/P2 bytes→Blob resolver; exact uploaded text bytes and filename are checked through a browser download, text preview uses a Blob page, and baseline raster presentation is decoded by Chromium.
+- Delayed-upload cleanup follows the real path: P2 delays `admitUpload` for 250 ms before store mutation and binds the delay to the request `AbortSignal`; P4 observes that timer without replacing callback/result/signal, triggers runtime disposal after admission delay starts, and the transport aborts the request/XHR before continuation.
+- Disposal source chain restores fetch/XHR, aborts active requests, disposes router/pages/document/resource layers, unmounts React and revokes attachment/resource Blob URLs. The browser case proves XHR abort, pending timer removal, stale captured fetch rejection, zero live tracked Blob URLs, restored fetch/XHR, empty React root and preservation of unrelated localStorage, then a fresh guest/member instance without abandoned attachment/reply state.
+- Existing transport unit coverage independently protects late handler completion, stale captured fetch after dispose, reset-generation isolation and XHR abort semantics; P4 does not weaken those contracts.
+- No arbitrary sleep/retry/global timeout inflation or external backend dependency was found. The 15s Playwright expectation timeout is a harness bound; the only observed 250ms capability timer remains product-preview scenario behavior and is abort-aware.
+- **Part 2 result: PASS. No current-P4 finding established in browser/transport/resource/cancellation scope.** Coordinator CI/acceptance still not run.
+- Remaining coordinator review: part 3 whole P4 blast-radius/requirements completeness and final decision whether the stable exact head may enter `run:ci` + `run:acceptance`.
