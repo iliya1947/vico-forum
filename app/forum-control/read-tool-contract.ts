@@ -98,7 +98,7 @@ const reads = {
   read_owner_history: history,
   read_owner_event_log: history,
   read_registration_settings: empty,
-  read_authorization_settings: empty,
+  read_authorization_settings: object({ cursor }),
 } as const satisfies Record<string, InputSchema>;
 
 export type ReadToolName = keyof typeof reads;
