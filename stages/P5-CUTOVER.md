@@ -32,3 +32,38 @@ The first local full unit attempt used two workers concurrently with builds/brow
 ## Remaining checkpoint
 
 Mira owns bounded P5 review and GitHub CI/acceptance. Leva has not launched or analyzed GitHub gates. No fold, merge, deployment, P6 or independent whole-feature review is included in this handoff. The later independent reviewer must differ from Leva, who authored P4/P5.
+
+
+## Coordinator P5 full source review — HOLD
+
+Stable reviewed implementation: #420 exact `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`, base accepted P4 #418 `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.
+
+Mira completed the entire bounded P5 source/blast-radius pass before handoff: all 27 changed files, canonical cutover/runtime, publication/provenance/CI wiring, responsive/browser harness changes, P4 anti-drift adaptation, stale-reference scan and whole-diff boundary. No GitHub CI/acceptance was launched.
+
+### Confirmed current-task finding — P5-F01: Pages iframe build cache key was lost at cutover
+
+Current `main` source of truth `docs/UI_UX_PASS.md` requires the embedded Pages iframe URL to contain a build-specific cache key derived from the current hashed preview bundle, so a newly deployed Pages controller cannot reuse stale iframe HTML that references a replaced hashed asset.
+
+Accepted predecessor P4 still had that behavior in the old controller: `previewBuildKey` was taken from the current module-script URL and appended to the iframe bootstrap as `&build=...`.
+
+P5 deletes that controller and creates the canonical controller in `app/ui-preview/controller.tsx`. Its iframe `src` now comes only from `createPagesAddressCodec(...).href(...)`; the current codec emits/accepts only `embed/path/actor/scenario`. No build-specific cache token exists anywhere in the P5 `app/ui-preview` graph, and the current Chromium controller acceptance does not assert one. Therefore the P5 cutover regresses an active Pages-preview cache-safety contract even though local Chromium 7/7 passes.
+
+There is also a documentation/plan inconsistency that must be reconciled before finalizing the fix: canonical PLAN §9.1 describes the public bootstrap as carrying only actor/scenario/path (plus embed), while current main `UI_UX_PASS.md` explicitly requires the build-specific iframe cache key. Main source-of-truth requirement cannot be silently dropped; if PLAN needs amendment, Leva owns that technical-plan correction before/with implementation.
+
+Required result:
+- reconcile PLAN §9.1 with the active main UI/UX cache-safety contract;
+- restore a build-specific iframe cache-busting boundary in the single canonical preview without reintroducing the parallel Preview product;
+- keep actor/scenario/path/share/refresh/Back/Forward behavior and strict bootstrap validation intact;
+- add/adjust a permanent source/browser guard so a future cutover cannot silently drop the cache-key contract again;
+- no production product/runtime/schema/dependency expansion.
+
+### Completed scan / classification
+
+- **1/3 cutover/runtime:** otherwise PASS.
+- **2/3 publication/provenance/CI wiring:** PASS.
+- **3/3 browser/responsive + whole blast radius:** complete; no other confirmed P5 defects.
+- Old `PreviewController`, `EmbeddedPreview`, preview-i18n, `scenarioId`, legacy `identity=`, P3 build command/artifact references are absent from the P5 head.
+- Responsive full product matrix remains the later final UI/UX acceptance boundary defined by current main; its absence from this bounded P5 author handoff is not classified as P5-F02. The changed responsive harness itself was source-reviewed and the author recorded EN/320 smoke only.
+- Open P5 findings after the **complete** review pass: **1** (P5-F01).
+
+P5 remains HOLD. Correction handoff is one consolidated package after the complete review, not a first-finding handoff. After Leva publishes a new stable #420 head, Mira must repeat the applicable whole-P5 source/blast-radius review before any fresh `run:ci` / `run:acceptance`.
