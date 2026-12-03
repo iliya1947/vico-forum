@@ -634,6 +634,7 @@ def run():
             assert set(value) == ({"requestId", "status", "code", "op"} if expected_op else {"requestId", "status", "code"})
             if expected_op:
                 assert value["op"] == expected_op
+            Draft202012Validator(all_by_name[name]["outputSchema"]).validate(value)
             with fixture_lock:
                 assert len(deliveries) == count_before + 1
                 comment = deliveries[-1]
@@ -651,22 +652,13 @@ def run():
             recovered = await_terminal(both["access_token"], pending)
             assert recovered["requestId"] == pending["requestId"] and recovered["status"] == "read-ok"
             assert field in recovered
+            Draft202012Validator(all_by_name[name]["outputSchema"]).validate(recovered)
             if name == "read_task_status":
                 assert recovered["task"] == manifest
             with fixture_lock:
                 assert sum(json.loads(c["body"])["requestId"] == pending["requestId"] for c in deliveries) == 1
-        reset_introspection_budget(include_token=True)
-        revoked_poll = mint(page, [read, "offline_access"])
-        pending, held = interrupted_read(revoked_poll["access_token"], "read_category", {"categoryId": "stage-b-category"}, "read_category")
-        assert form("revoke", token=revoked_poll["refresh_token"], token_type_hint="refresh_token").ok
-        assert mcp(revoked_poll["access_token"], "tools/call", {"name": "read_request_status",
-            "arguments": {"requestId": pending["requestId"]}}).status == 401
-        # A different live grant cannot recover this old private read either.
-        reset_introspection_budget()
-        denied = mcp(both["access_token"], "tools/call", {"name": "read_request_status", "arguments": {"requestId": pending["requestId"]}})
-        assert denied.status in (200, 401, 404)
-        if denied.status == 200:
-            assert "receipt" not in denied.json()["result"].get("structuredContent", {})
+        # Revocation is exercised at the existing grant-rotation boundary
+        # below, with a genuinely published receipt rather than an empty row.
         print("FORUM_CONTROL_BROWSER r2-nonwrite-poll-correlation", flush=True)
 
         categories = reader_projection("list_categories", {"search": "stage-b-private-marker"})
@@ -886,6 +878,11 @@ def run():
         assert all("stage-e-topic" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-e-bulk-partial-skipped-independent", flush=True)
+        pending, held = interrupted_read(token, "read_category", {"categoryId": "stage-b-category"}, "read_category")
+        deliver(held)
+        published_before_revoke = await_terminal(token, pending)
+        assert published_before_revoke["requestId"] == pending["requestId"]
+        assert published_before_revoke["status"] == "read-ok" and "result" in published_before_revoke
         reset_introspection_budget()
         rotated = form("token", grant_type="refresh_token", refresh_token=both["refresh_token"], resource=resource)
         assert rotated.status == 200, "Native refresh failed"
@@ -895,12 +892,16 @@ def run():
         assert mcp(next_token["access_token"], "tools/list", {}).status == 401
         assert mcp(next_token["access_token"], "tools/call", {"name": "read_request_status",
             "arguments": {"requestId": request_id}}).status == 401
+        assert mcp(next_token["access_token"], "tools/call", {"name": "read_request_status",
+            "arguments": {"requestId": pending["requestId"]}}).status == 401
         assert form("token", grant_type="refresh_token", refresh_token=next_token["refresh_token"], resource=resource).status >= 400
         print("FORUM_CONTROL_BROWSER scoped-tools-refresh-revoke", flush=True)
         reset_introspection_budget()
         # Rebinding may see only existing retained receipts, not old prepared
         # arguments or undispatched/skipped private task entries.
         rebound = mint(page, [read])["access_token"]
+        denied = mcp(rebound, "tools/call", {"name": "read_request_status", "arguments": {"requestId": pending["requestId"]}})
+        assert denied.status == 401 or (denied.status == 200 and denied.json()["result"]["isError"] is True)
         retained = progress(bulk, rebound)
         assert retained["coverage"] == "receipts-only"
         assert states(retained) == [["committed", "stale"], ["committed"]]
