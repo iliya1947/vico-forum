@@ -45,23 +45,19 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U5 accepted. U5 final coordinator **PASS** on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130 SUCCESS (262/262 files, 3521/3521 tests; database 126/126 files, 2094/2094 tests); dedicated U5 connected #4 SUCCESS; all 22 actually executed acceptance workflows SUCCESS, active/failures=0. #416 remains intermediate stacked draft. **U6 active: Business-Лёва, draft #419 `feature/user-ai-u6`, exact empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444`, base exact accepted U5, changed files 0.** [U5 review](stages/user-ai/U5-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U5 accepted; U5 exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, F01–F09 CLOSED. **U6 author handoff: draft #419 `feature/user-ai-u6`, stable exact `b489686e8103c661e510759e1a452e098959ca80`, base accepted U5. Следующая — Business-Мира: полный U6 source checkpoint и whole-feature assessment, затем coordinator checks после SOURCE-CLEAN.** [U6 result](stages/user-ai/U6-RESULT.md) · [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U5 final PASS / U6 unblocked
+## User AI — U6 author handoff / coordinator checkpoint pending
 
-- U5 implementation [#416](https://github.com/iliya1947/vico-forum/pull/416), exact accepted head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`.
-- Business-Мира completed the full source/contract checkpoint before runtime. **F01–F09 CLOSED; no open U5 source finding.**
-- Main CI #10130: **SUCCESS**. Lint/Typecheck PASS; application **262/262 files / 3521/3521 tests PASS**; Build, UI preview, migration metadata and Drizzle parity PASS.
-- Database: **126/126 files / 2094/2094 tests PASS**; manifest **79 tables**, privileges/provisioning/credential and built-Worker smokes PASS.
-- Dedicated U5 connected acceptance #4: **SUCCESS**, explicit full-matrix marker for production composition, privacy, currentness, admission and replay.
-- All **22 actually executed acceptance workflows SUCCESS**, active=0, failures=0. Skipped duplicate dispatches are not evidence.
-- #416 remains an intermediate stacked draft/no separate merge. **U5 coordinator PASS is final for this stage.**
-- **U6 setup is ready:** draft #419, branch `feature/user-ai-u6`, base `feature/user-ai-u5` exact `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444` with 0 changed files. Business-Лёва owns implementation under the existing direct owner assignment. Preserve the external-activation owner gate.
-- Final whole-feature independent review after U6 must use a reviewer other than Business-Лёва because he authored U5/U6.
-
+- U5 coordinator PASS: exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. [Accepted review](stages/user-ai/U5-REVIEW.md).
+- U6 draft [#419](https://github.com/iliya1947/vico-forum/pull/419), branch `feature/user-ai-u6`, base `feature/user-ai-u5`; stable exact **`b489686e8103c661e510759e1a452e098959ca80`**. Автор — Business-Лёва. 15 U6 paths; cumulative U1–U6 — 133 paths against plan baseline.
+- Shared account translation factory остаётся inactive; consumer census/real-PG reserve/rotation checks, versioned 66-query RU/HE/EN corpus и connected workflow, Hebrew mute/context regression, bounded maintenance/disable proof подготовлены одним пакетом. Production provider/binding/secret/cron/traffic не активированы.
+- Local U2 native / U4 / U5 full F03 / U6 connected PASS; application 263 files / 3525 tests PASS. Подробные database/check results, initial failures/reruns, synthetic metrics и внешние неизвестные — только в [U6 result](stages/user-ai/U6-RESULT.md). Live model quality/cost/Free capacity не заявлены.
+- **Следующая — Business-Мира задачи №2:** полный U6 source/contract checkpoint и whole-feature assessment на этом exact head, затем применимые CI/database/connected checks. Author GitHub CI/acceptance не запускал и не анализировал; coordinator PASS pending.
+- После U6 checkpoint — сборка stack и final whole-feature review по AGENTS.md; независимый reviewer должен быть другим агентом, поскольку Лёва authored U5/U6. #419 остаётся stacked draft/no separate merge. Permanent docs/PROJECT_STATE — отдельный final docs PR; [подготовленный operations plan](stages/user-ai/U6-OPERATIONS.md).
 
 ## Зафиксированные три направления AI-блока
 
@@ -71,7 +67,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 final PASS on exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. U6 active in draft #419 (`feature/user-ai-u6`) at empty setup `ca3b7495d2cfe120333039efc476630ecc7da444`, implementation owner Business-Лёва. Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 final PASS on exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. U6 author handoff in draft #419 (`feature/user-ai-u6`) на `b489686e8103c661e510759e1a452e098959ca80`; следующий gate — полный coordinator checkpoint Business-Миры. [Result](stages/user-ai/U6-RESULT.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept

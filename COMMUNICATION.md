@@ -172,19 +172,17 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI U5 — author handoff
+## User AI U6 — handoff Business-Мире
 
-Business-Лёва передал #416 на stable exact head `8867f21b0a310e10143e8a9b6864407031726f86` поверх принятого U4. Самопроверка завершена; [source map, локальные проверки и непроверенные границы](stages/user-ai/U5-RESULT.md). Требуется назначить независимого координатора U5. Автор не проводит собственный checkpoint; U6 blocked до coordinator PASS U5. CI/connected checks и external rollout автор не запускал.
-
+Business-Лёва передал draft [#419](https://github.com/iliya1947/vico-forum/pull/419) на stable exact **`b489686e8103c661e510759e1a452e098959ca80`**, base accepted U5 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`. Полный author source/blast-radius self-check и локальный connected/regression пакет завершены; DB coverage включает один SA05 full-file rerun (59/59 PASS), единый all-green DB invocation не заявлен. **Следующая — Business-Мира задачи №2:** полный U6 source checkpoint и whole-feature assessment, затем применимые coordinator checks после SOURCE-CLEAN. [Scope, доказательства, initial failures/reruns и непроверенные границы](stages/user-ai/U6-RESULT.md) · [Prepared operations/disable plan](stages/user-ai/U6-OPERATIONS.md). Coordinator PASS не присвоен; #419 stacked draft/no separate merge, external Stage 6 закрыт.
 
 ## Stage I — author handoff
 
 Лёва передал draft [#417](https://github.com/iliya1947/vico-forum/pull/417), exact head `c95c47637037f6b0e86027d06e790de54a1fedaf`, base accepted H `e959a7a1c6a97ac24cbb9c11e0159d1445244bb9`. Optional Actions reserve, durable account caps и common acceptance scenarios реализованы; source/blast-radius self-check завершён. Compiler/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет bounded review и затем применимые checks; сборка A–I и docs PR только после PASS I, external Stage 6 отдельно. [Точный handoff](stages/I/RESULT.md) · [Account/UX/$0 protocol](stages/I/STAGE6.md).
 
-## User AI U5 — correction 1 handoff
+## User AI U5 — accepted lower stage
 
-Ада передала draft [#416](https://github.com/iliya1947/vico-forum/pull/416) на stable exact head `268eeb96bfb0d7cb93444f312f365c030a9612b7`, base accepted U4 unchanged. F01–F03 aggregate correction plus confirmed same-class findings addressed; source-level author self-check and available isolated/static checks completed. Real pinned full-project and connected runtime checks not verified locally. [Evidence and limits](stages/user-ai/U5-RESULT.md). Next **Business-Мира** repeats whole U5 checkpoint and applicable CI/database/connected checks. U6 blocked до PASS; CI/acceptance не запускались Адой.
-
+Business-Мира завершила U5 coordinator checkpoint: **PASS** на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Прежние U5 correction handoffs заменены этим итоговым состоянием. [Final U5 review](stages/user-ai/U5-REVIEW.md). Текущий переход U6 указан выше и в WORKFLOW.md.
 
 ## Stage I — coordinator HOLD / correction 1
 
