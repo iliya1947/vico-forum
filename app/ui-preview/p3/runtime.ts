@@ -9,7 +9,7 @@ import { AttachmentUrlProvider } from "../../forum/attachment-url";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { createP3ResourceDownload } from "./resource-download";
 import { importRoute, routeManifest } from "virtual:vico-ui-preview-routes";
-import { createPreviewDataRoutes } from "../p0/route-adapter";
+import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "../p0/route-adapter";
 import { createPreviewDocumentAdapter } from "../p0/document";
 import { installPagesLocationAdapter } from "../p0/pages-location";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
@@ -35,8 +35,8 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
   const modules = new Map<string, Record<string, unknown>>();
   for (const id of ids(routeManifest)) modules.set(id, await importRoute(id));
   signal?.throwIfAborted();
-  const routes = attachP3RequestLifecycle(
-    createPreviewDataRoutes(routeManifest, modules, true), flow, url.origin);
+  const screen = createPreviewScreenAdapter(routeManifest, modules, true, () => url.origin);
+  const routes = attachP3RequestLifecycle(screen.routes, flow, url.origin);
   const attachmentUrls = createPreviewAttachmentUrls(flow.readAttachmentAsset);
   const resourceDownload = createP3ResourceDownload(url.origin, {
     fetch: (input,init) => window.fetch(input,init),
@@ -102,9 +102,10 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
         getKey: getScrollKey, storageKey: "vico-preview-scroll-positions",
       }));
     const resourceRoutes = attachP3RequestLifecycle(
-      createPreviewDataRoutes(routeManifest, modules, true, () => url.origin, "resource"), flow, url.origin);
+      createPreviewResourceRoutes(routeManifest, modules, true, () => url.origin), flow, url.origin);
     transport.configure(resourceRoutes, modules);
     router = createMemoryRouter(routes, {
+      dataStrategy: screen.dataStrategy,
       initialEntries: [initialPath],
       getContext: () => new RouterContextProvider(),
     });

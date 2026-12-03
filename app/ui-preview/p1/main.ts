@@ -10,7 +10,7 @@ import { P0_ATTACHMENT_ID, P0_ATTACHMENT_NAME, P0_ATTACHMENT_PNG_BASE64 } from "
 import { createPreviewAttachmentUrls, type PreviewAttachmentAsset } from "../p0/attachment-urls";
 import { AttachmentUrlProvider, publishedAttachmentReference } from "../../forum/attachment-url";
 import { importRoute, routeManifest } from "virtual:vico-ui-preview-routes";
-import { createPreviewDataRoutes } from "../p0/route-adapter";
+import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "../p0/route-adapter";
 import { installPreviewResourceTransport } from "../p0/resource-transport";
 
 /**
@@ -101,8 +101,8 @@ void (async () => {
     }
     console.info("P1_MODULE_IMPORTED", id);
   }
-  const routes = createPreviewDataRoutes(routeManifest, modules, true);
-  const resourceRoutes = createPreviewDataRoutes(routeManifest, modules, true, () => window.location.origin, "resource");
+  const { routes, dataStrategy } = createPreviewScreenAdapter(routeManifest, modules);
+  const resourceRoutes = createPreviewResourceRoutes(routeManifest, modules);
   transport.configure(resourceRoutes, modules);
   // Real catch-all module: prove HTTP interception with no Pages/backend fetch.
   const unknownApi = await fetch(new URL("/api/vico-preview-resource-probe", window.location.origin));
@@ -410,6 +410,7 @@ void (async () => {
   });
   const initialEntry = codec.fromUrl(new URL(window.location.href));
   const fullRouter = createMemoryRouter(routes, {
+    dataStrategy,
     initialEntries: [initialEntry],
     getContext: () => generation.fixture.createContext(),
   });

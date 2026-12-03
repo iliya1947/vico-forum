@@ -2,7 +2,7 @@ import { createRoot } from "react-dom/client";
 import { createElement } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { importRoute, routeManifest } from "virtual:vico-ui-preview-routes";
-import { createPreviewDataRoutes } from "./route-adapter";
+import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "./route-adapter";
 import { createPreviewDocumentAdapter } from "./document";
 import { createP0Context, P0_ACTOR_ID, P0_TOPIC_ID } from "./fixture";
 import { createPagesAddressCodec } from "./pages-address";
@@ -36,13 +36,14 @@ async function boot() {
     console.info("P0_DIAGNOSTIC_IMPORTED", id);
   }
 
-  const routes = createPreviewDataRoutes(routeManifest, modules);
-  transport.configure(createPreviewDataRoutes(routeManifest, modules, true, () => window.location.origin, "resource"), modules);
+  const { routes, dataStrategy } = createPreviewScreenAdapter(routeManifest, modules);
+  transport.configure(createPreviewResourceRoutes(routeManifest, modules), modules);
   const codec = createPagesAddressCodec(new URL(window.location.href), {
     actor: P0_ACTOR_ID, scenario: "default", initialPath: "/en/topics/" + P0_TOPIC_ID,
   });
   const initialEntry = codec.fromUrl(new URL(window.location.href));
   const router = createMemoryRouter(routes, {
+    dataStrategy,
     initialEntries: [initialEntry],
     getContext: createP0Context,
   });

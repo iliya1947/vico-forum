@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { createMemoryRouter, createStaticHandler, matchRoutes, RouterContextProvider } from "react-router";
 import routeConfig from "../../routes";
 import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "../build/route-manifest";
-import { createPreviewDataRoutes } from "../p0/route-adapter";
+import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "../p0/route-adapter";
 import { resourceResponse } from "../p0/resource-transport";
 import { assertP2RawBaselineIntegrity, createP2RawBaseline } from "../p2/raw-baseline";
 import { P0_TOPIC_ID } from "../p0/fixture";
@@ -25,7 +25,8 @@ function flatten(route: PreviewRouteDescriptor): PreviewRouteDescriptor[] {
 const descriptors = flatten(manifest);
 const imports = import.meta.glob<Record<string, unknown>>(["../../root.tsx", "../../routes/*.ts", "../../routes/*.tsx"]);
 const modules = new Map<string, Record<string, unknown>>();
-let routes: ReturnType<typeof createPreviewDataRoutes>;
+let routes: ReturnType<typeof createPreviewResourceRoutes>;
+let screenAdapter: ReturnType<typeof createPreviewScreenAdapter>;
 const origin = "https://vico.test";
 
 beforeAll(async () => {
@@ -34,7 +35,8 @@ beforeAll(async () => {
     if (!load) throw new Error("P3 missing actual route import: " + descriptor.id);
     modules.set(descriptor.id, await load());
   }
-  routes = createPreviewDataRoutes(manifest, modules, true, () => origin);
+  routes = createPreviewResourceRoutes(manifest, modules, true, () => origin);
+  screenAdapter = createPreviewScreenAdapter(manifest, modules, true, () => origin);
 }, 60_000);
 
 type Flow = ReturnType<typeof createP2AuthSessionFlow>;
@@ -223,7 +225,8 @@ describe("P3 source-driven route-entry inventory", () => {
       vi.spyOn(scope, "finalize");
       return scope;
     });
-    const router = createMemoryRouter(attachP3RequestLifecycle(routes, flow, origin), {
+    const router = createMemoryRouter(attachP3RequestLifecycle(screenAdapter.routes, flow, origin), {
+      dataStrategy: screenAdapter.dataStrategy,
       initialEntries: ["/en"],
       getContext: () => new RouterContextProvider(),
     });

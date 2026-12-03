@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Form, isRouteErrorResponse, Outlet, RouterProvider, useRouteError } from "react-router";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
-import { createPreviewDataRoutes } from "./route-adapter";
+import { createPreviewScreenAdapter } from "./route-adapter";
 
 afterEach(cleanup);
 
@@ -68,7 +68,9 @@ describe("generic Framework component props in the preview Data Router", () => {
         }),
       }],
     ]);
-    const router = createMemoryRouter(createPreviewDataRoutes(manifest, modules), {
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules);
+    const router = createMemoryRouter(routes, {
+      dataStrategy,
       initialEntries: ["/he/topics/topic-1"],
     });
     try {
@@ -132,7 +134,9 @@ describe("generic Framework ErrorBoundary props in the preview Data Router", () 
         ErrorBoundary: TopicErrorBoundary,
       }],
     ]);
-    const router = createMemoryRouter(createPreviewDataRoutes(manifest, modules), {
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules);
+    const router = createMemoryRouter(routes, {
+      dataStrategy,
       initialEntries: ["/he/topics/missing"],
     });
     try {
@@ -158,7 +162,9 @@ describe("generic Framework ErrorBoundary props in the preview Data Router", () 
         ErrorBoundary: TopicErrorBoundary,
       }],
     ]);
-    const router = createMemoryRouter(createPreviewDataRoutes(manifest, modules), {
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules);
+    const router = createMemoryRouter(routes, {
+      dataStrategy,
       initialEntries: ["/en/topics/topic-2"],
     });
     try {

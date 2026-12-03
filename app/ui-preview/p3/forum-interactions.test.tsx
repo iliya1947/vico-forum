@@ -15,7 +15,7 @@ import type { ForumTopicPage } from "../../../db/forum-repository";
 import { AttachmentUrlProvider } from "../../forum/attachment-url";
 import { forumReaderForRequest } from "../../forum/request-context";
 import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "../build/route-manifest";
-import { createPreviewDataRoutes } from "../p0/route-adapter";
+import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "../p0/route-adapter";
 import { installPreviewResourceTransport } from "../p0/resource-transport";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
 import { assertP2RawBaselineIntegrity, createP2RawBaseline, type PreviewActor } from "../p2/raw-baseline";
@@ -157,12 +157,13 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     releases.push(()=>{window.fetch=originalFetch;expect(unexpectedFetch).not.toHaveBeenCalled();});
     const transport=installPreviewResourceTransport({manifest,createContext:()=>new RouterContextProvider()});
     releases.push(()=>transport.dispose());
-    const routes=attachP3RequestLifecycle(createPreviewDataRoutes(manifest,modules,true,()=>origin),flow,origin);
+    const screenAdapter=createPreviewScreenAdapter(manifest,modules,true,()=>origin);
+    const routes=attachP3RequestLifecycle(screenAdapter.routes,flow,origin);
     transport.configure(attachP3RequestLifecycle(
-      createPreviewDataRoutes(manifest,modules,true,()=>origin,"resource"),flow,origin),modules);
+      createPreviewResourceRoutes(manifest,modules,true,()=>origin),flow,origin),modules);
     authFetchBridge.activate(window.fetch);
     releases.push(()=>authFetchBridge.deactivate());
-    const router=createMemoryRouter(routes,{initialEntries:[path],getContext:()=>new RouterContextProvider()});
+    const router=createMemoryRouter(routes,{dataStrategy:screenAdapter.dataStrategy,initialEntries:[path],getContext:()=>new RouterContextProvider()});
     releases.push(()=>router.dispose());
     let blobSequence=0;
     const urls=createPreviewAttachmentUrls(flow.readAttachmentAsset,{

@@ -50,6 +50,8 @@ function cloneRequest(request: Request) {
   return clone;
 }
 
+export type PreviewServerDelegate = (id: string, args: ActionFunctionArgs) => Promise<unknown>;
+
 /**
  * Generic Framework clientAction bridge for the embedded Data Router.
  * The original clientAction decides when to invoke the original server action.
@@ -59,6 +61,7 @@ export function previewAction(
   id: string,
   routeModule: Readonly<Record<string, unknown>>,
   origin: () => string = () => window.location.origin,
+  delegate?: PreviewServerDelegate,
 ): (args: ActionFunctionArgs) => Promise<unknown> {
   const server = routeModule.action;
   const client = routeModule.clientAction;
@@ -76,7 +79,8 @@ export function previewAction(
         if (typeof server !== "function" || !serverRequest) throw new Error("Missing original action on route: " + id);
         local.request.signal.throwIfAborted();
         console.info("P0_ACTION_CHAIN_SERVER", id);
-        const result: unknown = await server({ ...local, request: serverRequest });
+        const serverArgs = { ...local, request: serverRequest };
+        const result: unknown = await (delegate ? delegate(id, serverArgs) : server(serverArgs));
         const status = result instanceof Response ? result.status
           : result && typeof result === "object" && "init" in result
             && result.init && typeof result.init === "object" && "status" in result.init
@@ -96,6 +100,7 @@ export function previewLoader(
   id: string,
   routeModule: Readonly<Record<string, unknown>>,
   origin: () => string = () => window.location.origin,
+  delegate?: PreviewServerDelegate,
 ): (args: LoaderFunctionArgs) => Promise<unknown> {
   const server = routeModule.loader;
   const client = routeModule.clientLoader;
@@ -109,7 +114,8 @@ export function previewLoader(
       serverLoader: () => response ??= (async () => {
         if (typeof server !== "function" || !serverRequest) throw new Error("Missing original loader on route: " + id);
         local.request.signal.throwIfAborted();
-        return server({ ...local, request: serverRequest });
+        const serverArgs = { ...local, request: serverRequest };
+        return delegate ? delegate(id, serverArgs) : server(serverArgs);
       })(),
     } as ClientLoaderFunctionArgs);
   };

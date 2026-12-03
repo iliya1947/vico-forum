@@ -68,10 +68,10 @@ export function assertPreviewRouteExports(id: string, file: string, text: string
       else throw new Error("UI preview cannot inspect route export: " + id);
     }
   }
-  if (id === "root" && names.includes("Layout")) assertRootLayout(source);
   for (const name of names) {
     if (!supportedExports.has(name) && !helperExports[id]?.includes(name)) {
       throw new Error("UI preview cannot adapt route export " + name + ": " + id);
     }
   }
+  if (id === "root") assertRootLayout(source);
 }

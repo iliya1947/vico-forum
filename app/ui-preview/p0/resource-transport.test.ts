@@ -4,7 +4,7 @@ import {
   createContext, redirect, RouterContextProvider, type RouteObject,
 } from "react-router";
 import { installPreviewResourceTransport, resourceResponse } from "./resource-transport";
-import { createPreviewDataRoutes } from "./route-adapter";
+import { createPreviewResourceRoutes } from "./route-adapter";
 import { createP0Context } from "./fixture";
 import * as actualApiRoute from "../../routes/api";
 import * as actualPresenceRoute from "../../routes/presence";
@@ -114,7 +114,7 @@ describe("generic P0 resource request dispatch", () => {
       manifest: all, createContext: createP0Context, host: window,
     });
     try {
-      installed.configure(createPreviewDataRoutes(all, originalModules), originalModules);
+      installed.configure(createPreviewResourceRoutes(all, originalModules), originalModules);
       const missing = await window.fetch(window.location.origin + "/api/not-registered");
       expect(missing.status).toBe(404);
       const presence = await window.fetch(window.location.origin + "/en/presence", {
@@ -200,7 +200,7 @@ describe("generic P0 resource request dispatch", () => {
       manifest: all, createContext: () => new RouterContextProvider(), host: window,
     });
     try {
-      adapter.configure(createPreviewDataRoutes(all, originals), originals);
+      adapter.configure(createPreviewResourceRoutes(all, originals), originals);
       const unknown = await window.fetch(window.location.origin + "/en/no-such-route");
       expect(unknown.status).toBe(404);
       const unknownApi = await window.fetch(window.location.origin + "/api/not-found.css");
@@ -281,7 +281,7 @@ describe("generic P0 resource request dispatch", () => {
       manifest: all, createContext: createP0Context, host: window,
     });
     try {
-      adapter.configure(createPreviewDataRoutes(all, originals), originals);
+      adapter.configure(createPreviewResourceRoutes(all, originals), originals);
 
       const negotiated = await window.fetch(window.location.origin + "/?from=root", {
         headers: { Cookie: "vico_locale=en" }, redirect: "manual",
@@ -370,7 +370,7 @@ describe("generic P0 resource request dispatch", () => {
       manifest: all, createContext: () => new RouterContextProvider(), host: window,
     });
     try {
-      transport.configure(createPreviewDataRoutes(all, modules), modules);
+      transport.configure(createPreviewResourceRoutes(all, modules), modules);
 
       const controller = new AbortController();
       const aborted = window.fetch(window.location.origin + "/en/wait", {
@@ -435,7 +435,7 @@ describe("generic P0 resource request dispatch", () => {
     });
     let second: ReturnType<typeof installPreviewResourceTransport> | null = null;
     try {
-      first.configure(createPreviewDataRoutes(all, originals), originals);
+      first.configure(createPreviewResourceRoutes(all, originals), originals);
       const staleFetch = window.fetch;
       const oldXhr = window.XMLHttpRequest;
       expect(await (await staleFetch(window.location.origin + "/en/echo")).text())
@@ -453,7 +453,7 @@ describe("generic P0 resource request dispatch", () => {
       second = installPreviewResourceTransport({
         manifest: all, createContext: () => new RouterContextProvider(), host: window,
       });
-      second.configure(createPreviewDataRoutes(all, next), next);
+      second.configure(createPreviewResourceRoutes(all, next), next);
       expect(window.fetch).not.toBe(staleFetch);
       expect(window.XMLHttpRequest).not.toBe(oldXhr);
       expect(await (await window.fetch(window.location.origin + "/en/echo")).text())
@@ -529,7 +529,7 @@ describe("generic P0 resource request dispatch", () => {
       manifest: all, createContext: generationContext("first"), host: window,
     });
     try {
-      const routes = createPreviewDataRoutes(all, loaded);
+      const routes = createPreviewResourceRoutes(all, loaded);
       transport.configure(routes, loaded);
       const moduleCapturedFetch = window.fetch;
       const moduleCapturedXhr = window.XMLHttpRequest;
@@ -598,7 +598,7 @@ describe("generic P0 resource request dispatch", () => {
     });
     let remounted: ReturnType<typeof installPreviewResourceTransport> | null = null;
     try {
-      first.configure(createPreviewDataRoutes(all, modules), modules);
+      first.configure(createPreviewResourceRoutes(all, modules), modules);
       const capturedFetch = window.fetch;
       const capturedXhr = window.XMLHttpRequest;
       expect(() => installPreviewResourceTransport({
@@ -620,7 +620,7 @@ describe("generic P0 resource request dispatch", () => {
       remounted = installPreviewResourceTransport({
         manifest: all, createContext: () => new RouterContextProvider(), host: window,
       });
-      remounted.configure(createPreviewDataRoutes(all, nextModules), nextModules);
+      remounted.configure(createPreviewResourceRoutes(all, nextModules), nextModules);
       expect(window.fetch).not.toBe(capturedFetch);
       expect(window.XMLHttpRequest).not.toBe(capturedXhr);
       expect(await (await window.fetch(url)).text()).toBe("second generation");

@@ -7,7 +7,7 @@ import {
   useFetcher, type ClientActionFunctionArgs,
 } from "react-router";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
-import { createPreviewDataRoutes } from "./route-adapter";
+import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "./route-adapter";
 import { installPreviewResourceTransport } from "./resource-transport";
 import { editorClientAction } from "../../forum/editor-action";
 import { requireSameOrigin } from "../../forum/mutations.server";
@@ -86,15 +86,16 @@ describe("P1 shared request-context lifecycle across screen and resource routing
         },
       }],
     ]);
-    const routes = createPreviewDataRoutes(manifest, modules, true);
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules);
     const nativeFetch = window.fetch;
     const ordinaryFetch = vi.fn(async () => { throw new Error("Unexpected network request"); });
     window.fetch = ordinaryFetch;
     const transport = installPreviewResourceTransport({
       manifest, resourceIds: ["routes/presence"], createContext: getContext, host: window,
     });
-    transport.configure(routes, modules);
+    transport.configure(createPreviewResourceRoutes(manifest, modules), modules);
     const router = createMemoryRouter(routes, {
+      dataStrategy,
       initialEntries: ["/en/topics/item-1"], getContext,
     });
     try {
@@ -185,7 +186,9 @@ describe("P1 clientAction/serverAction and fetcher request-scope identity", () =
           return { topic: "item-1" };
         },
         clientAction: async (args: ClientActionFunctionArgs) => {
-          requireScopedId(args.context);
+          // Server middleware belongs to the delegated request, not this client handler.
+          expect(() => args.context.get(middlewareId)).toThrow();
+          expect(args.context.get(requestId)).toBeGreaterThan(0);
           clients.push(args.context);
           return editorClientAction(args);
         },
@@ -205,11 +208,12 @@ describe("P1 clientAction/serverAction and fetcher request-scope identity", () =
         },
       }],
     ]);
-    const routes = createPreviewDataRoutes(manifest, modules);
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules);
     const nativeFetch = window.fetch;
     const network = vi.fn(async () => { throw new Error("Unexpected native network fetch"); });
     window.fetch = network;
     const router = createMemoryRouter(routes, {
+      dataStrategy,
       initialEntries: ["/en/topics/item-1"], getContext,
     });
     try {
