@@ -324,19 +324,23 @@ Business-Мира repeated the entire U6 source/contract/whole-feature checkpoin
 6. Business-Мира waits for one stable author handoff, then performs the full assembled-head whole-feature review; final coordinator runtime follows only after SOURCE-CLEAN.
 7. Independent reviewer must be another agent because Business-Лёва authored U5/U6. Stage 6 remains inactive.
 
-## Final assembled whole-feature review — HOLD / FINAL-F01
+## Final assembled whole-feature review 2 — HOLD / FINAL-F01-R1 + FINAL-F02–F07
 
-Reviewed exact #403 head: `25a16b2d409ace0ccdc93419a62d196a199dc6eb`. Current main: `cfc47e98d7a3b8e801a2f91fd6d40a7f9db2ec6d`.
+Reviewed exact #403 head: `0d98e90ca1077063ad72c5168ad3517c6ecaefcc`. Current main: `a678051c0403d1734a2aab649b3458c987b4cf22`.
 
-Business-Мира completed the full cumulative source/contract/blast-radius review before final coordinator runtime. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW.md).
+Business-Мира repeated the complete cumulative U1–U6 source/contract/blast-radius review after the FINAL-F01 correction, including all 133 changed paths, correction blast radius, current source-of-truth, reverse consumers, workflows and connected harnesses. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-2.md).
 
 1. **Decision: HOLD.**
-2. One aggregate blocker remains: **FINAL-F01 — final output currentness/applicability fence occurs too early relative to later PostgreSQL gates.**
-3. Search related and Help hybrid can materialize a public title/excerpt and then wait on late account/session/permission/measure reads; a concurrent hide/edit can therefore make the returned card stale or now-hidden.
-4. Consultant discovery/summary revalidates evidence but then performs a further persisted-session read; contextual topic/section cards and dynamic user-measure applicability lack an equivalent final evidence fence.
-5. Existing stage tests do not cover the exact post-hydration/post-revalidation interleaving.
-6. Business-Лёва is assigned the single aggregate correction package and must repeat the complete assembled author self-check before handing one stable exact #403 head back.
-7. Final coordinator CI/acceptance was not launched on the HOLD head.
-8. No second independent blocking source defect was confirmed in the complete pass.
-9. Stage 6 remains inactive. **Информация не проверена:** live provider/account quota, real model language quality/cost/token behavior and deployed Cloudflare/Neon runtime.
+2. FINAL-F01 output-side race is source-corrected by one coherent final read-only snapshot.
+3. **FINAL-F01-R1 OPEN:** provider pre-egress authority/session and source/applicability proofs remain sequential; reverse authority change during the later source proof can still precede physical dispatch. Editor egress also does not re-prove its own `forum.topic.create` / `topics.create` restriction before provider use.
+4. **FINAL-F02 OPEN:** no-match/correct-placement/clarification behavior does not satisfy D-31/PLAN and accepted natural discovery examples.
+5. **FINAL-F03 OPEN:** U2 labeled acceptance does not explicitly checkout the PR head and cannot be exact-head evidence under the current workflow contract.
+6. **FINAL-F04 OPEN:** Watch/Save contextual cards ignore current native watch/bookmark state.
+7. **FINAL-F05 OPEN:** current best-answer presence is dropped from retrieval/Consultant presentation.
+8. **FINAL-F06 OPEN:** current section/category names do not participate in ranking/routing without reindex as required.
+9. **FINAL-F07 OPEN:** real Help/Section Editor entries never supply their bounded selected tags to the already-existing `tagIds` seam.
+10. No other independent blocking source defect was confirmed after the completed anti-confirmation pass.
+11. Final coordinator CI/acceptance was **not launched**.
+12. Business-Лёва owns one aggregate correction package; no partial handoff. After a full assembled author self-check on one stable corrected #403 head, Business-Мира repeats the entire review.
+13. External Stage 6 remains inactive. **Информация не проверена:** live provider/account quota/plan, account logging/data-retention settings, real RU/HE/EN model quality/cost/token behavior and deployed Cloudflare/Neon runtime.
 
