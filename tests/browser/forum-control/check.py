@@ -930,7 +930,9 @@ def run():
         assert kept["target"]["id"] != independent["target"]["id"]
         negative_step = retained["targets"][0]["steps"][1]
         assert negative_step["status"] == "stale" and negative_step["requestId"] == stale["requestId"]
-        negative = observe_publication(rebound, "read_request_status", {"requestId": negative_step["requestId"]})["receipt"]
+        negative_status = observe_publication(rebound, "read_request_status", {"requestId": negative_step["requestId"]})
+        Draft202012Validator(all_by_name["read_request_status"]["outputSchema"]).validate(negative_status)
+        negative = negative_status["receipt"]
         assert negative["attemptedTarget"] == {"kind": "topic", "id": b}
         assert set(negative) == {"requestId", "taskId", "commandId", "op", "status", "code", "attemptedTarget"}
         Draft202012Validator(all_by_name["pin_topic"]["outputSchema"]).validate(negative)
