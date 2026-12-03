@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction 3 — COORDINATOR PASS.** #399 exact `8300941444c1ba9599a381cc0cea77447c4340a9` прошёл повторный source/blast-radius review и coordinator runtime gate. Main CI run `47054967892` — SUCCESS. Все 21 реально применимый connected/browser acceptance run на этом SHA — SUCCESS, включая Forum-control local OAuth Chromium `47054968212`; failures/active отсутствуют. Одноразовые `run:ci`/`run:acceptance` labels автоматически очищены. Stage 6 inactive.
+**Final independent whole-feature review 3 — Марк назначен.** Coordinator PASS уже зафиксирован на #399 exact `8300941444c1ba9599a381cc0cea77447c4340a9`. Марк выполняет новую независимую проверку всего cumulative A–I с нуля по [FINAL-INDEPENDENT-REVIEW-3.md](stages/FINAL-INDEPENDENT-REVIEW-3.md). Это не fix-verification; прошлые findings не задают направление проверки. Implementation не менять, CI/acceptance не запускать. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующий — независимый whole-feature reviewer.** Проверить весь собранный ChatGPT-control A–I на том же stable exact #399 head `8300941444c1ba9599a381cc0cea77447c4340a9` как самостоятельный final review, не как проверку исправлений. Reviewer не должен быть автором текущих correction changes; Лена и Лёва не подходят. Марк остаётся допустимым независимым reviewer. Stage 6 не активировать.
+**Следующий — Марк.** Завершить полный независимый whole-feature review по [FINAL-INDEPENDENT-REVIEW-3.md](stages/FINAL-INDEPENDENT-REVIEW-3.md) на exact #399 `8300941444c1ba9599a381cc0cea77447c4340a9` и вернуть один aggregate PASS/HOLD после проверки всего доступного scope. После его handoff следующая — Мира для проверки verdict и merge gate либо aggregate correction cycle.
 
 ## Независимая финальная проверка
 
