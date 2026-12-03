@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction 2 coordinator review — Pass 1/3 завершён.** На #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` R2-01 и R2-02 source-closed: повторная выдача retained inspection/preparation проходит live native revalidation без замены immutable task/digest; `prepare_task` проверяет showability/52 KB ceiling всех targets до выдачи usable task. Проверены production release/replay/status paths, immutable manifest/createdBy reconstruction, cursor progress, byte/schema boundaries и соответствующий test/browser blast radius; новых current-task findings в этом pass нет. Whole-feature review ещё не завершён; CI/acceptance запрещены до общего SOURCE-CLEAN.
+**Final correction 2 coordinator review — Pass 2/3 завершён, aggregate HOLD.** На #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` R2-03 source-closed; R2-05 committed/rebind path исправлен, но найден остаточный current-task defect **R2-05-F01**. Для завершённых negative write outcomes (`stale/denied/conflict/not-committed/unavailable`) task progress теперь выдаёт verified `requestId`, однако `read_request_status` возвращает минимальную negative receipt без canonical target; после artifact expiry/rebind два одинаковых неуспешных действия над разными объектами всё ещё невозможно сопоставить фактическим объектам по одному `taskId`. Это нарушает критерий R2-05 «для каждого выполненного шага установить разрешённую минимальную фактическую цель». Correction handoff не делать до завершения Pass 3/3; CI/acceptance запрещены.
 
 ## Назначение
 
@@ -36,11 +36,12 @@
 6. Stage I coordinator checkpoint: **PASS** на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Main CI `46957673938` — SUCCESS; Forum-control same-head rerun job `143742974312` — SUCCESS; все 12 фактически запущенных sibling acceptance — SUCCESS. Первый Forum-control attempt не воспроизвёлся; его точная нижележащая причина secret-safe harness не раскрывает.
 7. Final correction predecessor `6ad83844780c81d7016752d651c1c7d2a8ecb907` был HOLD из-за FC-F02 (stale manual Move fixture).
 8. Final corrected head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`: **COORDINATOR PASS**. FC-F02 source-closed; CI `47030229458` SUCCESS; 21/21 applicable acceptance SUCCESS; failures отсутствуют.
-9. Final correction 2 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`: coordinator Pass 1/3 **PASS** for R2-01/R2-02. Source + blast-radius review found no new defect; full coordinator review remains incomplete, so no runtime gate yet.
+9. Final correction 2 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`: coordinator Pass 1/3 **PASS** for R2-01/R2-02. Source + blast-radius review found no new defect.
+10. Final correction 2 Pass 2/3: **R2-03 PASS; R2-05 HOLD / R2-05-F01**. Durable account causal failure now owns a command row before causal/native admission, proven no-effect failure is persisted after rollback, replay remains terminal, later same-target step skips and independent bulk target continues. For R2-05, committed receipts expose `requestId` and status lookup recovers canonical target under fresh permission/rebind checks, but generic negative receipts intentionally/actually omit target both in stored `writeReceipt` and `readPublishedWrite`; task status therefore cannot identify the affected/attempted object for a finished negative step after private manifest loss. Full coordinator review remains incomplete; no runtime gate.
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), Pass 2/3.** Проверить R2-03 и R2-05 на #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` вместе с durable terminal/progress, independent-target continuation, receipts-only retention/rebind и identity/privacy blast radius. После завершения этого отдельного pass остановиться перед Pass 3/3. CI/acceptance не запускать до общего SOURCE-CLEAN. Stage 6 не активировать.
+**Следующая — Мира (ChatGPT-control), Pass 3/3.** Проверить R2-04 и R2-06 на #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`, затем выполнить cross-stage/whole-feature census оставшегося correction blast radius. Уже открытый R2-05-F01 не передавать отдельно: после полного Pass 3 собрать единый correction package всех confirmed findings этого review cycle. CI/acceptance не запускать до общего SOURCE-CLEAN. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
