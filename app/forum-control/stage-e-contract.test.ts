@@ -46,6 +46,22 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(await readPreparedTask(compound, grantId, taskId)).toEqual(compound);
   });
 
+  it("rejects noncanonical stored structure names even with a recomputed digest", async () => {
+    for (const [op, args] of [
+      ["create_category", { name: "Archive" }],
+      ["rename_category", { categoryId: "category", name: "Archive" }],
+      ["create_section", { categoryId: "category", name: "Archive" }],
+      ["rename_section", { sectionId: "section", name: "Archive" }],
+    ] as const) {
+      const valid = { ...step(op, "container", 0), args, dependencies: ["forum-structure"] };
+      expect(await readPreparedTask(await manifest("single", [{ targetIndex: 0, steps: [valid] }]), grantId, taskId)).not.toBeNull();
+      const raw = { ...valid, args: { ...args, name: " Archive " } };
+      expect(await readPreparedTask(await manifest("single", [{ targetIndex: 0, steps: [raw] }]), grantId, taskId)).toBeNull();
+      const duplicate = { ...raw, inspectionId: ids[1], after: [0] };
+      expect(await readPreparedTask(await manifest("compound", [{ targetIndex: 0, steps: [valid, duplicate] }]), grantId, taskId)).toBeNull();
+    }
+  });
+
   it("rejects wrong grant, changed digest, noncontiguous target indices and altered task shape", async () => {
     const value = await manifest("single", [{ targetIndex: 0, steps: [step("pin_topic", "one", 0)] }]);
     expect(await readPreparedTask(value, "other-grant", taskId)).toBeNull();
