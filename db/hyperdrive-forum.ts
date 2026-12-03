@@ -195,7 +195,7 @@ export function createHyperdriveForumReader(
     readCategory: (id, pinnedTopicsPerSection) => read((repository) => repository.readCategory(id, pinnedTopicsPerSection)),
     readSection: (id) => read((repository) => repository.readSection(id)),
     readTopicPage: (id) => read((repository) => repository.readTopicPage(id)),
-    readTopicPostsPage: (id, after, size) => read((repository) => repository.readTopicPostsPage(id, after, size)),
+    readTopicPostsPage: (id, after, size, attachmentSize) => read((repository) => repository.readTopicPostsPage(id, after, size, attachmentSize)),
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
     readPostHistoryPage: (postId, topicId, before) => read((repository) => repository.readPostHistoryPage(postId, topicId, before)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
