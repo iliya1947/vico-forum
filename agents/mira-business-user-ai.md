@@ -324,3 +324,19 @@ Business-Мира repeated the entire U6 source/contract/whole-feature checkpoin
 6. Business-Мира waits for one stable author handoff, then performs the full assembled-head whole-feature review; final coordinator runtime follows only after SOURCE-CLEAN.
 7. Independent reviewer must be another agent because Business-Лёва authored U5/U6. Stage 6 remains inactive.
 
+## Final assembled whole-feature review — HOLD / FINAL-F01
+
+Reviewed exact #403 head: `25a16b2d409ace0ccdc93419a62d196a199dc6eb`. Current main: `cfc47e98d7a3b8e801a2f91fd6d40a7f9db2ec6d`.
+
+Business-Мира completed the full cumulative source/contract/blast-radius review before final coordinator runtime. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW.md).
+
+1. **Decision: HOLD.**
+2. One aggregate blocker remains: **FINAL-F01 — final output currentness/applicability fence occurs too early relative to later PostgreSQL gates.**
+3. Search related and Help hybrid can materialize a public title/excerpt and then wait on late account/session/permission/measure reads; a concurrent hide/edit can therefore make the returned card stale or now-hidden.
+4. Consultant discovery/summary revalidates evidence but then performs a further persisted-session read; contextual topic/section cards and dynamic user-measure applicability lack an equivalent final evidence fence.
+5. Existing stage tests do not cover the exact post-hydration/post-revalidation interleaving.
+6. Business-Лёва is assigned the single aggregate correction package and must repeat the complete assembled author self-check before handing one stable exact #403 head back.
+7. Final coordinator CI/acceptance was not launched on the HOLD head.
+8. No second independent blocking source defect was confirmed in the complete pass.
+9. Stage 6 remains inactive. **Информация не проверена:** live provider/account quota, real model language quality/cost/token behavior and deployed Cloudflare/Neon runtime.
+
