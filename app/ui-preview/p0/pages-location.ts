@@ -6,6 +6,18 @@ type DataRouter = ReturnType<typeof createMemoryRouter>;
 type Host = Window & typeof globalThis;
 type PagesCodec = ReturnType<typeof createPagesAddressCodec>;
 
+/** Resolve authored URLs against the virtual document, then use the real route tree. */
+export function previewScreenLinkHref(href: string, address: URL, routes: DataRouter["routes"], toHref: (path: string) => string) {
+  if (!href || href.startsWith("//") || href.includes("\\")
+    || [...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return href;
+  let target: URL;
+  try { target = new URL(href, address); } catch { return href; }
+  if (target.origin !== address.origin || !["http:", "https:"].includes(target.protocol)) return href;
+  const leaf = matchRoutes(routes, target.pathname)?.at(-1)?.route;
+  if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null) return href;
+  return toHref(target.pathname + target.search + target.hash);
+}
+
 /**
  * Keep Data Router actions, loaders, matching and navigation on virtual URLs.
  * Only public Link href + outer browser history use the Pages bootstrap codec.
@@ -34,20 +46,7 @@ export function installPagesLocationAdapter(
   const restoreBrowserAddress = installBrowserAddress({
     read: readAddress,
     href: (path) => codec.href(path),
-    linkHref(href) {
-      // Only actual navigable screen routes use the Pages bootstrap.
-      // Assets, resources/downloads, external addresses and unsafe URLs keep
-      // their original presentation. The generated route tree is the only map.
-      if (!href || href.startsWith("//") || href.includes("\\")
-        || [...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return href;
-      let target: URL;
-      try { target = new URL(href, readAddress()); } catch { return href; }
-      if (target.origin !== host.location.origin || !["http:", "https:"].includes(target.protocol)) return href;
-      const matches = matchRoutes(router.routes, target.pathname);
-      const leaf = matches?.at(-1)?.route;
-      if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null) return href;
-      return codec.href(target.pathname + target.search + target.hash);
-    },
+    linkHref: href => previewScreenLinkHref(href, readAddress(), router.routes, codec.href),
     replace(path) {
       host.history.replaceState(host.history.state, "", codec.href(path));
       // As with native replaceState, scrubbing a proof is not a hash event.
