@@ -111,6 +111,29 @@ export interface GitHubInboxClient {
   dispatchRecovery?: (commentId: string) => Promise<void>;
 }
 
+/** Recover or publish one durable receipt's opaque comment, then persist
+ * the verified comment ID. All callers use this same bounded GitHub path.
+ * Maximum: five inbox operations (verify/find/publish/verify/race verify),
+ * each with up to one token request and two identity checks; find may
+ * consume two comment pages. Thus at most 21 external fetches per receipt. */
+export const maxReceiptGitHubSubrequests = 21;
+
+export async function ensureReceiptComment(client: GitHubInboxClient, receipt: InboxEnvelope,
+  finishedAt: Date, previousId: string | null,
+  record: (id: string) => Promise<string | null>): Promise<string | null> {
+  let id = previousId;
+  if (!id || !await client.verify(id, receipt)) {
+    id = await client.find(receipt, finishedAt);
+    if (!id) id = await client.publish(receipt);
+    if (!await client.verify(id, receipt)) return null;
+    const recorded = await record(id);
+    if (!recorded) return null;
+    if (recorded !== id && !await client.verify(recorded, receipt)) return null;
+    id = recorded;
+  }
+  return id;
+}
+
 /** Only a trusted composition supplies the key and optional local HTTP seam.
  * The API destination, installation, repo, issue, operations, request bodies
  * and maximum search work are closed here. No live credentials in Stage B. */
