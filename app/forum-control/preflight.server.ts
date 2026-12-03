@@ -119,7 +119,9 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           (args.remedy ? " with remedy " + args.remedy + "." : "; restrictions remain unchanged.")]
         : op === "set_google_registration" || op === "set_email_registration" ? ["Changes new-account registration eligibility only, retaining the other observed flag. Existing sign-in and explicit linking remain available."]
         : op.endsWith("measure") ? ["Changes only the selected administrative measure; overlapping measures remain independent."]
-        : ["Changes the exact stored authorization configuration; Owner effective authority remains server-bound."];
+        : ["Changes the exact stored authorization configuration; Owner effective authority remains server-bound.",
+          ...(op === "replace_role_grants" && f.role?.slug === "user" && f.role.isSystem === true
+            ? ["The built-in default role also supplies grants to every user without an explicit assignment; explicitAssignmentCount does not count these users. Individual overrides and Owner authority still apply."] : [])];
       return { target, preconditions: Object.entries(state).map(([name, value]) => ({ name, value })),
         consequences: reference ? ["Uses only the created ID from the committed receipt of inspection " + reference.inspectionId +
           "; the target does not yet exist. The displayed conditions describe the planned creation, not a live object.", ...consequences] : consequences,
