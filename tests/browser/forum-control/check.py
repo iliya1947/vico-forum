@@ -1988,6 +1988,35 @@ def run():
         assert structural_page_sizes == [7, 10]
         assert structural_seen == expected_ids
 
+        # M-04 same-class: traverse all 208 fixture signals in mixed Attention.
+        # A page of 50 topic groups previously could overflow 200 cases.
+        mixed_cursor = None
+        mixed_seen_ids = set()
+        mixed_seen_markers = set()
+        mixed_expected = {("final-mixed-topic-" + str(i), "final-mixed-" + str(i) + "-" + str(j))
+            for i in range(8) for j in range(26)}
+        while True:
+            reset_introspection_budget()
+            mixed_args = {"group": "mixed", **({"cursor": mixed_cursor} if mixed_cursor else {})}
+            mixed_result = completed_tool("read_attention_signals", mixed_args)["result"]
+            mixed_cases = mixed_result["projection"]["cases"]
+            assert mixed_result["coverage"] == "complete"
+            assert mixed_cases and len(mixed_cases) <= 50
+            for case in mixed_cases:
+                assert case["id"] and case["id"] not in mixed_seen_ids
+                mixed_seen_ids.add(case["id"])
+                if case["topicId"].startswith("final-mixed-topic-"):
+                    assert case["kind"] == "needs-details" and case["type"] == "signal"
+                    marker = (case["topicId"], case["explanation"])
+                    assert marker in mixed_expected and marker not in mixed_seen_markers
+                    mixed_seen_markers.add(marker)
+            mixed_cursor = mixed_result["nextCursor"]
+            assert bool(mixed_cursor) == mixed_result["projection"]["hasMore"]
+            if mixed_cursor is None:
+                break
+            assert len(mixed_seen_ids) < 300
+        assert mixed_seen_markers == mixed_expected
+
         # M-05: walk the complete role keyset, including the 201st added
         # role. Compare each native grant, not just response status/count.
         role_cursor = None
