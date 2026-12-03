@@ -196,9 +196,10 @@ with tempfile.TemporaryDirectory(prefix='vico-responsive-') as temporary:
                                 expected = "export const identifier = '" + 'long_identifier_' * 30 + "';\nשלום mixed RTL/LTR\n  exact spacing\n"
                                 for region in regions.all():
                                     assert region.text_content() == expected
-                                    assert region.evaluate("e=>getComputedStyle(e).whiteSpace==='pre'")
-                                    region.evaluate('e=>e.scrollLeft=150')
-                                    assert region.evaluate('e=>Math.abs(e.scrollLeft)>0')
+                                    # AP-07 moved history into shared Quick actions and deliberately
+                                    # soft-wraps its raw source. Bytes/spacing and containment remain exact.
+                                    assert region.evaluate("e=>getComputedStyle(e).whiteSpace==='pre-wrap'")
+                                    assert region.evaluate('e=>e.scrollWidth<=e.clientWidth+1')
                                 toggle()
                                 page.locator('.topic-post-history').wait_for(state='detached')
                                 return {'before': before, 'opened': opened, 'closed': contained(page)}

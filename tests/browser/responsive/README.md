@@ -20,7 +20,9 @@ python tests/browser/responsive/check.py --output /tmp/vico-responsive-results
 
 `--smoke` runs the three original EN/320 reproductions. The full matrix includes
 320/360/390, both sides of 480/704/768 breakpoints and desktop1280, guest/member/owner header,
-long identity, Simple/Advanced in-page/fullscreen menus and two raw history revisions.
+long identity, Simple/Advanced in-page/fullscreen menus and two exact raw history revisions.
+History uses the current AP-07 Quick actions disclosure and soft wrapping; no Markdown rendering
+or source-byte changes are allowed. Inner auth actions may wrap as specified by SET-02.
 More is opened by a native click and keyboard; 320px cases also click a nested emoji
 and resize the viewport while the menu is open.
 The script builds a disposable fixture with existing Vite, starts only a loopback HTTP
