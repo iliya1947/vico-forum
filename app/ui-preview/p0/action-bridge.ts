@@ -38,7 +38,9 @@ export function normalizePreviewActionRequest(request: Request, origin: string):
 
 export function normalizePreviewEntryArgs<T extends { request: Request; url: URL }>(args: T, origin: string): T {
   const request = normalizePreviewActionRequest(args.request, origin);
-  const url = new URL(args.url.pathname + args.url.search, origin);
+  // React Router's entry URL includes the virtual fragment and its own
+  // normalized search (e.g. a naked ?index is removed). Only replace origin.
+  const url = new URL(args.url.pathname + args.url.search + args.url.hash, origin);
   return { ...args, request, url };
 }
 
