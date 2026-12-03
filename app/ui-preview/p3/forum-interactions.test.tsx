@@ -158,7 +158,8 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     const transport=installPreviewResourceTransport({manifest,createContext:()=>new RouterContextProvider()});
     releases.push(()=>transport.dispose());
     const routes=attachP3RequestLifecycle(createPreviewDataRoutes(manifest,modules,true,()=>origin),flow,origin);
-    transport.configure(routes,modules);
+    transport.configure(attachP3RequestLifecycle(
+      createPreviewDataRoutes(manifest,modules,true,()=>origin,"resource"),flow,origin),modules);
     authFetchBridge.activate(window.fetch);
     releases.push(()=>authFetchBridge.deactivate());
     const router=createMemoryRouter(routes,{initialEntries:[path],getContext:()=>new RouterContextProvider()});
