@@ -301,7 +301,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
         ...(needs ? ["needs-details" as const] : []),
         ...(solution ? ["needs-review" as const, "solution-outdated" as const] : []),
         ...(duplicate ? ["duplicate" as const] : [])], appeals: duplicate }, numberPage(position), "signals");
-      return resultPage(page, page.hasMore ? page.page + 1 : null);
+      return resultPage({ ...page, cases: page.cases.map(item => ({
+        ...item, topicUnavailable: item.topicUnavailable === true,
+      })) }, page.hasMore ? page.page + 1 : null);
     },
     read_attention_security: async (actor, _args, position) => {
       await requirePermission(actor, "forum.attachmentSecurity.read");
@@ -330,12 +332,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage(page, page.nextPage);
     },
     read_measure: async (actor, args) => {
-      const detail = missing(await measures.adminDetailExcerpt(actor, String(args.measureId)));
-      // This is a native detail's historical excerpt, not a keyset page.
-      // Preserve its existing bounded partial timeline without advancing any
-      // cursor or losing the addressable measure/appeal identities.
-      return { ...resultPage({ ...detail, timeline: detail.timeline.slice(0, 200) }),
-        partial: detail.timeline.length > 200 };
+      const { detail, partial } = await measures.adminDetailExcerpt(actor, String(args.measureId));
+      // A native bounded excerpt, not a keyset page.
+      return { ...resultPage(detail), partial };
     },
     read_role: async (actor, args) => {
       await requirePermission(actor, "access.authorization.manage");
@@ -349,8 +348,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
         currentSessionId: grant.sessionId, before: sessionCursor === null ? undefined : textCursor(sessionCursor) }));
       // Even on a sessions-only continuation, keep the current native History
       // coverage fact. Do not re-emit already consumed History entries.
-      const currentHistory = await profile.readHistory(target, historyCursor === null ? undefined : textCursor(historyCursor));
-      const history = historyCursor === null ? { entries: [], next: null, coverage: currentHistory.coverage } : currentHistory;
+      const history = historyCursor === null
+        ? { entries: [], next: null, coverage: await profile.readCoverage(target) }
+        : await profile.readHistory(target, textCursor(historyCursor));
       const sessions = sessionCursor === null ? null : account.nextSessionsCursor;
       return { ...resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
         sessions || history.next ? { sessions, history: history.next } : null), partial: hasKnownHistoryGap(history.coverage) };
