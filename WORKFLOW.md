@@ -4,10 +4,10 @@
 
 - Служебный PR #369, **не merge**. Канонический технический план — PLAN.md.
 - Delivery: stacked P0 → P1 → P2 → P3 → P4 → P5, затем merge владельцем и P6.
-- **Активно: P5 exact-head execution gates → Мира.** Corrected-head whole-P5 source/blast-radius review PASS; #420 stable exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`, open findings 0.
+- **P5 coordinator PASS завершён.** #420 accepted exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`; P0–P5 stacked checkpoints теперь все PASS.
 - Base P5: feature/ui-progress-preview-p4 exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` (#418).
 - P5 scope по PLAN.md: atomic cutover на один build entry, удаление старого parallel Preview* layer и его отдельного поведения, сохранение только нужного controller/raw fixtures/assets/neutral CSS, main-only publication/source metadata и обязательный CI wiring.
-- **P5 coordinator PASS не заявлен; P5 HOLD до execution gates.** Corrected-head source review PASS; GitHub CI/acceptance на `a54f8185…` ещё не запускались. Контракт и review evidence — `stages/P5-CUTOVER.md`.
+- P5 execution evidence: CI `47029855368` SUCCESS (298/298 files, 3832/3832 tests; checks/database PASS), browser acceptance `47029859543` SUCCESS 7/7, zero page errors/unexpected network. P5 closed.
 
 ## Принятое основание stack
 
@@ -21,13 +21,12 @@
 
 P3 принят по управляющему [сообщению Миры](https://github.com/iliya1947/vico-forum/pull/369#issuecomment-7360646210); Лёва не проверял результаты GitHub CI. Superseded P2/P3 operational snapshots доступны в Git history этого файла до service commit 61b8b4b и stages/P3-*-CORRECTION.md; они не являются текущим HOLD.
 
-## P5 — активное назначение
+## После P5 — следующий checkpoint
 
-- Stable corrected implementation: **#420 exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`**, base accepted P4 #418 unchanged.
-- P5-F01: восстановлен hashed-entry cache key в canonical controller/runtime/codec; старые валидные/build-less URLs читаются и нормализуются к текущему ключу. PLAN §9.1 согласован с current main UI/UX contract. Strict validation и virtual URL boundary сохранены.
-- Author self-check corrected head: **47/47 preview unit files, 498/498 tests** (13 codec); typecheck/targeted lint; preview build + exact clean metadata; Chromium **7/7**, responsive EN/320 **3/3**, offline checks **28/28**, zero page errors/unexpected network. Полная corrected-head repository suite и deployed Pages не заявлены.
-- **Мира:** source/blast-radius review нового head завершён PASS, open findings 0. Следующий отдельный checkpoint — fresh exact-head `run:ci` + `run:acceptance`; после полного анализа результатов решить P5 PASS/HOLD.
-- Подробные source boundaries, red→green evidence и ограничения — [stages/P5-CUTOVER.md](stages/P5-CUTOVER.md), последний раздел. Fold/final whole-feature review/merge/P6 в этот checkpoint не входят.
+- Все stacked bounded stages P0–P5 имеют coordinator PASS.
+- Принятый верхний head цепочки: #420 exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`.
+- Следующий маршрут по AGENTS: fold итогового head цепочки в ветку первого implementation PR; промежуточные PR после этого закрываются как superseded. Затем final author self-check собранного первого PR → whole-feature review Миры → независимый whole-feature review на том же exact head → owner merge → P6.
+- Fold/final author self-check ещё не начинались. Отдельное назначение следующего исполнителя остаётся следующим управляющим шагом; Лёва завершил назначенные P4/P5 и не должен автоматически продолжать без нового назначения.
 
 ## Оставшийся маршрут
 
