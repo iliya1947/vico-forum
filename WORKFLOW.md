@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — coordinator source review, Pass 2/3 HOLD.** Stable exact head `bf50d5671333fb426eb66a9732527a890c6717f8`. M-01–M-03 остаются source-closed; M-05/M-06 source-closed. M-04 выявил новый current-task finding **FC-F01**: valid post с >200 attachments непроходим через `read_topic`, потому что domain publish path не имеет count ceiling, а projection hard-rejects arrays >200 без attachment cursor. Pass 3/3 ещё не выполнен. Correction handoff и CI/acceptance запрещены до завершения Pass 3. [Review](stages/FINAL-CORRECTION-REVIEW.md).
+**Final correction #399 — coordinator source review завершён: HOLD.** Stable exact head `bf50d5671333fb426eb66a9732527a890c6717f8`. Pass 1/3 PASS (M-01–M-03), Pass 2/3 HOLD (M-05/M-06 closed, M-04 → FC-F01), Pass 3/3 PASS (M-07 + общий blast radius). После полного review остаётся ровно один confirmed current-task finding: **FC-F01 — valid post с >200 attachments непроходим через `read_topic`**. CI/acceptance не запускать. [Review](stages/FINAL-CORRECTION-REVIEW.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Следующая команда владельца активирует Миру на **Pass 3/3: M-07 + общий correction/whole-feature blast radius**. После завершения Pass 3 Мира агрегирует все confirmed findings в один correction package. CI/acceptance не запускать.
+Следующая bounded-подзадача — оформить и передать Лене **единый correction package FC-F01**. После нового stable head Мира повторяет source review всего исправления и его blast radius; только source-clean head получает coordinator CI/acceptance.
 
 ## Независимая финальная проверка
 
