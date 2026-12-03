@@ -265,3 +265,22 @@ This is an isolated jsdom lifecycle fixture. Existing P4 Chromium acceptance con
 - Current P4 Chromium acceptance continues to cover the original visible-document Complaint flow using real browser controls; this fixture change does not claim a production/browser algorithm change.
 - No arbitrary sleep/retry, timeout inflation, fake actionData, direct capability/domain mutation, manual product state injection or product behavior change is introduced.
 - **P4-F01 corrected-head source/blast-radius review: PASS. Open findings: 0.** Fresh coordinator `run:ci` and applicable `run:acceptance` are now allowed on unchanged exact `cc1e577d…`; no P4 PASS is claimed before both gates are analyzed.
+
+
+## Coordinator final gate — P4 PASS
+
+- Stable implementation head remained `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` throughout the renewed gates; accepted P3 base remains `8f1e204f4ec4a422e5313037655192782813af47`.
+- Coordinator source/blast-radius review for P4-F01 was already PASS with open findings 0 before execution.
+- `run:acceptance` → UI preview browser acceptance run `47014075097`: **SUCCESS** on exact head.
+  - all six P4 cases PASS, including visible-browser Complaint submit/review/note/decision;
+  - `page_errors=[]` and `unexpected_network=[]`;
+  - evidence artifact `ui-preview-browser-cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` preserved (artifact id `15674503654`).
+- `run:ci` → CI run `47014067566`: **SUCCESS** on exact head.
+  - `checks` job `143938994730`: SUCCESS;
+  - `database` job `143938995080`: SUCCESS.
+- Exact-head resolver/verified checkout PASS in both CI jobs. Migration/exact-head guards, lint, typecheck, P0 build/Chromium, P1 build/Chromium all PASS.
+- Full unit suite: **298/298 files, 3840/3840 tests PASS**. `app/ui-preview/p3/forum-interactions.test.tsx`: **59/59 PASS**; the corrected Complaint lifecycle completed under full CI load.
+- Production Build, UI-preview Build, migration metadata and Drizzle schema parity all PASS.
+- Database job passed PostgreSQL 17 migrations/constraints, schema/privilege/provisioning checks, Worker build/Hyperdrive smoke, Complaints HTTP smoke, AccountState and Owner smokes.
+- Commit workflow inventory for this exact head contains only the two expected one-shot control runs, CI and P4 browser acceptance. Opposite-label CI/browser runs are intentionally SKIPPED; both manual control runs SUCCESS. No additional acceptance workflow is applicable to this P4 diff.
+- **Coordinator result: P4 PASS on exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.** P4 is closed. Next bounded stage is P5, already assigned to Лёва. P5 implementation must start from this accepted P4 head and stop for a new coordinator checkpoint after author self-check.
