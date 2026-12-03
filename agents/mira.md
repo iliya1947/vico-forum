@@ -50,3 +50,5 @@
 30. Final correction M-01–M-07 оформлен единым пакетом и назначен Лене в существующем #399. Лена свободна от активной ChatGPT-control correction; Ада занята отдельным U5. Следующий gate — один stable exact head после полного исправления и author self-check, затем повторный coordinator source review без CI до source-clean.
 
 31. Final correction #399 stable exact `bf50d5671333fb426eb66a9732527a890c6717f8`: coordinator source review Pass 1/3 (M-01–M-03) **PASS**. M-01 MCP catalog contract, M-02 fresh protected projection release, M-03 independent bulk Move/dependency semantics source-closed; новых findings в их blast radius нет. Main `79c16e8...`, drift от implementation base только AGENTS/log. Следующий отдельный pass — M-04–M-06; CI не запускать.
+
+32. Final correction #399 exact `bf50d5671333fb426eb66a9732527a890c6717f8`: Pass 2/3 **HOLD**. M-05/M-06 source-closed; M-04 основная correction корректна, но same-class scan нашёл FC-F01: authoritative publish допускает >200 attachments на один post, а `read_topic` projection hard-rejects array >200 и не имеет attachment cursor, поэтому валидный post становится непроходим. Correction handoff отложен до Pass 3/3.
