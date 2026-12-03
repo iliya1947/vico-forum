@@ -196,6 +196,28 @@ describe("Stage H real preflight, native writers and atomic request receipts", (
     const progress = await store.inspectTaskProgress(prepared.taskId, grant);
     expect(progress?.steps.map(s => s.row?.outcome)).toEqual(Array(5).fill("committed"));
   });
+  it("rejects irreversible own-task complaint transitions before approval", async () => {
+    const c = await newCase(), a = await newCase();
+    const decisionId = await mcp.service.decide(owner, { caseId: a.caseId, expectedVersion: await version(a.caseId), operationId: crypto.randomUUID(), outcome: "confirmed", reasoning: "Initial decision" });
+    const appealId = await mcp.service.appeal(owner, { caseId: a.caseId, decisionId, operationId: crypto.randomUUID(), argument: "Appeal" });
+    const decision: Input = ["decide_complaint", { caseId: c.caseId, outcome: "confirmed", reasoning: "Decision" }];
+    const priority: Input = ["set_complaint_priority_override", { caseId: c.caseId, priority: 3 }];
+    const before = await facts();
+    for (const group of [
+      [decision, priority],
+      [decision, ["decide_complaint", { caseId: c.caseId, outcome: "not-confirmed", reasoning: "Second decision" }]],
+      [["resolve_complaint_appeal", { caseId: a.caseId, appealId, outcome: "upheld", reasoning: "First" }],
+        ["resolve_complaint_appeal", { caseId: a.caseId, appealId, outcome: "overturned", reasoning: "Second" }]],
+    ] as Input[][]) {
+      const rejected = await task([group]);
+      expect(rejected).toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
+      expect(rejected.result).toBeUndefined();
+    }
+    const accepted = await ready([[priority, decision]]);
+    expect(await facts()).toEqual(before);
+    expect(await dispatch(accepted, 0, 0)).toMatchObject({ status: "committed" });
+    expect(await dispatch(accepted, 0, 1)).toMatchObject({ status: "committed" });
+  });
   it("rejects cross-goal shared writes but permits independent Automatic readers in bulk", async () => {
     const a = await newCase(), b = await newCase(); const weights = (await mcp.service.readPrioritySettings(owner)).weights;
     expect((await task([[["set_complaint_priority_weights", { weights }]], [["set_complaint_priority_override", { caseId: a.caseId, priority: null }]]])).status).toBe("conflict");
