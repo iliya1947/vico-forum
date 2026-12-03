@@ -57,15 +57,16 @@
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — aggregate correction 3 / stable author handoff
+## User AI — final review 4 HOLD / FINAL-F02-R2
 
-- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, new stable exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, **102 commits / 137 cumulative paths**. Author baseline/current main — **`a678051c0403d1734a2aab649b3458c987b4cf22`**.
-- Review-3 **HOLD** относится к прежнему `0b14ca93`; [review](stages/user-ai/FINAL-COORDINATOR-REVIEW-3.md) сохранён. Business-Лёва одним commit исправил весь residual **FINAL-F02-R1 + FINAL-F07-R1**, проверил same-class effects и повторил assembled U1–U6 author source/contract/blast-radius pass. [Final author package / census / local evidence / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
-- Category теперь честно представлена как intermediate browse path, без section/create wording; actual Section/Help и final native currentness сохранены. Editor сериализует только loader-proven native public keys: new/private/hidden-only draft values остаются локально; canonical validation повторяется до retrieval и в final shared snapshot. Bounded256 directory overflow/unavailable → unknown; native Editor не ограничивается этим hint cap.
-- Source-closed Мирой F01-R1/F03/F04/F05/F06 сохранены. Rejected COMMIT-race и mandatory-decomposition hypotheses не возобновлялись.
-- Final local author evidence: unit **3577**, PostgreSQL **2157**, U2 **15/15**, U4/U5/U6, types/lint/schema check/production build **PASS**. Initial transient unit failures и точные local/external limits раскрыты в отчёте. GitHub CI/acceptance автор не запускал и не анализировал.
-- **Следующая — Business-Мира:** весь assembled exact-head review против then-current main; только SOURCE-CLEAN разрешает final coordinator runtime на том же head. После coordinator PASS — independent whole-feature reviewer, не участвовавший в реализации; Лёва как автор не eligible.
-- #406/#410/#414/#416/#419 remain closed/superseded. Implementation до нового package не менять. External Stage 6, Task #1/#3 и final permanent docs PR отдельно.
+- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, reviewed exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, 102 commits / 137 cumulative paths. Current main during review and final re-read — **`a678051c0403d1734a2aab649b3458c987b4cf22`**.
+- Business-Мира повторила assembled U1–U6 source/contract/blast-radius review после aggregate correction 3: полный 23-file correction delta, три новых cumulative paths, reverse consumers, accepted contracts, native loader/UI/DB boundaries и anti-confirmation cases. Decision: **HOLD**. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md).
+- **CLOSED at source level:** FINAL-F01-R1, FINAL-F03, FINAL-F04, FINAL-F05, FINAL-F06, **FINAL-F07-R1**. Direct category mislabel/create-overpromise part of FINAL-F02-R1 also corrected.
+- **FINAL-F02-R2 OPEN:** category с **0 usable child sections** всё ещё считается placement/no-hit browse destination. При create allow это тупик: CategoryView не имеет composer и выбрать следующий section невозможно, что нарушает D-31/PLAN “дать доступный путь создания”. Та же проблема есть в contextual placement.
+- Same-class currentness gap входит в F02-R2: late **1 usable section → 0** при неизменных category ID/name оставляет ту же DTO-card, поэтому текущая final equality не доказывает пригодность destination.
+- Business-Лёва owns **one correction FINAL-F02-R2**. Preserve all source-closed mechanisms; zero-section category must not terminate placement. Add no-hit/contextual allow+deny and late 1→0 regressions, repeat complete assembled author self-check, then hand one stable exact #403 head to Business-Мира.
+- Final coordinator CI/acceptance intentionally **not launched** on `d9c5011`. Only new SOURCE-CLEAN review permits final coordinator runtime.
+- #406/#410/#414/#416/#419 remain closed/superseded. Independent reviewer after coordinator PASS must not be Business-Лёва. External provider/binding/secret/cron/traffic remain owner-gated Stage 6.
 
 
 ## Зафиксированные три направления AI-блока
