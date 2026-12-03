@@ -697,7 +697,7 @@ def run():
         task_state = observe_publication(token, "read_task_status", {"taskId": pin["taskId"]})
         assert task_state["transport"] == "published"
         assert task_state["targets"] == [{"targetIndex": 0, "steps": [{"stepIndex": 0, "op": "pin_topic",
-            "commandId": receipt["commandId"], "status": "committed", "code": receipt["code"], "changed": True}]}]
+            "commandId": receipt["commandId"], "requestId": receipt["requestId"], "status": "committed", "code": receipt["code"], "changed": True}]}]
         assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is True
         events = pin_events()
         assert len(events) == 1 and events[0]["eventId"] == receipt["eventId"]
@@ -739,7 +739,33 @@ def run():
         def coords(task, target, step):
             return {"taskId": task["taskId"], "targetIndex": target, "stepIndex": step}
         def progress(task, bearer=None):
-            return observe_publication(bearer or token, "read_task_status", {"taskId": task["taskId"]})
+            # Status pages are capped by the worst-case GitHub repair cost.
+            # Reassemble by exact coordinates, including a target spanning pages.
+            args = {"taskId": task["taskId"]}
+            combined = None
+            seen = set()
+            priority = {"published": 0, "unavailable": 1, "pending": 2, "outcome-unknown": 3}
+            for _ in range(100):
+                value = observe_publication(bearer or token, "read_task_status", args)
+                assert value["taskId"] == task["taskId"]
+                if combined is None:
+                    combined = {**value, "targets": []}
+                assert value["mode"] == combined["mode"] and value.get("coverage") == combined.get("coverage")
+                if priority[value["transport"]] > priority[combined["transport"]]:
+                    combined["transport"] = value["transport"]
+                for group in value["targets"]:
+                    for step in group["steps"]:
+                        coordinate = (group["targetIndex"], step["stepIndex"])
+                        assert coordinate not in seen
+                        seen.add(coordinate)
+                        if not combined["targets"] or combined["targets"][-1]["targetIndex"] != group["targetIndex"]:
+                            combined["targets"].append({"targetIndex": group["targetIndex"], "steps": []})
+                        combined["targets"][-1]["steps"].append(step)
+                combined["nextCursor"] = value["nextCursor"]
+                if not value["nextCursor"]:
+                    return combined
+                args["cursor"] = value["nextCursor"]
+            raise AssertionError("Task status pagination did not terminate")
         def states(value):
             return [[step["status"] for step in group["steps"]] for group in value["targets"]]
         def is_pinned(target):
@@ -826,6 +852,15 @@ def run():
         assert retained["coverage"] == "receipts-only"
         assert states(retained) == [["committed", "stale"], ["committed"]]
         assert retained["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
+        # Two identical operations on distinct resources can be reconciled
+        # from taskId alone, even with a new read-only Owner grant.
+        for group, expected in [(retained["targets"][0], kept), (retained["targets"][1], independent)]:
+            step = group["steps"][0]
+            assert step["op"] == "pin_topic" and step["requestId"] == expected["requestId"]
+            assert "args" not in step and "preconditions" not in step
+            status = observe_publication(rebound, "read_request_status", {"requestId": step["requestId"]})
+            assert status["receipt"]["target"] == expected["target"]
+        assert kept["target"]["id"] != independent["target"]["id"]
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-e-rebound-minimal-receipts", flush=True)
 
