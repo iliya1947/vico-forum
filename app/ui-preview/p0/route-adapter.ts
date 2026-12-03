@@ -3,7 +3,7 @@ import { useActionData, useMatches, useParams, useRouteError, useRouteLoaderData
 import type { ActionFunctionArgs, DataStrategyFunction, MiddlewareFunction, RouteObject } from "react-router";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
 import { normalizePreviewEntryArgs, previewAction, previewLoader, type PreviewServerDelegate } from "./action-bridge";
-import { createScreenServerPipeline } from "./screen-server";
+import { createScreenServerPipeline, readScreenServerResult } from "./screen-server";
 
 /** Framework Mode gives route components props; Data Mode does not. */
 function withFrameworkComponentProps(id: string, Component: ComponentType<Record<string, unknown>>): ComponentType {
@@ -43,6 +43,7 @@ function createPreviewRoutes(
   mode: "screen" | "resource" = "screen",
   delegate?: PreviewServerDelegate,
 ): RouteObject[] {
+  if (mode === "screen" && !delegate) throw new Error("UI preview screen routes require a server delegate");
   const used = new Set<string>();
 
   function convert(descriptor: PreviewRouteDescriptor): RouteObject | null {
@@ -95,10 +96,10 @@ function createPreviewRoutes(
         Component: withFrameworkComponentProps(descriptor.id, module.default as ComponentType<Record<string, unknown>>),
       } : {}),
       ...(mode === "screen" && typeof module.clientLoader === "function"
-        ? { loader: previewLoader(descriptor.id, module, origin, delegate) }
+        ? { loader: previewLoader(descriptor.id, module, origin, delegate!) }
         : typeof normalizedLoader === "function" ? { loader: normalizedLoader } : {}),
       ...(mode === "screen" && typeof module.clientAction === "function"
-        ? { action: previewAction(descriptor.id, module, origin, delegate) }
+        ? { action: previewAction(descriptor.id, module, origin, delegate!) }
         : typeof normalizedAction === "function" ? { action: normalizedAction } : {}),
       ...(middleware.length ? { middleware } : {}),
       ...(typeof module.ErrorBoundary === "function"
@@ -145,13 +146,8 @@ export function createPreviewScreenAdapter(
   const runServer = createScreenServerPipeline(
     createPreviewResourceRoutes(manifest, modules, normalizeEntries, origin), normalizeEntries, origin,
   );
-  const delegate: PreviewServerDelegate = async (id, args) => {
-    const results = await runServer(args, [id]);
-    const error = Object.values(results).find(result => result.type === "error");
-    if (error) throw error.result;
-    if (!(id in results)) throw new Error("Preview server delegation did not resolve route: " + id);
-    return results[id]!.result;
-  };
+  const delegate: PreviewServerDelegate = async (id, args) =>
+    readScreenServerResult(await runServer(args, [id]), id, args.request.method);
   const routes = createPreviewRoutes(manifest, modules, normalizeEntries, origin, "screen", delegate);
   const dataStrategy: DataStrategyFunction = args => args.runClientMiddleware(async (entry) => {
     const load = entry.request.method === "GET" || entry.request.method === "HEAD";
@@ -163,7 +159,7 @@ export function createPreviewScreenAdapter(
       return typeof module?.[field] === "function" && typeof module[clientField] !== "function";
     });
     const [serverResults, clientResults] = await Promise.all([
-      direct.length ? runServer(entry, direct.map(match => match.route.id)) : {},
+      direct.length ? runServer(entry, direct.map(match => match.route.id)).then(result => result.results) : {},
       Promise.all(requested.filter(match => !direct.includes(match)).map(async match =>
         [match.route.id, await match.resolve()] as const)),
     ]);

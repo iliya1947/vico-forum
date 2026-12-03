@@ -1,4 +1,5 @@
-import type { ActionFunctionArgs, ClientActionFunctionArgs, ClientLoaderFunctionArgs, LoaderFunctionArgs } from "react-router";
+import { data, isRouteErrorResponse, type ActionFunctionArgs, type ClientActionFunctionArgs,
+  type ClientLoaderFunctionArgs, type DataStrategyResult, type LoaderFunctionArgs } from "react-router";
 
 // A middleware chain and its handlers receive the same normalized Request.
 // Cache by request and origin, not by context (which may outlive an action).
@@ -50,7 +51,27 @@ function cloneRequest(request: Request) {
   return clone;
 }
 
-export type PreviewServerDelegate = (id: string, args: ActionFunctionArgs) => Promise<unknown>;
+type DataValue = { type: "DataWithResponseInit"; data: unknown; init: ResponseInit | null };
+
+export function isDataValue(value: unknown): value is DataValue {
+  return !!value && typeof value === "object" && "type" in value
+    && value.type === "DataWithResponseInit" && "data" in value && "init" in value;
+}
+
+export type PreviewServerResult = { result: DataStrategyResult; status?: number };
+export type PreviewServerDelegate = (id: string, args: ActionFunctionArgs) => Promise<PreviewServerResult>;
+
+function unwrapServerResult({ result }: PreviewServerResult): unknown {
+  if (result.type === "error") throw result.result;
+  return result.result;
+}
+
+// Framework's singleFetchActionStrategy forwards the server status on the
+// final client result, unless the client explicitly supplied response metadata.
+function withActionStatus(value: unknown, status: number | undefined): unknown {
+  return status === undefined || value instanceof Response || isRouteErrorResponse(value) || isDataValue(value)
+    ? value : data(value, status);
+}
 
 /**
  * Generic Framework clientAction bridge for the embedded Data Router.
@@ -60,8 +81,8 @@ export type PreviewServerDelegate = (id: string, args: ActionFunctionArgs) => Pr
 export function previewAction(
   id: string,
   routeModule: Readonly<Record<string, unknown>>,
-  origin: () => string = () => window.location.origin,
-  delegate?: PreviewServerDelegate,
+  origin: () => string,
+  delegate: PreviewServerDelegate,
 ): (args: ActionFunctionArgs) => Promise<unknown> {
   const server = routeModule.action;
   const client = routeModule.clientAction;
@@ -72,6 +93,7 @@ export function previewAction(
     // separate Framework request with the same URL/pattern/context.
     const serverRequest = typeof server === "function" ? cloneRequest(local.request) : null;
     let response: Promise<unknown> | undefined;
+    let actionStatus: number | undefined;
     console.info("P0_ACTION_CHAIN_CLIENT", id);
     const args = {
       ...local,
@@ -80,18 +102,21 @@ export function previewAction(
         local.request.signal.throwIfAborted();
         console.info("P0_ACTION_CHAIN_SERVER", id);
         const serverArgs = { ...local, request: serverRequest };
-        const result: unknown = await (delegate ? delegate(id, serverArgs) : server(serverArgs));
-        const status = result instanceof Response ? result.status
-          : result && typeof result === "object" && "init" in result
-            && result.init && typeof result.init === "object" && "status" in result.init
-            ? result.init.status : 200;
-        const payload = result && typeof result === "object" && "data" in result ? result.data : null;
+        const serverResult = await delegate(id, serverArgs);
+        actionStatus = serverResult.status;
+        local.request.signal.throwIfAborted();
+        const payload = unwrapServerResult(serverResult);
         const error = payload && typeof payload === "object" && "error" in payload ? payload.error : null;
-        console.info("P0_ACTION_SERVER_RESULT", id, status, error);
-        return result;
+        console.info("P0_ACTION_SERVER_RESULT", id, actionStatus, error);
+        return payload;
       })(),
     } as ClientActionFunctionArgs;
-    return await client(args);
+    try {
+      return withActionStatus(await client(args), actionStatus);
+    } catch (error) {
+      if (local.request.signal.aborted) throw error;
+      throw withActionStatus(error, actionStatus);
+    }
   };
 }
 
@@ -99,8 +124,8 @@ export function previewAction(
 export function previewLoader(
   id: string,
   routeModule: Readonly<Record<string, unknown>>,
-  origin: () => string = () => window.location.origin,
-  delegate?: PreviewServerDelegate,
+  origin: () => string,
+  delegate: PreviewServerDelegate,
 ): (args: LoaderFunctionArgs) => Promise<unknown> {
   const server = routeModule.loader;
   const client = routeModule.clientLoader;
@@ -115,7 +140,9 @@ export function previewLoader(
         if (typeof server !== "function" || !serverRequest) throw new Error("Missing original loader on route: " + id);
         local.request.signal.throwIfAborted();
         const serverArgs = { ...local, request: serverRequest };
-        return delegate ? delegate(id, serverArgs) : server(serverArgs);
+        const result = await delegate(id, serverArgs);
+        local.request.signal.throwIfAborted();
+        return unwrapServerResult(result);
       })(),
     } as ClientLoaderFunctionArgs);
   };

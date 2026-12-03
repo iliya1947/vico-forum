@@ -1,13 +1,56 @@
-import { createStaticHandler, data, type ActionFunctionArgs, type DataStrategyResult,
+import { createStaticHandler, data, redirect, type ActionFunctionArgs, type DataStrategyResult,
   type RouteObject, type StaticHandlerContext } from "react-router";
-import { normalizePreviewEntryArgs } from "./action-bridge";
+import { isDataValue, normalizePreviewEntryArgs, type PreviewServerResult } from "./action-bridge";
 
 type Results = Record<string, DataStrategyResult>;
-type DataValue = { type: "DataWithResponseInit"; data: unknown; init: ResponseInit | null };
+type ScreenServerResult = { results: Results; response: Response; context?: StaticHandlerContext };
 
-function isDataValue(value: unknown): value is DataValue {
-  return !!value && typeof value === "object" && "type" in value
-    && value.type === "DataWithResponseInit" && "data" in value && "init" in value;
+function isRedirect(response: Response): boolean {
+  return [301, 302, 303, 307, 308].includes(response.status) && response.headers.has("Location");
+}
+
+/** The StaticHandler already parsed Responses and data() and converted thrown
+ * route errors. Delegate those values, not the raw Data Router transport
+ * results. The final middleware response supplies the request-wide status. */
+export async function readScreenServerResult(
+  { response, context }: ScreenServerResult, id: string, method: string,
+): Promise<PreviewServerResult> {
+  const success = (result: unknown): PreviewServerResult => ({ status: response.status, result: { type: "data", result } });
+  const failure = (result: unknown, status = response.status): PreviewServerResult =>
+    ({ status, result: { type: "error", result } });
+
+  if (isRedirect(response)) {
+    // Single Fetch communicates redirects in a 202 response and unwraps them
+    // into a thrown redirect. Keep the actual redirect status and routing flags.
+    const headers = new Headers();
+    if (response.headers.has("X-Remix-Revalidate") || response.headers.has("Set-Cookie")) headers.set("X-Remix-Revalidate", "yes");
+    if (response.headers.has("X-Remix-Reload-Document")) headers.set("X-Remix-Reload-Document", "yes");
+    if (response.headers.has("X-Remix-Replace")) headers.set("X-Remix-Replace", "yes");
+    return failure(redirect(response.headers.get("Location")!, { status: response.status, headers }), 202);
+  }
+
+  const loading = method === "GET" || method === "HEAD";
+  const missing = () => failure(new Error('No result found for routeId "' + id + '"'));
+  if ([204, 205].includes(response.status)) return loading ? missing() : success(undefined);
+
+  if (context) {
+    if (context.errors && Object.keys(context.errors).length) {
+      return failure(Object.hasOwn(context.errors, id) ? context.errors[id] : Object.values(context.errors)[0]);
+    }
+    const payloads = loading ? context.loaderData : context.actionData;
+    return payloads && Object.hasOwn(payloads, id) ? success(payloads[id]) : missing();
+  }
+
+  // An independent HTTP response from middleware did not carry route data.
+  // Framework treats a non-Single-Fetch HTTP error as a route error with its
+  // text body; an unrelated successful body is not a valid route payload.
+  if (response.status >= 400) {
+    return { result: { type: "error", result: {
+      status: response.status, statusText: response.statusText,
+      data: await response.text(), internal: false,
+    } } };
+  }
+  return { result: { type: "error", result: new Error("Unable to decode middleware response as route data") } };
 }
 
 /** A local screen request carries its native Data Router results out of band.
@@ -68,12 +111,12 @@ export function createScreenServerPipeline(
   routes: RouteObject[], normalizeEntries: boolean, origin: () => string,
 ) {
   const handler = createStaticHandler(routes);
-  return async (incoming: ActionFunctionArgs, ids: readonly string[]): Promise<Results> => {
+  return async (incoming: ActionFunctionArgs, ids: readonly string[]): Promise<ScreenServerResult> => {
     const args = normalizeEntries ? normalizePreviewEntryArgs(incoming, origin()) : incoming;
     args.request.signal.throwIfAborted();
     const selected = new Set(ids);
     const raw: Results = {};
-    let generated: { response: Response; results: Results; headers: Headers } | undefined;
+    let generated: { response: Response; results: Results; headers: Headers; context?: StaticHandlerContext } | undefined;
     const response = await handler.query(args.request, {
       requestContext: args.context,
       // Keep the raw index marker for the action target and the virtual hash
@@ -90,7 +133,7 @@ export function createScreenServerPipeline(
           [match.route.id, await match.resolve()] as const));
         for (const [id, result] of pairs) raw[id] = result;
         // StaticHandler may parse/consume a returned Response. Preserve the
-        // original for the Data Router and for the original client delegate.
+        // original for direct Data Router handlers. Delegates use parsed context.
         return Object.fromEntries(pairs.map(([id, result]) => [id, result.result instanceof Response
           ? { ...result, result: result.result.clone() } : result]));
       },
@@ -111,29 +154,32 @@ export function createScreenServerPipeline(
           }
         }
         const next = value instanceof Response ? value : middlewareResponse(value, results);
-        generated = { response: next, results, headers: new Headers(next.headers) };
+        generated = { response: next, results, headers: new Headers(next.headers),
+          ...(value instanceof Response ? {} : { context: value }) };
         return next;
       },
     });
     args.request.signal.throwIfAborted();
     if (!(response instanceof Response)) throw new Error("Preview server middleware did not return a Response");
-    const redirect = response.status >= 300 && response.status < 400 && response.headers.has("Location");
+    const redirected = isRedirect(response);
     if (generated && (generated.response === response
-      || (!redirect && response.body !== null && response.body === generated.response.body))) {
+      || (!redirected && response.body !== null && response.body === generated.response.body))) {
       if (!Object.keys(generated.results).length) throw new Error("Preview server query returned no handler result");
       const snapshot = generated;
       const entries = Object.entries(snapshot.results);
-      return Object.fromEntries(entries.map(([id, result]) => [id,
+      const results = Object.fromEntries(entries.map(([id, result]) => [id,
         applyMiddlewareResponse(result, snapshot.headers, snapshot.response.status, response, entries.length === 1)]));
+      return { results, response, context: snapshot.context };
     }
     // A server middleware short-circuited or replaced the response. Do not
     // return stale handler data. Redirects must also escape a client delegate.
-    return Object.fromEntries(ids.map((id, index) => {
+    const results = Object.fromEntries(ids.map((id, index) => {
       const result: DataStrategyResult = {
-        type: redirect ? "error" : "data",
+        type: redirected ? "error" : "data",
         result: index === 0 ? response : response.clone(),
       };
       return [id, result] as const;
     }));
+    return { results, response };
   };
 }

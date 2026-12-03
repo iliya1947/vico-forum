@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it, vi } from "vitest";
 import { resolve } from "node:path";
-import { createMemoryRouter, createStaticHandler, data, redirect, RouterContextProvider, type RouteObject, type LoaderFunctionArgs, type ClientLoaderFunctionArgs, type ClientActionFunctionArgs } from "react-router";
+import { createMemoryRouter, createStaticHandler, data, isRouteErrorResponse, redirect, RouterContextProvider, type RouteObject, type LoaderFunctionArgs, type ClientLoaderFunctionArgs, type ClientActionFunctionArgs, type ShouldRevalidateFunctionArgs } from "react-router";
 import routes from "../../routes";
 import { createPreviewRouteManifest } from "../build/route-manifest";
 import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "./route-adapter";
@@ -93,8 +93,8 @@ describe("P0 generated Data Router adaptation", () => {
         seen.push("client loader"); check(args);
         const result = await args.serverLoader();
         expect(await args.serverLoader()).toBe(result);
-        expect(result).toMatchObject({ data: "server", init: { status: 202 } });
-        return "client:server";
+        expect(result).toBe("server");
+        return "client:" + result;
       },
     });
     const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules, true, () => origin);
@@ -149,9 +149,11 @@ describe("P0 generated Data Router adaptation", () => {
     } finally { router.dispose(); }
   });
 
-  it("delegates clientAction once with a fresh body and preserves data status and middleware headers", async () => {
+  it("delegates clientAction once, exposes only the payload and forwards 422 after transforming it", async () => {
     const modules = fixtures();
     const seen: string[] = [];
+    const statuses: Array<number | undefined> = [];
+    const clientLoader = vi.fn(() => "client");
     modules.set("routes/locale-boundary", { default: dummy });
     modules.set("routes/topic", {
       default: dummy,
@@ -161,10 +163,15 @@ describe("P0 generated Data Router adaptation", () => {
         const response = await next();
         expect(response.status).toBe(422);
         expect(await response.clone().json()).toEqual({ accepted: "reply" });
+        expect(response.headers.get("X-Server")).toBe("yes");
         response.headers.set("X-Middleware", "yes");
         return response;
       }],
-      clientLoader: () => "client",
+      clientLoader,
+      shouldRevalidate: ({ actionStatus, defaultShouldRevalidate }: ShouldRevalidateFunctionArgs) => {
+        statuses.push(actionStatus);
+        return defaultShouldRevalidate;
+      },
       action: async (args: LoaderFunctionArgs) => {
         seen.push("server action");
         expect(args.request.headers.get("Origin")).toBe("https://preview.example");
@@ -174,13 +181,10 @@ describe("P0 generated Data Router adaptation", () => {
       clientAction: async (args: ClientActionFunctionArgs) => {
         seen.push("client action");
         expect((await args.request.formData()).get("message")).toBe("reply");
-        const result = await args.serverAction() as { data: unknown; init: ResponseInit };
+        const result = await args.serverAction() as { accepted: string };
         expect(await args.serverAction()).toBe(result);
-        expect(result.data).toEqual({ accepted: "reply" });
-        expect(result.init.status).toBe(422);
-        expect(new Headers(result.init.headers).get("X-Server")).toBe("yes");
-        expect(new Headers(result.init.headers).get("X-Middleware")).toBe("yes");
-        return result;
+        expect(result).toEqual({ accepted: "reply" });
+        return { message: result.accepted.toUpperCase() };
       },
     });
     const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules, true, () => "https://preview.example");
@@ -191,8 +195,131 @@ describe("P0 generated Data Router adaptation", () => {
       form.set("message", "reply");
       await router.navigate("/en/topics/item", { formMethod: "post", formData: form });
       expect(router.state.errors).toBeNull();
-      expect(router.state.actionData?.["routes/topic"]).toEqual({ accepted: "reply" });
+      expect(router.state.actionData?.["routes/topic"]).toEqual({ message: "REPLY" });
+      expect([...new Set(statuses)]).toEqual([422]);
+      expect(clientLoader).toHaveBeenCalledTimes(1);
       expect(seen).toEqual(["client action", "server middleware", "server action"]);
+    } finally { router.dispose(); }
+  });
+
+  it("decodes a returned JSON Response for the clientLoader without leaking its transport metadata", async () => {
+    const modules = fixtures();
+    modules.set("routes/locale-boundary", { default: dummy });
+    const payload = { data: "an application field", item: 3 };
+    modules.set("routes/topic", {
+      default: dummy,
+      loader: () => Response.json(payload, { status: 201 }),
+      clientLoader: async (args: ClientLoaderFunctionArgs) => {
+        const result = await args.serverLoader();
+        expect(result).toEqual(payload);
+        expect(await args.serverLoader()).toBe(result);
+        return result;
+      },
+    });
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules, true, () => "https://preview.example");
+    const router = createMemoryRouter(routes, { initialEntries: ["/en/topics/item"], dataStrategy });
+    try {
+      await vi.waitFor(() => expect(router.state.initialized).toBe(true));
+      expect(router.state.errors).toBeNull();
+      expect(router.state.loaderData["routes/topic"]).toEqual(payload);
+    } finally { router.dispose(); }
+  });
+
+  it.each([
+    { name: "returned text Response", server: () => new Response("accepted", { status: 201 }),
+      payload: "accepted", status: 201 },
+    { name: "returned JSON error-status Response", server: () => Response.json({ reason: "conflict" }, { status: 409 }),
+      payload: { reason: "conflict" }, status: 409 },
+    { name: "bodyless action", server: () => new Response(null, { status: 204 }),
+      payload: undefined, status: 204 },
+  ])("exposes $name as action payload and preserves its status", async ({ server, payload, status }) => {
+    const modules = fixtures();
+    modules.set("routes/locale-boundary", { default: dummy });
+    const action = vi.fn(server);
+    const observed: Array<number | undefined> = [];
+    modules.set("routes/topic", {
+      default: dummy, loader: () => "loaded", action,
+      shouldRevalidate: ({ actionStatus }: ShouldRevalidateFunctionArgs) => { observed.push(actionStatus); return false; },
+      clientAction: async (args: ClientActionFunctionArgs) => {
+        const value = await args.serverAction();
+        expect(value).toEqual(payload);
+        expect(await args.serverAction()).toBe(value);
+        return { transformed: true };
+      },
+    });
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules, true, () => "https://preview.example");
+    const router = createMemoryRouter(routes, { initialEntries: ["/en/topics/item"], dataStrategy });
+    try {
+      await vi.waitFor(() => expect(router.state.initialized).toBe(true));
+      await router.navigate("/en/topics/item", { formMethod: "post", formData: new FormData() });
+      expect(router.state.errors).toBeNull();
+      expect(router.state.actionData?.["routes/topic"]).toEqual({ transformed: true });
+      expect([...new Set(observed)]).toEqual([status]);
+      expect(action).toHaveBeenCalledTimes(1);
+    } finally { router.dispose(); }
+  });
+
+  it.each([
+    { name: "thrown Response", server: () => { throw Response.json({ reason: "denied" }, { status: 403, statusText: "Forbidden" }); },
+      status: 403, payload: { reason: "denied" } },
+    { name: "thrown data()", server: () => { throw data({ reason: "missing" }, { status: 404 }); },
+      status: 404, payload: { reason: "missing" } },
+  ])("exposes $name as a Framework route error to both client handlers", async ({ server, status, payload }) => {
+    const modules = fixtures();
+    const caught: unknown[] = [];
+    const check = (error: unknown) => {
+      expect(isRouteErrorResponse(error)).toBe(true);
+      expect(error).toMatchObject({ status, data: payload });
+      caught.push(error);
+    };
+    modules.set("routes/locale-boundary", { default: dummy });
+    const statuses: Array<number | undefined> = [];
+    modules.set("routes/topic", {
+      default: dummy, loader: server, action: server,
+      clientLoader: async (args: ClientLoaderFunctionArgs) => {
+        try { await args.serverLoader(); } catch (error) { check(error); return "recovered loader"; }
+        throw new Error("Expected server loader error");
+      },
+      clientAction: async (args: ClientActionFunctionArgs) => {
+        try { await args.serverAction(); } catch (error) { check(error); return "recovered action"; }
+        throw new Error("Expected server action error");
+      },
+      shouldRevalidate: ({ actionStatus }: ShouldRevalidateFunctionArgs) => { statuses.push(actionStatus); return false; },
+    });
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules, true, () => "https://preview.example");
+    const router = createMemoryRouter(routes, { initialEntries: ["/en/topics/item"], dataStrategy });
+    try {
+      await vi.waitFor(() => expect(router.state.initialized).toBe(true));
+      expect(router.state.errors).toBeNull();
+      expect(router.state.loaderData["routes/topic"]).toBe("recovered loader");
+      await router.navigate("/en/topics/item", { formMethod: "post", formData: new FormData() });
+      expect(router.state.errors).toBeNull();
+      expect(router.state.actionData?.["routes/topic"]).toBe("recovered action");
+      expect([...new Set(statuses)]).toEqual([status]);
+      expect(caught).toHaveLength(2);
+    } finally { router.dispose(); }
+  });
+
+  it("preserves a clientAction's explicit response status instead of overwriting it with the server status", async () => {
+    const modules = fixtures();
+    const statuses: Array<number | undefined> = [];
+    modules.set("routes/locale-boundary", { default: dummy });
+    modules.set("routes/topic", {
+      default: dummy, loader: () => "loaded", action: () => data("server", 422),
+      clientAction: async (args: ClientActionFunctionArgs) => {
+        expect(await args.serverAction()).toBe("server");
+        return data("client", 201);
+      },
+      shouldRevalidate: ({ actionStatus }: ShouldRevalidateFunctionArgs) => { statuses.push(actionStatus); return false; },
+    });
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules, true, () => "https://preview.example");
+    const router = createMemoryRouter(routes, { initialEntries: ["/en/topics/item"], dataStrategy });
+    try {
+      await vi.waitFor(() => expect(router.state.initialized).toBe(true));
+      await router.navigate("/en/topics/item", { formMethod: "post", formData: new FormData() });
+      expect(router.state.errors).toBeNull();
+      expect(router.state.actionData?.["routes/topic"]).toBe("client");
+      expect([...new Set(statuses)]).toEqual([201]);
     } finally { router.dispose(); }
   });
 
