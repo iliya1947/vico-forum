@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Aggregate correction R2-01…R2-06 — author handoff Лены.** Все шесть исправлений реализованы одним пакетом #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`; author source/blast-radius self-check завершён. [Correction package and author result](stages/FINAL-CORRECTION-2.md). Coordinator review/CI/acceptance и независимый review ещё не выполнены для этого head.
+**Final correction 2 coordinator review — Pass 1/3 завершён.** На #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` R2-01 и R2-02 source-closed: повторная выдача retained inspection/preparation проходит live native revalidation без замены immutable task/digest; `prepare_task` проверяет showability/52 KB ceiling всех targets до выдачи usable task. Проверены production release/replay/status paths, immutable manifest/createdBy reconstruction, cursor progress, byte/schema boundaries и соответствующий test/browser blast radius; новых current-task findings в этом pass нет. Whole-feature review ещё не завершён; CI/acceptance запрещены до общего SOURCE-CLEAN.
 
 ## Назначение
 
@@ -36,10 +36,11 @@
 6. Stage I coordinator checkpoint: **PASS** на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Main CI `46957673938` — SUCCESS; Forum-control same-head rerun job `143742974312` — SUCCESS; все 12 фактически запущенных sibling acceptance — SUCCESS. Первый Forum-control attempt не воспроизвёлся; его точная нижележащая причина secret-safe harness не раскрывает.
 7. Final correction predecessor `6ad83844780c81d7016752d651c1c7d2a8ecb907` был HOLD из-за FC-F02 (stale manual Move fixture).
 8. Final corrected head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`: **COORDINATOR PASS**. FC-F02 source-closed; CI `47030229458` SUCCESS; 21/21 applicable acceptance SUCCESS; failures отсутствуют.
+9. Final correction 2 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`: coordinator Pass 1/3 **PASS** for R2-01/R2-02. Source + blast-radius review found no new defect; full coordinator review remains incomplete, so no runtime gate yet.
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Провести новый whole-feature/source review и correction blast-radius #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` по [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md#author-result--r2-01r2-06--stable-exact-head), включая шесть R2 и указанные автором непроверенные runtime границы. Только SOURCE-CLEAN разрешает coordinator CI/acceptance; после coordinator PASS требуется независимый whole-feature review того же stable head. Stage 6 не активировать.
+**Следующая — Мира (ChatGPT-control), Pass 2/3.** Проверить R2-03 и R2-05 на #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` вместе с durable terminal/progress, independent-target continuation, receipts-only retention/rebind и identity/privacy blast radius. После завершения этого отдельного pass остановиться перед Pass 3/3. CI/acceptance не запускать до общего SOURCE-CLEAN. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
