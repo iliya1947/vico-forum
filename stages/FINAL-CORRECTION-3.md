@@ -92,3 +92,16 @@ Exact reviewed implementation head: `8300941444c1ba9599a381cc0cea77447c4340a9`.
 - Current `main` advanced by one commit touching only `AGENT_LOGIC_ERRORS.md`; applicable project/code contracts remain unchanged.
 
 **Coordinator source result: SOURCE-CLEAN.** CI/acceptance have not been run on this head yet. Next gate is coordinator-only runtime verification on the same stable exact head; independent whole-feature review remains after coordinator PASS.
+
+## Coordinator runtime result
+
+Runtime verification ran only after SOURCE-CLEAN and on the same stable implementation head `8300941444c1ba9599a381cc0cea77447c4340a9`.
+
+- Main CI run `47054967892`: **SUCCESS**.
+- Forum-control local OAuth Chromium acceptance `47054968212`: **SUCCESS**.
+- All 21 applicable connected/browser acceptance workflows: **SUCCESS**.
+- Duplicate workflow instances triggered by the second one-shot label were **SKIPPED** by workflow gating; no failure is hidden by those skips.
+- Final exact-head census: 24 SUCCESS total (2 Manual PR test controls + 1 Main CI + 21 applicable acceptance), 0 failed/cancelled/timed_out/action_required, 0 active.
+- #399 head stayed `8300941444c1ba9599a381cc0cea77447c4340a9`; `run:ci` and `run:acceptance` labels were automatically removed.
+
+**Final correction 3 coordinator result: PASS.** Next gate is a fresh independent whole-feature review of the entire A–I assembled feature on this exact head, not a fix-verification-only pass. Stage 6 remains inactive.
