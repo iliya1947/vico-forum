@@ -25,13 +25,14 @@ import { UserMeasureRestrictedError, withOwnerUserMeasureAdmission } from "../..
 import { effectivePermission } from "../../db/authorization-repository";
 import { isTopicFlagWriteRequest, isTopicFlagWriteTool, isPinWriteTool, isSolutionWriteTool, isSolutionPreparation, isLocaleWriteTool, isLocalePreparation, isVisibilityWriteTool, isVisibilityPreparation, isModerationPreparation, isDuplicatePreparation, isDuplicateWriteTool, isSignalPreparation, isSignalOutcome, isSignalEffect, validSignalEffect, preparedTopicHidden, topicWriteTargetKind, parseAffectedSignals, sameTopicState, topicFlagPermission, selectPreparedTopicFlag, type TopicPreparation, type TopicFlagWriteRequest } from "./pin-command.server";
 import { readPreparedTask, type PreparedManifest } from "./prepared-task.server";
+import { createdIdReference } from "./inspection-tool-contract";
 import { AuthLifecycleTransaction } from "../auth/lifecycle-transaction.server";
 import { ForumControlDenied, requireLockedForumControlGrant, type ForumControlGrant, type ForumControlScope } from "./delegation-admission.server";
 import { loadForumControlGrant, requireRegisteredClientResource } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import type { VerifiedRequestDelivery } from "./github-transport.server";
 import { canonicalJson, exactKeys, isReadTransportRequest, isRecord, isTransportUuid, readRequestDigest, type ReadTransportRequest } from "./transport-wire.server";
-import { forumControlScopes, type WriteToolName, type WriteStepInput } from "./write-tool-contract";
+import { attemptedTargetKind, forumControlScopes, type WriteToolName, type WriteStepInput } from "./write-tool-contract";
 
 type Connection = Pick<Client, "query">;
 const readScope = forumControlScopes.read;
@@ -126,6 +127,13 @@ function sameGrant(row: OverviewRequestRow, grant: ForumControlGrant): boolean {
 function sameStep(row: OverviewRequestRow, step: WriteStepInput): boolean {
   return row.commandId !== null && row.replayOf === null && row.taskId === step.taskId &&
     row.targetIndex === step.targetIndex && row.stepIndex === step.stepIndex;
+}
+
+type AttemptedTarget = { kind: string; id: string };
+function readAttemptedTarget(tool: WriteToolName, value: unknown): AttemptedTarget | null {
+  return exactKeys(value, ["kind", "id"]) && value.kind === attemptedTargetKind(tool) &&
+    typeof value.id === "string" && value.id.length > 0 && value.id.length <= 2048
+    ? { kind: value.kind, id: value.id } : null;
 }
 
 type TaskCommandRow = OverviewRequestRow & { result: unknown };
@@ -1051,14 +1059,14 @@ export class PostgresOverviewRequests {
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set input=null where id in (" +
       "select id from forum_control_request where expires_at<=clock_timestamp() and input is not null " +
-      "and not (tool in ('resolve_help_signal','move_topic') and command_id is not null and finished_at is null) " +
+      "and not (command_id is not null and finished_at is null) " +
       "order by expires_at limit 64 for update skip locked)");
-    await this.db.query("update forum_control_request set input=jsonb_build_object('signalKind',input->>'signalKind') where id in (" +
-      "select id from forum_control_request where expires_at<=clock_timestamp() and tool='resolve_help_signal' " +
-      "and command_id is not null and finished_at is null and input ? 'manifestDigest' " +
-      "order by expires_at limit 64 for update skip locked)");
-    await this.db.query("update forum_control_request set input=jsonb_build_object('moveVisibility',input->'moveVisibility') where id in (" +
-      "select id from forum_control_request where expires_at<=clock_timestamp() and tool='move_topic' " +
+    // After execution TTL retain only the attempted identity and existing
+    // operation-specific admission metadata until a negative receipt closes
+    // the command (or the ordinary receipt retention window ends).
+    await this.db.query("update forum_control_request set input=jsonb_strip_nulls(jsonb_build_object(" +
+      "'attemptedTarget',input->'attemptedTarget','signalKind',input->'signalKind','moveVisibility',input->'moveVisibility')) where id in (" +
+      "select id from forum_control_request where expires_at<=clock_timestamp() " +
       "and command_id is not null and finished_at is null and input ? 'manifestDigest' " +
       "order by expires_at limit 64 for update skip locked)");
     await this.db.query("update forum_control_request set artifact=null where id in (" +
@@ -1086,6 +1094,35 @@ export class PostgresOverviewRequests {
       if (row.commandId || row.replayOf || row.digest !== digest) throw new RequestIdConflict();
       return row;
     });
+  }
+
+  /** The validated manifest owns the attempted target. For a createdBy
+   * reference use only the already committed canonical producer command ID:
+   * the native role/measure creation uses that ID, not a result-supplied ID.
+   * This is correlation only; causal effect validation remains at execution. */
+  private async attemptedTarget(manifest: PreparedManifest, request: TopicFlagWriteRequest,
+    grant: ForumControlGrant): Promise<AttemptedTarget> {
+    const coordinate = request.arguments;
+    const step = manifest.targets[coordinate.targetIndex].steps[coordinate.stepIndex];
+    const tool = request.tool;
+    const kind = attemptedTargetKind(tool);
+    let id = step.target.id;
+    if (tool === "create_section") id = String(step.args.categoryId);
+    const reference = createdIdReference(tool, step.args);
+    if (reference && (kind === "role" || kind === "measure")) {
+      const index = manifest.targets[coordinate.targetIndex].steps.findIndex(candidate =>
+        candidate.inspectionId === reference.inspectionId && candidate.op === reference.producer);
+      const prior = index >= 0 && index < coordinate.stepIndex
+        ? await this.command({ ...coordinate, stepIndex: index }) : null;
+      if (!prior || !sameGrant(prior, grant) || prior.manifestDigest !== manifest.digest ||
+          prior.taskMode !== manifest.mode || prior.tool !== reference.producer ||
+          prior.outcome !== "committed" || !prior.finishedAt || !isTransportUuid(prior.commandId))
+        throw new TopicFlagWriteRejected("conflict", "created-target-predecessor-unavailable");
+      id = prior.commandId;
+    }
+    const target = readAttemptedTarget(tool, { kind, id });
+    if (!target) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
+    return target;
   }
 
   /** A unique durable task coordinate owns the canonical command and its
@@ -1125,10 +1162,11 @@ export class PostgresOverviewRequests {
         const signalKind = baseline && !isStructurePreparation(baseline) && !isMovePreparation(baseline) && isSignalPreparation(baseline) ? baseline.signalKind : undefined;
         const moveVisibility = baseline && isMovePreparation(baseline) ? moveRequiresVisibility(manifest, step, baseline) : undefined;
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
+        const attemptedTarget = await this.attemptedTarget(manifest, request, grant);
         await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
-          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) }),
+          grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, attemptedTarget, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) }),
           commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode]);
         canonical = await this.command(step);
       }
@@ -1277,7 +1315,8 @@ export class PostgresOverviewRequests {
 
   private async writeInput(row: OverviewRequestRow): Promise<{ request: TopicFlagWriteRequest; manifestDigest: string; signalKind?: HelpSignalKind; moveVisibility?: boolean }> {
     const input = (await this.db.query<{ input: unknown }>("select input from forum_control_request where id=$1", [row.id])).rows[0]?.input;
-    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest", ...(row.tool === "resolve_help_signal" ? ["signalKind"] : row.tool === "move_topic" ? ["moveVisibility"] : [])]) ||
+    if (!exactKeys(input, ["taskId", "targetIndex", "stepIndex", "manifestDigest", "attemptedTarget", ...(row.tool === "resolve_help_signal" ? ["signalKind"] : row.tool === "move_topic" ? ["moveVisibility"] : [])]) ||
+        !isTopicFlagWriteTool(row.tool) || !readAttemptedTarget(row.tool, input.attemptedTarget) ||
         (row.tool === "move_topic" && typeof input.moveVisibility !== "boolean") ||
         (row.tool === "resolve_help_signal" && !isHelpSignalKind(input.signalKind)) ||
         typeof input.manifestDigest !== "string" || input.manifestDigest.length !== 64 || !/^[0-9a-f]{64}$/.test(input.manifestDigest))
@@ -1297,8 +1336,16 @@ export class PostgresOverviewRequests {
     const moveVisibility = await this.storedMoveVisibility(claimed);
     if (fields.isHidden === true && moveVisibility !== true) throw new Error("Missing hidden Move admission");
     if (fields.signalKind !== undefined && fields.signalKind !== signalKind) throw new Error("Canonical signal kind changed");
+    let attemptedTarget: AttemptedTarget | undefined;
+    if (status !== "committed") {
+      const raw = (await this.db.query<{ target: unknown }>(
+        "select input->'attemptedTarget' as target from forum_control_request where id=$1", [claimed.id])).rows[0]?.target;
+      const target = isTopicFlagWriteTool(claimed.tool) ? readAttemptedTarget(claimed.tool, raw) : null;
+      if (!target) throw new Error("Missing canonical attempted target");
+      attemptedTarget = target;
+    }
     const result = { requestId: claimed.id, taskId: claimed.taskId, commandId: claimed.commandId,
-      op: claimed.tool, status, code, ...fields, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) };
+      op: claimed.tool, status, code, ...fields, ...(attemptedTarget ? { attemptedTarget } : {}), ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) };
     return (await this.db.query<OverviewRequestRow>(
       "update forum_control_request set finished_at=clock_timestamp(),outcome=$2,outcome_code=$3,result=$4::jsonb,input=null " +
       "where id=$1 and command_id=$5 and replay_of is null and accepted_at is not null and started_at is not null " +
@@ -1780,7 +1827,10 @@ export class PostgresOverviewRequests {
           payload.op !== row.tool || payload.status !== row.outcome || payload.code !== row.code) return null;
       const receipt = { requestId: row.id, taskId: row.taskId, commandId: row.commandId,
         op: row.tool, status: row.outcome, code: row.code };
-      if (row.outcome !== "committed") return receipt;
+      if (row.outcome !== "committed") {
+        const attemptedTarget = readAttemptedTarget(row.tool, payload.attemptedTarget);
+        return attemptedTarget ? { ...receipt, attemptedTarget } : null;
+      }
       if (isComplaintWriteTool(row.tool)) {
         const effect = complaintReceipt(row.tool, payload);
         return effect ? { ...receipt, ...effect } : null;
