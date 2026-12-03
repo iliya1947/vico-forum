@@ -7,7 +7,9 @@ import type { WriteToolName } from "./write-tool-contract";
 import type { ReadToolName } from "./read-tool-contract";
 
 const adminReads = (Object.keys(readProjections) as Exclude<ReadToolName, "read_admin_overview">[]).map(name =>
-  readToolDescriptor(name, "Read the forum " + name.replace(/^(read|list|inspect)_/, "").replaceAll("_", " ") + " projection.",
+  readToolDescriptor(name, name === "read_topic" ?
+    "Read the forum topic projection. Follow nextCursor until null. A post repeated at the start of a continuation page contains the next slice of its attachments, not another post; combine by post ID and append those attachment identities. If a continuation is rejected because the post changed or became hidden, restart the topic read." :
+    "Read the forum " + name.replace(/^(read|list|inspect)_/, "").replaceAll("_", " ") + " projection.",
     projectionSchema(readProjections[name])));
 const inspections = inspectionToolNames.map(name => inspectionToolDescriptor(name.slice(8) as WriteToolName));
 
