@@ -2,13 +2,11 @@
 
 # Лёва
 
-## User AI — U5 correction 3 передан / U6 blocked
+## User AI — U5 accepted / U6 active
 
-Техническая эскалация всего F07–F09 завершена. Код #416 опубликован; подробный отчёт и передача Мире опубликованы с разрешения владельца от 03.12.2026. Stable exact head draft #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`. Исходный U5 head и предыдущие corrections — история в [U5-RESULT.md](../stages/user-ai/U5-RESULT.md).
+Business-Мира приняла U5 на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130, database и dedicated U5 connected #4 — PASS; 22/22 фактически исполнявшихся acceptance workflows SUCCESS. [Final U5 review](../stages/user-ai/U5-REVIEW.md).
 
-Whole U1–U5 author self-check и полный local connected F03 завершены; runtime причины F09 установлены. Full PG **126 files / 2094 tests PASS**; application suite **3521 tests** с одним initial failure и последующим **15/15 PASS** всего failed file. Source map, точные версии, schema/privilege/build checks и все evidence limits: [correction 3](../stages/user-ai/U5-RESULT.md#correction-3).
-
-Следующая — **Business-Мира**, действующий координатор User AI: новый full exact-head source checkpoint, затем применимые coordinator checks. Я не присваиваю собственной работе coordinator PASS. U6 blocked; production/provider activation и задачи #1/#3 не изменены.
+Текущая задача Лёвы — **U6 implementation** в draft #419, branch `feature/user-ai-u6`, empty setup `ca3b7495d2cfe120333039efc476630ecc7da444`, base exact accepted U5. Business-Мира остаётся координатором. Production/provider activation и задачи #1/#3 не изменены.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
