@@ -1,8 +1,8 @@
 import { createElement, type ComponentType } from "react";
 import { useActionData, useMatches, useParams, useRouteError, useRouteLoaderData } from "react-router";
-import type { ActionFunctionArgs, RouteObject } from "react-router";
+import type { ActionFunctionArgs, MiddlewareFunction, RouteObject } from "react-router";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
-import { normalizePreviewActionRequest, previewAction } from "./action-bridge";
+import { normalizePreviewEntryArgs, previewAction, previewLoader } from "./action-bridge";
 
 /** Framework Mode gives route components props; Data Mode does not. */
 function withFrameworkComponentProps(id: string, Component: ComponentType<Record<string, unknown>>): ComponentType {
@@ -37,8 +37,9 @@ function withFrameworkErrorBoundaryProps(
 export function createPreviewDataRoutes(
   manifest: PreviewRouteDescriptor,
   modules: ReadonlyMap<string, Record<string, unknown>>,
-  normalizeActions = false,
+  normalizeEntries = true,
   origin: () => string = () => window.location.origin,
+  mode: "screen" | "resource" = "screen",
 ): RouteObject[] {
   const used = new Set<string>();
 
@@ -54,33 +55,36 @@ export function createPreviewDataRoutes(
       return null;
     }
     used.add(descriptor.id);
-    // Framework clientLoader has no direct Data Router export; dropping it would
-    // silently change the production loader contract.
-    if (module.clientLoader !== undefined) {
-      throw new Error("UI preview cannot adapt Framework clientLoader: " + descriptor.id);
-    }
     const hasComponent = typeof module.default === "function";
     const isResource = !hasComponent && !children.length
       && (typeof module.loader === "function" || typeof module.action === "function");
     if (!hasComponent && !isResource) {
       throw new Error("UI preview route lacks real component or resource handler: " + descriptor.id);
     }
-    for (const field of ["loader", "action", "clientAction"] as const) {
+    for (const field of ["loader", "action", "clientAction", "clientLoader"] as const) {
       if (module[field] !== undefined && typeof module[field] !== "function") {
         throw new Error("UI preview route has invalid " + field + ": " + descriptor.id);
       }
     }
-    if (module.middleware !== undefined && !Array.isArray(module.middleware)) {
-      throw new Error("UI preview route has invalid middleware: " + descriptor.id);
-    }
-
-    const serverAction = module.action;
-    const normalizedAction = typeof serverAction === "function" && normalizeActions
-      ? (args: ActionFunctionArgs) => {
-        const request = normalizePreviewActionRequest(args.request, origin());
-        return serverAction({ ...args, request, url: new URL(request.url) });
+    for (const field of ["middleware", "clientMiddleware"] as const) {
+      const chain = module[field];
+      if (chain !== undefined && (!Array.isArray(chain) || !chain.every(handler => typeof handler === "function"))) {
+        throw new Error("UI preview route has invalid " + field + ": " + descriptor.id);
       }
-      : serverAction;
+    }
+    const normalize = (handler: unknown) => typeof handler === "function" && normalizeEntries
+      ? (args: ActionFunctionArgs) => handler(normalizePreviewEntryArgs(args, origin()))
+      : handler;
+    const normalizedAction = normalize(module.action);
+    const normalizedLoader = normalize(module.loader);
+    // The screen router executes each registered chain once. Static resource
+    // dispatch has no client middleware or client handlers.
+    const middleware = [
+      ...(mode === "screen" ? (module.clientMiddleware as MiddlewareFunction[] | undefined) ?? [] : []),
+      ...((module.middleware as MiddlewareFunction[] | undefined) ?? []),
+    ].map(handler => normalizeEntries
+      ? ((args, next) => handler(normalizePreviewEntryArgs(args, origin()), next)) as MiddlewareFunction
+      : handler);
 
     const route = {
       id: descriptor.id,
@@ -90,11 +94,13 @@ export function createPreviewDataRoutes(
       ...(hasComponent ? {
         Component: withFrameworkComponentProps(descriptor.id, module.default as ComponentType<Record<string, unknown>>),
       } : {}),
-      ...(typeof module.loader === "function" ? { loader: module.loader } : {}),
-      ...(typeof module.clientAction === "function"
+      ...(mode === "screen" && typeof module.clientLoader === "function"
+        ? { loader: previewLoader(descriptor.id, module, origin) }
+        : typeof normalizedLoader === "function" ? { loader: normalizedLoader } : {}),
+      ...(mode === "screen" && typeof module.clientAction === "function"
         ? { action: previewAction(descriptor.id, module, origin) }
         : typeof normalizedAction === "function" ? { action: normalizedAction } : {}),
-      ...(module.middleware ? { middleware: module.middleware } : {}),
+      ...(middleware.length ? { middleware } : {}),
       ...(typeof module.ErrorBoundary === "function"
         ? {
           ErrorBoundary: withFrameworkErrorBoundaryProps(
