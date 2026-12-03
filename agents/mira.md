@@ -1,13 +1,20 @@
-# agents/Миры.md — личная рабочая память Миры
+# Мира — UI progress preview
 
-- Service PR #369; canonical PLAN.md; P0–P5 coordinator PASS.
-- Final combined implementation PR #373 stable exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`, target current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
-- Leva final assembly + author self-check complete; GitHub CI/acceptance not launched by Leva.
-- **Whole-feature review decomposed into 5 complete parts; no finding is handed off until all five are finished.**
-- **Part 1/5 PASS — assembly/current-main integrity + responsive classification.** Final merge parents are accepted P5 + current main. P5→final changes only AGENTS.md and AGENT_LOGIC_ERRORS.md; accepted implementation tree preserved.
-- RU owner header overflow at 703/704 under long-name stress is independently classified **external current-Stage UI/UX defect, not #369 defect**: auth-controls/forum UI are byte-identical to main; only styles delta is unrelated virtual-resource-download rules; author also reproduced on unchanged main. It does not block this preview task. External observation count 1; current-task findings 0.
-- **Part 2/5 PASS — complete production/shared-neutral-seam review: 150 changed files.** Error/validation identity extraction, structural repository ports, browser/provider/address defaults, attachment/resource seams, root document extraction and all product-touch race/link changes reviewed; production defaults/permissions/schema/runtime authority preserved. Current-task findings remain 0.
-- **Part 3/5 PASS — P0–P1 route/runtime/transport foundation.** Generated route/module/export barriers, Framework Data Router adaptation, fresh request contexts, action Origin normalization, local fetch/XHR redirect/abort/reset semantics, Pages codec/history/browser-address, document adapter, attachment/resource boundaries and browser import graph were reviewed. Current route/caller scan found no loader-origin or API/native-asset escape defect. Current-task findings remain 0.
-- **Part 4/5 PASS — P2–P3 connected baseline/capabilities/interactions.** Stable actor/Owner/domain facts, exact production context inventory, auth/session/RBAC, forum/complaints/measures/settings/structure/attachments/localization and Owner monitoring boundaries reviewed. Current generated route/action inventories are exact. The full 3203-line P3 interaction matrix was read to EOF; 40 real-screen interaction cases cover the product surface without parallel handlers or fake completed external outcomes. Current-task findings remain 0.
-- **Part 5/5 PASS — P4–P5 build/publication/browser + final stale/blast-radius scan.** Final P4/P5 tree is byte-identical to accepted P5; one canonical public entry remains; old Preview product/P3 public entry are absent; build/export/browser-graph guards, exact-source provenance, main-only publication, cache-key contract, anti-drift and canonical browser/controller coverage were revalidated. Full 286-file patch stale scan found no legacy Preview layer reintroduced. Current-task findings remain 0; external observation remains 1.
-- **Final coordinator PASS on #373 exact `e5159bc6…`.** Source review 5/5 PASS; CI `47051573467` checks/database SUCCESS with 298/298 files and 3832/3832 tests; exact provenance PASS; CI Chromium 7/7. UI-preview acceptance `47051573630` SUCCESS 7/7, zero page errors/unexpected network. All 20 applicable connected acceptance workflows SUCCESS. Main subsequently added one line only to `AGENT_LOGIC_ERRORS.md`; current AGENTS was reread and this non-implementation/log-only movement does not require a new cycle. Open current-task findings 0. Next: independent whole-feature reviewer other than Leva on the same implementation head → owner merge → P6.
+## Current coordinator state
+
+Final implementation PR #373 corrected head reviewed in Part 1/3:
+
+`1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`
+
+Result: **HOLD**.
+
+Open current-task findings:
+- FC-R1-F01 — server Framework middleware is incorrectly mixed into Data Router/client middleware instead of wrapping the local server handler/delegation pipeline.
+- FC-R1-F02 — root Layout anti-drift guard does not fail when Layout is removed entirely.
+
+Detailed evidence and done criteria:
+`stages/FINAL-CORRECTION-COORDINATOR-PART1.md`.
+
+The other 9 mandatory correction items are source-level closed in Part 1. No fresh CI/acceptance has been launched. Part 2/3 do not start until both findings are corrected and Part 1 is rechecked.
+
+Next separate action: hand both findings to Lena as one correction package.
