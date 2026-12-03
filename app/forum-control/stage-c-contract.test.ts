@@ -11,6 +11,8 @@ import { createPreflight } from "./preflight.server";
 import { emptyComplaintPreparation } from "../../db/complaint-command";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { readResultByteLimit } from "./read-result-limits";
+import { forumControlScopes } from "./write-tool-contract";
+import type { HelpSignalPreparation, TopicFlagPreparation } from "../../db/forum-repository";
 
 const id = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
 const request = (tool: string, args: Record<string, unknown>) => ({ version: 1 as const, tool, requestId: id, arguments: args });
@@ -116,25 +118,32 @@ describe("Final preparation projection and pagination regressions", () => {
   function fixture() {
     const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
       clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
-      repositoryId: "repo", scopes: ["forum-control:read"], revokedAt: null };
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
     const artifacts = new Map<string, { tool: string; artifact: Record<string, unknown> }>();
     let visible = true;
+    const flags = (topicId: string): TopicFlagPreparation => ({
+      topicId, titleRevisionId: "revision-" + topicId, sectionId: "section",
+      visibilityVersion: 0, locationVersion: "0", isPinned: false, pinPosition: "0",
+      isClosed: false, closureVersion: 0, isSolved: false, bestAnswerPostId: null, solutionVersion: 0,
+    });
     const reads = {
       authorization: { forUser: () => ({ has: async () => true }) },
-      forum: { readTopicFlagPreparation: async (topicId: string) => ({
-        topicId, titleRevisionId: "revision-" + topicId, sectionId: "section",
-        visibilityVersion: 0, locationVersion: "0", isPinned: false, pinPosition: "0",
-        isClosed: false, closureVersion: 0, isSolved: false, bestAnswerPostId: null, solutionVersion: 0,
-      }) },
+      forum: { readTopicFlagPreparation: async (topicId: string) => flags(topicId) },
       complaintPreparation: async (_actor: string, _op: string, args: Record<string, unknown>) => ({
         ...emptyComplaintPreparation, caseId: args.caseId, caseVersion: 1, caseState: "open",
         targetId: "complaint-target", recipientCount: 1, reasons: '["spam"]',
       }),
-      helpSignal: { prepare: async () => visible ? {
-        topicId: "help-topic", signalId: "signal", signalKind: "solution-outdated",
-        signalOriginalId: null, signalOutcome: "accepted", signalEffect: "outdated",
+      helpSignal: { prepare: async (): Promise<HelpSignalPreparation | undefined> => visible ? {
+        ...flags("help-topic"), isSolved: true, bestAnswerPostId: "answer",
+        signalId: "signal", signalKind: "solution-outdated", signalPostId: "answer",
+        signalPostRevisionId: "answer-revision", signalPostVisibilityVersion: 0,
+        signalOriginalId: null, signalOriginalTitleRevisionId: null, signalOriginalVisibilityVersion: null,
+        signalOriginalLocationVersion: null, signalOriginalDuplicatePosition: null,
+        signalDuplicatePosition: "0", signalNeedsDetails: false, signalModerationStatus: null,
+        signalModerationReason: null, signalModerationReasonKind: null, signalModerationPosition: "0",
+        signalOutcome: "accepted", signalEffect: "outdated",
         signalReason: "private signal explanation", affectedSignalIds: "[]",
-      } : null },
+      } : undefined },
     } as unknown as ReturnType<typeof createCanonicalReads>;
     const plan = createPreflight(reads, "test-secret");
     const get = async (id: string, current: ForumControlGrant) => current.id === grant.id ? artifacts.get(id) ?? null : null;
