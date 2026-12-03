@@ -280,7 +280,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
       const page = await forum.readHelpAttentionCases(group, { signalKinds: [
         ...(needs ? ["needs-details" as const] : []),
         ...(solution ? ["needs-review" as const, "solution-outdated" as const] : []),
-        ...(duplicate ? ["duplicate" as const] : [])], appeals: duplicate }, numberPage(position));
+        ...(duplicate ? ["duplicate" as const] : [])], appeals: duplicate }, numberPage(position), "signals");
       return resultPage(page, page.hasMore ? page.page + 1 : null);
     },
     read_attention_security: async (actor, _args, position) => {
