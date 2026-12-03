@@ -14,6 +14,31 @@ const helperExports: Readonly<Record<string, readonly string[]>> = {
   "routes/settings": ["settingsPrivateHeaders"],
 };
 
+// Only this Framework-owned document shell is intentionally adapted rather than
+// mounted. Reject changes to its structure; shared product UI belongs in App
+// or an ordinary route. Compare the declaration's tokens, not file formatting.
+const supportedRootLayout = "export function Layout({ children }: { children: ReactNode }) {\n  const documentLocale = rootDocumentLocale(useMatches());\n  return (\n    <html lang={documentLocale.lang} dir={documentLocale.dir} suppressHydrationWarning>\n      <head>\n        <meta charSet=\"utf-8\" />\n        <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n        <Meta />\n        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />\n        <Links />\n      </head>\n      <body>{children}<ScrollRestoration /><Scripts /></body>\n    </html>\n  );\n}";
+function layoutTokens(source: ts.SourceFile, node: ts.Node): string {
+  const tokens: string[] = [];
+  function visit(value: ts.Node) {
+    const children = value.getChildren(source);
+    if (children.length) children.forEach(visit);
+    else if (value.kind !== ts.SyntaxKind.JsxText || value.getText(source).trim()) {
+      const text = value.getText(source);
+      if (text.trim()) tokens.push(String(value.kind) + ":" + text);
+    }
+  }
+  visit(node);
+  return JSON.stringify(tokens);
+}
+function assertRootLayout(source: ts.SourceFile) {
+  const expected = ts.createSourceFile("root.tsx", supportedRootLayout, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const layout = source.statements.find(node => ts.isFunctionDeclaration(node) && node.name?.text === "Layout");
+  if (!layout || layoutTokens(source, layout) !== layoutTokens(expected, expected.statements[0]!)) {
+    throw new Error("UI preview cannot adapt changed root Layout: move shared UI into root App or update the document adapter explicitly");
+  }
+}
+
 /** Validate source exports before bundling: optimized dynamic-import chunks
  * may also expose minified internal exports needed by other shared modules.
  * Those are not Framework contracts and must not be inspected as such. */
@@ -43,6 +68,7 @@ export function assertPreviewRouteExports(id: string, file: string, text: string
       else throw new Error("UI preview cannot inspect route export: " + id);
     }
   }
+  if (id === "root" && names.includes("Layout")) assertRootLayout(source);
   for (const name of names) {
     if (!supportedExports.has(name) && !helperExports[id]?.includes(name)) {
       throw new Error("UI preview cannot adapt route export " + name + ": " + id);
