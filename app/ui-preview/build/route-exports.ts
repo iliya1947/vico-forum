@@ -1,7 +1,7 @@
 import ts from "typescript";
 
 const supportedExports = new Set([
-  "default", "loader", "action", "clientAction", "middleware", "ErrorBoundary",
+  "default", "loader", "action", "clientLoader", "clientAction", "middleware", "clientMiddleware", "ErrorBoundary",
   "handle", "shouldRevalidate", "meta", "links", "headers",
 ]);
 const helperExports: Readonly<Record<string, readonly string[]>> = {
