@@ -20,12 +20,17 @@ const cost = { sql: 0, ingress: 0, github: 0, jwks: 0, fixture_sql: 0, fixture_i
 const fixtureCostScope = new AsyncLocalStorage<boolean>();
 // Request-scoped, disposable fixture only. Simulate loss of the canonical
 // category source without failing OAuth, receipt storage or GitHub delivery.
-const fixtureCategoryOutage = new AsyncLocalStorage<boolean>();
+const fixtureReadOutage = new AsyncLocalStorage<"category" | "retained" | null>();
 const nativeQuery = Client.prototype.query;
 Client.prototype.query = function(this: Client, ...args: unknown[]) {
   if (fixtureCostScope.getStore()) cost.fixture_sql++; else cost.sql++;
-  if (fixtureCategoryOutage.getStore() && typeof args[0] === "string" && /\bfrom forum_categories\b/.test(args[0]))
+  if (fixtureReadOutage.getStore() === "category" && typeof args[0] === "string" && /\bfrom forum_categories\b/.test(args[0]))
     return Promise.reject(Object.assign(new Error("Fixture canonical category source unavailable"), { code: "57014" }));
+  // Simulate an unavailable retained result while the request metadata and
+  // verified receipt remain readable. Do not mutate the actual stored row.
+  if (fixtureReadOutage.getStore() === "retained" && typeof args[0] === "string" &&
+      args[0].startsWith("select result,input from forum_control_request where id=$1"))
+    return Promise.resolve({ rows: [], rowCount: 0 });
   return Reflect.apply(nativeQuery, this, args);
 } as typeof Client.prototype.query;
 
@@ -162,12 +167,13 @@ export default {
           const jwk = await crypto.subtle.exportKey("jwk", (await actionsKeys()).publicKey);
           return Response.json({ keys: [{ ...jwk, kid: "local-actions", use: "sig", alg: "RS256" }] });
         } } });
-      const categoryOutage = (source: Request) => source.headers.get("X-Fixture-Category-Outage") === secret;
+      const readOutage = (source: Request) => source.headers.get("X-Fixture-Category-Outage") === secret
+        ? "category" : source.headers.get("X-Fixture-Retained-Outage") === secret ? "retained" : null;
       if (isForumControlIngress(url.pathname))
-        return fixtureCategoryOutage.run(categoryOutage(request), () => ingress(request, task => ctx.waitUntil(task)));
+        return fixtureReadOutage.run(readOutage(request), () => ingress(request, task => ctx.waitUntil(task)));
 
       async function transport(source: Request, endpoint: "request" | "status", body: object) {
-        const response = await fixtureCategoryOutage.run(categoryOutage(source), () =>
+        const response = await fixtureReadOutage.run(readOutage(source), () =>
           ingress(new Request(origin + "/api/forum-control/" + endpoint, {
             method: "POST", headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
             body: JSON.stringify(body),
