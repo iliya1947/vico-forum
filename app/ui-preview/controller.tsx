@@ -3,23 +3,19 @@ import { createRoot } from "react-dom/client";
 import source from "virtual:vico-ui-preview-source";
 import { previewBuildKey } from "./build-key";
 import { createPagesAddressCodec, validatePreviewVirtualPath } from "./p0/pages-address";
-import { P3_ACTORS, P3_SCENARIOS, p3Identity } from "./p3/scenarios";
+import { P3_ACTORS, P3_SCENARIOS, type parseP3Bootstrap } from "./p3/scenarios";
 import { readThemePreference, type ThemePreference } from "../theme";
 import "../styles.css";
 import "./preview.css";
 
 const buildKey = previewBuildKey();
 
-function initialSelection() {
-  const url = new URL(location.href);
-  const { actor, scenario } = p3Identity(url);
-  const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" }, buildKey);
-  if (url.search) url.searchParams.set("embed", "1");
-  return { actor, scenario, path: codec.fromUrl(url) };
-}
+type Selection = Pick<ReturnType<typeof parseP3Bootstrap>, "actor" | "scenario" | "path">;
+type ActiveLocale = { tag: string; nativeName: string };
 
-function Controller() {
-  const [selection, setSelection] = useState(initialSelection);
+function Controller({ initial }: { initial: Selection }) {
+  const [selection, setSelection] = useState(initial);
+  const [activeLocales, setActiveLocales] = useState<ActiveLocale[]>([]);
   const [boot, setBoot] = useState(() => ({ ...selection, generation: 0 }));
   const [pathInput, setPathInput] = useState(selection.path);
   const [pathError, setPathError] = useState("");
@@ -55,6 +51,11 @@ function Controller() {
       try { path = validatePreviewVirtualPath(event.data.path); } catch { return; }
       setSelection(value => value.path === path ? value : { ...value, path });
       setPathInput(path);
+      if (Array.isArray(event.data.activeLocales)) {
+        setActiveLocales(event.data.activeLocales.filter((value: unknown): value is ActiveLocale =>
+          !!value && typeof value === "object" && "tag" in value && typeof value.tag === "string"
+          && "nativeName" in value && typeof value.nativeName === "string"));
+      }
     };
     window.addEventListener("message", receive);
     return () => window.removeEventListener("message", receive);
@@ -68,6 +69,7 @@ function Controller() {
     // synchronously before its document is detached, including an unfinished boot.
     frame.current?.contentWindow?.dispatchEvent(new Event("pagehide"));
     setReady(false);
+    setActiveLocales([]);
     setSelection(next);
     setPathInput(next.path);
     setBoot(value => ({ ...next, generation: value.generation + 1 }));
@@ -81,7 +83,9 @@ function Controller() {
       setPathError("Enter an absolute forum path, for example /en/topics/p0-preview-topic.");
     }
   };
-  const locale = /^\/(en|ru|he)(?:\/|$)/u.exec(selection.path)?.[1] ?? "en";
+  const virtualUrl = new URL(selection.path, location.origin);
+  const firstSegment = virtualUrl.pathname.split("/")[1];
+  const locale = activeLocales.find(value => value.tag === firstSegment)?.tag ?? "";
   return <main className="preview-controller">
     <header className="preview-toolbar">
       <div>
@@ -99,12 +103,13 @@ function Controller() {
         <label>Scenario<select aria-label="Scenario" value={selection.scenario} onChange={event => restart({ ...selection, scenario: event.target.value })}>
           {P3_SCENARIOS.map(scenario => <option key={scenario}>{scenario}</option>)}
         </select></label>
-        <label>Locale<select aria-label="Locale" disabled={!ready} value={locale} onChange={event => {
-          const path = /^\/(en|ru|he)(?=\/|$)/u.test(selection.path)
-            ? selection.path.replace(/^\/(en|ru|he)(?=\/|$)/u, "/" + event.target.value)
-            : "/" + event.target.value;
-          navigate(path);
-        }}>{["en", "ru", "he"].map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>Locale<select aria-label="Locale" disabled={!ready || !activeLocales.length} value={locale} onChange={event => {
+          const tag = activeLocales.find(value => value.tag === event.target.value)?.tag;
+          if (!tag) return;
+          const suffix = locale ? virtualUrl.pathname.slice(locale.length + 1) : virtualUrl.pathname === "/" ? "" : virtualUrl.pathname;
+          navigate("/" + tag + suffix + virtualUrl.search + virtualUrl.hash);
+        }}>{!locale && <option value="" disabled>—</option>}{activeLocales.map(value =>
+          <option key={value.tag} value={value.tag}>{value.nativeName}</option>)}</select></label>
         <label>Theme<select aria-label="Theme" value={theme} onChange={event => {
           const value = event.target.value;
           if (value === "system" || value === "light" || value === "dark") setTheme(value);
@@ -126,7 +131,7 @@ function Controller() {
   </main>;
 }
 
-export function mountController(mount: HTMLElement) {
+export function mountController(mount: HTMLElement, { actor, scenario, path }: Selection) {
   document.body.classList.add("ui-preview-controller");
-  createRoot(mount).render(<Controller />);
+  createRoot(mount).render(<Controller initial={{ actor, scenario, path }} />);
 }
