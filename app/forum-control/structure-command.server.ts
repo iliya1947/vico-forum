@@ -48,8 +48,9 @@ export function selectPreparedStructure(manifest: PreparedManifest, step: WriteS
   if (op === "reparent_section" && (f.targetCategoryId !== selected.args.targetCategoryId || f.targetCategoryId === null ||
       f.plannedChanged !== (f.parentCategoryId !== f.targetCategoryId) || f.plannedChanged !== (f.appendPosition !== null))) return null;
   try {
-    if (op.startsWith("rename_") && f.plannedChanged !== (f.beforeName !== validateStructureName(selected.args.name))) return null;
-    if (create) validateStructureName(selected.args.name);
+    if (op.startsWith("rename_") && (selected.args.name !== validateStructureName(selected.args.name) ||
+        f.plannedChanged !== (f.beforeName !== selected.args.name))) return null;
+    if (create && selected.args.name !== validateStructureName(selected.args.name)) return null;
   } catch { return null; }
   return { structureVersion: f.structureVersion, resourceId: f.resourceId, beforeName: f.beforeName,
     beforePosition: f.beforePosition, parentCategoryId: f.parentCategoryId, targetCategoryId: f.targetCategoryId,
