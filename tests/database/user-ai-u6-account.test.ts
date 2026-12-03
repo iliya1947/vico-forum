@@ -140,7 +140,7 @@ it.each(["registration", "completion"])("keeps charge and closes owned work afte
 });
 
 it("fences a retry until physical settlement, then admits one exact retry across approval rotation", async () => {
-  const amplePolicy = JSON.stringify({ ...policy, dailyMicroNeurons: 2_000_000, translationReserveMicroNeurons: 1_600_000 });
+  const amplePolicy = JSON.stringify({ ...policy, dailyMicroNeurons: 3_000_000, translationReserveMicroNeurons: 2_600_000 });
   const first = fixture({ VICO_USER_AI_POLICY: amplePolicy });
   const retry = fixture({ VICO_USER_AI_POLICY: amplePolicy,
     VICO_USER_AI_ADMISSION_KEY: "synthetic-u6-retry-rotated-approval-only" });
@@ -161,6 +161,7 @@ it("fences a retry until physical settlement, then admits one exact retry across
     rejectPhysical(Object.assign(new Error("Synthetic retryable failure"), { status: 503 }));
     await Promise.all(first.lifetime);
     expect((await retry.create("attempt-b")!.translate(request)).value).toBe("שלום");
+    // Remaining budget is sufficient for another full attempt; this is dedupe.
     await expect(retry.create("attempt-b")!.translate(request)).rejects.toBeDefined();
     expect(retry.run).toHaveBeenCalledTimes(2); // Independent task + exactly one B.
     await Promise.all(retry.lifetime);
