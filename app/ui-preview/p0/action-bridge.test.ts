@@ -16,7 +16,10 @@ function postRequest(origin?: string): Request {
 describe("embedded Framework clientAction serverAction bridge", () => {
   it("invokes the real clientAction before the server handler with a local URL and missing Origin filled", async () => {
     const seen: string[] = [];
-    const originalServer = async ({ request }: { request: Request }) => {
+    const originalServer = async ({ request, url, pattern, params }: Parameters<typeof editorClientAction>[0]) => {
+      expect(url.href).toBe("https://preview.test/en/topics/test-topic");
+      expect(pattern).toBe("/:locale/topics/:topicId");
+      expect(params).toEqual({topicId:"test-topic",locale:"en"});
       seen.push("server");
       expect(new URL(request.url).origin).toBe("https://preview.test");
       expect(request.headers.get("Origin")).toBe("https://preview.test");
@@ -25,6 +28,8 @@ describe("embedded Framework clientAction serverAction bridge", () => {
     };
     const originalClient = async (args: Parameters<typeof editorClientAction>[0]) => {
       seen.push("client");
+      expect(args.url.href).toBe("https://preview.test/en/topics/test-topic");
+      expect(args.pattern).toBe("/:locale/topics/:topicId");
       return editorClientAction(args);
     };
     const action = previewAction("routes/topic", {
@@ -56,7 +61,12 @@ describe("embedded Framework clientAction serverAction bridge", () => {
     });
   });
 
-  it("requires both actual exports, never faking an accepted mutation", () => {
-    expect(() => previewAction("routes/topic", { clientAction: editorClientAction })).toThrow(/Expected original/);
+  it("supports client-only handlers but rejects delegation to a missing server action", async () => {
+    const args = { request:postRequest(),params:{},context:new RouterContextProvider(),
+      url:new URL("http://localhost/en/topics/test-topic"),pattern:"/:locale/topics/:topicId" };
+    const clientOnly = previewAction("routes/topic", {clientAction:()=>({local:true})},()=> "https://preview.test");
+    expect(await clientOnly(args)).toEqual({local:true});
+    const missing = previewAction("routes/topic", {clientAction:editorClientAction},()=> "https://preview.test");
+    await expect(missing({...args,request:postRequest()})).rejects.toThrow(/Missing original action/);
   });
 });
