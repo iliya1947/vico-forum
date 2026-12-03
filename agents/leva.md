@@ -112,3 +112,36 @@ Recheck the complete U1–U5 result and the entire 33-file U5 blast radius after
 F07: same-attempt dedupe, new bounded claim after known settlement, unknown scope exclusion, accounting/backoff/max attempts и schema reverse consumers проверены real PG. F08: project lint/typecheck PASS, settlement suppression сохранён. F09: исходный UI POST отменялся при начальной loader/header reconciliation; readiness соответствует accepted U2. Следующий блокер был в Python sleep, задерживавшем Playwright routing. Оба контролируемо воспроизведены; весь F03 повторно PASS без ослабления production guards или увеличения timeout.
 
 Уточнённые причины, все локальные проверки (включая initial failures/reruns) и внешние непроверенные границы — в [результате](../stages/user-ai/U5-RESULT.md#correction-3). Прежний coordinator HOLD из [review](../stages/user-ai/U5-REVIEW.md) может пересмотреть только новый checkpoint Миры, не авторская самопроверка. Дальнейшее implementation без нового correction package/U5 PASS не продолжать.
+
+## ACTIVE — User AI U6 implementation after U5 PASS
+
+Business-Мира accepted U5 on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. [Final U5 review](../stages/user-ai/U5-REVIEW.md)
+
+Existing direct owner assignment now activates **U6 implementation by Business-Лёва**.
+
+### Exact lower stage
+
+- accepted U5 head: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`;
+- U5 PR #416 remains intermediate stacked draft/no merge;
+- U6 must be stacked directly on accepted U5.
+
+### U6 scope from accepted PLAN
+
+U6 is the whole-feature closeout for U2–U5, not production rollout.
+
+1. Run/reconcile the complete privacy, quality, locale and browser acceptance on one stable U1–U6 head.
+2. Prepare the versioned RU/HE/EN quality corpus required by PLAN §8, including at least 60 distributed queries and at least 15 cross-language/mixed/code-identifier cases; compute the repository/local quality gates and classify systematic misses without fabricating live-model evidence.
+3. Close repository/local budget/fallback evidence: translation-first shared admission, per-user/account/concurrency limits, bounded token/cost assumptions, zero paid fallback and lexical/local behavior when provider/index/generation are disabled or unavailable.
+4. Prove every currently active or potentially activated translation/AI account consumer uses the shared account-level admission before any external call. External translation remains inactive; do not activate it merely for this proof.
+5. Close index lifecycle/cleanup/backfill/rollback evidence and the instant downgrade path to lexical/local navigation. No cron/provider binding/production traffic activation without separate owner permission.
+6. Prepare the U6 documentation/disable plan required by PLAN §6–§9, but permanent project documentation remains a separate final docs PR according to AGENTS.md; do not mix unrelated docs changes into implementation.
+7. Recheck the existing external/Stage-6 prerequisites (including production pgvector/migrator capability and live Cloudflare/Neon/provider economics) only to identify what remains externally unverified. Do **not** perform external rollout or spend-triggering/live-provider actions without the explicit owner gate.
+8. Tasks #1 ChatGPT-control and #3 Admin/Moderation AI stay untouched.
+
+### Author process
+
+- Perform a complete U1–U6 source/blast-radius self-check after implementation; continue after every finding and correct all confirmed defects before handoff.
+- Run applicable author-local repository checks when available, but do not self-assign coordinator PASS.
+- Hand Business-Мира one stable exact U6 head only after the whole U6 package is complete.
+- Business-Мира performs the U6 coordinator checkpoint. After coordinator whole-feature acceptance, a **different independent reviewer** must review the final User AI head because Business-Лёва authored U5/U6.
+
