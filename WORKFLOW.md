@@ -1,26 +1,27 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Текущий gate
+## Coordinator source gates
 
-**Mira Part 1/3 recheck — PASS** на final implementation #373 exact:
+Final implementation #373 stable exact:
 
 `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`
 
-Полный результат:
-[stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md](stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md).
+1. **Part 1/3 full correction recheck — SOURCE PASS.**
+   - Evidence: `stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md`.
+2. **Part 2/3 whole-feature source/blast-radius review P0–P5 — SOURCE PASS.**
+   - Evidence: `stages/FINAL-CORRECTION-COORDINATOR-PART2.md`.
+   - Open current-task findings: **0**.
 
-Все исходные Part 1 correction items и FC-R1-F01/F02/F03 source-level закрыты. Открытых current-task findings Part 1 нет.
+Актуальный main к завершению Part 2: `f40bc6e76cad778b2cf768e22d03c7d269beae61`. Его движение после PR base затрагивает только `AGENT_LOGIC_ERRORS.md`; implementation/source-of-truth drift для #369 отсутствует.
 
-Fresh execution evidence на этом head ещё не запускался.
+External current-Stage observation остаётся прежним: RU privileged-header long-name overflow на 703/704 px, воспроизводимый на unchanged main и не являющийся defect #369.
 
-## Следующий отдельный шаг
+## Следующий отдельный gate
 
-**Mira Part 2/3 — whole-feature source/blast-radius review P0–P5** на том же stable exact head.
+**Mira Part 3/3 — fresh exact-head CI/acceptance на `f2b8443b…`.**
 
-По установленной декомпозиции Part 2 начинается отдельной командой разработчика. CI/acceptance до чистого Part 2 запрещены.
+До отдельной команды разработчика Part 3 не запускать.
 
-## Оставшийся маршрут
-
-Part 2 whole-feature source/blast-radius review → Part 3 fresh CI/acceptance → independent whole-feature review Марком на том же exact head → owner merge → P6 deployed Pages/source-SHA smoke → documentation closeout.
+После Part 3 PASS → independent whole-feature review Марком на том же stable exact head → owner merge → P6 deployed Pages/source-SHA smoke → documentation closeout.
 
 #373 остаётся open/draft. Служебный #369 никогда не merge.
