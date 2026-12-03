@@ -1196,7 +1196,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
   },30_000);
 
   it("opens the newly published notification in the recipient's actual screen using the same controller",async()=>{
-    const f=await mount(reviewPath,"moderator");
+    const f=await mount(reviewPath,"moderator",false,{publication:"reply-notice"});
     try{
       const reply=await visible<HTMLFormElement>("form.topic-reply-form");
       advanced(reply);
