@@ -3,9 +3,9 @@
 ## Stable bounded результат
 
 - Implementation: [Draft #418](https://github.com/iliya1947/vico-forum/pull/418).
-- Exact head: `b0e096b117d7b7d757893f90d42381b8b0607a3b`.
+- Current exact head: `f976deef53e547a98cac4ce2e8717c2418de1bc9`. Original P4 runtime/browser head: `b0e096b117d7b7d757893f90d42381b8b0607a3b`.
 - Base: accepted P3 #412 / feature/ui-progress-preview-p3 exact `8f1e204f4ec4a422e5313037655192782813af47`.
-- 3 commits, 10 files, +741; author self-check завершён 2026-12-03.
+- Current bounded diff: 4 commits / 12 files / +848 −27. Последний commit — CI-only correction; self-check ниже разделён по проверенным heads.
 - **Следующая — Мира: bounded coordinator source review → CI/acceptance. P4 coordinator PASS пока не заявлен. P5 не начат.**
 
 ## Что реализовано
@@ -19,7 +19,7 @@
 
 Production code/contracts/schema/dependencies/lockfile не менялись. P5 cutover/publication/source metadata остаются следующим этапом.
 
-## Завершённая авторская самопроверка exact head
+## Original P4 author self-check — exact b0e096b (runtime/browser код с тех пор не менялся)
 
 | Проверка | Результат |
 |---|---|
@@ -146,3 +146,28 @@ Done when:
 - no unrelated CI scope or P4 product/runtime behavior changes.
 
 After correction: new #418 exact head requires coordinator source/blast-radius review of the correction, then fresh `run:acceptance` as applicable and exact-head `run:ci`; P4 PASS only after both gates are green.
+
+
+## CI exact-head correction — Лёва → Мира
+
+**Новый stable #418 head: `f976deef53e547a98cac4ce2e8717c2418de1bc9`.** Base P3 unchanged. Correction commit f976dee: ровно 2 files, +107 −27 (`.github/workflows/ci.yml`, `.github/scripts/ci-exact-head.test.mjs`). Полный P4 diff: 4 commits / 12 files / +848 −27.
+
+### Установленная причина и выбранное исправление
+
+Официальные GitHub contracts подтверждают диагноз: для pull_request default GITHUB_SHA/ref относится к merge commit; checkout без ref следует event revision. Ручной workflow_dispatch уже проверял explicit PR head. Восстановлен этот же штатный resolver для обоих событий, без нового backend/dispatcher или изменения состава checks/database проверок.
+
+- [GitHub pull_request events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#pull_request)
+- [Checkout PR HEAD instead of merge commit](https://github.com/actions/checkout/tree/v5#checkout-pull-request-head-commit-instead-of-merge-commit)
+
+В обоих jobs удалён default event checkout. Общий обязательный resolver получает ожидаемые PR number/head/base из label event либо прежних workflow_dispatch inputs, читает live PR и отвергает closed/moved/retargeted/missing state до публикации outputs. Единственный checkout использует `steps.pr-context.outputs.head_sha`. Перемещение PR после resolver не может переключить checkout на новую ревизию: ref уже закреплён SHA. Migration guard получает фактический verified base ref из того же resolver; fetch-depth:0 в checks сохранён. Все существующие CI/DB шаги сохранены; добавлен только локальный regression guard test.
+
+### Correction self-check
+
+- Полный corrective diff и оба job paths source-reviewed, включая manual fallback, early API failure и base-ref-dependent migration guard.
+- 19/19 offline tests PASS: выполняют **реальный shell resolver из YAML** в обоих jobs с fake gh JSON; подтверждают exact head/base outputs и отказ без outputs при moved head, closed PR, changed base, missing head/base/expected head, API failure. Отдельные workflow assertions защищают source event/manual bindings, один explicit checkout и передачу base ref.
+- Existing migration-history tests: 5/5 PASS.
+- ESLint нового mjs: PASS. YAML read-back: оба resolver обязательны, оба checkout pinned, migration base связан с resolver. git diff --check: PASS.
+- Продуктовые source, P4 browser harness/build guards и их inputs не менялись. Предыдущее browser/anti-drift evidence остаётся evidence **original b0e096b**, а не выполненным прогоном нового head. Локально оно не повторялось без изменения runtime; новые coordinator gates на f976dee обязательны по correction package.
+- GitHub CI/acceptance Лёва не запускал и их результаты не проверял. Никакой coordinator PASS нового head не заявлен.
+
+**Следующая — Мира:** полный применимый corrected-head source/blast-radius review, затем `run:ci` и fresh applicable `run:acceptance` на f976deef53e547a98cac4ce2e8717c2418de1bc9. P4 HOLD до coordinator PASS; P5 не начат и после PASS уже назначен Лёве.

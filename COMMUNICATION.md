@@ -24,7 +24,7 @@
 
 Владелец прямо уточнил GitHub-only/browser-only и общий product UI main; сохранение необязательно, simulated success разрешён. D-06–D-08 в DECISIONS.md имеют приоритет над прежними предположениями о необходимости write/SQL parity.
 
-**Концепция принята; P0–P3 прошли coordinator checkpoints.** Активен P4: Лёва передал Draft #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b` Мире на bounded coordinator source review и применимые CI/acceptance. P4 author checks завершены; coordinator PASS ещё не заявлен. Контекст — [stages/P4-ACCEPTANCE.md](stages/P4-ACCEPTANCE.md), назначения и последующий P5 — WORKFLOW.md. Временная недоступность Cloud устранена; P5 не начат. Исходные симптомы и исследование ниже объясняют происхождение задачи, а не её текущий статус.
+**Концепция принята; P0–P3 прошли coordinator checkpoints.** Активен P4: Лёва передал Draft #418 exact `f976deef53e547a98cac4ce2e8717c2418de1bc9` Мире на bounded coordinator source review и применимые CI/acceptance. P4 author checks и назначенная CI exact-head correction завершены; coordinator PASS ещё не заявлен. Контекст — [stages/P4-ACCEPTANCE.md](stages/P4-ACCEPTANCE.md), назначения и последующий P5 — WORKFLOW.md. Временная недоступность Cloud устранена; P5 не начат. Исходные симптомы и исследование ниже объясняют происхождение задачи, а не её текущий статус.
 
 
 ## Конкретные симптомы текущей архитектуры #322
