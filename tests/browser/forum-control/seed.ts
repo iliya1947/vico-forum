@@ -163,7 +163,7 @@ try {
     hidden: true, reason: "Final hidden reader fixture", expectedVisibilityVersion: 0, expectedRevisionId: "final-hidden-revision" });
   await client.query(`insert into forum_attachment_security_events
     (id,upload_id,uploaded_by_user_id,context_key,draft_id,file_name,declared_mime,detected_type,reason,declared_byte_size,created_at)
-    values($1,$2,'fixture-nonowner','new-topic:stage-b-section',$3,'final-blocked.exe','application/octet-stream','executable','blocked-executable',4,now())`,
+    values($1,$2,'fixture-nonowner','section:stage-b-section:new',$3,'final-blocked.exe','application/octet-stream','executable','blocked-executable',4,now())`,
     [crypto.randomUUID(), crypto.randomUUID(), crypto.randomUUID()]);
   // The Stage B overview shows the five newest events, not the full History.
   // Keep its independent marker newest after all Stage F seed mutations.
