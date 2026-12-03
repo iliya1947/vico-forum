@@ -246,13 +246,13 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     // Re-admit the actual bearer after external IO, not only a captured
     // grant snapshot. The protected read additionally checks the live grant,
     // current permission projection and matching receipt under row locks.
-    const current = await admit(request);
-    let args: Record<string, unknown> = {};
-    let outcome = await storage(store => store.readPublished(row.id, current, row.receiptRef, commentId!,
-      async (_grant, _tool, input) => { args = input; return true; }));
-    if (outcome?.status === "read-ok") {
-      const tool = row.tool;
-      try {
+    const tool = row.tool;
+    try {
+      const current = await admit(request);
+      let args: Record<string, unknown> = {};
+      let outcome = await storage(store => store.readPublished(row.id, current, row.receiptRef, commentId!,
+        async (_grant, _tool, input) => { args = input; return true; }));
+      if (outcome?.status === "read-ok") {
         let failure: ReadFailure | null | undefined;
         if (isReadToolName(tool) && requiresReadProjectionRevalidation(tool)) {
           failure = await revalidateReadResult(tool, outcome.result,
@@ -267,21 +267,21 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         const finalGrant = await admit(request);
         outcome = await storage(store => store.readPublished(row.id, finalGrant, row.receiptRef,
           commentId!, async () => true));
-      } catch (error) {
-        if (error instanceof ForumControlDenied) throw error;
-        // A retained result is known, but its current release could not be
-        // verified. No stored payload or false projection mismatch.
-        return reply(row.id, "unavailable", "result-revalidation-unavailable", statusOnly, undefined, tool);
       }
+      if (!outcome) {
+        const latest = await storage(store => store.inspect(row.id, current));
+        if (latest?.expired) return reply(row.id, "stale", "delivery-expired", statusOnly, undefined, tool);
+        if (latest && latest.receiptCommentId !== commentId) return reply(row.id, "pending", "receipt-state-changed", statusOnly, undefined, tool);
+        return reply(row.id, "denied", "result-unavailable", statusOnly, undefined, tool);
+      }
+      return reply(row.id, outcome.status, outcome.code ?? (outcome.status === "read-ok" ? "overview" : "overview-" + outcome.status),
+        statusOnly, outcome, tool);
+    } catch (error) {
+      if (error instanceof ForumControlDenied) throw error;
+      // A finished read with a verified receipt is known to exist, but
+      // current admission or payload release could not be established.
+      return reply(row.id, "unavailable", "result-revalidation-unavailable", statusOnly, undefined, tool);
     }
-    if (!outcome) {
-      const latest = await storage(store => store.inspect(row.id, current));
-      if (latest?.expired) return reply(row.id, "stale", "delivery-expired", statusOnly, undefined, row.tool);
-      if (latest && latest.receiptCommentId !== commentId) return reply(row.id, "pending", "receipt-state-changed", statusOnly, undefined, row.tool);
-      return reply(row.id, "denied", "result-unavailable", statusOnly, undefined, row.tool);
-    }
-    return reply(row.id, outcome.status, outcome.code ?? (outcome.status === "read-ok" ? "overview" : "overview-" + outcome.status),
-      statusOnly, outcome, row.tool);
   }
 
   return async (request, defer) => {
