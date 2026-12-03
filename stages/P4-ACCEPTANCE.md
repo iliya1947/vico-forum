@@ -3,9 +3,9 @@
 ## Stable bounded результат
 
 - Implementation: [Draft #418](https://github.com/iliya1947/vico-forum/pull/418).
-- Current exact head: `f976deef53e547a98cac4ce2e8717c2418de1bc9`. Original P4 runtime/browser head: `b0e096b117d7b7d757893f90d42381b8b0607a3b`.
+- Current exact head: `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`. Original P4 runtime/browser head: `b0e096b117d7b7d757893f90d42381b8b0607a3b`.
 - Base: accepted P3 #412 / feature/ui-progress-preview-p3 exact `8f1e204f4ec4a422e5313037655192782813af47`.
-- Current bounded diff: 4 commits / 12 files / +848 −27. Последний commit — CI-only correction; self-check ниже разделён по проверенным heads.
+- Current bounded diff: 5 commits / 13 files / +855 −29. Последний commit — scoped Complaint lifecycle fixture correction; self-check ниже разделён по проверенным heads.
 - **Следующая — Мира: bounded coordinator source review → CI/acceptance. P4 coordinator PASS пока не заявлен. P5 не начат.**
 
 ## Что реализовано
@@ -217,3 +217,37 @@ Done when:
 - current priority transitions and unrelated scenario mechanisms remain unchanged unless the correction itself creates a demonstrated need.
 
 After correction: new #418 exact head requires Mira corrected-head source/blast-radius review, then fresh `run:ci` and applicable `run:acceptance`. P4 remains HOLD; P5 remains inactive.
+
+
+## P4-F01 — Complaint lifecycle correction — Лёва → Мира
+
+Stable published #418 head: `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`; accepted P3 base unchanged. Correction changes only `app/ui-preview/p3/forum-interactions.test.tsx`: +7 −2. Product/runtime, schema, dependencies, CI and timeouts are unchanged.
+
+### Confirmed diagnosis
+
+The old isolated scenario passed locally; increasing convergence waits was not supported as a root fix. Local diagnostic subscriptions then observed this exact loader-data sequence after one successful real Note mutation:
+
+```text
+Case v3 → v4, router revalidation=loading, navigation=idle
+Case v4 → v3, router revalidation=idle, navigation=idle
+```
+
+At the later Decision readiness failure, the router still had Case v3, no active fetchers, while the actual reviewed-version input was v4 and the real product stale-version guard correctly disabled submit. This is stale replacement by an earlier background revalidation, rather than a mutation that merely needs a longer wait.
+
+Source chain: visible-document ComplaintActivity issues its initial/interval activity POST; a successful POST launches revalidate(). The existing scenario also exercises that activity endpoint explicitly. The automatic background read can capture the pre-Note Case while the real fetcher action/revalidation subsequently produces v4; the older uninterrupted revalidation can then replace the loader projection. The observed sequence and the corresponding React Router 8.3.1 source establish this jsdom fixture race. Production/visible-browser concurrency behavior was not independently established by this diagnosis.
+
+### Minimal final change
+
+The existing lifecycle test now scopes `document.visibilityState` to hidden before mount, matching its already-explicit activity-request model. ComplaintActivity and online-presence mount/interval pings therefore do not introduce unrelated background revalidation. The two explicit real activity POSTs remain unchanged. The getter is restored on mount failure and in a nested finally after fixture cleanup, including when cleanup throws.
+
+Every original command, semantic assertion and wait budget is byte-identical: exact Note v4/one confidential note/cleared form/stale Decision; recovered Decision v5/outcome/reasoning; Appeal creation/resolution; queues/history/notification/effective outcome; priorities and unrelated scenarios. Temporary async-pipeline observers and diagnostic logging were removed. There is no fake actionData, direct domain/capability mutation, retry/sleep or timeout change.
+
+This is an isolated jsdom lifecycle fixture. Existing P4 Chromium acceptance continues to exercise the original controls with a real visible document; no claim is made that this test-environment change fixes a product/browser revalidation algorithm.
+
+### Author checks
+
+- All 59 interaction tests PASS, including the complete unchanged Complaint semantic sequence.
+- Full project TypeScript check PASS; targeted ESLint and git diff --check PASS.
+- Mechanical reverse comparison confirmed every original assertion, command, budget and unrelated scenario byte-identical after removing just setup/cleanup visibility changes.
+- Full unit suite on committed cc1e577: **298/298 files, 3840/3840 tests PASS** (`vitest run --maxWorkers=2`, 310.20s). This was a local author run, not GitHub CI.
+- No GitHub CI/acceptance launched or inspected by Лёва. Mira owns new corrected-head review and fresh applicable gates. P4 HOLD until coordinator PASS; P5 inactive.

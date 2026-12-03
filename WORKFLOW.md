@@ -4,7 +4,7 @@
 
 - Служебный PR #369, **не merge**. Канонический технический план — PLAN.md.
 - Delivery: stacked P0 → P1 → P2 → P3 → P4 → P5, затем merge владельцем и P6.
-- **Активно: P4 coordinator checkpoint → Мира.** Исполнитель Лёва завершил bounded реализацию и авторскую самопроверку; Draft #418 exact `f976deef53e547a98cac4ce2e8717c2418de1bc9`.
+- **Активно: P4 coordinator checkpoint → Мира.** Исполнитель Лёва завершил bounded реализацию и авторскую самопроверку; Draft #418 exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.
 - Base #418: feature/ui-progress-preview-p3 exact `8f1e204f4ec4a422e5313037655192782813af47` (#412).
 - Cloud blocker снят: та же среда восстановлена, локальные файлы сохранены, итоговые проверки завершены. P4 код опубликован; handoff — stages/P4-ACCEPTANCE.md.
 - **P4 coordinator PASS пока не заявлен. P5 не начат.**
@@ -17,16 +17,16 @@
 | P1 | #375 / 2d6224010eed6dd55026ee91c061447245ea4909 | coordinator PASS |
 | P2 | #385 / 57637a768ce71161289b20c7e088a9e54c19b015 | whole-stage coordinator PASS, B1–B15 завершены |
 | P3 | #412 / 8f1e204f4ec4a422e5313037655192782813af47 | coordinator PASS Миры, comment #7360646210 |
-| P4 | #418 / f976deef53e547a98cac4ce2e8717c2418de1bc9 | author self-check complete; Mira checkpoint pending |
+| P4 | #418 / cc1e577d867cbd17b30eeb04cb082a0b9a5e5190 | author self-check complete; Mira checkpoint pending |
 
 P3 принят по управляющему [сообщению Миры](https://github.com/iliya1947/vico-forum/pull/369#issuecomment-7360646210); Лёва не проверял результаты GitHub CI. Superseded P2/P3 operational snapshots доступны в Git history этого файла до service commit 61b8b4b и stages/P3-*-CORRECTION.md; они не являются текущим HOLD.
 
 ## P4 handoff и следующий шаг
 
-- Полный bounded diff: 4 commits / 12 files / +848 −27: P4 browser/build checks + CI-only exact-head correction.
-- Correction self-check f976dee: 19 offline CI resolver/workflow tests + 5 migration-history tests, targeted ESLint, YAML read-back и diff checks PASS. Original P4 runtime/browser local evidence относится к b0e096b; runtime/browser source в correction не менялся.
+- Полный bounded diff: 5 commits / 13 files / +855 −29: P4 browser/build checks, CI exact-head correction и scoped P4-F01 lifecycle fixture correction.
+- Current P4-F01 author self-check cc1e577: full unit suite 298/298 files / 3840/3840 tests PASS; весь interaction-файл 59/59 PASS; full typecheck, targeted lint и diff checks PASS. Только один test-файл +7 −2, исходные команды/assertions/timeouts сохранены.
 - Источник доказательств, команды, ограничения и source-review checklist — stages/P4-ACCEPTANCE.md. Это author self-check, не независимая проверка и не coordinator PASS.
-- Original b0e096b coordinator source review завершён Мирой; её correction package по normal run:ci checkout реализован в f976dee. Новая задача Миры — complete applicable corrected-head source/blast-radius review, затем exact-head run:ci и fresh applicable run:acceptance. P4 HOLD до coordinator PASS; подробности — заключительный раздел stages/P4-ACCEPTANCE.md.
+- Последний пакет Миры P4-F01 закрыт авторской correction: в jsdom наблюдалась замена post-Note v4 более ранней фоновой revalidation с v3. Сценарий теперь использует hidden document с восстановлением getter, сохраняя явные реальные activity POSTs. Нужен новый полный применимый corrected-head source/blast-radius review Миры, затем fresh run:ci и run:acceptance. P4 HOLD до coordinator PASS; подробный диагноз/границы — заключительный раздел stages/P4-ACCEPTANCE.md.
 - При findings вернуть Лёве один полный correction package после завершения всех доступных проверок scope.
 - После **P4 coordinator PASS → P5 Лёва**. Это уже зафиксированное прямое назначение разработчика, повторный выбор реализатора не нужен.
 - Лёва не запускает других агентов. Разработчик только подключает следующего агента; технический контекст уже зафиксирован здесь.
