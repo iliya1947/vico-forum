@@ -4,10 +4,10 @@
 
 - Служебный PR #369, **не merge**. Канонический технический план — PLAN.md.
 - Delivery: stacked P0 → P1 → P2 → P3 → P4 → P5, затем merge владельцем и P6.
-- **Активно: P5 correction → Лёва.** Мира завершила полный bounded source/blast-radius review #420 exact `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`; найден один подтверждённый current-task defect P5-F01.
+- **Активно: P5 corrected-head checkpoint → Мира.** Лёва завершил единый P5-F01 correction и author self-check; #420 stable exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`.
 - Base P5: feature/ui-progress-preview-p4 exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` (#418).
 - P5 scope по PLAN.md: atomic cutover на один build entry, удаление старого parallel Preview* layer и его отдельного поведения, сохранение только нужного controller/raw fixtures/assets/neutral CSS, main-only publication/source metadata и обязательный CI wiring.
-- **P5 coordinator PASS не заявлен; P5 HOLD.** CI/acceptance на `f2e3072a…` не запускались. Correction package зафиксирован в `stages/P5-CUTOVER.md`.
+- **P5 coordinator PASS не заявлен; P5 HOLD до corrected-head review/gates.** GitHub CI/acceptance Лёвой не запускались/не анализировались. Контракт PLAN §9.1 и correction evidence — `stages/P5-CUTOVER.md`.
 
 ## Принятое основание stack
 
@@ -23,11 +23,11 @@ P3 принят по управляющему [сообщению Миры](http
 
 ## P5 — активное назначение
 
-- Stable implementation: **#420 exact `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`**, stacked от принятого P4 #418; base не менялась.
-- Лёва завершил bounded cutover и author self-check. Подробный scope, проверки и ограничения — [stages/P5-CUTOVER.md](stages/P5-CUTOVER.md).
-- Локально: 298/298 unit files, 3824/3824 tests на идентичном unit/application source; typecheck/targeted lint/production + preview builds; 28/28 offline workflow checks. На final exact head: provenance PASS, Chromium 7/7 и responsive EN/320 smoke 3/3, zero page errors/unexpected network.
-- **Лёва:** исправить единый consolidated P5-F01 package: reconcile PLAN §9.1 с действующим `main` UI/UX cache-key contract, восстановить build-specific iframe cache boundary в canonical preview и постоянный guard; затем author self-check и новый stable exact head. GitHub gates не запускать.
-- Fold/final whole-feature review/merge/P6 не входят в этот checkpoint; сначала P5 coordinator PASS. Лёва ждёт checkpoint или подтверждённых findings и не меняет head самовольно.
+- Stable corrected implementation: **#420 exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`**, base accepted P4 #418 unchanged.
+- P5-F01: восстановлен hashed-entry cache key в canonical controller/runtime/codec; старые валидные/build-less URLs читаются и нормализуются к текущему ключу. PLAN §9.1 согласован с current main UI/UX contract. Strict validation и virtual URL boundary сохранены.
+- Author self-check corrected head: **47/47 preview unit files, 498/498 tests** (13 codec); typecheck/targeted lint; preview build + exact clean metadata; Chromium **7/7**, responsive EN/320 **3/3**, offline checks **28/28**, zero page errors/unexpected network. Полная corrected-head repository suite и deployed Pages не заявлены.
+- **Мира:** повторить применимый whole-P5 source/blast-radius review нового head; после полного прохода без findings — fresh exact-head CI/acceptance. Лёва head не меняет без findings/нового назначения.
+- Подробные source boundaries, red→green evidence и ограничения — [stages/P5-CUTOVER.md](stages/P5-CUTOVER.md), последний раздел. Fold/final whole-feature review/merge/P6 в этот checkpoint не входят.
 
 ## Оставшийся маршрут
 

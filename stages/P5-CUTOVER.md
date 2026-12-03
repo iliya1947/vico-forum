@@ -1,7 +1,7 @@
 # P5 — atomic cutover: author handoff
 
 Base: accepted P4 #418, exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.
-Implementation: [PR #420](https://github.com/iliya1947/vico-forum/pull/420), stable exact `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`. Author self-check complete; coordinator checkpoint is pending. This is not coordinator PASS.
+Implementation: [PR #420](https://github.com/iliya1947/vico-forum/pull/420), corrected stable exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`. P5-F01 author correction/self-check complete; Mira corrected-head checkpoint is pending. This is not coordinator PASS.
 
 ## Source boundary
 
@@ -18,7 +18,7 @@ Implementation: [PR #420](https://github.com/iliya1947/vico-forum/pull/420), sta
 - Pages is main-only for push and dispatch. Build checks out `github.sha`, validates metadata and uploads one complete artifact. The deploy job checks live main immediately before publication and skips superseded builds; API failure fails closed. Existing deployment concurrency remains. Feature/service branches cannot enter the publication job.
 - Required CI retains full existing checks/database gates, P0/P1 proofs and generated-route/export/capability/browser-graph tests. It additionally validates canonical artifact provenance, runs the Chromium artifact/controller suite and preserves a SHA-named review artifact. The separate Mira-owned acceptance workflow uses that same canonical build.
 
-## Author verification
+## Initial P5 author verification (before P5-F01)
 
 - Full local serial unit suite: **298/298 files, 3824/3824 tests**, 502.04s, on `615207604b9e1f9c2305f0c25f456e80a1705f9e`. The final commit changes only the responsive Python probe and its README; unit/TypeScript/product inputs are identical. The 16-test reduction from accepted P4 is deletion of 17 old separate-preview tests and addition of one source-provenance contract test.
 - Typecheck (Wrangler types, route typegen, tsc), targeted lint of changed TypeScript/JS, production build and offline exact-head/publication tests **28/28** passed on the identical application/check source.
@@ -67,3 +67,29 @@ Required result:
 - Open P5 findings after the **complete** review pass: **1** (P5-F01).
 
 P5 remains HOLD. Correction handoff is one consolidated package after the complete review, not a first-finding handoff. After Leva publishes a new stable #420 head, Mira must repeat the applicable whole-P5 source/blast-radius review before any fresh `run:ci` / `run:acceptance`.
+
+## P5-F01 — author correction handoff
+
+Corrected stable #420 head: **`a54f8185204e183dba1d430bbb69428e8ee2a8ce`**. Correction delta from reviewed `f2e3072a…`: one commit, six implementation/test files, +100 −12. Base accepted P4 is unchanged. This is author self-check, not coordinator closure/PASS.
+
+### Reconciled contract and source
+
+- PLAN §9.1 now preserves current main `docs/UI_UX_PASS.md:60` iframe cache contract. `build` is an opaque bounded cache token alongside actor/scenario/path, never a product query, actor or fetch target.
+- `build-key.ts` derives the token from the current document's module-script asset filename, including its emitted content hash. Both canonical controller and embedded runtime explicitly pass that current key to the one codec; source SHA and incoming URL are not the key source.
+- Codec emits the key in iframe/internal-link/share/history URLs. A syntactically valid previous key and a legacy build-less URL remain readable; loaded controller/runtime canonicalize generated/replaced URLs to their current key. Strict unknown-field/duplicate-field checks remain, including duplicate `build`; invalid, empty, path/URL-shaped, control-character, non-ASCII or oversized cache keys are rejected.
+- The address port still exposes virtual product URLs to application handlers/proof capture. Native history and public hrefs carry the key; proof scrubbing preserves it without leaking it into the virtual query.
+- No production application, schema, dependency, capability, publication/CI workflow or parallel Preview UI was added/changed by this correction. Remaining unchanged P5 scope retains the previous bounded source/verification evidence.
+
+### Verification and limits
+
+- **Regression reproduced first:** the new controller cache-key assertion fails on the original clean `f2e3072a…` artifact at its iframe src (`embed/path/actor/scenario`, missing build). This makes the new permanent guard discriminate the reviewed defect.
+- **13/13 codec tests PASS**, including old→current key normalization with unchanged actor/scenario/path/query/hash, build-less URLs, duplicate/unknown/malformed fields, real relative Router Link, native anchors and credential-proof scrubbing.
+- **All 47 preview unit files / 498 tests PASS**, serial, 187.79s, on the corrected exact head; no unit timeout changes. The broader original full suite is historical evidence above, not a new corrected-head full-repository run.
+- Targeted ESLint and `tsc -b` PASS. Canonical build + source verification PASS on corrected exact head: actual SHA, dirty=false, fixture schema 1.
+- **Final corrected-head Chromium 7/7 PASS**, zero page errors/unexpected network. It now verifies current hashed module key on iframe src, ordinary links, copied permalink, browser history/new tab, share URL, stale-key bookmark, refresh and reset/actor replacement, in addition to existing real product interactions.
+- Responsive EN/320 smoke **3/3 PASS**, zero page errors/blocked requests; offline exact-head/publication tests **28/28 PASS**; diff check PASS.
+- Actual deployed Pages cache behavior, full responsive product matrix, GitHub CI/acceptance and final whole-feature review are not claimed. Mira owns the corrected-head review and execution gates; deployed Pages remains P6.
+
+The omission is recorded in service `AGENT_ERRORS.md` and `AGENT_LOGIC_ERRORS.md`. The general-log row must be carried into main with the separate documentation closeout; it is not mixed into the implementation PR.
+
+**Next:** Mira repeats applicable whole-P5 source/blast-radius review at this corrected head before fresh exact-head `run:ci` / `run:acceptance`. P5 remains HOLD pending that coordinator cycle; no fold/merge/deploy/P6 was performed.

@@ -193,12 +193,14 @@ Upload попадает в настоящий attachment route и общую val
 Основной форум внутри iframe использует `createMemoryRouter`. Его virtual URLs остаются обычными `/:locale/...`, без Pages project prefix и controller query. Внешняя панель не входит в product routes.
 
 Публичный bootstrap URL имеет вид:
-`<pages-base>/?embed=1&path=<encoded-virtual-path>&actor=<fixture-id>&scenario=<id>`.
+`<pages-base>/?embed=1&path=<encoded-virtual-path>&actor=<fixture-id>&scenario=<id>&build=<current-entry-bundle-key>`.
 Значение path включает product search/hash. `base` берётся из build/runtime configuration, а не из hard-coded имени репозитория. Share URL указывает на тот же Pages entry и может открывать полноценную панель.
+
+По действующему `main` contract `docs/UI_UX_PASS.md` embedded iframe обязательно получает build-specific cache key из текущего hashed preview entry bundle. Ключ берётся из имени module-script asset текущего документа, не из source SHA, actor/scenario или входящего URL. Поэтому новый controller не переиспользует старый iframe HTML, ссылающийся на уже заменённые hashed assets. Один codec переносит `build` во все bootstrap href/history/share URLs. Валидный старый ключ и прежний URL без ключа остаются читаемыми: после загрузки текущего bundle runtime/controller канонизирует последующие URLs на текущий ключ. `build` — ограниченный непрозрачный cache token, не product path/identity, не asset fetch target; malformed/duplicate build и неизвестные/duplicate поля явно отклоняются. P0/P1 diagnostic codecs могут работать без заданного build key; публичный canonical entry всегда задаёт ключ текущего bundle.
 
 Один codec выполняет virtual↔Pages преобразование. Internal links показывают пригодный для copy/open-new-tab bootstrap href; обычный React Router click продолжает навигацию по исходному virtual target. Для Router Link используется единый adapter публичного `router.createHref`; `encodeLocation`, matching и submit targets остаются virtual. Нативные same-origin anchors/reloadDocument проходят тот же address boundary; не добавлять таблицу специальных feature URLs.
 
-Внешняя URL history синхронизируется с virtual navigation, не вызывает повторную отправку actions и поддерживает Back/Forward, refresh и share. Bootstrap переносит только actor/scenario/path, не секреты. Invalid path/actor/scenario обрабатываются явно. Обычные external/mailto/download ссылки не превращаются во внутренние routes.
+Внешняя URL history синхронизируется с virtual navigation, не вызывает повторную отправку actions и поддерживает Back/Forward, refresh и share. Bootstrap переносит actor/scenario/path и build cache token, не секреты. Invalid path/actor/scenario/build обрабатываются явно. Обычные external/mailto/download ссылки не превращаются во внутренние routes.
 
 P0 обязан подтвердить совместимость createHref adapter с текущей проверкой navigation target, Form/fetcher submit и относительными ссылками. Не патчить внутренности react-router или DOM готовой страницы через MutationObserver. Если нужен дополнительный общий native address port, ограничить его преобразованием адреса и сохранить production default; это фиксируется в P0 до расширения реализации.
 

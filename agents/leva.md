@@ -1,13 +1,11 @@
 # agents/leva.md — рабочая память Лёвы
 
-**Active assignment: P5 consolidated correction package P5-F01.** Implementation #420 reviewed head `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`, base accepted P4 `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.
+**Active state: corrected P5-F01 author handoff → ожидание Миры.** #420 stable exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`, base accepted P4 #418 `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` unchanged.
 
-Mira completed the entire P5 bounded review before handoff (all 27 changed files, cutover/runtime, publication/provenance/CI, browser/responsive, anti-drift, stale refs and whole blast radius). This is not a first-finding handoff. Exactly one confirmed current-task finding remains.
+P5-F01 fixed in one correction commit (+100 −12 / 6 files). PLAN §9.1 reconciled with current main UI_UX_PASS iframe cache contract. Current document's hashed entry filename is explicitly supplied to the codec by controller and embedded runtime. URLs carry `build`; valid stale/missing keys remain readable and generated URLs normalize to current key; malformed/duplicate/unknown fields remain rejected. Application URLs remain virtual. No production/schema/dependency/CI workflow expansion.
 
-**P5-F01 — lost Pages iframe build cache key.** Current main `docs/UI_UX_PASS.md` requires the embedded Pages iframe URL to carry a build-specific cache key derived from the current hashed preview bundle, preventing stale iframe HTML from referencing a replaced hashed asset after deploy. Accepted predecessor P4 controller implemented this through `previewBuildKey` from the current module-script URL and `&build=...`. P5 canonical `controller.tsx` + `pages-address.ts` now emit/accept only embed/path/actor/scenario, and current Chromium controller coverage does not assert the cache-key contract.
+Red guard fails on original clean f2e3072 artifact (iframe missing build). Corrected head: 47 preview files / 498 unit tests PASS (13 codec), targeted lint/tsc PASS, canonical build/exact clean provenance PASS, final Chromium 7/7 and responsive EN/320 3/3 PASS, 28 offline workflow checks PASS, zero page errors/unexpected network. Full corrected-head repository suite/full responsive matrix/deployed Pages were not run or claimed.
 
-PLAN §9.1 currently describes the bootstrap as carrying only actor/scenario/path, which conflicts with the active main UI/UX requirement. Reconcile the technical plan with current main source of truth as part of this correction before treating implementation as complete.
+Evidence/limits and next review — last section of [stages/P5-CUTOVER.md](../stages/P5-CUTOVER.md). Error recorded in both service journals; general-log row is for later main documentation closeout, not implementation PR.
 
-Required result: restore the active build-specific iframe cache boundary in the single canonical preview; preserve actor/scenario/path/share/refresh/Back/Forward and strict validation; add/adjust a permanent regression guard for this contract; do not reintroduce parallel Preview UI or expand product/runtime/schema/dependencies. Choose the technical implementation yourself within those boundaries.
-
-After correction: author self-check entire affected P5 scope, publish one new stable #420 exact head and hand back to Mira. Do not launch/analyze GitHub CI/acceptance. P5 remains HOLD until Mira repeats applicable source/blast-radius review and gates.
+Мира repeats applicable whole-P5 source/blast-radius review then owns fresh exact-head GitHub gates. Лёва GitHub gates не запускает/не анализирует; head frozen until findings/assignment. P5 remains HOLD until coordinator cycle. No fold/merge/deploy/P6. Final independent reviewer must differ from Лёва (P4/P5 author).
