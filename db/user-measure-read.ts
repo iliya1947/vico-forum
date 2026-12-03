@@ -62,6 +62,18 @@ interface MeasureRow {
   version: number; initial_reason: string; latest_change_reason: string | null;
   status: UserMeasureDisplayStatus; used_appeals: number; pending_appeal: boolean;
 }
+// The list and exact-ID readers share the native summary projection.
+const measureSummarySelect = `select m.id,m.created_at,m.expires_at,m.lifted_at,
+      m.version,m.initial_reason,m.latest_change_reason,
+      case when m.lifted_at is not null then 'lifted'
+        when m.expires_at is not null and m.expires_at <= clock_timestamp() then 'expired'
+        else 'active' end as status,
+      (select count(*)::int from user_measure_appeals a where a.measure_id=m.id) as used_appeals,
+      exists (select 1 from user_measure_appeals a where a.measure_id=m.id
+        and a.status='pending' and m.lifted_at is null
+        and (m.expires_at is null or m.expires_at>clock_timestamp())) as pending_appeal`;
+const measureTimelineExcerptLimit = 200;
+
 interface AppealRow {
   id: string; ordinal: number; body: string; status: UserMeasureAppealDisplayStatus;
   created_at: Date; resolved_at: Date | null;
@@ -139,6 +151,16 @@ export class PostgresUserMeasureReader {
   async adminDetail(actorId: string, measureId: string): Promise<UserMeasureDetail & {
     targetUserId: string; targetName: string; canMutate: boolean;
   }> {
+    return this.readAdminDetail(actorId, measureId);
+  }
+
+  /** Bounded model-facing excerpt. The extra row proves partial coverage.
+   * The ordinary web and own-detail routes keep their full timeline. */
+  adminDetailExcerpt(actorId: string, measureId: string) {
+    return this.readAdminDetail(actorId, measureId, measureTimelineExcerptLimit + 1);
+  }
+
+  private readAdminDetail(actorId: string, measureId: string, timelineLimit?: number) {
     return this.adminRead(actorId, null, async (client, actorLevel) => {
       // The actual authority guard is performed inside adminRead after the target pointer.
       const row = await client.query<{ target_user_id: string; name: string; issuer_authority_floor: number }>(
@@ -147,7 +169,7 @@ export class PostgresUserMeasureReader {
       );
       if (!row.rows[0]) throw new UserMeasureNotFoundError("measure not found");
       return {
-        ...(await this.detailForMeasure(client, measureId)),
+        ...(await this.detailForMeasure(client, measureId, timelineLimit)),
         targetUserId: row.rows[0].target_user_id,
         targetName: row.rows[0].name,
         // Admin-only mutation hint. Read visibility stays governed by target hierarchy.
@@ -249,16 +271,8 @@ export class PostgresUserMeasureReader {
   }
 
   private async readSubjectMeasures(client: PoolClient, subjectId: string, size?: number, before?: TimedReadCursor) {
-    const rows = await client.query<MeasureRow & { cursor_created_at: string }>(`select m.id,m.created_at,m.expires_at,m.lifted_at,
-      to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_created_at,
-      m.version,m.initial_reason,m.latest_change_reason,
-      case when m.lifted_at is not null then 'lifted'
-        when m.expires_at is not null and m.expires_at <= clock_timestamp() then 'expired'
-        else 'active' end as status,
-      (select count(*)::int from user_measure_appeals a where a.measure_id=m.id) as used_appeals,
-      exists (select 1 from user_measure_appeals a where a.measure_id=m.id
-        and a.status='pending' and m.lifted_at is null
-        and (m.expires_at is null or m.expires_at>clock_timestamp())) as pending_appeal
+    const rows = await client.query<MeasureRow & { cursor_created_at: string }>(`${measureSummarySelect},
+      to_char(m.created_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as cursor_created_at
       from user_measures m
       where m.target_user_id=$1
         and ($2::timestamptz is null or (m.created_at,m.id) < ($2::timestamptz,$3::uuid))
@@ -283,14 +297,11 @@ export class PostgresUserMeasureReader {
     };
   }
 
-  private async detailForMeasure(client: PoolClient, measureId: string): Promise<UserMeasureDetail> {
-    const list = await client.query<{ target_user_id: string }>(
-      "select target_user_id from user_measures where id=$1", [measureId],
-    );
-    if (!list.rows[0]) throw new UserMeasureNotFoundError("measure not found");
-    const summaries = await this.listForSubject(client, list.rows[0].target_user_id);
-    const summary = summaries.find(x => x.id === measureId);
-    if (!summary) throw new UserMeasureNotFoundError("measure not found");
+  private async detailForMeasure(client: PoolClient, measureId: string, timelineLimit?: number): Promise<UserMeasureDetail> {
+    const selected = await client.query<MeasureRow>(
+      `${measureSummarySelect} from user_measures m where m.id=$1`, [measureId]);
+    if (!selected.rows[0]) throw new UserMeasureNotFoundError("measure not found");
+    const summary = await this.summary(client, selected.rows[0]);
     const appeals = await client.query<AppealRow>(`select a.id,a.ordinal,a.body,a.created_at,a.resolved_at,
       a.reviewer_explanation,a.remedy,
       case when a.status='pending' and (m.lifted_at is not null or
@@ -308,7 +319,8 @@ export class PostgresUserMeasureReader {
       context #>> '{before,lifted}' as before_lifted,
       context #>> '{after,lifted}' as after_lifted,
       context->>'outcome' as outcome,context->>'remedy' as remedy
-      from admin_history where target_type='user-measure' and target_id=$1 order by position`, [measureId]);
+      from admin_history where target_type='user-measure' and target_id=$1 order by position limit $2::integer`,
+      [measureId, timelineLimit ?? null]);
     return {
       ...summary,
       appeals: appeals.rows.map(a => ({
