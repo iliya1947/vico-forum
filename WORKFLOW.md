@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — coordinator verification R3 in progress.** Марк вернул HOLD с R3-01–R3-08 на `8300941444c1ba9599a381cc0cea77447c4340a9`. Мира проверяет основания блоками до единого correction handoff. Block A R3-01…R3-03 завершён: все три CONFIRMED current-task defects. [Verification](stages/FINAL-INDEPENDENT-REVIEW-3-VERIFY.md).
+**ChatGPT-control #399 — coordinator verification R3 in progress.** Марк вернул HOLD с R3-01–R3-08 на `8300941444c1ba9599a381cc0cea77447c4340a9`. Мира проверяет основания блоками до единого correction handoff. Blocks A+B R3-01…R3-06 завершены: все шесть CONFIRMED current-task defects. [Verification](stages/FINAL-INDEPENDENT-REVIEW-3-VERIFY.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Block B: независимо проверить R3-04…R3-06 (transport/error semantics и bounded $0 behavior). Correction handoff не формировать до завершения Block C R3-07/R3-08 + final census.
+**Следующая — Мира.** Block C: независимо проверить R3-07/R3-08 и затем выполнить финальный cross-stage census по всему R3 pass. Только после этого сформировать один aggregate correction package по всем подтверждённым current-task defects.
 ## Независимая финальная проверка
 
 Лёва участвовал в реализации G/H/I. Независимую финальную проверку A–I по назначению Миры выполнил Марк.
