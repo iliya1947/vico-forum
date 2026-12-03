@@ -1161,3 +1161,11 @@ Business-Мира confirmed the execution blocker and routed the **complete F07�
 3. Ада does not continue or independently publish correction 3 unless reassigned. No coordinator CI/acceptance is launched by Ада.
 4. #416 remains HOLD on `b13dd259b555bdff5b046df9b581889d941aa5af`; U6 blocked.
 
+## User AI U5 accepted — correction assignment complete
+
+Business-Мира final checkpoint: **PASS** on #416 exact `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; U5-F01–F09 CLOSED. Main CI #10130, database and U5 connected #4 all PASS; all actually executing acceptance workflows PASS.
+
+1. Ада's U5 correction assignments are complete/superseded; do not modify U5/U6 without a new assignment.
+2. U6 is now unblocked and belongs to Business-Лёва under the existing owner instruction.
+3. #416 remains intermediate stacked draft/no merge.
+
