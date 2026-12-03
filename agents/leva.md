@@ -2,13 +2,13 @@
 
 # Лёва
 
-## User AI — FINAL-F01 correction / final author handoff завершён
+## User AI — aggregate correction 2 / author handoff завершён
 
-Draft #403 `feature/user-ai-u1`, stable exact **`0d98e90ca1077063ad72c5168ad3517c6ecaefcc`**, current main `a678051c0403d1734a2aab649b3458c987b4cf22`, 100 commits / 133 paths. После подтверждённого coordinator HOLD предыдущего `25a16b2` завершён единый correction и повторён весь cumulative U1–U6 source/contract/blast-radius pass. Исправлены согласованный final output snapshot, provider-free catalog и physical inference egress; исходная author omission записана в обоих журналах. [Final author report/census/evidence/limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+Draft #403 `feature/user-ai-u1`, stable exact **`0b14ca93a592d72f1907a61fe38a9c3df44f32bd`**, main `a678051c0403d1734a2aab649b3458c987b4cf22`, 101 commits / 134 paths. После review-2 HOLD на `0d98e90` выполнен весь пакет FINAL-F01-R1 + FINAL-F02–F07 и заново проверен assembled U1–U6 source/contract/blast radius. [Current report / census / before-after / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-Final full unit 3528 PASS, targeted 176 PASS, real-PG 77 PASS, types/lint PASS. Broad PG intermediate localization timeout/cascade и isolated baseline/current 17/17 PASS указаны явно; полностью зелёный final global DB run не заявлен. Browser/build evidence — в итоговом report. GitHub CI/acceptance не запускал и не анализировал.
+R1 использует общий native read-only view перед physical interactive egress, включая Editor-specific create restriction. F02–F07 закрыты в real runtime/UI; selected-tag seam дополнительно различает cap10/native и cap8/context, actor scope и known-empty/unknown selection. Baseline real PG reverse race и 14 contract failures независимо подтверждены, новые controls PASS. Final full unit 263/3550, full PG127/2156, все U2/U4/U5/U6, types/lint/schema check/prod build PASS. Old localization timeout не воспроизвёлся в новом полном sequential PG run; чужой код/timeouts не менялись. Один существующий lint warning сохранён.
 
-Следующая — Business-Мира задачи №2: повторный whole-feature source/contract/blast-radius review, затем final coordinator runtime только после SOURCE-CLEAN и independent review у неавтора. Я автор U5/U6/F01, не independent reviewer. #406/#410/#414/#416/#419 закрыты/superseded; implementation не менять без нового correction package. Stage 6 и задачи #1/#3 отдельно.
+Следующая — Business-Мира: весь assembled U1–U6 review, затем final coordinator runtime только после SOURCE-CLEAN, затем независимый reviewer неавтор. Я автор U5/U6/F01/R2 и не eligible. GitHub CI/acceptance не запускал/не анализировал, coordinator closure/PASS не присваивал. Intermediate branches/PRs закрыты; implementation не менять без нового package. Stage 6 и Task #1/#3 отдельно. Prepared common logic-log entry сохранять с актуальным main log в final docs PR; Mira's existing AGENT_ERRORS entry не дублировал.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
