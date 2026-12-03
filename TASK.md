@@ -67,7 +67,9 @@
 - RU/HE/EN и technical/code content входят в quality acceptance без hard-coded locale ceiling;
 - external providers, production bindings/secrets и deployed acceptance остаются Stage 6 и требуют отдельного разрешения владельца.
 
-### Current technical-escalation override — 03.12.2026
+### U5 correction-3 escalation — completed / U5 PASS
 
-Ада не может завершить обязательную F09 repository-local runtime diagnosis в доступной ей среде. По AGENTS.md §9 Business-Мира назначила **Business-Лёву** техническим эскалационным исполнителем **всего aggregate F07–F09**, начиная с detached candidate `38d876511fc1b824011a72ee058246abd9f94672`. Пакет не разделять. Candidate не является handoff; #416 остаётся на reviewed HOLD head `b13dd259b555bdff5b046df9b581889d941aa5af`. До полного author self-check и stable exact #416 handoff coordinator CI/acceptance не запускать. U6 blocked.
+Technical escalation F07–F09 завершена Business-Лёвой, после чего Business-Мира провела полный exact-head source checkpoint и coordinator runtime. **U5 PASS** на `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130, database and dedicated U5 connected #4 PASS; все 22 фактически исполнявшиеся acceptance workflows SUCCESS. #416 остаётся stacked draft/no separate merge.
+
+**Текущее назначение:** U6 unblocked, implementation owner — **Business-Лёва**. U6 строится от exact accepted U5 head и не активирует external provider/production resources без отдельного owner/Stage-6 разрешения.
 
