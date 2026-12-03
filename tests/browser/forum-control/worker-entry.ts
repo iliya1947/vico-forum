@@ -42,6 +42,7 @@ type FixtureEnv = Env & BetterAuthEnvironment & { FORUM_CONTROL_FIXTURE_CLIENT_S
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 const webApplication = createApplication();
 let localRequestLimit = 10000;
+class FixtureBudgetRefused extends Error {}
 let localActionsKeys: Promise<CryptoKeyPair> | undefined;
 function actionsKeys() {
   return localActionsKeys ??= crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048,
@@ -87,7 +88,7 @@ export default {
     if (url.pathname === "/_fixture/budget" && request.method === "POST" &&
         request.headers.get("X-Fixture-Secret") === env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
       const body = decodeTransportJson(await readBoundedBody(request, 128));
-      if (!isRecord(body) || Object.keys(body).join() !== "limit" || (body.limit !== 0 && body.limit !== 10000)) return new Response(null, { status: 400 });
+      if (!isRecord(body) || Object.keys(body).join() !== "limit" || (body.limit !== 0 && body.limit !== 1 && body.limit !== 10000)) return new Response(null, { status: 400 });
       localRequestLimit = body.limit;
       return new Response(null, { status: 204, headers });
     }
@@ -163,6 +164,9 @@ export default {
           method: "POST", headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
           body: JSON.stringify(body),
         }));
+        // This in-process ingress emits 429 only at its pre-dispatch budget
+        // gate. Keep it distinct from a missing response or other failure.
+        if (response.status === 429) throw new FixtureBudgetRefused();
         if (!response.ok) throw new Error("Fixture transport denied");
         const value = decodeTransportJson(await readBoundedBody(response, 131072));
         if (!isRecord(value)) throw new Error("Invalid fixture transport response");
@@ -172,7 +176,14 @@ export default {
       return createOAuthForumControlMcpFixture(config, runtime, secret, {
         descriptor: adminOverviewDescriptor,
         statusDescriptor: requestStatusDescriptor,
-        status,
+        async status(source, requestId) {
+          try { return await status(source, requestId); }
+          catch (error) {
+            if (!(error instanceof FixtureBudgetRefused)) throw error;
+            // This only denies the observation, not the existing command.
+            return { requestId, transport: "unavailable", status: "unavailable", code: "status-budget-exhausted" };
+          }
+        },
         writes: topicFlagWriteTools.map(writeToolDescriptor),
         additional: connectedReadDescriptors.filter(tool => tool.name !== adminOverviewDescriptor.name && tool.name !== requestStatusDescriptor.name),
         async call(source, tool = "read_admin_overview", args = {}) {
@@ -189,20 +200,23 @@ export default {
             // second request or status poll is made inside this call.
             if (source.headers.get("X-Fixture-Initial-Response-Loss") === secret) throw new Error("Fixture initial response loss");
           }
-          catch {
+          catch (error) {
+            const refused = error instanceof FixtureBudgetRefused;
+            const status = refused ? "unavailable" : "outcome-unknown";
+            const code = refused ? "request-budget-exhausted" : "transport-unavailable";
             // Even if the first response disappeared, the request and task
             // IDs are known. The canonical command ID may not be known yet.
             // Return correlation, never manufacture a fresh dispatch.
             if (isTopicFlagWriteTool(tool)) {
               if (!isRecord(args) || typeof args.taskId !== "string") throw new Error("Missing write task identity");
               return { requestId, taskId: args.taskId, op: tool,
-                status: "outcome-unknown", code: "transport-unavailable" };
+                status, code };
             }
-            // Registration is not proven. The original UUID is still the
-            // only legitimate correlation for status-only reconciliation.
+            // A refusal proves this attempt did not register. Otherwise
+            // registration is unknown; retain the original correlation.
             return { requestId,
               ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
-              status: "outcome-unknown", code: "transport-unavailable" };
+              status, code };
           }
           // Bounded synchronous tool wait; the separate status tool continues
           // the SAME ID if GitHub delivery does not finish in this window.
