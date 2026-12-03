@@ -1,17 +1,26 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Активное назначение
+## Текущий gate
 
-**Мира — полный Part 1 recheck на final implementation #373.**
+**Mira Part 1/3 recheck — PASS** на final implementation #373 exact:
 
-Corrected exact head: **`f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`**. Parent: `8fa09e20fdc9224b5dc49cd27f5d7a8abff28994`.
+`f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`
 
-Лена внесла FC-R1-F03 и завершила доступный author source self-check; [correction evidence, regressions и ограничения](stages/FINAL-CORRECTION-R2.md). GitHub CI/acceptance не запускались. Лена STOP.
+Полный результат:
+[stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md](stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md).
 
-Предыдущий [Part 1 R1 review](stages/FINAL-CORRECTION-COORDINATOR-PART1-R1.md) закрывал F01/F02 и остальные исходные Part 1 items, но оставлял F03. Мира заново проверяет весь Part 1 и blast radius F03, в том числе видимый client payload/error/redirect и actionStatus/revalidation, сохранение middleware/lifecycle/root guard. При чистом source review — Part 2 whole-feature blast radius, затем Part 3 fresh exact-head CI/acceptance.
+Все исходные Part 1 correction items и FC-R1-F01/F02/F03 source-level закрыты. Открытых current-task findings Part 1 нет.
+
+Fresh execution evidence на этом head ещё не запускался.
+
+## Следующий отдельный шаг
+
+**Mira Part 2/3 — whole-feature source/blast-radius review P0–P5** на том же stable exact head.
+
+По установленной декомпозиции Part 2 начинается отдельной командой разработчика. CI/acceptance до чистого Part 2 запрещены.
 
 ## Оставшийся маршрут
 
-Mira Part 1 recheck → Part 2 whole-feature blast radius → Part 3 fresh CI/acceptance → independent whole-feature review Марком → owner merge → P6 deployed Pages/source-SHA smoke → documentation closeout.
+Part 2 whole-feature source/blast-radius review → Part 3 fresh CI/acceptance → independent whole-feature review Марком на том же exact head → owner merge → P6 deployed Pages/source-SHA smoke → documentation closeout.
 
-#373 open/draft; HOLD. Служебный #369 никогда не merge.
+#373 остаётся open/draft. Служебный #369 никогда не merge.
