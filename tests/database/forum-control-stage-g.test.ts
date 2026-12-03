@@ -385,7 +385,10 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     try { await prepareAccountCommand(db, owner, owner, "create_custom_role", args); }
     catch (error) { classified = classifyReadFailure(error); }
     expect(classified).toMatchObject({ status: "conflict", code: "role-slug-in-use" });
-    expect(await dispatch(frozen)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
+    const failure = await dispatch(frozen);
+    expect(failure).toMatchObject({ status: "stale", code: "account-command-baseline-changed", attemptedTarget: { kind: "role-slug", id: slug } });
+    expect(failure).not.toHaveProperty("target");
+    expect(JSON.stringify(failure)).not.toContain("Prepared role");
     const rows = (await db.query("select display_name from authz_roles where slug=$1", [slug])).rows;
     expect(rows).toEqual([{ display_name: "Existing role" }]);
   });
@@ -469,7 +472,10 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     });
     expect(native.changed).toBe(true);
     const before = (await db.query("select count(*)::int n from admin_history")).rows[0].n;
-    expect(await dispatch(frozen)).toMatchObject({ status: "stale", code: "account-command-baseline-changed" });
+    const failure = await dispatch(frozen);
+    expect(failure).toMatchObject({ status: "stale", code: "account-command-baseline-changed", attemptedTarget: { kind: "user", id: target } });
+    expect(failure).not.toHaveProperty("target");
+    expect(JSON.stringify(failure)).not.toContain("Retained account measure");
     expect((await db.query("select count(*)::int n from admin_history")).rows[0].n).toBe(before);
     expect((await db.query("select id from user_measures where target_user_id=$1", [target])).rowCount).toBe(0);
     const plan = planning();
