@@ -220,6 +220,16 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
       cards = fallback(); kind = "fallback";
     }
   }
-  return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+  const result: ConsultantResult = { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
     turnId: input.turnId, kind, cards };
+  if (kind === "navigation" && selected && (["report", "watch", "best-answer", "select-best-answer",
+    "save-topic", "filters", "sections", "help-ask"].includes(selected.feature))) {
+    // Recompute only local resource/applicability navigation in the final
+    // shared snapshot. No retrieval/provider and no recursion into a new fence.
+    onEvidence?.(async snapshot => JSON.stringify(await navigateConsultant(input, actor, disclosure, {
+      ...deps, reader: () => snapshot.reader, restrictions: async () => snapshot.restrictions,
+      retrieval: () => null, provider: () => null,
+    }, signal)) === JSON.stringify(result));
+  }
+  return result;
 }

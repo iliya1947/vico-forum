@@ -64,6 +64,7 @@ export async function action({ request, context }: { request: Request; context: 
     // Closing the request side may wait for a database lock. Never publish
     // evidence, capabilities or a replay marker based on the pre-close checks.
     const requestFinished = provider ? await provider.endTurn() : true;
+    let outputAllowed = requestFinished;
     if (!requestFinished) result = await fallback();
     if (request.signal.aborted) return failure(401, "unauthenticated");
     if (usedU4 || explanation || provider) {
@@ -77,26 +78,39 @@ export async function action({ request, context }: { request: Request; context: 
         const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
         if (!disclosureUnchanged || editorSuggestion && (await deps.restrictions(session.user.id)).has("topics.create")) {
           result = await fallback();
-        } else if (requestFinished) {
-          // U5's request-side admission close is a new await after U4
-          // evidence selection. Re-read only the selected canonical evidence,
-          // never re-run inference or return a pre-close snapshot.
-          if (navigationEvidence) {
-            let current = false;
-            try { current = await navigationEvidence(); } catch { /* Fail closed on unavailable evidence. */ }
-            if (!current) result = await fallback();
-          }
-          if (explanation) {
-            try {
-              if (await explanation.revalidate()) { result.answer = explanation.answer; result.kind = "navigation"; }
-            } catch { /* Unavailable late evidence keeps the ordinary local fallback. */ }
-          }
+          outputAllowed = false;
         }
       }
       if (!await deps.freshSession(session) || request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
       if (requestFinished && disclosureUnchanged && provider?.replayStatus) {
         return Response.json({ status: provider.replayStatus }, { status: 202, headers: privacy });
       }
+    }
+    // Every successful consultation, including provider-free catalog answers,
+    // ends at the same current session/authority/resource boundary.
+    {
+      const boundary = deps.outputBoundary();
+      if (!boundary) return failure(503, "unavailable");
+      result = await boundary(session, async snapshot => {
+        const fresh = deps.outputDisclosure(session.user.id, snapshot);
+        const unchanged = disclosure.complete && fresh.complete && fresh.exactOwner === disclosure.exactOwner &&
+          fresh.layer === disclosure.layer && fresh.permissions.size === disclosure.permissions.size &&
+          [...disclosure.permissions].every(permission => fresh.permissions.has(permission));
+        const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
+        if (!outputAllowed || !unchanged || editorSuggestion && snapshot.restrictions.has("topics.create")) return fallback();
+        if (navigationEvidence) {
+          try { if (!await navigationEvidence(snapshot)) result = await fallback(); }
+          catch { result = await fallback(); }
+        }
+        if (explanation) {
+          try {
+            if (await explanation.revalidate(snapshot)) { result.answer = explanation.answer; result.kind = "navigation"; }
+          } catch { /* No model output on unavailable final canonical evidence. */ }
+        }
+        return result;
+      });
+      // Only synchronous abort/clock/serialization follows the final snapshot.
+      // The finally close is the already memoized request-side close above.
     }
     if (request.signal.aborted || session.session.expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
     return Response.json(result, { headers: privacy });

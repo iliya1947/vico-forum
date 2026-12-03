@@ -5,7 +5,9 @@ import { isBoundOwner } from "../authorization/owner";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { AuthorizationNotFoundError } from "../../db/authorization-repository";
 import { AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
-import { forumReaderForRequest, forumRetrievalContext, forumRetrievalFreshAuthorizationContext, forumRetrievalSessionFreshnessContext } from "../forum/request-context";
+import { forumReaderForRequest, forumRetrievalContext, forumRetrievalFreshAuthorizationContext, forumRetrievalSessionFreshnessContext, forumOutputBoundaryContext } from "../forum/request-context";
+import type { ForumReader } from "../../db/forum-repository";
+import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { localeContext } from "../localization/request-context";
 import { administrativeRoutingForRequest } from "../administrative-routing/request-context";
@@ -25,9 +27,12 @@ export function createConsultantDependencies(context: RouterContextProvider,
     },
     locale: () => context.get(localeContext).translationLocale,
     routing: () => administrativeRoutingForRequest(context),
-    reader: () => forumReaderForRequest(context),
+    reader: (): Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage"> => forumReaderForRequest(context),
     retrieval: () => context.get(forumRetrievalContext),
     provider: () => context.get(consultantProviderContext),
+    outputBoundary: () => context.get(forumOutputBoundaryContext),
+    outputDisclosure: (actor: string, snapshot: ForumOutputSnapshot) =>
+      projectDisclosure(snapshot.authorization, isBoundOwner(actor, context.get(authorizationOwnerContext))),
     restrictions: (actor: string) => measureRestrictionsForPresentation(context, actor),
     async disclosure(actor: string, fresh = false) {
       try {

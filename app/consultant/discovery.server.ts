@@ -1,7 +1,8 @@
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
-import type { ForumRetrievalRequest, ForumRetrievalService } from "../../db/forum-retrieval";
-import type { PublicRetrievalSource } from "../../db/forum-retrieval-source";
+import type { ForumRetrievalRequest } from "../../db/forum-retrieval";
+import { matchingPublicRetrievalSources, type PublicRetrievalSource } from "../../db/forum-retrieval-source";
+import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath } from "../forum/paths";
 import { boundedRetrievalLabel, isRetrievalRouteId, isRetrievalTagKey, publicRetrievalCards } from "../forum/retrieval-presentation";
@@ -52,20 +53,11 @@ function requestFor(input: ConsultantRequest, term: string): ForumRetrievalReque
 // The selected evidence must survive any later request-side admission close.
 // Compare the exact bounded canonical projection, including revision identity,
 // visibility membership, tags and current solved/location metadata.
-export type NavigationEvidenceCheck = () => Promise<boolean>;
-async function currentSources(retrieval: ForumRetrievalService, expected: readonly PublicRetrievalSource[]) {
+export type NavigationEvidenceCheck = (snapshot: ForumOutputSnapshot) => Promise<boolean>;
+async function currentSources(retrieval: Pick<ForumOutputSnapshot, "publicSources">, expected: readonly PublicRetrievalSource[]) {
   if (!expected.length) return true;
   const current = await retrieval.publicSources(expected.map(source => source.id));
-  const signature = (source: PublicRetrievalSource) => JSON.stringify([
-    source.id, source.titleRevisionId, source.title, source.sourceLocale,
-    source.categoryId, source.sectionId, source.isClosed, source.isSolved,
-    source.bestAnswerPostId, source.tags,
-    source.posts.map(post => [post.id, post.revisionId, post.sourceLocale, post.excerpt, post.kind]),
-  ]);
-  return current.length === expected.length && expected.every(source => {
-    const matches = current.filter(item => item.id === source.id);
-    return matches.length === 1 && signature(matches[0]) === signature(source);
-  });
+  return matchingPublicRetrievalSources(expected, current).size === expected.length;
 }
 
 export async function discoverConsultantTopics(input: ConsultantRequest, term: string, deps: ConsultantDependencies, signal?: AbortSignal) {
@@ -86,7 +78,7 @@ export async function discoverConsultantTopics(input: ConsultantRequest, term: s
     }));
     const ids = new Set(presented.map(item => item.id));
     const evidence = result.ranked.filter(item => ids.has(item.source.id)).map(item => item.source);
-    return { cards, moreHref, revalidate: () => currentSources(retrieval, evidence) };
+    return { cards, moreHref, revalidate: (snapshot: ForumOutputSnapshot) => currentSources(snapshot, evidence) };
   } catch (error) {
     if (!(error instanceof ForumStorageUnavailableError)) throw error;
     return { cards: [], moreHref, revalidate: async () => true };
@@ -141,13 +133,13 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
     const current = await deps.disclosure(actor, true);
     if (!current.complete || !current.permissions.has("forum.topic.create") ||
       (await deps.restrictions(actor)).has("topics.create")) return [];
-    onEvidence?.(async () => {
+    onEvidence?.(async snapshot => {
       for (const [id, expected] of sections) {
-        const section = await reader.readSection(id);
+        const section = await snapshot.reader.readSection(id);
         if (!section || section.id !== id || section.name !== expected.name ||
           section.category.id !== expected.categoryId) return false;
       }
-      return currentSources(retrieval, [...evidence.values()]);
+      return currentSources(snapshot, [...evidence.values()]);
     });
     return cards;
   };

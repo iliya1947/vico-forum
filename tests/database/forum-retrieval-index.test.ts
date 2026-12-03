@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
-import { Client, Pool } from "pg";
+import { Client, Pool, type PoolClient } from "pg";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { DrizzleForumRepository } from "../../db/forum-repository";
 import { ForumService } from "../../db/forum-service";
@@ -15,7 +15,8 @@ import { RouterContextProvider } from "react-router";
 import { authSessionContext, type AuthSession } from "../../app/auth/request-context";
 import { authorizationContext, authorizationOwnerContext } from "../../app/authorization/request-context";
 import { localeContext } from "../../app/localization/request-context";
-import { forumReaderContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../../app/forum/request-context";
+import { forumReaderContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext, forumOutputBoundaryContext } from "../../app/forum/request-context";
+import { createHyperdriveForumOutputBoundary } from "../../db/forum-output-snapshot";
 import { userMeasureContext, type UserMeasureCapability } from "../../app/measures/request-context";
 import { createHyperdriveConsultantAdmission, createHyperdriveConsultantSessionFreshness } from "../../db/hyperdrive-consultant-admission";
 import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization";
@@ -49,10 +50,11 @@ const vector = Array.from({ length: 256 }, (_, i) => i === 0 ? 1 : 0);
 const model = (modelId = "fixture:index", embed: (parts: readonly RetrievalInputPart[]) => Promise<readonly number[]> = async () => vector) =>
   new ForumRetrievalIndex(database, { modelId, embed });
 
-async function seed(topicId: string = randomUUID(), title = "retrieval topic " + topicId, sectionId = "index-section") {
+async function seed(topicId: string = randomUUID(), title = "retrieval topic " + topicId, sectionId = "index-section",
+  tags: { key: string; name: string }[] = []) {
   const postId = randomUUID(), titleRevisionId = randomUUID(), bodyRevisionId = randomUUID();
   await repository.createTopicWithInitialPost({
-    id: topicId, sectionId, authorId: "index-author",
+    id: topicId, sectionId, authorId: "index-author", tags,
     titleRevision: { id: titleRevisionId, originalContent: title, sourceLocale: "en" },
     initialPost: { id: postId, topicId, authorId: "index-author",
       bodyRevision: { id: bodyRevisionId, originalContent: "question body", sourceLocale: "en" } },
@@ -589,6 +591,7 @@ describe("U4 late admission over persisted session and permission changes", () =
         context.set(forumRetrievalSessionFreshnessContext, freshSession);
         context.set(forumRetrievalAdmissionContext, assertActive);
         context.set(forumReaderContext, repository);
+        context.set(forumOutputBoundaryContext, createHyperdriveForumOutputBoundary(url!, undefined, newPool));
         context.set(userMeasureContext, { activeRestrictions: (id: string) => reader.activeRestrictions(id) } as UserMeasureCapability);
         context.set(forumRetrievalContext, new ForumRetrievalService(repository, {
           fixture: semantic,
@@ -727,6 +730,7 @@ describe("U5 grounded responses over real public sources and sessions", () => {
     context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(url!, newPool));
     context.set(forumRetrievalSessionFreshnessContext, createHyperdriveConsultantSessionFreshness(url!, newClient));
     context.set(forumReaderContext, repository);
+    context.set(forumOutputBoundaryContext, createHyperdriveForumOutputBoundary(url!, undefined, newPool));
     context.set(forumRetrievalContext, new ForumRetrievalService(repository, {
       readSnapshot: (ids, scope, modelId) => readForumRetrievalSnapshot(database, ids, scope, modelId),
     }));
@@ -949,4 +953,314 @@ it("U5 uses one registered vector space for admitted document and query adapters
   expect((await index.readCurrent([f.topicId]))[0].source.title).toBe(f.title);
   await topicVisibility(f, true, 0);
   expect(await index.readCurrent([f.topicId])).toEqual([]);
+});
+
+describe("FINAL-F01 output after a late persisted-session gate", () => {
+  it.each(["none", "hide", "edit"] as const)("pre-egress %s rechecks public evidence after dispatch authorization and the late actor read", async mutation => {
+    const topic = await seed(randomUUID(), "Current public inference evidence"), actor = randomUUID(), sessionId = randomUUID();
+    const now = new Date();
+    const session: AuthSession = {
+      user: { id: actor, name: "Egress actor", email: actor + "@egress.invalid", emailVerified: true, createdAt: now, updatedAt: now },
+      session: { id: sessionId, token: randomUUID(), userId: actor, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 600_000) },
+    };
+    await client.query('insert into "user"(id,name,email) values($1,$2,$3)', [actor, session.user.name, session.user.email]);
+    await client.query('insert into "session"(id,token,user_id,expires_at,updated_at) values($1,$2,$3,$4,$5)',
+      [sessionId, session.session.token, actor, session.session.expiresAt, now]);
+    const original = await buildRetrievalIndexDocument((await readPublicRetrievalSources(database, [topic.topicId]))[0]);
+    expect(original).not.toBeNull();
+    const newClient = (connection: string) => new Client({ connectionString: connection, options });
+    const account = { ...providerPolicy, account: "f01-egress-" + actor };
+    const admission = new WorkersAiAdmissionStore(database, account);
+    const start = admission.startDispatch.bind(admission);
+    let armed = false, gateReads = 0, sourceProofs = 0;
+    admission.startDispatch = async (...args) => { armed = await start(...args); return armed; };
+    const run = vi.fn(async () => ({ choices: [{ message: { content: JSON.stringify({ text: "Current public explanation.", evidenceIds: ["e0"] }) }, finish_reason: "stop" }] }));
+    const provider = new WorkersAiProvider({ run }, account, "synthetic-pre-egress-identity-key-only", admission, actor, async () => {
+      await createHyperdriveConsultantAdmission(url!, newClient)(actor);
+      const valid = await createHyperdriveConsultantSessionFreshness(url!, newClient)(session);
+      if (armed) {
+        gateReads++;
+        if (mutation === "hide") await topicVisibility(topic, true, 0);
+        if (mutation === "edit") await repository.reviseTopicTitle(topic.topicId, topic.titleRevisionId,
+          { id: randomUUID(), originalContent: "Revised before physical inference", sourceLocale: "en" }, "index-author");
+      }
+      return valid;
+    });
+    provider.bindTurn(randomUUID(), randomUUID());
+    try {
+      const output = await provider.generate({ locale: "en", question: "What is this topic about?",
+        evidence: [{ id: "e0", text: "Current public inference evidence" }] }, async () => {
+        sourceProofs++;
+        const current = await readPublicRetrievalSources(database, [topic.topicId]);
+        const document = current.length === 1 ? await buildRetrievalIndexDocument(current[0]) : null;
+        return !!document && document.sourceSignature === original!.sourceSignature && document.inputDigest === original!.inputDigest;
+      });
+      expect(gateReads).toBe(1); // The mutation site is reached before AND after correction.
+      expect(sourceProofs).toBe(1);
+      expect(run).toHaveBeenCalledTimes(mutation === "none" ? 1 : 0);
+      if (mutation === "none") expect(output?.text).toBe("Current public explanation.");
+      else expect(output).toBeNull();
+      await provider.endTurn();
+      // A provably undispatched child settles without refunding admission.
+      expect((await client.query("select count(*)::int n from workers_ai_attempts where completed_at is null")).rows[0].n).toBe(0);
+    } finally {
+      await provider.endTurn();
+      await client.query('delete from "user" where id=$1', [actor]);
+    }
+  });
+
+  it("shares one fresh read-only snapshot across authority, measures, source and nested native readers", async () => {
+    const actor = randomUUID(), token = randomUUID(), sessionId = randomUUID(), measure = randomUUID();
+    const now = new Date(), topic = await seed(randomUUID(), "Original coherent source");
+    const session: AuthSession = {
+      user: { id: actor, name: "Snapshot actor", email: actor + "@snapshot.invalid", emailVerified: true, createdAt: now, updatedAt: now },
+      session: { id: sessionId, token, userId: actor, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 600_000) },
+    };
+    await client.query('insert into "user"(id,name,email) values($1,$2,$3)', [actor, session.user.name, session.user.email]);
+    await client.query('insert into "session"(id,token,user_id,expires_at,updated_at) values($1,$2,$3,$4,$5)',
+      [sessionId, token, actor, session.session.expiresAt, now]);
+    let snapshotClient: PoolClient | undefined;
+    const boundary = createHyperdriveForumOutputBoundary(url!, undefined, connection => {
+      const owned = new Pool({ connectionString: connection, options, max: 1 });
+      owned.on("acquire", current => { snapshotClient = current; });
+      return owned;
+    });
+    try {
+      await boundary(session, async snapshot => {
+        expect((await snapshotClient!.query("select current_setting('transaction_isolation') isolation,current_setting('transaction_read_only') readonly")).rows)
+          .toEqual([{ isolation: "repeatable read", readonly: "on" }]);
+        expect(snapshot.authorization.effectivePermissions).toContain("forum.topic.create");
+        expect(snapshot.restrictions.size).toBe(0);
+        // These are real concurrent writes on a different connection. The
+        // final view must not combine post-change authority with old evidence.
+        await repository.reviseTopicTitle(topic.topicId, topic.titleRevisionId,
+          { id: randomUUID(), originalContent: "Changed coherent source", sourceLocale: "en" }, "index-author");
+        await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.topic.create','deny')", [actor]);
+        await client.query(`insert into user_measures(id,target_user_id,issuer_user_id,issuer_authority_floor,create_fingerprint,initial_reason)
+          values($1,$2,'index-moderator',1,$3,'Concurrent snapshot control')`, [measure, actor, "e".repeat(64)]);
+        await client.query("insert into user_measure_restrictions(measure_id,restriction_key) values($1,'topics.create')", [measure]);
+        expect((await snapshot.publicSources([topic.topicId]))[0].title).toBe("Original coherent source");
+        expect((await snapshot.reader.readTopicPage(topic.topicId))?.title.originalContent).toBe("Original coherent source");
+      });
+      // A subsequent final operation starts a NEW view, with every new fact.
+      await boundary(session, async snapshot => {
+        expect(snapshot.authorization.effectivePermissions).not.toContain("forum.topic.create");
+        expect(snapshot.restrictions.has("topics.create")).toBe(true);
+        expect((await snapshot.publicSources([topic.topicId]))[0].title).toBe("Changed coherent source");
+        expect((await snapshot.reader.readTopicPage(topic.topicId))?.title.originalContent).toBe("Changed coherent source");
+      });
+    } finally {
+      await client.query("delete from user_measure_restrictions where measure_id=$1", [measure]);
+      await client.query("delete from user_measures where id=$1", [measure]);
+      await client.query('delete from "user" where id=$1', [actor]);
+    }
+  });
+
+  type Surface = "search" | "help" | "discovery" | "summary" | "report" | "placement" | "editor" | "select" | "catalog";
+  const cases = [
+    ...(["search", "help", "discovery", "summary"] as const).flatMap(surface =>
+      (["none", "hide", "edit"] as const).map(mutation => ({ surface, mutation }))),
+    ...(["none", "hide", "restrict"] as const).map(mutation => ({ surface: "report" as const, mutation })),
+    ...(["none", "rename", "restrict"] as const).map(mutation => ({ surface: "placement" as const, mutation })),
+    ...(["none", "hide", "edit", "restrict"] as const).map(mutation => ({ surface: "editor" as const, mutation })),
+    ...(["none", "select-answer", "hide-reply"] as const).map(mutation => ({ surface: "select" as const, mutation })),
+    ...(["native-hide", "native-edit", "restrict"] as const).map(mutation => ({ surface: "help" as const, mutation })),
+    ...(["search", "help", "discovery", "summary"] as const).map(surface => ({ surface, mutation: "session" as const })),
+    ...(["discovery", "summary"] as const).map(surface => ({ surface, mutation: "permission" as const })),
+    { surface: "report" as const, mutation: "hide-post" as const },
+    ...(["none", "session", "permission"] as const).map(mutation => ({ surface: "catalog" as const, mutation })),
+  ];
+
+  it.each(cases)("$surface / $mutation never publishes a pre-gate source or obsolete action", async ({ surface, mutation }) => {
+    const actor = randomUUID(), section = randomUUID(), token = randomUUID(), sessionId = randomUUID();
+    const marker = "F01NATIVE" + randomUUID().replaceAll("-", "");
+    const oldTitle = "F01_PUBLIC_SOURCE_" + randomUUID().replaceAll("-", "");
+    const oldSectionName = "F01_SECTION_" + randomUUID().replaceAll("-", "");
+    const oldTag = "f01" + randomUUID().replaceAll("-", "");
+    const now = new Date();
+    const session: AuthSession = {
+      user: { id: actor, name: "Final fence actor", email: actor + "@final.invalid", emailVerified: true, createdAt: now, updatedAt: now },
+      session: { id: sessionId, token, userId: actor, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 600_000) },
+    };
+    await client.query('insert into "user"(id,name,email) values($1,$2,$3)', [actor, session.user.name, session.user.email]);
+    await client.query('insert into "session"(id,token,user_id,expires_at,updated_at) values($1,$2,$3,$4,$5)',
+      [sessionId, token, actor, session.session.expiresAt, now]);
+    if (surface === "catalog") await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'admin.history.read','allow')", [actor]);
+    await repository.createSection({ id: section, categoryId: "index-category", name: oldSectionName });
+    const scope = surface === "help" ? HELP_SOLUTIONS_SERVICE_SECTION_ID : section;
+    const target = await seed(randomUUID(), oldTitle, scope, surface === "editor" ? [{ key: oldTag, name: oldTag }] : []);
+    const native = await seed(randomUUID(), marker, scope);
+    let reply: { postId: string; bodyRevisionId: string } | undefined;
+    if (surface === "select") {
+      const postId = randomUUID(), bodyRevisionId = randomUUID();
+      await repository.createPost({ id: postId, topicId: target.topicId, authorId: "index-author",
+        bodyRevision: { id: bodyRevisionId, originalContent: "Visible candidate answer", sourceLocale: "en" } });
+      reply = { postId, bodyRevisionId };
+      await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.solution.manageAny','allow')", [actor]);
+    }
+    const index = model("fixture:final-output");
+    expect(await index.drainOne()).toBe("ready");
+    expect(await index.drainOne()).toBe("ready");
+    const ready = (await readForumRetrievalSnapshot(database, [target.topicId], surface === "help" ? "help" : "forum", "fixture:final-output")).current[0];
+    expect(ready).toBeDefined();
+    const newClient = (connection: string) => new Client({ connectionString: connection, options });
+    const newPool = (connection: string) => new Pool({ connectionString: connection, options, max: 1 });
+    const fresh = createHyperdriveConsultantSessionFreshness(url!, newClient);
+    const entered = deferredLookup(), release = deferredLookup();
+    let dispatches = 0;
+
+    async function invoke(paused: boolean) {
+      const context = new RouterContextProvider();
+      let closed = false, hydrated = false, stopped = false;
+      const persistedSession = async (current: AuthSession) => {
+        const valid = await fresh(current); // Production PG credential + AccountState read.
+        if (paused && !stopped && (surface === "search" || surface === "help" ? hydrated : closed)) {
+          stopped = true;
+          entered.resolve();
+          await release.promise; // Hold the real read's ACK, not its boolean result.
+        }
+        return valid;
+      };
+      context.set(authSessionContext, session);
+      context.set(localeContext, { translationLocale: "en", fallbackLocales: [], direction: "ltr",
+        formatting: { locale: "en", timeZone: "UTC" }, nativeName: "English", presentationMetadata: {} });
+      context.set(authorizationOwnerContext, undefined);
+      const authorization = withForumAdministrativeRestrictions(createHyperdriveAuthorization(url!, newPool), url!, newPool);
+      context.set(authorizationContext, surface === "catalog" ? { ...authorization, forUser: id => {
+        const resolver = authorization.forUser(id);
+        return { ...resolver, resolve: async () => {
+          const value = await resolver.resolve();
+          if (paused && !stopped) { stopped = true; entered.resolve(); await release.promise; }
+          return value;
+        } };
+      } } : authorization);
+      context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(url!, newPool));
+      context.set(forumRetrievalSessionFreshnessContext, persistedSession);
+      context.set(forumRetrievalAdmissionContext, createHyperdriveConsultantAdmission(url!, newClient));
+      context.set(userMeasureContext, { activeRestrictions: (id: string) => new PostgresUserMeasureReader(pool, undefined).activeRestrictions(id) } as UserMeasureCapability);
+      context.set(forumReaderContext, repository);
+      context.set(forumOutputBoundaryContext, createHyperdriveForumOutputBoundary(url!, undefined, newPool));
+      context.set(forumRetrievalContext, new ForumRetrievalService(repository, {
+        fixture: { modelId: "fixture:final-output", lookup: async () => {
+          dispatches++;
+          return [{ ...ready, similarity: 0.99 }];
+        } },
+        readSnapshot: async (ids, corpus, modelId) => {
+          const snapshot = await readForumRetrievalSnapshot(database, ids, corpus, modelId);
+          hydrated = true;
+          return snapshot;
+        },
+      }));
+      const deps = createConsultantDependencies(context, createHyperdriveConsultantAdmission(url!, newClient), true);
+      context.set(consultantDependenciesContext, deps);
+      const provider = new WorkersAiProvider({ run: async (_model, input) => {
+        dispatches++;
+        const evidence = JSON.parse((input.messages as { content: string }[])[1].content).evidence;
+        return { choices: [{ message: { content: JSON.stringify({ text: "Summary: " + evidence[0].text, evidenceIds: ["e0", "e1"] }) }, finish_reason: "stop" }] };
+      } }, { ...providerPolicy, account: "final-" + actor }, "synthetic-final-fence-key-at-least-32-bytes",
+      new WorkersAiAdmissionStore(database, providerPolicy), actor, async () => {
+        await deps.assertActive(actor);
+        return (await deps.disclosure(actor, true)).complete && await deps.freshSession(session);
+      });
+      const finish = provider.endTurn.bind(provider);
+      provider.endTurn = () => { closed = true; return finish(); };
+      context.set(consultantProviderContext, surface === "catalog" ? null : provider);
+      const origin = "https://forum.example";
+      const binding = await consultantSessionBinding(session);
+      const headers = { Origin: origin, "Content-Type": "application/json",
+        [CONSULTANT_EXPECTED_ACTOR_HEADER]: encodeURIComponent(actor), [CONSULTANT_EXPECTED_SESSION_HEADER]: binding! };
+      if (surface === "search") {
+        const response = await searchRelated({ context, params: { locale: "en" }, request: new Request(origin + "/en/search/related", {
+          method: "POST", headers, body: JSON.stringify({ query: marker }),
+        }) });
+        expect(response.status).toBe(paused && mutation === "session" ? 401 : 200);
+        return await response.json();
+      }
+      if (surface === "help") {
+        const body = new FormData();
+        body.set("intent", "checkSimilarHelpQuestions"); body.set("title", marker); body.set("body", ""); body.set("tags", "");
+        body.set(HELP_RETRIEVAL_REQUEST_FIELD, randomUUID()); body.set(HELP_RETRIEVAL_BINDING_FIELD, binding!);
+        const result = await helpSolutionsCategoryAction({ context, params: { locale: "en", categoryId: "help-solutions" },
+          request: new Request(origin + "/en/categories/help-solutions", { method: "POST", headers: { Origin: origin }, body }) });
+        if ("init" in result) expect(result.init?.status).toBe(paused && mutation === "session" ? 401
+          : paused && mutation === "restrict" ? 403 : 200);
+        return "data" in result ? result.data : result;
+      }
+      const input: ConsultantRequest = { consultationId: randomUUID(), turnId: randomUUID(),
+        question: surface === "discovery" ? "Find a topic about " + marker : surface === "summary" ? "What is this topic about?"
+          : surface === "editor" ? "Suggest tags for " + marker : surface === "select" ? "select best answer"
+          : surface === "report" ? "report message" : surface === "catalog" ? "Where is admin history?" : "where to ask a question",
+        page: surface === "placement" ? { kind: "section", sectionId: section }
+          : surface === "editor" ? { kind: "editor", destination: "section", sectionId: section }
+          : { kind: "topic", topicId: target.topicId, ...(mutation === "hide-post" ? { postId: target.postId } : {}) },
+      };
+      const response = await consultantAction({ context, request: new Request(origin + "/en/consultant", {
+        method: "POST", headers, body: JSON.stringify(input),
+      }) });
+      expect(response.status).toBe(paused && mutation === "session" ? 401 : 200);
+      return await response.json();
+    }
+    const present = (body: unknown, kind: Surface) => {
+      const json = JSON.stringify(body);
+      return kind === "placement" ? json.includes(oldSectionName) && json.includes("consultantPlacement")
+        : kind === "catalog" ? json.includes("/en/admin/history")
+        : kind === "editor" ? json.includes(oldTag)
+        : kind === "summary" ? json.includes('"answer"') && json.includes(oldTitle)
+        : json.includes("/topics/" + target.topicId);
+    };
+    let pending: ReturnType<typeof invoke> | undefined;
+    try {
+      expect(present(await invoke(false), surface)).toBe(true); // Non-vacuous positive control.
+      const before = dispatches;
+      pending = invoke(true);
+      await Promise.race([entered.promise, pending.then(() => { throw Error("Output returned before the late PG gate"); })]);
+      expect(dispatches - before).toBe(["report", "placement", "select", "catalog"].includes(surface) ? 0 : 1);
+      if (mutation === "hide") await topicVisibility(target, true, 0);
+      if (mutation === "edit") await repository.reviseTopicTitle(target.topicId, target.titleRevisionId,
+        { id: randomUUID(), originalContent: "Changed public source", sourceLocale: "en" }, "index-author");
+      if (mutation === "rename") await client.query("update forum_sections set name=$2 where id=$1", [section, "Changed section"]);
+      if (mutation === "session") await client.query('delete from "session" where id=$1', [sessionId]);
+      if (mutation === "permission") {
+        if (surface === "catalog") await client.query("update authz_user_permission_overrides set effect='deny' where user_id=$1 and permission_key='admin.history.read'", [actor]);
+        else await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.topic.create','deny')", [actor]);
+      }
+      if (mutation === "native-hide") await topicVisibility(native, true, 0);
+      if (mutation === "native-edit") await repository.reviseTopicTitle(native.topicId, native.titleRevisionId,
+        { id: randomUUID(), originalContent: "Changed native lexical source", sourceLocale: "en" }, "index-author");
+      if (mutation === "select-answer") await service.selectBestAnswer(target.topicId, reply!.postId, "index-author");
+      if (mutation === "hide-reply") await service.setPostVisibility({ topicId: target.topicId, postId: reply!.postId,
+        actorId: "index-moderator", hidden: true, expectedVisibilityVersion: 0, expectedRevisionId: reply!.bodyRevisionId, reason: "Late candidate removal" });
+      if (mutation === "hide-post") await postVisibility(target, true, 0);
+      if (mutation === "restrict") {
+        const measure = randomUUID();
+        await client.query(`insert into user_measures(id,target_user_id,issuer_user_id,issuer_authority_floor,create_fingerprint,initial_reason)
+          values($1,$2,'index-moderator',1,$3,'Final gate restriction')`, [measure, actor, "f".repeat(64)]);
+        await client.query("insert into user_measure_restrictions(measure_id,restriction_key) values($1,$2)",
+          [measure, surface === "report" ? "complaints.submit" : "topics.create"]);
+      }
+      release.resolve();
+      const body = await pending;
+      expect(dispatches - before).toBe(["report", "placement", "select", "catalog"].includes(surface) ? 0 : 1); // No inference retry.
+      if (mutation === "none") expect(present(body, surface)).toBe(true);
+      else if (mutation === "native-hide" || mutation === "native-edit") {
+        expect(JSON.stringify(body)).not.toContain(native.topicId);
+        // The user's submitted draft/title remains intact. Only published
+        // topic results/evidence must lose the obsolete lexical match.
+        const output = body as Record<string, unknown>;
+        expect(JSON.stringify([output.results, output.related])).not.toContain(marker);
+        expect(present(body, surface)).toBe(true);
+      } else if (mutation === "edit" && surface !== "editor") expect(JSON.stringify(body)).not.toContain(oldTitle);
+      else expect(present(body, surface)).toBe(false);
+      expect((await repository.search(marker)).some(item => item.id === native.topicId))
+        .toBe(!["native-hide", "native-edit"].includes(mutation));
+      if (surface === "help" && !["native-hide", "native-edit", "restrict", "session"].includes(mutation))
+        expect(JSON.stringify(body)).toContain(native.topicId);
+    } finally {
+      release.resolve();
+      await pending?.catch(() => undefined);
+      await client.query("delete from user_measure_restrictions where measure_id in (select id from user_measures where target_user_id=$1)", [actor]);
+      await client.query("delete from user_measures where target_user_id=$1", [actor]);
+      await client.query('delete from "user" where id=$1', [actor]);
+    }
+  });
 });

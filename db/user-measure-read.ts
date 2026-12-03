@@ -85,19 +85,7 @@ export class PostgresUserMeasureReader {
 
   /** Only child-key hints for the authenticated viewer; no reason, issuer or History. */
   async activeRestrictions(subjectId: string): Promise<UserMeasureRestrictionId[]> {
-    return this.read(async client => {
-      const rows = await client.query<{ restriction_key: UserMeasureRestrictionId }>(`
-        select distinct child.restriction_key
-        from user_measure_restrictions child
-        join user_measures measure on measure.id=child.measure_id
-        where measure.target_user_id=$1 and child.enabled=true
-          and ($2::text is null or measure.target_user_id <> $2)
-          and measure.lifted_at is null
-          and (measure.expires_at is null or measure.expires_at>clock_timestamp())
-        order by child.restriction_key
-      `,[subjectId, validOwnerUserId(this.ownerUserId) ?? null]);
-      return rows.rows.map(row=>row.restriction_key);
-    });
+    return this.read(client => readActiveUserMeasureRestrictions(client, subjectId, this.ownerUserId));
   }
 
   async ownList(subjectId: string): Promise<UserMeasureSummary[]> {
@@ -331,4 +319,20 @@ export class PostgresUserMeasureReader {
       client.release();
     }
   }
+}
+
+/** Native presentation predicate, shared with a caller-owned read snapshot. */
+export async function readActiveUserMeasureRestrictions(database: Pick<PoolClient, "query">,
+  subjectId: string, ownerUserId: string | undefined): Promise<UserMeasureRestrictionId[]> {
+  const rows = await database.query<{ restriction_key: UserMeasureRestrictionId }>(`
+    select distinct child.restriction_key
+    from user_measure_restrictions child
+    join user_measures measure on measure.id=child.measure_id
+    where measure.target_user_id=$1 and child.enabled=true
+      and ($2::text is null or measure.target_user_id <> $2)
+      and measure.lifted_at is null
+      and (measure.expires_at is null or measure.expires_at>clock_timestamp())
+    order by child.restriction_key
+  `, [subjectId, validOwnerUserId(ownerUserId) ?? null]);
+  return rows.rows.map(row => row.restriction_key);
 }

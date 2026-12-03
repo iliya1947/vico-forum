@@ -14,7 +14,7 @@ import { sourceFingerprint } from "../localization/fingerprint";
 import { localeContext } from "../localization/request-context";
 import { localeRegistry } from "../localization/registry";
 import { resolveExplicitLocale } from "../localization/resolver";
-import { forumReaderContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "../forum/request-context";
+import { forumReaderContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext, forumOutputBoundaryContext } from "../forum/request-context";
 import { ForumRetrievalService } from "../../db/forum-retrieval";
 import type { PublicRetrievalSource } from "../../db/forum-retrieval-source";
 import { userMeasureContext, type UserMeasureCapability } from "../measures/request-context";
@@ -84,6 +84,16 @@ function setup(options: {
   const readCategory = vi.fn<ForumReader["readCategory"]>(async () => undefined);
   const readHomepage = vi.fn<ForumReader["readHomepage"]>(async () => []);
   context.set(forumReaderContext, { readTopicPage, readSection, readCategory, readHomepage } as unknown as ForumReader);
+  context.set(forumOutputBoundaryContext, async (_session, read) => {
+    const admitted = resolve.mock.results.at(-1);
+    const defaultSnapshot = () => snapshot(options.permissions ?? INITIAL_ROLE_GRANTS.user, options.role, options.owner);
+    return read({
+      authorization: admitted?.type === "return" ? await admitted.value.catch(defaultSnapshot) : defaultSnapshot(),
+      restrictions: new Set(options.restrictions ?? []),
+      reader: { readTopicPage, readSection, readCategory, readHomepage, searchHelpSolutionsSimilar: async () => [] },
+      publicSources: async ids => context.get(forumRetrievalContext)?.publicSources(ids) ?? [],
+    });
+  });
   const activeRestrictions = vi.fn(async () => options.restrictions ?? []);
   context.set(userMeasureContext, { activeRestrictions } as unknown as UserMeasureCapability);
   const assertActive = vi.fn<(id: string) => Promise<void>>(async () => undefined);

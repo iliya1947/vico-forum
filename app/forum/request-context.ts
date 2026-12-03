@@ -4,6 +4,7 @@ import type { ForumWriter } from "../../db/hyperdrive-forum";
 import { ForumRetrievalService } from "../../db/forum-retrieval";
 import type { AuthSession } from "../auth/request-context";
 import type { UserAuthorization } from "../../db/authorization-repository";
+import type { ForumOutputBoundary } from "../../db/forum-output-snapshot";
 
 export const forumReaderContext = createContext<ForumReader>();
 export const forumWriterContext = createContext<ForumWriter>();
@@ -13,6 +14,7 @@ export const forumRetrievalPresentationEnabledContext = createContext<boolean>(f
 export const forumRetrievalAdmissionContext = createContext<((actorId: string) => Promise<void>) | null>(null);
 export const forumRetrievalSessionFreshnessContext = createContext<((session: AuthSession) => Promise<boolean>) | null>(null);
 export const forumRetrievalFreshAuthorizationContext = createContext<((actorId: string) => Promise<UserAuthorization>) | null>(null);
+export const forumOutputBoundaryContext = createContext<ForumOutputBoundary | null>(null);
 
 /** Legacy isolated routes need only their existing lexical reader. */
 export function forumRetrievalForRequest(context: RouterContextProvider): ForumRetrievalService {

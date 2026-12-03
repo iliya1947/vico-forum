@@ -28,6 +28,22 @@ export interface PublicRetrievalSource {
   readonly bestAnswerPostId: string | null;
 }
 
+/** Exact server-only output proof, including live metadata not present in the
+ * vector identity. Ambiguous/missing/changed canonical evidence is discarded. */
+export function matchingPublicRetrievalSources(expected: readonly PublicRetrievalSource[],
+  current: readonly PublicRetrievalSource[]): ReadonlySet<string> {
+  const signature = (source: PublicRetrievalSource) => JSON.stringify([
+    source.id, source.titleRevisionId, source.title, source.sourceLocale,
+    source.categoryId, source.sectionId, source.isClosed, source.isSolved,
+    source.bestAnswerPostId, source.tags,
+    source.posts.map(post => [post.id, post.revisionId, post.sourceLocale, post.excerpt, post.kind]),
+  ]);
+  return new Set(expected.filter(source => {
+    const matches = current.filter(item => item.id === source.id);
+    return matches.length === 1 && signature(matches[0]) === signature(source);
+  }).map(source => source.id));
+}
+
 export function isRetrievalId(id: unknown): id is string {
   return typeof id === "string" && !!id.trim() && id.length <= 256 && !id.includes("\0");
 }

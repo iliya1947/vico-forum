@@ -231,10 +231,13 @@ export class WorkersAiProvider {
       if (!await this.admission.startDispatch(account, occurrenceKey, identityKeyProof, ownerToken)) return null;
       // Admission and dispatch authorization can wait for locks. Revalidate
       // current authorization/source AFTER both, immediately before egress.
-      if (!await revalidate() || !await this.current() || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
+      // The caller's canonical source/job proof must follow every potentially
+      // blocking actor/admission gate. A later authorize() DB read would reopen
+      // the same stale-evidence window immediately before physical egress.
+      if (!await this.current() || !await revalidate() || !this.bookkeepingHealthy || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
       const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
       let dispatchPermitted = false;
-      const result = Promise.resolve().then(() => !dispatchPermitted || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
+      const result = Promise.resolve().then(() => !dispatchPermitted || !this.bookkeepingHealthy || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
       // A timeout is not proof of provider cancellation. Hold concurrency until
       // the binding settles; a crashed Worker leaves an explicit unknown marker.
       const complete = () => this.reconcileKnown(purpose, () =>

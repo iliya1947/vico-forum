@@ -3,13 +3,14 @@ import { authSessionForRequest } from "../auth/request-context";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { requireSameOrigin } from "../forum/mutations.server";
-import { forumRetrievalForRequest, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext } from "../forum/request-context";
+import { forumRetrievalForRequest, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumOutputBoundaryContext } from "../forum/request-context";
 import { localeContext } from "../localization/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
 import { publicRetrievalCards } from "../forum/retrieval-presentation";
 import { SEARCH_NATIVE_LIMIT, SEARCH_RELATED_LIMIT, type SearchRelatedResponse } from "../forum/retrieval-contract";
 import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
+import { matchingPublicRetrievalSources } from "../../db/forum-retrieval-source";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 export function headers() { return privacy; }
@@ -71,7 +72,16 @@ export async function action({ request, params, context }: {
     const cards = publicRetrievalCards(locale, result.ranked.filter(item => !lexicalIds.has(item.source.id)), SEARCH_RELATED_LIMIT);
     await assertActive(session.user.id);
     if (!await freshSession(session) || request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
-    return Response.json({ query, cards } satisfies SearchRelatedResponse, { headers: privacy });
+    const boundary = context.get(forumOutputBoundaryContext);
+    if (!boundary) return failure(503, "unavailable");
+    const selected = new Set(cards.map(card => card.id));
+    const expected = result.ranked.filter(item => selected.has(item.source.id)).map(item => item.source);
+    const currentCards = await boundary(session, async snapshot => {
+      const valid = matchingPublicRetrievalSources(expected, await snapshot.publicSources([...selected]));
+      return cards.filter(card => valid.has(card.id));
+    });
+    if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return failure(401, "unauthenticated");
+    return Response.json({ query, cards: currentCards } satisfies SearchRelatedResponse, { headers: privacy });
   } catch (error) {
     if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return failure(401, "unauthenticated");
     if (error instanceof AccountStateUnavailableError || error instanceof ForumStorageUnavailableError) return failure(503, "unavailable");

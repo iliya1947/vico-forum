@@ -9,7 +9,7 @@ import { authorizationContext } from "../authorization/request-context";
 import { localeContext } from "../localization/request-context";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } from "../consultant/contract";
-import { forumRetrievalAdmissionContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext } from "./request-context";
+import { forumRetrievalAdmissionContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext, forumOutputBoundaryContext } from "./request-context";
 import { helpSolutionsCategoryAction } from "./actions.server";
 import { decodeSearchRelated } from "./retrieval-view";
 import { ForumRetrievalService, type FixtureSemanticLookup } from "../../db/forum-retrieval";
@@ -75,6 +75,14 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     }),
   });
   context.set(forumRetrievalContext, service);
+  context.set(forumOutputBoundaryContext, async (_session, read) => read({
+    authorization: { role: { id: "role", slug: "role", displayName: "Role", isSystem: false },
+      explicitAssignment: false, grants: [], overrides: {}, effectivePermissions: options.permission !== false ? ["forum.topic.create"] : [] },
+    restrictions: new Set(),
+    reader: { readTopicPage: async () => undefined, readSection: async () => undefined,
+      readCategory: async () => undefined, readHomepage: async () => [], searchHelpSolutionsSimilar: helpSearch },
+    publicSources: (ids: readonly string[]) => service.publicSources(ids),
+  }));
   return { context, lookup, search, helpSearch, assertActive, has, freshSession, freshAuthorization, restrictions, binding: await consultantSessionBinding(signed) };
 }
 function relatedRequest(binding: string | null, body: unknown = { query: "EPIPE" }, overrides: Record<string, string> = {}) {

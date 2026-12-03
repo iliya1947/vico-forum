@@ -4,6 +4,7 @@ import { boundedRetrievalLabel, isRetrievalRouteId } from "../forum/retrieval-pr
 import type { ConsultantAnswer, ConsultantRequest } from "./contract";
 import type { ConsultantDependencies } from "./dependencies.server";
 import { utf8Prefix } from "./workers-ai.server";
+import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
 
 /** No new mode or autonomous intent. Only an explicit explanation of the
  * current public topic/post can invoke generation. Private navigation stays local. */
@@ -13,7 +14,7 @@ export function wantsTopicExplanation(input: ConsultantRequest): boolean {
 
 export async function explainCurrentTopic(input: ConsultantRequest, deps: ConsultantDependencies): Promise<{
   answer: ConsultantAnswer;
-  revalidate: () => Promise<boolean>;
+  revalidate: (snapshot?: ForumOutputSnapshot) => Promise<boolean>;
 } | null> {
   const provider = deps.provider();
   const retrieval = deps.retrieval();
@@ -36,12 +37,17 @@ export async function explainCurrentTopic(input: ConsultantRequest, deps: Consul
       { id: "e0", text: utf8Prefix(source.title, 140), href },
       ...posts.map((p, i) => ({ id: "e" + (i + 1), text: utf8Prefix(p.excerpt, 180), href: href + "#post-" + encodeURIComponent(p.id) })),
     ].filter(e => e.text.trim());
-    const revalidate = async () => {
-      const current = await retrieval.publicSources([page.topicId]);
+    const currentSource = async (snapshot: ForumOutputSnapshot) => {
+      const current = await snapshot.publicSources([page.topicId]);
       if (current.length !== 1) return false;
       const next = await buildRetrievalIndexDocument(current[0]);
       return !!next && next.sourceSignature === document.sourceSignature && next.inputDigest === document.inputDigest &&
         source.isSolved === current[0].isSolved && source.bestAnswerPostId === current[0].bestAnswerPostId;
+    };
+    const revalidate = async (snapshot?: ForumOutputSnapshot) => {
+      if (snapshot) return currentSource(snapshot);
+      const session = deps.session(), boundary = deps.outputBoundary();
+      return !!session && !!boundary && await boundary(session, currentSource);
     };
     const result = await provider.generate({ locale: deps.locale(), question: input.question,
       evidence: evidence.map(e => ({ id: e.id, text: e.text })) }, revalidate);

@@ -88,6 +88,8 @@ import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { consultantDependenciesContext, createConsultantDependencies } from "../app/consultant/dependencies.server";
 import { createHyperdriveConsultantAdmission, createHyperdriveConsultantSessionFreshness } from "../db/hyperdrive-consultant-admission";
+import { createHyperdriveForumOutputBoundary } from "../db/forum-output-snapshot";
+import { forumOutputBoundaryContext } from "../app/forum/request-context";
 import { protectAuthenticatedFrameworkData, isConsultantPath, isSearchRelatedPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
 const requestHandler = createRequestHandler(
@@ -182,6 +184,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     );
     context.set(authorizationContext, effectiveAuthorization);
     context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(webConnectionString, undefined, ownerUserId));
+    context.set(forumOutputBoundaryContext, createHyperdriveForumOutputBoundary(webConnectionString, ownerUserId));
     context.set(forumStructureReaderContext,createHyperdriveForumStructureReader(webConnectionString,effectiveAuthorization,ownerUserId));
     context.set(forumStructureWriterContext,createHyperdriveForumStructureWriter(webConnectionString,effectiveAuthorization,ownerUserId));
     context.set(topicMoveWriterContext,createHyperdriveTopicMoveWriter(webConnectionString,effectiveAuthorization,ownerUserId));

@@ -28,6 +28,43 @@ const grounded = { locale: "he", question: "על מה הנושא?", evidence: [{
 afterEach(() => vi.useRealTimers());
 
 describe("Workers AI hard boundary", () => {
+  it("does not dispatch when settlement health is lost while the final source proof waits", async () => {
+    vi.useFakeTimers();
+    const t = setup();
+    let firstOccurrence: string | undefined, firstSettled = false, proofEntered = false;
+    let dispatched!: () => void;
+    const started = new Promise<void>(resolve => { dispatched = resolve; });
+    let proving!: () => void;
+    const proofStarted = new Promise<void>(resolve => { proving = resolve; });
+    t.run.mockImplementation(async () => { dispatched(); return { data: [{ embedding: vector }] }; });
+    vi.mocked(t.admission.reserve).mockImplementation(async reservation => {
+      firstOccurrence ??= reservation.occurrenceKey;
+      return true;
+    });
+    vi.mocked(t.admission.complete).mockImplementation(async (_account, occurrence) => {
+      if (occurrence === firstOccurrence) throw new Error("Synthetic settlement outage");
+    });
+    const first = t.provider.embed([{ kind: "title", locale: "en", text: "First public document" }],
+      { occurrence: "first", attempt: "one", revalidate: async () => true })
+      .catch(() => []).finally(() => { firstSettled = true; });
+    await started;
+    const second = t.provider.embed([{ kind: "title", locale: "en", text: "Second public document" }],
+      { occurrence: "second", attempt: "one", revalidate: async () => {
+        proofEntered = true;
+        expect(firstSettled).toBe(false); // No vacuous pre-admission denial.
+        proving();
+        await first;
+        return true;
+      } });
+    const rejected = expect(second).rejects.toBeInstanceOf(RetrievalFixtureRetryableError);
+    await proofStarted;
+    await vi.advanceTimersByTimeAsync(1100); // Complete metadata retries, before either 1500ms UX deadline.
+    await rejected;
+    expect(proofEntered).toBe(true);
+    expect(t.admission.reserve).toHaveBeenCalledTimes(2);
+    expect(t.run).toHaveBeenCalledTimes(1);
+  });
+
   it("requires verified Free/account/token/data gates and explicit reserves", () => {
     expect(validUserAiPolicy(policy)).toBe(true);
     for (const field of ["freePlanVerified", "accountWideCutoffVerified", "statelessDataPolicyVerified", "tokenBoundVerified"] as const) {

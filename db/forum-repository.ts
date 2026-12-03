@@ -663,7 +663,7 @@ async function publicationFingerprint(input: unknown): Promise<string> {
 
 export class DrizzleForumRepository {
   constructor(
-    private readonly database: NodePgDatabase,
+    private readonly database: Pick<NodePgDatabase, "select" | "selectDistinct" | "execute" | "transaction">,
     private readonly writePolicy: ForumWritePolicy = forumWritePolicy,
     private readonly measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction,
     private readonly operational?:OwnerOperationalFactSink,
