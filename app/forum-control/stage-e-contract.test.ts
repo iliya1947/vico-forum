@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { hasIncompatibleOwnTaskEffects } from "./causal-preparation.server";
 import { sha256Text } from "../localization/fingerprint";
 import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, forumStructureReadDependency, taskDependenciesConflict, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
@@ -26,6 +27,43 @@ function step(op: TopicFlagWriteTool, topicId: string, index: number, after?: nu
 async function manifest(mode: PreparedManifest["mode"], targets: PreparedTarget[]): Promise<PreparedManifest> {
   return { taskId, mode, targets, digest: await sha256Text(canonicalJson({ version: 1, grantId, mode, targets })) };
 }
+
+describe("Stage E pre-confirmation causal admission", () => {
+  const make = (op: PreparedStep["op"], args: Record<string, unknown>, facts: Record<string, string | number | boolean | null> = {}): PreparedStep =>
+    ({ ...step("pin_topic", "one", 0), op, args, preconditions: Object.entries(facts).map(([name, value]) => ({ name, value })) });
+  it("rejects terminal own effects without confusing independent or reversible transitions", () => {
+    const hide = make("hide_topic", { topicId: "one", reason: "hide" });
+    const restore = make("restore_topic", { topicId: "one", reason: "restore" });
+    const close = make("close_topic", { topicId: "one" });
+    expect(hasIncompatibleOwnTaskEffects([hide, close])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([hide, restore, close])).toBe(false);
+    expect(hasIncompatibleOwnTaskEffects([hide, make("close_topic", { topicId: "two" })])).toBe(false);
+    const lift = make("lift_measure", { measureId: "measure", reason: "lift" });
+    const change = make("change_measure", { measureId: "measure" });
+    expect(hasIncompatibleOwnTaskEffects([lift, change])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([change, lift])).toBe(false);
+    expect(hasIncompatibleOwnTaskEffects([lift, make("change_measure", { measureId: "other" })])).toBe(false);
+    const confirm = make("confirm_help_duplicate", { topicId: "one", originalTopicId: "two" },
+      { originalTopicId: "two", affectedSignalIds: '["signal"]' });
+    const review = make("resolve_help_signal", { topicId: "one", signalId: "signal", resolution: "accepted" }, { signalEffect: "duplicate" });
+    expect(hasIncompatibleOwnTaskEffects([confirm, review])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([confirm, make("set_topic_solved", { topicId: "one" })])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([confirm, close])).toBe(false);
+  });
+  it("rejects a known structural neighbor or changed/no-op mismatch, while allowing independent renames and ordered appends", () => {
+    const create = make("create_category", { name: "New" }, { resourceId: "ordinary-categories", appendPosition: "3", plannedChanged: true });
+    const last = make("reorder_category", { categoryId: "last", direction: "down" },
+      { resourceId: "last", beforePosition: "2", neighborId: null, neighborPosition: null, plannedChanged: false });
+    const rename = make("rename_category", { categoryId: "last", name: "B" }, { resourceId: "last", beforeName: "A", beforePosition: "2", plannedChanged: true });
+    const revert = make("rename_category", { categoryId: "last", name: "A" }, { resourceId: "last", beforeName: "A", beforePosition: "2", plannedChanged: false });
+    expect(hasIncompatibleOwnTaskEffects([create, last])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([last, create])).toBe(false);
+    expect(hasIncompatibleOwnTaskEffects([rename, revert])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([create, rename])).toBe(false);
+    expect(hasIncompatibleOwnTaskEffects([create, make("create_category", { name: "Other" },
+      { resourceId: "ordinary-categories", appendPosition: "3", plannedChanged: true })])).toBe(false);
+  });
+});
 
 describe("Stage E immutable manifest and task-step coordinates", () => {
   it("resolves every exact coordinate of a compound or independent bulk manifest", async () => {
