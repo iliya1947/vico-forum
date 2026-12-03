@@ -103,6 +103,12 @@ export function installPagesLocationAdapter(
     lastVirtualPath = current;
     lastRouterKey = state.location.key;
     const key = scrollKey(state.location);
+    if (!changedPath) {
+      // Do not reintroduce a scrubbed credential proof when a same-path
+      // navigation changes only the Data Router location key.
+      host.history.replaceState(scrollState(key), "");
+      return;
+    }
     const nextUrl = codec.href(current);
     if (restoringFromBrowser) {
       host.history.replaceState(scrollState(key), "", nextUrl);
