@@ -102,7 +102,8 @@ void (async () => {
     console.info("P1_MODULE_IMPORTED", id);
   }
   const routes = createPreviewDataRoutes(routeManifest, modules, true);
-  transport.configure(routes, modules);
+  const resourceRoutes = createPreviewDataRoutes(routeManifest, modules, true, () => window.location.origin, "resource");
+  transport.configure(resourceRoutes, modules);
   // Real catch-all module: prove HTTP interception with no Pages/backend fetch.
   const unknownApi = await fetch(new URL("/api/vico-preview-resource-probe", window.location.origin));
   if (unknownApi.status !== 404) {
@@ -344,7 +345,7 @@ void (async () => {
   const retiring = generation;
   const replacement = createGeneration();
   const installedXhr = window.XMLHttpRequest;
-  transport.reset(routes, modules, replacement.fixture.createContext);
+  transport.reset(resourceRoutes, modules, replacement.fixture.createContext);
   generation = replacement;
   if (window.fetch !== moduleCapturedFetch || window.XMLHttpRequest !== installedXhr) {
     throw new Error("P1 reset replaced module-captured transport functions");
