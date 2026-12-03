@@ -112,7 +112,7 @@ export function createHyperdriveForumReader(
     readHomepage: () => read((repository) => repository.readHomepage()),
     readPopular: (referenceTime, limitPerPeriod) => read((repository) => repository.readPopular(referenceTime, limitPerPeriod)),
     readUnanswered: () => read((repository) => repository.readUnanswered()),
-    readTags: () => read((repository) => repository.readTags()),
+    readTags: limit => read((repository) => repository.readTags(limit)),
     readTag: (key) => read((repository) => repository.readTag(key)),
     search: (query, limit) => read((repository) => repository.search(query, limit)),
     readUnreadForUser: (userId) => read((repository) => repository.readUnreadForUser(userId)),

@@ -11,7 +11,7 @@ import { credentialPagePath, safeForumReturnPath } from "../auth/credential-path
 import { forumCategoryPath, forumSearchPath } from "../forum/paths";
 import { HELP_SOLUTIONS_CATEGORY_ID } from "../../db/forum-identifiers";
 import type { TextDirection } from "../localization/locale";
-import { CONSULTANT_MAX_QUESTION_LENGTH, type ConsultantPage, type ConsultantIdentityObservation } from "./contract";
+import { CONSULTANT_PUBLIC_TAG_KEYS_LIMIT, CONSULTANT_MAX_QUESTION_LENGTH, type ConsultantPage, type ConsultantIdentityObservation } from "./contract";
 import { requestConsultant } from "./client";
 import { boundedConsultantPage, createConsultantStore } from "./session-store";
 
@@ -38,23 +38,48 @@ export function ConsultantEntry({ page }: { page: ConsultantPage }) {
     onClick={event => entry.open(page, event.currentTarget)}>{t("consultantTitle")}</button>;
 }
 
-export function useConsultantEditorTags() {
+/** Only keys already proven public by the native loader may leave the form.
+ * New/free-text and hidden-only tag names stay in the ordinary local editor. */
+export function useConsultantEditorTags(publicKeys?: readonly string[]) {
   const actor = useHeaderAuthUser()?.id ?? null;
   const actorRef = useRef(actor);
-  useLayoutEffect(() => { actorRef.current = actor; }, [actor]);
+  const readActor = useRef<string | null | undefined>(undefined);
+  const keys = useRef(publicKeys);
   const [selection, setTags] = useState<{ actor: string | null; tagIds: readonly string[] | undefined }>({ actor, tagIds: [] });
+  useLayoutEffect(() => {
+    if (actorRef.current !== actor) {
+      actorRef.current = actor;
+      readActor.current = undefined;
+      setTags({ actor, tagIds: undefined });
+    }
+  }, [actor]);
   const field = useRef<HTMLInputElement | null>(null);
   const read = useCallback(() => {
     const value = field.current?.value ?? "";
-    if (value.length > 1024) { setTags({ actor: actorRef.current, tagIds: undefined }); return; }
-    const tags = [...new Set(value.split(",").map(item => item.normalize("NFKC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("en-US")).filter(Boolean))];
-    // Native forms accept ten tags; the Consultant request accepts eight.
-    // Never describe a truncated selection as complete: tag advice then closes,
-    // while title/placement and native publication keep their ordinary behavior.
-    setTags({ actor: actorRef.current, tagIds: tags.length <= 8 && tags.every(isRetrievalTagKey) ? tags : undefined });
+    const tags = value.length > 1024 ? undefined : [...new Set(value.split(",")
+      .map(item => item.normalize("NFKC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("en-US")).filter(Boolean))];
+    const dictionary = keys.current;
+    // Native forms accept ten tags; the Consultant accepts eight. An incomplete
+    // selection/directory stays unknown rather than being clipped into certainty.
+    const valid = tags && tags.length <= 8 && tags.every(isRetrievalTagKey);
+    const publicSelection = !valid ? undefined : !tags.length ? []
+      : dictionary && dictionary.length <= CONSULTANT_PUBLIC_TAG_KEYS_LIMIT && dictionary.every(isRetrievalTagKey)
+        ? tags.filter(tag => dictionary.includes(tag)) : undefined;
+    const currentActor = actorRef.current;
+    readActor.current = currentActor;
+    setTags(previous => previous.actor === currentActor && JSON.stringify(previous.tagIds) === JSON.stringify(publicSelection)
+      ? previous : { actor: currentActor, tagIds: publicSelection });
   }, []);
-  const ref = useCallback((node: HTMLInputElement | null) => { field.current = node; if (node) queueMicrotask(read); }, [read]);
-  const onReset = useCallback(() => queueMicrotask(read), [read]);
+  useLayoutEffect(() => {
+    keys.current = publicKeys;
+    if (readActor.current === actorRef.current) read();
+  }, [publicKeys, read]);
+  const afterCommit = useCallback(() => {
+    const owner = actorRef.current;
+    queueMicrotask(() => { if (actorRef.current === owner) read(); });
+  }, [read]);
+  const ref = useCallback((node: HTMLInputElement | null) => { field.current = node; if (node) afterCommit(); }, [afterCommit]);
+  const onReset = afterCommit;
   return { tagIds: selection.actor === actor ? selection.tagIds : undefined, ref, onChange: read, onReset };
 }
 

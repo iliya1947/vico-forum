@@ -1,3 +1,4 @@
+import { readConsultantPublicTagKeys } from "../consultant/dependencies.server";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useActionData, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -67,7 +68,8 @@ export const loader = forumReadLoader(async function loader({ params, context }:
       // Public section reads remain available when optional presentation authorization is unavailable.
     }
   }
-  return data({ locale: params.locale ?? "en", section, canCreateTopic, canUploadAttachments, topicReadStates },
+  const consultantTagKeys = canCreateTopic ? await readConsultantPublicTagKeys(forumReaderForRequest(context)) : undefined;
+  return data({ locale: params.locale ?? "en", section, canCreateTopic, canUploadAttachments, topicReadStates, consultantTagKeys },
     { headers: { "Cache-Control": session ? "private, no-store" : "no-store" } });
 });
 

@@ -142,3 +142,19 @@ it("uses canonical current structure names immediately on rename without vector 
   expect(current.sectionName).toBe(renamed);
   expect(await buildRetrievalIndexDocument(current)).toEqual(original);
 });
+
+
+it("bounds the native public tag directory without admitting hidden-only or unused keys", async () => {
+  const visible = await seed();
+  const hidden = await seed();
+  await client.query("insert into forum_tags(key,name) values('hidden-r3-only','Hidden only'),('unused-r3','Unused'),('public-r3','Public')");
+  await client.query("insert into forum_topic_tags(topic_id,tag_key) values($1,'hidden-r3-only'),($2,'public-r3')", [hidden.topicId, visible.topicId]);
+  await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=now() where id=$1", [hidden.topicId]);
+  const publicTags = await repository.readTags();
+  expect(publicTags.some(tag => tag.key === "public-r3")).toBe(true);
+  expect(publicTags.some(tag => ["hidden-r3-only", "unused-r3"].includes(tag.key))).toBe(false);
+  expect(await repository.readTags(1)).toEqual(publicTags.slice(0, 1));
+  await expect(repository.readTags(0)).rejects.toBeInstanceOf(RangeError);
+  await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=now() where id=$1", [visible.topicId]);
+  expect((await repository.readTags()).some(tag => tag.key === "public-r3")).toBe(false);
+});

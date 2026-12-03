@@ -50,6 +50,7 @@ export const canonicalEnglishCatalog = {
     consultantSaveTopic: message("consultantSaveTopic", "Open the topic and use Save topic. Saved topics are available in Bookmarks.", "Consultant deterministic navigation instruction: consultantSaveTopic."),
     consultantTranslationHelp: message("consultantTranslationHelp", "Use Help & solutions to ask about an incorrect translation, including the affected topic or message.", "Consultant deterministic navigation instruction: consultantTranslationHelp."),
     consultantSections: message("consultantSections", "Browse the forum sections and choose a relevant category or section.", "Consultant deterministic navigation instruction: consultantSections."),
+    consultantCategoryBrowse: message("consultantCategoryBrowse", "Open this category to review its sections.", "Consultant deterministic navigation instruction: consultantCategoryBrowse."),
     consultantPlacement: message("consultantPlacement", "Choose the relevant section or Help & solutions. Use its new-topic form if available.", "Consultant deterministic navigation instruction: consultantPlacement."),
     consultantTags: message("consultantTags", "Browse technology tags to find related discussions.", "Consultant deterministic navigation instruction: consultantTags."),
     consultantAccount: message("consultantAccount", "Open Account & security to manage your own sign-in methods and sessions.", "Consultant deterministic navigation instruction: consultantAccount."),

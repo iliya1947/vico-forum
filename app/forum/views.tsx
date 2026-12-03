@@ -1086,6 +1086,7 @@ export function HelpSolutionsView({
   referenceTime,
   isAuthenticated = false,
   canAskQuestion = false,
+  consultantTagKeys,
   canUploadAttachments = true,
   canViewSolutionModeration = false,
   canViewDuplicateDispute = false,
@@ -1098,6 +1099,7 @@ export function HelpSolutionsView({
   referenceTime: string;
   isAuthenticated?: boolean;
   canAskQuestion?: boolean;
+  consultantTagKeys?: readonly string[];
   canUploadAttachments?: boolean;
   canViewSolutionModeration?: boolean;
   canViewDuplicateDispute?: boolean;
@@ -1112,7 +1114,7 @@ export function HelpSolutionsView({
   const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
-  const consultantTags = useConsultantEditorTags();
+  const consultantTags = useConsultantEditorTags(consultantTagKeys);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
   const related = similarAction?.related;
   const relatedFence = useHelpRelatedFence(locale, canAskQuestion && questionComposerOpen, related);
@@ -1964,6 +1966,7 @@ export function SectionView({
   locale,
   section,
   canCreateTopic,
+  consultantTagKeys,
   canUploadAttachments = true,
   topicReadStates,
   actionData,
@@ -1971,6 +1974,7 @@ export function SectionView({
   locale: string;
   section: ForumSectionPage;
   canCreateTopic: boolean;
+  consultantTagKeys?: readonly string[];
   canUploadAttachments?: boolean;
   topicReadStates: Readonly<Record<string, ForumTopicReadKind>> | null;
   actionData?: ForumMutationError;
@@ -1978,7 +1982,7 @@ export function SectionView({
   const { t } = useTranslation("common");
   const navigation = useNavigation();
   const [topicReady, setTopicReady] = useState(false);
-  const consultantTags = useConsultantEditorTags();
+  const consultantTags = useConsultantEditorTags(consultantTagKeys);
   const [composerOpen, setComposerOpen] = useState(true);
   const createScope = JSON.stringify([section.id, useHeaderAuthUser()?.id ?? null]);
   const [retainedCreateScope, setRetainedCreateScope] = useState<string | null>(

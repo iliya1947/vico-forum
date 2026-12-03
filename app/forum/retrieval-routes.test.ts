@@ -79,7 +79,7 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     authorization: { role: { id: "role", slug: "role", displayName: "Role", isSystem: false },
       explicitAssignment: false, grants: [], overrides: {}, effectivePermissions: options.permission !== false ? ["forum.topic.create"] : [] },
     restrictions: new Set(),
-    reader: { readTopicWatch: async () => false, readTopicBookmark: async () => false, readTopicPage: async () => undefined, readSection: async () => undefined,
+    reader: { readTags: async () => [], readTopicWatch: async () => false, readTopicBookmark: async () => false, readTopicPage: async () => undefined, readSection: async () => undefined,
       readCategory: async () => undefined, readHomepage: async () => [], searchHelpSolutionsSimilar: helpSearch },
     publicSources: (ids: readonly string[]) => service.publicSources(ids),
   }));

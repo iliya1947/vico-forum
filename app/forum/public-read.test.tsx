@@ -5851,3 +5851,26 @@ describe("B3 public content cache policy", () => {
     expect(staleErrorHeaders.get("Cache-Control")).toBe("no-store");
   });
 });
+
+
+it.each(["section", "help"])("loads only native public keys for the %s editor and preserves optional-outage reading", async destination => {
+  const requestContext = context();
+  const now = new Date();
+  requestContext.set(authSessionContext, {
+    user: { id: "editor", name: "Editor", email: "editor@test.invalid", emailVerified: true, createdAt: now, updatedAt: now },
+    session: { id: "session", token: "token", userId: "editor", expiresAt: new Date(Date.now() + 60_000), createdAt: now, updatedAt: now },
+  });
+  requestContext.set(authorizationContext, { forUser: () => ({ has: async () => true }) } as never);
+  const readTags = vi.fn<ForumReader["readTags"]>(async () => [{ key: "node", name: "Node", topicCount: 1 }]);
+  const readTag = vi.fn<ForumReader["readTag"]>(async () => { throw new Error("Never look up draft values"); });
+  requestContext.set(forumReaderContext, { ...reader, readTags, readTag });
+  const load = () => destination === "section"
+    ? sectionLoader({ params: { locale: "en", sectionId: section.id }, context: requestContext })
+    : categoryLoader({ params: { locale: "en", categoryId: HELP_SOLUTIONS_CATEGORY_ID }, context: requestContext });
+  expect(await load()).toMatchObject({ consultantTagKeys: ["node"] });
+  expect(readTags).toHaveBeenCalledWith(257);
+  expect(readTag).not.toHaveBeenCalled();
+  readTags.mockRejectedValueOnce(new ForumStorageUnavailableError());
+  expect(await load()).toHaveProperty("consultantTagKeys", undefined);
+  expect(readTag).not.toHaveBeenCalled();
+});

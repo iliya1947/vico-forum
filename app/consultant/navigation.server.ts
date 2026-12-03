@@ -205,7 +205,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
         } else if (p.kind === "category" && p.categoryId !== HELP_SOLUTIONS_CATEGORY_ID) {
           const category = await deps.reader().readCategory(p.categoryId);
           if (category && category.id !== HELP_SOLUTIONS_CATEGORY_ID) {
-            cards = [{ ...card(selected), labelKey: "homeForumSectionsHeading",
+            cards = [{ ...card(selected), labelKey: "categoryLabel", instructionKey: "consultantCategoryBrowse",
               href: forumCategoryPath(locale, category.id), resourceLabel: category.name.slice(0, 200) }];
           }
         } else if (p.kind === "editor" && p.destination === "help" || p.kind === "category" && p.categoryId === HELP_SOLUTIONS_CATEGORY_ID) {
@@ -232,12 +232,14 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
           const namedCategories = categories.filter(category => containsName(category.name));
           const destination = sections.length === 1 ? { ...sections[0], kind: "section" as const }
             : sections.length === 0 && namedCategories.length === 1 ? { ...namedCategories[0], kind: "category" as const } : undefined;
-          if (destination) cards = [{ ...card(selected), labelKey: "homeForumSectionsHeading",
+          if (destination) cards = [{ ...card(selected),
+            labelKey: destination.kind === "category" ? "categoryLabel" : "homeForumSectionsHeading",
+            ...(destination.kind === "category" ? { instructionKey: "consultantCategoryBrowse" as const } : {}),
             href: destination.kind === "section" ? forumSectionPath(locale, destination.id) : forumCategoryPath(locale, destination.id),
             resourceLabel: destination.name.slice(0, 200) }];
         }
         if (canCreate && kind === "navigation") {
-          cards = cards.map(item => ({ ...item, instructionKey: "consultantPlacement" }));
+          cards = cards.map(item => item.instructionKey === "consultantCategoryBrowse" ? item : { ...item, instructionKey: "consultantPlacement" });
         }
       }
     } catch (error) {

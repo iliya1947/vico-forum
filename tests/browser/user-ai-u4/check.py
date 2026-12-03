@@ -165,6 +165,10 @@ try:
         assert any(card["labelKey"] == "retrievalSuggestedTag" for card in data["cards"])
         data, _ = ask(page, "Which section for EPIPE")
         assert any(card["labelKey"] == "retrievalSuggestedSection" for card in data["cards"])
+        # Keep a failed local attachment selection in each real editor; no file
+        # data or metadata may become Consultant context. Native upload itself
+        # is outside this retrieval fixture.
+        page.route("**/api/attachments", lambda route: route.fulfill(status=503, body="Unavailable"))
         # Real native Help and Section entries forward only bounded selected tags.
         # The next opening through the floating launcher must also use changed tags.
         for destination, path, form_id, tag_id in (
@@ -181,13 +185,16 @@ try:
                 visual.fill("PRIVATE_R2_DRAFT_BODY")
             else:
                 editor.locator("textarea").first.fill("PRIVATE_R2_DRAFT_BODY")
-            editor.locator(tag_id).fill("NODE, node")
+            editor.locator('input[type="file"]').set_input_files({"name": "PRIVATE_R3_ATTACHMENT_FILENAME.txt",
+                "mimeType": "text/plain", "buffer": b"PRIVATE_R3_ATTACHMENT_BYTES"})
+            expect(editor.locator(".markdown-editor-attachment-list")).to_contain_text("PRIVATE_R3_ATTACHMENT_FILENAME.txt")
+            editor.locator(tag_id).fill("NODE, node, PRIVATE_R3_DRAFT_TAG, hidden_r3_only_tag")
             editor.locator(".consultant-context-entry").click()
             data, payload = ask(page, "Suggest tags for EPIPE")
             assert payload["page"]["tagIds"] == ["node"]
             suggested = [card["resourceLabel"] for card in data["cards"] if card["labelKey"] == "retrievalSuggestedTag"]
             assert "node" not in suggested and "streams" in suggested
-            assert not any(canary in json.dumps(payload) for canary in ("PRIVATE_R2_DRAFT_TITLE", "PRIVATE_R2_DRAFT_BODY"))
+            assert not any(canary in json.dumps(payload).lower() for canary in ("private_r2_draft_title", "private_r2_draft_body", "private_r3_draft_tag", "hidden_r3_only_tag", "private_r3_attachment_filename", "private_r3_attachment_bytes"))
             page.keyboard.press("Escape")
             editor.locator(tag_id).fill("streams")
             page.locator("button.consultant-launcher").click()
@@ -195,7 +202,7 @@ try:
             assert payload["page"]["tagIds"] == ["streams"]
             suggested = [card["resourceLabel"] for card in data["cards"] if card["labelKey"] == "retrievalSuggestedTag"]
             assert "streams" not in suggested and "node" in suggested
-            assert not any(canary in json.dumps(payload) for canary in ("PRIVATE_R2_DRAFT_TITLE", "PRIVATE_R2_DRAFT_BODY"))
+            assert not any(canary in json.dumps(payload).lower() for canary in ("private_r2_draft_title", "private_r2_draft_body", "private_r3_draft_tag", "hidden_r3_only_tag", "private_r3_attachment_filename", "private_r3_attachment_bytes"))
             page.keyboard.press("Escape")
             # A native-valid ten-tag selection exceeds only the AI hint cap.
             editor.locator(tag_id).fill(", ".join("selected" + str(i) for i in range(10)))
@@ -204,6 +211,29 @@ try:
             assert "tagIds" not in payload["page"]
             assert not any(card["labelKey"] == "retrievalSuggestedTag" for card in data["cards"])
             page.keyboard.press("Escape")
+
+        # A category is an intermediate browse page for zero/one/many sections,
+        # regardless of native create permission. Follow each actual destination.
+        for create in (True, False):
+            if create:
+                sql("delete from authz_user_permission_overrides where user_id=$1 and permission_key='forum.topic.create'", [actor])
+            else:
+                sql("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.topic.create','deny')", [actor])
+            for category in seeded["categories"]:
+                page.goto(base + "/en/")
+                page.locator("button.consultant-launcher").click()
+                data, _ = ask(page, "Find a topic about " + category["name"])
+                assert data["notice"] == "no-match-read"
+                card = data["cards"][0]
+                assert card["labelKey"] == "categoryLabel"
+                assert card["instructionKey"] == "consultantCategoryBrowse"
+                assert card["href"] == "/en/categories/" + category["id"]
+                page.locator('dialog.consultant-panel a[href="' + card["href"] + '"]').click()
+                expect(page).to_have_url(base + card["href"])
+                expect(page.locator("#create-topic, #help-question-create-form")).to_have_count(0)
+                for i in range(category["count"]):
+                    expect(page.locator('a[href="/en/sections/' + category["id"] + '-child-' + str(i) + '"]').first).to_be_visible()
+        sql("delete from authz_user_permission_overrides where user_id=$1 and permission_key='forum.topic.create'", [actor])
 
         assert not external, "Unexpected browser egress"
         assert not page_errors, page_errors

@@ -29,7 +29,7 @@ import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from ".
 import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, CONSULTANT_MAX_BODY_BYTES, consultantPath, type ConsultantPage, type ConsultantRequest, type ConsultantResult } from "./contract";
 import { CONSULTANT_FEATURES } from "./features.server";
 import { consultantSessionBinding } from "./identity.server";
-import { consultantDependenciesContext, createConsultantDependencies } from "./dependencies.server";
+import { consultantDependenciesContext, createConsultantDependencies, readConsultantPublicTagKeys } from "./dependencies.server";
 import { consultantProviderContext } from "./provider-context.server";
 import { WorkersAiProvider } from "./workers-ai.server";
 import type { UserAiAdmission, UserAiPolicy } from "./provider-policy.server";
@@ -84,15 +84,16 @@ function setup(options: {
   const readCategory = vi.fn<ForumReader["readCategory"]>(async () => undefined);
   const readTopicWatch = vi.fn<ForumReader["readTopicWatch"]>(async () => false);
   const readTopicBookmark = vi.fn<ForumReader["readTopicBookmark"]>(async () => false);
+  const readTags = vi.fn<ForumReader["readTags"]>(async () => []);
   const readHomepage = vi.fn<ForumReader["readHomepage"]>(async () => []);
-  context.set(forumReaderContext, { readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark } as unknown as ForumReader);
+  context.set(forumReaderContext, { readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, readTags } as unknown as ForumReader);
   context.set(forumOutputBoundaryContext, async (_session, read) => {
     const admitted = resolve.mock.results.at(-1);
     const defaultSnapshot = () => snapshot(options.permissions ?? INITIAL_ROLE_GRANTS.user, options.role, options.owner);
     return read({
       authorization: admitted?.type === "return" ? await admitted.value.catch(defaultSnapshot) : defaultSnapshot(),
       restrictions: new Set(options.restrictions ?? []),
-      reader: { readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, searchHelpSolutionsSimilar: async () => [] },
+      reader: { readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, readTags, searchHelpSolutionsSimilar: async () => [] },
       publicSources: async ids => context.get(forumRetrievalContext)?.publicSources(ids) ?? [],
     });
   });
@@ -101,7 +102,7 @@ function setup(options: {
   const assertActive = vi.fn<(id: string) => Promise<void>>(async () => undefined);
   const deps = createConsultantDependencies(context, assertActive, options.enabled ?? true);
   context.set(consultantDependenciesContext, deps);
-  return { context, deps, locale, resolve, has, forUser, assertActive, freshSession, freshAuthorization, readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, activeRestrictions };
+  return { context, deps, locale, resolve, has, forUser, assertActive, freshSession, freshAuthorization, readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, readTags, activeRestrictions };
 }
 function request(body: unknown = base, options: { method?: string; origin?: string | null; type?: string; locale?: string; raw?: boolean } = {}) {
   const method = options.method ?? "POST";
@@ -460,6 +461,7 @@ describe("Consultant deterministic canonical navigation", () => {
 
 describe("U4 discovery through the existing admitted Consultant action", () => {
   function withRetrieval(env: ReturnType<typeof setup>, sources: readonly PublicRetrievalSource[]) {
+    env.readTags.mockResolvedValue([...new Set(sources.flatMap(source => source.tags))].map(key => ({ key, name: key, topicCount: 1 })));
     const search = vi.fn<ForumReader["search"]>(async () => sources.map(source => ({
       id: source.id, title: source.title, sourceLocale: source.sourceLocale, authorName: "Ordinary public author",
       postCount: 1, activityAt: new Date(0), section: { id: "section", name: "Section" },
@@ -519,6 +521,50 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect((await ask(env, "Find a topic about EPIPE", { kind: "none" }, { clarifyIntent: "discovery" })).cards[0].href).toBe("/en/topics/answered");
     expect((await ask(env, "Where are my bookmarks?", { kind: "none" }, { clarifyIntent: "placement" })).cards[0].href).toBe("/en/bookmarks");
   });
+  it.each([0, 1, 2].flatMap(count => [true, false].map(create => ({ count, create }))))(
+    "represents category-only placement truthfully (sections=$count, create=$create)", async ({ count, create }) => {
+      const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
+      env.readHomepage.mockResolvedValue([{ id: "only-category", name: "Database Workloads", sectionCount: count, topicCount: 0, messageCount: 0,
+        sections: Array.from({ length: count }, (_, i) => ({ id: "child-" + i, name: "Child " + i, topicCount: 0, messageCount: 0 })) }]);
+      const result = await ask(env, "Find a topic about Database Workloads");
+      expect(result.cards[0]).toMatchObject({ labelKey: "categoryLabel", href: "/en/categories/only-category",
+        instructionKey: "consultantCategoryBrowse" });
+      expect(result.notice).toBe("no-match-read");
+      expect(result.cards[0].labelKey).not.toBe("retrievalSuggestedSection");
+    });
+  it("rechecks category-only placement in the final native view", async () => {
+    const env = setup(); withRetrieval(env, []);
+    const category = { id: "only-category", name: "Database Workloads", sectionCount: 0, topicCount: 0, messageCount: 0, sections: [] };
+    env.readHomepage.mockResolvedValueOnce([category]).mockResolvedValue([{ ...category, name: "Renamed elsewhere" }]);
+    const result = await ask(env, "Find a topic about Database Workloads");
+    expect(result.cards.some(card => card.href === "/en/categories/only-category")).toBe(false);
+  });
+
+  it.each(["private-draft", "hidden-only"])("rejects forged nonpublic selected tag %s before retrieval", async tag => {
+    const env = setup(); const adapter = withRetrieval(env, [source("public")]);
+    const result = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: [tag] });
+    expect(result.cards.some(card => card.labelKey === "retrievalSuggestedTag")).toBe(false);
+    expect(adapter.helpSearch).not.toHaveBeenCalled();
+    expect(adapter.search).not.toHaveBeenCalled();
+  });
+
+  it("closes tag advice when the public taxonomy is unavailable", async () => {
+    const env = setup(); const adapter = withRetrieval(env, [source("public")]);
+    env.readTags.mockRejectedValueOnce(new ForumStorageUnavailableError());
+    const result = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: ["node"] });
+    expect(result.cards.some(card => card.labelKey === "retrievalSuggestedTag")).toBe(false);
+    expect(adapter.helpSearch).not.toHaveBeenCalled();
+  });
+
+  it("revalidates selected public IDs in the final shared native view", async () => {
+    const env = setup(); withRetrieval(env, [{ ...source("public"), sectionId: null }]);
+    env.readTags.mockResolvedValueOnce([{ key: "previously-public", name: "Public", topicCount: 1 }])
+      .mockResolvedValue([{ key: "node", name: "Node", topicCount: 1 }]);
+    const result = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: ["previously-public"] });
+    expect(env.readTags).toHaveBeenCalledTimes(2);
+    expect(result.cards.some(card => card.labelKey === "retrievalSuggestedTag")).toBe(false);
+  });
+
   it("returns at most three current cards, a full search link and no internal identity or unrelated source", async () => {
     const env = setup();
     const adapter = withRetrieval(env, ["one", "two", "three", "four"].map(id => source(id)));
@@ -669,5 +715,21 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(current.cards.every(card => !card.labelKey.startsWith("retrievalSuggested"))).toBe(true);
     expect(revoked.resolve).toHaveBeenCalledTimes(1);
     expect(revoked.freshAuthorization).toHaveBeenCalledExactlyOnceWith(actor);
+  });
+});
+
+
+describe("bounded native public tag projection", () => {
+  it.each([0, 256, 257])("keeps a complete %i-key directory or unknown on overflow", async count => {
+    const readTags = vi.fn<ForumReader["readTags"]>(async () => Array.from({ length: count }, (_, i) => ({ key: "tag-" + i, name: "Tag", topicCount: 1 })));
+    const result = await readConsultantPublicTagKeys({ readTags });
+    expect(readTags).toHaveBeenCalledWith(257);
+    if (count <= 256) expect(result).toHaveLength(count);
+    else expect(result).toBeUndefined();
+  });
+  it("keeps optional storage outages unknown without hiding programmer errors", async () => {
+    expect(await readConsultantPublicTagKeys({ readTags: async () => { throw new ForumStorageUnavailableError(); } })).toBeUndefined();
+    const failure = new Error("programmer error");
+    await expect(readConsultantPublicTagKeys({ readTags: async () => { throw failure; } })).rejects.toBe(failure);
   });
 });

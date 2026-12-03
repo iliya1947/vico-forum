@@ -67,8 +67,9 @@ export async function consultantPlacement(input: ConsultantRequest, subject: str
   const clarify = (!subject && !contextual && !contextualHelp || ambiguous) && !input.continuation?.clarifyIntent;
   const destination = contextual ?? (!clarify && sections.length === 1 ? { ...sections[0], kind: "section" as const }
     : !clarify && sections.length === 0 && categories.length === 1 ? { ...categories[0], kind: "category" as const } : null);
-  const card: ConsultantCard = destination ? { feature: "sections", labelKey: "retrievalSuggestedSection",
-    instructionKey: canCreate && !clarify ? "consultantPlacement" : "consultantOpenPage",
+  const card: ConsultantCard = destination ? { feature: "sections", labelKey: destination.kind === "category" ? "categoryLabel" : "retrievalSuggestedSection",
+    instructionKey: destination.kind === "category" ? "consultantCategoryBrowse"
+      : canCreate && !clarify ? "consultantPlacement" : "consultantOpenPage",
     href: destination.kind === "section" ? forumSectionPath(locale, destination.id) : forumCategoryPath(locale, destination.id),
     resourceLabel: boundedRetrievalLabel(destination.name, 200) }
     : { feature: "help", labelKey: "helpSolutionsHeading",
@@ -76,7 +77,7 @@ export async function consultantPlacement(input: ConsultantRequest, subject: str
   const result: ConsultantResult = { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId, turnId: input.turnId,
     kind: "navigation", cards: [card],
     ...(clarify ? { notice: "clarify" as const, clarification: noMatch ? "discovery" as const : "placement" as const }
-      : noMatch ? { notice: canCreate ? "no-match" as const : "no-match-read" as const } : {}) };
+      : noMatch ? { notice: canCreate && destination?.kind !== "category" ? "no-match" as const : "no-match-read" as const } : {}) };
   onEvidence?.(async snapshot => JSON.stringify(await consultantPlacement(input, subject, actor, disclosure,
     { ...deps, reader: () => snapshot.reader, restrictions: async () => snapshot.restrictions }, noMatch)) === JSON.stringify(result));
   return result;

@@ -1,3 +1,4 @@
+import { readConsultantPublicTagKeys } from "./dependencies.server";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { boundedRetrievalQuery } from "../../db/forum-retrieval-document";
 import type { ForumRetrievalRequest } from "../../db/forum-retrieval";
@@ -129,6 +130,12 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
   if (intent.kind === "tags" && page.tagIds === undefined) return [];
   const locale = deps.locale();
   const reader = deps.reader();
+  const selectedTagsCurrent = async (current: Pick<typeof reader, "readTags">) => {
+    if (intent.kind !== "tags" || !page.tagIds?.length) return true;
+    const keys = await readConsultantPublicTagKeys(current);
+    return keys !== undefined && page.tagIds.every(tag => keys.includes(tag));
+  };
+  if (!await selectedTagsCurrent(reader)) return [];
   const help = forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID);
   let destination = help;
   const evidence = new Map<string, PublicRetrievalSource>();
@@ -146,6 +153,7 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
     if (!current.complete || !current.permissions.has("forum.topic.create") ||
       (await deps.restrictions(actor)).has("topics.create")) return [];
     onEvidence?.(async snapshot => {
+      if (!await selectedTagsCurrent(snapshot.reader)) return false;
       for (const [id, expected] of sections) {
         const section = await snapshot.reader.readSection(id);
         if (!section || section.id !== id || section.name !== expected.name ||

@@ -545,7 +545,7 @@ export interface ForumReader {
   readHomepage(): Promise<ForumHomepageCategorySummary[]>;
   readPopular(referenceTime?: Date, limitPerPeriod?: number): Promise<ForumPopularPage>;
   readUnanswered(): Promise<ForumUnansweredTopicSummary[]>;
-  readTags(): Promise<ForumTagSummary[]>;
+  readTags(limit?: number): Promise<ForumTagSummary[]>;
   readTag(key: string): Promise<ForumTagPage | undefined>;
   search(query: string, limit?: number): Promise<ForumSearchResult[]>;
   readUnreadForUser(userId: string): Promise<ForumUnreadTopicSummary[]>;
@@ -1458,8 +1458,9 @@ export class DrizzleForumRepository {
     });
   }
 
-  async readTags(): Promise<ForumTagSummary[]> {
-    return this.database
+  async readTags(limit?: number): Promise<ForumTagSummary[]> {
+    if (limit !== undefined && (!Number.isSafeInteger(limit) || limit < 1)) throw new RangeError("Invalid public tag limit");
+    const query = this.database
       .select({
         key: forumTags.key,
         name: forumTags.name,
@@ -1474,6 +1475,7 @@ export class DrizzleForumRepository {
       // A user-supplied tag used only by hidden topics must not reveal its name.
       .having(sql`count(distinct ${forumTopics.id}) > 0`)
       .orderBy(asc(forumTags.name), asc(forumTags.key));
+    return limit === undefined ? query : query.limit(limit);
   }
 
   async readTag(key: string): Promise<ForumTagPage | undefined> {

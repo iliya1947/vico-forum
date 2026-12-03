@@ -1,6 +1,8 @@
 import type { UiKey } from "../localization/catalog";
 
 export const CONSULTANT_CATALOG_VERSION = 1;
+// A bounded projection of the native public tag directory, never a second taxonomy.
+export const CONSULTANT_PUBLIC_TAG_KEYS_LIMIT = 256;
 export const CONSULTANT_MAX_BODY_BYTES = 8192;
 export const CONSULTANT_MAX_QUESTION_LENGTH = 1000;
 // U2 browser observation guard; never an authority source or a DTO actor.

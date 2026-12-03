@@ -15,7 +15,7 @@ import { isPostgresAvailabilityFailure } from "../app/localization/persistent-re
 export interface ForumOutputSnapshot {
   readonly authorization: UserAuthorization;
   readonly restrictions: ReadonlySet<UserMeasureRestrictionId>;
-  readonly reader: Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "searchHelpSolutionsSimilar" | "readTopicWatch" | "readTopicBookmark">;
+  readonly reader: Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "searchHelpSolutionsSimilar" | "readTopicWatch" | "readTopicBookmark" | "readTags">;
   publicSources(ids: readonly string[], scope?: RetrievalScope): Promise<readonly PublicRetrievalSource[]>;
 }
 export type ForumOutputBoundary = <T>(session: AuthSession,
@@ -52,6 +52,7 @@ export function createHyperdriveForumOutputBoundary(connection: string, ownerUse
             readSection: id => repository.readSection(id),
             readCategory: (id, limit) => repository.readCategory(id, limit),
             readHomepage: () => repository.readHomepage(),
+            readTags: limit => repository.readTags(limit),
             searchHelpSolutionsSimilar: (query, limit) => repository.searchHelpSolutionsSimilar(query, limit),
           },
           publicSources: (ids, scope) => readPublicRetrievalSources(tx, ids, scope),

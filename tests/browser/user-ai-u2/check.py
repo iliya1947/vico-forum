@@ -393,6 +393,7 @@ try:
                  {"kind": "editor", "destination": "help", "tagIds": ["u2-context-tag"]}),
             ]
             sql("insert into forum_tags(key,name) values('u2-context-tag','U2 context tag') on conflict(key) do nothing")
+            sql("insert into forum_topic_tags(topic_id,tag_key) values($1,'u2-context-tag') on conflict do nothing", [topic])
             original_topics = sql("select count(*)::int as count from forum_topics")
             for path, selector, hint in entries:
                 document(page, path)

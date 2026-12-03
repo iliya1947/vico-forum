@@ -566,7 +566,7 @@ describe("persistent Consultant layout UI", () => {
 
 it("does not reuse the selected-tag context across accounts in a retained native form", async () => {
   function Selection() {
-    const selected = useConsultantEditorTags();
+    const selected = useConsultantEditorTags(["node", "streams"]);
     return <><input aria-label="Native tags" defaultValue="node" ref={selected.ref} onChange={selected.onChange} />
       <output aria-label="Bounded selected tags">{JSON.stringify(selected.tagIds ?? null)}</output></>;
   }
@@ -575,9 +575,63 @@ it("does not reuse the selected-tag context across accounts in a retained native
   const field = view.getByLabelText("Native tags");
   await waitFor(() => expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('["node"]'));
   fireEvent.change(field, { target: { value: "private-old-selection" } });
-  expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('["private-old-selection"]');
+  expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('[]');
   view.rerender(tree("new-actor"));
   await waitFor(() => expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent("null"));
   fireEvent.change(field, { target: { value: "streams" } });
   expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('["streams"]');
+});
+
+it("never exposes new or private draft tags as selected public IDs", async () => {
+  const publicKeys = ["node", "streams"];
+  function Selection() {
+    const selected = useConsultantEditorTags(publicKeys);
+    return <><input aria-label="Draft tag names" ref={selected.ref} onChange={selected.onChange} />
+      <output aria-label="Public selected IDs">{JSON.stringify(selected.tagIds ?? null)}</output></>;
+  }
+  const view = render(<HeaderAuthProvider initialUser={{ id: "actor", name: "Actor" }}><Selection /></HeaderAuthProvider>);
+  const field = view.getByLabelText("Draft tag names");
+  fireEvent.change(field, { target: { value: "NODE, PRIVATE_R3_DRAFT_TAG, streams" } });
+  await waitFor(() => expect(view.getByLabelText("Public selected IDs")).toHaveTextContent('["node","streams"]'));
+  expect(view.getByLabelText("Public selected IDs")).not.toHaveTextContent(/private/i);
+});
+
+
+it.each([
+  { keys: undefined, draft: "", expected: [] },
+  { keys: undefined, draft: "node", expected: null },
+  { keys: [], draft: "private-new", expected: [] },
+  { keys: ["node"], draft: "node, hidden-only, private-new", expected: ["node"] },
+  { keys: ["node"], draft: Array.from({ length: 9 }, (_, i) => "tag-" + i).join(","), expected: null },
+  { keys: ["node"], draft: "node, invalid/slash", expected: null },
+  { keys: ["node"], draft: "x".repeat(1025), expected: null },
+  { keys: Array.from({ length: 257 }, (_, i) => "tag-" + i), draft: "tag-0", expected: null },
+])("distinguishes known empty public selection from unknown ($draft)", async ({ keys, draft, expected }) => {
+  function Selection() {
+    const selected = useConsultantEditorTags(keys);
+    return <><input aria-label="Native selection" ref={selected.ref} onChange={selected.onChange} />
+      <output aria-label="Public selection">{JSON.stringify(selected.tagIds ?? null)}</output></>;
+  }
+  const view = render(<HeaderAuthProvider initialUser={{ id: "actor", name: "Actor" }}><Selection /></HeaderAuthProvider>);
+  fireEvent.change(view.getByLabelText("Native selection"), { target: { value: draft } });
+  await waitFor(() => expect(view.getByLabelText("Public selection")).toHaveTextContent(JSON.stringify(expected)));
+});
+
+it("reconciles refreshed public taxonomy without reviving another actor's retained draft", async () => {
+  function Selection({ keys }: { keys?: readonly string[] }) {
+    const selected = useConsultantEditorTags(keys);
+    return <><input aria-label="Native selection" defaultValue="node, private-new" ref={selected.ref} onChange={selected.onChange} />
+      <output aria-label="Public selection">{JSON.stringify(selected.tagIds ?? null)}</output></>;
+  }
+  const tree = (id: string, keys?: readonly string[]) => <HeaderAuthProvider initialUser={{ id, name: id }}><Selection keys={keys} /></HeaderAuthProvider>;
+  const view = render(tree("actor-a", ["node"]));
+  await waitFor(() => expect(view.getByLabelText("Public selection")).toHaveTextContent('["node"]'));
+  view.rerender(tree("actor-a", []));
+  expect(view.getByLabelText("Public selection")).toHaveTextContent("[]");
+  view.rerender(tree("actor-a"));
+  expect(view.getByLabelText("Public selection")).toHaveTextContent("null");
+  view.rerender(tree("actor-b", ["node"]));
+  expect(view.getByLabelText("Public selection")).toHaveTextContent("null");
+  view.rerender(tree("actor-a", ["node"]));
+  expect(view.getByLabelText("Public selection")).toHaveTextContent("null");
 });

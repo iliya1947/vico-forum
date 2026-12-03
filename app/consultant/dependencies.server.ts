@@ -1,3 +1,6 @@
+import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
+import { isRetrievalTagKey } from "../forum/retrieval-presentation";
+import { CONSULTANT_PUBLIC_TAG_KEYS_LIMIT } from "./contract";
 import { createContext, type RouterContextProvider } from "react-router";
 import { authSessionForRequest, type AuthSession } from "../auth/request-context";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
@@ -28,7 +31,7 @@ export function createConsultantDependencies(context: RouterContextProvider,
     },
     locale: () => context.get(localeContext).translationLocale,
     routing: () => administrativeRoutingForRequest(context),
-    reader: (): Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "readTopicWatch" | "readTopicBookmark"> => forumReaderForRequest(context),
+    reader: (): Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "readTopicWatch" | "readTopicBookmark" | "readTags"> => forumReaderForRequest(context),
     retrieval: () => context.get(forumRetrievalContext),
     provider: () => context.get(consultantProviderContext),
     outputBoundary: () => context.get(forumOutputBoundaryContext),
@@ -72,4 +75,18 @@ export function requestUserAiEgressFence(deps: ConsultantDependencies, session: 
     });
     return valid && session.session.expiresAt.getTime() > Date.now();
   };
+}
+
+/** Unparameterized native public taxonomy, bounded before loader serialization.
+ * Unknown/overflow is distinct from a known empty directory. No raw editor
+ * value is sent to a validation endpoint or used to look up private tags. */
+export async function readConsultantPublicTagKeys(reader: Pick<ForumReader, "readTags">): Promise<readonly string[] | undefined> {
+  try {
+    const tags = await reader.readTags(CONSULTANT_PUBLIC_TAG_KEYS_LIMIT + 1);
+    if (tags.length > CONSULTANT_PUBLIC_TAG_KEYS_LIMIT || tags.some(tag => !isRetrievalTagKey(tag.key))) return undefined;
+    return tags.map(tag => tag.key);
+  } catch (error) {
+    if (!(error instanceof ForumStorageUnavailableError)) throw error;
+    return undefined;
+  }
 }
