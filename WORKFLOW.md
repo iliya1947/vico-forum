@@ -2,23 +2,13 @@
 
 ## Активное назначение
 
-**Лена: единый final correction package после independent HOLD Марка.**
+**Мира: новый whole-feature coordinator review исправленного #373.**
 
-Проверяемый implementation PR — [#373](https://github.com/iliya1947/vico-forum/pull/373), исходный HOLD exact **`e5159bc6a460da04813ba8ed52717d9a05602ca9`**.
+Лена завершила единый correction package по 11 обязательным findings и author source self-check. Новый stable exact head [#373](https://github.com/iliya1947/vico-forum/pull/373) — **`1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`**.
 
-Источник correction scope:
-- [stages/INDEPENDENT-REVIEW.md](stages/INDEPENDENT-REVIEW.md) — независимый review Марка;
-- [stages/INDEPENDENT-REVIEW-TRIAGE.md](stages/INDEPENDENT-REVIEW-TRIAGE.md) — проверенная Мирой классификация.
+Контекст: [FINAL-CORRECTION.md](stages/FINAL-CORRECTION.md), [INDEPENDENT-REVIEW-TRIAGE.md](stages/INDEPENDENT-REVIEW-TRIAGE.md), [INDEPENDENT-REVIEW.md](stages/INDEPENDENT-REVIEW.md), PLAN.md. Леной execution checks не запускались. Findings закрыты на уровне реализации, не review/CI acceptance.
 
-Лена исправляет **весь единый пакет из 11 подтверждённых current-task defects #369** и только после полного прохода передаёт новый stable exact head. Finding Марка про последовательный import 87 modules не является обязательным defect и отдельно не расширяет scope.
-
-Изменение технического PLAN сейчас не требуется. Если при исправлении границы §4/§11 окажется, что подтверждённый defect невозможно корректно устранить в действующем PLAN, этот конкретный вопрос передаётся Лёве до продолжения соответствующей части.
-
-До handoff Лена выполняет author self-check всего correction package и blast radius, но GitHub CI/acceptance не запускает. Первый исправленный finding не является handoff: все 11 должны быть закрыты либо явно установлен технический blocker.
-
-#373 остаётся final implementation PR; новый implementation PR для этого correction package не создаётся.
-
-Промежуточный checkpoint 2026-12-03: `065d3d87c1db910a2ea75b944034641f82df5767`. Изменения внесены по triage 4–10, окончательное закрытие не заявлено; 1–3 и 11 остаются в работе. [Контекст продолжения](stages/FINAL-CORRECTION.md). Назначение Лены сохраняется, handoff отсутствует.
+Мира выполняет полный новый review, включая correction scope и blast radius; после успешного source review — fresh exact-head CI/acceptance по AGENTS.md. При PASS передать Марку независимый whole-feature review того же head. При подтверждённом blocker — bounded correction по фактической причине. Не расширять scope ради non-blocking sequential import finding.
 
 ## Принятые bounded checkpoints (архивные stage heads)
 
@@ -33,10 +23,10 @@
 
 ## Final review state
 
-Whole-feature coordinator cycle Миры ранее был PASS на `e5159bc6…`, затем independent whole-feature review Марка дал **HOLD**. Mira triage подтвердил 11 blocking current-task defects; merge gate остаётся закрыт до correction и повторного полного цикла.
+Prior coordinator PASS относится к `e5159bc6…`, independent review Марка на нём — HOLD. Correction handoff Мире на `1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`; fresh gates pending. Merge gate HOLD.
 
 ## Оставшийся маршрут
 
-Лена: единый correction package → author self-check → новый whole-feature review Миры → fresh exact-head CI/acceptance → independent whole-feature review Марком → owner merge → P6 actual deployed Pages/source-SHA smoke → separate documentation closeout.
+Мира: whole-feature review → fresh exact-head CI/acceptance → Марк: independent whole-feature review → owner merge → P6 deployed Pages/source-SHA smoke → separate documentation closeout.
 
 No production/Stage-6 activation. Служебный #369 никогда не merge.
