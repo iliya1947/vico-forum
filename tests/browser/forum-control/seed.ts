@@ -162,6 +162,44 @@ try {
     await client.query("insert into forum_post_attachments(post_id,attachment_id,created_at) values($1,$2,now())",
       [structuralPost(i), structuralAsset(i)]);
   }
+  // FC-F01: publish valid attachment selections through the actual native
+  // writer. Only temporary uploaded metadata/refs are disposable fixtures;
+  // finishPublishedDraft performs the real publication and closes the draft.
+  const attachmentTopic = "fc-f01-topic";
+  const attachmentCounts = [0, 1, 200, 401, 0];
+  const attachmentId = (p: number, i: number) =>
+    "fca00000-0000-4000-8000-" + (p * 1000 + i).toString(16).padStart(12, "0");
+  const attachmentBody = (p: number) => ({ id: attachmentTopic + "-" + p + "-revision",
+    originalContent: "Attachment paging post " + p, sourceLocale: "en" });
+  await forum.createTopicWithInitialPost({ id: attachmentTopic, sectionId: "stage-b-section", authorId: "fixture-nonowner",
+    titleRevision: { id: attachmentTopic + "-title", originalContent: "Attachment paging fixture", sourceLocale: "en" },
+    initialPost: { id: attachmentTopic + "-0", topicId: attachmentTopic, authorId: "fixture-nonowner", bodyRevision: attachmentBody(0) } });
+  for (let p = 1; p < attachmentCounts.length; p++) {
+    const ids = Array.from({ length: attachmentCounts[p] }, (_, i) => attachmentId(p, i));
+    const contextKey = "topic:" + attachmentTopic + ":reply", draftId = crypto.randomUUID();
+    if (ids.length) {
+      await client.query(`insert into forum_attachments
+        (id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status,created_at)
+        select id,'fixture-nonowner','fc-f01-private-object-'||id,'file-'||ordinal||'.txt',
+          'text/plain','text','text/plain',4,'type-checked',now()
+        from unnest($1::text[]) with ordinality as asset(id,ordinal)`, [ids]);
+      await client.query(`insert into forum_attachment_draft_refs(attachment_id,owner_id,context_key,draft_id,created_at)
+        select id,'fixture-nonowner',$2,$3,now() from unnest($1::text[]) as asset(id)`, [ids, contextKey, draftId]);
+    }
+    await forum.createPost({ id: attachmentTopic + "-" + p, topicId: attachmentTopic, authorId: "fixture-nonowner",
+      parentPostId: attachmentTopic + "-0", bodyRevision: attachmentBody(p),
+      ...(ids.length ? { publishedDraft: { contextKey, draftId, attachmentIds: ids } } : {}) });
+  }
+  // The ordinary web reader still sees all native attachments in order.
+  const publishedAttachmentTopic = await repository.readTopicPage(attachmentTopic);
+  if (!publishedAttachmentTopic || publishedAttachmentTopic.posts.length !== attachmentCounts.length)
+    throw new Error("FC-F01 native publication missing");
+  for (const [p, post] of publishedAttachmentTopic.posts.entries()) {
+    if (post.kind === "hidden" || post.id !== attachmentTopic + "-" + p ||
+        JSON.stringify(post.attachments?.map(asset => asset.id)) !==
+          JSON.stringify(Array.from({ length: attachmentCounts[p] }, (_, i) => attachmentId(p, i))))
+      throw new Error("FC-F01 native attachment publication/order mismatch");
+  }
   // M-05: more than the old 200-role projection ceiling. These slugs sort
   // after all existing Stage G roles so its ordinary first-page checks stay valid.
   await client.query(`insert into authz_roles(id,slug,display_name)
