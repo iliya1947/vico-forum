@@ -5,7 +5,7 @@ import { assertPreviewRouteExports } from "./route-exports";
 
 describe("preview Framework export boundary", () => {
   it("rejects new runtime behavior instead of silently dropping it", () => {
-    for (const name of ["clientLoader", "clientMiddleware", "HydrateFallback", "futureRuntimeExport"]) {
+    for (const name of ["HydrateFallback", "futureRuntimeExport"]) {
       expect(() => assertPreviewRouteExports("root", "root.tsx", "export function " + name + "() {}"))
         .toThrow("cannot adapt route export " + name + ": root");
     }
@@ -25,7 +25,9 @@ describe("preview Framework export boundary", () => {
 
   it("checks aliases, skips type-only exports, and fails closed on wildcard exports", () => {
     expect(() => assertPreviewRouteExports("root", "root.tsx", 'export { action as clientLoader } from "./other";'))
-      .toThrow("cannot adapt route export clientLoader");
+      .not.toThrow();
+    expect(() => assertPreviewRouteExports("routes/example", "route.tsx",
+      "export function clientLoader() {} export const clientMiddleware = [];")).not.toThrow();
     expect(() => assertPreviewRouteExports("root", "root.tsx", 'export type { Unknown } from "./other"; export interface Props {}'))
       .not.toThrow();
     expect(() => assertPreviewRouteExports("root", "root.tsx", 'export * from "./other";')).toThrow("wildcard");
