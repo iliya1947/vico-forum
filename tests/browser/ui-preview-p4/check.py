@@ -167,14 +167,18 @@ class Acceptance:
         author.scroll_into_view_if_needed()
         position = self.page.evaluate("scrollY")
         assert position > 0, position
+        profile_path = parse_qs(urlsplit(author.get_attribute("href")).query)["path"][0]
         author.click()
-        expect(self.page.locator("main")).not_to_have_class("topic-shell")
+        self.path(profile_path)
+        expect(self.page.locator("main.profile-shell")).to_be_visible()
         self.page.wait_for_function("scrollY === 0")
         self.page.go_back()
         self.path(anchor)
         expect(target_post).to_be_in_viewport()
         self.page.wait_for_function("y => Math.abs(scrollY - y) <= 2", arg=position)
         self.page.go_forward()
+        self.path(profile_path)
+        expect(self.page.locator("main.profile-shell")).to_be_visible()
         self.page.wait_for_function("scrollY === 0")
         self.finish("pages-deep-link-refresh-new-tab-back-forward")
 
