@@ -262,6 +262,11 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         const fresh = tool === "read_admin_overview" ? await reader.read(current) : await canonical().read(tool, args, current);
         if (fresh.status !== "read-ok" || !sameReadResult(tool, outcome.result, fresh.result))
           return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
+      } else if (inspectionOperation(tool) || tool === "prepare_task" || tool === "read_task_status") {
+        const plan = createPreflight(canonical(), config.webhookSecret);
+        const stored = outcome.result;
+        if (!await storage(store => plan.revalidateProjection(tool, args, stored, current, store.readArtifact.bind(store))))
+          return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
       }
       const finalGrant = await admit(request);
       outcome = await storage(store => store.readPublished(row.id, finalGrant, row.receiptRef,
