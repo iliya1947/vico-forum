@@ -168,3 +168,73 @@ Coverage guard не основан на вручную поддерживаем�
 - **FC-F01:** допустимый published post с >200 attachments невозможно полностью прочитать через `read_topic`: publish/domain path не имеет authoritative count ceiling, `projectRead` hard-rejects array >200, attachment-level pagination отсутствует.
 
 Coordinator CI/acceptance не запускались и не должны запускаться до исправления FC-F01 и нового source-clean review.
+
+## FC-F01 correction review — PASS / SOURCE-CLEAN
+
+Проверяемый stable exact head: `6ad83844780c81d7016752d651c1c7d2a8ecb907`.
+Предыдущий HOLD head: `bf50d5671333fb426eb66a9732527a890c6717f8`.
+
+Correction delta: 6 paths:
+- `db/forum-repository.ts`
+- `db/hyperdrive-forum.ts`
+- `app/forum-control/canonical-reads.server.ts`
+- `app/forum-control/task-tool-contract.ts`
+- `tests/browser/forum-control/check.py`
+- `tests/browser/forum-control/seed.ts`
+
+### FC-F01 — CLOSED source-level
+
+1. Native `readTopicPostsPage` теперь поддерживает два cursor-режима:
+   - обычный completed-post key;
+   - nested attachment continuation, привязанный к exact post key + last attachment key + current revisionId + visibilityVersion.
+2. Connected reader ограничивает суммарные attachment rows текущей native page с lookahead:
+   - полностью завершённые posts выдаются целиком;
+   - первый незавершённый последующий post откладывается целиком;
+   - если один post сам превышает attachment page, выдаётся slice этого же post и nested continuation.
+3. Attachment key использует тот же deterministic order, что запрос: relation createdAt + attachmentId; одинаковый timestamp разрешается ID.
+4. Nested continuation не может продолжиться поверх изменённого post:
+   - edit/source revision меняет current revisionId;
+   - Hide/Restore меняет visibilityVersion;
+   - скрытый post не присоединяет attachment metadata;
+   - missing/replaced post отклоняет continuation.
+5. Published attachment rows защищены FK/cleanup lifecycle: referenced attachment не является cleanup-candidate; attachment FK restrict предотвращает удаление при существующей post reference.
+6. Output contract не расширен:
+   - один emitted post slice имеет не более 200 attachments и остаётся в существующем MCP schema;
+   - result-byte ceiling 65536 и descriptive truncation/retry semantics сохранены;
+   - structural overflow retry сначала уменьшает posts 15→7→3→1, затем attachments 200→50→10→1, всегда с исходной позиции.
+7. Unpaginated web `readTopicPage` сохраняет прежнее поведение: без post/attachment limit и с прежним attachment ordering.
+8. Общий `canonical read()` для остальных readers семантически не изменён: retry ladder применяется только `read_topic`; для остальных остаётся одна попытка.
+9. Descriptor явно сообщает клиенту, что повторённый post на continuation page — тот же post с очередным attachment slice и должен объединяться по post ID.
+10. Connected regression использует реальные publication refs и native writer: 0/1/200/401/0 attachments; доказывает полный обход 602 identities, отсутствие duplicates/loss, exact characteristic fields, valid emitted schema, <=65536 bytes, unique advancing cursors, replay, Hide stale, denied hidden continuation и Hide/Restore ABA invalidation.
+11. Privacy projection не расширена: objectKey не попадает в read result/transport.
+
+### Blast radius
+
+Проверены:
+- обычный post-only cursor и nested cursor transitions;
+- exact-200 boundary;
+- one-post >200 continuation;
+- resumed post + later posts;
+- zero-attachment posts;
+- equal attachment createdAt ordering;
+- edit attachment membership: edit всегда создаёт новый revisionId, поэтому старый nested cursor инвалидируется;
+- cleanup/FK lifecycle опубликованных attachments;
+- web reader compatibility;
+- M-02 fresh-result revalidation для `read_topic`;
+- M-04 structural/text budget behavior;
+- MCP output schema/descriptor;
+- Hyperdrive adapter/call signature;
+- same-class nested arrays: ранее проверенные bounded/paginated collections не изменены.
+
+Новых confirmed current-task findings не найдено.
+
+### Main drift
+
+Во время review main изменился `79c16e8e90b1a58972b7befaf1b59320ebcb758b → 34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
+Единственный commit `34ba66a...` меняет только `AGENT_LOGIC_ERRORS.md`; implementation, requirements и `AGENTS.md` не затронуты. Актуальный AGENTS content SHA остаётся `6e8b6113f3839e2c84c67f827f3777e34a040e5e`.
+
+## Aggregate source status after FC-F01
+
+M-01–M-07 и FC-F01 source-level закрыты. Stable exact #399 head `6ad83844780c81d7016752d651c1c7d2a8ecb907` — **SOURCE-CLEAN**.
+
+Compiler/tests/CI/connected acceptance на этом exact head ещё не запускались coordinator-ом. Следующий отдельный gate — coordinator CI + applicable acceptance этого exact head.
