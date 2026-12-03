@@ -99,8 +99,8 @@ class Acceptance:
             self.network.append({"method": request.method, "url": request.url})
             route.abort()
 
-    def open(self, path=TOPIC, actor="member", scenario="baseline", width=1440):
-        self.page.set_viewport_size({"width": width, "height": 960})
+    def open(self, path=TOPIC, actor="member", scenario="baseline", width=1440, height=960):
+        self.page.set_viewport_size({"width": width, "height": height})
         response = self.page.goto(self.base + "?" + urlencode(
             {"embed": "1", "path": path, "actor": actor, "scenario": scenario}),
             wait_until="domcontentloaded")
@@ -154,7 +154,61 @@ class Acceptance:
         self.page.go_forward()
         self.path(target)
         expect(self.page.locator("main")).to_contain_text("Preview author")
+        # A virtual hash is inside the Pages query, not the document fragment.
+        # Check an actual below-the-fold permanent message, including reload.
+        anchor = "/en/topics/preview-review-topic#post-preview-review-reply"
+        self.open(anchor, height=550)
+        target_post = self.page.locator("#post-preview-review-reply")
+        expect(target_post).to_be_in_viewport()
+        self.page.reload(wait_until="domcontentloaded")
+        expect(target_post).to_be_in_viewport()
+        self.path(anchor)
+        author = target_post.locator("a.topic-message-profile-link").first
+        author.scroll_into_view_if_needed()
+        position = self.page.evaluate("scrollY")
+        assert position > 0, position
+        author.click()
+        expect(self.page.locator("main")).not_to_have_class("topic-shell")
+        self.page.wait_for_function("scrollY === 0")
+        self.page.go_back()
+        self.path(anchor)
+        expect(target_post).to_be_in_viewport()
+        self.page.wait_for_function("y => Math.abs(scrollY - y) <= 2", arg=position)
+        self.page.go_forward()
+        self.page.wait_for_function("scrollY === 0")
         self.finish("pages-deep-link-refresh-new-tab-back-forward")
+
+    def cached_document_history(self):
+        # Do not intercept requests in this context: use the real BFCache path
+        # and observe network instead. Both documents are valid artifact URLs.
+        context = self.context.browser.new_context(service_workers="block")
+        try:
+            context.add_init_script("window.__restoredFromCache = false; addEventListener('pageshow', e => { window.__restoredFromCache = e.persisted; });")
+            page = context.new_page()
+            self.observe(page)
+            def observe_request(request):
+                url, base = urlsplit(request.url), urlsplit(self.base)
+                if ((url.scheme, url.netloc) != (base.scheme, base.netloc)
+                    or not (url.path == base.path or url.path.startswith(base.path + "assets/"))
+                    or request.method != "GET"):
+                    self.network.append({"method": request.method, "url": request.url})
+            context.on("request", observe_request)
+            first = self.base + "?" + urlencode({"embed":"1","actor":"member","scenario":"baseline","path":TOPIC})
+            second = self.base + "?" + urlencode({"embed":"1","actor":"guest","scenario":"baseline","path":"/en"})
+            page.goto(first)
+            expect(page.locator("main.topic-shell")).to_be_visible()
+            page.goto(second)
+            expect(page.locator("main")).to_be_visible()
+            page.go_back(wait_until="commit")
+            page.wait_for_function("window.__restoredFromCache === true")
+            expect(page.locator("main.topic-shell")).to_be_visible()
+            page.go_forward(wait_until="commit")
+            page.wait_for_function("window.__restoredFromCache === true")
+            expect(page.locator("main")).to_be_visible()
+            assert not self.errors, self.errors
+            assert not self.network, self.network
+        finally:
+            context.close()
 
     def locale_mobile(self):
         for locale, width, direction in [("en", 1440, "ltr"), ("ru", 390, "ltr"), ("he", 390, "rtl")]:
@@ -338,6 +392,24 @@ class Acceptance:
         self.finish("fault-pending-xhr-abort-dispose-blob-cleanup-actor-reset")
 
     def controller(self):
+        fields = {"path":"/ru?view=list#forum-content","actor":"member","scenario":"baseline"}
+        invalid = [
+            urlencode(fields) + "&embed=0&embed=1",
+            urlencode(fields) + "&build=old.js&build=other.js",
+            urlencode(fields) + "&embed=1&actor=guest",
+        ]
+        for query in invalid:
+            self.page.goto(self.base + "?" + query)
+            expect(self.page.locator("#root")).to_have_attribute("data-status", "boot-failed")
+            expect(self.page.get_by_role("alert")).to_contain_text("Cannot open UI preview")
+            expect(self.page.locator("iframe")).to_have_count(0)
+        self.page.goto(self.base + "?" + urlencode(fields))
+        home_frame = self.page.frame_locator("iframe")
+        expect(home_frame.locator("html")).to_have_attribute("lang","ru")
+        expect(self.page.get_by_label("Locale", exact=True)).to_have_value("ru")
+        self.page.get_by_label("Locale", exact=True).select_option("he")
+        expect(home_frame.locator("html")).to_have_attribute("lang","he")
+        expect(self.page.get_by_label("Forum path",exact=True)).to_have_value("/he?view=list#forum-content")
         self.page.goto(self.base)
         expect(self.page.locator('[data-source-sha]')).to_have_text(self.source['sourceSha'])
         self.assert_build_key(self.page.locator('iframe').get_attribute('src'))
@@ -407,6 +479,7 @@ class Acceptance:
     def run(self):
         try:
             self.navigation()
+            self.cached_document_history()
             self.locale_mobile()
             self.editor_attachments()
             self.auth_private_owner()
@@ -431,7 +504,8 @@ if __name__ == "__main__":
     args = parser.parse_args()
     with artifact_host(args.artifact) as base, sync_playwright() as playwright:
         options = {"executable_path": args.browser} if args.browser else {"channel": "chrome"}
-        browser = playwright.chromium.launch(**options, headless=True, args=["--no-sandbox"])
+        browser = playwright.chromium.launch(**options, headless=True, args=["--no-sandbox"],
+                                            ignore_default_args=["--disable-back-forward-cache"])
         try:
             print("P4_ACCEPTANCE " + json.dumps(Acceptance(browser, base, json.loads((Path(args.artifact) / "source.json").read_text())).run()), flush=True)
         finally:
