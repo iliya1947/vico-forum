@@ -89,3 +89,49 @@ Business-Мира завершила полный доступный source/cont
 4. передать Business-Мире один stable exact #419 head после полного author source/blast-radius self-check.
 
 После handoff Business-Мира повторяет полный exact-head U6 source checkpoint. Только SOURCE-CLEAN head переходит к coordinator CI/database/connected acceptance. Финальный independent reviewer после U6 не может быть Business-Лёвой, потому что он authored U5/U6.
+
+## 6. Checkpoint 2 — exact head 48b039d6: PASS
+
+Reviewed exact #419 head: `48b039d640354d3015c3928530d3ec8babae87c5`.  
+Accepted U5 base: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`.  
+Final U6 diff: **18 paths / 4 commits**. Cumulative U1–U6: **131 paths / 98 commits** against plan baseline `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+
+Business-Мира repeated the full U6 source/contract/whole-feature checkpoint before runtime. **U6-F01 and U6-F02 CLOSED; no additional confirmed source defect remained.**
+
+1. **U6-F01 CLOSED.** Both AUTH-04 production/test files are byte-for-byte outside the #419 diff relative accepted U5. The real baseline auth diagnosis remains separately recorded and is not smuggled into User AI.
+2. **U6-F02 CLOSED.** Translation admission now separates stable logical task scope from exact attempt occurrence, purpose/domain-separates document and translation scopes, requires a real event lifetime before physical dispatch, retains unknown attempts charged/fenced, permits one bounded retry only after known settlement, and dedupes duplicate exact attempts. Provider/unit and real-PG regressions cover unknown A → denied B, independent task, known settlement → one B, duplicate B, rotation, lost completion ACK, zero-call lifetime-registration failure, no-refund and unresolved=0.
+3. Final 18-path U6 diff was re-reviewed end-to-end, including Hebrew navigation correction, shared account configuration, reverse consumer census, workflow/runtime fidelity, 66-case corpus/harness, derived-index maintenance/downgrade and admission schema compatibility. Cumulative U1–U6 inventory was also rechecked; no task #1/#3 implementation is introduced.
+4. Current Cloudflare Queue/Worker runtime limits were rechecked against primary documentation. `waitUntil` extends event lifetime but is not treated as proof of cancellation or infinite completion; durable unknown fencing therefore remains required, and live Queue/provider SLA stays an external Stage-6 gate.
+5. External Cloudflare/Neon plan state, actual remaining quota, real model RU/HE/EN quality/cost/token framing, production pgvector/migrator grants and deployed behavior remain outside repository proof. **Информация не проверена.**
+
+### Coordinator runtime — exact same head
+
+Main CI run **47033217690**: **SUCCESS** on exact `48b039d640354d3015c3928530d3ec8babae87c5`.
+
+- `checks`: **263/263 files, 3527/3527 tests PASS**; accepted-migration guard, Lint, Typecheck, production build, UI preview, migration metadata and Drizzle parity PASS.
+- `database`: **127/127 files, 2101/2101 tests PASS**; production schema manifest parity **79 public tables**, runtime privilege probes, split-authority provisioning, web credential diagnostics/recovery/bootstrap and Worker/Better Auth smokes PASS; SA04-J12 PASS and SA05-2 built-Worker boundary PASS.
+
+Actually executing connected acceptance on the same exact head:
+
+- U2 Consultant connected run **47033223550** — **SUCCESS**, all 15 lifecycle/guest/context/native/RTL/permission groups PASS.
+- U4 retrieval connected run **47033223382** — **SUCCESS**, marker `PASS: U4 connected retrieval surfaces`.
+- U5 provider connected run **47033223474** — **SUCCESS**, marker `PASS: U5 connected production-composition, privacy, currentness, admission and replay`.
+- U6 whole-feature connected run **47033223534** — **SUCCESS**, marker `PASS: U6 whole-feature corpus, locale, privacy, budget capture and downgrade`.
+- U6 synthetic metrics: EN/RU/HE Recall@3 = 1.0, canonical-route accuracy = 1.0, exact accuracy = 1.0, misses = 0; unresolved admission attempts = 0. These are orchestration/corpus metrics, not live-model quality.
+- AUTH-02b run **47033223570** — **SUCCESS**.
+- AUTH-05 run **47033223487** — **SUCCESS**.
+
+Runs created by the other label event whose jobs were `skipped` are not acceptance evidence and are not counted.
+
+Final #419 head was re-read after runtime and remained unchanged at `48b039d640354d3015c3928530d3ec8babae87c5`.
+
+### Decision
+
+**U6 coordinator PASS** on exact #419 head `48b039d640354d3015c3928530d3ec8babae87c5`.
+
+- U1–U6 staged implementation is accepted for repository/local-CI at the stage level.
+- #419 remains an intermediate stacked draft/no separate merge.
+- External provider/translation consumer/binding/secret/cron/traffic remains disabled until separate owner/Stage-6 permission and live gates.
+- Next project step is final stack assembly into the designated first User AI implementation PR, then Business-Мира whole-feature source/contract review of the assembled exact head.
+- The final independent whole-feature reviewer must be a different agent; Business-Лёва is ineligible because he authored U5/U6.
+
