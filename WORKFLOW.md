@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — FC-F01, исполнитель Лена.** Полный coordinator source review exact head `bf50d5671333fb426eb66a9732527a890c6717f8` завершён HOLD ровно по одному current-task defect: допустимый post с >200 attachments непроходим через `read_topic`. Полный correction scope и критерии закрытия: [stages/FINAL-CORRECTION-FC-F01.md](stages/FINAL-CORRECTION-FC-F01.md). CI/acceptance не запускать.
+**Final correction #399 — FC-F01, передано Мире.** Лена исправила nested attachment pagination на stable exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907`, завершила author source self-check. [Correction package](stages/FINAL-CORRECTION-FC-F01.md) · [Авторский handoff](agents/lena.md). Coordinator review pending; runtime не проверен.
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Разработчик активирует **Лену**. Лена исправляет FC-F01 в существующем #399, выполняет полный author source self-check выбранного решения и его pagination/projection blast radius и возвращает Мире один новый stable exact head. Если локальное корректное решение требует существенного пересмотра публичного read contract/архитектуры — не расширять реализацию самовольно, а вернуть техническую эскалацию. Coordinator CI/acceptance — только после нового SOURCE-CLEAN review Миры.
+Разработчик активирует **Миру**. Повторный source review FC-F01 и затронутых cumulative boundaries на exact #399 `6ad83844780c81d7016752d651c1c7d2a8ecb907`. CI/acceptance только после SOURCE-CLEAN; после coordinator PASS тот же stable head передать независимому reviewer. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
