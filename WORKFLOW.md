@@ -26,7 +26,7 @@ P3 принят по управляющему [сообщению Миры](http
 - Полный bounded diff: 3 commits / 10 files / +741, только browser acceptance, build guards и соответствующий workflow.
 - Author local checks на exact head: release build, full lint (0 errors, одно прежнее warning), full project typecheck, 5 targeted files / 19 tests; 6/6 Chromium acceptance groups с нулём page errors/unexpected network; isolated shared-code anti-drift experiment PASS, disposable checkout удалён.
 - Источник доказательств, команды, ограничения и source-review checklist — stages/P4-ACCEPTANCE.md. Это author self-check, не независимая проверка и не coordinator PASS.
-- Мира завершила весь bounded source/blast-radius review stable #418 head: 3/3 PASS, open findings нет. Следующий разрешённый шаг — запустить и проанализировать применимые run:ci и run:acceptance на неизменённом #418 head. Новый UI-preview browser workflow запускается через run:acceptance и проверяет exact PR head.
+- Мира завершила bounded source/blast-radius review original #418 head `b0e096b…`: 3/3 PASS. P4 browser acceptance `46999534761` на exact head SUCCESS (6/6, zero page errors/unexpected network). P4 HOLD: общий `run:ci` label-path в `.github/workflows/ci.yml` default-checkout'ит PR merge ref и не удовлетворяет exact-head gate AGENTS. Correction → Лёва; после нового head Мира повторяет применимый review и PR gates.
 - При findings вернуть Лёве один полный correction package после завершения всех доступных проверок scope.
 - После **P4 coordinator PASS → P5 Лёва**. Это уже зафиксированное прямое назначение разработчика, повторный выбор реализатора не нужен.
 - Лёва не запускает других агентов. Разработчик только подключает следующего агента; технический контекст уже зафиксирован здесь.
