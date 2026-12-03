@@ -12,7 +12,7 @@ import { canonicalJson, inspectionOperation, isRecord, isTransportUuid, type Rea
 import { parseAffectedSignals, signalDependencies } from "./pin-command.server";
 import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { writeToolDescriptor, type WriteToolName } from "./write-tool-contract";
-import { classifyReadFailure, ReadRejected, type createCanonicalReads } from "./canonical-reads.server";
+import { classifyReadFailure, ReadRejected, type ReadFailure, type createCanonicalReads } from "./canonical-reads.server";
 import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import type { ForumControlGrant } from "./delegation-admission.server";
@@ -317,25 +317,28 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     return projection;
   }
 
-  async function revalidateProjection(tool: string, args: Args, stored: Args, grant: ForumControlGrant, get: GetArtifact): Promise<boolean> {
+  async function revalidateProjection(tool: string, args: Args, stored: Args, grant: ForumControlGrant, get: GetArtifact): Promise<ReadFailure | null> {
+    const invalid: ReadFailure = { status: "unavailable", code: "retained-projection-unavailable" };
+    const changed: ReadFailure = { status: "stale", code: "projection-changed" };
     try {
       const op = inspectionOperation(tool);
       if (op) {
-        if (!isTransportUuid(stored.inspectionId)) return false;
+        if (!isTransportUuid(stored.inspectionId)) return invalid;
         const row = await get(stored.inspectionId, grant);
-        if (!row || row.tool !== tool || row.artifact.inspectionId !== stored.inspectionId ||
-            row.artifact.op !== op || !isRecord(row.artifact.args) || !isValidInspectionInput(op, row.artifact.args)) return false;
+        if (!row) return { status: "denied", code: "inspection-unavailable" };
+        if (row.tool !== tool || row.artifact.inspectionId !== stored.inspectionId ||
+            row.artifact.op !== op || !isRecord(row.artifact.args) || !isValidInspectionInput(op, row.artifact.args)) return invalid;
         const step = row.artifact as unknown as Step;
         const normalized = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, args) : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, args) : args;
-        if (canonicalJson(step.args) !== canonicalJson(normalized)) return false;
+        if (canonicalJson(step.args) !== canonicalJson(normalized)) return invalid;
         await requireCurrentStep(step, grant, get);
-        return canonicalJson(publicStep(step)) === canonicalJson(stored);
+        return canonicalJson(publicStep(step)) === canonicalJson(stored) ? null : changed;
       }
-      if (tool !== "prepare_task" && tool !== "read_task_status") return false;
-      if (!isTransportUuid(stored.taskId) || (tool === "read_task_status" && args.taskId !== stored.taskId)) return false;
+      if (tool !== "prepare_task" && tool !== "read_task_status") return invalid;
+      if (!isTransportUuid(stored.taskId) || (tool === "read_task_status" && args.taskId !== stored.taskId)) return invalid;
       const fresh = await readPage(stored.taskId, tool === "read_task_status" ? args.cursor : undefined, grant, get);
-      return canonicalJson(fresh) === canonicalJson(stored);
-    } catch { return false; }
+      return canonicalJson(fresh) === canonicalJson(stored) ? null : changed;
+    } catch (error) { return classifyReadFailure(error); }
   }
 
   const execute = async (request: ReadTransportRequest, grant: ForumControlGrant, get: GetArtifact): Promise<OverviewOutcome> => {
