@@ -255,24 +255,88 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     }
   }
 
+  async function requireCurrentStep(step: Step, grant: ForumControlGrant, get: GetArtifact): Promise<Snapshot> {
+    const current = await inspect(step.op, step.args, grant, get);
+    if (canonicalJson(current) !== canonicalJson({
+      target: step.target, preconditions: step.preconditions, consequences: step.consequences, dependencies: step.dependencies,
+    })) throw stale("inspection-changed");
+    return current;
+  }
+
   async function page(manifest: Manifest, offset: number, grant: ForumControlGrant) {
-    const selected: Target[] = [];
+    // Validate every target before issuing even the first page or usable
+    // taskId. Bound both the stored and the actual public target projection.
+    const projections = manifest.targets.map(target => {
+      const projected = { targetIndex: target.targetIndex, steps: target.steps.map(publicStep) };
+      const bytes = Math.max(new TextEncoder().encode(JSON.stringify(target)).byteLength,
+        new TextEncoder().encode(JSON.stringify(projected)).byteLength);
+      if (bytes > 52000) throw conflict("target-preparation-too-large");
+      return { projected, bytes };
+    });
+    const selected: (typeof projections)[number]["projected"][] = [];
     let bytes = 0;
-    for (const target of manifest.targets.slice(offset)) {
-      const size = new TextEncoder().encode(JSON.stringify(target)).byteLength;
-      if (size > 52000) throw conflict("target-preparation-too-large");
-      if (bytes + size > 52000 || selected.length >= 20) break;
-      selected.push(target);
-      bytes += size;
+    for (const target of projections.slice(offset)) {
+      if (bytes + target.bytes > 52000 || selected.length >= 20) break;
+      selected.push(target.projected);
+      bytes += target.bytes;
     }
     const next = offset + selected.length;
     return { taskId: manifest.taskId, digest: manifest.digest, mode: manifest.mode,
-      totalTargets: manifest.targets.length, targets: selected.map(target => ({
-        targetIndex: target.targetIndex, steps: target.steps.map(publicStep),
-      })), nextCursor: next === manifest.targets.length ? null : await (await scopedReadCursor(cursorSecret, [grant.id, manifest.taskId, manifest.digest])).encode(next) };
+      totalTargets: manifest.targets.length, targets: selected,
+      nextCursor: next === manifest.targets.length ? null : await (await scopedReadCursor(cursorSecret, [grant.id, manifest.taskId, manifest.digest])).encode(next) };
   }
 
-  return async (request: ReadTransportRequest, grant: ForumControlGrant, get: GetArtifact): Promise<OverviewOutcome> => {
+  async function readPage(taskId: string, cursor: unknown, grant: ForumControlGrant, get: GetArtifact) {
+    const row = await get(taskId, grant);
+    if (!row || row.tool !== "prepare_task") throw denied("task-unavailable");
+    const manifest = await readPreparedTask(row.artifact, grant.id, taskId);
+    if (!manifest) throw conflict("invalid-task-manifest");
+    let offset = 0;
+    if (cursor !== undefined) {
+      let parsed: unknown;
+      try { parsed = await (await scopedReadCursor(cursorSecret, [grant.id, manifest.taskId, manifest.digest])).decode(cursor); }
+      catch { throw conflict("invalid-task-cursor"); }
+      if (typeof parsed !== "number" || !Number.isSafeInteger(parsed) || parsed < 1 || parsed >= manifest.targets.length)
+        throw conflict("invalid-task-cursor");
+      offset = parsed;
+    }
+    const projection = await page(manifest, offset, grant);
+    // A validated manifest retains the full producer snapshot, even after
+    // its individual inspection artifact expires. Never resolve a createdBy
+    // reference outside its own immutable target.
+    for (const target of manifest.targets.slice(offset, offset + projection.targets.length)) {
+      const getStep: GetArtifact = async (id, current) => {
+        if (current.id !== grant.id) return null;
+        const step = target.steps.find(candidate => candidate.inspectionId === id);
+        return step ? { tool: "inspect_" + step.op, artifact: step as unknown as Record<string, unknown> } : null;
+      };
+      for (const step of target.steps) await requireCurrentStep(step, grant, getStep);
+    }
+    return projection;
+  }
+
+  async function revalidateProjection(tool: string, args: Args, stored: Args, grant: ForumControlGrant, get: GetArtifact): Promise<boolean> {
+    try {
+      const op = inspectionOperation(tool);
+      if (op) {
+        if (!isTransportUuid(stored.inspectionId)) return false;
+        const row = await get(stored.inspectionId, grant);
+        if (!row || row.tool !== tool || row.artifact.inspectionId !== stored.inspectionId ||
+            row.artifact.op !== op || !isRecord(row.artifact.args) || !isValidInspectionInput(op, row.artifact.args)) return false;
+        const step = row.artifact as unknown as Step;
+        const normalized = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, args) : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, args) : args;
+        if (canonicalJson(step.args) !== canonicalJson(normalized)) return false;
+        await requireCurrentStep(step, grant, get);
+        return canonicalJson(publicStep(step)) === canonicalJson(stored);
+      }
+      if (tool !== "prepare_task" && tool !== "read_task_status") return false;
+      if (!isTransportUuid(stored.taskId) || (tool === "read_task_status" && args.taskId !== stored.taskId)) return false;
+      const fresh = await readPage(stored.taskId, tool === "read_task_status" ? args.cursor : undefined, grant, get);
+      return canonicalJson(fresh) === canonicalJson(stored);
+    } catch { return false; }
+  }
+
+  const execute = async (request: ReadTransportRequest, grant: ForumControlGrant, get: GetArtifact): Promise<OverviewOutcome> => {
     try {
       const op = inspectionOperation(request.tool);
       if (op) {
@@ -287,20 +351,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
       }
       if (request.tool === "read_task_status") {
         const taskId = String(request.arguments.taskId);
-        const row = await get(taskId, grant);
-        if (!row || row.tool !== "prepare_task") throw denied("task-unavailable");
-        const manifest = await readPreparedTask(row.artifact, grant.id, taskId);
-        if (!manifest) throw conflict("invalid-task-manifest");
-        let offset = 0;
-        if (request.arguments.cursor !== undefined) {
-          let parsed: unknown;
-          try { parsed = await (await scopedReadCursor(cursorSecret, [grant.id, manifest.taskId, manifest.digest])).decode(request.arguments.cursor); }
-          catch { throw conflict("invalid-task-cursor"); }
-          if (typeof parsed !== "number" || !Number.isSafeInteger(parsed) || parsed < 1 || parsed >= manifest.targets.length)
-            throw conflict("invalid-task-cursor");
-          offset = parsed;
-        }
-        const projection = await page(manifest, offset, grant);
+        const projection = await readPage(taskId, request.arguments.cursor, grant, get);
         return { status: "read-ok", code: "prepared", result: projection };
       }
       if (request.tool !== "prepare_task") throw denied("unsupported-planning-tool");
@@ -326,10 +377,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           const reference = createdIdReference(operation, step.args);
           if (reference && !steps.some(previous => previous.inspectionId === reference.inspectionId && previous.op === reference.producer))
             throw conflict("created-target-predecessor-required");
-          const current = await inspect(operation, step.args, grant, get);
-          if (canonicalJson(current) !== canonicalJson({
-            target: step.target, preconditions: step.preconditions, consequences: step.consequences, dependencies: step.dependencies,
-          })) throw stale("inspection-changed");
+          const current = await requireCurrentStep(step, grant, get);
           if (mode === "bulk" && taskDependenciesConflict(priorGroupResources, current.dependencies)) throw conflict("dependent-bulk-targets");
           current.dependencies.forEach(key => currentGroupResources.add(key));
           const after = steps.flatMap((previous, index) =>
@@ -346,4 +394,5 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         artifact: { id: taskId, data: manifest as unknown as Record<string, unknown> } };
     } catch (error) { return classifyReadFailure(error); }
   };
+  return Object.assign(execute, { revalidateProjection });
 }
