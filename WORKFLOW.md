@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — FC-F02 author correction complete, coordinator review pending.** Новый stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Один тестовый файл, три изменённые строки; production unchanged. Предыдущий head `6ad83844780c81d7016752d651c1c7d2a8ecb907` оставался runtime HOLD. [Review](stages/FINAL-CORRECTION-REVIEW.md) · [Author handoff](agents/lena.md). Runtime нового head не проверен.
+**Final correction #399 — SOURCE-CLEAN after FC-F02.** Stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Coordinator source/blast-radius review FC-F02 завершён PASS; correction — только `tests/database/forum-admin-history.test.ts`, production unchanged. M-01–M-07, FC-F01 и FC-F02 source-level закрыты. Runtime нового head ещё не запускался. [Review](stages/FINAL-CORRECTION-REVIEW.md).
 
 ## Назначение
 
