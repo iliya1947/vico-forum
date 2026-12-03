@@ -60,12 +60,12 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/preview-playwright"
           "$RUNNER_TEMP/preview-playwright/bin/pip" install playwright==1.62.0
       - name: Build release candidate
-        run: pnpm ui-preview:p3-build
+        run: pnpm ui-preview:build
       - name: Chromium artifact acceptance without backend
         run: |
           set -o pipefail
           "$RUNNER_TEMP/preview-playwright/bin/python" tests/browser/ui-preview-p4/check.py \
-            --artifact dist/ui-preview-p3 | tee "$RUNNER_TEMP/preview-acceptance.log"
+            --artifact dist/ui-preview | tee "$RUNNER_TEMP/preview-acceptance.log"
       - name: Preserve browser evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

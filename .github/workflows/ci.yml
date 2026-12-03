@@ -69,7 +69,7 @@ jobs:
         env:
           VICO_CI_BASE_REF: ${{ steps.pr-context.outputs.base_ref }}
         run: |
-          node --test .github/scripts/ci-exact-head.test.mjs
+          node --test .github/scripts/ci-exact-head.test.mjs .github/scripts/ui-preview-publication.test.mjs
           node --test .github/scripts/migration-history.test.mjs
           node --test .github/scripts/production-privileges.test.mjs
           node --test .github/scripts/runtime-privileges.test.mjs
@@ -151,6 +151,20 @@ jobs:
         run: pnpm build
       - name: Build UI preview
         run: pnpm ui-preview:build
+      - name: Verify preview artifact source
+        env:
+          EXPECTED_SOURCE_SHA: ${{ steps.pr-context.outputs.head_sha }}
+        run: node .github/scripts/ui-preview-source.mjs dist/ui-preview/source.json
+      - name: Preview Chromium artifact and controller acceptance
+        run: |
+          "$RUNNER_TEMP/ui-p0-playwright/bin/python" tests/browser/ui-preview-p4/check.py --artifact dist/ui-preview
+      - name: Preserve exact-head preview artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-preview-${{ steps.pr-context.outputs.head_sha }}
+          path: dist/ui-preview
+          retention-days: 7
+          if-no-files-found: error
       - name: Validate migration metadata
         run: pnpm db:check
       - name: Verify Drizzle schema parity

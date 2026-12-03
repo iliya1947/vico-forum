@@ -64,9 +64,9 @@ export default function DriftRoute() {
             # Product route added above is untracked; neither generated route
             # manifest/module list nor preview screens/adapters are edited.
             subprocess.run(["node", "node_modules/vite/bin/vite.js", "build", "--config",
-                            "app/ui-preview/p3/vite.config.ts"], cwd=checkout, check=True,
+                            "app/ui-preview/vite.config.ts"], cwd=checkout, check=True,
                            stdout=subprocess.DEVNULL)
-            with artifact_host(checkout / "dist/ui-preview-p3") as base, sync_playwright() as playwright:
+            with artifact_host(checkout / "dist/ui-preview") as base, sync_playwright() as playwright:
                 options = {"executable_path": browser_path} if browser_path else {"channel": "chrome"}
                 browser = playwright.chromium.launch(**options, headless=True, args=["--no-sandbox"])
                 try:

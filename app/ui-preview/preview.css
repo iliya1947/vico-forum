@@ -112,18 +112,6 @@ body.ui-preview-controller {
   max-width: 100%;
 }
 
-body.ui-preview-embedded {
-  background: #eef1f4;
-}
-
-body.ui-preview-embedded .forum-shell {
-  text-align: start;
-}
-
-body.ui-preview-embedded .auth-controls button {
-  pointer-events: none;
-}
-
 @media (max-width: 48rem) {
   .preview-toolbar {
     align-items: stretch;
@@ -135,3 +123,6 @@ body.ui-preview-embedded .auth-controls button {
     flex-direction: column;
   }
 }
+
+.preview-controls input { min-height: 2.5rem; font: inherit; }
+.preview-source { overflow-wrap: anywhere; }

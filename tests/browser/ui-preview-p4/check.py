@@ -1,6 +1,6 @@
 """P4 Chromium acceptance against a release artifact, with no backend.
 
-Run after ui-preview:p3-build. Every UI transition uses real controls; the
+Run after ui-preview:build. Every UI transition uses real controls; the
 init script only observes native resources and transport cleanup.
 """
 import argparse
@@ -52,7 +52,8 @@ INIT = """(() => {
 
 
 class Acceptance:
-    def __init__(self, browser, base):
+    def __init__(self, browser, base, source=None):
+        self.source = source
         self.base = base
         self.context = browser.new_context(service_workers="block", accept_downloads=True,
                                            permissions=["clipboard-read", "clipboard-write"])
@@ -326,6 +327,58 @@ class Acceptance:
         expect(self.page.locator("li[id^=post-]:not(#post-p0-first-post)")).to_have_count(0)
         self.finish("fault-pending-xhr-abort-dispose-blob-cleanup-actor-reset")
 
+    def controller(self):
+        self.page.goto(self.base)
+        expect(self.page.locator('[data-source-sha]')).to_have_text(self.source['sourceSha'])
+        frame = self.page.frame_locator('iframe')
+        expect(frame.locator('#root')).to_have_attribute('data-status', 'router-mounted')
+        self.page.get_by_label('Forum path', exact=True).fill(TOPIC + '?page=1#post-p0-first-post')
+        self.page.get_by_role('button', name='Go', exact=True).click()
+        expect(frame.locator('#post-p0-first-post')).to_be_visible()
+        expect(self.page.get_by_label('Forum path', exact=True)).to_have_value(TOPIC + '?page=1#post-p0-first-post')
+        self.page.get_by_label('Theme', exact=True).select_option('dark')
+        expect(frame.locator('html')).to_have_attribute('data-theme', 'dark')
+        frame.locator('.theme-toggle').click()
+        expect(frame.locator('html')).to_have_attribute('data-theme', 'light')
+        expect(self.page.get_by_label('Theme', exact=True)).to_have_value('light')
+        self.page.get_by_label('Viewport', exact=True).select_option('mobile')
+        assert self.page.locator('iframe').bounding_box()['width'] == 390
+        self.page.get_by_label('Locale', exact=True).select_option('he')
+        expect(frame.locator('html')).to_have_attribute('lang', 'he')
+        expect(frame.locator('html')).to_have_attribute('dir', 'rtl')
+        expect(frame.locator('html')).to_have_attribute('data-theme', 'light')
+        share = self.page.get_by_role('link', name='Share current preview').get_attribute('href')
+        self.page.goto(share)
+        expect(self.page.frame_locator('iframe').locator('html')).to_have_attribute('lang', 'he')
+        self.page.get_by_label('Locale', exact=True).select_option('en')
+        self.page.get_by_label('Actor', exact=True).select_option('owner')
+        expect(frame.locator('main')).to_contain_text('P0 shared forum topic')
+        # The controller itself must trigger disposal, before replacing the frame.
+        self.page.get_by_label('Scenario', exact=True).select_option('attachment-delayed')
+        expect(frame.locator('.markdown-editor')).to_be_visible()
+        old = self.page.locator('iframe').element_handle().content_frame()
+        old.evaluate("""() => {
+          const probe = window.__p4;
+          probe.pending = probe.delayStarted();
+          window.addEventListener('pagehide', () => {
+            parent.__p5Disposed = {fetch:probe.fetchRestored(), xhr:probe.xhrRestored(),
+              live:probe.live.size, timers:probe.pendingDelays.size,
+              unrelated:localStorage.getItem('p4-unrelated-key')};
+          });
+        }""")
+        frame.locator('input[type=file]').set_input_files({'name':'abandoned.txt', 'mimeType':'text/plain', 'buffer':b'abandon'})
+        old.evaluate('() => __p4.pending')
+        self.page.get_by_role('button', name='Reset', exact=True).click()
+        assert self.page.evaluate('() => __p5Disposed') == {
+            'fetch':True, 'xhr':True, 'live':0, 'timers':0, 'unrelated':'preserved'}
+        expect(frame.locator('.markdown-editor-attachment-list')).to_have_count(0)
+        self.page.get_by_label('Actor', exact=True).select_option('guest')
+        expect(frame.locator('#root')).to_have_attribute('data-status', 'router-mounted')
+        self.page.get_by_label('Forum path', exact=True).fill('/en/settings/account')
+        self.page.get_by_role('button', name='Go', exact=True).click()
+        expect(frame.locator('main')).to_contain_text('401')
+        self.finish('controller-share-source-locale-theme-viewport-reset-pending-actor')
+
     def run(self):
         try:
             self.navigation()
@@ -334,6 +387,8 @@ class Acceptance:
             self.auth_private_owner()
             self.complaints()
             self.faults_and_cleanup()
+            if self.source is not None:
+                self.controller()
             return {"cases": self.completed, "page_errors": self.errors, "unexpected_network": self.network}
         except BaseException:
             print("P4_FAILURE " + json.dumps({"url": self.page.url, "cases": self.completed,
@@ -346,13 +401,13 @@ class Acceptance:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--artifact", default="dist/ui-preview-p3")
+    parser.add_argument("--artifact", default="dist/ui-preview")
     parser.add_argument("--browser", help="Optional installed Chromium executable; default is Chrome channel")
     args = parser.parse_args()
     with artifact_host(args.artifact) as base, sync_playwright() as playwright:
         options = {"executable_path": args.browser} if args.browser else {"channel": "chrome"}
         browser = playwright.chromium.launch(**options, headless=True, args=["--no-sandbox"])
         try:
-            print("P4_ACCEPTANCE " + json.dumps(Acceptance(browser, base).run()), flush=True)
+            print("P4_ACCEPTANCE " + json.dumps(Acceptance(browser, base, json.loads((Path(args.artifact) / "source.json").read_text())).run()), flush=True)
         finally:
             browser.close()

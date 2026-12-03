@@ -1,26 +1,37 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { RouterContextProvider } from "react-router";
+import { routeManifest } from "virtual:vico-ui-preview-routes";
+import { installPreviewResourceTransport } from "./p0/resource-transport";
 
-import "../styles.css";
-import "./preview.css";
-import { EmbeddedPreview, PreviewController, type PreviewIdentity } from "./preview-app";
+const mount = document.getElementById("root");
+if (!mount) throw new Error("UI preview root element is missing");
 
-const root = document.getElementById("root");
-if (!root) throw new Error("UI preview root element is missing.");
-
-const params = new URLSearchParams(window.location.search);
-const embedded = params.get("embed") === "1";
-const identityParam = params.get("identity");
-const identity: PreviewIdentity | undefined =
-  identityParam === "guest" || identityParam === "user" || identityParam === "manager"
-    ? identityParam
-    : undefined;
-document.body.classList.add(embedded ? "ui-preview-embedded" : "ui-preview-controller");
-
-createRoot(root).render(
-  <StrictMode>
-    {embedded
-      ? <EmbeddedPreview scenarioId={params.get("scenario") ?? "home-guest"} identity={identity} />
-      : <PreviewController />}
-  </StrictMode>,
-);
+if (new URL(location.href).searchParams.get("embed") === "1") {
+  // Install before importing any product module that can capture fetch/XHR.
+  const transport = installPreviewResourceTransport({
+    manifest: routeManifest, createContext: () => new RouterContextProvider(),
+  });
+  const abort = new AbortController();
+  let disposeRuntime: (() => void) | undefined;
+  const dispose = () => {
+    abort.abort();
+    disposeRuntime?.();
+    transport.dispose();
+    window.removeEventListener("pagehide", dispose);
+  };
+  window.addEventListener("pagehide", dispose);
+  void import("./p3/runtime").then(async ({ mountP3Runtime }) => {
+    if (abort.signal.aborted) return;
+    const runtime = await mountP3Runtime(mount, transport, abort.signal);
+    disposeRuntime = runtime.dispose;
+    if (abort.signal.aborted) dispose();
+  }).catch((error: unknown) => {
+    const cancelled = abort.signal.aborted;
+    dispose();
+    if (cancelled) return;
+    mount.dataset.status = "boot-failed";
+    mount.textContent = error instanceof Error ? error.message : String(error);
+    console.error("PREVIEW_BOOT_FAILURE", error);
+  });
+} else {
+  void import("./controller").then(({ mountController }) => mountController(mount));
+}

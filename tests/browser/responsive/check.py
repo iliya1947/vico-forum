@@ -89,16 +89,19 @@ with tempfile.TemporaryDirectory(prefix='vico-responsive-') as temporary:
                         page.set_default_timeout(6000)
                         page.on('pageerror', lambda error: errors.append(str(error)))
 
-                        def preview(scenario, identity):
-                            page.goto(origin + '/?scenario=' + scenario + '&identity=' + identity,
-                                      wait_until='domcontentloaded')
-                            page.locator('.site-header select').select_option(locale)
+                        def preview(path, actor):
+                            from urllib.parse import urlencode
+                            path = '/' + locale + path
+                            page.goto(origin + '/?' + urlencode({'embed': '1', 'path': path,
+                                      'actor': actor, 'scenario': 'baseline'}), wait_until='domcontentloaded')
                             page.wait_for_function('(l)=>document.documentElement.lang===l', arg=locale)
+                            page.locator('main').wait_for()
+
 
                         try:
-                            for identity in (['manager'] if args.smoke else ['guest', 'user', 'manager']):
+                            for identity in (['owner'] if args.smoke else ['guest', 'member', 'owner']):
                                 def header():
-                                    preview('home-guest', identity)
+                                    preview('', identity)
                                     before = contained(page)
                                     controls = page.locator('.site-account-actions a,.site-account-actions button')
                                     for control in controls.all():
@@ -113,17 +116,17 @@ with tempfile.TemporaryDirectory(prefix='vico-responsive-') as temporary:
                                         assert page.locator('.auth-avatar').evaluate('''e=>{
                                           const a=e.getBoundingClientRect(),b=e.closest('.auth-user').getBoundingClientRect();
                                           return a.left>=b.left && a.right<=b.right;}''')
-                                    boxes = controls.evaluate_all('es=>es.map(e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom}})')
-                                    if width < 480:
-                                        assert max(b['top'] for b in boxes) < min(b['bottom'] for b in boxes), boxes
-                                    return {'before': before, 'longName': contained(page), 'controls': len(boxes)}
+                                    # SET-02 intentionally wraps inner auth actions after adding Settings.
+                                    # The outer row stays nowrap; every action must fit and be reachable.
+                                    assert controls.evaluate_all('es=>es.every(e=>{const r=e.getBoundingClientRect();return r.left>=-1 && r.right<=innerWidth+1})')
+                                    return {'before': before, 'longName': contained(page), 'controls': controls.count()}
                                 check(f'header-{locale}-{width}-{identity}', page, header)
 
                             modes = ['simple'] if args.smoke else ['simple', 'advanced']
                             for mode in modes:
                                 for fullscreen in ([False] if args.smoke else [False, True]):
                                     def menu():
-                                        preview('editor-create-topic', 'user')
+                                        preview('/topics/p0-preview-topic', 'member')
                                         editor = page.locator('.markdown-editor')
                                         editor.wait_for()
                                         if editor.get_attribute('data-authoring') != mode:
@@ -180,10 +183,9 @@ with tempfile.TemporaryDirectory(prefix='vico-responsive-') as temporary:
                                 before = contained(page)
 
                                 def toggle():
-                                    if width <= 704:
-                                        mobile = page.locator('.topic-message-mobile-actions-toggle')
-                                        if mobile.is_visible() and mobile.get_attribute('aria-expanded') != 'true':
-                                            mobile.click()
+                                    details = page.locator('.message-admin-tools')
+                                    if details.first.get_attribute('open') is None:
+                                        details.first.locator(':scope > summary').click()
                                     page.get_by_role('button', name='Edit history', exact=True).filter(visible=True).click()
 
                                 toggle()

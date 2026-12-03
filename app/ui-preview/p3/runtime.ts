@@ -1,4 +1,6 @@
 import { createElement } from "react";
+import { readThemePreference, setThemePreference, subscribeThemePreference } from "../../theme";
+import { validatePreviewVirtualPath } from "../p0/pages-address";
 import { installProviderNavigation } from "../../auth/provider-navigation";
 import { completeLocalProviderNavigation } from "./provider-navigation";
 import { createRoot } from "react-dom/client";
@@ -23,10 +25,9 @@ function ids(route: typeof routeManifest): string[] {
   return [route.id, ...(route.children ?? []).flatMap(ids)];
 }
 
-/** Unpublished P3 candidate. The P5 entry/cutover remains untouched.
- * Browser runtime and resource dispatcher share one P2 controller and
+/** Browser runtime and resource dispatcher share one P2 controller and
  * one generated tree of original modules. */
-export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
+export async function mountP3Runtime(mount: HTMLElement, transport: Transport, signal?: AbortSignal) {
   const url = new URL(window.location.href);
   const { actor, scenario, options } = p3Identity(url);
   const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" });
@@ -35,6 +36,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
     options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true });
   const modules = new Map<string, Record<string, unknown>>();
   for (const id of ids(routeManifest)) modules.set(id, await importRoute(id));
+  signal?.throwIfAborted();
   const routes = attachP3RequestLifecycle(
     createPreviewDataRoutes(routeManifest, modules, true), flow, url.origin);
   const attachmentUrls = createPreviewAttachmentUrls(flow.readAttachmentAsset);
@@ -59,13 +61,27 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
   let root: ReturnType<typeof createRoot> | undefined;
   let unsubscribe: (() => void) | undefined;
   let restoreProviderNavigation: (() => void) | undefined;
+  let unsubscribeTheme: (() => void) | undefined;
   let disposed = false;
+  const onControl = (event: MessageEvent) => {
+    if (event.origin !== url.origin || event.source !== window.parent || window.parent === window) return;
+    if (event.data?.type === "vico-preview-theme") {
+      const theme = event.data.theme;
+      if (theme === "light" || theme === "dark" || theme === "system") setThemePreference(theme);
+    } else if (event.data?.type === "vico-preview-navigate" && typeof event.data.path === "string") {
+      let path: string;
+      try { path = validatePreviewVirtualPath(event.data.path); } catch { return; }
+      void router?.navigate(path);
+    }
+  };
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
     window.removeEventListener("pagehide", dispose);
+    window.removeEventListener("message", onControl);
     unsubscribe?.();
+    unsubscribeTheme?.();
     restoreProviderNavigation?.();
     pages?.dispose();
     router?.dispose();
@@ -89,7 +105,20 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport) {
         await activeRouter.navigate(path,{replace:true});
         if (!disposed) activeRouter.revalidate();
       }));
-    const sync = () => documentAdapter.sync(activeRouter.state);
+    window.addEventListener("message", onControl);
+    if (window.parent !== window) {
+      unsubscribeTheme = subscribeThemePreference(() => window.parent.postMessage({
+        type: "vico-preview-theme-changed", theme: readThemePreference(),
+      }, url.origin));
+      window.parent.postMessage({ type: "vico-preview-ready" }, url.origin);
+    }
+    const sync = () => {
+      documentAdapter.sync(activeRouter.state);
+      if (window.parent !== window && activeRouter.state.initialized) {
+        const { pathname, search, hash } = activeRouter.state.location;
+        window.parent.postMessage({ type: "vico-preview-path", path: pathname + search + hash }, url.origin);
+      }
+    };
     unsubscribe = router.subscribe(sync);
     sync();
     root = createRoot(mount);
