@@ -45,7 +45,7 @@ export function installPagesLocationAdapter(
       if (target.origin !== host.location.origin || !["http:", "https:"].includes(target.protocol)) return href;
       const matches = matchRoutes(router.routes, target.pathname);
       const leaf = matches?.at(-1)?.route;
-      if (target.pathname !== "/" && !leaf?.Component) return href;
+      if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null) return href;
       return codec.href(target.pathname + target.search + target.hash);
     },
     replace(path) {
@@ -59,12 +59,34 @@ export function installPagesLocationAdapter(
     },
   });
 
+  // The Data Router has its own location keys, but browser POP is translated
+  // into a virtual replace navigation. Map those keys to the actual public
+  // history entries so React Router can restore their independent positions.
+  const scrollField = "vicoPreviewScrollEntry";
+  const historyScrollKey = () => {
+    const value: unknown = host.history.state?.[scrollField];
+    return typeof value === "string" ? value : host.crypto.randomUUID();
+  };
+  const scrollKeys = new Map<string, string>();
+  const initialScrollKey = router.state.location.hash ? host.crypto.randomUUID() : historyScrollKey();
+  scrollKeys.set(router.state.location.key, initialScrollKey);
+  let browserScrollKey: string | undefined;
+  const scrollKey = (location: { key: string }) => {
+    let key = scrollKeys.get(location.key);
+    if (!key) {
+      key = browserScrollKey ?? host.crypto.randomUUID();
+      scrollKeys.set(location.key, key);
+    }
+    return key;
+  };
+  const scrollState = (key: string) => ({ ...host.history.state, [scrollField]: key });
   let lastVirtualPath = createPath(router.state.location);
+  let lastRouterKey = router.state.location.key;
   let restoringFromBrowser = false;
   let disposed = false;
 
   try {
-    host.history.replaceState(host.history.state, "", codec.href(lastVirtualPath));
+    host.history.replaceState(scrollState(initialScrollKey), "", codec.href(lastVirtualPath));
     visible = readAddress();
   } catch (error) {
     restoreBrowserAddress();
@@ -77,17 +99,21 @@ export function installPagesLocationAdapter(
   const unsubscribe = router.subscribe((state) => {
     if (disposed || !state.initialized || state.navigation.state !== "idle") return;
     const current = createPath(state.location);
-    if (current === lastVirtualPath) return;
+    if (current === lastVirtualPath && state.location.key === lastRouterKey) return;
+    const changedPath = current !== lastVirtualPath;
     lastVirtualPath = current;
+    lastRouterKey = state.location.key;
+    const key = scrollKey(state.location);
+    const nextUrl = codec.href(current);
     if (restoringFromBrowser) {
+      host.history.replaceState(scrollState(key), "", nextUrl);
       notifyAddressChange();
       return;
     }
-    const nextUrl = codec.href(current);
-    if (state.historyAction === "PUSH") {
-      host.history.pushState(null, "", nextUrl);
+    if (state.historyAction === "PUSH" && changedPath) {
+      host.history.pushState({ [scrollField]: key }, "", nextUrl);
     } else {
-      host.history.replaceState(host.history.state, "", nextUrl);
+      host.history.replaceState(scrollState(key), "", nextUrl);
     }
     notifyAddressChange();
     console.info("P0_PAGES_HISTORY", state.historyAction, current);
@@ -109,8 +135,10 @@ export function installPagesLocationAdapter(
       return;
     }
     restoringFromBrowser = true;
+    browserScrollKey = historyScrollKey();
     void router.navigate(target, { replace: true }).finally(() => {
       restoringFromBrowser = false;
+      browserScrollKey = undefined;
       console.info("P0_PAGES_POP", target);
     });
   };
@@ -122,6 +150,7 @@ export function installPagesLocationAdapter(
 
   return {
     codec,
+    scrollKey,
     dispose() {
       if (disposed) return;
       disposed = true;
