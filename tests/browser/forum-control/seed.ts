@@ -193,6 +193,22 @@ try {
     const id = "stage-i-cost-" + String(i).padStart(2, "0");
     await client.query('insert into "user"(id,name,email) values($1,$1,$2)', [id, id + "@example.test"]);
   }
+  // Mixed Attention used to page 50 topics, not their signals. Eight
+  // topics with 26 independent pending submissions each exceed 200 cases.
+  // Existing user fixtures keep the account catalog unchanged.
+  for (let topicIndex = 0; topicIndex < 8; topicIndex++) {
+    const id = "final-mixed-topic-" + topicIndex;
+    await forum.createTopicWithInitialPost({ id, sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID, authorId: "fixture-nonowner",
+      titleRevision: { id: id + "-title", originalContent: "Mixed paging fixture", sourceLocale: "en" },
+      initialPost: { id: id + "-post", topicId: id, authorId: "fixture-nonowner",
+        bodyRevision: { id: id + "-body", originalContent: "Mixed paging question", sourceLocale: "en" } } });
+    for (let actorIndex = 0; actorIndex < 26; actorIndex++) {
+      seedTime = Math.max(seedTime, Date.now() + 6000);
+      await forum.createHelpSignal({ kind: "needs-details", topicId: id,
+        actorId: "stage-i-cost-" + String(actorIndex).padStart(2, "0"),
+        explanation: "final-mixed-" + topicIndex + "-" + actorIndex });
+    }
+  }
   const stored = await symmetricEncrypt({ key: secret, data: clientSecret });
   await client.query("insert into oauth_client(id,client_id,client_secret,disabled,skip_consent,subject_type,scopes,redirect_uris,token_endpoint_auth_method,application_type,grant_types,response_types,require_pkce) values($1,$2,$3,false,false,'public',$4,$5,'client_secret_post','web',$6,$7,true)",
     [crypto.randomUUID(), config.clientId, stored, scopes, [config.redirectUri], ["authorization_code", "refresh_token"], ["code"]]);
