@@ -15,7 +15,7 @@ import {afterAll,beforeAll,describe,it,expect} from "vitest";
 import {DrizzleForumRepository,ForumStateConflictError,ForumAuthorizationError,ForumEntityNotFoundError,applyTopicPin,type HelpSolutionModerationStatus,type HelpDuplicateAppealResolution,type HelpSignalKind,type HelpSignalResolution} from "../../db/forum-repository";
 import {ForumService} from "../../db/forum-service";
 import {HELP_SOLUTIONS_CATEGORY_ID,HELP_SOLUTIONS_SERVICE_SECTION_ID} from "../../db/forum-identifiers";
-import {PostgresStructureWriter,readStructurePreparation,StructureNotFoundError,StructureConflictError,type StructureOperation} from "../../db/forum-structure";
+import {PostgresStructureWriter,readStructurePreparation,normalizeStructureInspectionArguments,StructureNotFoundError,StructureConflictError,type StructureOperation} from "../../db/forum-structure";
 import {createCategoryAction,adminCategoryAction,adminSectionAction,forumStructureWriterContext} from "../../app/admin/structure-actions.server";
 import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/admin-history";
 import {PostgresAuthorizationRepository} from "../../db/authorization-repository";
@@ -1604,7 +1604,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   const taskId=crypto.randomUUID(),steps:PreparedStep[]=[];
   for(const [index,{op,args}] of ops.entries()){
    const baseline=await readStructurePreparation(client,actor.userId,op,args);
-   steps.push({inspectionId:crypto.randomUUID(),op,args,summary:op,observedAt:new Date().toISOString(),
+   steps.push({inspectionId:crypto.randomUUID(),op,args:normalizeStructureInspectionArguments(op,args),summary:op,observedAt:new Date().toISOString(),
     target:{kind:op.endsWith("category")?"category":"section",id:baseline.resourceId},
     preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),consequences:[],dependencies:["forum-structure"],
     ...(index?{after:Array.from({length:index},(_,i)=>i)}:{})});
