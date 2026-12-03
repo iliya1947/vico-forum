@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Независимая проверка #399 завершена — HOLD; coordinator verification Марка in progress.** Exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Блоки A+B завершены: R2-01, R2-02, R2-03 и R2-05 независимо подтверждены Мирой как current-task defects. R2-04/R2-06 ещё не подтверждены координатором. [Отчёт Марка](stages/FINAL-INDEPENDENT-REVIEW-2.md).
+**Независимая проверка #399 завершена — HOLD; coordinator verification Марка complete.** Exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Все шесть findings R2-01…R2-06 независимо подтверждены Мирой как current-task defects. Correction handoff ещё не выполнен; следующий отдельный шаг — сформировать один aggregate correction package и назначить реализацию. [Отчёт Марка](stages/FINAL-INDEPENDENT-REVIEW-2.md).
 
 ## Назначение
 
@@ -39,7 +39,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Завершить coordinator verification пакета Марка блоком C: R2-04 и R2-06. R2-01/R2-02/R2-03/R2-05 уже подтверждены; correction handoff не делать до проверки R2-04/R2-06 и формирования одного aggregate package всех подтверждённых findings. [Основания Марка](stages/FINAL-INDEPENDENT-REVIEW-2.md).
+**Следующая — Мира.** Сформировать один aggregate correction package R2-01…R2-06 с проверяемыми критериями закрытия и назначить реализатора. Не дробить исправления по findings и не запускать CI до нового полного source/blast-radius review. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
