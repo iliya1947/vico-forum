@@ -185,3 +185,35 @@ After correction: new #418 exact head requires coordinator source/blast-radius r
 - Manual dispatch behavior remains the same contract: required PR/head/base inputs are verified against the live PR and the verified head is checked out.
 - Because the correction diff does not touch P4 runtime/browser source, the prior 3/3 runtime/blast-radius source review remains applicable to those unchanged files. Per AGENTS, the new implementation exact head still requires fresh applicable PR gates before P4 PASS.
 - **Corrected-head source/blast-radius review: PASS. No open finding.** Next allowed action: fresh `run:ci` and `run:acceptance` on unchanged exact `f976deef…`, followed by full result analysis.
+
+
+## Coordinator corrected-head execution — HOLD / Complaint convergence
+
+- Tested #418 exact `f976deef53e547a98cac4ce2e8717c2418de1bc9` after corrected-head source review PASS.
+- `run:acceptance`: run `47005907623` — **SUCCESS** on exact head. P4 browser suite 6/6 PASS; `page_errors=[]`; `unexpected_network=[]`; artifact `ui-preview-browser-f976deef53e547a98cac4ce2e8717c2418de1bc9` preserved.
+- `run:ci`: run `47005902986` exercised the corrected exact-head path. Both `database` and `checks` successfully resolved the live open PR, verified expected head/base and checked out the verified exact SHA. The prior merge-ref blocker is therefore closed.
+- `database` job `143910828656`: **SUCCESS**. PostgreSQL 17 migrations/constraints, schema/privilege/provisioning checks, Worker build/Hyperdrive smoke, Complaints HTTP smoke, AccountState and Owner smokes all PASS.
+- `checks` job `143910828685`: all pre-Test steps PASS: exact-head resolver/checkout, migration-history + new exact-head regression guard, lint, typecheck, P0 error identity/build/Chromium smoke and P1 import/build/Chromium proof.
+- Test result: **297/298 files PASS; 3839/3840 tests PASS**. Sole failure: `app/ui-preview/p3/forum-interactions.test.tsx` → Complaint lifecycle → after one real Note submit, the 10s terminal wait at line 426 still observed Case `version:3`, `notes.total:0` instead of `version:4`, one confidential note. The test file itself is unchanged from accepted P3.
+- Because Test failed, checks-job production Build, UI-preview Build, migration metadata and Drizzle parity did not execute. They remain unverified on this head and must run after correction.
+
+### Diagnosis
+
+- This is the same real fetcher action → route revalidation → committed loader/DOM convergence class previously corrected in P3 F43–F45. The earlier 1s waits were raised locally to 10s, but the current full P4 suite demonstrates that this boundary is still not reliable under full-suite load.
+- Accepted P3 CI had the same Complaint file PASS; current P4 correction changed only CI workflow/test files, not Complaint/product runtime code. Current exact-head P4 Chromium acceptance also exercised real Complaint submit/note/stale-Decision/Decision flow successfully. **No product defect is established.**
+- Current full unit suite was materially slower than accepted P3 (254.21s vs 183.13s), and the Complaint test failed exactly at the bounded terminal wait with the previous loader projection still mounted. This supports a harness convergence/timing blocker; runner-load cause itself is not asserted beyond the observed timing evidence.
+- Same-class scan is complete for the remainder of this blocked Complaint scenario. Do not wait for another CI run to discover the next equivalent boundary. The downstream real Decision submit, participant Appeal submit and moderator Appeal resolve all continue through the same fetcher/action/revalidation terminal-state pattern and were not reached in this run because Note convergence stopped the scenario. Priority transitions already executed successfully in this run and are not reopened. Local Accept-changes, context GET expansion and notification redirect remain different mechanisms and are not findings.
+
+### P4-F01 — Complaint terminal convergence remains load-sensitive
+
+Required result: make the complete existing Complaint lifecycle test reliably prove the real mutation/revalidation terminal states under the full P4 suite, including the currently failing Note state and the downstream same-class Decision/Appeal mutation boundaries, without weakening semantics or changing product behavior.
+
+Done when:
+- one real Note submit still proves exact Case v4, exactly one confidential note, current cleared Note form and stale Decision state;
+- recovered Decision still proves exactly one real submit and exact resolved Case v5/outcome/reasoning before downstream navigation;
+- participant Appeal and moderator Appeal resolution still prove their exact terminal persisted/revalidated states and existing queue/history/notification/effective-outcome assertions;
+- no fake actionData/direct capability mutation/manual state injection, arbitrary sleeps, retries or global Testing Library/Vitest timeout changes;
+- no product/runtime/schema/dependency/public-contract change unless new concrete evidence independently establishes one;
+- current priority transitions and unrelated scenario mechanisms remain unchanged unless the correction itself creates a demonstrated need.
+
+After correction: new #418 exact head requires Mira corrected-head source/blast-radius review, then fresh `run:ci` and applicable `run:acceptance`. P4 remains HOLD; P5 remains inactive.
