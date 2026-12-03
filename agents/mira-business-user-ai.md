@@ -297,3 +297,20 @@ Business-Мира completed the full available U6 source/contract checkpoint bef
 5. Live Cloudflare/Neon account state, model quality/cost/token framing and deployed behavior remain external Stage-6 gates. **Информация не проверена.**
 6. One aggregate U6-F01/F02 correction is assigned to **Business-Лёва**. No partial handoff. After a new stable exact #419 head and complete author source/blast-radius self-check, Business-Мира repeats the entire U6 checkpoint.
 7. External provider/binding/secret/cron/traffic remains prohibited without separate owner permission. Business-Лёва cannot be final independent whole-feature reviewer.
+
+## U6 checkpoint 2 — PASS / final assembly next
+
+Implementation PR: **#419**  
+Accepted exact head: `48b039d640354d3015c3928530d3ec8babae87c5`  
+[Full coordinator review](../stages/user-ai/U6-REVIEW.md)
+
+Business-Мира repeated the entire U6 source/contract/whole-feature checkpoint after correction. U6-F01/F02 are CLOSED; no additional confirmed source finding remained.
+
+1. Main CI `47033217690`: SUCCESS. Checks **263/263 files / 3527/3527 tests**; DB **127/127 files / 2101/2101 tests**; build, UI preview, migration metadata, Drizzle parity, 79-table manifest, runtime privileges/provisioning/credentials and Worker smokes PASS.
+2. Same-head actual connected runs all SUCCESS: U2 `47033223550`, U4 `47033223382`, U5 `47033223474`, U6 `47033223534`, AUTH-02b `47033223570`, AUTH-05 `47033223487`. Skipped duplicates are not evidence.
+3. U6 connected marker and RU/HE/EN synthetic gates pass; unresolved admission count is 0. These do not prove live provider quality/cost.
+4. Final #419 head re-read unchanged after runtime.
+5. **U6 coordinator PASS**. #419 remains intermediate stacked draft/no separate merge.
+6. Next: assemble U1–U6 into the designated first User AI implementation PR, then Business-Мира performs full assembled-head whole-feature source/contract review and routes a different independent reviewer.
+7. External Stage 6 remains prohibited without explicit owner permission. **Информация не проверена:** live account quota/plan, real model quality/cost/token framing, deployed runtime/Queue/Hyperdrive/Neon behavior.
+
