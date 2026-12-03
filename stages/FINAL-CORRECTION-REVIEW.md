@@ -50,3 +50,61 @@ Correction handoff не выполняется до завершения все�
 
 Pass 1/3 — **PASS**.
 Общий correction source status ещё **не SOURCE-CLEAN**: Pass 2/3 и Pass 3/3 не выполнены.
+
+## Pass 2/3 — HOLD
+
+### M-04 — NOT CLOSED: FC-F01
+
+Основная M-04 correction корректна для post-page text/structural budget:
+- обязательные ID/locale/version/path-like strings не расходуют descriptive text budget;
+- descriptive strings режутся только после построения полного addressable skeleton;
+- `read_topic` при structural overflow повторяет native read с меньшим page size от исходного cursor, поэтому отброшенные посты не перепрыгиваются;
+- connected regressions покрывают text exhaustion, structural overflow и mixed Attention pagination.
+
+Но same-class scan выявил подтверждённый current-task defect:
+
+**FC-F01 — valid post with >200 attachments делает `read_topic` непроходимым.**
+
+Факты:
+1. `read_topic.posts[].attachments` — массив projection schema с `maxItems: 200`.
+2. Новый `projectRead` бросает `ProjectionTooLargeError` для любого массива >200.
+3. `read_topic` может уменьшать число posts до 1, но attachment array внутри одного post не имеет отдельного cursor/page.
+4. Authoritative publish path не ограничивает `selectedAttachmentIds` по количеству: form parser проверяет тип/UUID/уникальность, repository `finishPublishedDraft` проверяет принадлежность/доступность и вставляет весь выбранный список; DB-схема не содержит per-post count ceiling.
+5. Поэтому 201+ валидных attachment refs к одному опубликованному post являются допустимым текущим состоянием. При таком состоянии `read_topic` дойдёт до page size 1 и всё равно вернёт `projection-too-large`; получить полный список вложений или продолжить его cursor-ом невозможно.
+6. Это прямой blast-radius M-04 и текущий read scope, не future work/Stage 6.
+
+Критерий закрытия: любой допустимый published post должен оставаться полностью доступным через утверждённый read contract без потери attachment identities; если доменная модель ограничивает количество вложений, этот invariant должен быть authoritative и не оставлять допустимые текущие rows непроходимыми. Нужна regression на >200 attachment identities и фактический continuation/complete-read outcome выбранного решения.
+
+Same-class scan остальных очевидных массивов:
+- topic tags authoritative max = 10;
+- measure timeline source-side bounded to 200 + honest `partial`;
+- topic posts, sessions/history, queues и settings roles имеют native pagination/bounds;
+- permission/grant-like arrays ограничены конечным permission catalog.
+Других подтверждённых current-scope findings этого класса в доступном review не найдено.
+
+### M-05 — CLOSED source-level
+
+- `read_authorization_settings` принимает opaque cursor.
+- Native role projection использует stable keyset `is_system DESC, slug COLLATE "C"`, page size 25.
+- Переход system→custom и последующие custom pages не повторяют уже пройденные строки.
+- Grants читаются только для ролей текущей страницы в том же read snapshot; полный user/override catalog больше не загружается.
+- Connected fixture проходит 201 custom roles + 3 system roles, проверяет IDs/slugs/display names/grants и полный cursor traversal.
+- Fresh projection revalidation M-02 применяется и к каждой странице settings.
+Новых findings в M-05 blast radius не найдено.
+
+### M-06 — CLOSED source-level
+
+- `completeOverview` измеряет UTF-8 JSON result/artifact по общим constants 65536/262144.
+- Known oversize преобразуется до durable update в terminal `conflict` (`result-too-large` / `artifact-too-large`), payload/artifact/id/expiry очищаются.
+- Request получает `finished_at`; повторный claim/complete невозможен, replay сохраняет terminal state.
+- Verified receipt publication и `readPublished` поддерживают negative read outcomes; ordinary request и status-path возвращают terminal conflict, а не pending/outcome-unknown.
+- Oversized preparation не создаёт command row и не оставляет usable task artifact; write по отвергнутому task недоступен.
+- Real-PG regression строит валидные native 40-target manifests на 262143/262144/262145 bytes и проверяет accepted boundary, terminal rejection, replay/status storage и отсутствие domain effects. Отдельный UTF-8 result test проверяет 65535/65536/65537 bytes.
+Новых findings в M-06 blast radius не найдено.
+
+## Pass 2/3 итог
+
+Pass 2/3 — **HOLD** из-за одного подтверждённого current-task finding `FC-F01`.
+M-05 и M-06 source-closed. M-04 частично закрыт, но не может считаться CLOSED до устранения FC-F01.
+
+Correction handoff пока не выполняется: по плану review сначала должен завершиться Pass 3/3 (M-07 + общий blast radius), после чего все findings будут переданы одним aggregate package.
