@@ -2,17 +2,22 @@
 
 ## Current coordinator state
 
-Part 1/3 full R2 recheck завершён на final #373 exact:
+Final #373 exact:
 
 `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`
 
-Result: **SOURCE PASS**.
+Coordinator source review:
 
-FC-R1-F01, FC-R1-F02 и FC-R1-F03 закрыты; все исходные Part 1 correction items source-level закрыты. R2 проверен против exact React Router 8.3.1 semantics и затронутого adapter/server-delegation blast radius.
+1. Part 1/3 — **SOURCE PASS**.
+2. Part 2/3 whole-feature P0–P5 + correction blast radius — **SOURCE PASS**.
 
-Evidence:
-`stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md`.
+Open current-task findings: **0**.
 
-Fresh CI/acceptance ещё не запускались.
+Part 2 evidence:
+`stages/FINAL-CORRECTION-COORDINATOR-PART2.md`.
 
-Next separate step: **Part 2/3 whole-feature source/blast-radius review P0–P5** на том же stable exact head. После Part 2 PASS — отдельный Part 3 fresh gates.
+Main at close: `f40bc6e76cad778b2cf768e22d03c7d269beae61`; movement is error-log-only, no implementation/requirement drift.
+
+Fresh CI/acceptance on this corrected head have **not** been launched yet.
+
+Next separate step: Part 3/3 fresh exact-head CI/acceptance. Only after coordinator execution PASS is the same head handed to Mark for independent whole-feature review.
