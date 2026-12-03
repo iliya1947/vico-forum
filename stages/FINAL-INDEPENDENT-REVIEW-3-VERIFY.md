@@ -86,3 +86,53 @@ R3-04, R3-05 and R3-06 are CONFIRMED current-task defects. None requires Stage-6
 Confirmed so far: R3-01…R3-06.
 
 Correction handoff remains blocked until Block C verifies R3-07/R3-08 and the final cross-stage census is complete.
+
+## Block C — R3-07, R3-08
+
+### R3-07 — CONFIRMED, current-task defect
+
+Native Help Attention для pending duplicate appeal сохраняет два разных факта: у скрытой темы `topicTitle=""` и `topicUnavailable=true`. Обычный web UI использует `topicUnavailable` как authoritative distinction: показывает недоступную тему без ссылки и без заголовка.
+
+Forum-control projection `read_attention_signals` поле `topicUnavailable` не включает. Кроме того, `topicTitle` относится к сокращаемому display text; при исчерпании descriptive budget заголовок видимой темы тоже может стать пустой строкой с `coverage=partial`.
+
+Поэтому model-facing result не позволяет однозначно отличить скрытую тему от доступной темы с усечённым заголовком. Это потеря существующего native availability fact в текущем read scope.
+
+### R3-08 — CONFIRMED, current-task defect
+
+Target-specific Owner profile History возвращает `history.coverage` из `readNativeHistoryCoverage(targetId)`. При наличии moot measure appeal с недоказуемым terminal time там присутствует `moot-terminal-time-unproven` и count.
+
+`read_owner_user_private_profile` сохраняет nested `history.coverage`, но возвращает обычный `resultPage` без `partial` по этому known gap. Generic forum-control read wrapper объявляет top-level `coverage=partial` только по `page.partial` или текстовому truncation.
+
+Итог: один ответ может одновременно содержать доказанный gap в nested History и top-level `coverage=complete`. Это противоречит model-facing coverage semantics.
+
+## Final cross-stage census
+
+Проверены соседние пути тех же классов дефектов после R3-01…R3-08:
+
+- dependent causal reducers Account/Measures/Complaints подтверждают, что R3-01 нельзя закрывать частным hard-code одного Complaint порядка: подготовка должна отклонять **детерминированно несовместимые** последовательности, когда planned predecessor effect сам делает successor неприменимым. Runtime causal/stale semantics для внешних гонок и реально неизвестных эффектов сохраняются;
+- account/complaint inspection arguments уже проходят собственную canonical normalization до immutable artifact; подтверждённый raw-vs-writer identity gap R3-02 относится к structure-name path. Другого current-task blocker того же вида в проверенных соседних paths не установлено;
+- revalidation/status paths сверены с R3-04/R3-05: новых отдельных классов текущего дефекта сверх уже подтверждённых не установлено;
+- point-read boundedness и projection/coverage consumers просмотрены на соседние очевидные повторы.
+
+### R3-C01 — CONFIRMED, additional current-task defect found by coordinator census
+
+Global `read_owner_history` / `read_owner_event_log` helper устанавливает `page.partial` как `Boolean(page.coverage?.length)`.
+
+Native `PostgresOwnerSa02History.readTimeline` при применимом native coverage source вызывает `readNativeHistoryCoverage`. Эта функция возвращает массив с одной записью `{reason:"moot-terminal-time-unproven", count}` даже когда `count === "0"`.
+
+Следствие: наличие самой coverage metadata ошибочно превращается в `coverage=partial` при **нулевом** доказанном gap. Это зеркальная ошибка R3-08: private profile занижает partial при ненулевом gap, global Owner History завышает partial при нулевом gap.
+
+Критерий закрытия: top-level partial должен следовать фактическому ненулевому gap/неполноте, а не наличию metadata container; reason/count должны сохраняться. `count=0` => complete при отсутствии иных причин partial, `count>0` => partial.
+
+## Coordinator verification result
+
+Полный coordinator verification independent review 3 завершён на exact `8300941444c1ba9599a381cc0cea77447c4340a9`.
+
+- R3-01…R3-08: **все CONFIRMED current-task defects**.
+- R3-C01: **CONFIRMED additional current-task defect**, найденный финальным coordinator census.
+- Итого: **9 confirmed current-task defects**.
+- Future/Stage-6-only findings в correction package не входят.
+- Пересмотр принятого `PLAN.md` не требуется.
+- Других подтверждённых current-task defects по проверенному cross-stage census не установлено.
+
+Correction handoff ещё не выполнен. Следующий отдельный шаг — сформировать один aggregate correction package по всем девяти defects и передать его одному реализатору.
