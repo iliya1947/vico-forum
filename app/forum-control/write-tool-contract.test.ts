@@ -2,7 +2,7 @@ import { isComplaintWriteTool } from "../../db/complaint-command";
 import { isAccountWriteTool } from "../../db/account-command";
 import { describe, expect, it } from "vitest";
 import {
-  forumControlScopes, isWriteToolName, parseWriteStepInput,
+  attemptedTargetKind, forumControlScopes, isWriteToolName, parseWriteStepInput,
   writeStepInputSchema, writeToolDescriptor, writeToolNames,
 } from "./write-tool-contract";
 
@@ -56,6 +56,9 @@ describe("forum control write-tool contract", () => {
       expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(complaint ? ["version", "notificationCount", ...(name !== "set_complaint_priority_weights" ? ["eventId"] : []),
         ...(name === "append_complaint_note" ? ["noteId"] : []), ...(name === "decide_complaint" ? ["decisionId", "decisionOutcome"] : []),
         ...(name === "resolve_complaint_appeal" ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (moderation || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
+      expect(tool.outputSchema.properties.attemptedTarget.properties.kind.const).toBe(attemptedTargetKind(name));
+      expect(attemptedTargetKind(name)).toBe(name === "create_custom_role" ? "role-slug" : name === "create_measure" ? "user" :
+        name === "create_category" ? "category-collection" : name === "create_section" ? "category" : tool.outputSchema.properties.target.properties.kind.const);
       expect(Object.hasOwn(tool.outputSchema.properties, "supersededSignalIds")).toBe(moderation || duplicate || signal || solution);
       expect(Object.hasOwn(tool.outputSchema.properties, "relationshipId")).toBe(duplicate || signal);
       expect(Object.hasOwn(tool.outputSchema.properties, "signalOutcome")).toBe(signal);
