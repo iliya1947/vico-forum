@@ -199,6 +199,9 @@ export default {
             const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
             let state: Record<string, unknown>;
             try {
+              // Local fault injection only, after the original request has
+              // returned pending. Never enters ingress or the public tool schema.
+              if (source.headers.get("X-Fixture-Poll-Failure") === secret) throw new Error("Fixture poll failure");
               state = await status(source, canonicalId);
               if (!recoveryAttempted && Date.now() - started >= 2200 && state.status === "pending" &&
                   (state.code === "registered" || state.code === "accepted")) {
@@ -219,7 +222,12 @@ export default {
               }
             } catch {
               if (isTopicFlagWriteTool(tool)) return outcome;
-              throw new Error("Read status unavailable");
+              // The registration already returned pending. Preserve its
+              // canonical correlation, not a private payload or a claim of
+              // terminal failure. The separate status tool re-admits access.
+              return { requestId: canonicalId,
+                ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
+                status: "pending", code: "status-unavailable" };
             }
             outcome = isRecord(state.receipt) ? state.receipt : {
               requestId: canonicalId,
