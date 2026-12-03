@@ -76,13 +76,13 @@ export const readProjections = {
   inspect_hidden_post: hidden,
   read_hidden_post_revisions: record("", "", "", { items: [revision] }),
   read_hidden_attachment: evidence,
-  read_attention_signals: record("", "page", "hasMore", { cases: [record("id type topicId kind createdAt authorName topicTitle title targetPostId", "", "", {
+  read_attention_signals: record("", "page", "hasMore", { cases: [record("id type topicId kind createdAt authorName topicTitle title targetPostId", "", "topicUnavailable", {
     original: record("id title"), explanation: "text",
   })] }),
   read_attention_security: record("", "page", "hasMore", { events: [attachmentSecurity] }),
   list_users: record("", "total", "", { items: [record("id name joinedAt identityKind")] }),
   read_user_profile: record("id name bio joinedAt identityKind", "messageCount bestAnswerCount", "", { role }),
-  read_user_authorization: record("userId", "", "", { user, role, grants: ["text"], effectivePermissions: ["text"],
+  read_user_authorization: record("userId", "", "explicitAssignment", { user, role, grants: ["text"], effectivePermissions: ["text"],
     overrides: [record("permission permissionKey effect")] }),
   read_user_measures: record("id name", "", "", { measures: [measure] }),
   list_measures: record("", "nextPage", "", { appeals: [record("id measureId submittedAt targetUserId targetName", "ordinal")] }),
