@@ -46,6 +46,7 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
   const sectionPositions = new Map<string, KnownPosition>();
   const appendedCategories: KnownPosition[] = [];
   const appendedSections: KnownPosition[] = [];
+  const sectionAppendEffects: { from: KnownPosition | undefined; to: KnownPosition }[] = [];
   const movedSections = new Set<string>();
   const names = new Map<string, string>();
   const position = (v: unknown): bigint | undefined => typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : undefined;
@@ -146,13 +147,23 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
         const append = position(f.appendPosition);
         if (append !== undefined) {
           let next = append;
-          for (const p of [...appended, ...positions.values()]) {
-            if (p.parent === targetParent && p.position >= next) next = p.position + 1n;
+          // Match the existing receipt reducer's append boundary: a
+          // removed tail cannot establish the new max without a new read.
+          for (const { from, to } of category
+            ? appended.map(to => ({ from: undefined, to })) : sectionAppendEffects) {
+            if (from && from.parent === targetParent && from.position + 1n === next) return true;
+            if (to.parent === targetParent && to.position >= next) next = to.position + 1n;
           }
+          if (next > 9223372036854775807n) return true;
+          const to = { parent: targetParent, position: next };
           if (op === "reparent_section") {
             movedSections.add(id);
-            positions.set(id, { parent: targetParent, position: next });
-          } else appended.push({ parent: targetParent, position: next });
+            sectionAppendEffects.push({ from: current, to });
+            positions.set(id, to);
+          } else {
+            appended.push(to);
+            if (!category) sectionAppendEffects.push({ from: undefined, to });
+          }
         }
       }
       continue;
