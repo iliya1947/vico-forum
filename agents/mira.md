@@ -1,8 +1,10 @@
 # agents/Миры.md — личная рабочая память Миры
 
 - Service PR #369; canonical PLAN.md; P0–P5 coordinator PASS.
-- Accepted top stack head: P5 #420 exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`.
-- P5 final gates: CI `47029855368` SUCCESS (298/298 files, 3832/3832 tests; checks/database PASS); browser acceptance `47029859543` SUCCESS 7/7, zero page errors/unexpected network. Open P5 findings 0.
-- **Active next assignment: Leva → whole stacked fold + final author self-check as one package.** Final PR is #373 branch `feature/ui-progress-preview-p0` against main.
-- Current main at fold handoff: `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. Relative to original stack base `c498971…`, 22 main commits touch only `AGENTS.md` and `AGENT_LOGIC_ERRORS.md`; no product-code overlap. Final assembled #373 head still must include current main before final self-check/review.
-- After Leva publishes one stable final #373 exact head: Mira performs **whole-feature source/blast-radius review of the assembled PR**. Only with open findings 0 may Mira launch fresh applicable `run:ci`/`run:acceptance`. Then coordinator PASS → independent reviewer other than Leva → owner merge → P6.
+- Final combined implementation PR #373 stable exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`, target current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
+- Leva final assembly + author self-check complete; GitHub CI/acceptance not launched by Leva.
+- **Whole-feature review decomposed into 5 complete parts; no finding is handed off until all five are finished.**
+- **Part 1/5 PASS — assembly/current-main integrity + responsive classification.** Final merge parents are accepted P5 + current main. P5→final changes only AGENTS.md and AGENT_LOGIC_ERRORS.md; accepted implementation tree preserved.
+- RU owner header overflow at 703/704 under long-name stress is independently classified **external current-Stage UI/UX defect, not #369 defect**: auth-controls/forum UI are byte-identical to main; only styles delta is unrelated virtual-resource-download rules; author also reproduced on unchanged main. It does not block this preview task. External observation count 1; current-task findings 0.
+- Remaining review before any gates: 2/5 production/shared neutral seams; 3/5 preview route/runtime/transport P0–P1; 4/5 fixture/capability/interactions P2–P3; 5/5 build/publication/browser P4–P5 + final whole blast-radius/stale scan.
+- After all 5/5 with open current-task findings 0: fresh exact-head run:ci + run:acceptance → coordinator PASS → independent reviewer other than Leva → owner merge → P6.
