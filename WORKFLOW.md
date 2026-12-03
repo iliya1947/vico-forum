@@ -57,15 +57,16 @@
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — aggregate correction 2 complete / handoff Business-Мире
+## User AI — final review 3 HOLD / FINAL-F02-R1 + FINAL-F07-R1
 
-- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, stable corrected exact **`0b14ca93a592d72f1907a61fe38a9c3df44f32bd`**, 101 commits / 134 cumulative paths. Correction от reviewed `0d98e90`: один commit, 42 paths, 736 additions / 96 deletions.
-- Business-Мира завершила review 2 прежнего head с **HOLD / FINAL-F01-R1 + FINAL-F02–F07**; её [полный пакет](stages/user-ai/FINAL-COORDINATOR-REVIEW-2.md) сохраняется как решение именно того head. Автор самостоятельно подтвердил причины, затем исправил весь пакет и повторил assembled source/contract/blast-radius проход, а не только fix verification.
-- Исправлены coherent native pre-egress authority/session/source/Editor scope, discovery/no-match/placement/one clarification, U2 exact-head checkout, native Watch/Save state, current best-answer flag, current structure names без vector reindex и real Editor selected-tag context. Same-class scan дополнительно закрыл cap 10/8, actor scope и known-empty/unknown selection seams. [Результат, before/after, census и пределы](stages/user-ai/FINAL-AUTHOR-RESULT.md).
-- Final local checks: **263 application files / 3550 tests PASS; 127 PG files / 2156 tests PASS; U2 15/15 groups, U4/U5/U6 PASS; types/lint/schema check/production build PASS**. Corpus 66/66 controlled cases, не live-model quality. GitHub CI/acceptance автор не запускал и не анализировал; coordinator closure/PASS не присвоен.
-- Current main `a678051c0403d1734a2aab649b3458c987b4cf22`; main-only AGENTS.md / AGENT_LOGIC_ERRORS.md сохранены clean synthetic merge tree `f52f59cab0af6ab9218e40c8058a6710333dd0c9`.
-- **Следующая — Business-Мира:** повторить весь assembled U1–U6 source/contract/blast-radius review exact `0b14ca93a592d72f1907a61fe38a9c3df44f32bd` против then-current main. Только SOURCE-CLEAN допускает final coordinator runtime на том же stable head. После coordinator PASS — independent whole-feature reviewer, не участвовавший в реализации; Лёва как автор U5/U6/F01/R2 не eligible.
-- #406/#410/#414/#416/#419 остаются closed/superseded; merge выполняет владелец после полного цикла. External provider/translation consumer/binding/secret/cron/traffic остаются отдельным Stage 6; permanent docs/PROJECT_STATE и prepared common logic-log entries — отдельный final docs PR после acceptance. Task #1/#3 не менялись.
+- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, reviewed exact **`0b14ca93a592d72f1907a61fe38a9c3df44f32bd`**, 101 commits / 134 cumulative paths. Current main during review — **`a678051c0403d1734a2aab649b3458c987b4cf22`**.
+- Business-Мира повторила весь assembled U1–U6 source/contract/blast-radius review после aggregate correction 2, включая 42-path correction delta, reverse consumers, accepted contracts, native UI/DB boundaries и negative/anti-confirmation cases. Decision: **HOLD**. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW-3.md).
+- **CLOSED at source level:** FINAL-F01-R1 coherent pre-egress proof, FINAL-F03 exact-head U2 checkout, FINAL-F04 current Watch/Save state, FINAL-F05 current best-answer indicator, FINAL-F06 current structure-name ranking without vector reindex.
+- **FINAL-F02-R1 OPEN:** unique category-only placement is emitted as “Suggested section”; with create permission no-match text says the user can start a question “here”, but ordinary CategoryView is browse-only and has no topic composer. Category must be represented truthfully as category/intermediate browse path or resolved/clarified to a real creation surface.
+- **FINAL-F07-R1 OPEN:** real Editor hook forwards any syntactically valid 1–8 free-text tag values as `tagIds`; native publication may create those tags, so brand-new unsent draft tag text can cross the Consultant request boundary. Only current existing public tag IDs may be forwarded; unknown/private draft tags must be omitted.
+- Business-Лёва owns **one aggregate residual correction FINAL-F02-R1 + FINAL-F07-R1**. No partial handoff; preserve the already source-closed mechanisms, inspect same-class category/tag-context effects, repeat complete assembled author self-check, then hand one stable exact #403 head to Business-Мира.
+- Final coordinator CI/acceptance was intentionally **not launched** on `0b14ca93`. After corrected handoff Business-Мира repeats the whole assembled review; only SOURCE-CLEAN permits final coordinator runtime.
+- #406/#410/#414/#416/#419 remain closed/superseded. Independent reviewer after coordinator PASS must not be Business-Лёва. External provider/binding/secret/cron/traffic remain owner-gated Stage 6.
 
 
 ## Зафиксированные три направления AI-блока
@@ -76,7 +77,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: aggregate correction `FINAL-F01-R1 + FINAL-F02–F07` и повторный full author pass завершены на #403 exact `0b14ca93a592d72f1907a61fe38a9c3df44f32bd`. Следующая — Business-Мира для повторного whole-feature source review, затем final runtime только после SOURCE-CLEAN; coordinator PASS pending. [Current handoff](stages/user-ai/FINAL-AUTHOR-RESULT.md). Общий mixed embedded-AI planning не возобновляется; Task #1/#3 отдельно.
+User AI: final review 3 of #403 exact `0b14ca93a592d72f1907a61fe38a9c3df44f32bd` is **HOLD** only on aggregate residual `FINAL-F02-R1 + FINAL-F07-R1`; coordinator runtime not launched. [Review](stages/user-ai/FINAL-COORDINATOR-REVIEW-3.md). Task #1/#3 remain separate.
 
 
 ## Admin/Moderation AI — product concept
