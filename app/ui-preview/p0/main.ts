@@ -37,7 +37,7 @@ async function boot() {
   }
 
   const routes = createPreviewDataRoutes(routeManifest, modules);
-  transport.configure(routes, modules);
+  transport.configure(createPreviewDataRoutes(routeManifest, modules, true, () => window.location.origin, "resource"), modules);
   const codec = createPagesAddressCodec(new URL(window.location.href), {
     actor: P0_ACTOR_ID, scenario: "default", initialPath: "/en/topics/" + P0_TOPIC_ID,
   });
