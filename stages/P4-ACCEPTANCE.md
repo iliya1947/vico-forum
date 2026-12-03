@@ -123,3 +123,26 @@ pnpm exec vitest run app/ui-preview/build/route-manifest.test.ts app/ui-preview/
 - Current `main` movement does not alter this stacked P4 checkpoint: #418 is intentionally based on the accepted P3 exact head; main integration/fold is a later step after P5.
 - **Part 3 result: PASS. Coordinator source/blast-radius review 3/3 complete, with no open current-P4 findings.**
 - #418 is now eligible for coordinator PR tests. Next action: on the unchanged exact head, run and analyze applicable main CI and P4 browser acceptance; only their successful completion can produce P4 coordinator PASS.
+
+
+## Coordinator gate — acceptance PASS / CI exact-head blocker
+
+- P4 browser acceptance was launched by Mira on unchanged #418 exact `b0e096b117d7b7d757893f90d42381b8b0607a3b` through `run:acceptance`.
+- Run `46999534761` completed SUCCESS. Exact-head resolution and checkout succeeded before build.
+- Chromium evidence: 6/6 cases PASS; `page_errors=[]`; `unexpected_network=[]`. Covered Pages deep-link/refresh/new-tab/Back/Forward, EN/RU/HE mobile/RTL Watch, editor/upload/publication/native attachments, auth/private/Owner/settings, Complaints, and delayed-upload abort/dispose/blob/reset cleanup. Artifact `ui-preview-browser-b0e096b117d7b7d757893f90d42381b8b0607a3b` was preserved.
+- The CI workflow run created by the `run:acceptance` label was correctly SKIPPED and is not CI evidence.
+- Before launching `run:ci`, Mira verified the current `.github/workflows/ci.yml`: on `pull_request:labeled` both CI jobs use default `actions/checkout` without `ref`. GitHub's current official contract sets `GITHUB_REF` for open pull requests to `refs/pull/<n>/merge` and default checkout therefore tests the merge branch, not the exact PR head.
+- This conflicts with current `AGENTS.md`: coordinator CI/checks must validate the stable exact head. `workflow_dispatch` already has an exact-head verifier/check-out path, but the current connected GitHub toolset exposes no workflow-dispatch action, so Mira cannot use that fallback from this chat.
+- Classification: **real current-task blocker outside P4 product/runtime code**. It is not future work because without an exact-head main CI run P4 coordinator PASS cannot be issued. P4 browser/runtime implementation itself remains source-review clean and acceptance-green.
+
+### Correction package for Лёва
+
+Required result: make the normal Mira-triggered `run:ci` path test the exact current PR head rather than the pull-request merge ref, while preserving the existing main CI checks/database jobs and the current manual `workflow_dispatch` exact-head behavior.
+
+Done when:
+- a `run:ci` label run resolves/checks out the PR head SHA explicitly for both `checks` and `database` jobs;
+- a moved/closed PR cannot silently test a different revision;
+- base-ref-dependent migration-history verification still receives the actual PR base ref;
+- no unrelated CI scope or P4 product/runtime behavior changes.
+
+After correction: new #418 exact head requires coordinator source/blast-radius review of the correction, then fresh `run:acceptance` as applicable and exact-head `run:ci`; P4 PASS only after both gates are green.
