@@ -578,7 +578,7 @@ export interface ForumReader {
   readHelpSolutionsOpen(filters?: ForumHelpSolutionsFilters): Promise<ForumHelpSolutionsPage | undefined>;
   readHelpSolutionsActive(filters?: ForumHelpSolutionsFilters): Promise<ForumHelpSolutionsPage | undefined>;
   readHelpSolutionsNeedsAttention(filters: ForumHelpSolutionsFilters, visibility: ForumHelpAttentionVisibility): Promise<ForumHelpSolutionsPage | undefined>;
-  readHelpAttentionCases(group: ForumAttentionQueueGroup, visibility: ForumHelpAttentionVisibility, page?: number): Promise<ForumAttentionQueuePage>;
+  readHelpAttentionCases(group: ForumAttentionQueueGroup, visibility: ForumHelpAttentionVisibility, page?: number, mixedPage?: "topics" | "signals"): Promise<ForumAttentionQueuePage>;
   readHelpAttentionCounts(visibility: ForumHelpAttentionVisibility): Promise<ForumAttentionQueueCounts>;
   readHelpSolutionsSolved(filters?: ForumHelpSolutionsFilters): Promise<ForumHelpSolutionsPage | undefined>;
   readHelpSolutionsMine(userId: string, filters?: ForumHelpSolutionsFilters): Promise<ForumHelpSolutionsPage | undefined>;
@@ -3917,6 +3917,7 @@ export class DrizzleForumRepository {
     group: ForumAttentionQueueGroup,
     visibility: ForumHelpAttentionVisibility,
     page = 0,
+    mixedPage: "topics" | "signals" = "topics",
   ): Promise<ForumAttentionQueuePage> {
     if (!Number.isSafeInteger(page) || page < 0 || page > 10000) {
       throw new RangeError("invalid attention queue page");
@@ -3933,7 +3934,20 @@ export class DrizzleForumRepository {
     const originalRevision = alias(forumTopicTitleRevisions, "attention_original_revision");
     const signalTarget = alias(forumPosts, "attention_signal_target");
     const mixedTarget = alias(forumPosts, "attention_mixed_signal_target");
-    const readSignals = async (selected: HelpSignalKind[], limit?: number, skip = 0, topicIds?: string[]) => {
+    const mixedTopics = () => this.database.select({ topicId: forumHelpSignals.topicId })
+        .from(forumHelpSignals)
+        .innerJoin(forumTopics, eq(forumTopics.id, forumHelpSignals.topicId))
+        .leftJoin(mixedTarget, eq(mixedTarget.id, forumHelpSignals.targetPostId))
+        .where(and(
+          eq(forumTopics.sectionId, HELP_SOLUTIONS_SERVICE_SECTION_ID),
+          eq(forumTopics.isHidden, false),
+          eq(forumHelpSignals.status, "pending"),
+          inArray(forumHelpSignals.kind, kinds),
+          or(isNull(forumHelpSignals.targetPostId), eq(mixedTarget.isHidden, false)),
+        ))
+        .groupBy(forumHelpSignals.topicId)
+        .having(gt(count(), 1));
+    const readSignals = async (selected: HelpSignalKind[], limit?: number, skip = 0, topicIds?: string[], mixedOnly = false) => {
       if (!selected.length || (topicIds && !topicIds.length)) return [] as ForumAttentionQueueCase[];
       const query = this.database.select({
         id: forumHelpSignals.id, kind: forumHelpSignals.kind,
@@ -3960,7 +3974,8 @@ export class DrizzleForumRepository {
           eq(forumHelpSignals.status, "pending"),
           inArray(forumHelpSignals.kind, selected),
           or(isNull(forumHelpSignals.targetPostId), eq(signalTarget.isHidden, false)),
-          topicIds ? inArray(forumHelpSignals.topicId, topicIds) : undefined,
+          mixedOnly ? inArray(forumHelpSignals.topicId, mixedTopics()) :
+            topicIds ? inArray(forumHelpSignals.topicId, topicIds) : undefined,
         )).orderBy(asc(forumHelpSignals.createdAt), asc(forumHelpSignals.id))
         .$dynamic();
       const rows = await (limit === undefined ? query : query.limit(limit).offset(skip));
@@ -3977,19 +3992,11 @@ export class DrizzleForumRepository {
 
     if (group === "mixed") {
       if (!kinds.length) return empty();
-      const topics = await this.database.select({ topicId: forumHelpSignals.topicId })
-        .from(forumHelpSignals)
-        .innerJoin(forumTopics, eq(forumTopics.id, forumHelpSignals.topicId))
-        .leftJoin(mixedTarget, eq(mixedTarget.id, forumHelpSignals.targetPostId))
-        .where(and(
-          eq(forumTopics.sectionId, HELP_SOLUTIONS_SERVICE_SECTION_ID),
-          eq(forumTopics.isHidden, false),
-          eq(forumHelpSignals.status, "pending"),
-          inArray(forumHelpSignals.kind, kinds),
-          or(isNull(forumHelpSignals.targetPostId), eq(mixedTarget.isHidden, false)),
-        ))
-        .groupBy(forumHelpSignals.topicId)
-        .having(gt(count(), 1))
+      if (mixedPage === "signals") {
+        const cases = await readSignals(kinds, pageSize + 1, offset, undefined, true);
+        return { cases: cases.slice(0, pageSize), hasMore: cases.length > pageSize, page };
+      }
+      const topics = await mixedTopics()
         .orderBy(asc(min(forumHelpSignals.createdAt)), asc(forumHelpSignals.topicId))
         .limit(pageSize + 1).offset(offset);
       const cases = await readSignals(kinds, undefined, 0,
