@@ -1,29 +1,31 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Активное состояние
+## Активное назначение
 
-**Мира завершила Part 1/3 нового coordinator review исправленного #373 и поставила HOLD.**
+**Лена — единый correction package FC-R1-F01 + FC-R1-F02 для final implementation PR #373.**
 
-Проверенный exact head: **`1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`**.
+Исходный HOLD head: **`1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`**.
 
-Полный результат Part 1: [stages/FINAL-CORRECTION-COORDINATOR-PART1.md](stages/FINAL-CORRECTION-COORDINATOR-PART1.md).
+Источник findings и критериев:
+[stages/FINAL-CORRECTION-COORDINATOR-PART1.md](stages/FINAL-CORRECTION-COORDINATOR-PART1.md).
 
-Открыты **2 current-task defects одним пакетом**:
-- **FC-R1-F01:** Framework server `middleware` ошибочно выполняется как Data Router/client middleware; client/server middleware semantics и delegation pipeline не соответствуют PLAN §6.2.
-- **FC-R1-F02:** root Layout anti-drift guard срабатывает только если `Layout` ещё экспортируется; удаление Layout молча проходит, поэтому item 9 закрыт не полностью.
+Открыты ровно два подтверждённых current-task defects этого review pass:
 
-Остальные 9 из 11 обязательных correction items source-level закрыты. Execution evidence для них ещё не запускался и не заявляется.
+- **FC-R1-F01:** generic route adapter смешивает Framework server `middleware` с Data Router/client middleware и тем самым не сохраняет требуемую client/server middleware semantics вокруг `clientLoader/clientAction → serverLoader/serverAction` delegation.
+- **FC-R1-F02:** root Layout anti-drift guard не останавливает сборку, если ожидаемый `Layout` удалён целиком.
 
-**Part 2 whole-feature blast-radius review и GitHub CI/acceptance не начинаются до исправления FC-R1-F01/F02.**
+Лена исправляет **оба дефекта одним пакетом** на #373 и выполняет author self-check всего затронутого correction scope и blast radius. Не менять PLAN, не расширять продуктовый scope, не запускать GitHub CI/acceptance.
 
-Следующий отдельный шаг — передать Лене оба findings единым correction package. #373 остаётся open/draft; merge/P6 запрещены.
+После исправления Лена фиксирует новый stable exact head, результаты собственной проверки и возвращает управление Мире через #369. Мира затем заново проверяет весь Part 1 scope на новом head; Part 2 whole-feature blast radius и CI/acceptance до этого не начинаются.
 
-## Принятые bounded checkpoints (архив)
+## Зафиксированный результат предыдущего review
 
-P0–P5 ранее coordinator PASS и собраны в #373. Старые whole-feature PASS/CI относятся к head `e5159bc6…` и не являются evidence для исправленного head.
+Mira Part 1/3: **HOLD** на `1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`.
+
+Остальные 9 из 11 обязательных correction items source-level закрыты, но execution evidence для исправленного head ещё не запускался и не заявляется.
 
 ## Оставшийся маршрут
 
 FC-R1-F01/F02 correction → author self-check → Mira Part 1 recheck → Part 2 whole-feature blast radius → Part 3 fresh CI/acceptance → independent whole-feature review Марком → owner merge → P6 deployed Pages/source-SHA smoke → documentation closeout.
 
-No production/Stage-6 activation. Служебный #369 никогда не merge.
+#373 остаётся open/draft. Merge/P6 запрещены до прохождения gates. Служебный #369 никогда не merge.
