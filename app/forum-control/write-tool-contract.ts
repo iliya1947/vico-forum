@@ -88,6 +88,19 @@ export function isWriteToolName(name: unknown): name is WriteToolName {
   return typeof name === "string" && Object.hasOwn(writeOperations, name);
 }
 
+/** Negative receipts identify the attempted object, not a committed effect.
+ * A failed creation names its canonical intended subject/container instead
+ * of pretending that a newly created resource exists. */
+export function attemptedTargetKind(name: WriteToolName): string {
+  switch (name) {
+    case "create_custom_role": return "role-slug";
+    case "create_measure": return "user";
+    case "create_category": return "category-collection";
+    case "create_section": return "category";
+    default: return writeOperations[name][1];
+  }
+}
+
 const statuses = [
   "pending", "committed", "not-committed", "denied", "conflict", "stale",
   "unavailable", "outcome-unknown", "skipped",
@@ -126,6 +139,11 @@ function writeResultSchema(name: WriteToolName) {
         type: "object",
         additionalProperties: false,
         properties: { kind: { const: targetKind }, id: { type: "string", minLength: 1 } },
+        required: ["kind", "id"],
+      },
+      attemptedTarget: {
+        type: "object", additionalProperties: false,
+        properties: { kind: { const: attemptedTargetKind(name) }, id: { type: "string", minLength: 1, maxLength: 2048 } },
         required: ["kind", "id"],
       },
       status: { enum: statuses },
@@ -170,6 +188,10 @@ function writeResultSchema(name: WriteToolName) {
         ...(complaintNote ? ["noteId"] : []), ...(complaintDecision ? ["decisionId", "decisionOutcome"] : []),
         ...(complaintAppeal ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
       else: { not: { required: ["changed"] } },
+    }, {
+      if: { required: ["attemptedTarget"] },
+      then: { required: ["commandId"], properties: { status: { enum: ["not-committed", "denied", "conflict", "stale", "unavailable"] } },
+        not: { anyOf: [{ required: ["target"] }, { required: ["changed"] }] } },
     }, ...(account ? [{
       if: { properties: { status: { const: "committed" }, changed: { const: true } }, required: ["changed"] },
       then: { required: ["eventId"] },
@@ -182,7 +204,8 @@ export function writeToolDescriptor(name: WriteToolName) {
     name,
     description: writeOperations[name][0] +
       " Call only after the owner separately confirms the explained task in the current conversation. " +
-      "Uses the immutable prepared step and submits a private GitHub delivery; never retries an unknown outcome.",
+      "Uses the immutable prepared step and submits a private GitHub delivery; never retries an unknown outcome. " +
+      "A verified negative receipt identifies attemptedTarget, not a committed effect or a newly created resource.",
     inputSchema: writeStepInputSchema,
     outputSchema: writeResultSchema(name),
     annotations: {
