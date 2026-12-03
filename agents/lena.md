@@ -24,3 +24,7 @@
 Если именно defect границы PLAN §4/§11 объективно требует изменения технического плана, зафиксировать конкретный blocker для Миры/Лёвы; не менять PLAN самостоятельно.
 
 GitHub CI/acceptance Лена не запускает.
+
+## Resume checkpoint
+
+[FINAL-CORRECTION.md](../stages/FINAL-CORRECTION.md): текущий implementation head `065d3d87c1db910a2ea75b944034641f82df5767`, выполненная часть 4–10, оставшиеся 1–3 и 11 и общий self-check. NOT HANDOFF. Продолжить единый пакет.
