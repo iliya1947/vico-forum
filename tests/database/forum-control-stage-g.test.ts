@@ -1,6 +1,6 @@
 import { readFile, readdir } from "node:fs/promises";
 import { Client, Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PostgresOverviewRequests, type OverviewRequestRow } from "../../app/forum-control/request-store.server";
 import type { ForumControlOAuthConfig } from "../../app/forum-control/oauth-provider.server";
 import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
@@ -130,6 +130,75 @@ function planning(planningGrant = grant) {
 }
 
 describe("Stage G canonical commands and transactional request receipts", () => {
+  it("reports implicit default role scope and targeted raw authorization without loading unrelated roles", async () => {
+    const scopedUrl = new URL(url!);
+    scopedUrl.searchParams.set("options", "-c search_path=" + schema);
+    const reads = () => createCanonicalReads({ connectionString: scopedUrl.href, ownerUserId: owner, cursorSecret: "r3-role-fixture" });
+    const role = await new PostgresAuthorizationRepository(pool, owner).readRole("builtin-user");
+    if (!role) throw new Error("Missing native default role");
+    const inspection = await planning()("inspect_replace_role_grants", { roleId: role.id, permissions: role.grants });
+    if (inspection.status !== "read-ok") throw new Error("Missing default role inspection");
+    const explicit = (await db.query<{ count: number }>("select count(*)::int count from authz_user_roles where role_id=$1", [role.id])).rows[0].count;
+    expect(inspection.result.preconditions).toEqual(expect.arrayContaining([
+      { name: "explicitAssignmentCount", value: explicit },
+      { name: "appliesToImplicitDefaultRoleUsers", value: true },
+    ]));
+    expect(inspection.result.consequences).toEqual(expect.arrayContaining([expect.stringContaining("without an explicit assignment")]));
+    const initial = await reads().read("read_user_authorization", { userId: target }, grant);
+    expect(initial).toMatchObject({ status: "read-ok", result: { projection: { userId: target, role: { id: role.id }, explicitAssignment: false } } });
+    await db.query(`insert into authz_roles(id,slug,display_name)
+      select gen_random_uuid()::text,'r3-unrelated-'||n,'Unrelated role' from generate_series(1,201) n`);
+    try {
+      const query = vi.spyOn(Client.prototype, "query");
+      try {
+        const after = await reads().read("read_user_authorization", { userId: target }, grant);
+        if (initial.status !== "read-ok" || after.status !== "read-ok") throw new Error("Targeted authorization unavailable");
+        expect(after.result.projection).toEqual(initial.result.projection);
+        const sql = query.mock.calls.map(call => String(call[0]));
+        expect(sql.some(statement => statement.includes("where u.id = $1"))).toBe(true);
+        expect(sql.some(statement => statement.includes("select role_id from authz_role_permissions where permission_key=$1"))).toBe(false);
+        expect(sql.some(statement => /from authz_roles\s+order by/.test(statement))).toBe(false);
+      } finally { query.mockRestore(); }
+      await webAuthorization.assignUserRole(owner, target, role.id);
+      expect(await reads().read("read_user_authorization", { userId: target }, grant)).toMatchObject({
+        status: "read-ok", result: { projection: { userId: target, role: { id: role.id }, explicitAssignment: true } },
+      });
+    } finally { await db.query("delete from authz_roles where slug like 'r3-unrelated-%'"); }
+  });
+
+  it("reports zero and nonzero native History gaps consistently on global, target and sessions-only pages", async () => {
+    const scopedUrl = new URL(url!);
+    scopedUrl.searchParams.set("options", "-c search_path=" + schema);
+    const reads = () => createCanonicalReads({ connectionString: scopedUrl.href, ownerUserId: owner, cursorSecret: "r3-history-fixture" });
+    const measureId = await createMeasure();
+    const historyArgs = { monitor: "administration.measures" };
+    const profileArgs = { userId: target };
+    const check = async (count: string) => {
+      const coverage = count === "0" ? "complete" : "partial";
+      const expected = [{ reason: "moot-terminal-time-unproven", count }];
+      for (const tool of ["read_owner_history", "read_owner_event_log"] as const)
+        expect(await reads().read(tool, historyArgs, grant)).toMatchObject({ status: "read-ok", result: { coverage, projection: { coverage: expected } } });
+      const profile = await reads().read("read_owner_user_private_profile", profileArgs, grant);
+      expect(profile).toMatchObject({ status: "read-ok", result: { coverage, projection: { history: { coverage: expected } } } });
+      return profile;
+    };
+    await check("0");
+    const appealId = crypto.randomUUID();
+    await db.query("insert into user_measure_appeals(id,measure_id,subject_user_id,ordinal,body,status) values($1,$2,$3,1,'Historical gap','moot')",
+      [appealId, measureId, target]);
+    try {
+      await db.query(`insert into session(id,user_id,token,expires_at,updated_at)
+        select gen_random_uuid()::text,$1,gen_random_uuid()::text,now()+interval '1 hour',now()
+        from generate_series(1,26)`, [target]);
+      const first = await check("1");
+      if (first.status !== "read-ok" || typeof first.result.nextCursor !== "string") throw new Error("Missing profile continuation");
+      const next = await reads().read("read_owner_user_private_profile", { ...profileArgs, cursor: first.result.nextCursor }, grant);
+      expect(next).toMatchObject({ status: "read-ok", result: { coverage: "partial",
+        projection: { history: { entries: [], coverage: [{ reason: "moot-terminal-time-unproven", count: "1" }] } } } });
+    } finally { await db.query("delete from user_measure_appeals where id=$1", [appealId]); }
+    await check("0");
+  });
+
   it("prepares one immutable creation-to-role chain before any domain write and resolves only its committed ID", async () => {
     const plan = planning();
     const slug = "g-" + crypto.randomUUID();
