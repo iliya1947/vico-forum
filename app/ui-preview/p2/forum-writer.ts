@@ -1,7 +1,7 @@
 import type { ForumWriter } from "../../../db/hyperdrive-forum";
 import type { AuthorizationCapability } from "../../../db/authorization-service";
 import { createP2OtherForumWriter } from "./forum-other-writer";
-import type { ForumNotificationTarget } from "../../../db/forum-repository";
+import type { ForumNotificationTarget, ForumRevisionContent } from "../../../db/forum-repository";
 import {
   ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError,
   ForumTopicClosedError, ForumPublicationReplayConflictError, InvalidForumContentError,
@@ -9,15 +9,12 @@ import {
 import { AccountMissingError } from "../../../db/account-state-errors";
 import { UserMeasureRestrictedError } from "../../../db/user-measures-error";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
-import { normalizeForumTags } from "../../../db/forum-service";
+import { normalizeForumPost, normalizeForumTopicWithInitialPost, normalizeForumTitleEdit, validateForumPostEdit } from "../../../db/forum-service";
 import { validateProfileFields } from "../../forum/profile";
 import type { P2ScenarioProfile } from "./scenario-profile";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../../db/forum-identifiers";
 import { asc, titleRevision, type P2ForumState, type Post, type Topic } from "./forum-state";
 
-const requireText = (value: string) => {
-  if (typeof value !== "string" || !value.trim()) throw new InvalidForumContentError("missing preview forum content");
-};
 function requireBoolean(value: boolean) {
   if (typeof value !== "boolean") throw new InvalidForumContentError("invalid forum selection");
 }
@@ -55,9 +52,9 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
   function publicationOutcome() {
     if (publication === "conflict") throw new ForumPublicationReplayConflictError("Synthetic publication conflict");
   }
-  function newPost(id: string, topicId: string, authorId: string, body: string, parentPostId: string | null, createdAt: Date): Post {
-    return { id, topicId, authorId, body, parentPostId, createdAt, bodyRevisionId: crypto.randomUUID(),
-      sourceLocale: "und", hidden: false, editedAt: null, visibilityVersion: 0,
+  function newPost(id: string, topicId: string, authorId: string, revision: ForumRevisionContent, parentPostId: string | null, createdAt: Date): Post {
+    return { id, topicId, authorId, body: revision.originalContent, parentPostId, createdAt, bodyRevisionId: revision.id,
+      sourceLocale: revision.sourceLocale, hidden: false, editedAt: null, visibilityVersion: 0,
       solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null };
   }
   function storePost(post: Post) {
@@ -130,59 +127,71 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
     async recordOnlinePresence(userId) { own(userId); recordPresence(userId); },
     async createTopic({ sectionId, authorId, title, body, tags = [], draftId, attachmentIds }) {
       own(authorId);
-      requireText(title);
-      if (typeof body !== "string" || (!body.trim() && !attachmentIds?.length)) throw new InvalidForumContentError("missing body");
-      const normalized = normalizeForumTags(tags);
       const contextKey = sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID ? "help:new" : "section:" + sectionId + ":new";
+      const topicId = crypto.randomUUID(), postId = crypto.randomUUID();
+      const command = normalizeForumTopicWithInitialPost({
+        id: topicId, sectionId, authorId,
+        publishedDraft: { contextKey, draftId, attachmentIds },
+        titleRevision: { id: crypto.randomUUID(), originalContent: title, sourceLocale: "und" },
+        tags: tags.map(name => ({ key: name, name })),
+        initialPost: { id: postId, topicId, authorId,
+          bodyRevision: { id: crypto.randomUUID(), originalContent: body, sourceLocale: "und" } },
+      });
       own(authorId, "topics.create");
       publicationOutcome();
       if (!state.sections.some(row => row.id === sectionId)) throw new ForumEntityNotFoundError("section does not exist");
-      const topicId = crypto.randomUUID(), postId = crypto.randomUUID(), createdAt = state.now();
-      const topic: Topic = { id: topicId, sectionId, authorId, title, titleRevisionId: crypto.randomUUID(), sourceLocale: "und",
+      const createdAt = state.now();
+      const topic: Topic = { id: topicId, sectionId, authorId, title: command.titleRevision.originalContent,
+        titleRevisionId: command.titleRevision.id, sourceLocale: command.titleRevision.sourceLocale,
         createdAt, hidden: false, isClosed: false, closureVersion: 0, visibilityVersion: 0,
         isSolved: false, bestAnswerPostId: null, needsDetails: false, duplicateOf: null, duplicateDisputed: false,
-        isPinned: false, pinnedAt: null, tags: normalized.map(row => row.key) };
-      const post = newPost(postId, topicId, authorId, body, null, createdAt);
+        isPinned: false, pinnedAt: null, tags: command.tags.map(row => row.key) };
+      const post = newPost(postId, topicId, authorId, command.initialPost.bodyRevision, null, createdAt);
       state.attachments.publish({ actorId: authorId, contextKey, draftId, postId, attachmentIds });
-      for (const tag of normalized) if (!state.tags.has(tag.key)) state.tags.set(tag.key, tag);
+      for (const tag of command.tags) if (!state.tags.has(tag.key)) state.tags.set(tag.key, tag);
       state.topics.set(topicId, topic);
       state.revisions.set(topic.titleRevisionId, { id: topic.titleRevisionId, kind: "topic-title", contentId: topicId,
-        originalContent: title, sourceLocale: "und", authorId, createdAt });
+        originalContent: command.titleRevision.originalContent, sourceLocale: command.titleRevision.sourceLocale, authorId, createdAt });
       storePost(post);
       return { topicId };
     },
     async createReply({ topicId, authorId, body, parentPostId = null, draftId, attachmentIds }) {
       own(authorId);
-      if (typeof body !== "string" || (!body.trim() && !attachmentIds?.length)) throw new InvalidForumContentError("missing body");
       const contextKey = "topic:" + topicId + ":reply";
+      const postId = crypto.randomUUID();
+      const command = normalizeForumPost({
+        id: postId, topicId, authorId, parentPostId,
+        publishedDraft: { contextKey, draftId, attachmentIds },
+        bodyRevision: { id: crypto.randomUUID(), originalContent: body, sourceLocale: "und" },
+      });
       const topic = state.topic(topicId);
       if (topic.isClosed) throw new ForumTopicClosedError("topic is closed");
       if (topic.duplicateOf || state.duplicates.has(topicId)) throw new ForumStateConflictError("duplicate cannot receive replies");
       if (parentPostId) state.post(parentPostId, topicId);
       own(authorId, "replies.create");
       publicationOutcome();
-      const postId = crypto.randomUUID(), createdAt = state.now();
-      const post = newPost(postId, topicId, authorId, body, parentPostId, createdAt);
+      const createdAt = state.now();
+      const post = newPost(postId, topicId, authorId, command.bodyRevision, command.parentPostId, createdAt);
       state.attachments.publish({ actorId: authorId, contextKey, draftId, postId, attachmentIds });
       storePost(post);
       recordScenarioReplyNotice(post);
       return { postId };
     },
     async editOwnTopicTitle({ topicId, actorId, expectedRevisionId, title }) {
-      own(actorId, "posts.edit"); requireText(title);
-      if (title.includes("\0")) throw new InvalidForumContentError("title contains NUL");
+      own(actorId, "posts.edit");
+      const command = normalizeForumTitleEdit({ topicId, actorId, expectedRevisionId, title });
       const topic = state.topic(topicId);
       owner(topic.authorId, actorId);
       revisionMatches(topic.titleRevisionId, expectedRevisionId);
-      if (topic.title === title.trim()) return titleRevision(topic);
-      const revision = { id: crypto.randomUUID(), originalContent: title.trim(), sourceLocale: "und" };
+      if (topic.title === command.title) return titleRevision(topic);
+      const revision = { id: crypto.randomUUID(), originalContent: command.title, sourceLocale: "und" };
       state.revisions.set(revision.id, { ...revision, kind: "topic-title", contentId: topicId, authorId: actorId, createdAt: state.now() });
       state.topics.set(topicId, { ...topic, title: revision.originalContent, titleRevisionId: revision.id, sourceLocale: revision.sourceLocale });
       return revision;
     },
     async editPublishedPost({ topicId, postId, actorId, expectedRevisionId, body, draftId, attachmentIds, retainedAttachmentIds }) {
       own(actorId);
-      if (typeof body !== "string") throw new InvalidForumContentError("invalid body");
+      validateForumPostEdit({ topicId, postId, actorId, expectedRevisionId, body, draftId, attachmentIds, retainedAttachmentIds });
       const contextKey = "post:" + postId + ":edit";
       const post = state.post(postId, topicId);
       owner(post.authorId, actorId);
