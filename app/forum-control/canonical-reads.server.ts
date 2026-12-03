@@ -16,6 +16,7 @@ import { createHyperdriveAdminForum } from "../../db/hyperdrive-admin-forum";
 import { createHyperdriveAdminUsers } from "../../db/hyperdrive-admin-users";
 import { createHyperdriveAdminHistory } from "../../db/hyperdrive-admin-history";
 import { createHyperdriveForumReader, createHyperdriveHelpDuplicateReader, createHyperdriveHelpSignalReader } from "../../db/hyperdrive-forum";
+import type { TopicPostsReadCursor } from "../../db/forum-repository";
 import { createHyperdriveForumStructureReader, createHyperdriveStructurePreparation } from "../../db/hyperdrive-forum-structure-reader";
 import { createHyperdriveHiddenQueue } from "../../db/hyperdrive-private-visibility-queue";
 import { createHyperdriveForumAttachmentStore } from "../../db/hyperdrive-forum-attachments";
@@ -142,6 +143,19 @@ function createdAtCursor(value: unknown) {
   const key = readPageKey(value, "createdAt");
   return key && { id: key.id, createdAt: key.timestamp };
 }
+function topicPostsCursor(value: unknown): TopicPostsReadCursor | undefined {
+  if (value === undefined) return undefined;
+  if (exactKeys(value, ["id", "createdAt"])) return createdAtCursor(value);
+  if (!exactKeys(value, ["id", "createdAt", "attachmentAfter", "revisionId", "visibilityVersion"]) ||
+      !exactKeys(value.attachmentAfter, ["id", "createdAt"]) ||
+      typeof value.revisionId !== "string" || !value.revisionId ||
+      typeof value.visibilityVersion !== "number" || !Number.isSafeInteger(value.visibilityVersion) ||
+      value.visibilityVersion < 0) throw invalidCursor();
+  const post = createdAtCursor(value);
+  const attachmentAfter = createdAtCursor(value.attachmentAfter);
+  if (!post || !attachmentAfter) throw invalidCursor();
+  return { ...post, attachmentAfter, revisionId: value.revisionId, visibilityVersion: value.visibilityVersion };
+}
 function searchCursor(value: unknown) {
   const key = readPageKey(value, "activityAt");
   if (!key) return undefined;
@@ -207,7 +221,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     if (!(await requireAdminActorAccess(authorization, actor)).canReadForum) throw denied();
   };
 
-  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant, topicPageSize?: number) => Promise<Page>> = {
+  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant, topicPageSize?: number, attachmentPageSize?: number) => Promise<Page>> = {
     list_categories: async (actor, args, position) => {
       await requireForum(actor);
       const page = await admin.listCategories({search: String(args.search ?? "").trim(), after: textCursor(position)});
@@ -240,9 +254,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage(page, page.next);
     },
     read_topic_move_context: async (actor, args) => resultPage(missing(await structure.readMoveContext(actor, String(args.topicId)))),
-    read_topic: async (actor, args, position, _grant, topicPageSize) => {
+    read_topic: async (actor, args, position, _grant, topicPageSize, attachmentPageSize) => {
       await requireForum(actor);
-      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), createdAtCursor(position), topicPageSize));
+      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), topicPostsCursor(position), topicPageSize, attachmentPageSize));
       const move = await structure.readMoveContext(actor, topic.id);
       return resultPage({ ...topic, locationVersion: move?.locationVersion, structureVersion: move?.structureVersion }, next && { ...next });
     },
@@ -449,11 +463,16 @@ export function createCanonicalReads(config: ControlReadConfig) {
           Object.entries(args).filter(([key]) => key !== "cursor"))]);
         let position: unknown;
         try { position = await cursor.decode(args.cursor); } catch { throw invalidCursor(); }
-        // On a structural overflow, a topic may use a smaller native page.
-        // The native next key then follows the last actual included post, not
-        // the end of the rejected larger page. No synthetic timestamp/cursor.
-        for (const size of name === "read_topic" ? [15, 7, 3, 1] : [undefined]) {
-          const page = await reads[name](grant.userId, args, position, grant, size);
+        // On structural overflow shrink the native post page first, then the
+        // attachment page if one post still cannot fit. Every retry starts
+        // from the SAME original key; the native continuation covers only
+        // the emitted rows.
+        const sizes: Array<{ posts?: number; attachments?: number }> = name === "read_topic"
+          ? [...[15, 7, 3, 1].map(posts => ({ posts, attachments: 200 })),
+            ...[50, 10, 1].map(attachments => ({ posts: 1, attachments }))]
+          : [{}];
+        for (const [index, size] of sizes.entries()) {
+          const page = await reads[name](grant.userId, args, position, grant, size.posts, size.attachments);
           if (page.unavailable) return { status: "unavailable", code: "canonical-reader-unavailable" };
           const nextCursor = await cursor.encode(page.next);
           if (nextCursor !== null && Array.from(nextCursor).length > 8192) throw new ProjectionTooLargeError();
@@ -465,7 +484,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
             return { status: "read-ok", code: name, result: { ...metadata, projection: value.projection,
               coverage: page.partial || value.partial ? "partial" : "complete" } };
           } catch (error) {
-            if (!(error instanceof ProjectionTooLargeError) || name !== "read_topic" || size === 1) throw error;
+            if (!(error instanceof ProjectionTooLargeError) || index === sizes.length - 1) throw error;
           }
         }
         throw new ProjectionTooLargeError();
