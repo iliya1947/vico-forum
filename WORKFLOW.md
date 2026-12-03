@@ -45,19 +45,23 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U4 accepted. U5 correction 3 **AUTHOR HANDOFF**, exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`: aggregate F07–F09 и whole U1–U5 author self-check завершены Business-Лёвой. Следующая — **Business-Мира**, full exact-head source checkpoint, затем coordinator checks. Local connected F03 и полный PG suite PASS; unit retry/остальные evidence limits указаны в [результате](stages/user-ai/U5-RESULT.md#correction-3). Это не coordinator PASS; U6 blocked.
+1. **User AI / Vico Consultant** — U1–U5 accepted. U5 final coordinator **PASS** on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130 SUCCESS (262/262 files, 3521/3521 tests; database 126/126 files, 2094/2094 tests); dedicated U5 connected #4 SUCCESS; all 22 actually executed acceptance workflows SUCCESS, active/failures=0. #416 remains intermediate stacked draft. **U6 is unblocked and assigned to Business-Лёва.** [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U5 correction 3 передан Мире
+## User AI — U5 final PASS / U6 unblocked
 
-- Draft [#416](https://github.com/iliya1947/vico-forum/pull/416), stable exact head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`. Fast-forward четыре commits от checkpoint-3 HOLD `b13dd259b555bdff5b046df9b581889d941aa5af`, включая исходный detached candidate Ады `38d876511fc1b824011a72ee058246abd9f94672`.
-- Business-Лёва завершил **весь** технически эскалированный пакет F07–F09 и author self-check накопленного U1–U5: F07 independently verified real PG; F08 pinned lint; F09 actual client loader-observation cancellation и дальнейшая sync Playwright route starvation воспроизведены и исправлены в harness. Production guards/таймауты не ослаблены.
-- Локальные connected F03, полный PostgreSQL suite **126/126 files / 2094/2094 tests**, lint/typecheck/production+preview builds, migration/schema/privilege checks — PASS. Application suite: 3520/3521 first run; весь единственный failed file затем **15/15 PASS**. Первоначальные timezone-dependent database failures исчезли при штатном UTC runtime; подробные evidence/versions/границы сохранены в [U5 result](stages/user-ai/U5-RESULT.md#correction-3).
-- **Следующая — Business-Мира:** повторить полный source/contract checkpoint всего U5 на этом exact head и взаимодействий U1–U4. Только после source-clean нового head запускать свежие coordinator CI/database/U5 connected checks. Автор GitHub CI/acceptance не запускал и их результаты не анализировал.
-- Предыдущий coordinator HOLD и findings остаются историческим review [U5-REVIEW.md](stages/user-ai/U5-REVIEW.md); автор не изменяет его решение и не присваивает себе PASS. **U6 blocked до coordinator PASS U5**, #416 draft/no separate merge.
-- Production/provider binding, secrets, cron и traffic не активированы; задачи #1/#3 не изменены. Live account/quality/token/deployed-resource gates остаются U6/owner scope.
+- U5 implementation [#416](https://github.com/iliya1947/vico-forum/pull/416), exact accepted head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; accepted U4 base `f93a602df6634285ab4960151f4fba09e72888cb`.
+- Business-Мира completed the full source/contract checkpoint before runtime. **F01–F09 CLOSED; no open U5 source finding.**
+- Main CI #10130: **SUCCESS**. Lint/Typecheck PASS; application **262/262 files / 3521/3521 tests PASS**; Build, UI preview, migration metadata and Drizzle parity PASS.
+- Database: **126/126 files / 2094/2094 tests PASS**; manifest **79 tables**, privileges/provisioning/credential and built-Worker smokes PASS.
+- Dedicated U5 connected acceptance #4: **SUCCESS**, explicit full-matrix marker for production composition, privacy, currentness, admission and replay.
+- All **22 actually executed acceptance workflows SUCCESS**, active=0, failures=0. Skipped duplicate dispatches are not evidence.
+- #416 remains an intermediate stacked draft/no separate merge. **U5 coordinator PASS is final for this stage.**
+- **Next stage U6 is unblocked and owned by Business-Лёва** under the existing direct owner assignment. U6 must stay stacked on exact accepted U5 and preserve the external-activation owner gate.
+- Final whole-feature independent review after U6 must use a reviewer other than Business-Лёва because he authored U5/U6.
+
 
 ## Зафиксированные три направления AI-блока
 
