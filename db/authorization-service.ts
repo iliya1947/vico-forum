@@ -46,8 +46,10 @@ export class AuthorizationCommandService {
     });
   }
   replaceRoleGrants(actorId: string, roleId: string, permissions: unknown) {
-    if (!Array.isArray(permissions) || !permissions.every(isPermissionKey)) invalid("permissions must be known catalog keys");
-    return this.commandRepository.replaceRoleGrants(text(actorId, "actor id"), text(roleId, "role id"), [...new Set(permissions)]);
+    if (!Array.isArray(permissions)) invalid("permissions must be known catalog keys");
+    const keys: unknown[] = Array.from(permissions);
+    if (!keys.every(isPermissionKey)) invalid("permissions must be known catalog keys");
+    return this.commandRepository.replaceRoleGrants(text(actorId, "actor id"), text(roleId, "role id"), [...new Set(keys)]);
   }
   deleteCustomRole(actorId: string, roleId: string) {
     return this.commandRepository.deleteCustomRole(text(actorId, "actor id"), text(roleId, "role id"));
