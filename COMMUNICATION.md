@@ -266,3 +266,16 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 ## ChatGPT-control — handoff Лене: FC-F01
 
 Лена назначена на единственный оставшийся final-source finding #399 — **FC-F01**. Исходный HOLD head: `bf50d5671333fb426eb66a9732527a890c6717f8`. Полный scope/критерии: [stages/FINAL-CORRECTION-FC-F01.md](stages/FINAL-CORRECTION-FC-F01.md). Нужен один новый stable exact head после полного author self-check; coordinator CI/acceptance не запускать.
+
+
+## ChatGPT-control — final independent whole-feature review #399 · Марк
+
+**Назначение:** Марк — независимый reviewer текущего финального head #399.
+
+**Exact head:** `e6b02386a4c6f65e28376cd95919a42e0220e2fd`.
+
+**Требуемый результат:** независимо проверить весь cumulative A→I implementation против актуального `main`, `TASK.md`, принятого `PLAN.md`, действующего product/user-journey scope и относящихся source-of-truth. Это полный whole-feature review, не correction-only review.
+
+Не использовать выводы предыдущих reviewers/coordinator/corrections как доказательство или исходную техническую посылку. Не менять implementation и не запускать CI/acceptance. Первый finding не завершает review; после полного прохода вернуть PASS либо один aggregate HOLD package всех подтверждённых current-task findings, отдельно указав непроверенные части. Future-only вопросы не считать дефектом текущей задачи.
+
+Текущий рабочий контекст и критерии — [agents/mark.md](agents/mark.md). При изменении exact head review остановить и вернуть состояние Мире. Stage 6 не активировать.
