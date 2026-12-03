@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { assertPreviewRouteExports } from "./route-exports";
 
 describe("preview Framework export boundary", () => {
@@ -15,7 +16,10 @@ describe("preview Framework export boundary", () => {
       .not.toThrow();
     expect(() => assertPreviewRouteExports("routes/new-route", "route.ts", "export function deliverAttachment() {}"))
       .toThrow("cannot adapt route export");
-    expect(() => assertPreviewRouteExports("root", "root.tsx", "export function Layout() {}" )).not.toThrow();
+    const root = readFileSync(new URL("../../root.tsx", import.meta.url),"utf8");
+    expect(() => assertPreviewRouteExports("root", "root.tsx", root)).not.toThrow();
+    expect(() => assertPreviewRouteExports("root", "root.tsx", root.replace("{children}", "{children}<aside>New shared UI</aside>")))
+      .toThrow("cannot adapt changed root Layout");
     expect(() => assertPreviewRouteExports("routes/new-route", "route.tsx", "export function Layout() {}" )).toThrow();
   });
 
