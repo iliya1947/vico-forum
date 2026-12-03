@@ -1,32 +1,29 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Активное назначение
+## Активное состояние
 
-**Мира: новый whole-feature coordinator review исправленного #373.**
+**Мира завершила Part 1/3 нового coordinator review исправленного #373 и поставила HOLD.**
 
-Лена завершила единый correction package по 11 обязательным findings и author source self-check. Новый stable exact head [#373](https://github.com/iliya1947/vico-forum/pull/373) — **`1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`**.
+Проверенный exact head: **`1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`**.
 
-Контекст: [FINAL-CORRECTION.md](stages/FINAL-CORRECTION.md), [INDEPENDENT-REVIEW-TRIAGE.md](stages/INDEPENDENT-REVIEW-TRIAGE.md), [INDEPENDENT-REVIEW.md](stages/INDEPENDENT-REVIEW.md), PLAN.md. Леной execution checks не запускались. Findings закрыты на уровне реализации, не review/CI acceptance.
+Полный результат Part 1: [stages/FINAL-CORRECTION-COORDINATOR-PART1.md](stages/FINAL-CORRECTION-COORDINATOR-PART1.md).
 
-Мира выполняет полный новый review, включая correction scope и blast radius; после успешного source review — fresh exact-head CI/acceptance по AGENTS.md. При PASS передать Марку независимый whole-feature review того же head. При подтверждённом blocker — bounded correction по фактической причине. Не расширять scope ради non-blocking sequential import finding.
+Открыты **2 current-task defects одним пакетом**:
+- **FC-R1-F01:** Framework server `middleware` ошибочно выполняется как Data Router/client middleware; client/server middleware semantics и delegation pipeline не соответствуют PLAN §6.2.
+- **FC-R1-F02:** root Layout anti-drift guard срабатывает только если `Layout` ещё экспортируется; удаление Layout молча проходит, поэтому item 9 закрыт не полностью.
 
-## Принятые bounded checkpoints (архивные stage heads)
+Остальные 9 из 11 обязательных correction items source-level закрыты. Execution evidence для них ещё не запускался и не заявляется.
 
-| Stage | PR / accepted exact head | Статус |
-|---|---|---|
-| P0 | #373 / b91adfc256dccc5a0179d173d3221fb7d5961c78 | coordinator PASS; #373 теперь final combined PR |
-| P1 | #375 / 2d6224010eed6dd55026ee91c061447245ea4909 | coordinator PASS; superseded by #373 |
-| P2 | #385 / 57637a768ce71161289b20c7e088a9e54c19b015 | whole-stage coordinator PASS; superseded by #373 |
-| P3 | #412 / 8f1e204f4ec4a422e5313037655192782813af47 | coordinator PASS; superseded by #373 |
-| P4 | #418 / cc1e577d867cbd17b30eeb04cb082a0b9a5e5190 | coordinator PASS; superseded by #373 |
-| P5 | #420 / a54f8185204e183dba1d430bbb69428e8ee2a8ce | coordinator PASS Миры; superseded by #373 |
+**Part 2 whole-feature blast-radius review и GitHub CI/acceptance не начинаются до исправления FC-R1-F01/F02.**
 
-## Final review state
+Следующий отдельный шаг — передать Лене оба findings единым correction package. #373 остаётся open/draft; merge/P6 запрещены.
 
-Prior coordinator PASS относится к `e5159bc6…`, independent review Марка на нём — HOLD. Correction handoff Мире на `1c0d8dd1c92a9b726e1839b628cfaa17ecf71860`; fresh gates pending. Merge gate HOLD.
+## Принятые bounded checkpoints (архив)
+
+P0–P5 ранее coordinator PASS и собраны в #373. Старые whole-feature PASS/CI относятся к head `e5159bc6…` и не являются evidence для исправленного head.
 
 ## Оставшийся маршрут
 
-Мира: whole-feature review → fresh exact-head CI/acceptance → Марк: independent whole-feature review → owner merge → P6 deployed Pages/source-SHA smoke → separate documentation closeout.
+FC-R1-F01/F02 correction → author self-check → Mira Part 1 recheck → Part 2 whole-feature blast radius → Part 3 fresh CI/acceptance → independent whole-feature review Марком → owner merge → P6 deployed Pages/source-SHA smoke → documentation closeout.
 
 No production/Stage-6 activation. Служебный #369 никогда не merge.
