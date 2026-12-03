@@ -19,6 +19,7 @@ import { createP2AuthSessionFlow } from "../p2/session-context";
 import { createP2RawBaseline } from "../p2/raw-baseline";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
 import { p3Identity } from "./scenarios";
+import { previewBuildKey } from "../build-key";
 
 type Transport = ReturnType<typeof installPreviewResourceTransport>;
 function ids(route: typeof routeManifest): string[] {
@@ -30,7 +31,7 @@ function ids(route: typeof routeManifest): string[] {
 export async function mountP3Runtime(mount: HTMLElement, transport: Transport, signal?: AbortSignal) {
   const url = new URL(window.location.href);
   const { actor, scenario, options } = p3Identity(url);
-  const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" });
+  const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" }, previewBuildKey());
   const initialPath = codec.fromUrl(url);
   const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), actor,
     options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true });

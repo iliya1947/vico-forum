@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import source from "virtual:vico-ui-preview-source";
+import { previewBuildKey } from "./build-key";
 import { createPagesAddressCodec, validatePreviewVirtualPath } from "./p0/pages-address";
 import { P3_ACTORS, P3_SCENARIOS, p3Identity } from "./p3/scenarios";
 import { readThemePreference, type ThemePreference } from "../theme";
 import "../styles.css";
 import "./preview.css";
 
+const buildKey = previewBuildKey();
+
 function initialSelection() {
   const url = new URL(location.href);
   const { actor, scenario } = p3Identity(url);
-  const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" });
+  const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" }, buildKey);
   if (url.search) url.searchParams.set("embed", "1");
   return { actor, scenario, path: codec.fromUrl(url) };
 }
@@ -24,8 +27,8 @@ function Controller() {
   const [viewport, setViewport] = useState("desktop");
   const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
   const frame = useRef<HTMLIFrameElement>(null);
-  const codec = createPagesAddressCodec(new URL(location.href), { ...selection, initialPath: "/en" });
-  const src = createPagesAddressCodec(new URL(location.href), { ...boot, initialPath: "/en" }).href(boot.path);
+  const codec = createPagesAddressCodec(new URL(location.href), { ...selection, initialPath: "/en" }, buildKey);
+  const src = createPagesAddressCodec(new URL(location.href), { ...boot, initialPath: "/en" }, buildKey).href(boot.path);
   const share = new URL(codec.href(selection.path), location.href);
   share.searchParams.delete("embed");
 

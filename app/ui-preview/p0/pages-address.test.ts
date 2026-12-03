@@ -43,11 +43,46 @@ describe("shared Pages bootstrap URL codec", () => {
     expect(() => codec.fromUrl(new URL("https://pages.invalid/preview/?embed=1&path=%2F%2Fevil.test&actor=p0-preview-user&scenario=default")))
       .toThrow(/Invalid preview virtual path/);
   });
+
+  it("carries the loaded bundle key through saved URLs and replaces an older key without changing route identity", () => {
+    const base = new URL("https://pages.invalid/custom-project/");
+    const path = "/he/topics/t?filter=%2F#post-42";
+    const old = createPagesAddressCodec(base, id, "index-previous.js");
+    const saved = new URL(old.href(path), base);
+    const current = createPagesAddressCodec(saved, id, "index-current.js");
+    expect(current.fromUrl(saved)).toBe(path);
+    const next = new URL(current.href(current.fromUrl(saved)), base);
+    expect(Object.fromEntries(next.searchParams)).toEqual({
+      embed: "1", path, actor: id.actor, scenario: id.scenario, build: "index-current.js",
+    });
+    const inherited = createPagesAddressCodec(next, id);
+    expect(new URL(inherited.href(path), base).searchParams.get("build")).toBe("index-current.js");
+    saved.searchParams.delete("build");
+    expect(current.fromUrl(saved)).toBe(path); // Existing build-less shared URLs remain readable.
+    expect(new URL(current.href(current.fromUrl(saved)), base).searchParams.get("build")).toBe("index-current.js");
+    saved.searchParams.append("build", "index-previous.js");
+    saved.searchParams.append("build", "index-previous.js");
+    expect(() => current.fromUrl(saved)).toThrow(/fields/);
+    saved.searchParams.delete("build");
+    saved.searchParams.set("extra", "unknown");
+    expect(() => current.fromUrl(saved)).toThrow(/fields/);
+  });
+
+  it.each(["", "https://elsewhere.invalid/asset.js", "../entry.js", "entry/name.js", "bad\nkey", "שלום", "x".repeat(129)])(
+    "rejects malformed cache keys even when the loaded bundle has its own valid key: %j", (key) => {
+      const base = new URL("https://pages.invalid/project/");
+      expect(() => createPagesAddressCodec(base, id, key)).toThrow(/build cache key/);
+      const current = createPagesAddressCodec(base, id, "index-current.js");
+      const input = new URL(current.href("/en"), base);
+      input.searchParams.set("build", key);
+      expect(() => current.fromUrl(input)).toThrow(/build cache key/);
+    },
+  );
 });
 
 describe("React Router public createHref seam", () => {
   it("renders a real relative Link as a Pages href and leaves router matching virtual", async () => {
-    const codec = createPagesAddressCodec(new URL(window.location.href), id);
+    const codec = createPagesAddressCodec(new URL(window.location.href), id, "index-current.js");
     const router = createMemoryRouter([{
       path: "/en/topics/:topicId",
       Component: () => createElement(Link, { to: "." }, "same topic"),
@@ -62,6 +97,7 @@ describe("React Router public createHref seam", () => {
       expect(url.pathname).toBe("/preview-sandbox/");
       expect(url.searchParams.get("path")).toBe("/en/topics/p0-preview-topic");
       expect(url.searchParams.get("actor")).toBe("p0-preview-user");
+      expect(url.searchParams.get("build")).toBe("index-current.js");
       expect(router.state.location.pathname).toBe("/en/topics/p0-preview-topic");
       expect(window.location.pathname).toBe("/preview-sandbox/");
     } finally {
@@ -73,18 +109,19 @@ describe("React Router public createHref seam", () => {
 
 describe("shared native browser address port", () => {
   it("decodes a native anchor without losing bootstrap identity", () => {
-    const codec = createPagesAddressCodec(new URL("https://pages.invalid/project/"), id);
+    const codec = createPagesAddressCodec(new URL("https://pages.invalid/project/"), id, "index-current.js");
     const outer = new URL(codec.href("/en/topics/t?sort=new#old"), "https://pages.invalid");
     outer.hash = "#post-42";
     expect(codec.fromUrl(outer)).toBe("/en/topics/t?sort=new#post-42");
     const canonical = new URL(codec.href(codec.fromUrl(outer)), outer.origin);
     expect(canonical.hash).toBe("");
     expect(canonical.searchParams.get("actor")).toBe(id.actor);
+    expect(canonical.searchParams.get("build")).toBe("index-current.js");
     expect(canonical.searchParams.get("path")).toBe("/en/topics/t?sort=new#post-42");
   });
 
   it("captures and scrubs synthetic proof fragments without revalidation, observes later same-route changes, and restores production defaults", async () => {
-    const codec = createPagesAddressCodec(new URL(window.location.href), id);
+    const codec = createPagesAddressCodec(new URL(window.location.href), id, "index-current.js");
     const initial = "/en/reset-password?returnTo=%2Fen#token=synthetic-one";
     const router = createMemoryRouter([{ path: "/en/reset-password" }], { initialEntries: [initial] });
     const adapter = installPagesLocationAdapter(router, { codec });
@@ -95,6 +132,8 @@ describe("shared native browser address port", () => {
       expect(port.read().hash).toBe("#token=synthetic-one");
       expect(takeCredentialProof()).toBe("synthetic-one");
       expect(port.read().hash).toBe("");
+      expect(new URL(window.location.href).searchParams.get("build")).toBe("index-current.js");
+      expect(port.read().searchParams.has("build")).toBe(false);
       expect(router.state.location.hash).toBe("#token=synthetic-one");
       expect(takeCredentialProof()).toBeNull();
       expect(changes).toBe(0);

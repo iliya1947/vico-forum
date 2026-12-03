@@ -108,10 +108,18 @@ class Acceptance:
         expect(self.page.locator("#root")).to_have_attribute("data-status", "router-mounted")
         expect(self.page.locator("main")).to_be_visible()
 
+    def assert_build_key(self, url, page=None):
+        page = page or self.page
+        script = page.locator('script[type="module"][src]').first.get_attribute('src')
+        key = urlsplit(script).path.rsplit('/', 1)[-1]
+        assert key.endswith('.js') and '-' in key, script
+        assert parse_qs(urlsplit(url).query, keep_blank_values=True).get('build') == [key], url
+
     def path(self, path, page=None):
         page = page or self.page
         page.wait_for_function("expected => new URLSearchParams(location.search).get('path') === expected", arg=path)
         assert urlsplit(page.url).path == urlsplit(self.base).path, page.url
+        self.assert_build_key(page.url, page)
 
     def finish(self, name):
         assert not self.errors, self.errors
@@ -128,6 +136,7 @@ class Acceptance:
         expect(self.page.locator("main.topic-shell")).to_be_visible()
         self.path(initial)
         profile = self.page.locator("a.topic-message-profile-link").first
+        self.assert_build_key(profile.get_attribute("href"))
         target = parse_qs(urlsplit(profile.get_attribute("href")).query)["path"][0]
         assert target == "/en/users/sample-author"
         with self.context.expect_page() as event:
@@ -196,6 +205,7 @@ class Acceptance:
         assert self.page.evaluate("navigator.clipboard.readText()") == "const p4 = 1;"
         reply.locator("button.topic-message-copy-link").click()
         copied = self.page.evaluate("navigator.clipboard.readText()")
+        self.assert_build_key(copied)
         assert urlsplit(copied).path == urlsplit(self.base).path
         assert parse_qs(urlsplit(copied).query)["path"] == parse_qs(urlsplit(self.page.url).query)["path"]
         assert "#post-" in parse_qs(urlsplit(self.page.url).query)["path"][0]
@@ -330,6 +340,7 @@ class Acceptance:
     def controller(self):
         self.page.goto(self.base)
         expect(self.page.locator('[data-source-sha]')).to_have_text(self.source['sourceSha'])
+        self.assert_build_key(self.page.locator('iframe').get_attribute('src'))
         frame = self.page.frame_locator('iframe')
         expect(frame.locator('#root')).to_have_attribute('data-status', 'router-mounted')
         self.page.get_by_label('Forum path', exact=True).fill(TOPIC + '?page=1#post-p0-first-post')
@@ -348,8 +359,21 @@ class Acceptance:
         expect(frame.locator('html')).to_have_attribute('dir', 'rtl')
         expect(frame.locator('html')).to_have_attribute('data-theme', 'light')
         share = self.page.get_by_role('link', name='Share current preview').get_attribute('href')
-        self.page.goto(share)
+        self.assert_build_key(share)
+        # A saved URL from a previous build must still restore path/query/hash and
+        # identity, while the new controller issues the current bundle's iframe key.
+        stale = urlsplit(share)
+        fields = parse_qs(stale.query)
+        fields['build'] = ['index-obsolete.js']
+        self.page.goto(stale._replace(query=urlencode(fields, doseq=True)).geturl())
         expect(self.page.frame_locator('iframe').locator('html')).to_have_attribute('lang', 'he')
+        self.assert_build_key(self.page.locator('iframe').get_attribute('src'))
+        expect(self.page.get_by_label('Forum path', exact=True)).to_have_value(
+            '/he/topics/p0-preview-topic?page=1#post-p0-first-post')
+        self.page.reload(wait_until='domcontentloaded')
+        expect(self.page.frame_locator('iframe').locator('html')).to_have_attribute('lang', 'he')
+        self.assert_build_key(self.page.url)
+        self.assert_build_key(self.page.locator('iframe').get_attribute('src'))
         self.page.get_by_label('Locale', exact=True).select_option('en')
         self.page.get_by_label('Actor', exact=True).select_option('owner')
         expect(frame.locator('main')).to_contain_text('P0 shared forum topic')
@@ -377,7 +401,8 @@ class Acceptance:
         self.page.get_by_label('Forum path', exact=True).fill('/en/settings/account')
         self.page.get_by_role('button', name='Go', exact=True).click()
         expect(frame.locator('main')).to_contain_text('401')
-        self.finish('controller-share-source-locale-theme-viewport-reset-pending-actor')
+        self.assert_build_key(self.page.locator('iframe').get_attribute('src'))
+        self.finish('controller-build-key-share-source-locale-theme-viewport-reset-pending-actor')
 
     def run(self):
         try:

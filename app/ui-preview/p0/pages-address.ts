@@ -27,12 +27,21 @@ function identity(value: string, field: string): string {
   return value;
 }
 
+function cacheKey(value: string): string {
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/u.test(value)) {
+    throw new Error("Invalid preview build cache key");
+  }
+  return value;
+}
+
 /** One virtual ↔ Pages bootstrap codec; base comes from the actual hosted entry. */
-export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstrapIdentity) {
+export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstrapIdentity, currentBuildKey?: string) {
   const base = new URL(".", pageUrl);
   const actor = identity(identityInfo.actor, "actor");
   const scenario = identity(identityInfo.scenario, "scenario");
   const defaultPath = virtualPath(identityInfo.initialPath);
+  const candidate = currentBuildKey ?? pageUrl.searchParams.get("build");
+  const buildKey = candidate == null ? undefined : cacheKey(candidate);
 
   function href(to: string | To): string {
     const raw = typeof to === "string" ? to : createPath(to);
@@ -42,6 +51,7 @@ export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstr
     query.set("path", path);
     query.set("actor", actor);
     query.set("scenario", scenario);
+    if (buildKey !== undefined) query.set("build", buildKey);
     return base.pathname + "?" + query.toString();
   }
 
@@ -65,14 +75,17 @@ export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstr
       throw new Error("Invalid preview bootstrap identity or fields");
     }
     for (const key of fields.keys()) {
-      if (!["embed", "path", "actor", "scenario"].includes(key) || fields.getAll(key).length !== 1) {
+      if (!["embed", "path", "actor", "scenario", "build"].includes(key) || fields.getAll(key).length !== 1) {
         throw new Error("Invalid preview bootstrap fields");
       }
     }
+    // Bookmarks can outlive a deployment. Validate the old opaque key, then
+    // href()/history emit the loaded document's current key, never the old one.
+    if (fields.has("build")) cacheKey(fields.get("build")!);
     return applyFragment(virtualPath(fields.get("path")!));
   }
 
-  return { base: base.pathname, actor, scenario, href, fromUrl };
+  return { base: base.pathname, actor, scenario, buildKey, href, fromUrl };
 }
 
 export { virtualPath as validatePreviewVirtualPath };
