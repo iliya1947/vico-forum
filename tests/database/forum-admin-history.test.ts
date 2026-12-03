@@ -571,6 +571,50 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await store.inspectTaskProgress(task.manifest.taskId,actor)).toEqual(retained);
   expect((await client.query("select target_index,step_index,outcome from forum_control_request where task_id=$1 order by target_index,step_index",[task.manifest.taskId])).rows).toEqual(counts.rows);
  });
+ it("retains distinct attempted targets for negative bulk receipts after expiry and rebind",async()=>{
+  const ids=["stage-e-negative-a","stage-e-negative-b"];
+  for(const id of ids)await topic(id);
+  const actor=await grant(),task=await multi(actor,"bulk",ids.map(topicId=>[{topicId,op:"pin_topic"}]));
+  const requests:TopicFlagWriteRequest[]=[];
+  for(const [index,id] of ids.entries()){
+   const request=task.request(index,0);requests.push(request);
+   const write=await admitStep(actor,request);
+   if(index===0){
+    await forum.pinTopic(id,"manager");await forum.unpinTopic(id,"manager");
+    expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"stale"});
+   }else{
+    await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.row.id]);
+    await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
+    expect((await state(write.row.id)).input).toEqual({attemptedTarget:{kind:"topic",id}});
+    expect(await store.reconcileExpiredWrite(write.row.id,actor)).toMatchObject({outcome:"not-committed"});
+   }
+   expect((await state(write.row.id)).input).toBeNull();
+   expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,String(44+index))).not.toBeNull();
+  }
+  const historyBefore=await Promise.all(ids.map(history));
+  await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second',expires_at=clock_timestamp()-interval '1 second' where id=$1",[task.row.id]);
+  await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
+  expect(await store.readArtifact(task.manifest.taskId,actor)).toBeNull();
+  const rebound=await grant();
+  for(const current of [actor,rebound]){
+   const progress=await store.inspectTaskProgress(task.manifest.taskId,current);
+   expect(progress).toMatchObject({coverage:"receipts-only",mode:"bulk"});
+   expect(progress?.steps.map(s=>[s.targetIndex,s.stepIndex,s.op,s.row?.outcome])).toEqual([
+    [0,0,"pin_topic","stale"],[1,0,"pin_topic","not-committed"]]);
+   for(const step of progress!.steps){
+    const row=step.row!;
+    const receipt=await store.readPublishedWrite(row.id,current,row.receiptRef,row.receiptCommentId!);
+    expect(receipt).toEqual({requestId:row.id,taskId:task.manifest.taskId,commandId:row.commandId,
+     op:"pin_topic",status:row.outcome,code:row.code,attemptedTarget:{kind:"topic",id:ids[step.targetIndex]}});
+   }
+  }
+  for(const [index,request] of requests.entries()){
+   expect(await store.registerWrite({...request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:request.requestId,outcome:index?"not-committed":"stale"});
+   await expect(store.registerWrite({...request,requestId:crypto.randomUUID()},rebound)).rejects.toThrow();
+  }
+  expect(await Promise.all(ids.map(history))).toEqual(historyBefore);
+  expect(await Promise.all(ids.map(id=>repository.readTopicPinState(id)))).toEqual([false,false]);
+ });
  it("retains the task digest after the first commit and rejects adding or replacing a later target",async()=>{
   const a="stage-e-immutable-a",b="stage-e-immutable-b",c="stage-e-immutable-c";
   await topic(a);await topic(b);await topic(c);
@@ -1493,19 +1537,19 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
   expect(await signalHistory(duplicate)).toEqual([]);
  });
- it("retains only the canonical kind when an unresolved signal command expires, and reconciles without dispatch",async()=>{
+ it("retains only attempted identity and canonical kind when an unresolved signal command expires, and reconciles without dispatch",async()=>{
   const id="stage-f-signal-expired";await topic(id);
   const signal=await nativeSignal("needs-details",id,"author"),actor=await grant();
   const write=await signalClaim(actor,id,signal.id,"accepted");
   await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.row.id]);
   await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[write.task.row.id]);
   await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
-  expect((await state(write.row.id)).input).toEqual({signalKind:"needs-details"});
+  expect((await state(write.row.id)).input).toEqual({signalKind:"needs-details",attemptedTarget:{kind:"help-signal",id:signal.id}});
   expect(await store.reconcileExpiredWrite(write.row.id,actor)).toMatchObject({outcome:"not-committed",code:"expired-attempt-closed"});
   expect((await state(write.row.id)).result).toMatchObject({status:"not-committed",signalKind:"needs-details"});
   expect((await state(write.row.id)).input).toBeNull();
   expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
-  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toMatchObject({status:"not-committed"});
+  expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toMatchObject({status:"not-committed",attemptedTarget:{kind:"help-signal",id:signal.id}});
   expect(await store.inspectTaskProgress(write.task.manifest.taskId,actor)).toMatchObject({coverage:"receipts-only"});
   expect((await repository.readHelpSignal(signal.id))?.status).toBe("pending");
   expect(await signalHistory(id)).toEqual([]);
@@ -1851,11 +1895,13 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await client.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1",[expired.row.id]);
   await client.query("update forum_control_request set artifact_expires_at=clock_timestamp()-interval '1 second' where id=$1",[expired.task.row.id]);
   await store.register({version:1,tool:"read_admin_overview",requestId:crypto.randomUUID(),arguments:{}},actor);
-  expect((await state(expired.row.id)).input).toEqual({moveVisibility:true});
+  expect((await state(expired.row.id)).input).toEqual({moveVisibility:true,attemptedTarget:{kind:"topic",id}});
   expect(await store.reconcileExpiredWrite(expired.row.id,actor)).toMatchObject({outcome:"not-committed"});
   expect((await state(expired.row.id)).result).toMatchObject({moveVisibility:true,status:"not-committed"});
   expect(await store.recordReceiptPublication(expired.row.id,actor,expired.row.receiptRef,"44")).not.toBeNull();
-  expect(await store.readPublishedWrite(expired.row.id,actor,expired.row.receiptRef,"44")).not.toHaveProperty("moveVisibility");
+  const negative=await store.readPublishedWrite(expired.row.id,actor,expired.row.receiptRef,"44");
+  expect(negative).toMatchObject({status:"not-committed",attemptedTarget:{kind:"topic",id}});
+  expect(negative).not.toHaveProperty("moveVisibility");
   expect(await moveHistory(id)).toEqual([]);
  });
  it("records stale and revoked claims without any new domain effect",async()=>{
