@@ -323,3 +323,36 @@ Correction delta: один файл, 3 additions / 3 deletions:
 M-01–M-07, FC-F01 и FC-F02 source-level закрыты. Stable exact #399 head `e6b02386a4c6f65e28376cd95919a42e0220e2fd` — **SOURCE-CLEAN**.
 
 Runtime нового head не запускался coordinator-ом. Следующий отдельный gate — `run:ci` + applicable `run:acceptance` только этого exact head; при implementation head drift source validation повторяется. Stage 6 не активирован.
+
+
+## FC-F02 coordinator runtime gate — PASS
+
+Проверяемый stable exact head: `e6b02386a4c6f65e28376cd95919a42e0220e2fd`.
+Implementation head на завершении gate не изменился. Current `main` — `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
+
+Coordinator запустил одноразовые `run:ci` и `run:acceptance` после завершённого SOURCE-CLEAN review.
+
+### CI
+
+Main CI run `47030229458` (#10140) — **SUCCESS**:
+- `checks` — SUCCESS;
+- `database` — SUCCESS.
+
+Тем самым подтверждённый FC-F02 runtime blocker закрыт: ранее падавшие Move scenarios больше не ломают database suite на новом exact head.
+
+### Applicable acceptance
+
+Фактически исполнявшиеся applicable acceptance: **21/21 SUCCESS**.
+
+Ключевой targeted workflow:
+- Forum-control local OAuth Chromium acceptance `47030231924` (#60) — **SUCCESS** с первой фактической попытки на новом head; дополнительный diagnostic rerun не потребовался.
+
+Все остальные 20 фактически исполнявшихся connected/regression acceptance workflows также завершились SUCCESS. Failure/cancelled/timed-out conclusions отсутствуют.
+
+Две label-событийные волны оказались комплементарными: в CI-wave acceptance workflows завершились `skipped`, в acceptance-wave CI завершился `skipped`; полноценного повторного выполнения тех же test suites не было. Оба Manual PR test controls завершились SUCCESS.
+
+## Final coordinator result after FC-F02
+
+M-01–M-07, FC-F01 и FC-F02 закрыты. Exact #399 head `e6b02386a4c6f65e28376cd95919a42e0220e2fd` — **COORDINATOR PASS**.
+
+Stage 6 не активирован. Следующий отдельный этап полного review cycle — независимый whole-feature review того же stable exact head агентом, не участвовавшим в его реализации.
