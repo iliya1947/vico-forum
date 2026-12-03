@@ -1,23 +1,23 @@
 # Мира — UI progress preview
 
-## Current coordinator state
+## Current state
 
 Final #373 exact:
-
 `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`
 
-Coordinator source review:
+- Part 1 source: PASS.
+- Part 2 whole-feature source: PASS.
+- Part 3 fresh gates: **HOLD**.
 
-1. Part 1/3 — **SOURCE PASS**.
-2. Part 2/3 whole-feature P0–P5 + correction blast radius — **SOURCE PASS**.
+Execution summary: 24 applicable non-skipped runs = 22 SUCCESS / 2 FAILURE.
 
-Open current-task findings: **0**.
+Confirmed current-task blockers:
+- FC-GATE-F01 — BFCache browser acceptance false-positive on browser-local `blob:` request.
+- FC-GATE-F02 — two `no-regex-spaces` lint errors in corrected publication test.
 
-Part 2 evidence:
-`stages/FINAL-CORRECTION-COORDINATOR-PART2.md`.
+Evidence:
+`stages/FINAL-CORRECTION-COORDINATOR-PART3.md`.
 
-Main at close: `f40bc6e76cad778b2cf768e22d03c7d269beae61`; movement is error-log-only, no implementation/requirement drift.
+CI database and all 20 connected acceptance workflows passed. Canonical browser run and CI checks must be fully rerun after correction because each stopped early.
 
-Fresh CI/acceptance on this corrected head have **not** been launched yet.
-
-Next separate step: Part 3/3 fresh exact-head CI/acceptance. Only after coordinator execution PASS is the same head handed to Mark for independent whole-feature review.
+Next separate step: hand both defects together to Lena; no Mark/merge/P6 before fresh corrected gates PASS.
