@@ -5,7 +5,7 @@ import { readPreparedTask, forumStructureReadDependency, taskDependenciesConflic
 import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTool } from "./pin-command.server";
 import { selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
 import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
-import { taskProgressPage } from "./task-progress.server";
+import { taskProgressPage, taskProgressPageSize } from "./task-progress.server";
 import type { TaskProgress } from "./request-store.server";
 
 const taskId = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
@@ -77,13 +77,19 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
         targetIndex: Math.floor(index / 12), stepIndex: index % 12, op: "pin_topic", skipped: false,
       })) };
     const first = await taskProgressPage("secret", grantId, progress, undefined);
-    expect(first.steps).toEqual(progress.steps.slice(0, 10));
+    expect(taskProgressPageSize).toBe(2);
+    expect(first.steps).toEqual(progress.steps.slice(0, taskProgressPageSize));
     expect(first.nextCursor).not.toBeNull();
-    const second = await taskProgressPage("secret", grantId, progress, first.nextCursor);
-    expect(second.steps).toEqual(progress.steps.slice(10, 20));
-    const third = await taskProgressPage("secret", grantId, progress, second.nextCursor);
-    expect(third.steps).toEqual(progress.steps.slice(20));
-    expect(third.nextCursor).toBeNull();
+    const observed = [...first.steps];
+    let cursor = first.nextCursor;
+    while (cursor) {
+      const page = await taskProgressPage("secret", grantId, progress, cursor);
+      expect(page.steps.length).toBeGreaterThan(0);
+      expect(page.steps.length).toBeLessThanOrEqual(taskProgressPageSize);
+      observed.push(...page.steps);
+      cursor = page.nextCursor;
+    }
+    expect(observed).toEqual(progress.steps);
     await expect(taskProgressPage("secret", "other-grant", progress, first.nextCursor)).rejects.toThrow();
     await expect(taskProgressPage("secret", grantId, { ...progress, taskId: ids[0] }, first.nextCursor)).rejects.toThrow();
     await expect(taskProgressPage("secret", grantId, { ...progress, digest: "b".repeat(64) }, first.nextCursor)).rejects.toThrow();
