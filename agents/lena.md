@@ -1,16 +1,18 @@
-# Лена — активное назначение
+# Лена — FC-F01 correction handoff Мире
 
-**Final correction #399: FC-F01.**
+Stable exact #399 head: `6ad83844780c81d7016752d651c1c7d2a8ecb907`, base `c49897181388b4a78f8e8248dc6508551df576c4`. Previous HOLD head `bf50d5671333fb426eb66a9732527a90c6717f8`. FC-F01 correction and author source self-check complete; coordinator verification pending.
 
-Исходный HOLD exact head: `bf50d5671333fb426eb66a9732527a890c6717f8`.
+## Source map (six paths)
+- `db/forum-repository.ts`: bounded native attachment selection (200 + one lookahead TOTAL per post page), ordered by post creation/key then published reference creation/key. If the next post cannot fit, defer that whole post; if the first post exceeds the cap, emit a slice and resume the same post using a revision- and visibility-version-bound attachment key. Completed post keys advance strictly; nested resume is inclusive only for the exact post and exclusive for its last emitted attachment. Repeatable-read snapshot, hidden topic/post gating and unpaginated web reader behavior retained.
+- `db/hyperdrive-forum.ts`: forwards attachment page size through the existing native adapter.
+- `app/forum-control/canonical-reads.server.ts`: validate the two cursor forms under the existing scoped signature; shrink post page 15/7/3/1, then attachment page 50/10/1 on structural byte overflow, always from the original cursor. Current read grant/permission, observed result revalidation, 65536-byte result budget and descriptive partial semantics retained.
+- `app/forum-control/task-tool-contract.ts`: clarify repeated post identity and continuation merging in the existing descriptor. No new tool, schema shape, quota, migration or authorization change.
+- `tests/browser/forum-control/seed.ts`: seed temporary checked metadata/refs, publish through native createPost/finishPublishedDraft. Five posts with 0/1/200/401/0 attachments; independently check ordinary web reader's full ordered metadata.
+- `tests/browser/forum-control/check.py`: complete MCP native traversal of 602 IDs, exact expected five pages and characteristic fields; actual descriptor output-schema validation, serialized byte ceiling, advancing unique cursors, unchanged receipt replay, Hide stale replay and denied old continuation, Restore ABA still denies old continuation, no object-key leakage. Existing M-04 17-post text/structural regressions and mixed Attention regression retained.
 
-Рабочий документ: [stages/FINAL-CORRECTION-FC-F01.md](../stages/FINAL-CORRECTION-FC-F01.md).
+## Author source checks
+Traced native publication membership/identity constraints through query, key order/lookahead, snapshot and response projection; checked post-only, attachment-only and mixed page boundaries, 0/1/200/401 cardinalities and final-page termination. Checked changed interfaces, adapter and callers, existing native post-history lifecycle regression, closed output-schema construction, negative receipt shape, replay/status paths, seed/write/identity and regression assertions. Revision changes and Hide/Restore invalidate a nested continuation; fresh traversal uses current state. Same-class scan: topic tags max 10; role/override/restriction sets finite catalog; user measure appeals and complaint appeal chain max 3; complaint collections bounded native pages; profile sessions/history and other lists paged; monitor aggregates and measure timeline retain their explicitly partial bounded summary semantics. No further confirmed FC-F01-class blocker in the affected paths. Previous M-01–M-07 source closure was established by Mira, not a claim of runtime success.
 
-Требуемый результат:
-1. устранить FC-F01 в существующем PR #399: любой допустимый post с >200 attachments должен оставаться полностью читаемым через утверждённый `read_topic` contract без потери/дублирования identities;
-2. выбрать минимальное корректное решение самостоятельно, сохранив byte ceilings, privacy projection, deterministic continuation и обычные 0/1/200 cases;
-3. добавить regression через фактический canonical path с >200 attachments и провести same-class blast-radius check;
-4. если локального решения недостаточно и требуется существенный пересмотр публичного read contract/архитектуры — остановиться и вернуть техническую эскалацию вместо самовольного расширения scope;
-5. выполнить полный author source self-check FC-F01 diff/blast radius;
-6. не запускать coordinator CI/acceptance и не активировать Stage 6;
-7. передать Мире один новый stable exact #399 head, source map и фактически выполненные author checks.
+Recorded prior omission in both error journals. No compiler/tests/CI/connected acceptance launched or analyzed by Lena. Actual DB execution, schema-validation run, complete traversal and runtime timing remain unverified; coordinator must check on exact head. No Stage 6 or production activation.
+
+Next: Mira source review FC-F01 and affected cumulative boundaries, then coordinator CI/acceptance only after SOURCE-CLEAN; independent review of the same stable head after coordinator PASS.
