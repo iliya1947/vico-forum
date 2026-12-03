@@ -6,7 +6,11 @@ import { writeToolNames, writeToolDescriptor } from "./write-tool-contract";
 import { isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
-import { requiresReadProjectionRevalidation, sameReadResult } from "./canonical-reads.server";
+import { requiresReadProjectionRevalidation, sameReadResult, type createCanonicalReads } from "./canonical-reads.server";
+import { createPreflight } from "./preflight.server";
+import { emptyComplaintPreparation } from "../../db/complaint-command";
+import type { ForumControlGrant } from "./delegation-admission.server";
+import { readResultByteLimit } from "./read-result-limits";
 
 const id = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
 const request = (tool: string, args: Record<string, unknown>) => ({ version: 1 as const, tool, requestId: id, arguments: args });
@@ -105,5 +109,100 @@ describe("Stage C read and preparation contracts", () => {
       { id: "session", status: "active", token: "secret" },
     ], passwordHash: "secret" });
     expect(account.projection).toEqual({ targetUserId: "user", sessions: [{ id: "session", status: "active" }] });
+  });
+});
+
+describe("Final preparation projection and pagination regressions", () => {
+  function fixture() {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: ["forum-control:read"], revokedAt: null };
+    const artifacts = new Map<string, { tool: string; artifact: Record<string, unknown> }>();
+    let visible = true;
+    const reads = {
+      authorization: { forUser: () => ({ has: async () => true }) },
+      forum: { readTopicFlagPreparation: async (topicId: string) => ({
+        topicId, titleRevisionId: "revision-" + topicId, sectionId: "section",
+        visibilityVersion: 0, locationVersion: "0", isPinned: false, pinPosition: "0",
+        isClosed: false, closureVersion: 0, isSolved: false, bestAnswerPostId: null, solutionVersion: 0,
+      }) },
+      complaintPreparation: async (_actor: string, _op: string, args: Record<string, unknown>) => ({
+        ...emptyComplaintPreparation, caseId: args.caseId, caseVersion: 1, caseState: "open",
+        targetId: "complaint-target", recipientCount: 1, reasons: '["spam"]',
+      }),
+      helpSignal: { prepare: async () => visible ? {
+        topicId: "help-topic", signalId: "signal", signalKind: "solution-outdated",
+        signalOriginalId: null, signalOutcome: "accepted", signalEffect: "outdated",
+        signalReason: "private signal explanation", affectedSignalIds: "[]",
+      } : null },
+    } as unknown as ReturnType<typeof createCanonicalReads>;
+    const plan = createPreflight(reads, "test-secret");
+    const get = async (id: string, current: ForumControlGrant) => current.id === grant.id ? artifacts.get(id) ?? null : null;
+    const invoke = async (tool: string, args: Record<string, unknown>) => {
+      const result = await plan(request(tool, args), grant, get);
+      if (result.status === "read-ok" && result.artifact)
+        artifacts.set(result.artifact.id, { tool, artifact: result.artifact.data });
+      return result;
+    };
+    async function inspect(tool: string, args: Record<string, unknown>) {
+      const result = await invoke(tool, args);
+      if (result.status !== "read-ok" || !result.artifact) throw new Error("Expected inspection");
+      return { steps: [result.artifact.id] };
+    }
+    return { grant, plan, get, invoke, inspect, hide: () => { visible = false; } };
+  }
+
+  it("rejects an oversized later target before creating a usable preparation, while normal pages preserve all coordinates", async () => {
+    const { invoke, inspect, plan, get, grant } = fixture();
+    const groups = [];
+    for (let i = 0; i < 21; i++) groups.push(await inspect("inspect_pin_topic", { topicId: "topic-" + i }));
+    const notes = [];
+    for (let i = 0; i < 6; i++) notes.push(...(await inspect("inspect_append_complaint_note",
+      { caseId: "case", body: "x".repeat(9500) + i })).steps);
+    const oversized = await invoke("prepare_task", { mode: "bulk", targets: [...groups, { steps: notes }] });
+    expect(oversized).toEqual({ status: "conflict", code: "target-preparation-too-large" });
+
+    const args = { mode: "bulk", targets: [...groups, { steps: notes.slice(0, 2) }] };
+    const prepared = await invoke("prepare_task", args);
+    if (prepared.status !== "read-ok" || !prepared.artifact) throw new Error("Expected bounded task");
+    const first = prepared.result;
+    expect(first.targets).toHaveLength(20);
+    expect(await plan.revalidateProjection("prepare_task", args, first, grant, get)).toBe(true);
+    const nextArgs = { taskId: first.taskId, cursor: first.nextCursor };
+    const continuation = await invoke("read_task_status", nextArgs);
+    if (continuation.status !== "read-ok") throw new Error("Expected continuation");
+    const next = continuation.result;
+    expect(next).toMatchObject({ taskId: first.taskId, digest: first.digest, totalTargets: 22, nextCursor: null });
+    expect([...(first.targets as { targetIndex: number }[]), ...(next.targets as { targetIndex: number }[])].map(t => t.targetIndex))
+      .toEqual(Array.from({ length: 22 }, (_, i) => i));
+    expect(jsonByteLength(first)).toBeLessThanOrEqual(readResultByteLimit);
+    expect(jsonByteLength(next)).toBeLessThanOrEqual(readResultByteLimit);
+    expect(await plan.revalidateProjection("read_task_status", nextArgs, next, grant, get)).toBe(true);
+  });
+
+  it("revalidates a retained protected inspection and later preparation page without replacing the task", async () => {
+    const { invoke, inspect, plan, get, grant, hide } = fixture();
+    const groups = [];
+    for (let i = 0; i < 20; i++) groups.push(await inspect("inspect_pin_topic", { topicId: "topic-" + i }));
+    const signalArgs = { topicId: "help-topic", signalId: "signal", resolution: "accepted" };
+    const signal = await invoke("inspect_resolve_help_signal", signalArgs);
+    if (signal.status !== "read-ok" || !signal.artifact) throw new Error("Expected signal inspection");
+    expect(JSON.stringify(signal.result)).toContain("private signal explanation");
+    const args = { mode: "bulk", targets: [...groups, { steps: [signal.artifact.id] }] };
+    const prepared = await invoke("prepare_task", args);
+    if (prepared.status !== "read-ok") throw new Error("Expected task");
+    const nextArgs = { taskId: prepared.result.taskId, cursor: prepared.result.nextCursor };
+    const next = await invoke("read_task_status", nextArgs);
+    if (next.status !== "read-ok") throw new Error("Expected protected continuation");
+    expect(next.result).toMatchObject({ taskId: prepared.result.taskId, digest: prepared.result.digest, nextCursor: null });
+    expect(JSON.stringify(next.result)).toContain("private signal explanation");
+    expect(await plan.revalidateProjection("inspect_resolve_help_signal", signalArgs, signal.result, grant, get)).toBe(true);
+    expect(await plan.revalidateProjection("read_task_status", nextArgs, next.result, grant, get)).toBe(true);
+    hide();
+    expect(await plan.revalidateProjection("inspect_resolve_help_signal", signalArgs, signal.result, grant, get)).toBe(false);
+    expect(await plan.revalidateProjection("read_task_status", nextArgs, next.result, grant, get)).toBe(false);
+    expect(await invoke("read_task_status", nextArgs)).toEqual({ status: "denied", code: "target-unavailable" });
+    const freshFirst = await invoke("read_task_status", { taskId: prepared.result.taskId });
+    expect(freshFirst).toMatchObject({ status: "read-ok", result: prepared.result });
   });
 });
