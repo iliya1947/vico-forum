@@ -6,7 +6,7 @@ import { ForumControlDenied, type ForumControlGrant, type ForumControlScope } fr
 import { admitForumControlAccessToken, loadForumControlGrant } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import { createAdminOverviewReader } from "./admin-overview.server";
-import { createCanonicalReads, requiresReadProjectionRevalidation, sameReadResult, type ControlReadConfig } from "./canonical-reads.server";
+import { createCanonicalReads, requiresReadProjectionRevalidation, revalidateReadResult, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
@@ -252,19 +252,27 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       async (_grant, _tool, input) => { args = input; return true; }));
     if (outcome?.status === "read-ok") {
       const tool = row.tool;
-      if (isReadToolName(tool) && requiresReadProjectionRevalidation(tool)) {
-        const fresh = tool === "read_admin_overview" ? await reader.read(current) : await canonical().read(tool, args, current);
-        if (fresh.status !== "read-ok" || !sameReadResult(tool, outcome.result, fresh.result))
-          return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
-      } else if (inspectionOperation(tool) || tool === "prepare_task" || tool === "read_task_status") {
-        const plan = createPreflight(canonical(), config.webhookSecret);
-        const stored = outcome.result;
-        if (!await storage(store => plan.revalidateProjection(tool, args, stored, current, store.readArtifact.bind(store))))
-          return reply(row.id, "stale", "projection-changed", statusOnly, undefined, tool);
+      try {
+        let failure;
+        if (isReadToolName(tool) && requiresReadProjectionRevalidation(tool)) {
+          failure = await revalidateReadResult(tool, outcome.result,
+            () => tool === "read_admin_overview" ? reader.read(current) : canonical().read(tool, args, current));
+        } else if (inspectionOperation(tool) || tool === "prepare_task" || tool === "read_task_status") {
+          const plan = createPreflight(canonical(), config.webhookSecret);
+          const stored = outcome.result;
+          failure = await storage(store => plan.revalidateProjection(tool, args, stored, current, store.readArtifact.bind(store)));
+        }
+        if (failure)
+          return reply(row.id, failure.status, failure.code ?? "overview-" + failure.status, statusOnly, undefined, tool);
+        const finalGrant = await admit(request);
+        outcome = await storage(store => store.readPublished(row.id, finalGrant, row.receiptRef,
+          commentId!, async () => true));
+      } catch (error) {
+        if (error instanceof ForumControlDenied) throw error;
+        // A retained result is known, but its current release could not be
+        // verified. No stored payload or false projection mismatch.
+        return reply(row.id, "unavailable", "result-revalidation-unavailable", statusOnly, undefined, tool);
       }
-      const finalGrant = await admit(request);
-      outcome = await storage(store => store.readPublished(row.id, finalGrant, row.receiptRef,
-        commentId!, async () => true));
     }
     if (!outcome) {
       const latest = await storage(store => store.inspect(row.id, current));
