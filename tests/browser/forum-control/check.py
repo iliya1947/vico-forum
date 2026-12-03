@@ -571,14 +571,14 @@ def run():
             reset_introspection_budget()
             return completed_tool(name, arguments)["result"]["projection"]
 
-        def assert_read_replay(original, arguments, expected):
+        def assert_read_replay(original, arguments, expected, *, tool=None):
             # Observe the same persisted read through both ordinary same-ID
             # request delivery and the separate status path.
             bearer = both["access_token"]
             reset_introspection_budget()
             response = client.post(origin + "/api/forum-control/request",
                 headers={"Authorization": "Bearer " + bearer},
-                data={"version": 1, "tool": original["op"], "requestId": original["requestId"], "arguments": arguments},
+                data={"version": 1, "tool": tool or original["op"], "requestId": original["requestId"], "arguments": arguments},
                 max_redirects=0)
             assert response.status == 200
             replay = response.json()
@@ -590,7 +590,7 @@ def run():
                 assert replay == original and status["receipt"] == original
             else:
                 assert replay["code"] == status["code"] == "projection-changed"
-                assert "result" not in replay and "receipt" not in status
+                assert all(field not in replay for field in ("result", "inspection", "task")) and "receipt" not in status
 
         # Stage B has drained. Interrupt the next read before GitHub can
         # create its request comment, then require the usual verified result.
@@ -1147,6 +1147,37 @@ def run():
         needs = pending_signals("needs-review", solution_id)
         outdated = pending_signals("solution-outdated", solution_id)
         assert len(needs) == len(outdated) == 1
+        # R2-01: native visibility controls apply to retained inspection,
+        # preparation and preparation-page receipts, not only ordinary reads.
+        protected_args = {"topicId": solution_id, "signalId": outdated[0], "resolution": "accepted"}
+        protected_inspection = completed_tool("inspect_resolve_help_signal", protected_args)
+        assert any(c["name"] == "signalReason" and c["value"] == "stage-f-private-signal-review"
+            for c in protected_inspection["inspection"]["preconditions"])
+        protected_prepare_args = {"mode": "single", "targets": [{"steps": [protected_inspection["inspection"]["inspectionId"]]}]}
+        protected_prepare = completed_tool("prepare_task", protected_prepare_args)
+        protected_page_args = {"taskId": protected_prepare["task"]["taskId"]}
+        protected_page = completed_tool("read_task_status", protected_page_args)
+        assert protected_page["task"] == protected_prepare["task"]
+        protected_replays = [
+            ("inspect_resolve_help_signal", protected_args, protected_inspection),
+            ("prepare_task", protected_prepare_args, protected_prepare),
+            ("read_task_status", protected_page_args, protected_page),
+        ]
+        for tool, args, original in protected_replays:
+            assert_read_replay(original, args, "read-ok", tool=tool)
+        reset_introspection_budget()
+        hidden_solution = prepare_group("single", [[("hide_topic", {"topicId": solution_id, "reason": "Retained projection freshness"})]])
+        assert call_write("hide_topic", coords(hidden_solution, 0, 0))["status"] == "committed"
+        for tool, args, original in protected_replays:
+            assert_read_replay(original, args, "stale", tool=tool)
+        reset_introspection_budget()
+        denied_page = await_terminal(token, mcp(token, "tools/call",
+            {"name": "read_task_status", "arguments": protected_page_args}).json()["result"]["structuredContent"])
+        assert denied_page["status"] in ("denied", "stale") and "task" not in denied_page
+        reset_introspection_budget()
+        restored_solution = prepare_group("single", [[("restore_topic", {"topicId": solution_id, "reason": "Retained projection freshness complete"})]])
+        assert call_write("restore_topic", coords(restored_solution, 0, 0))["status"] == "committed"
+        reset_introspection_budget()
         solution_task = prepare_group("compound", [[("resolve_help_signal", {"topicId": solution_id, "signalId": needs[0], "resolution": "accepted"}),
             ("resolve_help_signal", {"topicId": solution_id, "signalId": outdated[0], "resolution": "accepted"})]])
         review_receipts = [details_receipt]
