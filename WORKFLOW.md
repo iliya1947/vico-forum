@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — COORDINATOR PASS.** Stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. M-01–M-07, FC-F01 и FC-F02 закрыты; source/blast-radius review PASS. Main CI `47030229458` SUCCESS (`checks` + `database`); 21/21 фактически исполнявшихся applicable acceptance SUCCESS, включая Forum-control `47030231924` с первой фактической попытки. Failures отсутствуют. [Review](stages/FINAL-CORRECTION-REVIEW.md).
+**Independent whole-feature review #399 — Марк назначен, review pending.** Проверяемый stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Предыдущий coordinator gate завершён; текущий этап — независимая проверка всего cumulative A→I против актуального main и действующих требований. [Назначение](agents/mark.md).
 
 ## Назначение
 
@@ -39,7 +39,7 @@
 
 ## Следующий переход
 
-Следующий отдельный этап — **независимый whole-feature review #399** на том же stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Reviewer должен быть неавтором проверяемой реализации; Лёва как автор G/H/I не подходит. Перед активацией reviewer Мира оформляет нейтральный handoff без передачи собственных технических выводов как исходной посылки. Stage 6 не активировать.
+**Марк выполняет независимый whole-feature review #399** на stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Проверить весь cumulative A→I, не только corrections; завершить весь доступный review до handoff и вернуть PASS либо один aggregate HOLD package. Implementation не менять, CI/acceptance не запускать. После результата Марка Мира проверяет его основания и определяет следующий переход. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
