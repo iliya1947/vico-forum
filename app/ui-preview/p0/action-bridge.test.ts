@@ -66,7 +66,9 @@ describe("embedded Framework clientAction serverAction bridge", () => {
       url:new URL("http://localhost/en/topics/test-topic"),pattern:"/:locale/topics/:topicId" };
     const clientOnly = previewAction("routes/topic", {clientAction:()=>({local:true})},()=> "https://preview.test");
     expect(await clientOnly(args)).toEqual({local:true});
-    const missing = previewAction("routes/topic", {clientAction:editorClientAction},()=> "https://preview.test");
+    const missing = previewAction("routes/topic", {
+      clientAction: (args: Parameters<typeof editorClientAction>[0]) => args.serverAction(),
+    },()=> "https://preview.test");
     await expect(missing({...args,request:postRequest()})).rejects.toThrow(/Missing original action/);
   });
 });
