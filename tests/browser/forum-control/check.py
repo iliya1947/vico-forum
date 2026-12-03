@@ -379,9 +379,10 @@ def run():
             assert data["token_type"] == "Bearer"
             return data
 
-        def mcp(token, method, params, timeout=30000):
+        def mcp(token, method, params, timeout=30000, *, fail_poll=False):
             reply = client.post(resource, headers={"Authorization": "Bearer " + token,
-                "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25"},
+                "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25",
+                **({"X-Fixture-Poll-Failure": secret} if fail_poll else {})},
                 data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, max_redirects=0,
                 timeout=timeout)
             if diagnose:
@@ -615,6 +616,58 @@ def run():
         assert after["result"]["projection"]["category"] == before["result"]["projection"]["category"]
         assert all("stage-c-proposed-name" not in c["body"] for c in comments)
         print("FORUM_CONTROL_BROWSER closed-read-preflight-immutable-task", flush=True)
+
+        # R2-06: make registration succeed while the real webhook is held.
+        # Only the following in-process status poll fails; the original
+        # request ID must survive MCP result serialization and recovery.
+        def interrupted_read(bearer, name, args, expected_op=None):
+            reset_introspection_budget()
+            with fixture_lock:
+                count_before = len(deliveries)
+                drop_next_delivery.append("r2-poll")
+            response = mcp(bearer, "tools/call", {"name": name, "arguments": args}, fail_poll=True)
+            assert response.status == 200
+            result = response.json()["result"]
+            assert result["isError"] is False
+            value = result["structuredContent"]
+            assert value["status"] == "pending" and value["code"] == "status-unavailable"
+            assert set(value) == ({"requestId", "status", "code", "op"} if expected_op else {"requestId", "status", "code"})
+            if expected_op:
+                assert value["op"] == expected_op
+            with fixture_lock:
+                assert len(deliveries) == count_before + 1
+                comment = deliveries[-1]
+                assert json.loads(comment["body"])["requestId"] == value["requestId"]
+            return value, comment
+
+        for name, args, op, field in [
+            ("read_category", {"categoryId": "stage-b-category"}, "read_category", "result"),
+            ("inspect_rename_category", {"categoryId": "stage-b-category", "name": "R2 poll rename"}, "rename_category", "inspection"),
+            ("prepare_task", {"mode": "single", "targets": [{"steps": [inspection["inspectionId"]]}]}, None, "task"),
+            ("read_task_status", {"taskId": manifest["taskId"]}, None, "task"),
+        ]:
+            pending, held = interrupted_read(both["access_token"], name, args, op)
+            deliver(held)
+            recovered = await_terminal(both["access_token"], pending)
+            assert recovered["requestId"] == pending["requestId"] and recovered["status"] == "read-ok"
+            assert field in recovered
+            if name == "read_task_status":
+                assert recovered["task"] == manifest
+            with fixture_lock:
+                assert sum(json.loads(c["body"])["requestId"] == pending["requestId"] for c in deliveries) == 1
+        reset_introspection_budget(include_token=True)
+        revoked_poll = mint(page, [read, "offline_access"])
+        pending, held = interrupted_read(revoked_poll["access_token"], "read_category", {"categoryId": "stage-b-category"}, "read_category")
+        assert form("revoke", token=revoked_poll["refresh_token"], token_type_hint="refresh_token").ok
+        assert mcp(revoked_poll["access_token"], "tools/call", {"name": "read_request_status",
+            "arguments": {"requestId": pending["requestId"]}}).status == 401
+        # A different live grant cannot recover this old private read either.
+        reset_introspection_budget()
+        denied = mcp(both["access_token"], "tools/call", {"name": "read_request_status", "arguments": {"requestId": pending["requestId"]}})
+        assert denied.status in (200, 401, 404)
+        if denied.status == 200:
+            assert "receipt" not in denied.json()["result"].get("structuredContent", {})
+        print("FORUM_CONTROL_BROWSER r2-nonwrite-poll-correlation", flush=True)
 
         categories = reader_projection("list_categories", {"search": "stage-b-private-marker"})
         assert categories["total"] == 1 and categories["items"][0]["id"] == "stage-b-category"
