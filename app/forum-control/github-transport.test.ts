@@ -1,11 +1,13 @@
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
+import { taskProgressPage } from "./task-progress.server";
+import type { TaskProgress } from "./request-store.server";
 import { strict as assert } from "node:assert";
 import {
   InvalidTransportInput, parseUniqueJson, parseOverviewRequest, overviewRequestDigest,
   serializeInboxEnvelope, parseInboxEnvelope, type InboxEnvelope,
 } from "./transport-wire.server";
 import {
-  createGitHubInboxClient, verifyRequestWebhook, GitHubTransportUnavailable, type GitHubInboxBinding,
+  createGitHubInboxClient, ensureReceiptComment, maxReceiptGitHubSubrequests, verifyRequestWebhook, GitHubTransportUnavailable, type GitHubInboxBinding,
 } from "./github-transport.server";
 
 const binding: GitHubInboxBinding = {
@@ -212,4 +214,72 @@ describe("Stage B closed wire and signed GitHub delivery", () => {
       assert.equal(posts, fault === "author" ? 1 : 0);
     }
   });
+});
+
+describe("R2-04 task progress external request ceiling", () => {
+  it("counts real GitHub client fetches across ten unpublished receipts and the stale-ID/racing publication branch", async () => {
+    const pair = await keyPair();
+    const progress: TaskProgress = { taskId: requestId, mode: "bulk", digest: "a".repeat(64),
+      coverage: "manifest", steps: Array.from({ length: 10 }, (_, i) => ({
+        targetIndex: Math.floor(i / 3), stepIndex: i % 3, op: "pin_topic", skipped: false,
+      })) };
+    let now = Date.now();
+    const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+    try {
+      for (const repair of [false, true]) {
+        let calls = 0;
+        let currentBody = "";
+        const fake: typeof fetch = async (input, init) => {
+          calls++;
+          const request = new Request(input, init);
+          const url = new URL(request.url);
+          assert.equal(url.origin, "https://api.github.com");
+          if (url.pathname === "/app/installations/234/access_tokens") {
+            // A token near its refresh threshold forces a new token at the
+            // next inbox operation, without expiring during the current one.
+            return Response.json({ token: "local-installation-token",
+              expires_at: new Date(now + 31000).toISOString(),
+              permissions: { issues: "write", metadata: "read" }, repositories: [{ id: 123 }] }, { status: 201 });
+          }
+          now += 2000;
+          if (url.pathname === repoPath) return Response.json(repository);
+          if (url.pathname === issuePath) return Response.json(issue);
+          if (url.pathname === issuePath + "/comments" && request.method === "GET") {
+            // Both search pages full, with no matching receipt.
+            return Response.json(Array.from({ length: 50 }, () => comment()));
+          }
+          if (url.pathname === issuePath + "/comments" && request.method === "POST") {
+            const body = await request.json() as { body: string };
+            assert.equal(body.body, currentBody);
+            return Response.json(comment(currentBody), { status: 201 });
+          }
+          if (url.pathname === repoPath + "/issues/comments/999") return new Response(null, { status: 404 });
+          if (url.pathname === repoPath + "/issues/comments/444") return Response.json(comment(currentBody));
+          if (url.pathname === repoPath + "/issues/comments/445") return Response.json({ ...comment(currentBody), id: 445 });
+          throw new Error("Unexpected test GitHub request");
+        };
+        let cursor: string | null | undefined;
+        const observed: TaskProgress["steps"] = [];
+        do {
+          const page = await taskProgressPage(secret, "grant", progress, cursor ?? undefined);
+          const client = createGitHubInboxClient(binding, pair.privateKey, fake);
+          const before = calls;
+          for (const step of page.steps) {
+            const receipt: InboxEnvelope = { version: 1, kind: "receipt", requestId: crypto.randomUUID(), ref: crypto.randomUUID() };
+            currentBody = serializeInboxEnvelope(receipt);
+            const start = calls;
+            const id = await ensureReceiptComment(client, receipt, new Date(now), repair ? "999" : null,
+              async published => repair ? "445" : published);
+            assert.equal(id, repair ? "445" : "444");
+            assert.equal(calls - start, repair ? maxReceiptGitHubSubrequests : 13);
+            observed.push(step);
+          }
+          assert.ok(calls - before <= 42);
+          cursor = page.nextCursor;
+        } while (cursor !== null);
+        assert.deepEqual(observed, progress.steps);
+        assert.equal(calls, repair ? 210 : 130);
+      }
+    } finally { clock.mockRestore(); }
+  }, 30000);
 });
