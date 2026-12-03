@@ -59,7 +59,7 @@
 
 ## User AI — final review 4 HOLD / FINAL-F02-R2
 
-- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, reviewed exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, 102 commits / 137 cumulative paths. Current main during review and final re-read — **`a678051c0403d1734a2aab649b3458c987b4cf22`**.
+- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, reviewed exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, 102 commits / 137 cumulative paths. Source-pass main was **`a678051c0403d1734a2aab649b3458c987b4cf22`**; final live re-read current main is **`999ff99eeaf3bbca320185ded793440b90c471a5`**. Exact delta is one commit touching only `AGENT_LOGIC_ERRORS.md`; User AI source-of-truth is unchanged.
 - Business-Мира повторила assembled U1–U6 source/contract/blast-radius review после aggregate correction 3: полный 23-file correction delta, три новых cumulative paths, reverse consumers, accepted contracts, native loader/UI/DB boundaries и anti-confirmation cases. Decision: **HOLD**. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md).
 - **CLOSED at source level:** FINAL-F01-R1, FINAL-F03, FINAL-F04, FINAL-F05, FINAL-F06, **FINAL-F07-R1**. Direct category mislabel/create-overpromise part of FINAL-F02-R1 also corrected.
 - **FINAL-F02-R2 OPEN:** category с **0 usable child sections** всё ещё считается placement/no-hit browse destination. При create allow это тупик: CategoryView не имеет composer и выбрать следующий section невозможно, что нарушает D-31/PLAN “дать доступный путь создания”. Та же проблема есть в contextual placement.
