@@ -131,9 +131,13 @@ function sameStep(row: OverviewRequestRow, step: WriteStepInput): boolean {
 
 type AttemptedTarget = { kind: string; id: string };
 function readAttemptedTarget(tool: WriteToolName, value: unknown): AttemptedTarget | null {
-  return exactKeys(value, ["kind", "id"]) && value.kind === attemptedTargetKind(tool) &&
-    typeof value.id === "string" && value.id.length > 0 && value.id.length <= 2048
-    ? { kind: value.kind, id: value.id } : null;
+  const kind = attemptedTargetKind(tool);
+  if (!exactKeys(value, ["kind", "id"]) || value.kind !== kind ||
+      typeof value.id !== "string" || !value.id.length || value.id.length > 2048 ||
+      (kind === "category-collection" && value.id !== "ordinary-categories") ||
+      (kind === "registration-settings" && value.id !== "registration-settings") ||
+      (kind === "complaint-priority-settings" && value.id !== "global")) return null;
+  return { kind, id: value.id };
 }
 
 type TaskCommandRow = OverviewRequestRow & { result: unknown };
