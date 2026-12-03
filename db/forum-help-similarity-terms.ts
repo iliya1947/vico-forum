@@ -91,4 +91,3 @@ export function helpSimilarTitleTokenPattern(value: string): string {
   }
   return `(^|[^[:alnum:]_])${escaped}([^[:alnum:]_]|$)`;
 }
-
