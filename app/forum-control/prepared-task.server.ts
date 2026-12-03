@@ -1,4 +1,5 @@
 import { sha256Text } from "../localization/fingerprint";
+import { normalizeStructureInspectionArguments } from "../../db/forum-structure";
 import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { isValidPrepareTaskInput } from "./read-tool-contract";
 import { canonicalJson, exactKeys, isRecord, isTransportUuid } from "./transport-wire.server";
@@ -61,6 +62,9 @@ function isStep(value: unknown): value is PreparedStep {
       !nonempty(value.summary) || typeof value.observedAt !== "string" || !Number.isFinite(Date.parse(value.observedAt)) ||
       !exactKeys(value.target, ["kind", "id"]) || !nonempty(value.target.kind) || !nonempty(value.target.id) ||
       !conditions(value.preconditions) || !strings(value.consequences) || !strings(value.dependencies)) return false;
+  try {
+    if (canonicalJson(normalizeStructureInspectionArguments(value.op, value.args)) !== canonicalJson(value.args)) return false;
+  } catch { return false; }
   return value.after === undefined || (Array.isArray(value.after) && value.after.every(index =>
     typeof index === "number" && Number.isSafeInteger(index) && index >= 0));
 }
