@@ -324,23 +324,22 @@ Business-Мира repeated the entire U6 source/contract/whole-feature checkpoin
 6. Business-Мира waits for one stable author handoff, then performs the full assembled-head whole-feature review; final coordinator runtime follows only after SOURCE-CLEAN.
 7. Independent reviewer must be another agent because Business-Лёва authored U5/U6. Stage 6 remains inactive.
 
-## Final assembled whole-feature review 2 — HOLD / FINAL-F01-R1 + FINAL-F02–F07
+## Final assembled whole-feature review 3 — HOLD / FINAL-F02-R1 + FINAL-F07-R1
 
-Reviewed exact #403 head: `0d98e90ca1077063ad72c5168ad3517c6ecaefcc`. Current main: `a678051c0403d1734a2aab649b3458c987b4cf22`.
+Reviewed exact #403 head: `0b14ca93a592d72f1907a61fe38a9c3df44f32bd`. Current main: `a678051c0403d1734a2aab649b3458c987b4cf22`.
 
-Business-Мира repeated the complete cumulative U1–U6 source/contract/blast-radius review after the FINAL-F01 correction, including all 133 changed paths, correction blast radius, current source-of-truth, reverse consumers, workflows and connected harnesses. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-2.md).
+Business-Мира repeated the complete cumulative U1–U6 source/contract/blast-radius review after aggregate correction 2, including all 42 correction paths, affected cumulative invariants, reverse consumers, current source-of-truth, workflow/harness contracts and anti-confirmation checks. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-3.md).
 
 1. **Decision: HOLD.**
-2. FINAL-F01 output-side race is source-corrected by one coherent final read-only snapshot.
-3. **FINAL-F01-R1 OPEN:** provider pre-egress authority/session and source/applicability proofs remain sequential; reverse authority change during the later source proof can still precede physical dispatch. Editor egress also does not re-prove its own `forum.topic.create` / `topics.create` restriction before provider use.
-4. **FINAL-F02 OPEN:** no-match/correct-placement/clarification behavior does not satisfy D-31/PLAN and accepted natural discovery examples.
-5. **FINAL-F03 OPEN:** U2 labeled acceptance does not explicitly checkout the PR head and cannot be exact-head evidence under the current workflow contract.
-6. **FINAL-F04 OPEN:** Watch/Save contextual cards ignore current native watch/bookmark state.
-7. **FINAL-F05 OPEN:** current best-answer presence is dropped from retrieval/Consultant presentation.
-8. **FINAL-F06 OPEN:** current section/category names do not participate in ranking/routing without reindex as required.
-9. **FINAL-F07 OPEN:** real Help/Section Editor entries never supply their bounded selected tags to the already-existing `tagIds` seam.
-10. No other independent blocking source defect was confirmed after the completed anti-confirmation pass.
-11. Final coordinator CI/acceptance was **not launched**.
-12. Business-Лёва owns one aggregate correction package; no partial handoff. After a full assembled author self-check on one stable corrected #403 head, Business-Мира repeats the entire review.
-13. External Stage 6 remains inactive. **Информация не проверена:** live provider/account quota/plan, account logging/data-retention settings, real RU/HE/EN model quality/cost/token behavior and deployed Cloudflare/Neon runtime.
+2. **FINAL-F01-R1 CLOSED:** interactive physical pre-egress authority/session/restrictions/source proof now shares one fresh native read-only snapshot; deterministic real-PG controls cover both positive dispatch and late-denial/source mutations.
+3. **FINAL-F03 CLOSED:** U2 acceptance checkout now pins the exact PR head with dispatch fallback and all U2–U6 workflows have a static guard.
+4. **FINAL-F04 CLOSED:** Watch/Save reads current native state and rechecks it in final output boundary.
+5. **FINAL-F05 CLOSED:** current visible best-answer presence is carried as a bounded boolean and revalidated from canonical public source.
+6. **FINAL-F06 CLOSED:** current section/category names participate in read-side ranking, rename takes effect without vector reindex, Help service structure remains excluded.
+7. **FINAL-F02-R1 OPEN:** category-only placement is labeled as a section and can say a new question can be started “here”, although ordinary CategoryView is browse-only and has no topic composer.
+8. **FINAL-F07-R1 OPEN:** real Editor hook forwards syntactically valid 1–8 free-text tag drafts as `tagIds` without proving that they are current existing public tags; brand-new unsent tag draft can therefore cross the Consultant request boundary.
+9. No other independent blocking source defect remained after the completed review/negative pass.
+10. Final coordinator CI/acceptance was **not launched**.
+11. Business-Лёва owns one aggregate residual correction; no partial handoff. Preserve already closed mechanisms, fix F02-R1/F07-R1, scan same-class effects and repeat complete assembled author self-check before one stable #403 handoff.
+12. External Stage 6 remains inactive. **Информация не проверена:** live provider/account quota/plan, account logging/data-retention settings, real RU/HE/EN model quality/cost/token behavior and deployed Cloudflare/Neon runtime.
 
