@@ -205,14 +205,26 @@ class Acceptance:
             expect(page.locator("main")).to_be_visible()
             page.go_back(wait_until="commit")
             page.wait_for_function("window.__restoredFromCache === true")
+            self.path(TOPIC, page)
             expect(page.locator("main.topic-shell")).to_be_visible()
+            # A restored DOM alone does not establish that the runtime still
+            # handles real actions. Exercise the original Watch form after POP.
+            watch = page.locator(".topic-watch-control button[type=submit]")
+            expect(watch).to_be_enabled()
+            initial_watch = watch.get_attribute("aria-pressed")
+            assert initial_watch in ("true", "false"), initial_watch
+            watch.click()
+            expect(watch).to_have_attribute("aria-pressed", "false" if initial_watch == "true" else "true")
+            expect(watch).to_be_enabled()
             page.go_forward(wait_until="commit")
             page.wait_for_function("window.__restoredFromCache === true")
+            self.path("/en", page)
             expect(page.locator("main")).to_be_visible()
             assert not self.errors, self.errors
             assert not self.network, self.network
         finally:
             context.close()
+        self.finish("inter-document-bfcache-restores-live-runtime")
 
     def locale_mobile(self):
         for locale, width, direction in [("en", 1440, "ltr"), ("ru", 390, "ltr"), ("he", 390, "rtl")]:
