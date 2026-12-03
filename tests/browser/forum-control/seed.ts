@@ -142,6 +142,26 @@ try {
     await forum.createPost({ id: budgetPost(i), topicId: budgetTopic, authorId: "fixture-nonowner",
       bodyRevision: { id: budgetPost(i) + "-revision", originalContent: budgetBody(i), sourceLocale: "en" } });
   }
+  // M-04: genuine parent links, revisions and attached metadata whose
+  // unshortenable IDs exceed the result budget at native size 15.
+  // Keep paired indexed text keys comfortably below the PG17 index limit.
+  const structuralTopic = "final-structural-topic";
+  const structuralPost = (i: number) => "final-structural-post-" + String(i).padStart(2, "0") + "x".repeat(1176);
+  const structuralAsset = (i: number) => "final-structural-asset-" + String(i).padStart(2, "0") + "y".repeat(1175);
+  const structuralBody = (i: number) => ({ id: structuralPost(i) + "-revision", originalContent: "Structural post " + i, sourceLocale: "en" });
+  await forum.createTopicWithInitialPost({ id: structuralTopic, sectionId: "stage-b-section", authorId: "fixture-nonowner",
+    titleRevision: { id: structuralTopic + "-title", originalContent: "Structural budget fixture", sourceLocale: "en" },
+    initialPost: { id: structuralPost(0), topicId: structuralTopic, authorId: "fixture-nonowner", bodyRevision: structuralBody(0) } });
+  for (let i = 0; i < 17; i++) {
+    if (i) await forum.createPost({ id: structuralPost(i), topicId: structuralTopic, authorId: "fixture-nonowner",
+      parentPostId: structuralPost(0), bodyRevision: structuralBody(i) });
+    await client.query(`insert into forum_attachments
+      (id,owner_id,object_key,file_name,declared_mime,detected_type,response_mime,byte_size,verification_status,created_at)
+      values($1,'fixture-nonowner',$2,'structural.txt','text/plain','text','text/plain',4,'type-checked',now())`,
+      [structuralAsset(i), "final-structural-private-key-" + i]);
+    await client.query("insert into forum_post_attachments(post_id,attachment_id,created_at) values($1,$2,now())",
+      [structuralPost(i), structuralAsset(i)]);
+  }
   // M-05: more than the old 200-role projection ceiling. These slugs sort
   // after all existing Stage G roles so its ordinary first-page checks stay valid.
   await client.query(`insert into authz_roles(id,slug,display_name)
