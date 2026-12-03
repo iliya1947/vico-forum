@@ -119,6 +119,8 @@ Business-Мира accepted U5 on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1
 
 Existing direct owner assignment now activates **U6 implementation by Business-Лёва**.
 
+U6 implementation PR: **#419**, branch `feature/user-ai-u6`, base `feature/user-ai-u5`. Empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444` is tree-identical to accepted U5 and has 0 changed files. Start implementation from this branch; preserve stacked base.
+
 ### Exact lower stage
 
 - accepted U5 head: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`;
