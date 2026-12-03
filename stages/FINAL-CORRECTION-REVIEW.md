@@ -279,3 +279,47 @@ Main CI run `47026191785`:
 
 Exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907` — **HOLD** из-за одного confirmed current-task finding `FC-F02`.
 Forum-control initial failure после успешного same-head rerun не классифицирован как defect. Stage 6 не активирован.
+
+
+## FC-F02 correction source review — PASS / SOURCE-CLEAN
+
+Проверяемый stable exact head: `e6b02386a4c6f65e28376cd95919a42e0220e2fd`.
+Предыдущий runtime-HOLD head: `6ad83844780c81d7016752d651c1c7d2a8ecb907`.
+
+Correction delta: один файл, 3 additions / 3 deletions:
+- `tests/database/forum-admin-history.test.ts`.
+
+### FC-F02 — CLOSED source-level
+
+1. Manual `moveTask` fixture теперь использует тот же `forumStructureReadDependency` (`forum-structure:read`), который production preflight сохраняет для `move_topic` и который `selectPreparedMove` требует при разборе persisted manifest.
+2. Structure writes не ослаблены: `reparent_section` и отдельный structure helper сохраняют write dependency `forum-structure`.
+3. Causal `after` edges больше не вычисляются прямым пересечением строк dependency keys; fixture переиспользует canonical `taskDependenciesConflict`, поэтому:
+   - два Move разных topics делят только read-dependency и остаются независимыми;
+   - Move того же topic остаются зависимыми через `topic:<id>`;
+   - Move ↔ structure write остаются конфликтующими через pair `forum-structure:read ↔ forum-structure`;
+   - visibility/closure того же topic сохраняют topic edge.
+4. Никакие production paths, schemas, contracts или migrations correction не меняет.
+
+### Reverse-consumer / fixture census
+
+Независимо проверены изменённые test/fixture source files #399 и default-main кандидаты по `move_topic` / `forum-structure`:
+- Stage-E positive Move fixtures уже используют `forumStructureReadDependency`;
+- Stage-E `["topic:one","forum-structure"]` остаётся только намеренным negative test и должен отвергаться selector-ом;
+- connected browser Move scenarios готовятся через canonical `prepare_task`/inspection path, ручной persisted dependency там не собирается;
+- остальные изменённые forum-control tests не содержат второго ручного Move manifest с legacy key;
+- baseline topic/structure route/domain tests не строят Forum-control `PreparedManifest` и не являются stale consumers M-03.
+
+Других confirmed current-task findings в correction blast radius не найдено.
+
+### Main/head stability
+
+На завершении source review:
+- implementation head остаётся `e6b02386a4c6f65e28376cd95919a42e0220e2fd`;
+- current `main` — `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`;
+- correction относительно предыдущего HOLD head содержит только указанный test-file diff.
+
+## Aggregate source status after FC-F02
+
+M-01–M-07, FC-F01 и FC-F02 source-level закрыты. Stable exact #399 head `e6b02386a4c6f65e28376cd95919a42e0220e2fd` — **SOURCE-CLEAN**.
+
+Runtime нового head не запускался coordinator-ом. Следующий отдельный gate — `run:ci` + applicable `run:acceptance` только этого exact head; при implementation head drift source validation повторяется. Stage 6 не активирован.
