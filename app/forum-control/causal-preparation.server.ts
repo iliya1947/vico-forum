@@ -21,6 +21,25 @@ const text = (value: unknown): string | undefined => typeof value === "string" ?
  * Scope is one ordered target; independent bulk targets already have a
  * separate dependency/identity admission check. */
 export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): boolean {
+  // Native finite CAS counters are independent of unknown History positions.
+  // Only a guaranteed increment can exhaust a counter.
+  const counters = new Map<string, bigint>();
+  const flags = new Map<string, boolean>();
+  const i32 = 2147483647n, i64 = 9223372036854775807n;
+  function advancesPastLimit(identity: string, initial: unknown, changed: boolean, limit: bigint): boolean {
+    let current = counters.get(identity);
+    if (current === undefined && (typeof initial === "number" && Number.isSafeInteger(initial) ||
+        typeof initial === "string" && /^\d+$/.test(initial))) current = BigInt(initial as string | number);
+    if (current === undefined) return false;
+    if (changed && current >= limit) return true;
+    counters.set(identity, current + (changed ? 1n : 0n));
+    return false;
+  }
+  function flagChange(identity: string, initial: unknown, next: boolean): boolean {
+    const before = flags.get(identity) ?? initial;
+    flags.set(identity, next);
+    return before !== next;
+  }
   const closedCases = new Set<string>();
   const resolvedComplaintAppeals = new Set<string>();
   const liftedMeasures = new Set<string>();
@@ -79,6 +98,10 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
         if (resolvedComplaintAppeals.has(appealId)) return true;
         resolvedComplaintAppeals.add(appealId);
       }
+      if (op === "set_complaint_priority_weights" &&
+          advancesPastLimit("complaint-settings", f.settingsVersion, true, i32)) return true;
+      if (caseId && op !== "resolve_complaint_appeal" &&
+          advancesPastLimit("complaint-case:" + caseId, f.caseVersion, true, i32)) return true;
       if (op === "decide_complaint" && caseId) closedCases.add(caseId);
       continue;
     }
@@ -147,6 +170,7 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
     }
 
     if (isStructureOperation(op)) {
+      if (advancesPastLimit("structure", f.structureVersion, f.plannedChanged === true, i64)) return true;
       const category = op.endsWith("category"), id = String(f.resourceId);
       const positions = category ? categoryPositions : sectionPositions;
       const appended = category ? appendedCategories : appendedSections;
@@ -212,6 +236,34 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
     const solution = op === "set_topic_solved" || op === "set_best_answer";
     const duplicate = isDuplicateWriteTool(op);
     const ordinary = !isVisibilityWriteTool(op) && op !== "move_topic" && op !== "resolve_help_duplicate_appeal";
+    // The existing receipt reducer can advance an original's title,
+    // visibility, location, pin and closure; other cross-topic flag
+    // dependencies have no such proof path. Reject before confirmation
+    // rather than knowingly create an unexecutable dependent step.
+    for (const index of step.after ?? []) {
+      const prior = steps[index];
+      const priorTopic = text(prior?.args.topicId);
+      if (!priorTopic || priorTopic === topic) continue;
+      if (op === "move_topic") {
+        if (prior.op !== "move_topic") return true;
+        continue;
+      }
+      if (prior.op === "resolve_help_signal" || isDuplicateWriteTool(prior.op)) continue;
+      const hasOriginalProof = priorTopic === original &&
+        (typeof f.originalTitleRevisionId === "string" || typeof f.signalOriginalTitleRevisionId === "string");
+      if (!hasOriginalProof || !["move_topic", "pin_topic", "unpin_topic", "close_topic", "reopen_topic",
+        "correct_topic_title_locale", "hide_topic", "restore_topic"].includes(prior.op)) return true;
+    }
+    if (op === "close_topic" || op === "reopen_topic") {
+      const identity = "closure:" + topic;
+      if (advancesPastLimit(identity, f.closureVersion, flagChange(identity, f.isClosed, op === "close_topic"), i32)) return true;
+    }
+    if (isVisibilityWriteTool(op)) {
+      const identity = "visibility:" + (post ? "post:" + post : "topic:" + topic);
+      if (advancesPastLimit(identity, f.targetVisibilityVersion, flagChange(identity, f.targetHidden, op.startsWith("hide_")), i32)) return true;
+    }
+    if (solution && advancesPastLimit("solution:" + topic, f.solutionVersion,
+        op === "set_topic_solved" || previousAnswer !== post, i32)) return true;
     if (ordinary && hiddenTopics.get(topic) === true) return true;
     if (original && op !== "resolve_help_duplicate_appeal" && hiddenTopics.get(original) === true) return true;
     if ((op === "correct_post_locale" || op === "set_best_answer") && post && hiddenPosts.get(post) === true) return true;
@@ -266,6 +318,7 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
     } else if (op === "move_topic") {
       const old = text(f.oldSectionId), target = text(args.targetSectionId), current = movedTopics.get(topic) ?? old;
       if (target && (current === target) !== (old === target)) return true; // explained change/no-op cannot flip
+      if (target && advancesPastLimit("location:" + topic, f.locationVersion, current !== target, i64)) return true;
       if (target) movedTopics.set(topic, target);
     }
   }
