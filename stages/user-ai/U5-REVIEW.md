@@ -326,3 +326,67 @@ U5 checkpoint 3: **HOLD** on exact head `b13dd259b555bdff5b046df9b581889d941aa5a
 
 One aggregate correction package to **Ада**: **U5-F07–U5-F09**. Do not hand off after fixing only lint or the first browser blocker. After all three corrections, re-audit the complete U1–U5 result and same-class document retry/unknown-outcome, query/replay, route encoding, provider currentness/privacy and connected-boundary behavior, then hand Business-Мира one stable exact #416 head. Business-Мира repeats the full source checkpoint and only then relaunches coordinator CI/database/U5 connected acceptance. U6 remains blocked and #416 remains draft/no merge.
 
+## Final checkpoint 4 — exact head d824b8fa: PASS
+
+Reviewed exact #416 head: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`.  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`.  
+Cumulative U5 diff: **47 changed files / 31 commits**.
+
+Итог: **PASS**.
+
+Business-Мира completed the repeated full exact-head U5 source/contract checkpoint **before** launching coordinator runtime. Correction 3 was independently checked against checkpoint-3 findings and the cumulative U1–U5 boundaries; same-class document retry/unknown-outcome, query/replay, path canonicalization, settlement ownership/reconciliation, privacy/currentness, migration/schema/privileges and connected-harness boundaries were re-audited. No new confirmed source defect remained.
+
+### F07–F09 closure
+
+1. **U5-F07 CLOSED.** Document admission now separates the stable logical document-generation scope from the exact index claim attempt. The same attempt remains deduped; an unresolved attempt in the same document scope blocks a second physical call; after a known physical settlement a later bounded index claim can reserve exactly one new attempt. Existing source/lease revalidation, account/per-subject accounting, backoff and maximum-attempt semantics remain intact. Real-PG coverage exercises known failure → due retry → second call → ready, unknown/unsettled → no second call until settlement, duplicate attempt dedupe and exhaustion.
+2. **U5-F08 CLOSED.** The redundant query-vector initialization is removed without weakening abort/invalid-vector or F06 settlement suppression. Fresh coordinator Lint is PASS.
+3. **U5-F09 CLOSED.** The original connected failure was established as two harness/lifecycle interactions, not a reason to weaken production guards:
+   - the first positive case submitted before the accepted initial loader/header observation had reconciled, and its request was correctly cancelled as stale; the U5 harness now uses the same `networkidle` readiness boundary as accepted U2 before opening the panel;
+   - the later fixture poll used synchronous `time.sleep`, starving synchronous Playwright routing callbacks; it now pumps Playwright events with `page.wait_for_timeout(20)` under the same bounded poll deadline.
+   Production Consultant auth/currentness/focus guards and the 30-second POST timeout are unchanged. Diagnostic output is privacy-bounded and allowlisted; no cookies, request bodies, actor/session IDs or private canaries are emitted.
+
+### Cumulative source/contract result
+
+1. F01–F09 are **CLOSED** on this exact head.
+2. Provider creation remains signed-in POST only and requires the explicit binding, valid policy, separate valid admission/identity keys and enabled Consultant. Guest/GET/SSR/off/config-invalid paths do not create provider/admission calls.
+3. Provider egress remains bounded to the submitted question and current public evidence/document projection. No raw Editor body, hidden/private record, profile/session/JWT/attachment payload, arbitrary provider URL, tools or model-authored link authority was introduced.
+4. Grounded output remains bounded plaintext; evidence IDs are untrusted model data; final citations are built server-side from current public sources and late session/disclosure/source checks remain authoritative.
+5. F04 query-specific direct replay isolation, F05 React Router 8.3 canonical path encoding and F06 durable owner-token/dispatch/reconciliation semantics remain intact.
+6. Semantic 0079→0080 schema comparison adds only `workers_ai_budget` and `workers_ai_attempts`; snapshot parent/journal, production manifest and table-level runtime privilege consumers are aligned. F07's nullable hashed `document_key` does not require a column-grant delta.
+7. No production Workers AI binding, secret, cron, traffic activation, persistent transcript or task #1/#3 implementation is part of U5.
+
+### Coordinator runtime evidence on the same exact head
+
+1. Main CI **#10130** / run `47000411793`: **SUCCESS**.
+   - accepted migration history guard: PASS;
+   - Lint: PASS (0 errors; one pre-existing unrelated unused eslint-disable warning);
+   - Typecheck: PASS;
+   - application Test: **262/262 files, 3521/3521 tests PASS**;
+   - production Build: PASS;
+   - UI preview build: PASS;
+   - migration metadata: PASS;
+   - Drizzle schema parity: PASS.
+2. Database job: **SUCCESS**.
+   - disposable PostgreSQL 17 + pgvector;
+   - **126/126 files, 2094/2094 tests PASS**;
+   - `forum-retrieval-index`: 35/35;
+   - `forum-retrieval-source`: 3/3;
+   - U5 real-PG provider lifecycle group PASS;
+   - production schema manifest parity: **79 public tables**;
+   - runtime privilege positive/negative probes, split-authority provisioning, credential diagnostics/recovery/bootstrap, Worker/Hyperdrive, Better Auth/Complaints, AccountState and Owner protected-resource smokes: PASS.
+   Expected negative-probe SQL errors in the PostgreSQL container log are not test failures; the owning probe steps completed SUCCESS.
+3. Dedicated **User AI U5 provider connected acceptance #4** / run `47000417512`: **SUCCESS**. The built production Worker + disposable PostgreSQL 17/pgvector + real Better Auth/repository/admission/currentness + Chromium path completed the full matrix with the explicit marker:  
+   `PASS: U5 connected production-composition, privacy, currentness, admission and replay`.
+4. The `run:acceptance` event also actually executed **22 acceptance workflows**, all SUCCESS; active=0, failures=0. This includes U2 Consultant, U4 retrieval and the path-matched auth/account/attachment/moderation/monitoring regressions. Skipped duplicate dispatches are not counted as evidence.
+5. PR head was re-read after completion and remained exactly `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; #416 remains open draft with no merge.
+
+### Decision
+
+**U5 coordinator PASS** on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`.
+
+- U1–U5 accepted stacked state is now the lower stage for U6.
+- #416 remains an intermediate stacked draft/no separate merge.
+- U6 is **unblocked** for Business-Лёва under the existing owner assignment.
+- U6 must remain repository/local-first and must not activate production provider binding, secret, cron or traffic without the separate owner/Stage-6 permission in the accepted plan.
+- Because Business-Лёва authored U5 and owns U6, he cannot serve as the final independent whole-feature reviewer. A different independent reviewer is required after U6 and coordinator whole-feature acceptance.
+
