@@ -182,7 +182,7 @@ export function createHyperdriveForumReader(
     readHelpSolutionsOpen: (filters) => read((repository) => repository.readHelpSolutionsOpen(filters)),
     readHelpSolutionsActive: (filters) => read((repository) => repository.readHelpSolutionsActive(filters)),
     readHelpSolutionsNeedsAttention: (filters, visibility) => read((repository) => repository.readHelpSolutionsNeedsAttention(filters, visibility)),
-    readHelpAttentionCases: (group, visibility, page) => read((repository) => repository.readHelpAttentionCases(group, visibility, page)),
+    readHelpAttentionCases: (group, visibility, page, mixedPage) => read((repository) => repository.readHelpAttentionCases(group, visibility, page, mixedPage)),
     readHelpAttentionCounts: (visibility) => read((repository) => repository.readHelpAttentionCounts(visibility)),
     readHelpSolutionsSolved: (filters) => read((repository) => repository.readHelpSolutionsSolved(filters)),
     readHelpSolutionsMine: (userId, filters) => read((repository) => repository.readHelpSolutionsMine(userId, filters)),
