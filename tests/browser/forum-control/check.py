@@ -1480,7 +1480,7 @@ def run():
         initial_decision = review["decision"]
         full_context = h_read("read_complaint_context", {"caseId": ha, "postId": "stage-h-case-a-post"})
         assert full_context["id"] == "stage-h-case-a-post" and full_context["topicId"] == "stage-h-case-a"
-        assert full_context["source"]["id"] == "stage-h-case-a-revision"
+        assert full_context["source"]["revisionId"] == "stage-h-case-a-revision"
         assert full_context["source"]["originalContent"] == "stage-h-case-a-private-evidence"
         resolved_cases = h_read("list_resolved_complaints", {})
         assert any(c["id"] == ha and c["outcome"] == "confirmed" and c["sourceLocale"] == "en" for c in resolved_cases["cases"])
