@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — Лена, M-01–M-07 aggregate cycle.** Независимый review Марка HOLD и верификация Миры подтвердили 7/7 current-task defects на исходном head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Лена исправляет весь пакет одним циклом в существующем #399; partial handoff запрещён. [Correction package](stages/FINAL-CORRECTION.md). Intermediate candidate `74cdc008daa0e85750741c48e1aa390af93c4ee0`: M-01–M-07 corrections and regression scenarios added (57/57 positive canonical reader coverage in source); M-01/M-04 regression evidence gaps addressed in source; remaining cumulative blast-radius audit before stable handoff; [Lena WIP](agents/lena.md). No handoff.
+**Final correction #399 — Лена, M-01–M-07 aggregate cycle.** Независимый review Марка HOLD и верификация Миры подтвердили 7/7 current-task defects на исходном head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Лена исправляет весь пакет одним циклом в существующем #399; partial handoff запрещён. [Correction package](stages/FINAL-CORRECTION.md). Intermediate candidate `bf50d5671333fb426eb66a9732527a890c6717f8`: M-01–M-07 corrections and regression scenarios added; cumulative same-class scan corrected mixed Attention signal pagination (208-signal regression); final native writer/receipt and regression consistency review pending; [Lena WIP](agents/lena.md). No handoff.
 
 ## Назначение
 
