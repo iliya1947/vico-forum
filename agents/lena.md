@@ -1,21 +1,16 @@
-# Лена — final correction handoff Мире
+# Лена — активное назначение
 
-Stable exact implementation #399 head: `bf50d5671333fb426eb66a9732527a890c6717f8`, base `c49897181388b4a78f8e8248dc6508551df576c4`. Rejected head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Aggregate correction and author source self-check completed; no open confirmed current-task findings in reviewed scope. **Not coordinator PASS or release acceptance.**
+**Final correction #399: FC-F01.**
 
-## Source map and evidence
+Исходный HOLD exact head: `bf50d5671333fb426eb66a9732527a890c6717f8`.
 
-1. M-01 — `task-tool-contract.ts` preserves both task-status variants under object root. `stage-c-contract.test.ts` checks all descriptors; real scope catalogs in `tests/browser/forum-control/check.py` use Draft202012Validator with pinned official MCP 2025-11-25 ListToolsResult schema closure, all five definitions verified equal to upstream blob c722dd45ba83610bec2b3f576a7658d5d6dc1553. Test-only pinned jsonschema 4.26.0 in browser workflow and upstream license included.
-2. M-02 — `canonical-reads.server.ts`, `overview-ingress.server.ts`: default fresh canonical resource revalidation, source/coverage/cursor/projection comparison, final grant admission before release; explicit aggregate observation exemptions. Both same-ID ordinary and status paths covered for deactivation and hide/restore; unchanged receipt retained.
-3. M-03 — `prepared-task.server.ts`, `preflight.server.ts`, `move-command.server.ts`: shared read/write structure dependency semantics, independent Move bulk, same-target and actual structure mutation still conflict/stale. Unit and connected regressions cover success and independent failure.
-4. M-04 — `read-projections.ts`, `canonical-reads.server.ts`, native `db/forum-repository.ts` and `db/hyperdrive-forum.ts`: reserve structural bytes, preserve identifiers/locales, descriptive truncation marked partial, topic native page retry 15/7/3/1. Browser fixtures check ordinary 17-post text exhaustion plus structural IDs whose first 15 alone occupy 70935 bytes; expected exact pages 7+10. Same-class mixed Attention case fixed: MCP selects native signal pagination 50+1, web topic-group default unchanged. Eight topics × 26 legitimate pending signals exercise 208-case complete traversal.
-5. M-05 — `db/authorization-repository.ts`, service/adapter and canonical reader/input contract: stable keyset 25 roles per page and per-page grants in one read snapshot, no full user catalog. Connected fixture verifies 201 custom role IDs, slugs, names and grants.
-6. M-06 — `read-result-limits.ts`, `request-store.server.ts`: known result/artifact overflow commits terminal conflict, no artifact/payload or effect. Database regression derives valid native 40-target manifests just below, at and above 262144 bytes, checks replay/status, no domain writes; separate UTF-8 result limit regression.
-7. M-07 — browser check/seed plus stage-c contract: 57/57 registry reader names have positive scenario in source; exact catalog-derived coverage guard excludes only planning/status and write inspections, not protected hidden readers. Verified characteristic assertions against native DTOs, all 12 Monitoring areas, infrastructure placeholder, Overview and History.
+Рабочий документ: [stages/FINAL-CORRECTION-FC-F01.md](../stages/FINAL-CORRECTION-FC-F01.md).
 
-## Final author source check
-
-Reviewed correction diff and impacted cumulative paths against product scope/PLAN and current PROJECT/PROJECT_STATE. Exact comparison against rejected head: 23 paths. Native domain writer implementations and write receipt/claim/reconciliation code unchanged by corrections (compared source lines, not prior CI). Checked closed 43-write registry/inspection admission and dispatch, account/complaint transaction adapters, native Move and structure effects, forum/Help/visibility/locale/solution receipt path, transaction rollback and receipt publication/projection; immutable task and dependency selectors; grant/session/token/recovery scope, transport HMAC/App/OIDC, budget, privacy and Stage-6 disabled composition. Checked new fixture IDs, timestamps/cooldown, role/page ordering, signed cursors, byte accounting and retained regression assertions. No additional confirmed defect found in final reviewed paths.
-
-**Verification boundary:** source review only. Compiler, tests, CI, connected acceptance not launched or analyzed by Lena. Actual schema validation, native runtime outcomes and complete positive coverage execution remain coordinator verification. Deployed Site/OAuth, $0 and conversational confirmation UX remain separate authorized Stage-6 gates. No merge or external activation.
-
-**Next — Mira:** whole-feature/correction source review on this exact head; only source-clean head receives coordinator CI and applicable connected/regression acceptance. After coordinator PASS, same head to Mark for independent whole-feature review.
+Требуемый результат:
+1. устранить FC-F01 в существующем PR #399: любой допустимый post с >200 attachments должен оставаться полностью читаемым через утверждённый `read_topic` contract без потери/дублирования identities;
+2. выбрать минимальное корректное решение самостоятельно, сохранив byte ceilings, privacy projection, deterministic continuation и обычные 0/1/200 cases;
+3. добавить regression через фактический canonical path с >200 attachments и провести same-class blast-radius check;
+4. если локального решения недостаточно и требуется существенный пересмотр публичного read contract/архитектуры — остановиться и вернуть техническую эскалацию вместо самовольного расширения scope;
+5. выполнить полный author source self-check FC-F01 diff/blast radius;
+6. не запускать coordinator CI/acceptance и не активировать Stage 6;
+7. передать Мире один новый stable exact #399 head, source map и фактически выполненные author checks.
