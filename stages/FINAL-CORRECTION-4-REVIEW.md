@@ -148,3 +148,38 @@ No additional current-task defect or future-groundwork item was found by this fi
 
 Next gate: Mira runs the applicable coordinator CI/connected acceptance on this same unchanged exact head. Any head change invalidates this source-clean gate for the affected scope.
 
+## Coordinator runtime gate — HOLD
+
+Runtime запускался только после aggregate SOURCE-CLEAN на unchanged exact #399 head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`.
+
+### Complete run census
+
+- Applicable connected/browser acceptance: **21 actual runs = 20 SUCCESS + 1 FAILURE**.
+- Failure: `Forum control local OAuth Chromium acceptance` run `47220319115`, job `144660533130`.
+- Main CI run `47220311503`: `database` job `144660505563` SUCCESS; `checks` job `144660505991` FAILURE at Lint.
+- Checks after Lint (Typecheck, Test, Build, UI-preview build, db:check, Drizzle parity) did not execute.
+- 22 opposite-label sibling workflow events were SKIPPED by their guards; two manual label-controller runs succeeded. No active run remains.
+- Stage 6 inactive.
+
+### FC5-01 — CONFIRMED current-task
+
+`pnpm lint` fails at `tests/browser/forum-control/worker-entry.ts:225:71`: `preserve-caught-error`. Final correction 4 added a `catch (error)` branch which throws `new Error("Missing write task identity")` without preserving the caught cause. This is deterministic correction-source failure, not infrastructure noise.
+
+### FC5-02 — CONFIRMED current-task
+
+The new category-source outage fixture monkeypatches `Client.prototype.query` and returns a rejected Promise directly for `forum_categories`. The actual `read_category` path uses `createHyperdriveAdminForum` with `pg.Pool`. The pinned dependency is `pg@8.23.0` / `pg-pool@3.14.0`; Pool query dispatch uses `client.query(..., callback)` and settles/releases the pool client through that callback. The fixture branch never calls it, so the artificial failure hangs the outer pooled query.
+
+Observed acceptance evidence is consistent and complete: execution passes `closed-read-preflight-immutable-task`, begins the first R3 outage replay, never reaches `r3-native-revalidation-outage-and-recovery`, then fails after the browser timeout while durable DB state remains at the six already-completed `read_ok` requests. No production/domain commit failure is established.
+
+Same-class scan across the Final correction 4 changed-path set found no second query-protocol monkeypatch; full lint output reports one blocking error. Runtime findings are therefore one aggregate pair, not an incomplete first-finding handoff.
+
+### Main drift during diagnosis
+
+Current main advanced from `999ff99eeaf3bbca320185ded793440b90c471a5` to `9cbe6e29471d9ad0239b8996380a484339201bc0` only by two added lines in `AGENT_LOGIC_ERRORS.md`. No implementation, contract, dependency or workflow source changed, so the exact-head source review and runtime diagnosis remain applicable.
+
+## Runtime verdict
+
+**HOLD.** Final correction 4 is source-closed at the domain/contract level, but exact head `cdf2cbd6…` is not coordinator-PASS because FC5-01 and FC5-02 block the required runtime gate.
+
+One aggregate correction is defined in [Final correction 5](FINAL-CORRECTION-5.md). No retry on the unchanged failed head is warranted.
+
