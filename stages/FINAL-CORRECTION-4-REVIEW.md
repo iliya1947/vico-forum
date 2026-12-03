@@ -90,3 +90,61 @@ Whole-feature coordinator review remains incomplete. Next pass is R3-04…R3-06.
 
 Whole-feature coordinator review remains incomplete. Next pass is R3-07, R3-08, R3-C01 plus the remaining correction/whole-feature blast-radius census. CI/acceptance remain prohibited until that final source pass is complete and the aggregate result is SOURCE-CLEAN.
 
+## Pass 3/3 — PASS
+
+### R3-07 — CLOSED source-level
+
+- Native retained Help duplicate-appeal cases explicitly emit `topicUnavailable: true` when the current duplicate topic is hidden, while setting `topicTitle: ""` and withholding the hidden original as `original: null`.
+- The canonical `read_attention_signals` projection carries the authoritative availability fact as an explicit boolean for every case: `topicUnavailable: item.topicUnavailable === true`.
+- The closed model-facing projection schema retains that boolean independently of display text. Text shortening/truncation can blank or shorten `topicTitle` but cannot manufacture or erase the availability marker.
+- Native regression source covers visible → hidden original → hidden duplicate → restored original/duplicate and asserts that hidden titles/original IDs are not leaked while the marker remains truthful.
+- Stage C projection regression covers long-title truncation and proves the boolean marker is invariant under the text byte budget.
+- No same-class Help availability/privacy defect confirmed.
+
+### R3-08 — CLOSED source-level
+
+- Private Owner profile keeps native History `coverage` metadata nested in `history` and uses `hasKnownHistoryGap` for top-level completeness.
+- A real native gap is defined by a validated numeric `count > 0`; a present metadata row with `count="0"` is not itself a gap.
+- Sessions-only continuation explicitly rereads target History coverage even when no History entries are re-emitted, so a known nonzero gap remains top-level `partial`.
+- Generic projection truncation/page partiality remains an independent top-level partial cause; the History predicate does not suppress it.
+- Database regression source checks count 0 → complete, count 1 → partial, sessions continuation with count 1 → partial, and recovery to count 0 → complete.
+- No same-class target/private History coverage defect confirmed.
+
+### R3-C01 — CLOSED source-level
+
+- `read_owner_history` and `read_owner_event_log` share the same `ownerHistory` helper and the same `hasKnownHistoryGap` predicate.
+- `readNativeHistoryCoverage` may truthfully expose an applicable metadata row with count 0, but top-level partial now depends on `BigInt(count) > 0n`.
+- Filter scopes that cannot include the known measure-appeal-moot gap receive no such coverage row.
+- Count > 0 remains partial; count 0 remains complete unless an independent page/projection partial cause applies.
+- No symmetric/global Owner History coverage residual confirmed.
+
+## Final whole-feature invariant census — PASS
+
+After the nine correction closures, the current exact head was re-censused against the accepted A–I/v1 invariants rather than treating correction closure as whole-feature closure:
+
+1. **Tool surface / no alternate backend.** Read, inspection, preparation, task/request status and write registries remain closed typed catalogs. No generic executor, arbitrary HTTP, shell or SQL model tool was introduced. Write input remains only `taskId/targetIndex/stepIndex`.
+2. **Owner/authentication/admission.** OAuth remains authorization-code + PKCE-bound, exact client/resource/redirect, exact bound Owner, live Better Auth session, persisted grant, current scopes and current client/resource registration. Actor/authority are server-derived; no conversational `confirmed` or model actor field enters server admission.
+3. **Private transport.** GitHub comments serialize only version/kind/ref/requestId opaque envelopes. Webhook admission verifies exact private repository/issue/App/bot/installation identities and raw HMAC before resolving an already registered request. Private content/args do not move through GitHub.
+4. **Preparation/confirmation boundary.** Inspections are read-only, `prepare_task` only accepts immutable inspection IDs, manifest digest covers grant/mode/full ordered targets, createdBy references require their in-target producer, and preparation cannot execute a write. Project instructions require the full concrete task and separate same-conversation Owner confirmation.
+5. **Dispatch/idempotency/task progression.** A task coordinate owns one canonical command. Later request IDs are aliases, not new attempts. Dependent failures stop that target; independent bulk targets remain independent. Status reads inspect existing state and cannot dispatch/resume a mutation.
+6. **Canonical domain writes.** Forum/Help/structure/Move, authorization/account/measures/registration and Complaints continue through their native preparation/writer/permission/CAS/History boundaries. Committed receipts are reconstructed from closed operation-specific effects; negative receipts expose only safe attempted identity.
+7. **Unknown/unavailable semantics.** Proven pre-registration refusal, pending delivery, ambiguous post-registration loss, verified negative receipts and retained status remain distinct. Unknown outcomes are not automatically retried.
+8. **Privacy/currentness.** Protected retained results require current admission and typed fresh revalidation before release. Current denial/source unavailability/projection change remain distinct; old protected payload is withheld on failed freshness proof.
+9. **Boundedness/$0.** Task-status page size is derived from the 50-subrequest bound; point measure/history and targeted authorization paths are bounded at their native query boundary. The apparent unbounded appeal list was separately checked: DB schema itself enforces unique per-measure ordinal and `ordinal between 1 and 3`, so the exact-measure appeal collection is physically bounded to three rows.
+10. **Stage 6 boundary.** Default production `createApplication()` supplies no forum-control ingress and returns private `404` for that path. No production secret, external binding, deploy or Stage-6 activation entered this correction.
+
+No additional current-task defect or future-groundwork item was found by this final census.
+
+## Aggregate coordinator source verdict
+
+**SOURCE-CLEAN / PASS** on exact #399 head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`.
+
+- R3-01…R3-08 and R3-C01: source-closed.
+- All three coordinator source passes: PASS.
+- Final current-v1 invariant census: PASS.
+- No new current-task blocker confirmed.
+- No Stage-6/future-groundwork change was pulled into the correction scope.
+- Coordinator CI/connected acceptance has **not** been run yet.
+
+Next gate: Mira runs the applicable coordinator CI/connected acceptance on this same unchanged exact head. Any head change invalidates this source-clean gate for the affected scope.
+
