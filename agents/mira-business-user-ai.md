@@ -343,3 +343,20 @@ Business-Мира repeated the complete cumulative U1–U6 source/contract/blast
 11. Business-Лёва owns one aggregate residual correction; no partial handoff. Preserve already closed mechanisms, fix F02-R1/F07-R1, scan same-class effects and repeat complete assembled author self-check before one stable #403 handoff.
 12. External Stage 6 remains inactive. **Информация не проверена:** live provider/account quota/plan, account logging/data-retention settings, real RU/HE/EN model quality/cost/token behavior and deployed Cloudflare/Neon runtime.
 
+## Final assembled whole-feature review 4 — HOLD / FINAL-F02-R2
+
+Reviewed exact #403 head: `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`. Current main: `a678051c0403d1734a2aab649b3458c987b4cf22`.
+
+Business-Мира repeated the assembled U1–U6 source/contract/blast-radius review after aggregate correction 3, including the complete 23-file correction delta, all three new cumulative paths, reverse consumers, native loader/UI/DB boundaries, previous source-closed classes and anti-confirmation checks. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md).
+
+1. **Decision: HOLD.**
+2. **FINAL-F07-R1 CLOSED:** Editor serializes only loader-proven current public tag keys; new/private/hidden-only draft values stay local; server revalidates before retrieval and again in final shared snapshot; overflow/outage is unknown/fail-closed.
+3. **FINAL-F01-R1/F03/F04/F05/F06 remain CLOSED:** correction does not reopen coherent pre-egress, exact-head workflow, personal-state, best-answer or structure-ranking contracts.
+4. Direct FINAL-F02-R1 label/create-overpromise is corrected: category is identified as category, uses browse wording, and is not rewritten to direct-create instruction.
+5. **FINAL-F02-R2 OPEN:** a matched category with zero usable child sections is still returned as placement/no-hit browse destination. With create permission this is a dead end: CategoryView has no composer and there is no child section, violating D-31/PLAN requirement for an available creation path.
+6. Same-class final-currentness gap is part of F02-R2: late `1 usable section → 0` with unchanged category ID/name leaves the same DTO card, so current equality does not prove destination usability.
+7. No other independent blocking source defect remained after the completed correction/blast-radius/negative pass.
+8. Final coordinator CI/acceptance was **not launched**.
+9. Business-Лёва owns one complete FINAL-F02-R2 correction/self-check cycle; no partial handoff. Preserve all source-closed mechanisms, cover no-hit/contextual allow+deny and late 1→0 usability transition, then hand one stable exact #403 head to Business-Мира.
+10. External Stage 6 remains inactive. **Информация не проверена:** live provider/account quota/plan, account logging/data-retention settings, real RU/HE/EN model quality/cost/token behavior and deployed Cloudflare/Neon runtime.
+
