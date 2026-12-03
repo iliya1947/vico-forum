@@ -17,6 +17,7 @@ import { classifyReadFailure, ReadRejected, type ReadFailure, type createCanonic
 import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import type { ForumControlGrant } from "./delegation-admission.server";
+import { hasIncompatibleOwnTaskEffects } from "./causal-preparation.server";
 import { readPreparedTask, taskDependenciesConflict, forumStructureReadDependency, type TaskSnapshot as Snapshot, type PreparedStep as Step, type PreparedTarget as Target, type PreparedManifest as Manifest } from "./prepared-task.server";
 
 type Args = Record<string, unknown>;
@@ -396,6 +397,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
             taskDependenciesConflict(previous.dependencies, current.dependencies) || reference?.inspectionId === previous.inspectionId ? [index] : []);
           steps.push({ ...step, ...(after.length ? { after } : {}) });
         }
+        if (hasIncompatibleOwnTaskEffects(steps)) throw conflict("incompatible-task-sequence");
         currentGroupResources.forEach(key => priorGroupResources.add(key));
         targets.push({ targetIndex, steps });
       }
