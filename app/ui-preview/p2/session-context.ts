@@ -911,7 +911,7 @@ export function createP2AuthSessionFlow(
         context.set(registrationSettingsContext, capabilities.registrationSettings);
         context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
         context.set(userPrivacyContext, capabilities.userPrivacy);
-        context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence, complaints.isParticipant, context.get(authorizationContext), measures.assertRestriction));
+        context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence, complaints.isParticipant, context.get(authorizationContext), measures.assertRestriction, profile.publication));
         const attachmentCapabilities = attachments.forRequest(currentActor, assertActive, measures.assertRestriction);
         const store = attachmentCapabilities.store;
         context.set(forumAttachmentStoreContext, {
