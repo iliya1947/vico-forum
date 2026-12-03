@@ -360,3 +360,15 @@ Business-Мира repeated the assembled U1–U6 source/contract/blast-radius re
 9. Business-Лёва owns one complete FINAL-F02-R2 correction/self-check cycle; no partial handoff. Preserve all source-closed mechanisms, cover no-hit/contextual allow+deny and late 1→0 usability transition, then hand one stable exact #403 head to Business-Мира.
 10. External Stage 6 remains inactive. **Информация не проверена:** live provider/account quota/plan, account logging/data-retention settings, real RU/HE/EN model quality/cost/token behavior and deployed Cloudflare/Neon runtime.
 
+
+
+## Прямое правило владельца — квалификация findings через Business-Лёву
+
+Прямая инструкция владельца от 03.12.2026:
+
+1. Business-Мира больше не присваивает самостоятельно найденному состоянию статус «дефект».
+2. Каждый новый потенциальный finding сначала передаётся Business-Лёве на техническую квалификацию.
+3. Business-Лёва обязан явно ответить: **дефект это или не дефект**; если дефект — **почему именно**, с привязкой к действующему контракту/текущему scope и фактическому поведению.
+4. До такой квалификации Business-Мира описывает наблюдение только как потенциальную проблему/вопрос и не оформляет его как blocking defect, correction package или основание для HOLD из-за дефекта.
+5. Future-proofing, запас на будущую активацию/расширение и профилактическое усиление отдельно маркируются и не считаются дефектом без указанной квалификации Business-Лёвы.
+6. Это правило применяется к дальнейшим coordinator/final reviews User AI #403/#400 до прямой отмены или изменения владельцем.
