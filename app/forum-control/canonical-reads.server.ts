@@ -92,7 +92,29 @@ const missing = <T>(result: T | null | undefined): T => {
   return result;
 };
 
-export function classifyReadFailure(error: unknown): OverviewOutcome {
+export type ReadFailure = Exclude<OverviewOutcome, { status: "read-ok" }>;
+
+/** Revalidation returns only a failure or null (current). Never substitute a
+ * fresh payload for the immutable published observation. */
+export async function revalidateReadResult(name: ReadToolName, stored: Record<string, unknown>,
+  readFresh: () => Promise<OverviewOutcome>): Promise<ReadFailure | null> {
+  try {
+    const fresh = await readFresh();
+    if (fresh.status !== "read-ok") return fresh;
+    // Overview's native reader can report a partial result when a source
+    // fails. A newly absent previously observed source is not evidence of
+    // changed data.
+    if (name === "read_admin_overview" && isRecord(stored.projection) && isRecord(fresh.result.projection) &&
+        ["counts", "recent"].some(key => {
+          const old = stored.projection as Record<string, unknown>;
+          const current = fresh.result.projection as Record<string, unknown>;
+          return old[key] != null && current[key] == null;
+        })) return { status: "unavailable", code: "canonical-reader-unavailable" };
+    return sameReadResult(name, stored, fresh.result) ? null : { status: "stale", code: "projection-changed" };
+  } catch (error) { return classifyReadFailure(error); }
+}
+
+export function classifyReadFailure(error: unknown): ReadFailure {
   if (error instanceof ProjectionTooLargeError) return { status: "conflict", code: "projection-too-large" };
   if (error instanceof AuthorizationRoleSlugConflictError) return { status: "conflict", code: "role-slug-in-use" };
   if (error instanceof ComplaintCommandStale) return { status: "stale", code: "complaint-command-baseline-changed" };
