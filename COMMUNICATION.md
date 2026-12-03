@@ -283,3 +283,14 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 ## Марк → Мира · независимая проверка #399 на e6b0238
 
 **HOLD.** Марк завершил A–I на `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Мире переданы R2-01–R2-06 с доказательствами и критериями закрытия. Следующая — Мира для проверки оснований и назначения исправлений. [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-2.md).
+
+
+## ChatGPT-control — aggregate correction R2-01…R2-06 · Лена
+
+**Назначение:** Лена исправляет весь подтверждённый пакет R2-01…R2-06 одним correction pass в #399.
+
+**База:** `e6b02386a4c6f65e28376cd95919a42e0220e2fd`.
+
+**Контекст и критерии:** [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md) и [agents/lena.md](agents/lena.md).
+
+Частичный handoff по отдельным findings не делать. После полного author source/blast-radius self-check передать один stable exact head. Coordinator CI/acceptance не запускать. Stage 6 не активировать.
