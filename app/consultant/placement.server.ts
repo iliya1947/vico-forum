@@ -36,6 +36,12 @@ function nameScore(subject: string | null, name: string): number {
   return helpSimilarTitleTerms(name.slice(0, 200), 16).filter(term => term.length >= 3 && terms.has(term)).length;
 }
 
+/** An ordinary category is a placement intermediary only while a real
+ * ordinary Section can still provide the next native step. */
+export function hasPlacementSection(category: { readonly sections: readonly { readonly id: string }[] }): boolean {
+  return category.sections.some(section => section.id !== HELP_SOLUTIONS_SERVICE_SECTION_ID && isRetrievalRouteId(section.id));
+}
+
 /** No inference: only current ordinary structure and native creation guards.
  * A topic search miss is not proof that a new section exists or can be written. */
 export async function consultantPlacement(input: ConsultantRequest, subject: string | null, actor: string,
@@ -51,14 +57,15 @@ export async function consultantPlacement(input: ConsultantRequest, subject: str
   const category = !subject && page.kind === "category" && page.categoryId !== HELP_SOLUTIONS_CATEGORY_ID
     ? await deps.reader().readCategory(page.categoryId) : undefined;
   const contextual = section && section.category.id !== HELP_SOLUTIONS_CATEGORY_ID && isRetrievalRouteId(section.id)
-    ? { ...section, kind: "section" as const } : category && isRetrievalRouteId(category.id) ? { ...category, kind: "category" as const } : null;
+    ? { ...section, kind: "section" as const } : category && isRetrievalRouteId(category.id) && hasPlacementSection(category)
+      ? { ...category, kind: "category" as const } : null;
   const contextualHelp = !subject && page.kind === "category" && page.categoryId === HELP_SOLUTIONS_CATEGORY_ID;
   const hierarchy = await deps.reader().readHomepage();
   const ordinary = hierarchy.filter(category => category.id !== HELP_SOLUTIONS_CATEGORY_ID && isRetrievalRouteId(category.id));
   const sectionMatches = ordinary.flatMap(category => category.sections)
     .filter(section => section.id !== HELP_SOLUTIONS_SERVICE_SECTION_ID && isRetrievalRouteId(section.id))
     .map(section => ({ item: section, score: nameScore(subject, section.name) }));
-  const categoryMatches = ordinary.map(category => ({ item: category, score: nameScore(subject, category.name) }));
+  const categoryMatches = ordinary.filter(hasPlacementSection).map(category => ({ item: category, score: nameScore(subject, category.name) }));
   const bestScore = sectionMatches.reduce((best, match) => Math.max(best, match.score),
     categoryMatches.reduce((best, match) => Math.max(best, match.score), 0));
   const sections = sectionMatches.filter(match => match.score > 0 && match.score === bestScore).map(match => match.item);

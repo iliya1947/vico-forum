@@ -212,8 +212,8 @@ try:
             assert not any(card["labelKey"] == "retrievalSuggestedTag" for card in data["cards"])
             page.keyboard.press("Escape")
 
-        # A category is an intermediate browse page for zero/one/many sections,
-        # regardless of native create permission. Follow each actual destination.
+        # Nonempty categories remain browse intermediaries. Empty categories
+        # lead to existing Help; follow the actual native creation/read-only UI.
         for create in (True, False):
             if create:
                 sql("delete from authz_user_permission_overrides where user_id=$1 and permission_key='forum.topic.create'", [actor])
@@ -223,16 +223,28 @@ try:
                 page.goto(base + "/en/")
                 page.locator("button.consultant-launcher").click()
                 data, _ = ask(page, "Find a topic about " + category["name"])
-                assert data["notice"] == "no-match-read"
                 card = data["cards"][0]
-                assert card["labelKey"] == "categoryLabel"
-                assert card["instructionKey"] == "consultantCategoryBrowse"
-                assert card["href"] == "/en/categories/" + category["id"]
+                if category["count"]:
+                    assert data["notice"] == "no-match-read"
+                    assert card["labelKey"] == "categoryLabel"
+                    assert card["instructionKey"] == "consultantCategoryBrowse"
+                    assert card["href"] == "/en/categories/" + category["id"]
+                else:
+                    assert data["notice"] == ("no-match" if create else "no-match-read")
+                    assert card["labelKey"] == "helpSolutionsHeading"
+                    assert card["instructionKey"] == ("consultantPlacement" if create else "helpSolutionsIntro")
+                    assert card["href"] == "/en/categories/help-solutions"
                 page.locator('dialog.consultant-panel a[href="' + card["href"] + '"]').click()
                 expect(page).to_have_url(base + card["href"])
-                expect(page.locator("#create-topic, #help-question-create-form")).to_have_count(0)
-                for i in range(category["count"]):
-                    expect(page.locator('a[href="/en/sections/' + category["id"] + '-child-' + str(i) + '"]').first).to_be_visible()
+                if category["count"]:
+                    expect(page.locator("#create-topic, #help-question-create-form")).to_have_count(0)
+                    for i in range(category["count"]):
+                        expect(page.locator('a[href="/en/sections/' + category["id"] + '-child-' + str(i) + '"]').first).to_be_visible()
+                elif create:
+                    page.locator(".help-solutions-ask-toggle").click()
+                    expect(page.locator("#help-question-create-form")).to_be_visible()
+                else:
+                    expect(page.locator(".help-solutions-ask-toggle, #help-question-create-form")).to_have_count(0)
         sql("delete from authz_user_permission_overrides where user_id=$1 and permission_key='forum.topic.create'", [actor])
 
         assert not external, "Unexpected browser egress"

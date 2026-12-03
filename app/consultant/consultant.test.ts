@@ -521,20 +521,117 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect((await ask(env, "Find a topic about EPIPE", { kind: "none" }, { clarifyIntent: "discovery" })).cards[0].href).toBe("/en/topics/answered");
     expect((await ask(env, "Where are my bookmarks?", { kind: "none" }, { clarifyIntent: "placement" })).cards[0].href).toBe("/en/bookmarks");
   });
+  function placementCategory(count: number) {
+    return { id: "only-category", name: "Database Workloads", sectionCount: count, topicCount: 0, messageCount: 0,
+      sections: Array.from({ length: count }, (_, i) => ({ id: "child-" + i, name: "Child " + i, topicCount: 0, messageCount: 0 })) };
+  }
+  function contextualCategory(env: ReturnType<typeof setup>, count: number) {
+    env.readCategory.mockResolvedValue(placementCategory(count) as unknown as Awaited<ReturnType<ForumReader["readCategory"]>>);
+    env.readHomepage.mockResolvedValue([placementCategory(count)]);
+  }
   it.each([0, 1, 2].flatMap(count => [true, false].map(create => ({ count, create }))))(
-    "represents category-only placement truthfully (sections=$count, create=$create)", async ({ count, create }) => {
+    "uses only usable category placement (sections=$count, create=$create)", async ({ count, create }) => {
       const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
-      env.readHomepage.mockResolvedValue([{ id: "only-category", name: "Database Workloads", sectionCount: count, topicCount: 0, messageCount: 0,
-        sections: Array.from({ length: count }, (_, i) => ({ id: "child-" + i, name: "Child " + i, topicCount: 0, messageCount: 0 })) }]);
+      contextualCategory(env, count);
       const result = await ask(env, "Find a topic about Database Workloads");
-      expect(result.cards[0]).toMatchObject({ labelKey: "categoryLabel", href: "/en/categories/only-category",
-        instructionKey: "consultantCategoryBrowse" });
-      expect(result.notice).toBe("no-match-read");
-      expect(result.cards[0].labelKey).not.toBe("retrievalSuggestedSection");
+      expect(result.cards[0]).toMatchObject(count ? {
+        labelKey: "categoryLabel", href: "/en/categories/only-category", instructionKey: "consultantCategoryBrowse",
+      } : { labelKey: "helpSolutionsHeading", href: "/en/categories/help-solutions",
+        instructionKey: create ? "consultantPlacement" : "helpSolutionsIntro" });
+      expect(result.notice).toBe(!count && create ? "no-match" : "no-match-read");
     });
+  it.each([true, false])("does not reuse an empty category for contextual placement (create=%s)", async create => {
+    const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
+    contextualCategory(env, 0);
+    const result = await ask(env, "Where should I post my question?", { kind: "category", categoryId: "only-category" });
+    expect(result.cards[0].href).toBe("/en/categories/help-solutions");
+    expect(result.notice).toBe("clarify");
+    expect(result.clarification).toBe("placement");
+    expect(result.cards[0].instructionKey).toBe("helpSolutionsIntro");
+    const next = await ask(env, "this question", { kind: "category", categoryId: "only-category" }, { clarifyIntent: "placement" });
+    expect(next.cards[0].href).toBe("/en/categories/help-solutions");
+    expect(next.notice).not.toBe("clarify");
+    if (!create) expect(next.cards[0].instructionKey).not.toBe("consultantPlacement");
+  });
+  it("does not let an empty category mask a usable section", async () => {
+    const env = setup(); withRetrieval(env, []);
+    env.readHomepage.mockResolvedValue([placementCategory(0), { id: "other", name: "Development", sectionCount: 1, topicCount: 0, messageCount: 0,
+      sections: [{ id: "database", name: "Database", topicCount: 0, messageCount: 0 }] }]);
+    const result = await ask(env, "Find a topic about Database Workloads");
+    expect(result.cards[0].href).toBe("/en/sections/database");
+  });
+  it("bounds clarification when an unusable exact category leaves ambiguous usable destinations", async () => {
+    const env = setup(); withRetrieval(env, []);
+    env.readHomepage.mockResolvedValue([placementCategory(0),
+      { ...placementCategory(1), id: "queries", name: "Database Queries", sections: [{ id: "query-child", name: "Child", topicCount: 0, messageCount: 0 }] },
+      { ...placementCategory(1), id: "transactions", name: "Database Transactions", sections: [{ id: "tx-child", name: "Child", topicCount: 0, messageCount: 0 }] }]);
+    const result = await ask(env, "Find a topic about Database Workloads");
+    expect(result.notice).toBe("clarify");
+    expect(result.clarification).toBe("discovery");
+    expect(result.cards[0].href).toBe("/en/categories/help-solutions");
+    const next = await ask(env, "Database Workloads", { kind: "none" }, { clarifyIntent: result.clarification });
+    expect(next.notice).not.toBe("clarify");
+    expect(next.cards[0].href).toBe("/en/categories/help-solutions");
+  });
+  it.each(["no-hit", "contextual"].flatMap(mode => [true, false].flatMap(create => [0, 1].map(remaining => ({ mode, create, remaining })))))(
+    "rechecks category usability before output (mode=$mode, create=$create, remaining=$remaining)", async ({ mode, create, remaining }) => {
+      const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
+      const initial = placementCategory(remaining ? 2 : 1), current = placementCategory(remaining);
+      env.readHomepage.mockResolvedValueOnce([initial]).mockResolvedValue([current]);
+      env.readCategory.mockResolvedValueOnce(initial as unknown as Awaited<ReturnType<ForumReader["readCategory"]>>)
+        .mockResolvedValue(current as unknown as Awaited<ReturnType<ForumReader["readCategory"]>>);
+      const result = await ask(env, mode === "no-hit" ? "Find a topic about Database Workloads" : "Where should I post my question?",
+        mode === "no-hit" ? { kind: "none" } : { kind: "category", categoryId: "only-category" });
+      expect(env.readHomepage).toHaveBeenCalledTimes(2);
+      expect(result.cards.some(card => card.href === "/en/categories/only-category")).toBe(remaining > 0);
+      if (!remaining) {
+        expect(result.kind).toBe("fallback");
+        expect(result.cards.every(card => ["/en", "/en/search", "/en/categories/help-solutions"].includes(card.href))).toBe(true);
+        expect(result.notice).toBeUndefined();
+      }
+    });
+  it.each(["How do I ask a question?", "New topic"].flatMap(question => [true, false].flatMap(create => ["contextual", "named"].map(mode => ({ question, create, mode })))))(
+    "keeps native create navigation out of empty categories (question=$question, create=$create, mode=$mode)", async ({ question, create, mode }) => {
+      const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
+      contextualCategory(env, 0);
+      const result = await ask(env, question + (mode === "named" ? " Database Workloads" : ""),
+        mode === "contextual" ? { kind: "category", categoryId: "only-category" } : { kind: "none" });
+      expect(result.cards.some(card => card.href === "/en/categories/only-category")).toBe(false);
+      expect(result.cards.some(card => card.href === "/en/categories/help-solutions")).toBe(true);
+      if (!create) expect(result.cards.some(card => card.instructionKey === "consultantPlacement")).toBe(false);
+    });
+  it.each(["How do I ask a question?", "New topic"].flatMap(question => ["contextual", "named"].flatMap(mode => [0, 1].map(remaining => ({ question, mode, remaining })))))(
+    "rechecks native create category usability (question=$question, mode=$mode, remaining=$remaining)", async ({ question, mode, remaining }) => {
+      const env = setup(); withRetrieval(env, []);
+      const initial = placementCategory(remaining ? 2 : 1), current = placementCategory(remaining);
+      env.readHomepage.mockResolvedValueOnce([initial]).mockResolvedValue([current]);
+      env.readCategory.mockResolvedValueOnce(initial as unknown as Awaited<ReturnType<ForumReader["readCategory"]>>)
+        .mockResolvedValue(current as unknown as Awaited<ReturnType<ForumReader["readCategory"]>>);
+      const result = await ask(env, question + (mode === "named" ? " Database Workloads" : ""),
+        mode === "contextual" ? { kind: "category", categoryId: "only-category" } : { kind: "none" });
+      expect(mode === "contextual" ? env.readCategory : env.readHomepage).toHaveBeenCalledTimes(2);
+      expect(result.cards.some(card => card.href === "/en/categories/only-category")).toBe(remaining > 0);
+    });
+  it.each([true, false].flatMap(create => ["contextual", "named"].map(mode => ({ create, mode }))))(
+    "preserves explicit empty-category browsing (create=$create, mode=$mode)", async ({ create, mode }) => {
+      const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
+      contextualCategory(env, 0);
+      const result = await ask(env, mode === "contextual" ? "Open this category" : "Open category Database Workloads",
+        mode === "contextual" ? { kind: "category", categoryId: "only-category" } : { kind: "none" });
+      expect(result.cards[0]).toMatchObject({ href: "/en/categories/only-category", instructionKey: "consultantCategoryBrowse" });
+    });
+  it.each(["no-hit", "contextual"])("retains AP-10 denial at an empty placement category (%s)", async mode => {
+    const env = setup({ restrictions: ["topics.create"] }); withRetrieval(env, []);
+    contextualCategory(env, 0);
+    const result = await ask(env, mode === "no-hit" ? "Find a topic about Database Workloads" : "Where should I post my question?",
+      mode === "no-hit" ? { kind: "none" } : { kind: "category", categoryId: "only-category" });
+    expect(result.cards[0].href).toBe("/en/categories/help-solutions");
+    expect(result.cards.some(card => card.instructionKey === "consultantPlacement")).toBe(false);
+    expect(result.notice).not.toBe("no-match");
+  });
   it("rechecks category-only placement in the final native view", async () => {
     const env = setup(); withRetrieval(env, []);
-    const category = { id: "only-category", name: "Database Workloads", sectionCount: 0, topicCount: 0, messageCount: 0, sections: [] };
+    const category = placementCategory(1);
     env.readHomepage.mockResolvedValueOnce([category]).mockResolvedValue([{ ...category, name: "Renamed elsewhere" }]);
     const result = await ask(env, "Find a topic about Database Workloads");
     expect(result.cards.some(card => card.href === "/en/categories/only-category")).toBe(false);

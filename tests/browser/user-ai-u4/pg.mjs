@@ -71,7 +71,7 @@ try {
           expectedVisibilityVersion: 0, expectedRevisionId: hidden.titleRevisionId, reason: "Disposable hidden-only tag fixture" });
         await client.query("delete from authz_user_permission_overrides where user_id=$1 and permission_key='forum.content.visibility.manage'", [input.author]);
         const categories = [];
-        for (const [count, name] of [[0, "Storage Atlas Zero"], [1, "Storage Atlas One"], [2, "Storage Atlas Many"]]) {
+        for (const [count, name] of [[0, "Database Workloads"], [1, "Rendering Engines"], [2, "Container Systems"]]) {
           const id = input.prefix + "-category-" + count;
           await forum.createCategory({ id, name });
           for (let i = 0; i < count; i++) await forum.createSection({ id: id + "-child-" + i, categoryId: id, name: "Child " + i });

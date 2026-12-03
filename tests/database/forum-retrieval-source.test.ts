@@ -1,3 +1,11 @@
+import { consultantPlacement } from "../../app/consultant/placement.server";
+import type { ConsultantDependencies } from "../../app/consultant/dependencies.server";
+import type { NavigationEvidenceCheck } from "../../app/consultant/discovery.server";
+import { projectDisclosure } from "../../app/consultant/disclosure.server";
+import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
+import { PostgresStructureWriter } from "../../db/forum-structure";
+import { createAuthorizationCapability } from "../../db/authorization-service";
+import { PostgresAuthorizationRepository } from "../../db/authorization-repository";
 import { readFile, readdir } from "node:fs/promises";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { Client, Pool } from "pg";
@@ -157,4 +165,39 @@ it("bounds the native public tag directory without admitting hidden-only or unus
   await expect(repository.readTags(0)).rejects.toBeInstanceOf(RangeError);
   await client.query("update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=now() where id=$1", [visible.topicId]);
   expect((await repository.readTags()).some(tag => tag.key === "public-r3")).toBe(false);
+});
+
+
+it("rechecks category placement after canonical last-section moves without changing category identity", async () => {
+  const { actorId } = await seed();
+  await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.structure.manage','allow')", [actorId]);
+  const authorization = createAuthorizationCapability(new PostgresAuthorizationRepository(pool));
+  const writer = new PostgresStructureWriter(pool, authorization);
+  const categoryId = crypto.randomUUID(), children = [crypto.randomUUID(), crypto.randomUUID()];
+  await repository.createCategory({ id: categoryId, name: "Placement Proof" });
+  for (const id of children) await repository.createSection({ id, categoryId, name: "Child" });
+  const resolved = await authorization.forUser(actorId).resolve();
+  const disclosure = projectDisclosure(resolved, false);
+  expect(disclosure.permissions.has("forum.topic.create")).toBe(true);
+  const deps = { locale: () => "en", reader: () => repository, restrictions: async () => new Set() } as unknown as ConsultantDependencies;
+  const input = { consultationId: crypto.randomUUID(), turnId: crypto.randomUUID(), question: "Find a topic about Placement Proof", page: { kind: "none" as const } };
+  let proof!: NavigationEvidenceCheck;
+  const result = await consultantPlacement(input, "Placement Proof", actorId, disclosure, deps, true, check => { proof = check; });
+  expect(result.cards[0].href).toBe("/en/categories/" + categoryId);
+  // The real native readers supply the candidate/final views; no provider or
+  // account-fence behavior is replaced by this focused destination predicate test.
+  const snapshot: ForumOutputSnapshot = { authorization: resolved, restrictions: new Set(), reader: repository,
+    publicSources: ids => readPublicRetrievalSources(database, ids) };
+  expect(await proof(snapshot)).toBe(true);
+  for (const [index, sectionId] of children.entries()) {
+    const version = (await client.query("select version::text from forum_structure_state where id=1")).rows[0].version;
+    await writer.moveSection(actorId, sectionId, { expectedCategoryId: categoryId, targetCategoryId: "retrieval-category", expectedStructureVersion: version });
+    const category = await repository.readCategory(categoryId);
+    expect(category).toMatchObject({ id: categoryId, name: "Placement Proof" });
+    expect(category!.sections).toHaveLength(1 - index);
+    expect(await proof(snapshot)).toBe(index === 0);
+  }
+  const current = await consultantPlacement(input, "Placement Proof", actorId, disclosure, deps, true);
+  expect(current.cards[0]).toMatchObject({ href: "/en/categories/help-solutions", instructionKey: "consultantPlacement" });
+  expect(current.notice).toBe("no-match");
 });
