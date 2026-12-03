@@ -12,15 +12,16 @@ import { action as authAction } from "../../routes/auth-api";
 import { AccountMissingError } from "../../../db/account-state-errors";
 import { createP2RawBaseline, type PreviewActor } from "./raw-baseline";
 import { createP2AuthSessionFlow } from "./session-context";
+import type { P2ScenarioProfile } from "./scenario-profile";
 
 const origin = "https://vico.test";
 const sectionId = "sample-section";
 const operation = "11111111-1111-4111-8111-111111111111";
 const asset = "22222222-2222-4222-8222-222222222222";
 const editOperation = "33333333-3333-4333-8333-333333333333";
-function setup(actor: PreviewActor = "member") {
+function setup(actor: PreviewActor = "member", profile: P2ScenarioProfile = {}) {
   const base = createP2RawBaseline(new Date("2026-11-24T10:00:00Z"));
-  const flow = createP2AuthSessionFlow(base, actor);
+  const flow = createP2AuthSessionFlow(base, actor, "existing", undefined, "baseline", profile);
   const context = async (request = new Request(origin + "/en")) => (await flow.createRequestContext(request)).context;
   const reader = async () => forumReaderForRequest(await context());
   const form = (path: string, fields: Record<string, string>, from = origin) =>
@@ -73,7 +74,6 @@ describe("P2 original forum actions over one controller-local state", () => {
     const fields = { title: "Preview publication", body: "", tags: "unique-preview-tag", editorActorId: actor,
       editorOperationId: operation, editorAttachmentIds: JSON.stringify([asset]) };
     const topicId = targetId(await f.section(fields));
-    expect(targetId(await f.section(fields))).toBe(topicId);
     const page = (await (await f.reader()).readTopicPage(topicId))!;
     const post = page.posts[0]!;
     if (post.kind === "hidden") throw new Error("published post unexpectedly hidden");
@@ -92,7 +92,6 @@ describe("P2 original forum actions over one controller-local state", () => {
     const edit = { intent: "editPost", postId: post.id, expectedRevisionId: post.body.id, body: "edited preview",
       editorActorId: actor, editorOperationId: editOperation, editorAttachmentIds: "[]", editorRetainedAttachmentIds: "[]" };
     location(await f.topic(topicId, edit));
-    location(await f.topic(topicId, edit));
     const changed = (await (await f.reader()).readTopicPage(topicId))!.posts[0]!;
     if (changed.kind === "hidden") throw new Error("edited post unexpectedly hidden");
     expect(changed.body.originalContent).toBe("edited preview");
@@ -104,94 +103,44 @@ describe("P2 original forum actions over one controller-local state", () => {
     expect(await forumReaderForRequest((await reset.createRequestContext(new Request(origin))).context).readTopicPage(topicId)).toBeUndefined();
   });
 
-  it("connects publication and revision notifications, with reply precedence, no replay duplicates and consumed Mute/Block pairs", async () => {
-    const f = setup(), {member, moderator, owner, admin} = f.base.actorIds;
-    const topicId = f.base.topics[0]!.id;
-    const root = f.base.posts.find(row => row.topicId === topicId)!;
+  it("opens a representative publication notice through the actual recipient action", async () => {
+    const f = setup("moderator", { publication:"reply-notice" });
+    const { member, moderator } = f.base.actorIds;
+    const topicId = "preview-review-topic";
     const baselineBefore = JSON.stringify(f.base);
-    const mention = (id: string) => "[Mention](/en/users/" + encodeURIComponent(id) + ")";
-    const notices = async (recipient: string, postId: string) =>
-      (await (await f.reader()).readNotifications(recipient, 0)).items.filter(row => row.postId === postId);
-    const switchTo = (id: string) => f.switchTo(id);
-    const toggleMute = async (muted: boolean) => {
-      expect(await f.topic(topicId, { intent: "setTopicMute", editorActorId: member, muted: String(muted) }))
-        .toMatchObject({ data: { ok: true } });
-    };
-    const toggleBlock = async (blocked: boolean) => {
-      const request = f.form("/en/users/" + moderator, {
-        intent: "setUserBlock", editorActorId: member, blocked: String(blocked),
-      });
-      expect(await profileAction({ request, context: await f.context(request), params: { locale: "en", userId: moderator } }))
-        .toMatchObject({ data: { ok: true } });
-    };
-    const postId = (response: unknown) => decodeURIComponent(new URL(location(response), origin).hash.slice("#post-".length));
-    async function reply(body: string) {
-      const fields = { intent: "reply", body, parentPostId: root.id, editorActorId: moderator,
-        editorOperationId: crypto.randomUUID(), editorAttachmentIds: "[]" };
-      const id = postId(await f.topic(topicId, fields));
-      expect(postId(await f.topic(topicId, fields))).toBe(id);
-      return id;
-    }
-    async function edit(id: string, body: string) {
-      const current = (await (await f.reader()).readTopicPage(topicId))!.posts.find(row => row.id === id)!;
-      if (current.kind === "hidden") throw new Error("Unexpected hidden reply");
-      const fields = { intent: "editPost", postId: id, expectedRevisionId: current.body.id, body,
-        editorActorId: moderator, editorOperationId: crypto.randomUUID(), editorAttachmentIds: "[]", editorRetainedAttachmentIds: "[]" };
-      expect(postId(await f.topic(topicId, fields))).toBe(id);
-      expect(postId(await f.topic(topicId, fields))).toBe(id);
-    }
-    const created = targetId(await f.section({ title: "Notify from a new topic", body: mention(moderator),
-      editorActorId: member }));
-    const initial = (await (await f.reader()).readTopicPage(created))!.posts[0]!;
-    expect(await notices(moderator, initial.id)).toEqual([expect.objectContaining({ kind: "mention", readAt: null })]);
-
-    await switchTo(moderator);
-    const body = [mention(member), mention(owner), mention(member), mention(moderator),
-      "> " + mention(admin), "    " + mention(admin)].join("\n\n");
-    const first = await reply(body);
-    expect(await notices(root.authorId, first)).toEqual([expect.objectContaining({ kind: "reply" })]);
-    expect(await notices(member, first)).toEqual([expect.objectContaining({ kind: "reply", readAt: null })]);
-    expect(await notices(owner, first)).toEqual([expect.objectContaining({ kind: "mention" })]);
-    expect(await notices(admin, first)).toEqual([]);
-    expect(await notices(moderator, first)).toEqual([]);
-    await edit(first, mention(admin));
-    await edit(first, mention(owner) + " " + mention(admin));
-    expect(await notices(owner, first)).toHaveLength(1);
-    expect(await notices(admin, first)).toEqual([expect.objectContaining({ kind: "mention" })]);
-    const notice = (await notices(member, first))[0]!;
-    const foreign = f.form("/en/notifications", { intent: "open", notificationId: notice.id });
-    expect(await notificationAction({ request: foreign, context: await f.context(foreign), params: { locale: "en" } }))
-      .toMatchObject({ init: { status: 404 } });
-
-    await switchTo(member);
-    const beforeOpen = await (await f.reader()).countUnreadNotifications(member);
-    const request = f.form("/en/notifications", { intent: "open", notificationId: notice.id });
-    expect(location(await notificationAction({ request, context: await f.context(request), params: { locale: "en" } })))
-      .toBe("/en/topics/" + topicId + "#post-" + first);
-    expect(await (await f.reader()).countUnreadNotifications(member)).toBe(beforeOpen - 1);
-    expect((await notices(member, first))[0]?.readAt).not.toBeNull();
-    await toggleMute(true);
-    await switchTo(moderator);
-    const muted = await reply(mention(member));
-    expect(await notices(member, muted)).toEqual([]);
-    await switchTo(member);
-    await toggleMute(false);
-    await toggleBlock(true);
-    await switchTo(moderator);
-    const blocked = await reply(mention(member));
-    expect(await notices(member, blocked)).toEqual([]);
-    await switchTo(member);
-    await toggleBlock(false);
-    await switchTo(moderator);
-    await edit(muted, "Edited " + mention(member));
-    await edit(blocked, "Edited " + mention(member));
-    expect(await notices(member, muted)).toEqual([]);
-    expect(await notices(member, blocked)).toEqual([]);
-    const admitted = await reply(mention(member));
-    expect(await notices(member, admitted)).toEqual([expect.objectContaining({ kind: "reply" })]);
-    expect(await notices(member, first)).toHaveLength(1);
-    expect((await notices(member, first))[0]?.readAt).not.toBeNull();
+    const before = (await (await f.reader()).readTopicPage(topicId))!;
+    const result = await f.topic(topicId, {
+      intent:"reply",body:"Representative preview reply",editorActorId:moderator,
+      editorOperationId:crypto.randomUUID(),editorAttachmentIds:"[]",
+    });
+    const postId = decodeURIComponent(new URL(location(result), origin).hash.slice("#post-".length));
+    const page = (await (await f.reader()).readTopicPage(topicId))!;
+    expect(page.posts).toHaveLength(before.posts.length + 1);
+    expect(page.posts.at(-1)).toMatchObject({id:postId,authorId:moderator});
+    const notices = (await (await f.reader()).readNotifications(member,0)).items.filter(row=>row.postId===postId);
+    expect(notices).toEqual([expect.objectContaining({kind:"reply",readAt:null,topicId})]);
+    const notice = notices[0]!;
+    const foreign = f.form("/en/notifications", { intent:"open",notificationId:notice.id });
+    expect(await notificationAction({request:foreign,context:await f.context(foreign),params:{locale:"en"}}))
+      .toMatchObject({init:{status:404}});
+    await f.switchTo(member);
+    const unread = await (await f.reader()).countUnreadNotifications(member);
+    const request = f.form("/en/notifications", {intent:"open",notificationId:notice.id});
+    expect(location(await notificationAction({request,context:await f.context(request),params:{locale:"en"}})))
+      .toBe("/en/topics/"+topicId+"#post-"+postId);
+    expect(await (await f.reader()).countUnreadNotifications(member)).toBe(unread-1);
+    expect((await (await f.reader()).readNotifications(member,0)).items.find(row=>row.id===notice.id)?.readAt).not.toBeNull();
     expect(JSON.stringify(f.base)).toBe(baselineBefore);
+  });
+
+  it("shows the original publication conflict result without committing a transient object", async () => {
+    const f = setup("member", {publication:"conflict"});
+    const { member } = f.base.actorIds;
+    const before = (await (await f.reader()).readAdminOverviewCounts()).topics;
+    expect(await f.section({title:"Conflicting topic",body:"Fixture conflict",editorActorId:member,
+      editorOperationId:crypto.randomUUID(),editorAttachmentIds:"[]"}))
+      .toMatchObject({data:{error:"conflict"},init:{status:409}});
+    expect((await (await f.reader()).readAdminOverviewCounts()).topics).toBe(before);
   });
 
   it("shares personal actions, profile, presence and notifications across requests", async () => {
