@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { createMemoryRouter, Link, RouterProvider } from "react-router";
 import { createElement } from "react";
 import { createPagesAddressCodec } from "./pages-address";
+import { parseP3Bootstrap } from "../p3/scenarios";
 import { installPagesLocationAdapter } from "./pages-location";
 import { browserAddress } from "../../browser-address";
 import { takeCredentialProof } from "../../auth/credential-recovery-client";
@@ -154,5 +155,48 @@ describe("shared native browser address port", () => {
     }
     expect(browserAddress().href("/en/sign-in")).toBe("/en/sign-in");
     expect(browserAddress().read().href).toBe(window.location.href);
+  });
+});
+
+describe("canonical entry bootstrap and authored links", () => {
+  it("validates share and embedded input before normalizing any fields", () => {
+    const base = "https://pages.invalid/project/";
+    const path = "/ru?view=list#forum-content";
+    const url = new URL(base + "?" + new URLSearchParams({path, actor:"member", scenario:"baseline", build:"old.js"}));
+    const share = parseP3Bootstrap(url,"current.js");
+    expect(share.embedded).toBe(false);
+    expect(share.path).toBe(path);
+    expect(share.codec.buildKey).toBe("current.js");
+    url.searchParams.delete("build");
+    expect(parseP3Bootstrap(url,"current.js").path).toBe(path);
+    url.searchParams.append("embed","0");
+    url.searchParams.append("embed","1");
+    expect(() => parseP3Bootstrap(url,"current.js")).toThrow(/fields/);
+    url.searchParams.delete("embed");
+    url.searchParams.set("embed","1");
+    expect(parseP3Bootstrap(url,"current.js").embedded).toBe(true);
+    url.searchParams.append("build","old.js");
+    url.searchParams.append("build","old.js");
+    expect(() => parseP3Bootstrap(url,"current.js")).toThrow(/fields/);
+  });
+
+  it("maps only actual screen routes, leaving assets and resource/download links alone", () => {
+    const codec = createPagesAddressCodec(new URL(window.location.href), id);
+    const router = createMemoryRouter([
+      { path:"/en/topics/:id", Component:() => null },
+      { path:"/en/search", Component:() => null },
+      { path:"/en/download/:id", loader:() => new Response("bytes") },
+    ], { initialEntries:["/en/topics/t"] });
+    const pages = installPagesLocationAdapter(router,{codec});
+    try {
+      const port = browserAddress();
+      const path = "/en/search?q=retry#forum-content";
+      expect(codec.fromUrl(new URL(port.linkHref(path),window.location.origin))).toBe(path);
+      expect(codec.fromUrl(new URL(port.linkHref("../search?q=retry"),window.location.origin))).toBe("/en/search?q=retry");
+      expect(port.linkHref("/en/download/a")).toBe("/en/download/a");
+      expect(port.linkHref("/asset.txt")).toBe("/asset.txt");
+      expect(port.linkHref("https://example.org/en/search")).toBe("https://example.org/en/search");
+      expect(port.linkHref("mailto:example@example.org")).toBe("mailto:example@example.org");
+    } finally { pages.dispose();router.dispose(); }
   });
 });
