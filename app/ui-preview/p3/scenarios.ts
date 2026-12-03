@@ -1,3 +1,4 @@
+import { createPagesAddressCodec } from "../p0/pages-address";
 import type { PreviewActor } from "../p2/raw-baseline";
 import type { P2GoogleScenario } from "../p2/google-auth";
 import type { P2ComplaintFault } from "../p2/complaints-state";
@@ -43,4 +44,13 @@ export function p3Identity(url: URL) {
   const selectedActor = P3_ACTORS.find(value => value === actor);
   if (!selectedActor || !Object.hasOwn(scenarios, scenario)) throw new Error("Unknown P3 actor or scenario");
   return { actor: selectedActor, scenario, options: scenarios[scenario]! };
+}
+
+/** Decode the public URL without mutating or collapsing its input fields. */
+export function parseP3Bootstrap(url: URL, buildKey: string) {
+  const identity = p3Identity(url);
+  const embedded = url.searchParams.get("embed") === "1";
+  const codec = createPagesAddressCodec(url, { ...identity, initialPath: "/en" }, buildKey);
+  const path = codec.fromUrl(url, embedded ? "embedded" : "controller");
+  return { ...identity, embedded, codec, path };
 }
