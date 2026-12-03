@@ -11,14 +11,13 @@ import { createP3ResourceDownload } from "./resource-download";
 import { importRoute, routeManifest } from "virtual:vico-ui-preview-routes";
 import { createPreviewDataRoutes } from "../p0/route-adapter";
 import { createPreviewDocumentAdapter } from "../p0/document";
-import { createPagesAddressCodec } from "../p0/pages-address";
 import { installPagesLocationAdapter } from "../p0/pages-location";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
 import type { installPreviewResourceTransport } from "../p0/resource-transport";
 import { createP2AuthSessionFlow } from "../p2/session-context";
 import { createP2RawBaseline } from "../p2/raw-baseline";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
-import { p3Identity } from "./scenarios";
+import { parseP3Bootstrap } from "./scenarios";
 import { previewBuildKey } from "../build-key";
 
 type Transport = ReturnType<typeof installPreviewResourceTransport>;
@@ -30,9 +29,7 @@ function ids(route: typeof routeManifest): string[] {
  * one generated tree of original modules. */
 export async function mountP3Runtime(mount: HTMLElement, transport: Transport, signal?: AbortSignal) {
   const url = new URL(window.location.href);
-  const { actor, scenario, options } = p3Identity(url);
-  const codec = createPagesAddressCodec(url, { actor, scenario, initialPath: "/en" }, previewBuildKey());
-  const initialPath = codec.fromUrl(url);
+  const { actor, options, codec, path: initialPath } = parseP3Bootstrap(url, previewBuildKey());
   const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), actor,
     options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true });
   const modules = new Map<string, Record<string, unknown>>();
@@ -79,7 +76,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
   const dispose = () => {
     if (disposed) return;
     disposed = true;
-    window.removeEventListener("pagehide", dispose);
+    window.removeEventListener("pagehide", onPageHide);
     window.removeEventListener("message", onControl);
     unsubscribe?.();
     unsubscribeTheme?.();
@@ -92,6 +89,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
     resourceDownload.dispose();
     documentAdapter.dispose();
   };
+  const onPageHide = (event: PageTransitionEvent) => { if (!event.persisted) dispose(); };
   try {
     transport.configure(routes, modules);
     router = createMemoryRouter(routes, {
@@ -117,7 +115,10 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       documentAdapter.sync(activeRouter.state);
       if (window.parent !== window && activeRouter.state.initialized) {
         const { pathname, search, hash } = activeRouter.state.location;
-        window.parent.postMessage({ type: "vico-preview-path", path: pathname + search + hash }, url.origin);
+        const locale = activeRouter.state.loaderData["routes/locale-boundary"] as
+          { activeLocales?: readonly { tag: string; nativeName: string; direction: string }[] } | undefined;
+        window.parent.postMessage({ type: "vico-preview-path", path: pathname + search + hash,
+          activeLocales: locale?.activeLocales ?? [] }, url.origin);
       }
     };
     unsubscribe = router.subscribe(sync);
@@ -126,7 +127,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
     root.render(createElement(AttachmentUrlProvider, { resolve: attachmentUrls.resolveIfAvailable },
       createElement(ResourceDownloadProvider, { download: resourceDownload.download },
         createElement(RouterProvider, { router }))));
-    window.addEventListener("pagehide", dispose);
+    window.addEventListener("pagehide", onPageHide);
     mount.dataset.status = "router-mounted";
     return { router, dispose };
   } catch (error) {
