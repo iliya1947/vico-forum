@@ -146,3 +146,37 @@ Reviewed the complete P2–P3 fixture/capability/interaction boundary against PL
 - No blanket control blockers, screen-specific fake success, external provider/network dependency, parallel route/action implementation or cross-controller mutable state was found.
 
 **Part 4/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observation remains 1 from part 1. No CI/acceptance launched. No correction handoff before the final 5/5 review is complete.**
+
+
+## Coordinator whole-feature review — part 5/5 PASS
+
+Stable #373 exact remained `e5159bc6a460da04813ba8ed52717d9a05602ca9`, target current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
+
+Reviewed the final P4–P5 build/publication/browser layer and completed the whole-PR stale/blast-radius scan.
+
+### P4 build/browser guards
+- Final P4/P5 implementation tree is unchanged from accepted P5: 132 relevant build/preview/workflow/browser/responsive files have identical blob SHAs between accepted P5 `a54f8185…` and final #373. The final fold changed only current-main process/error-log files.
+- Generated route modules still derive from the current route tree; source export guard fails closed on unsupported/new Framework runtime exports and scopes helper exports to their owning routes.
+- Browser graph guard rejects reachable Node/Cloudflare/pg/Hyperdrive infrastructure and emitted HTTP(S) imports, including tree-shaken native dependencies.
+- Canonical browser harness permits only GETs for the static artifact/index/assets and blocks unexpected HTTP/WebSocket traffic. Its seven cases cover deep-link/history/new-tab, EN/RU/HE + RTL, editor/upload/publication/resources, Auth/private/Owner, Complaints, abort/dispose/reset isolation, and the outer controller.
+- Cache-key guard derives the expected value from the actual loaded hashed module script and checks direct embedded URLs, controller iframe/share, stale-key normalization, refresh and actor/reset replacement.
+- Anti-drift remains a disposable-worktree proof: shared product button/link/handler plus one ordinary route change are observed after rebuilding with zero preview screen/router edits; the experiment is not committed/published.
+
+### P5 atomic cutover / publication
+- Public entry is singular: `app/ui-preview/index.html → main.tsx`. The old `preview-app.tsx`, `preview-app.test.tsx`, `preview-i18n.ts` and P3 public `index.html/main.ts/vite.config.ts` are absent from the final tree. P0/P1 remain diagnostic CI proofs only.
+- Current controller owns only actor/scenario/path/locale/theme/viewport/reset and embeds the real route runtime; it registers no forum routes or product actions.
+- P5-F01 cache contract remains intact: current module-script filename becomes the opaque `build` token; stale valid/build-less bookmarks are readable, generated public URLs normalize to the current key, and product router URLs remain virtual.
+- Artifact provenance records exact checkout SHA, dirty state and fixture schema. Verification rejects wrong SHA, dirty checkout or invalid/missing schema.
+- Pages publication is main-only. Build checks out `github.sha`; deploy re-reads live main immediately before publication and skips superseded artifacts, failing closed on API failure. Feature/service branches cannot publish.
+- Coordinator CI now resolves/verifies the open PR head and actual base before one pinned checkout in both checks/database jobs; migration-history verification receives that resolved base.
+- Required CI retains production/unit/type/lint/database/Worker checks and adds canonical preview build, exact-source verification, Chromium controller acceptance and exact-head artifact preservation.
+
+### Final stale / blast-radius scan
+- Final tree contains no old Preview controller/product files or P3 public entry/config.
+- Scan of all 286 PR patches found no added `PreviewController`, `EmbeddedPreview`, `preview-app`, `preview-i18n`, legacy `identity=`, `ui-preview:p3-build`, `dist/ui-preview-p3` or P3 config references.
+- The remaining `previewAction` symbol is the generic P0 bridge to the original route action already reviewed in part 3, not a feature-specific preview action layer.
+- `package.json` exposes one canonical public `ui-preview:build`; P0/P1 commands are explicitly diagnostic build proofs.
+- Responsive harness uses the canonical preview for header/editor cases; only the isolated raw-history geometry fixture remains, with one fixed in-memory read-history action and no auth/database/provider claim.
+- The two RU 703/704 long-name failures remain the previously classified external current-Stage UI/UX observation from part 1, reproduced on unchanged main and outside #369 correction scope.
+
+**Part 5/5 result: PASS. Whole-feature source/blast-radius review 5/5 complete. Current-task findings: 0. External current-Stage observations: 1. No GitHub CI/acceptance has been launched on final #373 yet. Final coordinator PASS is not claimed until fresh exact-head gates succeed.**
