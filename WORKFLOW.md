@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 4 / Лена assigned.** После полного coordinator verification Independent Review 3 подтверждены R3-01–R3-08 и дополнительный R3-C01: всего **9 current-task defects** на base exact `8300941444c1ba9599a381cc0cea77447c4340a9`. Один aggregate correction package: [FINAL-CORRECTION-4.md](stages/FINAL-CORRECTION-4.md). Лена исправляет весь пакет одним циклом и выполняет same-class source/blast-radius self-check. CI не запускать; Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 4 / author handoff → Мира.** Все 9 findings R3-01–R3-08 + R3-C01 исправлены одним aggregate cycle. Stable exact head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`, 23 correction paths. Author source/blast-radius closure: [FINAL-CORRECTION-4-AUTHOR.md](stages/FINAL-CORRECTION-4-AUTHOR.md). Следующая — Мира: whole-feature source review, только затем applicable CI/acceptance при SOURCE-CLEAN. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** Реализовать весь [Final correction 4](stages/FINAL-CORRECTION-4.md) в #399 одним correction cycle. После полного author source/blast-radius self-check передать Мире один stable exact #399 head. Частичный handoff по отдельным findings не делать; CI/acceptance не запускать.
+**Следующая — Мира (ChatGPT-control).** [Aggregate author handoff Final correction 4](stages/FINAL-CORRECTION-4-AUTHOR.md) завершён на stable exact #399 `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`. Проверить весь assembled scope и correction blast radius против актуального main; CI/acceptance только после SOURCE-CLEAN. Author runtime не проверен; отдельный independent whole-feature gate после coordinator PASS. Stage 6 inactive.
 
 
 ## Независимая финальная проверка
