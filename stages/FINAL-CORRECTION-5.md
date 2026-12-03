@@ -92,3 +92,17 @@ Author: Лена. Implementation #399 stable exact `1341954ddbdc86672bc4de9388a7
 
 Author source/blast-radius self-check complete. No compiler, lint, tests, CI or browser/connected acceptance executed by author. Actual runtime marker, typed outcomes and full acceptance remain unverified on this head; coordinator must independently review before running. Stage 6 inactive. Handoff: Мира, one complete correction package; no partial handoff.
 
+
+
+## Coordinator review — SOURCE-CLEAN
+
+Мира независимо проверила stable exact #399 `1341954ddbdc86672bc4de9388a7b863aaef2080` после author handoff.
+
+- Correction delta: ровно один commit от `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`, один изменённый путь `tests/browser/forum-control/worker-entry.ts` (+21/-5).
+- FC5-01: **PASS**. Новый symptom Error в caught transport branch сохраняет исходную ошибку через `cause`; остальные caught-error ветки не создают новый symptom без причины.
+- FC5-02: **PASS**. Repository pins `pg@8.23.0`, `pg-pool@3.14.0`; tagged upstream source подтверждает callback settlement/release для `Pool.query` и Promise path для прямого Client/PoolClient query без callback. Fixture корректно завершает именно фактически переданный канал для category failure и retained-result injection.
+- Blast radius: canonical `read_category` идёт через `createHyperdriveAdminForum`/Pool; structure preparation — через connected Client promise calls; retained result read совместим с Promise branch. R3-04/R3-05 semantics, request correlation, no-retry boundary и protected-payload withholding не изменены.
+- Same-class scan: других replacement completion handlers в назначенном fixture scope не найдено; соседние `vi.spyOn(Client.prototype, "query")` являются наблюдением вызовов, не подменой completion protocol.
+- #399 head повторно проверен неизменным; current main `f40bc6e76cad778b2cf768e22d03c7d269beae61` не сдвинулся после author self-check.
+
+Итог: **SOURCE-CLEAN**, открытых current-task source findings нет. CI/browser/connected acceptance на corrected head ещё не запускались. Следующий отдельный gate — coordinator runtime на том же exact head. Stage 6 inactive.
