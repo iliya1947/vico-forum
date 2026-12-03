@@ -2,17 +2,17 @@
 
 ## Current coordinator state
 
-Part 1 R1 recheck завершён на final #373 exact:
+Part 1/3 full R2 recheck завершён на final #373 exact:
 
-`8fa09e20fdc9224b5dc49cd27f5d7a8abff28994`
+`f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`
 
-Result: **HOLD — 1 current-task finding FC-R1-F03**.
+Result: **SOURCE PASS**.
 
-FC-R1-F01 middleware separation и FC-R1-F02 root Layout anti-drift закрыты source-level. Новый server pipeline всё ещё возвращает original clientLoader/clientAction неправильную форму `serverLoader/serverAction` результата относительно React Router Framework 8.3.1 и не моделирует action-status propagation на итог clientAction result.
+FC-R1-F01, FC-R1-F02 и FC-R1-F03 закрыты; все исходные Part 1 correction items source-level закрыты. R2 проверен против exact React Router 8.3.1 semantics и затронутого adapter/server-delegation blast radius.
 
-Evidence/done criteria:
-`stages/FINAL-CORRECTION-COORDINATOR-PART1-R1.md`.
+Evidence:
+`stages/FINAL-CORRECTION-COORDINATOR-PART1-R2.md`.
 
-Других Part 1 current-task findings после полного recheck не найдено. Fresh CI/acceptance не запускались. Part 2 не начат.
+Fresh CI/acceptance ещё не запускались.
 
-Next separate action: hand FC-R1-F03 to Lena as one correction package.
+Next separate step: **Part 2/3 whole-feature source/blast-radius review P0–P5** на том же stable exact head. После Part 2 PASS — отдельный Part 3 fresh gates.
