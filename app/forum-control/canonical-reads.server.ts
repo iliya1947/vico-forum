@@ -23,6 +23,7 @@ import { createHyperdriveForumAttachmentStore } from "../../db/hyperdrive-forum-
 import { createHyperdriveUserMeasures } from "../../db/hyperdrive-user-measures";
 import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization";
 import { createHyperdriveOwnerProfile } from "../../db/hyperdrive-owner-profile";
+import type { OwnerSourceCoverage } from "../../db/owner-native-history";
 import { createHyperdriveComplaintQueue } from "../../db/hyperdrive-complaint-queue";
 import { createHyperdriveComplaintReview } from "../../db/hyperdrive-complaint-review";
 import { createHyperdriveComplaintAppeal } from "../../db/hyperdrive-complaint-appeal";
@@ -120,6 +121,11 @@ interface Page {
   observedAt?: string;
 }
 const resultPage = (value: unknown, next?: Page["next"]): Page => ({ value, next });
+
+/** Native coverage metadata is present even when the proven gap is zero. */
+export function hasKnownHistoryGap(coverage: readonly OwnerSourceCoverage[] | undefined): boolean {
+  return coverage?.some(item => BigInt(item.count) > 0n) ?? false;
+}
 const numberPage = (value: unknown): number => {
   if (value === undefined || value === null) return 0;
   if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 10000) throw invalidCursor();
@@ -310,9 +316,10 @@ export function createCanonicalReads(config: ControlReadConfig) {
     read_user_profile: async (_actor, args) => resultPage(missing(await forum.readProfile(String(args.userId)))),
     read_user_authorization: async (actor, args) => {
       await requirePermission(actor, "access.authorization.manage");
-      const state = await authorization.readUserManagementState(String(args.userId));
-      return resultPage({ userId: state.userId, ...state.authorization,
-        overrides: Object.entries(state.authorization.overrides).map(([permission, effect]) => ({ permission, effect })) });
+      const userId = String(args.userId);
+      const state = await authorization.resolveUser(userId);
+      return resultPage({ userId, ...state,
+        overrides: Object.entries(state.overrides).map(([permission, effect]) => ({ permission, effect })) });
     },
     read_user_measures: async (actor, args, position) => {
       const { target, next } = await measures.adminTargetMeasuresPage(actor, String(args.userId), createdAtCursor(position));
@@ -323,7 +330,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage(page, page.nextPage);
     },
     read_measure: async (actor, args) => {
-      const detail = missing(await measures.adminDetail(actor, String(args.measureId)));
+      const detail = missing(await measures.adminDetailExcerpt(actor, String(args.measureId)));
       // This is a native detail's historical excerpt, not a keyset page.
       // Preserve its existing bounded partial timeline without advancing any
       // cursor or losing the addressable measure/appeal identities.
@@ -340,10 +347,13 @@ export function createCanonicalReads(config: ControlReadConfig) {
       const historyCursor = isRecord(position) ? position.history : undefined;
       const account = missing(await profile.readTarget({ targetId: target, viewerUserId: actor,
         currentSessionId: grant.sessionId, before: sessionCursor === null ? undefined : textCursor(sessionCursor) }));
-      const history = historyCursor === null ? { entries: [], next: null } : await profile.readHistory(target, textCursor(historyCursor));
+      // Even on a sessions-only continuation, keep the current native History
+      // coverage fact. Do not re-emit already consumed History entries.
+      const currentHistory = await profile.readHistory(target, historyCursor === null ? undefined : textCursor(historyCursor));
+      const history = historyCursor === null ? { entries: [], next: null, coverage: currentHistory.coverage } : currentHistory;
       const sessions = sessionCursor === null ? null : account.nextSessionsCursor;
-      return resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
-        sessions || history.next ? { sessions, history: history.next } : null);
+      return { ...resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
+        sessions || history.next ? { sessions, history: history.next } : null), partial: hasKnownHistoryGap(history.coverage) };
     },
     list_complaint_cases: async (actor, args) => resultPage(await queue.readQueue(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
     read_complaint_triage: async (actor, args) => resultPage(await queue.readTriage(actor, complaintId(args.caseId))),
@@ -446,7 +456,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     try { filters = parseOwnerHistoryQuery(url.href); }
     catch { throw invalidCursor(); }
     const page = await system.readSa02History({ ...filters, limit: 20 });
-    return { ...resultPage(page, page.next), partial: Boolean(page.coverage?.length) };
+    return { ...resultPage(page, page.next), partial: hasKnownHistoryGap(page.coverage) };
   }
   function reviewPages(args: Args) {
     const index = (key: string) => numberPage(args[key] === undefined ? 0 : Number(args[key]) - 1);
