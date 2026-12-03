@@ -183,9 +183,13 @@ describe("canonical entry bootstrap and authored links", () => {
   it("maps only actual screen routes, leaving assets and resource/download links alone", () => {
     const codec = createPagesAddressCodec(new URL(window.location.href), id);
     const router = createMemoryRouter([
-      { path:"/en/topics/:id", Component:() => null },
-      { path:"/en/search", Component:() => null },
-      { path:"/en/download/:id", loader:() => new Response("bytes") },
+      { path:":locale", Component:() => null, children:[
+        { index:true, Component:() => null },
+        { path:"topics/:id", Component:() => null },
+        { path:"search", Component:() => null },
+        { path:"download/:id", loader:() => new Response("bytes") },
+        { path:"*", loader:() => new Response(null,{status:404}) },
+      ] },
     ], { initialEntries:["/en/topics/t"] });
     const pages = installPagesLocationAdapter(router,{codec});
     try {
