@@ -345,7 +345,7 @@ Business-Мира repeated the complete cumulative U1–U6 source/contract/blast
 
 ## Final assembled whole-feature review 4 — HOLD / FINAL-F02-R2
 
-Reviewed exact #403 head: `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`. Current main: `a678051c0403d1734a2aab649b3458c987b4cf22`.
+Reviewed exact #403 head: `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`. Source-pass main: `a678051c0403d1734a2aab649b3458c987b4cf22`; final live current main: `999ff99eeaf3bbca320185ded793440b90c471a5`. The exact main delta touches only `AGENT_LOGIC_ERRORS.md` and does not change User AI source-of-truth.
 
 Business-Мира repeated the assembled U1–U6 source/contract/blast-radius review after aggregate correction 3, including the complete 23-file correction delta, all three new cumulative paths, reverse consumers, native loader/UI/DB boundaries, previous source-closed classes and anti-confirmation checks. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md).
 
