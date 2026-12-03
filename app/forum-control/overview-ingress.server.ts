@@ -272,7 +272,10 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         const latest = await storage(store => store.inspect(row.id, current));
         if (latest?.expired) return reply(row.id, "stale", "delivery-expired", statusOnly, undefined, tool);
         if (latest && latest.receiptCommentId !== commentId) return reply(row.id, "pending", "receipt-state-changed", statusOnly, undefined, tool);
-        return reply(row.id, "denied", "result-unavailable", statusOnly, undefined, tool);
+        // A still-admissible row with unchanged publication but no readable
+        // retained payload is unavailable, not evidence of access denial.
+        return reply(row.id, latest ? "unavailable" : "denied",
+          latest ? "retained-projection-unavailable" : "result-unavailable", statusOnly, undefined, tool);
       }
       return reply(row.id, outcome.status, outcome.code ?? (outcome.status === "read-ok" ? "overview" : "overview-" + outcome.status),
         statusOnly, outcome, tool);
