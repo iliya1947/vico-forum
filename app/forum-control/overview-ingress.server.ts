@@ -10,7 +10,7 @@ import { createCanonicalReads, requiresReadProjectionRevalidation, sameReadResul
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
-import { verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
+import { ensureReceiptComment, verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
@@ -104,19 +104,12 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     scope: ForumControlScope = forumControlScopes.read): Promise<string | null> {
     const current = await storage(store => store.inspect(row.id, grant, scope === forumControlScopes.read, scope));
     if (!current || (current.commandId ? current.receiptExpired : current.expired) || !current.finishedAt) return null;
-    const receipt = envelope(current, "receipt");
-    let id = current.receiptCommentId;
-    if (!id || !await config.github.verify(id, receipt)) {
-      id = await config.github.find(receipt, current.finishedAt);
-      if (!id) id = await config.github.publish(receipt);
-      if (!await config.github.verify(id, receipt)) return null;
-      const recorded = await storage(store => store.recordReceiptPublication(current.id, grant, current.receiptRef,
-        id!, current.receiptCommentId, scope));
-      if (!recorded?.receiptCommentId) return null;
-      if (recorded.receiptCommentId !== id && !await config.github.verify(recorded.receiptCommentId, receipt)) return null;
-      id = recorded.receiptCommentId;
-    }
-    return id;
+    return ensureReceiptComment(config.github, envelope(current, "receipt"), current.finishedAt,
+      current.receiptCommentId, async id => {
+        const recorded = await storage(store => store.recordReceiptPublication(current.id, grant, current.receiptRef,
+          id, current.receiptCommentId, scope));
+        return recorded?.receiptCommentId ?? null;
+      });
   }
 
   async function execute(row: OverviewRequestRow): Promise<void> {
@@ -209,6 +202,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       }
       group.steps.push({ stepIndex: step.stepIndex, op: step.op,
         ...(step.row?.commandId ? { commandId: step.row.commandId } : {}),
+        ...(state.receipt ? { requestId: state.receipt.requestId } : {}),
         status: state.status, code: state.code,
         ...(state.status === "committed" && state.receipt ? { changed: state.receipt.changed } : {}) });
       if (state.status === "outcome-unknown") transport = "outcome-unknown";
