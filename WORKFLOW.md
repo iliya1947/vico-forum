@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 4 coordinator review, Pass 1/3 PASS.** Stable exact head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`. R3-01…R3-03 source-closed; no new current-task defect found in causal/structure-normalization/authorization blast radius. [Coordinator review](stages/FINAL-CORRECTION-4-REVIEW.md). Whole-feature review remains incomplete; CI/acceptance not launched. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 4 coordinator review, Pass 2/3 PASS.** Stable exact head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`. R3-01…R3-06 source-closed; no new current-task defect found in causal/normalization/authorization/transport/revalidation/bounded-read blast radius. [Coordinator review](stages/FINAL-CORRECTION-4-REVIEW.md). Whole-feature review remains incomplete; CI/acceptance not launched. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Pass 2/3: проверить R3-04…R3-06 и их same-class blast radius на том же stable exact #399. Не запускать CI/acceptance и не делать correction handoff до завершения полного source review.
+**Следующая — Мира (ChatGPT-control).** Pass 3/3: проверить R3-07, R3-08, R3-C01 и завершить remaining whole-feature/correction blast-radius census на том же stable exact #399. Не запускать CI/acceptance и не делать correction handoff до завершения этого финального source pass.
 
 
 ## Независимая финальная проверка
