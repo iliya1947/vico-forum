@@ -1,4 +1,5 @@
 import { isComplaintWriteTool, normalizeComplaintArguments } from "../../db/complaint-command";
+import { normalizeStructureInspectionArguments } from "../../db/forum-structure";
 import { complaintDependencies, complaintTarget, publicComplaintPreconditions } from "./complaint-command.server";
 import { isAccountWriteTool, normalizeAccountInspectionArguments, type PlannedAccountCreation } from "../../db/account-command";
 import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
@@ -19,6 +20,10 @@ import type { ForumControlGrant } from "./delegation-admission.server";
 import { readPreparedTask, taskDependenciesConflict, forumStructureReadDependency, type TaskSnapshot as Snapshot, type PreparedStep as Step, type PreparedTarget as Target, type PreparedManifest as Manifest } from "./prepared-task.server";
 
 type Args = Record<string, unknown>;
+function normalizeInspectionArguments(op: WriteToolName, args: Args): Args {
+  return isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, args)
+    : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, args) : normalizeStructureInspectionArguments(op, args);
+}
 type GetArtifact = PostgresOverviewRequests["readArtifact"];
 const stale = (code: string) => new ReadRejected("stale", code);
 const denied = (code: string) => new ReadRejected("denied", code);
@@ -329,7 +334,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         if (row.tool !== tool || row.artifact.inspectionId !== stored.inspectionId ||
             row.artifact.op !== op || !isRecord(row.artifact.args) || !isValidInspectionInput(op, row.artifact.args)) return invalid;
         const step = row.artifact as unknown as Step;
-        const normalized = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, args) : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, args) : args;
+        const normalized = normalizeInspectionArguments(op, args);
         if (canonicalJson(step.args) !== canonicalJson(normalized)) return invalid;
         await requireCurrentStep(step, grant, get);
         return canonicalJson(publicStep(step)) === canonicalJson(stored) ? null : changed;
@@ -345,7 +350,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     try {
       const op = inspectionOperation(request.tool);
       if (op) {
-        const args = isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, request.arguments) : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, request.arguments) : request.arguments;
+        const args = normalizeInspectionArguments(op, request.arguments);
         const snapshot = await inspect(op, args, grant, get);
         const inspectionId = crypto.randomUUID();
         const step = { ...snapshot, inspectionId, op, args, observedAt: new Date().toISOString(),
@@ -375,6 +380,8 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
           if (!operation || !row || !isRecord(row.artifact.args) || !isValidInspectionInput(operation, row.artifact.args))
             throw denied("inspection-unavailable");
           const step = row.artifact as unknown as Step;
+          if (canonicalJson(normalizeInspectionArguments(operation, step.args)) !== canonicalJson(step.args))
+            throw conflict("noncanonical-inspection-arguments");
           const identity = canonicalJson([operation, step.args]);
           if (priorSteps.has(identity)) throw conflict("duplicate-task-step");
           priorSteps.add(identity);
