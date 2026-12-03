@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Реализация идёт stacked U1→U6 по принятому плану: U1–U4 реализовала Ада; U5 принят на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; U6 реализует Business-Лёва. Business-Мира остаётся координатором задачи №2 и проводит bounded coordinator checkpoints.
+4. Реализация идёт stacked U1→U6 по принятому плану: U1–U4 реализовала Ада; U5 принят на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; U6 реализует Business-Лёва в draft #419 (`feature/user-ai-u6`), base exact accepted U5, empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444`. Business-Мира остаётся координатором задачи №2 и проводит bounded coordinator checkpoints.
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:
@@ -71,5 +71,5 @@
 
 Technical escalation F07–F09 завершена Business-Лёвой, после чего Business-Мира провела полный exact-head source checkpoint и coordinator runtime. **U5 PASS** на `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130, database and dedicated U5 connected #4 PASS; все 22 фактически исполнявшиеся acceptance workflows SUCCESS. #416 остаётся stacked draft/no separate merge.
 
-**Текущее назначение:** U6 unblocked, implementation owner — **Business-Лёва**. U6 строится от exact accepted U5 head и не активирует external provider/production resources без отдельного owner/Stage-6 разрешения.
+**Текущее назначение:** U6 active, implementation owner — **Business-Лёва**. Draft #419 stacked directly on exact accepted U5; setup head `ca3b7495d2cfe120333039efc476630ecc7da444`, changed files 0. U6 не активирует external provider/production resources без отдельного owner/Stage-6 разрешения.
 
