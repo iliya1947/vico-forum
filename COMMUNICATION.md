@@ -264,3 +264,7 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 ## ChatGPT-control — handoff Лене: final correction M-01–M-07
 
 Лена назначена реализатором единого final correction cycle в существующем #399. Исходный rejected head: `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Полный пакет, причины и критерии закрытия: [stages/FINAL-CORRECTION.md](stages/FINAL-CORRECTION.md). Исправить все семь findings, провести полный author self-check/blast-radius scan и вернуть Мире один stable exact head. Partial handoff и coordinator CI/acceptance со стороны Лены не допускаются.
+
+## ChatGPT-control — handoff Лене: FC-F01
+
+Лена назначена на единственный оставшийся final-source finding #399 — **FC-F01**. Исходный HOLD head: `bf50d5671333fb426eb66a9732527a890c6717f8`. Полный scope/критерии: [stages/FINAL-CORRECTION-FC-F01.md](stages/FINAL-CORRECTION-FC-F01.md). Нужен один новый stable exact head после полного author self-check; coordinator CI/acceptance не запускать.
