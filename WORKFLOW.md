@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — coordinator source review завершён: HOLD.** Stable exact head `bf50d5671333fb426eb66a9732527a890c6717f8`. Pass 1/3 PASS (M-01–M-03), Pass 2/3 HOLD (M-05/M-06 closed, M-04 → FC-F01), Pass 3/3 PASS (M-07 + общий blast radius). После полного review остаётся ровно один confirmed current-task finding: **FC-F01 — valid post с >200 attachments непроходим через `read_topic`**. CI/acceptance не запускать. [Review](stages/FINAL-CORRECTION-REVIEW.md).
+**Final correction #399 — FC-F01, исполнитель Лена.** Полный coordinator source review exact head `bf50d5671333fb426eb66a9732527a890c6717f8` завершён HOLD ровно по одному current-task defect: допустимый post с >200 attachments непроходим через `read_topic`. Полный correction scope и критерии закрытия: [stages/FINAL-CORRECTION-FC-F01.md](stages/FINAL-CORRECTION-FC-F01.md). CI/acceptance не запускать.
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Следующая bounded-подзадача — оформить и передать Лене **единый correction package FC-F01**. После нового stable head Мира повторяет source review всего исправления и его blast radius; только source-clean head получает coordinator CI/acceptance.
+Разработчик активирует **Лену**. Лена исправляет FC-F01 в существующем #399, выполняет полный author source self-check выбранного решения и его pagination/projection blast radius и возвращает Мире один новый stable exact head. Если локальное корректное решение требует существенного пересмотра публичного read contract/архитектуры — не расширять реализацию самовольно, а вернуть техническую эскалацию. Coordinator CI/acceptance — только после нового SOURCE-CLEAN review Миры.
 
 ## Независимая финальная проверка
 
