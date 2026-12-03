@@ -6,8 +6,9 @@ import {
   InvalidAuthorizationInputError, AuthorizationNotFoundError, AuthorizationForbiddenError,
   AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError,
 } from "../../../db/authorization-error";
-import type {
-  AuthorizationManagementCapability, PermissionResolver,
+import {
+  AuthorizationCommandService, text as requiredText,
+  type AuthorizationCommandRepository, type AuthorizationManagementCapability, type PermissionResolver,
 } from "../../../db/authorization-service";
 import { USER_MEASURE_ADMIN_RESTRICTIONS, USER_MEASURE_ADMIN_PERMISSION_FAMILIES, type UserMeasureAdminRestrictionId } from "../../admin/user-measure-restrictions";
 import { BLOCK_MANAGE_PRIVILEGED_PERMISSION, rawUserMeasurePermissions } from "../../../db/user-measure-authority";
@@ -78,12 +79,6 @@ type AuthorizationState = ReturnType<typeof createP2AuthorizationState>;
 type Writers = Pick<AuthorizationManagementCapability, "createCustomRole" | "renameCustomRole" |
   "replaceRoleGrants" | "deleteCustomRole" | "assignUserRole" | "setUserOverride">;
 
-function requiredText(value: unknown, field: string): string {
-  if (typeof value !== "string" || value.trim().length === 0) {
-    throw new InvalidAuthorizationInputError(field + " must not be blank");
-  }
-  return value;
-}
 function roleChoice({ id, slug, displayName, isSystem }: AuthorizationRoleDetails) {
   return { id, slug, displayName, isSystem };
 }
@@ -270,19 +265,15 @@ export function createP2AuthorizationReadCapability(
     }
   }
 
-  const writers: Writers = {
-    async createCustomRole(actorId, input) {
-      const slug = requiredText(input.slug, "role slug");
-      if (!/^[a-z][a-z0-9-]{0,62}$/.test(slug)) throw new InvalidAuthorizationInputError("role slug is invalid");
-      const displayName = requiredText(input.displayName, "display name");
+  const repository: AuthorizationCommandRepository = {
+    async createCustomRole(actorId, { id, slug, displayName }) {
       mutate(actorId, draft => {
         if (draft.roles.some(role => role.slug === slug)) throw new AuthorizationRoleSlugConflictError("role slug already exists");
-        draft.roles.push({ id: crypto.randomUUID(), slug, displayName, isSystem: false, grants: [] });
+        draft.roles.push({ id, slug, displayName, isSystem: false, grants: [] });
       });
     },
     async renameCustomRole(actorId, roleId, input) {
-      requiredText(roleId, "role id");
-      const displayName = requiredText(input.displayName, "display name");
+      const { displayName } = input;
       mutate(actorId, draft => {
         const role = requireRole(draft, roleId);
         if (role.isSystem) throw new AuthorizationNotFoundError("custom role does not exist");
@@ -290,15 +281,10 @@ export function createP2AuthorizationReadCapability(
       });
     },
     async replaceRoleGrants(actorId, roleId, permissions) {
-      if (!Array.isArray(permissions) || !Array.from(permissions).every(isPermissionKey)) {
-        throw new InvalidAuthorizationInputError("permissions must be known catalog keys");
-      }
-      requiredText(roleId, "role id");
-      const grants = [...new Set<PermissionKey>(permissions)];
+      const grants = [...permissions];
       mutate(actorId, draft => { requireRole(draft, roleId).grants = grants; });
     },
     async deleteCustomRole(actorId, roleId) {
-      requiredText(roleId, "role id");
       mutate(actorId, draft => {
         const role = requireRole(draft, roleId);
         if (role.isSystem) throw new AuthorizationNotFoundError("custom role does not exist");
@@ -309,8 +295,6 @@ export function createP2AuthorizationReadCapability(
       });
     },
     async assignUserRole(actorId, userId, roleId) {
-      requiredText(userId, "user id");
-      requiredText(roleId, "role id");
       mutate(actorId, draft => {
         requireRole(draft, roleId);
         requireUser(userId);
@@ -319,17 +303,23 @@ export function createP2AuthorizationReadCapability(
       });
     },
     async setUserOverride(actorId, userId, permission, effect) {
-      if (!isPermissionKey(permission)) throw new InvalidAuthorizationInputError("permission must be a known catalog key");
-      if (effect !== "allow" && effect !== "deny" && effect !== null) {
-        throw new InvalidAuthorizationInputError("override must be allow, deny, or null");
-      }
-      requiredText(userId, "user id");
       mutate(actorId, draft => {
         requireUser(userId);
         draft.overrides = draft.overrides.filter(row => row.userId !== userId || row.permission !== permission);
         if (effect !== null) draft.overrides.push({ userId, permission, effect });
       });
     },
+  };
+
+  // All six commands use the production validators before the storage outcome.
+  const service = new AuthorizationCommandService(repository);
+  const writers: Writers = {
+    async createCustomRole(...args) { return service.createCustomRole(...args); },
+    async renameCustomRole(...args) { return service.renameCustomRole(...args); },
+    async replaceRoleGrants(...args) { return service.replaceRoleGrants(...args); },
+    async deleteCustomRole(...args) { return service.deleteCustomRole(...args); },
+    async assignUserRole(...args) { return service.assignUserRole(...args); },
+    async setUserOverride(...args) { return service.setUserOverride(...args); },
   };
 
   // The original application policy makes every writer Owner-only, including
