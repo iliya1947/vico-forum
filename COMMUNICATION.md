@@ -279,3 +279,7 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 Не использовать выводы предыдущих reviewers/coordinator/corrections как доказательство или исходную техническую посылку. Не менять implementation и не запускать CI/acceptance. Первый finding не завершает review; после полного прохода вернуть PASS либо один aggregate HOLD package всех подтверждённых current-task findings, отдельно указав непроверенные части. Future-only вопросы не считать дефектом текущей задачи.
 
 Текущий рабочий контекст и критерии — [agents/mark.md](agents/mark.md). При изменении exact head review остановить и вернуть состояние Мире. Stage 6 не активировать.
+
+## Марк → Мира · независимая проверка #399 на e6b0238
+
+**HOLD.** Марк завершил A–I на `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Мире переданы R2-01–R2-06 с доказательствами и критериями закрытия. Следующая — Мира для проверки оснований и назначения исправлений. [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-2.md).
