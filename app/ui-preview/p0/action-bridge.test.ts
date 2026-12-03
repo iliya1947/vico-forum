@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { RouterContextProvider } from "react-router";
 import { editorClientAction } from "../../forum/editor-action";
-import { previewAction } from "./action-bridge";
+import { normalizePreviewEntryArgs, previewAction } from "./action-bridge";
 
 function postRequest(origin?: string): Request {
   const body = new URLSearchParams({ intent: "reply", body: "live editor test" });
@@ -14,6 +14,19 @@ function postRequest(origin?: string): Request {
 }
 
 describe("embedded Framework clientAction serverAction bridge", () => {
+  it("preserves the router-normalized search and virtual fragment independently of Request.url", () => {
+    const context = new RouterContextProvider();
+    const request = new Request("http://localhost/en/topics/test-topic?index&mode=edit");
+    const args = {request, context, params:{locale:"en",topicId:"test-topic"},
+      pattern:":locale/topics/:topicId",url:new URL("http://localhost/en/topics/test-topic?mode=edit#post-42")};
+    const normalized = normalizePreviewEntryArgs(args,"https://preview.test");
+    expect(normalized.request.url).toBe("https://preview.test/en/topics/test-topic?index&mode=edit");
+    expect(normalized.url.href).toBe("https://preview.test/en/topics/test-topic?mode=edit#post-42");
+    expect(normalized.context).toBe(context);
+    expect(normalized.params).toBe(args.params);
+    expect(normalized.pattern).toBe(args.pattern);
+  });
+
   it("invokes the real clientAction before the server handler with a local URL and missing Origin filled", async () => {
     const seen: string[] = [];
     const originalServer = async ({ request, url, pattern, params }: Parameters<typeof editorClientAction>[0]) => {
