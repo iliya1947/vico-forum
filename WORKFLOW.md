@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 5 / author handoff to Мира.** Stable exact head `1341954ddbdc86672bc4de9388a7b863aaef2080`. FC5-01 + FC5-02 source-closed by Лена in one commit; both fixture query completion channels preserved, caught cause retained. Same-class source/blast-radius self-check complete. Only worker-entry.ts changed; actual coordinator runtime unverified. [Correction and author result](stages/FINAL-CORRECTION-5.md). Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 5 / coordinator SOURCE-CLEAN.** Stable exact head `1341954ddbdc86672bc4de9388a7b863aaef2080`. Correction delta is exactly one commit / one path (`tests/browser/forum-control/worker-entry.ts`, +21/-5). FC5-01/FC5-02 and required same-class blast radius independently reviewed with no open source finding. Current main remains `f40bc6e76cad778b2cf768e22d03c7d269beae61`. Runtime on this corrected head has not yet run. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Review entire #399 on stable exact `1341954ddbdc86672bc4de9388a7b863aaef2080` including FC5 source/blast radius. Only after new SOURCE-CLEAN run applicable CI/acceptance. If coordinator PASS, independent whole-feature review on same head per AGENTS.md. Author did not run compiler/lint/tests/CI/acceptance. Stage 6 inactive.
+**Следующая — Мира.** Coordinator runtime gate on the unchanged exact #399 `1341954ddbdc86672bc4de9388a7b863aaef2080`: run applicable `run:ci` + `run:acceptance`, then inspect the complete run census. If runtime PASS and head remains unchanged, move to independent whole-feature review on the same exact head per AGENTS.md. Stage 6 inactive.
 
 
 ## Независимая финальная проверка
@@ -86,3 +86,6 @@ Product discovery завершён до полной концепции-пред
 Модель: advisory Vico Staff AI = Radar + Context Assistant. Рекомендуемый минимальный release scope: Public Safety Radar, Complaint/Appeal Brief, Admin/Owner Analyst; Related/Placement Helper включается при наличии общего лёгкого retrieval foundation. AI не получает write authority, protected/private data ограничены отдельными tiers, generative staff functions on-demand, paid fallback отсутствует.
 
 Статус: **ожидает решения владельца по концепции**. Technical planning и implementation не начинать до принятия product concept.
+
+
+57. Final correction 5 coordinator source/blast-radius review on #399 exact `1341954ddbdc86672bc4de9388a7b863aaef2080`: **SOURCE-CLEAN**. Correction delta independently verified as one commit / one path `tests/browser/forum-control/worker-entry.ts` (+21/-5). FC5-01 PASS: the only newly created symptom Error in the caught transport branch now preserves the caught error as `cause`; neighboring caught-error branches either rethrow the same error or intentionally return a status without manufacturing a new error. FC5-02 PASS: pinned `pg@8.23.0` / `pg-pool@3.14.0` verified from repository lock state and upstream tagged source; `Pool.query` delegates to `Client.query(text, values, callback)` and settles/releases through that callback, while direct Client/PoolClient query without callback returns a Promise. The fixture now settles exactly the supplied completion channel for both category failure and retained-result substitution. Canonical read_category uses Pool.query; structure preparation uses connected Client promise queries; retained payload read is compatible with the Promise branch. Same-class scan found no second replacement completion handler: neighboring database query spies are observation-only. R3-04 correlation/refusal/unknown semantics and R3-05 typed revalidation/withholding paths remain unchanged. Current main exactly `f40bc6e76cad778b2cf768e22d03c7d269beae61`; #399 head rechecked unchanged. No CI/acceptance run in this source-review step. Next gate: coordinator runtime on the same head; Stage 6 inactive.
