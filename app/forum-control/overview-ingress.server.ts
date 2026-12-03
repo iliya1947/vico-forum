@@ -6,7 +6,7 @@ import { ForumControlDenied, type ForumControlGrant, type ForumControlScope } fr
 import { admitForumControlAccessToken, loadForumControlGrant } from "./delegation-store.server";
 import type { ForumControlOAuthConfig } from "./oauth-provider.server";
 import { createAdminOverviewReader } from "./admin-overview.server";
-import { createCanonicalReads, requiresReadProjectionRevalidation, revalidateReadResult, type ControlReadConfig } from "./canonical-reads.server";
+import { createCanonicalReads, requiresReadProjectionRevalidation, revalidateReadResult, type ReadFailure, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
@@ -253,7 +253,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     if (outcome?.status === "read-ok") {
       const tool = row.tool;
       try {
-        let failure;
+        let failure: ReadFailure | null | undefined;
         if (isReadToolName(tool) && requiresReadProjectionRevalidation(tool)) {
           failure = await revalidateReadResult(tool, outcome.result,
             () => tool === "read_admin_overview" ? reader.read(current) : canonical().read(tool, args, current));
