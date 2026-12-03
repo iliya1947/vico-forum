@@ -50,6 +50,43 @@ describe("Stage E pre-confirmation causal admission", () => {
     expect(hasIncompatibleOwnTaskEffects([confirm, make("set_topic_solved", { topicId: "one" })])).toBe(true);
     expect(hasIncompatibleOwnTaskEffects([confirm, close])).toBe(false);
   });
+  it("rejects finite counter exhaustion only for guaranteed increments", () => {
+    const max = 2147483647;
+    const close = make("close_topic", { topicId: "one" }, { closureVersion: max - 1, isClosed: false });
+    const reopen = make("reopen_topic", { topicId: "one" }, { closureVersion: max - 1, isClosed: false });
+    expect(hasIncompatibleOwnTaskEffects([close, reopen])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([reopen, close])).toBe(false);
+    const hide = make("hide_post", { topicId: "one", postId: "post", reason: "Hide" },
+      { targetVisibilityVersion: max - 1, targetHidden: false });
+    const restore = make("restore_post", { topicId: "one", postId: "post", reason: "Restore" },
+      { targetVisibilityVersion: max - 1, targetHidden: false });
+    expect(hasIncompatibleOwnTaskEffects([hide, restore])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([restore, hide])).toBe(false);
+    const solve = make("set_topic_solved", { topicId: "one" }, { solutionVersion: max - 1, isSolved: false });
+    const answer = make("set_best_answer", { topicId: "one", postId: "post" },
+      { solutionVersion: max - 1, bestAnswerPostId: null });
+    expect(hasIncompatibleOwnTaskEffects([answer, solve])).toBe(true);
+    const note = make("append_complaint_note", { caseId: "case", body: "Note" }, { caseVersion: max - 1 });
+    const priority = make("set_complaint_priority_override", { caseId: "case", priority: 2 }, { caseVersion: max - 1 });
+    expect(hasIncompatibleOwnTaskEffects([note, priority])).toBe(true);
+    const create = make("create_category", { name: "New" },
+      { resourceId: "ordinary-categories", structureVersion: "9223372036854775806", appendPosition: "3", plannedChanged: true });
+    const rename = make("rename_category", { categoryId: "category", name: "New" },
+      { resourceId: "category", structureVersion: "9223372036854775806", beforeName: "Old", beforePosition: "2", plannedChanged: true });
+    expect(hasIncompatibleOwnTaskEffects([create, rename])).toBe(true);
+    const move = (targetSectionId: string) => make("move_topic", { topicId: "one", targetSectionId },
+      { oldSectionId: "old", locationVersion: "9223372036854775806" });
+    expect(hasIncompatibleOwnTaskEffects([move("new"), move("another")])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([move("old"), move("new")])).toBe(false);
+  });
+  it("does not prepare a dependent cross-topic effect unsupported by the receipt reducer", () => {
+    const confirm = { ...make("confirm_help_duplicate", { topicId: "primary", originalTopicId: "original" },
+      { originalTopicId: "original", originalTitleRevisionId: "revision", affectedSignalIds: "[]" }), after: [0] };
+    const solve = make("set_topic_solved", { topicId: "original" }, { isSolved: false });
+    const pin = make("pin_topic", { topicId: "original" });
+    expect(hasIncompatibleOwnTaskEffects([solve, confirm])).toBe(true);
+    expect(hasIncompatibleOwnTaskEffects([pin, confirm])).toBe(false);
+  });
   it("rejects a known structural neighbor or changed/no-op mismatch, while allowing independent renames and ordered appends", () => {
     const create = make("create_category", { name: "New" }, { resourceId: "ordinary-categories", appendPosition: "3", plannedChanged: true });
     const last = make("reorder_category", { categoryId: "last", direction: "down" },
