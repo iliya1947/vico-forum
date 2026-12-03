@@ -274,6 +274,8 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     const changed = await plan("inspect_change_measure", { measureId, restrictions: ["topics.create"], expiresAt: null, reason: "Planned change" });
     const lifted = await plan("inspect_lift_measure", { measureId, reason: "Planned lift" });
     if (changed.status !== "read-ok" || lifted.status !== "read-ok") throw new Error("Dependent inspection missing");
+    expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [createdBy, lifted.result.inspectionId, changed.result.inspectionId] }] }))
+      .toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
     const prepared = await plan("prepare_task", { mode: "compound", targets: [{ steps: [createdBy, changed.result.inspectionId, lifted.result.inspectionId] }] });
     if (prepared.status !== "read-ok") throw new Error("Preparation missing");
     const taskId = String(prepared.result.taskId);
@@ -304,22 +306,31 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     const createdBy = await inspect("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Disposable causal role" });
     const roleId = { createdBy };
     const deletion = await inspect("delete_custom_role", { roleId });
-    const rename = await inspect("rename_custom_role", { roleId, displayName: "Cannot rename deleted role" });
+    const rename = await inspect("rename_custom_role", { roleId, displayName: "Renamed causal role" });
     const grants = await inspect("replace_role_grants", { roleId, permissions: ["forum.reply.create"] });
     const beforeRegistration = await new PostgresRegistrationSettingsRepository(pool).read();
     const independent = await inspect("set_google_registration", { enabled: !beforeRegistration.googleRegistrationEnabled });
-    const prepared = await plan("prepare_task", { mode: "bulk", targets: [
+    expect(await plan("prepare_task", { mode: "bulk", targets: [
       { steps: [createdBy, deletion, rename, grants] }, { steps: [independent] },
+    ] })).toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
+    const prepared = await plan("prepare_task", { mode: "bulk", targets: [
+      { steps: [createdBy, rename, grants, deletion] }, { steps: [independent] },
     ] });
     if (prepared.status !== "read-ok") throw new Error("Preparation missing");
     const taskId = String(prepared.result.taskId);
     const manifest = await readPreparedTask((await store.readArtifact(taskId, grant))?.artifact, grant.id, taskId);
     if (!manifest) throw new Error("Manifest missing");
     const created = await dispatch(manifest);
-    const deleted = await dispatch(manifest, 0, 1);
+    const renamed = await dispatch(manifest, 0, 1);
     expect(created.status).toBe("committed");
-    expect(deleted).toMatchObject({ status: "committed", target: created.target });
-    const failed = await dispatch(manifest, 0, 2);
+    expect(renamed).toMatchObject({ status: "committed", target: created.target });
+    // A valid confirmed chain can still lose its causal evidence at runtime.
+    const prior = (await db.query("select result from forum_control_request where id=$1", [renamed.requestId])).rows[0].result;
+    await db.query("update forum_control_request set result=$2::jsonb where id=$1", [renamed.requestId, JSON.stringify({ ...prior, accountPosition: null })]);
+    const failed = await (async () => {
+      try { return await dispatch(manifest, 0, 2); }
+      finally { await db.query("update forum_control_request set result=$2::jsonb where id=$1", [renamed.requestId, JSON.stringify(prior)]); }
+    })();
     expect(failed).toMatchObject({ status: "stale", requestId: expect.any(String), commandId: expect.any(String),
       attemptedTarget: { kind: "role", id: created.commandId } });
     expect(await dispatch(manifest, 0, 2)).toEqual(failed);
@@ -329,9 +340,10 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(progress?.steps.map(step => [step.targetIndex, step.stepIndex, step.row?.outcome ?? (step.skipped ? "skipped" : "pending")]))
       .toEqual([[0, 0, "committed"], [0, 1, "committed"], [0, 2, "stale"], [0, 3, "skipped"], [1, 0, "committed"]]);
     expect(await dispatch(manifest)).toEqual(created);
-    expect(await dispatch(manifest, 0, 1)).toEqual(deleted);
+    expect(await dispatch(manifest, 0, 1)).toEqual(renamed);
+    expect((await db.query("select count(*)::int n from forum_control_request where task_id=$1 and step_index=2 and target_index=0 and replay_of is null and finished_at is not null", [taskId])).rows[0].n).toBe(1);
     expect((await db.query("select action from admin_history where target_id=$1 order by position", [created.commandId])).rows.map(row => row.action))
-      .toEqual(["role.created", "role.deleted"]);
+      .toEqual(["role.created", "role.renamed"]);
   });
 
   it("rejects a forged creation receipt or intervening web mutation rather than retargeting a dependent step", async () => {
