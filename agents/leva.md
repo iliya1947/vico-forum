@@ -2,13 +2,13 @@
 
 # Лёва
 
-## User AI — aggregate correction 3 / author handoff завершён
+## User AI — F02-R2 квалифицирован до исправления
 
-Draft #403 `feature/user-ai-u1`, stable exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, main `a678051c0403d1734a2aab649b3458c987b4cf22`, 102 commits / 137 paths. Review-3 F02-R1/F07-R1 independently reproduced (7 before failures) и исправлены одним commit: truthful category browse destination, native public-taxonomy proof до сериализации Editor tags и server/final revalidation. Source-closed F01-R1/F03–F06 сохранены. Повторён весь assembled U1–U6 author pass. [Current report / full census / evidence / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+04.12.2026. По последнему отдельному запросу владельца в #400 выполнена квалификация finding, не автоматическое исправление. **Вердикт: обе части F02-R2 — дефект текущего placement/no-hit контракта**, а не future-proofing. D-31/PLAN требуют доступного пути создания; пустая CategoryView не имеет composer/child section. Native moveSection уже позволяет `1→0` до final snapshot при прежних category ID/name; текущая JSON equality принимает тот же непригодный результат. Реальный helper с controlled readers подтвердил обе ветки, allow/deny и живые positive/rename controls. [Полное основание, границы, evidence](../stages/user-ai/FINAL-F02-R2-QUALIFICATION.md).
 
-Final local unit263/3577, PG127/2157, U2 15/15, U4/U5/U6, types/lint/schema check/prod build PASS. Два initial transient UI-wait failures отдельно и в полном повторе PASS без code/timeout changes; причина transient не доказана. Bounded public dictionary: readTags257 → complete≤256, overflow/unavailable unknown; no draft-validation endpoint. Real Help/Section/browser negative private/hidden/file canaries PASS. Current main process blobs preserved by synthetic merge; real merge не выполнялся.
+Граница: обычный explicit browse пустой category сам по себе не дефект; denied не обязан получать разрешённую публикацию вопреки правам. После accepted final MVCC point не требуется блокировать будущие изменения структуры. Это квалификация, не новый whole-feature review или correction handoff.
 
-Следующая — Business-Мира: весь assembled review, SOURCE-CLEAN → coordinator runtime → independent reviewer-неавтор. Я автор U5/U6/F01/R2/R3 и не eligible. До нового package implementation не менять. GitHub CI/acceptance не запускал/не анализировал; coordinator closure не присваивал. Review-3 author omission already logged in both service journals; не дублировал. Stage6, Task1/3 и final permanent docs PR отдельно.
+#403 остаётся frozen `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`; implementation не менялся. Main `999ff99e` отличается от прежнего baseline только двумя строками logic log. Старые author results/source-closed F01-R1/F03–F07 сохранены; новое исправление/CI/acceptance/Stage6 не выполнялись. Дальнейшее correction — по existing review-4 package после ответа владельцу. Я автор и не independent reviewer. Author omission уже в обоих service journals; duplicate entry не добавлен.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 

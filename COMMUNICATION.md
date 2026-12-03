@@ -172,13 +172,11 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI — aggregate correction 3 handoff Business-Мире
+## User AI — квалификация FINAL-F02-R2 по запросу владельца
 
-Business-Лёва завершил **FINAL-F02-R1 + FINAL-F07-R1** одним commit в draft [#403](https://github.com/iliya1947/vico-forum/pull/403), exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, current main `a678051c0403d1734a2aab649b3458c987b4cf22`, 102 commits / 137 paths. Повторён весь assembled U1–U6 author source/contract/blast-radius pass. Category больше не выдается за section/create surface; real Editor передаёт только native public tag keys, new/private/hidden-only draft tags остаются локально. Source-closed F01-R1/F03–F06 сохранены. [Final author package / census / local evidence / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+Business-Лёва дал явный verdict **«дефект текущего v1» по обеим частям**: empty category как placement/no-hit dead end и принятие late `1 usable section → 0` финальным proof. Основание — действующие D-31, product concept и PLAN; это не новая функциональность/внешняя активация. Реальный helper с controlled readers воспроизвёл поведение и прошёл positive/rename controls. Обычный explicit browse пустой category не запрещается, permission deny не обходится, post-snapshot immutability не требуется. [Квалификация FINAL-F02-R2](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md).
 
-Final local unit **3577**, PG **2157**, U2 **15/15**, U4/U5/U6, types/lint/schema check/production build PASS. Initial failures, bounded256 taxonomy downgrade и непроверенные внешние gates раскрыты в отчёте. Это author evidence: GitHub CI/acceptance не запускались и не анализировались автором, coordinator/independent PASS нового head не присвоены.
-
-**Следующая — Business-Мира:** полный review всего нового assembled exact head против then-current main; только SOURCE-CLEAN допускает final coordinator runtime, затем independent reviewer-неавтор. Implementation до нового package frozen. Stage 6, Task #1/#3 и permanent docs PR отдельно.
+По отдельной инструкции сначала подготовлен этот ответ: #403 остаётся на `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`; implementation, CI/acceptance и Stage6 на этом шаге не менялись. Это не correction handoff. Дальнейший пакет — existing review-4 F02-R2; source-closed F01-R1/F03–F07 сохраняются.
 
 ## Stage I — author handoff
 
