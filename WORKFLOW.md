@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — передано Мире.** Лена завершила единый M-01–M-07 correction и author source self-check на stable exact head `bf50d5671333fb426eb66a9732527a890c6717f8`; дополнительный same-class defect mixed Attention pagination исправлен. [Correction package](stages/FINAL-CORRECTION.md) · [Авторский handoff и source map](agents/lena.md). Runtime/CI/acceptance не запускались и не анализировались Леной. Coordinator review pending.
+**Final correction #399 — coordinator source review, Pass 1/3 PASS.** Stable exact head `bf50d5671333fb426eb66a9732527a890c6717f8`. M-01–M-03 source-closed; новых confirmed findings в их blast radius нет. Pass 2/3 (M-04–M-06) и Pass 3/3 (M-07 + общий blast radius) ещё не выполнены. CI/acceptance не запускать. [Review](stages/FINAL-CORRECTION-REVIEW.md).
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Разработчик активирует **Миру**. Whole-feature/correction source review stable exact #399 `bf50d5671333fb426eb66a9732527a890c6717f8`; только после source-clean — coordinator CI и applicable acceptance. После coordinator PASS тот же head повторно проверяет Марк. Stage 6 не активировать.
+Следующая команда владельца активирует Миру на **Pass 2/3: M-04–M-06**. Correction handoff, CI и acceptance запрещены до завершения всех source-review passes и общего SOURCE-CLEAN результата.
 
 ## Независимая финальная проверка
 
