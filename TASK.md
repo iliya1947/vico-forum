@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Реализация идёт stacked U1→U6 по принятому плану: U1–U4 реализовала Ада; U5 принят на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; U6 реализован Business-Лёвой в draft #419 (`feature/user-ai-u6`), base exact accepted U5, author handoff head `b489686e8103c661e510759e1a452e098959ca80`. [Whole-feature result](stages/user-ai/U6-RESULT.md). Business-Мира остаётся координатором задачи №2 и проводит bounded coordinator checkpoints.
+4. Реализация идёт stacked U1→U6 по принятому плану: U1–U4 реализовала Ада; U5 принят на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; U6 реализован Business-Лёвой в draft #419 (`feature/user-ai-u6`), base exact accepted U5, correction-1 author handoff head `48b039d640354d3015c3928530d3ec8babae87c5`. [Whole-feature result](stages/user-ai/U6-RESULT.md). Business-Мира остаётся координатором задачи №2 и проводит bounded coordinator checkpoints.
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:
@@ -71,5 +71,5 @@
 
 Technical escalation F07–F09 завершена Business-Лёвой, после чего Business-Мира провела полный exact-head source checkpoint и coordinator runtime. **U5 PASS** на `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130, database and dedicated U5 connected #4 PASS; все 22 фактически исполнявшиеся acceptance workflows SUCCESS. #416 остаётся stacked draft/no separate merge.
 
-**Следующая — Business-Мира:** полный U6 source/whole-feature checkpoint draft #419 на exact `b489686e8103c661e510759e1a452e098959ca80`, затем применимые coordinator checks после SOURCE-CLEAN. Авторский пакет и непроверенные внешние границы — в [U6 result](stages/user-ai/U6-RESULT.md), подготовленный disable/rollback plan — в [U6 operations](stages/user-ai/U6-OPERATIONS.md). Coordinator PASS не присвоен. U6 не активирует external provider/production resources без отдельного owner/Stage-6 разрешения.
+**Следующая — Business-Мира:** полный U6 source/whole-feature checkpoint draft #419 на exact `48b039d640354d3015c3928530d3ec8babae87c5`, затем применимые coordinator checks после SOURCE-CLEAN. U6-F01/F02 исправлены автором одним aggregate package; coordinator closure pending. Авторский пакет и непроверенные внешние границы — в [U6 result](stages/user-ai/U6-RESULT.md), подготовленный disable/rollback plan — в [U6 operations](stages/user-ai/U6-OPERATIONS.md). Coordinator PASS не присвоен. U6 не активирует external provider/production resources без отдельного owner/Stage-6 разрешения.
 

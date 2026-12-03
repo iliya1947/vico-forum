@@ -47,24 +47,20 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U5 accepted; U5 exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, F01–F09 CLOSED. **U6 checkpoint 1: HOLD** on exact #419 `b489686e8103c661e510759e1a452e098959ca80`. Full source/contract review completed before coordinator CI; aggregate **U6-F01–F02** correction assigned to Business-Лёва. [U6 review](stages/user-ai/U6-REVIEW.md) · [U6 result](stages/user-ai/U6-RESULT.md) · [U5 review](stages/user-ai/U5-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U5 accepted; U5 exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`. **U6 correction 1 author handoff:** #419 `48b039d640354d3015c3928530d3ec8babae87c5`. U6-F01/F02 addressed by Business-Лёва; closure/PASS belongs to a new checkpoint of Business-Мира. [Current U6 result](stages/user-ai/U6-RESULT.md) · [Previous HOLD review](stages/user-ai/U6-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U6 checkpoint 1 HOLD / correction
+## User AI — U6 correction 1 / повторный checkpoint Миры
 
-- U5 coordinator PASS: exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. [Accepted review](stages/user-ai/U5-REVIEW.md).
-- U6 draft [#419](https://github.com/iliya1947/vico-forum/pull/419), base accepted U5; reviewed stable exact **`b489686e8103c661e510759e1a452e098959ca80`**. Автор — Business-Лёва.
-- Business-Мира completed the full available U6 source/contract checkpoint across all 15 U6 paths and cumulative U1–U6 inventory before coordinator runtime. Decision: **HOLD**. [Full review](stages/user-ai/U6-REVIEW.md).
-- **U6-F01 OPEN:** unrelated AUTH-04 email-change production/test correction is a real baseline auth defect but not required to complete User AI U6; remove it from bounded #419 and preserve its diagnosis for separate routing.
-- **U6-F02 OPEN:** shared translation admission has exact attempt occurrence but no stable logical translation-task fence. A retry can issue a second physical call while the prior attempt remains unknown, or, if the same occurrence is reused, block a legitimate retry after known settlement. Add task-scope fencing, exact-attempt identity, guaranteed settlement lifetime and real-PG/provider retry regressions.
-- Hebrew mute/context correction, 66-case RU/HE/EN synthetic corpus, no-egress/currentness/downgrade checks, shared reserve and inactive production provider state were source-reviewed; no additional confirmed U6 source defect found in the available checkpoint.
-- Author local runtime evidence is not coordinator PASS. One all-green author full-DB invocation was not established; coordinator CI/database/connected acceptance **not launched** because source findings are open.
-- **Correction owner — Business-Лёва.** One aggregate U6-F01/F02 cycle; no partial handoff. Return one stable exact #419 head after complete author source/blast-radius recheck.
-- External provider/binding/secret/cron/traffic remains prohibited without separate owner/Stage-6 permission.
-- After new handoff Business-Мира repeats the full exact-head U6 source checkpoint; only SOURCE-CLEAN proceeds to coordinator checks. Independent final whole-feature reviewer must not be Business-Лёва.
-
+- Draft [#419](https://github.com/iliya1947/vico-forum/pull/419), base exact accepted U5 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; новый stable exact **`48b039d640354d3015c3928530d3ec8babae87c5`**. Автор correction — Business-Лёва.
+- Предыдущий `b489686` получил HOLD. [Coordinator review](stages/user-ai/U6-REVIEW.md) не переписан: closure F01/F02 присваивает только повторная проверка Миры.
+- **F01 author correction:** AUTH-04 source/test восстановлены до accepted U5; bounded U6 больше их не меняет. Реальная baseline diagnosis сохранена для [отдельного маршрута](research/auth-04-json-cast-baseline.md).
+- **F02 author correction:** stable task scope + exact attempt, mandatory event lifetime до dispatch, owned settlement/reconciliation, no-refund. Existing opaque scope column используется без schema/migration changes. Unknown retry differential before FAIL / after PASS; provider/census 39 tests и real-PG admission 63 tests PASS.
+- U2 native / U4 / U5 full F03 / U6 connected повторно PASS. Полный current author regression и limits — в [U6 result](stages/user-ai/U6-RESULT.md); [operations](stages/user-ai/U6-OPERATIONS.md) обновлён. U6 net 18 paths; cumulative U1–U6 131 paths.
+- **Следующая — Business-Мира задачи №2:** повторить полный exact-head U6 source/contract/whole-feature checkpoint и reverse/same-class consumers; только SOURCE-CLEAN переходит к coordinator CI/database/connected checks. Автор GitHub CI/acceptance не запускал/не анализировал. Coordinator PASS pending.
+- Production provider/consumer/binding/secret/cron/traffic inactive; external Stage 6 отдельно. #419 stacked draft/no separate merge. Final independent reviewer должен быть другим агентом из-за авторства Лёвы в U5/U6.
 
 ## Зафиксированные три направления AI-блока
 
@@ -74,7 +70,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 final PASS on exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. U6 checkpoint 1 **HOLD** on exact #419 `b489686e8103c661e510759e1a452e098959ca80`; aggregate U6-F01/F02 correction assigned to Business-Лёва. [Review](stages/user-ai/U6-REVIEW.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 accepted на #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; U6 correction 1 передана в #419 `48b039d640354d3015c3928530d3ec8babae87c5`, следующий gate — полный повторный checkpoint Business-Миры. [Result](stages/user-ai/U6-RESULT.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept

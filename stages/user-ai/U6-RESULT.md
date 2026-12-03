@@ -1,97 +1,80 @@
-Этот файл хранит author handoff U6 и границы проверки Business-Лёвы.
+Этот файл хранит текущий author handoff U6 и границы проверки Business-Лёвы.
 
-# User AI U6 — whole-feature closeout
+# User AI U6 — correction 1
 
-Дата: 03.12.2026. **Author QA завершена с указанными ниже результатами и ограничениями; coordinator PASS pending.**
+Дата: 03.12.2026. **Author correction U6-F01/F02 выполнена; coordinator closure/PASS pending.**
 
-- Implementation draft: [#419](https://github.com/iliya1947/vico-forum/pull/419), branch `feature/user-ai-u6`.
-- Проверяемый stable head: `b489686e8103c661e510759e1a452e098959ca80`; accepted U5 base `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; empty setup `ca3b7495d2cfe120333039efc476630ecc7da444`.
-- U6 delta: 15 paths, один implementation commit после setup. Cumulative U1–U6 inventory: 133 paths против plan baseline `99b40480cb4d777298aafb1ffae7f28cf0c6085d`. Accepted lower stages не переписывались.
-- Автор — Business-Лёва; следующий coordinator — Business-Мира задачи №2. Автор не принимает собственную работу и не является будущим independent whole-feature reviewer.
+- Draft [#419](https://github.com/iliya1947/vico-forum/pull/419), branch `feature/user-ai-u6`, stable head `48b039d640354d3015c3928530d3ec8babae87c5`.
+- Base — accepted U5 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; empty setup `ca3b7495d2cfe120333039efc476630ecc7da444`. Lower stages не переписаны.
+- Предыдущий candidate `b489686e8103c661e510759e1a452e098959ca80` получил coordinator **HOLD**. [Полный review и требования](U6-REVIEW.md).
+- Correction package меняет 9 paths двумя commits (`1026e28` implementation + `48b039d` test-only budget control), без partial handoff. Итог U6 — 18 paths; cumulative U1–U6 — 131 paths против plan baseline `99b40480cb4d777298aafb1ffae7f28cf0c6085d`.
+- Автор — Business-Лёва. Следующая — Business-Мира задачи №2 для полного повторного U6 source/contract/blast-radius checkpoint; CI/acceptance только после SOURCE-CLEAN. Автор не принимает собственную работу и не является independent final reviewer.
 
-## Что изменено и почему
+## U6-F01 — unrelated AUTH-04 correction удалена
 
-1. **Account closure.** Общий approved configuration gate вынесен без изменения условий из `workers/user-ai.ts` в `app/consultant/workers-ai-account.server.ts`. Новая `createAccountTranslationProvider` соединяет существующий M2M100 adapter с тем же `WorkersAiProvider`/Hyperdrive admission, account/identity namespace и translation reserve. Canonical attempt, verified byte/cost envelope и currentness callback обязательны; прежний default-deny content policy и capabilities сохранены. Consultant off не выключает отдельно одобренный translation reserve. Production translation consumer/provider/job/cron не подключены.
-2. **Consumer proof.** AST inventory `workers-ai-consumers.test.ts` проверяет production directories: два `WorkersAiProvider` construction sites (request factory и account translation factory) и единственный M2M100 construction site через shared factory. Новый real-PG файл проверяет translation после полного расходования AI ceilings, один общий ledger, replay/approval rotation при достаточном бюджете и positive control нового canonical attempt, source/cost/data-policy denial, UTF-8 byte bound и отсутствие лишнего inference. Проверка не утверждает знание других Workers вне репозитория; future wiring должна передать тот же web ledger connection и canonical job proof.
-3. **Quality/locale closeout.** Добавлены versioned corpus, disposable PostgreSQL fixture, независимый synthetic embedding/generation adapter, connected script и отдельный U6 workflow в `run:acceptance` path. Используется DEFAULT production Worker composition и настоящий Better Auth/repository/index/admission; inference — единственная подмена. Метрики вычисляются из фактических результатов. Raw provider captures, cookies, actor/session IDs и запросы в artifact/console не экспортируются.
-4. **Подтверждённый locale defect закрыт.** `איך להשתיק נושא?` не распознавался как mute. Проверка всего пути также установила второй такой же guard: после распознавания intent текущая тема всё ещё направлялась в `/he/filters`. Differential regression дал `expected /he/topics/public-topic, received /he/filters`. Исправлены только два Hebrew matchers (`השת(?:י)?ק`), сохранены imperative и canonical visibility/resource guards. Добавлены два обычных unit cases, один current-topic regression и context corpus cases EN/RU/HE. Другие языки/permissions/routes не ограничены.
+Оба файла `app/auth/account-security-lifecycle.server.ts` и `tests/database/auth-lifecycle-state.test.ts` восстановлены byte-for-byte к accepted U5. `git diff d824b8fa HEAD -- <оба файла>` пуст. В текущем bounded #419 нет изменений email-change writer/test.
 
-5. **Блокирующий baseline AUTH-04 defect.** Полный DB run воспроизвёл JSON cast на чужом plaintext verification row при смене email. Exact-row materialized CTE исключает зависимость от SQL predicate evaluation order; существующий real-PG scenario усилен forced sequential plan. Детерминированный before FAIL / after PASS и масштаб правки описаны ниже.
+Сам baseline дефект не исчез: SQL мог привести чужой native plaintext verification value к JSON до WHERE фильтра нужной записи. Его controlled before/after, исходный candidate и routing сохранены в [отдельной диагностике](../../research/auth-04-json-cast-baseline.md). Это отдельный auth маршрут; U6 не включает его реализацию. Не считать unrelated full-regression failure функциональным основанием расширять User AI scope.
 
-## Финальный corpus и измерения
+## U6-F02 — stable task fence, exact attempt, обязательный event lifetime
 
-`tests/browser/user-ai-u6/corpus.json`, version **u6-v1**, SHA-256:
-`b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`.
+1. Factory требует `task`, `attempt`, verified envelope, currentness proof и `lifetime.waitUntil` реального Worker/Queue event. Старый occurrence-only contract удалён; все repository consumers/tests обновлены. Production translation provider/consumer остаётся inactive.
+2. `WorkersAiProvider` отдельно вычисляет stable HMAC `translation-task` и точный HMAC `(purpose, task, attempt)`. Старый `document` identity domain не изменён. Оpaque scope хранится в существующем legacy `document_key`; schema уже допускает nullable hash для любого purpose. Миграция/новая таблица/index/role/grant не нужны.
+3. Admission требует scope для document/translation и под тем же account row lock исключает активный **тот же purpose + scope**. Unknown A блокирует B того же task; другой task не блокируется. Повтор уже завершённого exact B не получает ни второй charge, ни второй physical call.
+4. Binding dispatch остаётся закрыт до успешной регистрации actual settlement continuation. Нет lifetime — factory/runner fail closed до admission; registration throws — physical calls=0, charged owned reservation безопасно completed как provably undispatched. Отдельный promise gate исключает гонку `Promise.resolve().then(binding.run)` с регистрацией.
+5. Deadline response не снимает scope/concurrency. Known physical settlement проходит owned metadata reconciliation; failed/unknown charged attempts не refund. При аварии event unknown marker остаётся закрыт, cleanup/lease timer не доказывают физическое завершение. `waitUntil` не подменяет сам canonical translation job.
+6. [Operations contract](U6-OPERATIONS.md) теперь явно описывает stable task/exact attempt/currentness/event lifetime и пределы runtime. Consumer/wiring/binding/cron/traffic не активированы.
 
-66 запросов, по 22 на язык; 22 cross-language/mixed/code-identifier cases. На язык: 9 canonical/context routes, 8 topic queries, 3 no-hit/admissibility cases, 2 current-topic summaries. Golden expected topic/route, native lexical control и admissibility заданы отдельно. В корпусе реальные public revisions, visible reply token, solved + best answer, unsolved, distractor, hidden и stale controls. Negative sources сначала действительно public/indexed, затем меняются canonical writers; это не пустые negative fixtures.
+### Дифференциальное доказательство и regressions
 
-| Locale | Queries | Retrieval answerable | Recall@3 | Canonical routes | Exact cases / accuracy | Misses |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| EN | 22 | 8 | 100% | 100% | 4 / 100% | 0 |
-| RU | 22 | 8 | 100% | 100% | 2 / 100% | 0 |
-| HE | 22 | 8 | 100% | 100% | 3 / 100% | 0 |
+На прежнем bridge новый real-PG scenario `unknown physical A → retry B` **FAIL**: promise B resolved вместо ожидаемого admission denial. Бюджета и concurrency хватало; это не отрицательная проверка, прошедшая из-за исчерпания квоты.
 
-Эти числа относятся **к repository orchestration/ranking с контролируемыми synthetic vectors**, а не к языковой способности живых EmbeddingGemma/Gemma. Fixture mapping зависит от входного текста и не читает case IDs/answer keys. Применение real-model gates ≥85%/100%/zero leak остаётся отдельно разрешённой внешней проверкой.
+После исправления тот же scenario **PASS**:
 
-На финальном head `b489686` дополнительный browser matrix проверил:
+- A достигает UX deadline, но physical promise не settled; aging/cleanup не освобождают его;
+- B с rotated approval key и той же stable identity/account не вызывает provider и не добавляет charge;
+- независимый task с тем же attempt identifier проходит;
+- после доказанного retryable settlement A новый B проходит ровно один раз; duplicate B denied;
+- после completion активных attempts=0, итоговый ledger charged 1 800 000 micro-neurons / calls=3 (A + independent task + B), refund=0.
 
-- шесть реальных panel submits EN/RU/HE × desktop/mobile, native localized shell/RTL и server-built citations;
-- hidden/stale/no-hit и secret-query zero egress; profile/session/credential canaries отсутствуют в captured inference;
-- provider off/outage/timeout: 0/1/1 физических calls, без retry, native lexical EPIPE доступен;
-- cleanup retained stale cache после retention: cleared 1; bounded backfill/drain переиндексировал текущую ревизию ровно одним новым call, hidden source не индексируется;
-- удаление **derived rows**, не таблиц, сохраняет native Search и local Consultant; canonical content не удаляется;
-- unknown mock settlement подтверждён, unresolved=0; никаких refunds или release по одному timer.
+Дополнительно проверены task/attempt/domain identities без plaintext IDs, missing/throwing event registration до egress, invalid task/attempt, lost completion ACK, shared reserve с Consultant off, rotation и default-deny data policy. Existing real-PG fault matrix сохраняет reserve/startDispatch/complete/turn reconciliation для query/generation/document/translation; provider invocation не повторяется при metadata retry.
 
-Измерения маленького synthetic corpus: 11 index rows, heap **24 576 B**, total relation **106 496 B**, stored vectors **10 320 B**. Всего 56 mock physical calls, включая initial index и maintenance; cumulative reserved **153 486 391 micro-neurons**. Наблюдаемые максимумы UTF-8 input + configured framing: query **103**, document **178**, generation **701**; generation output limit **240**. HTTP request latency median **243.9 ms**, max **828.6 ms**. Это local orchestration measurements; не live model token use, billing, Free CPU/storage capacity или production SLA.
+## Остальной U6 scope сохранён
 
-## Author verification на замороженном implementation source
+- Shared approved configuration и inactive M2M100 factory используют тот же web account ledger и translation reserve.
+- Hebrew `איך להשתיק נושא?` и imperative `השתק נושא` проходят оба intent/current-topic guards; current public topic route не заменяется `/he/filters`.
+- Versioned `tests/browser/user-ai-u6/corpus.json` u6-v1: 66 queries, 22/locale, 22 cross-language/mixed/code cases. SHA-256 `b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`.
+- Independent synthetic fixture не читает answer keys; реальные Better Auth/session/repository/index/admission, hidden/stale/secret controls, lexical baselines, EN/RU/HE desktop/mobile/RTL, cleanup/backfill/derived-row downgrade сохранены.
+- Synthetic Recall@3/route/exact metrics не являются real-model language quality, live billing, token use, Free capacity или production SLA.
+
+## Author verification на correction head
 
 | Проверка | Результат |
 | --- | --- |
-| U2 штатный connected | PASS: 15/15 groups, 0 page errors, 0 foreign requests; настоящие OS hide/restore и permission downgrade через native Chrome/CDP `no_defaults`, Openbox/Xvfb, без focus emulation; также real CDP 2× viewport, memory/auth/editor/locale flows |
-| U4 штатный connected | PASS: native lexical/semantic Search, Help и Consultant/Editor context surfaces |
-| U5 штатный F03 connected | PASS: полный production composition/privacy/currentness/admission/replay matrix, а не только первый positive POST |
-| U6 новый connected | PASS: 66 corpus cases, exact/locale/quality gates, real panel, privacy, budget capture, maintenance и downgrade |
-| Targeted U6 account PG | 3/3 PASS |
-| Targeted Consultant navigation | 41/41 PASS, включая before/after Hebrew context regression |
-| Production consumer AST inventory | 1/1 PASS |
-| Full lint/typecheck | PASS; lint 0 errors / один прежний unrelated warning в `app/forum/ui.test.tsx` |
-| Production + UI-preview builds | PASS |
-| Drizzle metadata/schema parity | PASS; no schema changes |
-| Accepted migration-history guard | PASS: 0 new migrations against accepted U5 |
-| Client/production bundle boundaries | PASS: в client нет server admission/config keys; в обычном server build нет local-only U6 fixture |
-| Полная application suite | **263/263 files / 3525/3525 tests PASS**, 701.48s, final head `b489686`, один worker; без targeted rerun |
-| Весь database scope | 127 files / 2097 tests покрыты: 2 files/29 tests PASS; remaining batch 124/125 files и 2067/2068 tests PASS, один SA05 NOWAIT failure; полный SA05 rerun 59/59 PASS. Single-invocation all-green не заявлен; точная диагностика ниже |
-| Manifest / privileges / script tests | PASS: 79-table manifest; runtime positive/negative PG17 privilege probes; script tests 32/32 |
+| Targeted provider + consumer census | 2 files / 39 tests PASS |
+| Real-PG U6 account + complete admission fault matrix | 2 files / 63 tests PASS (7 U6 + 56 inherited) |
+| Before/after unknown A → retry B | До FAIL, после PASS; quota positive control и independent task включены |
+| Targeted lint / node TypeScript | PASS |
+| U2 native / U4 / U5 full F03 / U6 connected | PASS: U2 15/15 native groups; U4 retrieval; полный U5 F03; U6 66/66 corpus + locale/privacy/maintenance/downgrade |
+| Full application suite | PASS: 263/263 files, 3527/3527 tests, 321.76s; без targeted rerun |
+| Final full lint/typecheck/build/bundle boundaries | PASS: full lint (0 errors, один прежний warning), full typecheck, production/UI builds; client server-key/store isolation и отсутствие U6 fixture в ordinary server build |
 
-Toolchain: Node **24.21.0**, pnpm **12.3.4**, project TS **5.9.3**, ESLint **10.10.0**; Playwright **1.62.0**, установленный Chromium **156.0.8078.79**, PostgreSQL **17.6**, local pgvector **0.8.0**. Local launcher меняет только Chrome channel на установленный compatible executable; native groups запускают реальный отдельный X11 Chrome profile через штатный helper и `PLAYWRIGHT_EXECUTABLE`. X11 tools установлены user-level из подписанных Debian packages. Workflow использует свой Chrome / pgvector **0.8.2-pg17-trixie**; его exact-head выполнение — coordinator gate.
+Current corpus measurements: EN/RU/HE по 22 queries, 8 answerable retrieval cases/locale; synthetic Recall@3 и canonical routes по 100%, exact cases EN=4/RU=2/HE=3 по 100%, misses=0. 11 index rows, heap 24 576 B / total 106 496 B / vectors 10 320 B; 56 mock calls, reserved 153 486 391 micro-neurons, unresolved=0. Cleanup cleared=1, reindexed=1/physical call=1, hidden_indexed=false. UTF-8+configured-framing maxima query=103/document=178/generation=701, output cap=240. Local median request latency=215.5 ms, max=413.3 ms; это не live-model billing/latency/Free capacity.
 
-После первоначального замораживания усилен U6 account rotation test: повтор occurrence проверяется с достаточным бюджетом; новый occurrence успешно проходит и оставляет один ledger с calls=2/reserved=1 200 000. Затем полный PostgreSQL run обнаружил блокирующий прежний AUTH-04 defect; его локальная причина и исправление приведены ниже. Финальный source повторно заморожен на `b489686`; browser matrix U2/U4/U5/U6 повторно PASS на нём; полный application regression завершён на том же head; весь database scope выполнен с явно указанным SA05 full-file rerun и ограничением единого прогона.
+Последний commit `48b039d` меняет только PG test policy/комментарий: дневной budget увеличен с 2m до 3m, translation reserve — с 1.6m до 2.6m, чтобы duplicate B проверялся при достаточной квоте. `git diff 1026e28..48b039d --name-only` содержит только `tests/database/user-ai-u6-account.test.ts`. Production/browser/workflow/corpus/application test inputs побайтово совпадают с источниками выполненных прогонов. На final fixture повторены все 63 real-PG tests (17.48s), lint и node TypeScript: PASS. Нового production change после замораживания implementation нет.
 
+Local toolchain сохранён: Node 24.21.0, pnpm 12.3.4, PostgreSQL 17.6/local pgvector 0.8.0, Playwright 1.62.0/Chromium 156.0.8078.79. U2 использует настоящий Openbox/X11 Chrome/CDP `no_defaults`, без focus emulation; launcher меняет только channel на установленный executable. Workflow использует собственный Chrome и pgvector 0.8.2-pg17-trixie; exact-head coordinator execution не заменяется локальными прогонами.
 
-Author GitHub CI/acceptance не запускал и новые runs не анализировал. Local `CI=true` — guard disposable fixture, не GitHub run. Временные wrangler overrides/dev vars/launcher wrappers/raw captures не входят в implementation.
+Предыдущий candidate: full application 263/3525 PASS; весь DB scope 127/2097 был выполнен в batches с одним SA05 NOWAIT failure и full-file rerun 59/59 PASS. Один all-green full DB invocation не установлен. Это **не** полный DB результат correction head; current full coordinator DB gate остаётся у Миры. Unrelated AUTH-04/Owner baseline не исправляются и не маскируются ради зелёного U6 отчёта.
 
-## Начальные database failures и диагностика
+Author GitHub CI/acceptance не запускал и новые runs не анализировал. Raw cookies, actor/session IDs, provider payloads/captures и реальные secrets в artifacts/service report не экспортируются. Temporary wrangler/dev vars/build fixtures не входят в implementation.
 
-1. Первый полный local DB run с `--maxWorkers=2`: 125 files/2093 tests PASS, 2 files/4 tests failed. `localization-l8-corrections` достиг штатного 30s timeout, затем в том же файле два count assertions получили 84 и 1 вместо нуля; `sa07-localization-monitoring` достиг собственного 10s verification deadline при 30 locales. Это не зелёный прогон.
-2. Диагностический запуск этих двух файлов и нового U6 account test с `--maxWorkers=1`: 31/32 tests PASS. Все 17 L8 и все 3 U6 account tests PASS; SA07 сохранил один deadline failure (10 448ms).
-3. Контроль на неизменённом accepted U5 `d824b8fa` в той же среде: весь SA07 **12/12 PASS**, 32.97s на файл. `db/`, `app/localization/` и оба прежних test files не менялись в U6. Эти наблюдения показывают вариативность времени, но точная нижележащая причина не установлена; source regression U6 этим не доказан.
-4. Второй полный run на `8d28ddb` с одним worker: **126/127 files, 2096/2097 tests PASS**, 701.48s. SA07/L8 PASS; один AUTH-04 test упал на `invalid input syntax for type json` при `confirmEmailChange` (account-security-lifecycle.server.ts). Сам AUTH-04 full-file контроль 41/41 PASS не устанавливал причину и не заменил диагностику.
-5. Причина подтверждена отдельным before/after: таблица `verification` содержит native plaintext reset values наряду с lifecycle JSON. PostgreSQL вправе вычислить `value::jsonb` до остальных WHERE predicates при sequential plan. Тот же AUTH-04 сценарий с принудительно выключенными index/bitmap scans **детерминированно FAIL** до правки. Запрос теперь materializes exact PK/identifier row до JSON casts; прежние generation/session/currentness/transaction guards сохранены. Это локальная правка pre-existing auth defect, необходимая для закрытия whole-project DB gate, без расширения account lifecycle API или задач #1/#3.
-6. Тот же forced sequential regression после правки PASS; полный AUTH-04 + U6 account PG — **44/44 PASS**. Auth unit subset **16 files / 197 tests PASS**, lint/typecheck PASS. Сканирование сбрасывается в `finally`; production/test deadlines не увеличивались, assertions не удалялись. Финальные regression результаты на `b489686` указываются в таблице выше.
+## Whole-feature self-check / следующий gate
 
-7. Final regression организован двумя DB batches на одном `b489686`, чтобы не совмещать два установленно чувствительных к deadline файла с CPU-нагрузкой остальных suites. Сначала SA07 + L8 в одном worker: **2/2 files, 29/29 tests PASS**, 81.01s. Затем весь остальной DB scope без этих уже выполненных двух файлов. Combined inventory обязан составить все 127 files / 2097 tests; финальный итог с SA05 rerun — в таблице. Production/test deadlines, config и assertions не ослаблены.
+Повторно проверены все 18 U6 paths и cumulative contract/reverse consumers: request auth/off/GET, retrieval/current public revisions/leases, navigation/Editor context, query/generation/document identity/turn/replay, translation cost/reserve/data policy, exact-attempt vs stable-scope fencing, registration-before-dispatch, settlement/reconciliation/unknown retention и no-refund behavior. F01 проверен пустым auth diff; F02 — source trace и differential/provider/real-PG regressions. Подтверждённых оставшихся User AI source findings в author scope не установлено. Это author assessment, не coordinator closure.
 
-8. Remaining batch: **124/125 files, 2067/2068 tests PASS**, 349.56s. Один прежний `sa05-owner-account-lifecycle` rollback-fails test получил `could not obtain lock on row in relation "user"` при немедленном `FOR NO KEY UPDATE NOWAIT` после `client.release(true)`. Этот Owner source/test не менялся в U6. `pg-pool` disposal и обработка закрытия backend асинхронны; это возможное объяснение, а не установленная точная причина. Отдельный полный файл на том же final source в другой disposable DB: **59/59 PASS**, 10.14s. Никаких новых изменений Owner code/test, timeout или assertions. Результат всех 127 files/2097 tests получен с этим full-file rerun; зелёный единый full invocation не зафиксирован. Coordinator exact-head CI/database gate остаётся обязательным.
+Ошибки scope/retry reasoning записаны в `AGENT_ERRORS.md` и служебной копии `AGENT_LOGIC_ERRORS.md`; соответствующие common-log entries подготовлены для переноса в актуальный `main` через отдельный final docs PR, не через bounded implementation #419. Permanent docs/PROJECT_STATE не менялись. [Prepared operations](U6-OPERATIONS.md).
 
-Отдельный full-file контроль `auth-lifecycle-state.test.ts` на candidate U6 head в другой disposable PG17 database: **41/41 PASS**, 17.12s. После него manifest/privilege probes выполнены на полностью мигрированной public schema (изолированная test schema после тестов удалена).
+**Информация не проверена:** live account/Free/Paid settings/other consumers, actual token/framing/cost/retention, real RU/HE/EN/code model quality, deployed runtime/Queue limits/Hyperdrive/Neon/pgvector grants. Внешняя активация остаётся отдельным Stage-6 owner gate. Tasks #1/#3 не изменены.
 
-## Whole U1–U6 self-check и следующий gate
-
-Повторно проверены накопленный contract matrix и все изменённые/reverse consumers: canonical auth/account/disclosure и closed DTO; guest/GET/off/no-inference; tab memory/correlation/focus/logout/role downgrade; public source/revision/generation/lease/signature; common retrieval/ranking/Help/Editor и exact lexical fallback; fixed model/data bounds и plaintext/server-owned source links; UTC account/per-user/call/concurrency/translation reserve; stable namespace/rotation/replay; owned dispatch/reconciliation/unknown retention; schema/manifest/privileges и local-only fixture/workflow isolation. Новых подтверждённых source defects после исправления Hebrew pair и блокирующего AUTH-04 JSON cast не осталось. Current whole-feature connected проверены заново; итог regression и ограничение DB rerun указаны в таблице.
-
-Подготовленный disable/rollback/activation documentation: [U6-OPERATIONS.md](U6-OPERATIONS.md). Permanent `docs/` и `PROJECT_STATE.md` не изменены; отдельный final docs PR остаётся шагом после фактической whole-feature приёмки.
-
-**Информация не проверена:** live Cloudflare/Neon plan/остатки и другие account consumers, реальная token/framing/price/data-retention verification, real model RU/HE/EN/code quality, deployed Worker/Hyperdrive/pgvector/migrator limits. Реальные provider/binding/secret/cron/traffic не активированы. Задачи #1/#3 не изменены.
-
-**Следующая — Business-Мира:** полный U6 source checkpoint и whole-feature assessment на одном exact head, затем применимые coordinator CI/database/connected workflows. Coordinator PASS не присвоен. Final stack assembly/independent review — по AGENTS.md; независимый reviewer должен быть другим агентом, так как Лёва authored U5/U6. #419 остаётся stacked draft/no separate merge.
+**Следующая — Business-Мира:** повторить полный exact-head U6 source/whole-feature checkpoint на одном stable head, затем применимые coordinator checks только после SOURCE-CLEAN. #419 stacked draft/no separate merge. Final stack assembly и independent review — по AGENTS.md, reviewer должен быть другим агентом из-за авторства Лёвы в U5/U6.

@@ -11,11 +11,27 @@
 | Consultant / Search / Help query | `workers/user-ai.ts` → `WorkersAiProvider.embedQuery` | Signed-in POST, enabled Consultant, current session/account/disclosure; один query occurrence, transient vector |
 | Короткое объяснение темы | `explainCurrentTopic` → `WorkersAiProvider.generate` | Только текущий public context, bounded evidence, повторные source/session/disclosure checks, server-built citations |
 | Индекс | `ForumRetrievalIndex.drainOne` → `WorkersAiProvider.embed` | Public source/lease/generation; stable document scope + exact claim attempt, account/backfill admission |
-| Будущий M2M100 translation consumer | `createAccountTranslationProvider` → `WorkersAiProvider.translationRunner` → существующий `CloudflareM2m100TranslationProvider` | Тот же account/identity/admission; canonical attempt, явно verified cost/byte envelope, currentness callback и прежняя translation data policy |
+| Будущий M2M100 translation consumer | `createAccountTranslationProvider` → `WorkersAiProvider.translationRunner` → существующий `CloudflareM2m100TranslationProvider` | Тот же account/identity/admission; stable logical task, exact canonical attempt, обязательный runtime lifetime, verified cost/byte envelope, currentness callback и прежняя translation data policy |
 
-В фабрику перевода передают тот же `webConnectionString` (`WEB_HYPERDRIVE`), что используется account admission в `workers/app.ts`; localization store/credential не заменяет shared ledger. Внешняя wiring должна подтвердить фактическую общность database/account.
+В фабрику перевода передают тот же `webConnectionString` (`WEB_HYPERDRIVE`), что используется account admission в `workers/app.ts`; localization store/credential не заменяет shared ledger. Внешняя wiring должна подтвердить фактическую общность database/account и применять согласованную версию factory/provider/admission; consumer сейчас не подключён.
 
 Фабрика перевода не зависит от `VICO_CONSULTANT_ENABLED`: отключение Consultant не отнимает translation reserve. Она не подключает consumer, cron, binding или job. UI/content/post-body translation execution в текущем production composition остаётся без внешнего provider/enqueuer/consumer. M2M100 adapter не получает новых content capabilities: default deny для content сохранён, неподдерживаемые body/structured/non-public requests не разрешены.
+
+### Обязательный contract будущего translation consumer
+
+`createAccountTranslationProvider(env, webConnectionString, input)` требует:
+
+- `task`: canonical logical translation-task identity, неизменный между retries; не claim token/номер attempt. Canonical identity различает source revision/fingerprint, source/target locale, kind и policy по существующему job contract.
+- `attempt`: точная canonical attempt/claim identity. Redelivery той же попытки повторяет её identity; разрешённый bounded retry после известного settlement получает новую.
+- `revalidate`: текущие canonical task/generation/lease/source/data-policy proofs; проверяется до admission и непосредственно перед egress. Успешный перевод публикуется только существующим canonical job writer с актуальными fences.
+- `lifetime`: **реальный Worker/Queue execution context с `waitUntil`**, не optional callback. Factory без него закрыта. Physical-settlement continuation регистрируется до `binding.run`; отказ регистрации даёт ноль physical calls и owned undispatched completion без refund.
+- Отдельно verified `envelope` и прежний `dataPolicy`; private/structured/unsupported inputs не получают новых capabilities.
+
+Task scope и exact-attempt occurrence вычисляются раздельными HMAC. Существующий legacy `workers_ai_attempts.document_key` хранит opaque task scope и для document, и для translation; application guard требует scope для обоих, а поиск активного scope разделён `purpose`. Domain `document` не изменён, translation использует `translation-task`; schema/manifest/миграция не меняются.
+
+Один account lock атомарно запрещает retry того же task, пока предыдущий physical attempt unknown/unsettled. При этом другой task допускается в пределах общего account/concurrency budget. После **доказанного** settlement следующий bounded attempt может пройти один раз; duplicate этого attempt остаётся deduped. Denied retry не создаёт дополнительного charge, admitted failed/unknown calls остаются charged. Timer, lease expiry и cleanup не доказывают settlement.
+
+`waitUntil` не заменяет durable job и не доказывает отмену модели. При завершении/аварии event раньше settlement durable unknown scope остаётся закрыт до авторитетной reconciliation; его нельзя открывать одним timeout или сменой attempt/approval key. Перед активацией требуется проверить реальные Worker/Queue event limits и provider SLA, а не предполагать бесконечный runtime lifetime.
 
 `workers-ai-consumers.test.ts` проверяет census прямых constructor entry points в production directories. Новое подключение требует source review полного egress path; этот guard не заменяет такой review и не доказывает состояние других Cloudflare Workers вне репозитория.
 
