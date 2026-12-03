@@ -94,6 +94,14 @@ const requestStatus = {
   allOf: [{
     if: { properties: { status: { const: "read-ok" } } },
     then: { required: ["receipt"], properties: { transport: { const: "published" } } },
+  }, {
+    // Only an actually published write receipt can require attemptedTarget.
+    // Direct transport errors and rejected coordinates may have no receipt.
+    if: { required: ["receipt"], properties: {
+      status: { enum: ["not-committed", "denied", "conflict", "stale", "unavailable"] },
+      receipt: { required: ["commandId"] },
+    } },
+    then: { properties: { transport: { const: "published" }, receipt: { required: ["attemptedTarget"] } } },
   }],
 } as const;
 
