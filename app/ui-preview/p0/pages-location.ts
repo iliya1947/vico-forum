@@ -13,7 +13,13 @@ export function previewScreenLinkHref(href: string, address: URL, routes: DataRo
   let target: URL;
   try { target = new URL(href, address); } catch { return href; }
   if (target.origin !== address.origin || !["http:", "https:"].includes(target.protocol)) return href;
-  const leaf = matchRoutes(routes, target.pathname)?.at(-1)?.route;
+  const matches = matchRoutes(routes, target.pathname);
+  const leaf = matches?.at(-1)?.route;
+  // A bare filename can match the generic locale + home index. Preserve
+  // native file URLs unless a literal application route segment matched.
+  const concreteMatch = matches?.some(({ route }) => route.path?.split("/").some(part =>
+    part !== "" && part !== "*" && !part.startsWith(":")));
+  if (!concreteMatch && /\/[^/]+\.[^/.]+$/u.test(target.pathname)) return href;
   if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null) return href;
   return toHref(target.pathname + target.search + target.hash);
 }
