@@ -631,21 +631,23 @@ it("maps a canonical quote permalink at presentation only, without rewriting ext
   const source = attributedQuoteMarkdown({ author:"Member", messageNumber:1, permalink, content:"Exact source" });
   const native = browserAddress();
   const href = vi.fn((path:string)=>"/preview/?"+new URLSearchParams({path,embed:"1",actor:"member",scenario:"baseline"}));
-  const restore = installBrowserAddress({...native,href});
+  const linkHref = (path: string) => path === permalink || path === "/en/users/preview-member" || path === "/en/search?q=retry#forum-content" ? href(path) : path;
+  const restore = installBrowserAddress({...native,linkHref});
   try {
     const mention = "/en/users/preview-member";
-    const {container} = renderMarkdown(source + "\n[External](https://example.org/en/topics/x#post-y)\n\n[Other](/asset.txt)\n\n[Member]("+mention+")");
+    const {container} = renderMarkdown(source + "\n[External](https://example.org/en/topics/x#post-y)\n\n[Other](/asset.txt)\n\n[Search](/en/search?q=retry#forum-content)\n\n[Member]("+mention+")");
     const quote = container.querySelector("blockquote a")!;
     expect(new URL(quote.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(permalink);
     expect(quote).toHaveAttribute("target","_blank");
     expect(href).toHaveBeenCalledWith(permalink);
     expect(href).toHaveBeenCalledWith(mention);
-    expect(new Set(href.mock.calls.map(([path])=>path))).toEqual(new Set([permalink,mention]));
+    expect(new Set(href.mock.calls.map(([path])=>path))).toEqual(new Set([permalink,mention,"/en/search?q=retry#forum-content"]));
     const profile = screen.getByRole("link",{name:"Member"});
     expect(new URL(profile.getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe(mention);
     expect(publishedMentionRecipients("[Member]("+mention+")")).toEqual(["preview-member"]);
     expect(screen.getByRole("link",{name:"External"})).toHaveAttribute("href","https://example.org/en/topics/x#post-y");
     expect(screen.getByRole("link",{name:"Other"})).toHaveAttribute("href","/asset.txt");
+    expect(new URL(screen.getByRole("link",{name:"Search"}).getAttribute("href")!,window.location.origin).searchParams.get("path")).toBe("/en/search?q=retry#forum-content");
     expect(source).toContain("("+permalink+")");
     expect(source).not.toContain("/preview/");
   } finally { restore(); }
