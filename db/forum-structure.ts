@@ -40,6 +40,12 @@ export function validateStructureName(value: unknown): string {
   }
   return name;
 }
+/** Freeze the same semantic name used by the native create/rename writer.
+ * Identity and all non-name fields remain exact. */
+export function normalizeStructureInspectionArguments(op: string, args: Record<string, unknown>): Record<string, unknown> {
+  return op === "create_category" || op === "rename_category" || op === "create_section" || op === "rename_section"
+    ? { ...args, name: validateStructureName(args.name) } : args;
+}
 function identity(value: unknown): string {
   if (typeof value !== "string" || !value || /[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(value)) {
     throw new StructureValidationError("Invalid structure identity");
