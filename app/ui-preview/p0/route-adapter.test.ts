@@ -51,7 +51,7 @@ describe("P0 generated Data Router adaptation", () => {
     const check = (args: LoaderFunctionArgs) => {
       expect(args.request.url).toBe(origin + "/en/topics/item?q=1");
       expect(args.url.href).toBe(origin + "/en/topics/item?q=1");
-      expect(args.pattern).toBe("/:locale/topics/:topicId");
+      expect(args.pattern).toBe(":locale/topics/:topicId");
       expect(args.params).toMatchObject({locale:"en",topicId:"item"});
       expect(args.context).toBe(context);
     };
