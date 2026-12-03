@@ -268,3 +268,14 @@ Business-Мира completed the full exact-head source/contract review before co
 8. External provider/production binding, secrets, cron and traffic remain behind the separate owner/Stage-6 gate.
 9. Final independent whole-feature reviewer after U6 must not be Business-Лёва because he authored U5/U6.
 
+## U6 setup — active implementation
+
+Business-Мира created the stacked U6 implementation setup after U5 PASS:
+
+1. draft PR **#419** — `U6: User AI whole-feature closeout`;
+2. branch `feature/user-ai-u6`;
+3. base `feature/user-ai-u5` exact accepted U5 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`;
+4. empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444`, tree-identical to U5, 0 changed files;
+5. implementation owner — Business-Лёва; Business-Мира remains coordinator;
+6. U6 external provider/production activation remains prohibited without separate owner/Stage-6 permission.
+
