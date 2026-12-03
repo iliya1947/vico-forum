@@ -52,16 +52,17 @@
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — U6 coordinator PASS / final assembly pending
+## User AI — final assembly complete / author self-check pending
 
-- U5 accepted exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`.
-- U6 coordinator **PASS** on exact draft #419 `48b039d640354d3015c3928530d3ec8babae87c5`. [Full review](stages/user-ai/U6-REVIEW.md).
-- U6-F01/F02 CLOSED after a full repeated 18-path source/contract/whole-feature checkpoint; no additional confirmed source defect remained.
-- Main CI `47033217690` SUCCESS: application **263/263 files, 3527/3527 tests**; database **127/127 files, 2101/2101 tests**; 79-table manifest, privilege/provisioning/credential and Worker smokes PASS.
-- Actually executing same-head connected acceptance all SUCCESS: U2 `47033223550`, U4 `47033223382`, U5 `47033223474`, U6 `47033223534`, AUTH-02b `47033223570`, AUTH-05 `47033223487`. Skipped duplicate label-event runs are not evidence.
-- U6 corpus gate: RU/HE/EN synthetic Recall@3/routes/exact = 100%, misses=0, unresolved=0; not live-model quality.
-- #419 remains stacked draft/no separate merge. External provider/translation consumer/binding/secret/cron/traffic inactive; Stage 6 requires separate owner permission.
-- **Следующая — Business-Мира:** final stack assembly into the designated first User AI implementation PR, then full assembled-head whole-feature source/contract review. Final independent reviewer must not be Business-Лёва because he authored U5/U6.
+- U1–U6 stage-level coordinator checkpoints complete. U6 PASS exact `48b039d640354d3015c3928530d3ec8babae87c5`. [U6 review](stages/user-ai/U6-REVIEW.md).
+- Final stacked head was fast-forwarded into the designated first implementation PR **#403**, branch `feature/user-ai-u1`. #403 is draft, exact `48b039d640354d3015c3928530d3ec8babae87c5`, **98 commits / 131 changed paths**, target `main`, mergeable state clean.
+- Current main at assembly was `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. The 21-commit divergence from the original plan baseline affects only project process/log files (`AGENTS.md`, `AGENT_LOGIC_ERRORS.md`); #403 does not revert them. Final review still treats current main as authoritative.
+- Intermediate U2–U6 PRs **#406/#410/#414/#416/#419 are closed/superseded** after their commits became contained by the assembled first branch; they are not separate merge targets.
+- #403 title/body now describe the whole User AI feature and preserve the external Stage-6 prohibition.
+- **Active assignment: Business-Лёва performs the final author self-check of the entire assembled U1–U6 result on #403.** Exact scope and mandatory checks: [FINAL-AUTHOR-SELF-CHECK.md](stages/user-ai/FINAL-AUTHOR-SELF-CHECK.md). This is author verification, not independent review.
+- If Business-Лёва finds defects, he aggregates the complete pass, corrects them, repeats the whole self-check and hands one stable exact #403 head. No partial handoff.
+- After author handoff Business-Мира performs the full assembled-head whole-feature source/contract review. Only SOURCE-CLEAN proceeds to final coordinator runtime on #403.
+- Final independent reviewer must be another agent because Business-Лёва authored U5/U6. External provider/translation consumer/binding/secret/cron/traffic remains behind separate owner Stage-6 permission.
 
 
 ## Зафиксированные три направления AI-блока
@@ -72,7 +73,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U1–U6 stage-level repository/local-CI acceptance complete. U6 coordinator PASS on #419 exact `48b039d640354d3015c3928530d3ec8babae87c5`; next is final stack assembly and assembled whole-feature review. [Review](stages/user-ai/U6-REVIEW.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U1–U6 stage-level acceptance complete and stack assembled into #403 exact `48b039d640354d3015c3928530d3ec8babae87c5`. Active next step: Business-Лёва final author self-check of the assembled result, then Business-Мира whole-feature review. [Task](stages/user-ai/FINAL-AUTHOR-SELF-CHECK.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept
