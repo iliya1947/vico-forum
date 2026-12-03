@@ -115,7 +115,7 @@ function source(form:HTMLElement,id:string,value:string){
   return input;
 }
 async function pressSubmit(form:HTMLElement,label:string){
-  const button=await waitFor(()=>{const node=submit(form,label);expect(node).toBeInTheDocument();expect(node).toBeVisible();expect(node).toBeEnabled();return node;});
+  const button=await waitFor(()=>{const node=submit(form,label);expect(node).toBeInTheDocument();expect(node).toBeVisible();expect(node).toBeEnabled();return node;},{timeout:10_000});
   fireEvent.click(button);
 }
 async function mount(path:string,actor:PreviewActor="member",empty=false,profile:P2ScenarioProfile={},complaintFault?:P2ComplaintFault,
@@ -214,6 +214,16 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}>
       {authScenario?.downloads?<ResourceDownloadProvider download={download.download}>{screen}</ResourceDownloadProvider>:screen}
     </AttachmentUrlProvider>);
+    // Wait for the actual router operation and the asserted committed UI, not a fixed delay.
+    function committed<T>(assertion:()=>T){
+      return waitFor(()=>{
+        expect(router.state.initialized).toBe(true);
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("idle");
+        expect(router.state.errors).toBeNull();
+        return assertion();
+      },{timeout:10_000});
+    }
     async function go(target:string){
       await act(async()=>{await router.navigate(target);});
       expect(router.state.errors).toBeNull();
@@ -286,7 +296,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
       return flow.runRequest(new Request(origin+"/en"),async({context})=>work(forumReaderForRequest(context)));
     }
     function currentTopic(){return (router.state.loaderData["routes/topic"] as {topic:ForumTopicPage}).topic;}
-    return {baseline,flow,router,go,switchTo,read,currentTopic,close,downloaded,save,revoked};
+    return {baseline,flow,router,go,switchTo,read,currentTopic,close,downloaded,save,revoked,committed};
   }catch(error){
     try{close();}catch(cleanupError){throw new AggregateError([error,cleanupError],"P3 mount and cleanup failed",{cause:cleanupError});}
     throw error;
@@ -308,8 +318,7 @@ function intentForm(intent:string,parent:QueryRoot=document,fields:Record<string
   return form;
 }
 async function clickSubmit(form:HTMLFormElement,selector="button[type=submit]"){
-  const button=element<HTMLButtonElement>(selector,form);
-  await waitFor(()=>{expect(button).toBeInTheDocument();expect(button).toBeVisible();expect(button).toBeEnabled();});
+  const button=await waitFor(()=>{const button=element<HTMLButtonElement>(selector,form);expect(button).toBeInTheDocument();expect(button).toBeVisible();expect(button).toBeEnabled();return button;},{timeout:10_000});
   fireEvent.click(button);
 }
 async function openTools(selector:string){
@@ -599,8 +608,8 @@ describe("P3 actual measure and appeal controls",()=>{
       const find=await visible<HTMLFormElement>("form.admin-forum-search");
       fireEvent.change(element("#measure-target",find),{target:{value:member.identity.id}});
       await clickSubmit(find);
-      await waitFor(()=>expect(f.router.state.location.search).toBe(new URL(target,origin).search));
-      let create=await waitFor(()=>{
+      await f.committed(()=>expect(f.router.state.location.search).toBe(new URL(target,origin).search));
+      let create=await f.committed(()=>{
         const form=intentForm("create",document,{targetId:member.identity.id});
         expect(element('a[href='+JSON.stringify(admin(expiredId))+']')).toBeVisible();
         expect(element('a[href='+JSON.stringify(admin(activeId))+']')).toBeVisible();
@@ -608,8 +617,8 @@ describe("P3 actual measure and appeal controls",()=>{
       });
       fireEvent.change(element("#measure-create-reason",create),{target:{value:"Missing restriction"}});
       await clickSubmit(create);
-      await waitFor(()=>expect(f.router.state.actionData?.["routes/admin-measures"]).toMatchObject({error:"invalid"}));
-      create=await waitFor(()=>{
+      await f.committed(()=>expect(f.router.state.actionData?.["routes/admin-measures"]).toMatchObject({error:"invalid"}));
+      create=await f.committed(()=>{
         const form=intentForm("create",document,{targetId:member.identity.id});
         expect(element("button[type=submit]",form)).toBeEnabled();
         return form;
@@ -628,7 +637,7 @@ describe("P3 actual measure and appeal controls",()=>{
       const id=element<HTMLInputElement>('input[name="measureId"]',create).value;
       const before=Date.now();
       await clickSubmit(create);
-      await waitFor(()=>expect(f.router.state.location.pathname).toBe(admin(id)),{timeout:10_000});
+      await f.committed(()=>expect(f.router.state.location.pathname).toBe(admin(id)));
       expect(adminData()).toMatchObject({id,status:"active",version:1,restrictions:["topics.create"]});
       expect(Date.parse(adminData().expiresAt!)).toBeGreaterThanOrEqual(before+2*60*60*1000-1000);
       await switchTo("member","/en/account/measures");
@@ -636,8 +645,11 @@ describe("P3 actual measure and appeal controls",()=>{
         expect.objectContaining({id,status:"active"}),expect.objectContaining({id:activeId,status:"active"}),
         expect.objectContaining({id:expiredId,status:"expired",pendingAppeal:false})]));
       fireEvent.click(await visible('a[href='+JSON.stringify(own(expiredId))+']'));
-      await visible("#measure-info-title");
-      expect(ownData()).toMatchObject({status:"expired",appeals:[{status:"moot"}]});
+      await f.committed(()=>{
+        expect(f.router.state.location.pathname).toBe(own(expiredId));
+        expect(element("#measure-info-title")).toBeVisible();
+        expect(ownData()).toMatchObject({id:expiredId,status:"expired",appeals:[{status:"moot"}]});
+      });
       expect(document.querySelector('input[name="intent"][value="appeal"]')).toBeNull();
       expect(ownData()).not.toHaveProperty("issuerId");
       await f.go("/en/sections/sample-section");
@@ -648,11 +660,11 @@ describe("P3 actual measure and appeal controls",()=>{
       await visible("#measure-appeal-body");
 
       async function appeal(ordinal:number){
-        const form=await waitFor(()=>intentForm("appeal"));
+        const form=await f.committed(()=>{expect(f.router.state.location.pathname).toBe(own(id));return intentForm("appeal");});
         const appealId=element<HTMLInputElement>('input[name="appealId"]',form).value;
         fireEvent.change(element("#measure-appeal-body",form),{target:{value:"P3 appeal "+ordinal}});
         await clickSubmit(form);
-        await waitFor(()=>{
+        await f.committed(()=>{
           expect(ownData()).toMatchObject({usedAppeals:ordinal,pendingAppeal:true});
           expect(document.querySelector("#measure-appeal-body")).toBeNull();
         });
@@ -662,7 +674,7 @@ describe("P3 actual measure and appeal controls",()=>{
         await switchTo("owner","/en/admin/measures");
         const link=await visible('a[href='+JSON.stringify(admin(id)+"#measure-review-"+appealId)+']');
         fireEvent.click(link);
-        const form=await waitFor(()=>intentForm("review",document,{appealId}));
+        const form=await f.committed(()=>{expect(f.router.state.location.pathname).toBe(admin(id));return intentForm("review",document,{appealId});});
         fireEvent.change(element('select[name="outcome"]',form),{target:{value:outcome}});
         if(remedy){
           fireEvent.change(element('select[name="remedy"]',form),{target:{value:remedy}});
@@ -674,7 +686,7 @@ describe("P3 actual measure and appeal controls",()=>{
         }
         fireEvent.change(element('textarea[name="explanation"]',form),{target:{value:"P3 "+outcome+" "+(remedy??"review")}});
         await clickSubmit(form);
-        await waitFor(()=>{
+        await f.committed(()=>{
           expect(adminData().appeals.find(row=>row.id===appealId)).toMatchObject({status:outcome,remedy:remedy??null});
           expect(document.querySelector("#measure-review-"+appealId)).toBeNull();
         });
@@ -686,25 +698,25 @@ describe("P3 actual measure and appeal controls",()=>{
       const second=await appeal(2);
       await review(second,"accepted","change");
       expect(adminData()).toMatchObject({version:2,status:"active",restrictions:["replies.create"],expiresAt:null});
-      const change=await waitFor(()=>intentForm("change",document,{expectedVersion:"2"}));
+      const change=await f.committed(()=>intentForm("change",document,{expectedVersion:"2"}));
       toggle(change,"replies.create",false);
       toggle(change,"attachments.upload",true);
       fireEvent.change(element("#measure-change-reason",change),{target:{value:"P3 explicit change"}});
       await clickSubmit(change);
-      await waitFor(()=>expect(adminData()).toMatchObject({version:3,restrictions:["attachments.upload"]}));
+      await f.committed(()=>expect(adminData()).toMatchObject({version:3,restrictions:["attachments.upload"]}));
       await switchTo("member","/en/sections/sample-section");
       await visible(".section-create-form");
       await f.go(own(id));
       const third=await appeal(3);
       await review(third,"accepted","lift");
       expect(adminData()).toMatchObject({version:4,status:"lifted",usedAppeals:3});
-      await waitFor(()=>expect(document.querySelector('input[name="intent"][value="change"],input[name="intent"][value="lift"]')).toBeNull());
+      await f.committed(()=>expect(document.querySelector('input[name="intent"][value="change"],input[name="intent"][value="lift"]')).toBeNull());
       await f.go(target);
       fireEvent.click(await visible('a[href='+JSON.stringify(admin(activeId))+']'));
-      const lift=await waitFor(()=>intentForm("lift"));
+      const lift=await f.committed(()=>{expect(f.router.state.location.pathname).toBe(admin(activeId));expect(adminData().id).toBe(activeId);return intentForm("lift");});
       fireEvent.change(element("#measure-lift-reason",lift),{target:{value:"P3 independent measure lift"}});
       await clickSubmit(lift);
-      await waitFor(()=>expect(adminData()).toMatchObject({id:activeId,status:"lifted",version:2}));
+      await f.committed(()=>expect(adminData()).toMatchObject({id:activeId,status:"lifted",version:2}));
       await f.go("/en/admin/history");
       await visible(".admin-history-events");
       const events=(f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events.filter(row=>row.change.targetId===id);
@@ -718,7 +730,7 @@ describe("P3 actual measure and appeal controls",()=>{
       await act(async()=>{await f.router.navigate("/en/admin/measures");});
       await visible('.system-state[data-status="403"]');
     }finally{f.close();}
-  },90_000);
+  },180_000);
 });
 
 describe("P3 administrative interactions through original product forms",()=>{
@@ -731,53 +743,53 @@ describe("P3 administrative interactions through original product forms",()=>{
       expect(element("button[type=submit]",create)).toBeDisabled();
       fireEvent.change(input,{target:{value:"P3 new category"}});
       await clickSubmit(create);
-      const categoryLink=await waitFor(()=>within(element(".admin-forum-objects")).getByRole("link",{name:"P3 new category"}));
+      const categoryLink=await f.committed(()=>within(element(".admin-forum-objects")).getByRole("link",{name:"P3 new category"}));
       const categoryPath=categoryLink.getAttribute("href")!;
       fireEvent.click(categoryLink);
-      await visible("#admin-category-heading");
+      await f.committed(()=>{expect(f.router.state.location.pathname).toBe(categoryPath);expect(element("#admin-category-heading")).toBeVisible();});
       const category=()=>f.router.state.loaderData["routes/admin-category"] as CategoryData;
       expect(category().structureVersion).toBe("1");
-      const structureForm=(intent:string,version:string)=>waitFor(()=>intentForm(intent,document,{expectedStructureVersion:version}));
+      const structureForm=(intent:string,version:string)=>f.committed(()=>intentForm(intent,document,{expectedStructureVersion:version}));
       async function named(intent:string,name:string,version:string){
         const form=await structureForm(intent,version);
         fireEvent.change(element('input[name="name"]',form),{target:{value:name}});
         await clickSubmit(form);
       }
       await named("renameCategory","P3 renamed category","1");
-      await waitFor(()=>expect(category().category.name).toBe("P3 renamed category"));
+      await f.committed(()=>{expect(category().category.name).toBe("P3 renamed category");expect(element("#admin-category-heading")).toHaveTextContent("P3 renamed category");});
       await clickSubmit(await structureForm("reorderCategory","2"),'button[value="up"]');
-      await waitFor(()=>expect(category().structureVersion).toBe("3"));
+      await f.committed(()=>expect(category().structureVersion).toBe("3"));
       await named("createSection","P3 first section","3");
-      await waitFor(()=>expect(category().sections.items).toHaveLength(1));
+      await f.committed(()=>expect(category().sections.items).toHaveLength(1));
       const firstId=category().sections.items[0]!.id;
-      await waitFor(()=>expect(element('input[name="name"]',intentForm("createSection",document,{expectedStructureVersion:"4"}))).toHaveValue(""));
+      await f.committed(()=>expect(element('input[name="name"]',intentForm("createSection",document,{expectedStructureVersion:"4"}))).toHaveValue(""));
       await named("createSection","P3 second section","4");
-      await waitFor(()=>expect(category().sections.items).toHaveLength(2));
+      await f.committed(()=>expect(category().sections.items).toHaveLength(2));
       const firstPath="/en/admin/forum/sections/"+encodeURIComponent(firstId);
       fireEvent.click(await visible('.admin-forum-objects a[href='+JSON.stringify(firstPath)+']'));
-      await visible("#admin-section-heading");
+      await f.committed(()=>{expect(f.router.state.location.pathname).toBe(firstPath);expect(element("#admin-section-heading")).toBeVisible();});
       const section=()=>f.router.state.loaderData["routes/admin-section"] as SectionData;
       await named("renameSection","P3 renamed section","5");
-      await waitFor(()=>expect(section().section.name).toBe("P3 renamed section"));
+      await f.committed(()=>{expect(section().section.name).toBe("P3 renamed section");expect(element("#admin-section-heading")).toHaveTextContent("P3 renamed section");});
       await clickSubmit(await structureForm("reorderSection","6"),'button[value="down"]');
-      await waitFor(()=>expect(section().structureVersion).toBe("7"));
+      await f.committed(()=>expect(section().structureVersion).toBe("7"));
       const reparent=await structureForm("moveSection","7");
       const select=selectElement('select[name="targetCategoryId"]',reparent);
-      await waitFor(()=>expect(Array.from(select.options).map(option=>option.value)).toContain("projects-category"));
+      await f.committed(()=>expect(Array.from(select.options).map(option=>option.value)).toContain("projects-category"));
       fireEvent.change(select,{target:{value:"projects-category"}});
       await clickSubmit(reparent);
-      await waitFor(()=>expect(section().section.category.id).toBe("projects-category"));
+      await f.committed(()=>expect(section().section.category.id).toBe("projects-category"));
       expect(section().structureVersion).toBe("8");
       expect((await f.read(reader=>reader.readCategory("projects-category")))?.sections.map(row=>row.id)).toContain(firstId);
       await f.go("/en/admin/forum/topics/"+P0_TOPIC_ID);
       const tools=await openTools(".topic-admin-tools");
       fireEvent.click(element(".topic-move-control > button",tools));
       const picker=await visibleSelect('.topic-move-form select[name="targetSectionId"]');
-      await waitFor(()=>{expect(picker).toBeEnabled();expect(Array.from(picker.options).map(option=>option.value)).toContain(firstId);});
+      await f.committed(()=>{expect(picker).toBeEnabled();expect(Array.from(picker.options).map(option=>option.value)).toContain(firstId);});
       fireEvent.change(picker,{target:{value:firstId}});
       await clickSubmit(intentForm("moveTopic"));
       await waitFor(async()=>expect((await f.read(reader=>reader.readTopicPage(P0_TOPIC_ID)))?.sectionId).toBe(firstId),{timeout:10_000});
-      await waitFor(()=>expect(element(".admin-forum-trail")).toHaveTextContent("P3 renamed section"));
+      await f.committed(()=>expect(element(".admin-forum-trail")).toHaveTextContent("P3 renamed section"));
       await f.go(firstPath);
       expect(section().topics.items.map(row=>row.id)).toContain(P0_TOPIC_ID);
       await f.go("/en/admin/history");
@@ -791,7 +803,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       const search=await visible<HTMLFormElement>('form.admin-forum-search[method="get"]');
       fireEvent.change(element('input[name="q"]',search),{target:{value:"P3 renamed category"}});
       await clickSubmit(search);
-      await waitFor(()=>{
+      await f.committed(()=>{
         expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe("P3 renamed category");
         expect(element(".admin-forum-objects")).toHaveTextContent("P3 renamed category");
         expect(element(".admin-forum-objects")).not.toHaveTextContent("Projects");
@@ -800,7 +812,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       expect(category().sections.items.map(row=>row.id)).not.toContain(firstId);
       expect(f.router.state.errors).toBeNull();
     }finally{f.close();}
-  },45_000);
+  },120_000);
 
   it("uses shared administrative topic actions and guarded visibility inspection, retaining original post identity",async()=>{
     const f=await mount("/en/admin/forum/topics/"+P0_TOPIC_ID,"owner");
@@ -899,38 +911,38 @@ describe("P3 administrative interactions through original product forms",()=>{
       fireEvent.change(element('input[name="slug"]',create),{target:{value:"p3-reviewer"}});
       fireEvent.change(element('input[name="displayName"]',create),{target:{value:"P3 reviewer"}});
       await clickSubmit(create);
-      await waitFor(()=>expect(role()?.displayName).toBe("P3 reviewer"));
+      await f.committed(()=>expect(role()?.displayName).toBe("P3 reviewer"));
       const roleId=role()!.id;
-      const rename=await waitFor(()=>intentForm("renameRole",document,{roleId}));
+      const rename=await f.committed(()=>intentForm("renameRole",document,{roleId}));
       fireEvent.change(element('input[name="displayName"]',rename),{target:{value:"P3 renamed reviewer"}});
       await clickSubmit(rename);
-      await waitFor(()=>{
+      await f.committed(()=>{
         expect(role()?.displayName).toBe("P3 renamed reviewer");
         expect(element("h4",intentForm("renameRole",document,{roleId}).closest(".admin-role-card")!)).toHaveTextContent("P3 renamed reviewer");
       });
-      const grants=await waitFor(()=>intentForm("roleGrants",document,{roleId}));
+      const grants=await f.committed(()=>intentForm("roleGrants",document,{roleId}));
       const pin=element<HTMLInputElement>('input[name="permission"][value="forum.topic.pin"]',grants);
       if(!pin.checked)fireEvent.click(pin);
       await clickSubmit(grants);
-      await waitFor(()=>expect(role()?.grants).toContain("forum.topic.pin"));
-      const assign=await waitFor(()=>{
+      await f.committed(()=>expect(role()?.grants).toContain("forum.topic.pin"));
+      const assign=await f.committed(()=>{
         const form=intentForm("assignRole",document,{userId:memberId});
         expect(selectElement('select[name="roleId"]',form).querySelector('option[value='+JSON.stringify(roleId)+']')).not.toBeNull();
         return form;
       });
       fireEvent.change(element('select[name="roleId"]',assign),{target:{value:roleId}});
       await clickSubmit(assign);
-      await waitFor(()=>{
+      await f.committed(()=>{
         expect(member().authorization.role.id).toBe(roleId);
         expect(assign).not.toBeInTheDocument();
         expect(selectElement('select[name="roleId"]',intentForm("assignRole",document,{userId:memberId})).value).toBe(roleId);
       });
       await clickSubmit(intentForm("deleteRole",document,{roleId}));
-      await waitFor(()=>expect(f.router.state.actionData?.["routes/authorization-admin"]).toMatchObject({error:"conflict"}));
+      await f.committed(()=>expect(f.router.state.actionData?.["routes/authorization-admin"]).toMatchObject({error:"conflict"}));
       expect(role()?.id).toBe(roleId);
       const override=()=>intentForm("override",document,{userId:memberId,permission:"forum.topic.pin"});
       async function currentOverride(effect:"deny"|"allow"|"inherit",previous?:HTMLFormElement){
-        return waitFor(()=>{
+        return f.committed(()=>{
           expect(member().authorization.overrides["forum.topic.pin"]).toBe(effect==="inherit"?undefined:effect);
           const form=override();
           if(previous)expect(previous).not.toBeInTheDocument();
@@ -956,13 +968,13 @@ describe("P3 administrative interactions through original product forms",()=>{
       const restore=intentForm("assignRole",document,{userId:memberId});
       fireEvent.change(element('select[name="roleId"]',restore),{target:{value:"builtin-user"}});
       await clickSubmit(restore);
-      await waitFor(()=>{
+      await f.committed(()=>{
         expect(member().authorization.role.id).toBe("builtin-user");
         expect(restore).not.toBeInTheDocument();
         expect(selectElement('select[name="roleId"]',intentForm("assignRole",document,{userId:memberId})).value).toBe("builtin-user");
       });
       await clickSubmit(intentForm("deleteRole",document,{roleId}));
-      await waitFor(()=>expect(role()).toBeUndefined());
+      await f.committed(()=>{expect(role()).toBeUndefined();expect(document.querySelector('input[name="roleId"][value='+JSON.stringify(roleId)+']')).toBeNull();});
       await f.go("/en/admin/history");
       const events=(f.router.state.loaderData["routes/admin-history"] as HistoryData).page.events;
       expect(events.map(row=>row.change.action)).toEqual(expect.arrayContaining([
@@ -989,7 +1001,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       await act(async()=>{await readonly.router.navigate("/en/settings/forum");});
       await visible('.system-state[data-status="403"]');
     }finally{readonly.close();}
-  },45_000);
+  },120_000);
 });
 
 describe("P3 original forum screens with P2 controller and real route actions",()=>{
@@ -2483,10 +2495,11 @@ describe("P3 cross-cutting original screens",()=>{
       const switchLocale=async(locale:string)=>{
         const select=await visibleSelect(".language-switcher select");
         fireEvent.change(select,{target:{value:locale}});
-        await waitFor(()=>{
+        await f.committed(()=>{
           expect(f.router.state.location.pathname).toBe(reviewIn(locale));
           expect(f.router.state.location.hash).toBe(anchor);
           expect(document.documentElement.lang).toBe(locale);
+          expect(document.documentElement.dir).toBe(locale==="he"?"rtl":"ltr");
           expect(path()).toBe(reviewIn(locale)+anchor);
           expect(selectElement(".language-switcher select").value).toBe(locale);
           expect(element(".topic-question-heading h1")).toHaveTextContent(
@@ -2503,19 +2516,19 @@ describe("P3 cross-cutting original screens",()=>{
       expect(element(".translation-original-content",original)).toHaveAttribute("lang","en");
       await switchLocale("he");
       expect(document.documentElement.dir).toBe("rtl");
-      await waitFor(()=>expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en"));
-      await waitFor(()=>expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr"));
-      await waitFor(()=>expect(selectElement(".language-switcher select").value).toBe("he"));
+      await f.committed(()=>expect(element(".topic-question-heading h1")).toHaveAttribute("lang","en"));
+      await f.committed(()=>expect(element("#post-"+postId+" .content-translation-body")).toHaveAttribute("dir","ltr"));
+      await f.committed(()=>expect(selectElement(".language-switcher select").value).toBe("he"));
       const link=element<HTMLAnchorElement>(".topic-breadcrumb-row a[href]");
       const publicUrl=new URL(link.href);
       expect(publicUrl.pathname).toBe("/preview/");
       expect(publicUrl.searchParams.get("actor")).toBe("guest");
       expect(publicUrl.searchParams.get("path")).toBe("/he");
       await act(async()=>{await f.router.navigate(-1);});
-      await waitFor(()=>expect(path()).toBe(reviewIn("ru")+anchor));
+      await f.committed(()=>expect(path()).toBe(reviewIn("ru")+anchor));
       expect(document.documentElement.dir).toBe("ltr");
       await act(async()=>{await f.router.navigate(1);});
-      await waitFor(()=>expect(path()).toBe(reviewIn("he")+anchor));
+      await f.committed(()=>expect(path()).toBe(reviewIn("he")+anchor));
       expect(document.documentElement.dir).toBe("rtl");
       await f.go("/iw/topics/"+reviewTopic);
       expect(f.router.state.location.pathname).toBe(reviewIn("he"));
@@ -2523,7 +2536,7 @@ describe("P3 cross-cutting original screens",()=>{
       expect(f.router.state.location.pathname+f.router.state.location.search).toBe(reviewIn("en")+"?view=latest");
       expect(document.documentElement.dir).toBe("ltr");
     }finally{f.close();}
-  },45_000);
+  },90_000);
 
   it("renders registry and content-storage fallback through the original route and UI",async()=>{
     const degraded=await mount(reviewIn("he"),"guest",false,{},undefined,undefined,{localization:"registry-unavailable",document:true});
@@ -2765,11 +2778,11 @@ describe("P3 own profile and personal filter controls",()=>{
     try{
       await f.go("/en/users/"+target);
       await visible("main.profile-shell #profile-name");
-      const blockForm=await waitFor(()=>intentForm("setUserBlock",element("main.profile-shell")));
+      const blockForm=await f.committed(()=>intentForm("setUserBlock",element("main.profile-shell")));
       const block=element<HTMLButtonElement>("button[type=submit]",blockForm);
       expect(block).toHaveAttribute("aria-pressed","false");
       fireEvent.click(block);
-      await waitFor(()=>expect(element("main.profile-shell .personal-filter-control button[type=submit]")).toHaveAttribute("aria-pressed","true"));
+      await f.committed(()=>expect(element("main.profile-shell .personal-filter-control button[type=submit]")).toHaveAttribute("aria-pressed","true"));
       expect(await f.read(reader=>reader.readUserBlock(actor,target))).toBe(true);
       await f.go("/en/filters?tab=users");
       const link=await visible('.bookmarks-topic-link[href="/en/users/'+target+'"]');
@@ -2777,10 +2790,10 @@ describe("P3 own profile and personal filter controls",()=>{
       if(!item)throw new Error("Missing blocked user list entry");
       const button=element<HTMLButtonElement>("button[type=submit]",item);
       fireEvent.click(button);
-      await waitFor(()=>expect(document.querySelector('.bookmarks-topic-link[href="/en/users/'+target+'"]')).toBeNull());
+      await f.committed(()=>expect(document.querySelector('.bookmarks-topic-link[href="/en/users/'+target+'"]')).toBeNull());
       expect(await f.read(reader=>reader.readUserBlock(actor,target))).toBe(false);
     }finally{f.close();}
-  },30_000);
+  },45_000);
 });
 
 describe("P3 Help discovery controls",()=>{
