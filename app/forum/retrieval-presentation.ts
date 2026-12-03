@@ -3,7 +3,7 @@ import { forumIndexPath, forumTopicPath } from "./paths";
 
 export const RETRIEVAL_PUBLIC_EVIDENCE_LIMIT = 1280;
 const reasonKeys = ["helpSolutionsSimilarMatchTitle", "helpSolutionsSimilarMatchTags",
-  "helpSolutionsSimilarMatchBody", "retrievalMatchBestAnswer", "retrievalMatchSemantic"] as const;
+  "helpSolutionsSimilarMatchBody", "retrievalMatchBestAnswer", "retrievalMatchSemantic", "sectionLabel", "categoryLabel"] as const;
 export type RetrievalReasonKey = typeof reasonKeys[number];
 export function isRetrievalReasonKey(value: unknown): value is RetrievalReasonKey {
   return typeof value === "string" && reasonKeys.some(key => key === value);
@@ -15,11 +15,14 @@ export interface PublicRetrievalCard {
   readonly reasonKey: RetrievalReasonKey;
   readonly evidence: string;
   readonly isSolved: boolean;
+  readonly hasBestAnswer: boolean;
 }
 
 /** No query, vector, digest, score, revision id, account or source object in this DTO. */
 export function retrievalReasonKey(kind: RetrievalReason["kind"]): RetrievalReasonKey {
   switch (kind) {
+    case "section": return "sectionLabel";
+    case "category": return "categoryLabel";
     case "title": return "helpSolutionsSimilarMatchTitle";
     case "tag": return "helpSolutionsSimilarMatchTags";
     case "best-answer": return "retrievalMatchBestAnswer";
@@ -78,14 +81,16 @@ export function publicRetrievalCards(locale: string, ranked: readonly RankedRetr
     const post = reason.postId === undefined ? undefined : source.posts.find(item => item.id === reason.postId);
     if (postKind ? !post || post.kind !== reason.kind || post.excerpt !== reason.text || !isRetrievalRouteId(post.id) ||
       (reason.kind === "best-answer" && source.bestAnswerPostId !== post.id) :
-      reason.postId !== undefined || (reason.kind === "tag" ? !source.tags.includes(reason.text) : reason.text !== source.title)) continue;
+      reason.postId !== undefined || (reason.kind === "tag" ? !source.tags.includes(reason.text)
+        : reason.kind === "section" ? source.sectionId === null || reason.text !== source.sectionName
+        : reason.kind === "category" ? source.sectionId === null || reason.text !== source.categoryName : reason.text !== source.title)) continue;
     const title = boundedRetrievalLabel(source.title, 640);
     const evidence = boundedRetrievalLabel(reason.text, RETRIEVAL_PUBLIC_EVIDENCE_LIMIT);
     if (!title.trim() || !evidence.trim()) continue;
     const href = forumTopicPath(locale, source.id) + (post ? "#post-" + encodeURIComponent(post.id) : "");
     if (!isRetrievalTopicHref(locale, href, source.id)) continue;
     seen.add(source.id);
-    cards.push({ id: source.id, title, evidence, reasonKey: retrievalReasonKey(reason.kind), isSolved: source.isSolved, href });
+    cards.push({ id: source.id, title, evidence, reasonKey: retrievalReasonKey(reason.kind), isSolved: source.isSolved, hasBestAnswer: source.bestAnswerPostId !== null, href });
   }
   return cards;
 }

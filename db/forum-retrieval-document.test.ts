@@ -10,7 +10,7 @@ import type { ForumReader } from "./forum-repository";
 
 const source: PublicRetrievalSource = {
   id: "topic", titleRevisionId: "title-1", title: "Как исправить EPIPE?", sourceLocale: "ru",
-  tags: ["typescript", "node"], categoryId: "category", sectionId: "section",
+  tags: ["typescript", "node"], categoryId: "category", categoryName: "Category", sectionName: "Section", sectionId: "section",
   isSolved: false, isClosed: false, bestAnswerPostId: "answer",
   posts: [
     { id: "question", revisionId: "q-1", kind: "question", sourceLocale: "ru",

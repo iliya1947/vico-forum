@@ -16,6 +16,9 @@ export interface UiMessageDescriptor {
 
 export const canonicalEnglishCatalog = {
   common: {
+    consultantClarifySubject: message("consultantClarifySubject", "What technology or goal is your question about?", "Ask one bounded clarification before discovery or placement."),
+    consultantNoMatch: message("consultantNoMatch", "No suitable topic was confirmed. You can start a question here.", "Honest bounded discovery miss with a currently authorized creation destination."),
+    consultantNoMatchBrowse: message("consultantNoMatchBrowse", "No suitable topic was confirmed. You can browse this forum area.", "Discovery miss without promising unavailable topic creation."),
     retrievalNoTextMatches: message("retrievalNoTextMatches", "No text matches.", "Search empty lexical baseline when related semantic matches may be available."),
     retrievalRelatedTopic: message("retrievalRelatedTopic", "Related topic", "Label for a current public topic found by forum retrieval."),
     retrievalMatchSemantic: message("retrievalMatchSemantic", "Related by meaning", "Reason for a topic with a verified semantic match, not a claimed literal text match."),

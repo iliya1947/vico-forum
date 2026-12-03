@@ -28,7 +28,7 @@ const session: AuthSession = {
 };
 function source(id: string, title: string, sectionId: string | null): PublicRetrievalSource {
   return { id, title, titleRevisionId: "private-revision-" + id, sourceLocale: "en", tags: [], posts: [],
-    categoryId: "category", sectionId, isSolved: false, isClosed: false, bestAnswerPostId: null };
+    categoryId: "category", categoryName: "Category", sectionName: sectionId ? "Section" : null, sectionId, isSolved: false, isClosed: false, bestAnswerPostId: null };
 }
 async function setup(options: { fixture?: boolean; guest?: boolean; permission?: boolean } = {}) {
   const context = new RouterContextProvider();
@@ -79,7 +79,7 @@ async function setup(options: { fixture?: boolean; guest?: boolean; permission?:
     authorization: { role: { id: "role", slug: "role", displayName: "Role", isSystem: false },
       explicitAssignment: false, grants: [], overrides: {}, effectivePermissions: options.permission !== false ? ["forum.topic.create"] : [] },
     restrictions: new Set(),
-    reader: { readTopicPage: async () => undefined, readSection: async () => undefined,
+    reader: { readTopicWatch: async () => false, readTopicBookmark: async () => false, readTopicPage: async () => undefined, readSection: async () => undefined,
       readCategory: async () => undefined, readHomepage: async () => [], searchHelpSolutionsSimilar: helpSearch },
     publicSources: (ids: readonly string[]) => service.publicSources(ids),
   }));

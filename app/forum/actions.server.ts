@@ -26,6 +26,7 @@ import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumOutputBoundaryContext } from "./request-context";
 import { matchingPublicRetrievalSources } from "../../db/forum-retrieval-source";
+import { consultantProviderContext } from "../consultant/provider-context.server";
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { publicRetrievalCards } from "./retrieval-presentation";
 import { HELP_SIMILAR_LIMIT, SEARCH_RELATED_LIMIT, HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, isHelpRetrievalRequestId } from "./retrieval-contract";
@@ -128,6 +129,7 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       await assertActive(session.user.id);
       if ((await measureRestrictionsForPresentation(context, session.user.id)).has("topics.create"))
         return mutationFailure("forbidden", 403);
+      context.get(consultantProviderContext)?.requireTopicCreation();
       const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT + SEARCH_RELATED_LIMIT, request.signal);
       if (hybrid.lexical.scope !== "help") throw new Error("unexpected retrieval scope");
       // Native body/tag lexical checking remains under its original guard;

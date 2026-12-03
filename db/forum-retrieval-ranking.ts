@@ -15,7 +15,7 @@ export interface SemanticRetrievalHit {
 }
 
 export type RetrievalReason = {
-  readonly kind: "title" | "tag" | "question" | "best-answer" | "reply" | "semantic";
+  readonly kind: "title" | "tag" | "question" | "best-answer" | "reply" | "semantic" | "section" | "category";
   readonly text: string;
   readonly postId?: string;
 };
@@ -62,7 +62,12 @@ function lexicalReason(source: PublicRetrievalSource, query: string, technical: 
   const tag = source.tags.find(tag => includesTerm(tag, query));
   if (tag !== undefined) return { reason: { kind: "tag", text: tag }, exact: false };
   const post = source.posts.find(post => includesTerm(post.excerpt, query));
-  return post ? { reason: { kind: post.kind, text: post.excerpt, postId: post.id }, exact: false } : null;
+  if (post) return { reason: { kind: post.kind, text: post.excerpt, postId: post.id }, exact: false };
+  if (source.sectionId !== null) {
+    if (source.sectionName && includesTerm(source.sectionName, query)) return { reason: { kind: "section", text: source.sectionName }, exact: false };
+    if (includesTerm(source.categoryName, query)) return { reason: { kind: "category", text: source.categoryName }, exact: false };
+  }
+  return null;
 }
 
 /** Native Help is term-based, unlike ordinary whole-phrase Search. Re-prove

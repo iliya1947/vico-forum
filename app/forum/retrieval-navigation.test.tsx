@@ -27,7 +27,7 @@ const query = "EPIPE";
 const actor: HeaderAuthUser = { id: "actor", name: "Actor" };
 function result(id: string) {
   return Response.json({ query, cards: [{ id, title: "Topic " + id, href: "/en/topics/" + id,
-    reasonKey: "retrievalMatchSemantic", evidence: "public " + id, isSolved: false }] });
+    reasonKey: "retrievalMatchSemantic", evidence: "public " + id, isSolved: false, hasBestAnswer: false }] });
 }
 function setup() {
   let observation = 0;

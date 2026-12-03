@@ -175,7 +175,7 @@ describe("Consultant in-tab state boundary", () => {
     const raw = { kind: "editor", destination: "section", sectionId: "public", tagIds: ["tag", "..", ...Array(12).fill("other")],
       body: "secret draft", title: "secret title", attachments: ["secret attachment"], dom: "secret DOM" } as ConsultantPage;
     expect(boundedConsultantPage(raw)).toEqual({
-      kind: "editor", destination: "section", sectionId: "public", tagIds: ["tag", ...Array(6).fill("other")],
+      kind: "editor", destination: "section", sectionId: "public",
     });
     expect(boundedConsultantPage({ kind: "topic", topicId: ".." })).toEqual({ kind: "none" });
     expect(boundedConsultantPage({ kind: "search", term: "x".repeat(201) })).toEqual({ kind: "search", term: "" });
@@ -197,4 +197,25 @@ describe("Consultant in-tab state boundary", () => {
     expect(store.prepare("actor")).toBeNull();
     expect(store.get().consultation?.error).toBe("invalid");
   });
+});
+
+it("continues one clarification using only its bounded intent, without repeating the previous free text", () => {
+  const store = fixture(); store.observeIdentity("actor", "binding"); store.start("actor");
+  store.setDraft("actor", "Where should I ask?"); const first = store.prepare("actor")!;
+  store.append(first, { ...result(first), notice: "clarify", clarification: "placement" });
+  store.setDraft("actor", "Cloudflare Workers"); const second = store.prepare("actor")!;
+  expect(second.request.continuation?.clarifyIntent).toBe("placement");
+  expect(second.request.question).toBe("Cloudflare Workers");
+  expect(JSON.stringify(second.request)).not.toContain("Where should I ask?");
+});
+
+it("preserves a known empty Editor selection and closes incomplete selection hints", () => {
+  expect(boundedConsultantPage({ kind: "editor", destination: "help", tagIds: [] })).toEqual({ kind: "editor", destination: "help", tagIds: [] });
+  for (const tagIds of [undefined, ["invalid\n"], Array.from({ length: 9 }, (_, i) => "tag" + i)]) {
+    expect(boundedConsultantPage({ kind: "editor", destination: "help", tagIds })).toEqual({ kind: "editor", destination: "help" });
+  }
+  const store = fixture(); store.observeIdentity("actor", "binding");
+  store.start("actor", { kind: "editor", destination: "help", tagIds: [] });
+  store.setDraft("actor", "Suggest tags for EPIPE");
+  expect(store.prepare("actor")?.request.page).toEqual({ kind: "editor", destination: "help", tagIds: [] });
 });

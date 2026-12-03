@@ -30,3 +30,9 @@ const rank: Record<DisclosureLayer, number> = { User: 0, Moderator: 1, Administr
 export function admitsLayer(disclosure: Disclosure, layer: DisclosureLayer): boolean {
   return rank[disclosure.layer] >= rank[layer];
 }
+
+/** Exact request authority observation; native resolver remains authoritative. */
+export function sameDisclosure(a: Disclosure, b: Disclosure): boolean {
+  return a.complete && b.complete && a.exactOwner === b.exactOwner && a.layer === b.layer &&
+    a.permissions.size === b.permissions.size && [...a.permissions].every(permission => b.permissions.has(permission));
+}

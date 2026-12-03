@@ -638,7 +638,7 @@ describe("U4 late admission over persisted session and permission changes", () =
       if (surface === "help") {
         expect(control).toMatchObject({ data: { related: { cards: expect.arrayContaining([{ id: related.topicId,
           href: "/en/topics/" + related.topicId, title: related.title, evidence: related.title,
-          reasonKey: "retrievalMatchSemantic", isSolved: false }]) } }, init: { status: 200 } });
+          reasonKey: "retrievalMatchSemantic", isSolved: false, hasBestAnswer: false }]) } }, init: { status: 200 } });
       } else {
         if (!(control instanceof Response)) throw Error("expected resource response");
         expect(control.status).toBe(200);
@@ -1056,7 +1056,7 @@ describe("FINAL-F01 output after a late persisted-session gate", () => {
     }
   });
 
-  type Surface = "search" | "help" | "discovery" | "summary" | "report" | "placement" | "editor" | "select" | "catalog";
+  type Surface = "search" | "help" | "discovery" | "summary" | "report" | "placement" | "editor" | "select" | "catalog" | "watch" | "save";
   const cases = [
     ...(["search", "help", "discovery", "summary"] as const).flatMap(surface =>
       (["none", "hide", "edit"] as const).map(mutation => ({ surface, mutation }))),
@@ -1069,6 +1069,7 @@ describe("FINAL-F01 output after a late persisted-session gate", () => {
     ...(["discovery", "summary"] as const).map(surface => ({ surface, mutation: "permission" as const })),
     { surface: "report" as const, mutation: "hide-post" as const },
     ...(["none", "session", "permission"] as const).map(mutation => ({ surface: "catalog" as const, mutation })),
+    ...(["watch", "save"] as const).flatMap(surface => (["none", "state"] as const).map(mutation => ({ surface, mutation }))),
   ];
 
   it.each(cases)("$surface / $mutation never publishes a pre-gate source or obsolete action", async ({ surface, mutation }) => {
@@ -1189,9 +1190,9 @@ describe("FINAL-F01 output after a late persisted-session gate", () => {
       const input: ConsultantRequest = { consultationId: randomUUID(), turnId: randomUUID(),
         question: surface === "discovery" ? "Find a topic about " + marker : surface === "summary" ? "What is this topic about?"
           : surface === "editor" ? "Suggest tags for " + marker : surface === "select" ? "select best answer"
-          : surface === "report" ? "report message" : surface === "catalog" ? "Where is admin history?" : "where to ask a question",
+          : surface === "watch" ? "watch this topic" : surface === "save" ? "save this topic" : surface === "report" ? "report message" : surface === "catalog" ? "Where is admin history?" : "where to ask a question",
         page: surface === "placement" ? { kind: "section", sectionId: section }
-          : surface === "editor" ? { kind: "editor", destination: "section", sectionId: section }
+          : surface === "editor" ? { kind: "editor", destination: "section", sectionId: section, tagIds: [] }
           : { kind: "topic", topicId: target.topicId, ...(mutation === "hide-post" ? { postId: target.postId } : {}) },
       };
       const response = await consultantAction({ context, request: new Request(origin + "/en/consultant", {
@@ -1214,10 +1215,14 @@ describe("FINAL-F01 output after a late persisted-session gate", () => {
       const before = dispatches;
       pending = invoke(true);
       await Promise.race([entered.promise, pending.then(() => { throw Error("Output returned before the late PG gate"); })]);
-      expect(dispatches - before).toBe(["report", "placement", "select", "catalog"].includes(surface) ? 0 : 1);
+      expect(dispatches - before).toBe(["report", "placement", "select", "catalog", "watch", "save"].includes(surface) ? 0 : 1);
       if (mutation === "hide") await topicVisibility(target, true, 0);
       if (mutation === "edit") await repository.reviseTopicTitle(target.topicId, target.titleRevisionId,
         { id: randomUUID(), originalContent: "Changed public source", sourceLocale: "en" }, "index-author");
+      if (mutation === "state") {
+        if (surface === "watch") await repository.setTopicWatch({ topicId: target.topicId, actorId: actor, watching: true });
+        else await repository.setTopicBookmark({ topicId: target.topicId, actorId: actor, bookmarked: true });
+      }
       if (mutation === "rename") await client.query("update forum_sections set name=$2 where id=$1", [section, "Changed section"]);
       if (mutation === "session") await client.query('delete from "session" where id=$1', [sessionId]);
       if (mutation === "permission") {
@@ -1240,7 +1245,7 @@ describe("FINAL-F01 output after a late persisted-session gate", () => {
       }
       release.resolve();
       const body = await pending;
-      expect(dispatches - before).toBe(["report", "placement", "select", "catalog"].includes(surface) ? 0 : 1); // No inference retry.
+      expect(dispatches - before).toBe(["report", "placement", "select", "catalog", "watch", "save"].includes(surface) ? 0 : 1); // No inference retry.
       if (mutation === "none") expect(present(body, surface)).toBe(true);
       else if (mutation === "native-hide" || mutation === "native-edit") {
         expect(JSON.stringify(body)).not.toContain(native.topicId);
@@ -1263,4 +1268,104 @@ describe("FINAL-F01 output after a late persisted-session gate", () => {
       await client.query('delete from "user" where id=$1', [actor]);
     }
   });
+});
+
+describe("FINAL-F01-R1 coherent physical egress", () => {
+  it.each([
+    ...(["none", "session", "disclosure", "hide", "edit"] as const).map(mutation => ({ surface: "summary" as const, mutation })),
+    ...(["none", "create-permission", "create-restriction"] as const).map(mutation => ({ surface: "editor" as const, mutation })),
+  ])("proves current $surface authority/source together after a late PG gate: $mutation", async ({ surface, mutation }) => {
+      const actor = randomUUID(), sessionId = randomUUID(), now = new Date(), measure = randomUUID();
+      const session: AuthSession = {
+        user: { id: actor, name: "Current proof", email: actor + "@r2.invalid", emailVerified: true, createdAt: now, updatedAt: now },
+        session: { id: sessionId, token: randomUUID(), userId: actor, createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 600_000) },
+      };
+      await client.query('insert into "user"(id,name,email) values($1,$2,$3)', [actor, session.user.name, session.user.email]);
+      await client.query('insert into "session"(id,token,user_id,expires_at,updated_at) values($1,$2,$3,$4,$5)',
+        [sessionId, session.session.token, actor, session.session.expiresAt, now]);
+      await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'admin.history.read','allow')", [actor]);
+      const target = await seed(randomUUID(), "Current coherent egress evidence", "index-section", [{ key: "r2-current", name: "R2 current" }]);
+      const newClient = (connection: string) => new Client({ connectionString: connection, options });
+      const newPool = (connection: string) => new Pool({ connectionString: connection, options, max: 1 });
+      const context = new RouterContextProvider();
+      context.set(authSessionContext, session);
+      context.set(localeContext, { translationLocale: "en", fallbackLocales: [], direction: "ltr", formatting: { locale: "en", timeZone: "UTC" }, nativeName: "English", presentationMetadata: {} });
+      context.set(forumReaderContext, repository);
+      context.set(userMeasureContext, { activeRestrictions: (id: string) => new PostgresUserMeasureReader(pool, undefined).activeRestrictions(id) } as UserMeasureCapability);
+      context.set(authorizationOwnerContext, undefined);
+      context.set(authorizationContext, withForumAdministrativeRestrictions(createHyperdriveAuthorization(url!, newPool), url!, newPool));
+      context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(url!, newPool));
+      context.set(forumRetrievalSessionFreshnessContext, createHyperdriveConsultantSessionFreshness(url!, newClient));
+      context.set(forumOutputBoundaryContext, createHyperdriveForumOutputBoundary(url!, undefined, newPool));
+      const deps = createConsultantDependencies(context, createHyperdriveConsultantAdmission(url!, newClient), true);
+      const expected = await deps.disclosure(actor, true);
+      const original = await buildRetrievalIndexDocument((await readPublicRetrievalSources(database, [target.topicId]))[0]);
+      const admission = new WorkersAiAdmissionStore(database, { ...providerPolicy, account: "r2-" + actor });
+      const dispatch = admission.startDispatch.bind(admission), entered = deferredLookup(), release = deferredLookup();
+      let armed = false, authorityProofs = 0, sourceProofs = 0;
+      admission.startDispatch = async (...args) => {
+        const result = await dispatch(...args);
+        // Real native proof ACK held after source materialization and dispatch
+        // admission; the final operation must start after this unrelated wait.
+        await client.query('select id from "session" where id=$1', [sessionId]);
+        armed = true; entered.resolve(); await release.promise;
+        return result;
+      };
+      const run = vi.fn(async (model: string) => model.includes("embedding") ? { data: [{ embedding: vector }] } : ({ choices: [{ message: { content: JSON.stringify({ text: "Current explanation.", evidenceIds: ["e0"] }) }, finish_reason: "stop" }] }));
+      const { requestUserAiEgressFence } = await import("../../app/consultant/dependencies.server");
+      const provider = new WorkersAiProvider({ run }, { ...providerPolicy, account: "r2-" + actor },
+        "synthetic-r2-coherent-proof-key-only", admission, actor, async () => {
+          authorityProofs++;
+          await deps.assertActive(actor);
+          return (await deps.disclosure(actor, true)).complete && await deps.freshSession(session);
+        }, undefined, undefined, requestUserAiEgressFence(deps, session, () => expected));
+      provider.bindTurn(randomUUID(), randomUUID(), expected);
+      context.set(consultantProviderContext, provider);
+      context.set(forumRetrievalContext, new ForumRetrievalService(repository, {
+        fixture: createForumFixtureSemanticLookup(database, provider),
+        readSnapshot: (ids, scope, modelId) => readForumRetrievalSnapshot(database, ids, scope, modelId),
+      }));
+      const { suggestConsultantEditor } = await import("../../app/consultant/discovery.server");
+      const pending = surface === "editor" ? suggestConsultantEditor({ consultationId: randomUUID(), turnId: randomUUID(),
+        question: "Suggest tags for Current coherent egress evidence", page: { kind: "editor", destination: "section", sectionId: "index-section", tagIds: [] } }, actor, expected, deps)
+        : provider.generate({ locale: "en", question: "What is this topic about?",
+        evidence: [{ id: "e0", text: "Current coherent egress evidence" }] }, async snapshot => {
+          sourceProofs++;
+          // The production egress caller receives the very same authority view.
+          expect(snapshot).toBeDefined();
+          expect(snapshot!.authorization.effectivePermissions).toContain("forum.topic.create");
+          expect(snapshot!.restrictions.has("topics.create")).toBe(false);
+          const sources = await snapshot!.publicSources([target.topicId]);
+          const document = sources.length === 1 ? await buildRetrievalIndexDocument(sources[0]) : null;
+          return !!document && document.sourceSignature === original!.sourceSignature && document.inputDigest === original!.inputDigest;
+        });
+      try {
+        await Promise.race([entered.promise, pending.then(() => { throw Error("Egress did not reach the native gate"); })]);
+        expect(armed).toBe(true); expect(authorityProofs).toBeGreaterThan(0); expect(run).not.toHaveBeenCalled();
+        if (mutation === "session") await client.query('delete from "session" where id=$1', [sessionId]);
+        if (mutation === "disclosure") await client.query("update authz_user_permission_overrides set effect='deny' where user_id=$1 and permission_key='admin.history.read'", [actor]);
+        if (mutation === "create-permission") await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.topic.create','deny')", [actor]);
+        if (mutation === "create-restriction") {
+          await client.query("insert into user_measures(id,target_user_id,issuer_user_id,issuer_authority_floor,create_fingerprint,initial_reason) values($1,$2,'index-moderator',1,$3,'R2 late restriction')", [measure, actor, "a".repeat(64)]);
+          await client.query("insert into user_measure_restrictions(measure_id,restriction_key) values($1,'topics.create')", [measure]);
+        }
+        if (mutation === "hide") await topicVisibility(target, true, 0);
+        if (mutation === "edit") await repository.reviseTopicTitle(target.topicId, target.titleRevisionId,
+          { id: randomUUID(), originalContent: "Changed before coherent source proof", sourceLocale: "en" }, "index-author");
+        release.resolve();
+        const result = await pending;
+        expect(run).toHaveBeenCalledTimes(mutation === "none" ? 1 : 0);
+        expect(sourceProofs).toBe(surface === "summary" && ["none", "hide", "edit"].includes(mutation) ? 1 : 0);
+        if (surface === "editor") expect(result).toEqual(mutation === "none" ? [expect.objectContaining({ resourceLabel: "r2-current" })] : []);
+        else if (mutation === "none") expect(result).toMatchObject({ text: "Current explanation." });
+        else expect(result).toBeNull();
+        await provider.endTurn();
+        expect((await client.query("select count(*)::int n from workers_ai_attempts where completed_at is null")).rows[0].n).toBe(0);
+      } finally {
+        release.resolve(); await pending; await provider.endTurn();
+        await client.query("delete from user_measure_restrictions where measure_id=$1", [measure]);
+        await client.query("delete from user_measures where id=$1", [measure]);
+        await client.query('delete from "user" where id=$1', [actor]);
+      }
+    });
 });

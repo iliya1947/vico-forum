@@ -162,7 +162,9 @@ def no_private_text(page, marker):
 
 def editor_canary(form, prefix):
     form.locator('input[name="title"]').fill("RAW-EDITOR-title-" + prefix)
-    form.locator('input[name="tags"]').fill("RAW-EDITOR-tags-" + prefix)
+    # Only explicitly selected public tag keys are allowed context. Raw
+    # title/body stay local and keep the independent canary assertions.
+    form.locator('input[name="tags"]').fill("u2-context-tag")
     editor = form.locator(".markdown-editor")
     if editor.get_attribute("data-authoring") == "simple":
         editor.get_by_role("button", name="Advanced", exact=True).click()
@@ -386,10 +388,11 @@ try:
                 ("/en/categories/help-solutions", ".help-solutions-heading .consultant-context-entry",
                  {"kind": "category", "categoryId": "help-solutions"}),
                 ("/en/sections/" + section, "#create-topic .consultant-context-entry",
-                 {"kind": "editor", "destination": "section", "sectionId": section}),
+                 {"kind": "editor", "destination": "section", "sectionId": section, "tagIds": ["u2-context-tag"]}),
                 ("/en/categories/help-solutions", "#help-question-create-form .consultant-context-entry",
-                 {"kind": "editor", "destination": "help"}),
+                 {"kind": "editor", "destination": "help", "tagIds": ["u2-context-tag"]}),
             ]
+            sql("insert into forum_tags(key,name) values('u2-context-tag','U2 context tag') on conflict(key) do nothing")
             original_topics = sql("select count(*)::int as count from forum_topics")
             for path, selector, hint in entries:
                 document(page, path)
@@ -441,7 +444,7 @@ try:
             page.locator(".help-solutions-ask-toggle").click()
             page.locator("#help-question-create-form .consultant-context-entry").click()
             expect(question(page)).to_have_value("CONTINUITY-EDITOR-DRAFT")
-            third, _ = send(page, "Where are my bookmarks?", actor_a, {"kind": "editor", "destination": "help"})
+            third, _ = send(page, "Where are my bookmarks?", actor_a, {"kind": "editor", "destination": "help", "tagIds": []})
             assert third["consultationId"] == first["consultationId"]
             question(page).fill("CONTINUITY-SETTINGS-DRAFT")
             page.locator(".auth-settings-link").click()

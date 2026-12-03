@@ -71,7 +71,7 @@ import {
 } from "./content-generation-controls";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
-import { ConsultantEntry } from "../consultant/panel";
+import { ConsultantEntry, useConsultantEditorTags } from "../consultant/panel";
 import { RelatedTopicCards, SearchRelatedResults, useHelpRelatedFence } from "./retrieval-view";
 import { HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, type SearchRelatedAdmission } from "./retrieval-contract";
 import { attributedQuoteMarkdown } from "./quote-markdown";
@@ -1112,6 +1112,7 @@ export function HelpSolutionsView({
   const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
+  const consultantTags = useConsultantEditorTags();
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
   const related = similarAction?.related;
   const relatedFence = useHelpRelatedFence(locale, canAskQuestion && questionComposerOpen, related);
@@ -1343,6 +1344,7 @@ export function HelpSolutionsView({
               if (retrievalRequestField.current) retrievalRequestField.current.value = check ? relatedFence.begin() : "";
             }}
             className="forum-write-form help-question-create-form"
+            onReset={consultantTags.onReset}
             aria-labelledby="help-question-create-heading"
             aria-busy={isQuestionFormBusy}
           >
@@ -1354,7 +1356,7 @@ export function HelpSolutionsView({
                 <h2 id="help-question-create-heading">{t("helpSolutionsAskHeading")}</h2>
               </div>
               <p>{t("helpSolutionsAskHelp")}</p>
-              <ConsultantEntry page={{ kind: "editor", destination: "help" }} />
+              <ConsultantEntry page={{ kind: "editor", destination: "help", tagIds: consultantTags.tagIds }} />
             </header>
 
             {mutationError ? (
@@ -1406,6 +1408,8 @@ export function HelpSolutionsView({
                 <label htmlFor="help-question-tags">{t("topicTagsInputLabel")}</label>
                 <input
                   id="help-question-tags"
+                  ref={consultantTags.ref}
+                  onChange={consultantTags.onChange}
                   name="tags"
                   defaultValue={similarAction?.draft.tags}
                   disabled={isQuestionFormBusy}
@@ -1974,6 +1978,7 @@ export function SectionView({
   const { t } = useTranslation("common");
   const navigation = useNavigation();
   const [topicReady, setTopicReady] = useState(false);
+  const consultantTags = useConsultantEditorTags();
   const [composerOpen, setComposerOpen] = useState(true);
   const createScope = JSON.stringify([section.id, useHeaderAuthUser()?.id ?? null]);
   const [retainedCreateScope, setRetainedCreateScope] = useState<string | null>(
@@ -2085,6 +2090,7 @@ export function SectionView({
           id="create-topic"
           method="post"
           className="forum-write-form section-create-form"
+          onReset={consultantTags.onReset}
           aria-labelledby="create-topic-heading"
           aria-busy={isCreateTopicSubmitting}
         >
@@ -2096,7 +2102,7 @@ export function SectionView({
               <h2 id="create-topic-heading">{t("createTopicHeading")}</h2>
             </div>
             <p>{t("createTopicHelp")}</p>
-            <ConsultantEntry page={{ kind: "editor", destination: "section", sectionId: section.id }} />
+            <ConsultantEntry page={{ kind: "editor", destination: "section", sectionId: section.id, tagIds: consultantTags.tagIds }} />
           </header>
 
           {actionData?.error && (
@@ -2122,6 +2128,8 @@ export function SectionView({
               <label htmlFor="create-topic-tags">{t("topicTagsInputLabel")}</label>
               <input
                 id="create-topic-tags"
+                ref={consultantTags.ref}
+                onChange={consultantTags.onChange}
                 name="tags"
                 disabled={isCreateTopicSubmitting}
                 aria-describedby="create-topic-tags-help"

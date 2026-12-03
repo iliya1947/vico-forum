@@ -4,6 +4,9 @@ import type { ProviderTranslationValue } from "./translation-validation";
 type CommonTranslationValues = Readonly<Record<UiKey<"common">, ProviderTranslationValue>>;
 
 export const russianCommonValues = {
+  consultantClarifySubject: "О какой технологии или задаче ваш вопрос?",
+  consultantNoMatch: "Подходящая тема не найдена. Здесь можно задать новый вопрос.",
+  consultantNoMatchBrowse: "Подходящая тема не найдена. Здесь можно просмотреть материалы форума.",
   retrievalNoTextMatches: "Нет текстовых совпадений.",
   retrievalRelatedTopic: "Похожая тема",
   retrievalMatchSemantic: "Похоже по смыслу",
@@ -2046,6 +2049,9 @@ export const russianCommonValues = {
 } as const satisfies CommonTranslationValues;
 
 export const hebrewCommonValues = {
+  consultantClarifySubject: "על איזו טכנולוגיה או מטרה השאלה שלכם?",
+  consultantNoMatch: "לא נמצא נושא מתאים. אפשר לשאול כאן שאלה חדשה.",
+  consultantNoMatchBrowse: "לא נמצא נושא מתאים. אפשר לעיין כאן בפורום.",
   retrievalNoTextMatches: "לא נמצאו התאמות טקסטואליות.",
   retrievalRelatedTopic: "נושא קשור",
   retrievalMatchSemantic: "קשור מבחינת המשמעות",

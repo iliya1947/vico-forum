@@ -82,15 +82,17 @@ function setup(options: {
   const readTopicPage = vi.fn<ForumReader["readTopicPage"]>(async () => undefined);
   const readSection = vi.fn<ForumReader["readSection"]>(async () => undefined);
   const readCategory = vi.fn<ForumReader["readCategory"]>(async () => undefined);
+  const readTopicWatch = vi.fn<ForumReader["readTopicWatch"]>(async () => false);
+  const readTopicBookmark = vi.fn<ForumReader["readTopicBookmark"]>(async () => false);
   const readHomepage = vi.fn<ForumReader["readHomepage"]>(async () => []);
-  context.set(forumReaderContext, { readTopicPage, readSection, readCategory, readHomepage } as unknown as ForumReader);
+  context.set(forumReaderContext, { readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark } as unknown as ForumReader);
   context.set(forumOutputBoundaryContext, async (_session, read) => {
     const admitted = resolve.mock.results.at(-1);
     const defaultSnapshot = () => snapshot(options.permissions ?? INITIAL_ROLE_GRANTS.user, options.role, options.owner);
     return read({
       authorization: admitted?.type === "return" ? await admitted.value.catch(defaultSnapshot) : defaultSnapshot(),
       restrictions: new Set(options.restrictions ?? []),
-      reader: { readTopicPage, readSection, readCategory, readHomepage, searchHelpSolutionsSimilar: async () => [] },
+      reader: { readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, searchHelpSolutionsSimilar: async () => [] },
       publicSources: async ids => context.get(forumRetrievalContext)?.publicSources(ids) ?? [],
     });
   });
@@ -99,7 +101,7 @@ function setup(options: {
   const assertActive = vi.fn<(id: string) => Promise<void>>(async () => undefined);
   const deps = createConsultantDependencies(context, assertActive, options.enabled ?? true);
   context.set(consultantDependenciesContext, deps);
-  return { context, deps, locale, resolve, has, forUser, assertActive, freshSession, freshAuthorization, readTopicPage, readSection, readCategory, readHomepage, activeRestrictions };
+  return { context, deps, locale, resolve, has, forUser, assertActive, freshSession, freshAuthorization, readTopicPage, readSection, readCategory, readHomepage, readTopicWatch, readTopicBookmark, activeRestrictions };
 }
 function request(body: unknown = base, options: { method?: string; origin?: string | null; type?: string; locale?: string; raw?: boolean } = {}) {
   const method = options.method ?? "POST";
@@ -379,11 +381,23 @@ describe("Consultant deterministic canonical navigation", () => {
     ]);
     expect((await ask(env, "Which section for Cloudflare Workers?")).cards[0]).toMatchObject({
       href: "/en/sections/cloudflare", resourceLabel: "Cloudflare Workers", instructionKey: "consultantPlacement" });
-    expect((await ask(env, "Which section for JavaScript?")).cards[0]?.href).toBe("/en");
+    expect((await ask(env, "Где спросить про ошибку Cloudflare Worker?")).cards[0]?.href).toBe("/en/sections/cloudflare");
+    expect((await ask(env, "Which section for JavaScript?")).cards[0]?.href).toBe("/en/categories/help-solutions");
     expect((await ask(env, "Which section?", { kind: "section", sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID })).cards[0]?.href).toBe("/en");
     expect(env.readSection).not.toHaveBeenCalled();
     const restricted = setup({ restrictions: ["topics.create"] });
-    expect((await ask(restricted, "where to ask a question")).kind).toBe("fallback");
+    expect((await ask(restricted, "where to ask a question")).notice).toBe("clarify");
+  });
+  it("asks one clarification for ambiguous current names and keeps public fallback on unavailable structure", async () => {
+    const env = setup();
+    env.readHomepage.mockResolvedValue([{ id: "development", name: "Development", sectionCount: 2, topicCount: 0, messageCount: 0,
+      sections: [{ id: "a", name: "Cloudflare Workers", topicCount: 0, messageCount: 0 },
+        { id: "b", name: "Cloudflare Tools", topicCount: 0, messageCount: 0 }] }]);
+    expect((await ask(env, "Which section for Cloudflare?")).notice).toBe("clarify");
+    env.readHomepage.mockRejectedValue(new ForumStorageUnavailableError());
+    const result = await ask(env, "Which section for Cloudflare?");
+    expect(result.kind).toBe("fallback");
+    expect(result.cards.map(card => card.feature)).toEqual(["search", "help"]);
   });
   it("rechecks continuation hints against current capabilities and canonical public readers", async () => {
     const env = setup();
@@ -391,6 +405,30 @@ describe("Consultant deterministic canonical navigation", () => {
     env.readTopicPage.mockResolvedValue(topic());
     expect((await ask(env, "open it", { kind: "none" }, { selectedFeature: "watch", selectedTopicId: "public-topic" })).cards[0]?.href)
       .toBe("/en/topics/public-topic");
+  });
+  it.each(["watch", "save-topic"] as const)("uses native %s state, closes unavailable state and discards a late change", async feature => {
+    const question = feature === "watch" ? "watch this topic" : "save this topic";
+    for (const state of [false, true, "unavailable"] as const) {
+      const env = setup(); env.readTopicPage.mockResolvedValue(topic());
+      const read = feature === "watch" ? env.readTopicWatch : env.readTopicBookmark;
+      if (state === "unavailable") read.mockRejectedValue(new ForumStorageUnavailableError());
+      else read.mockResolvedValue(state);
+      const result = await ask(env, question, { kind: "topic", topicId: "public-topic" });
+      if (state === "unavailable") expect(result.kind).toBe("fallback");
+      else {
+        expect(result.cards[0]).toMatchObject({ href: "/en/topics/public-topic", labelKey: state
+          ? feature === "watch" ? "topicWatchOn" : "topicBookmarkOn"
+          : feature === "watch" ? "topicWatch" : "topicBookmarkAdd" });
+        expect(read).toHaveBeenCalledWith(actor, "public-topic");
+      }
+    }
+    const late = setup(); late.readTopicPage.mockResolvedValue(topic());
+    const read = feature === "watch" ? late.readTopicWatch : late.readTopicBookmark;
+    read.mockResolvedValueOnce(false).mockResolvedValue(true);
+    const result = await ask(late, question, { kind: "topic", topicId: "public-topic" });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(result.kind).toBe("fallback");
+    expect(result.cards.some(card => card.feature === feature)).toBe(false);
   });
   it("matches every catalog link against a real registered route and every label against current translations", async () => {
     const source = readFileSync(new URL("../routes.ts", import.meta.url), "utf8");
@@ -438,17 +476,56 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
   }
   function source(id: string, title = "EPIPE"): PublicRetrievalSource {
     return { id, title, titleRevisionId: "private-index-revision-" + id, sourceLocale: "en",
-      categoryId: "category", sectionId: "section", isClosed: false, isSolved: false, bestAnswerPostId: null,
+      categoryId: "category", categoryName: "Category", sectionName: "Section", sectionId: "section", isClosed: false, isSolved: false, bestAnswerPostId: null,
       tags: ["node"], posts: [] };
   }
 
+  it.each([
+    ["en", "Is there already a topic about EPIPE?"],
+    ["ru", "Есть уже тема про EPIPE?"],
+    ["he", "יש כבר נושא על EPIPE?"],
+  ] as const)("recognizes natural %s discovery with current evidence", async (locale, question) => {
+    const env = setup({ locale }); withRetrieval(env, [source("matched")]);
+    const result = await ask(env, question);
+    expect(result.cards[0]).toMatchObject({ href: "/" + locale + "/topics/matched", hasBestAnswer: false });
+    expect(result.moreHref).toBe("/" + locale + "/search?q=EPIPE");
+  });
+  it.each([
+    ["en", "Is there already a topic about this error?"],
+    ["ru", "Есть уже тема про такую ошибку?"],
+    ["he", "יש כבר נושא על שגיאה כזאת?"],
+    ["ru", "Какой раздел подходит для моего вопроса?"],
+  ] as const)("asks one bounded subject question for %s underspecification", async (locale, question) => {
+    const env = setup({ locale }); const retrieval = withRetrieval(env, []);
+    const result = await ask(env, question);
+    expect(result.notice).toBe("clarify");
+    expect(result.clarification).toBeDefined();
+    expect(retrieval.search).not.toHaveBeenCalled();
+    const next = await ask(env, "this error", { kind: "none" }, { clarifyIntent: result.clarification });
+    expect(next.notice).not.toBe("clarify");
+    expect(next.clarification).toBeUndefined();
+  });
+  it.each([true, false])("uses current ordinary structure for a no-hit with create=%s", async create => {
+    const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);
+    env.readHomepage.mockResolvedValue([{ id: "development", name: "Development", sectionCount: 1, topicCount: 0, messageCount: 0,
+      sections: [{ id: "cloudflare", name: "Cloudflare Workers", topicCount: 0, messageCount: 0 }] }]);
+    const result = await ask(env, "Find a topic about Cloudflare Workers");
+    expect(result.notice).toBe(create ? "no-match" : "no-match-read");
+    expect(result.cards[0]).toMatchObject({ href: "/en/sections/cloudflare", instructionKey: create ? "consultantPlacement" : "consultantOpenPage" });
+  });
+  it("resolves a clarification reply through the same discovery path", async () => {
+    const env = setup(); withRetrieval(env, [source("answered")]);
+    expect((await ask(env, "EPIPE", { kind: "none" }, { clarifyIntent: "discovery" })).cards[0].href).toBe("/en/topics/answered");
+    expect((await ask(env, "Find a topic about EPIPE", { kind: "none" }, { clarifyIntent: "discovery" })).cards[0].href).toBe("/en/topics/answered");
+    expect((await ask(env, "Where are my bookmarks?", { kind: "none" }, { clarifyIntent: "placement" })).cards[0].href).toBe("/en/bookmarks");
+  });
   it("returns at most three current cards, a full search link and no internal identity or unrelated source", async () => {
     const env = setup();
     const adapter = withRetrieval(env, ["one", "two", "three", "four"].map(id => source(id)));
     const result = await ask(env, "Find a topic about EPIPE");
     expect(result.cards).toHaveLength(3);
     expect(result.cards[0]).toEqual({ feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: "helpSolutionsSimilarMatchTitle",
-      href: "/en/topics/one", resourceLabel: "EPIPE", evidence: "EPIPE", isSolved: false });
+      href: "/en/topics/one", resourceLabel: "EPIPE", evidence: "EPIPE", isSolved: false, hasBestAnswer: false });
     expect(result.moreHref).toBe("/en/search?q=EPIPE");
     expect(JSON.stringify(result)).not.toContain("private-index-revision");
     expect(JSON.stringify(result)).not.toContain("Ordinary public author");
@@ -491,7 +568,7 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     });
     const result = surface === "discovery"
       ? await ask(env, "Find a topic about EPIPE")
-      : await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
+      : await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: [] });
     expect(end).toHaveBeenCalled();
     if (mutated) {
       expect(result.kind).toBe("fallback");
@@ -511,7 +588,7 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     const env = setup();
     const adapter = withRetrieval(env, [source("unrelated", "Other")]);
     const result = await ask(env, "Find a topic about EPIPE");
-    expect(result.kind).toBe("fallback");
+    expect(result.notice).toBe("no-match");
     expect(result.cards.every(card => card.evidence === undefined)).toBe(true);
     expect(result.moreHref).toBe("/en/search?q=EPIPE");
     env.assertActive.mockRejectedValueOnce(new AccountInactiveError());
@@ -535,6 +612,13 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
     expect(JSON.stringify(result)).not.toContain("public-topic");
   });
 
+  it("keeps tag advice local when the selected-tag context is incomplete", async () => {
+    const env = setup(); const adapter = withRetrieval(env, [{ ...source("tagged"), tags: ["node"] }]);
+    const result = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: undefined });
+    expect(result.kind).toBe("fallback");
+    expect(result.cards.some(card => card.labelKey === "retrievalSuggestedTag")).toBe(false);
+    expect(adapter.search).not.toHaveBeenCalled(); expect(adapter.helpSearch).not.toHaveBeenCalled();
+  });
   it("uses the Help scope and provides the ordinary full Search link for the same query", async () => {
     const env = setup();
     const adapter = withRetrieval(env, [source("ordinary")]);
@@ -560,27 +644,27 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
   it("suggests only the explicitly submitted title and public unselected tags in admitted editor context", async () => {
     const env = setup();
     const adapter = withRetrieval(env, [{ ...source("help"), sectionId: null }]);
-    const title = await ask(env, "Suggest a title for EPIPE in Node.js", { kind: "editor", destination: "help" });
+    const title = await ask(env, "Suggest a title for EPIPE in Node.js", { kind: "editor", destination: "help", tagIds: [] });
     expect(title.cards[0]).toMatchObject({ labelKey: "retrievalSuggestedTitle", resourceLabel: "EPIPE in Node.js",
       href: "/en/categories/help-solutions" });
     expect(adapter.search).not.toHaveBeenCalled();
     expect(adapter.helpSearch).not.toHaveBeenCalled();
-    const tags = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
+    const tags = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: [] });
     expect(tags.cards).toEqual([{ feature: "tags", labelKey: "retrievalSuggestedTag", instructionKey: "consultantTags",
       href: "/en/tags/node", resourceLabel: "node" }]);
     const selected = await ask(env, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: ["node"] });
     expect(selected.cards.every(card => card.labelKey !== "retrievalSuggestedTag")).toBe(true);
-    const placement = await ask(env, "Which section for EPIPE", { kind: "editor", destination: "help" });
+    const placement = await ask(env, "Which section for EPIPE", { kind: "editor", destination: "help", tagIds: [] });
     expect(placement.cards[0]).toMatchObject({ feature: "help", href: "/en/categories/help-solutions" });
     const denied = setup({ restrictions: ["topics.create"] });
     const deniedAdapter = withRetrieval(denied, []);
-    expect((await ask(denied, "Suggest a title for EPIPE", { kind: "editor", destination: "help" })).kind).toBe("fallback");
+    expect((await ask(denied, "Suggest a title for EPIPE", { kind: "editor", destination: "help", tagIds: [] })).kind).toBe("fallback");
     expect(deniedAdapter.search).not.toHaveBeenCalled();
     expect(deniedAdapter.helpSearch).not.toHaveBeenCalled();
     const revoked = setup();
     withRetrieval(revoked, [{ ...source("help"), sectionId: null }]);
     revoked.freshAuthorization.mockResolvedValue(snapshot([]));
-    const current = await ask(revoked, "Suggest tags for EPIPE", { kind: "editor", destination: "help" });
+    const current = await ask(revoked, "Suggest tags for EPIPE", { kind: "editor", destination: "help", tagIds: [] });
     expect(current.kind).toBe("fallback");
     expect(current.cards.every(card => !card.labelKey.startsWith("retrievalSuggested"))).toBe(true);
     expect(revoked.resolve).toHaveBeenCalledTimes(1);

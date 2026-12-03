@@ -22,6 +22,7 @@ import { DrizzleForumRepository } from "./forum-repository";
 import { ForumService, type SourceLocaleCorrectionScope } from "./forum-service";
 import { forumWritePolicy, type ForumWritePolicy } from "./forum-write-policy";
 import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
+import { readStructureRetrievalIds } from "./forum-retrieval-source";
 import { ForumRetrievalService, type FixtureSemanticLookup } from "./forum-retrieval";
 import { createForumFixtureSemanticLookup, readForumRetrievalSnapshot, type RetrievalQueryFixture } from "./forum-retrieval-index";
 import { isRetrievalModelId } from "./forum-retrieval-document";
@@ -175,6 +176,7 @@ export function createHyperdriveForumRetrieval(
       withDatabase(database => createForumFixtureSemanticLookup(database, queryFixture).lookup(scope, query, signal)),
   } : undefined;
   return new ForumRetrievalService(reader, {
+    readStructureMatches: (query, scope) => withDatabase(database => readStructureRetrievalIds(database, query, scope)),
     readSnapshot: (ids, scope, modelId) => withDatabase(database => readForumRetrievalSnapshot(database, ids, scope, modelId)),
     ...(fixture ? { fixture } : {}),
   });

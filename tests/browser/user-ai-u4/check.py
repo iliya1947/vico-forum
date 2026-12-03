@@ -112,6 +112,8 @@ try:
         cards = search("EPIPE")
         assert {card["id"] for card in cards} == {topics["related"]["id"], topics["help"]["id"]}
         assert all(card["reasonKey"] == "retrievalMatchSemantic" for card in cards)
+        assert next(card for card in cards if card["id"] == topics["related"]["id"])["hasBestAnswer"] is True
+        expect(page.locator('a[href="' + links["related"] + '"]').filter(has_text="Best answer")).to_be_visible()
         expect(page.locator('a[href="' + links["related"] + '"]').first).to_be_visible()
         expect(page.locator('a[href="' + links["exact"] + '"]').first).to_be_visible()
         before = len(calls)
@@ -132,6 +134,17 @@ try:
         assert payload["page"] == {"kind": "search", "term": "EPIPE"}
         data, _ = ask(page, "Find more")
         assert data["moreHref"] == "/en/search?q=EPIPE"
+        for question in ("Is there already a topic about EPIPE?", "Есть уже тема про EPIPE?", "יש כבר נושא על EPIPE?"):
+            data, _ = ask(page, question)
+            assert any(card["href"] == links["exact"] for card in data["cards"])
+        data, _ = ask(page, "Find a topic about UNMATCHED_R2_778899")
+        assert data["notice"] == "no-match" and data["cards"][0]["href"] == "/en/categories/help-solutions"
+        data, _ = ask(page, "Какой раздел подходит для моего вопроса?")
+        assert data["notice"] == "clarify" and data["clarification"] == "placement"
+        data, payload = ask(page, "U4 retrieval acceptance section")
+        assert payload["continuation"]["clarifyIntent"] == "placement"
+        assert data["cards"][0]["href"] == "/en/sections/" + seeded["sectionId"]
+
 
         page.goto(base + "/en/categories/help-solutions")
         page.locator(".help-solutions-ask-toggle").click()
@@ -152,6 +165,46 @@ try:
         assert any(card["labelKey"] == "retrievalSuggestedTag" for card in data["cards"])
         data, _ = ask(page, "Which section for EPIPE")
         assert any(card["labelKey"] == "retrievalSuggestedSection" for card in data["cards"])
+        # Real native Help and Section entries forward only bounded selected tags.
+        # The next opening through the floating launcher must also use changed tags.
+        for destination, path, form_id, tag_id in (
+            ("help", "/en/categories/help-solutions", "#help-question-create-form", "#help-question-tags"),
+            ("section", "/en/sections/" + seeded["sectionId"], "#create-topic", "#create-topic-tags"),
+        ):
+            page.goto(base + path)
+            if destination == "help":
+                page.locator(".help-solutions-ask-toggle").click()
+            editor = page.locator(form_id)
+            editor.locator('input[name="title"]').fill("PRIVATE_R2_DRAFT_TITLE")
+            visual = editor.locator('[contenteditable="true"]').first
+            if visual.count() and visual.is_visible():
+                visual.fill("PRIVATE_R2_DRAFT_BODY")
+            else:
+                editor.locator("textarea").first.fill("PRIVATE_R2_DRAFT_BODY")
+            editor.locator(tag_id).fill("NODE, node")
+            editor.locator(".consultant-context-entry").click()
+            data, payload = ask(page, "Suggest tags for EPIPE")
+            assert payload["page"]["tagIds"] == ["node"]
+            suggested = [card["resourceLabel"] for card in data["cards"] if card["labelKey"] == "retrievalSuggestedTag"]
+            assert "node" not in suggested and "streams" in suggested
+            assert not any(canary in json.dumps(payload) for canary in ("PRIVATE_R2_DRAFT_TITLE", "PRIVATE_R2_DRAFT_BODY"))
+            page.keyboard.press("Escape")
+            editor.locator(tag_id).fill("streams")
+            page.locator("button.consultant-launcher").click()
+            data, payload = ask(page, "Suggest tags for EPIPE")
+            assert payload["page"]["tagIds"] == ["streams"]
+            suggested = [card["resourceLabel"] for card in data["cards"] if card["labelKey"] == "retrievalSuggestedTag"]
+            assert "streams" not in suggested and "node" in suggested
+            assert not any(canary in json.dumps(payload) for canary in ("PRIVATE_R2_DRAFT_TITLE", "PRIVATE_R2_DRAFT_BODY"))
+            page.keyboard.press("Escape")
+            # A native-valid ten-tag selection exceeds only the AI hint cap.
+            editor.locator(tag_id).fill(", ".join("selected" + str(i) for i in range(10)))
+            page.locator("button.consultant-launcher").click()
+            data, payload = ask(page, "Suggest tags for EPIPE")
+            assert "tagIds" not in payload["page"]
+            assert not any(card["labelKey"] == "retrievalSuggestedTag" for card in data["cards"])
+            page.keyboard.press("Escape")
+
         assert not external, "Unexpected browser egress"
         assert not page_errors, page_errors
         browser.close()

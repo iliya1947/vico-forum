@@ -38,8 +38,10 @@ export function boundedConsultantPage(page: ConsultantPage): ConsultantPage {
       return sectionId ? { kind: "section", sectionId } : none();
     }
     case "editor": {
-      const tagIds = page.tagIds?.slice(0, 8).map(safeId).filter((id): id is string => id !== undefined);
-      const tags = tagIds?.length ? { tagIds } : {};
+      const tagIds = page.tagIds?.map(safeId);
+      // An explicitly empty selection is known; an omitted, invalid or
+      // over-cap selection is unknown. Never turn clipping into completeness.
+      const tags = tagIds && tagIds.length <= 8 && tagIds.every((id): id is string => id !== undefined) ? { tagIds } : {};
       if (page.destination === "help") return { kind: "editor", destination: "help", ...tags };
       const sectionId = safeId(page.sectionId);
       return sectionId ? { kind: "editor", destination: "section", sectionId, ...tags } : none();
@@ -157,8 +159,10 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     const last = current.result?.cards.length === 1 ? current.result.cards[0] : undefined;
     const request: ConsultantRequest = {
       consultationId: current.id, turnId: randomId(), question, page: boundedConsultantPage(current.page),
-      ...(last ? { continuation: { selectedFeature: last.feature,
-        ...(current.page.kind === "topic" ? { selectedTopicId: current.page.topicId } : {}) } } : {}),
+      ...(last || current.result?.clarification ? { continuation: {
+        ...(last ? { selectedFeature: last.feature } : {}),
+        ...(current.page.kind === "topic" ? { selectedTopicId: current.page.topicId } : {}),
+        ...(current.result?.clarification ? { clarifyIntent: current.result.clarification } : {}) } } : {}),
     };
     if (new TextEncoder().encode(JSON.stringify(request)).byteLength > CONSULTANT_MAX_BODY_BYTES) {
       update({ ...current, error: "invalid" }); return null;

@@ -39,6 +39,7 @@ export interface ForumHybridDependencies {
    * model is requested, ready index identities verified against those sources.
    * No model is required for the canonical-only fallback. */
   readSnapshot(ids: readonly string[], scope: RetrievalScope, modelId?: string): Promise<ForumRetrievalSnapshot>;
+  readStructureMatches?(query: string, scope: RetrievalScope): Promise<readonly string[]>;
   readonly fixture?: FixtureSemanticLookup;
 }
 export interface ForumHybridResult {
@@ -126,7 +127,11 @@ export class ForumRetrievalService {
       lexical = await this.lexicalSearch(request);
     }
     if (signal?.aborted) return { lexical, ranked: [] };
-    const lexicalIds = [...new Set(lexical.items.map(item => item.id).filter(isRetrievalId))].slice(0, 100);
+    let structureIds: readonly string[] = [];
+    try { structureIds = await deps.readStructureMatches?.(query, request.scope) ?? []; }
+    catch { /* Structure ranking is optional; ordinary lexical remains available. */ }
+    const lexicalIds = [...new Set([...lexical.items.map(item => item.id),
+      ...structureIds.slice(0, RETRIEVAL_SOURCE_LIMIT)].filter(isRetrievalId))].slice(0, 100 + RETRIEVAL_SOURCE_LIMIT);
     const hydrate = async (candidateHits: readonly SemanticRetrievalHit[]) => {
       const ids = [...new Set([...lexicalIds, ...candidateHits.map(hit => hit.topicId)])];
       const sources: PublicRetrievalSource[] = [];

@@ -5,7 +5,7 @@ import { isRetrievalTagKey, isRetrievalTopicHref, publicRetrievalCards } from ".
 
 const source: PublicRetrievalSource = {
   id: "topic", titleRevisionId: "private-title-revision", title: "Broken stream", sourceLocale: "en",
-  tags: ["node"], categoryId: "category", sectionId: "section", isSolved: true, isClosed: false,
+  tags: ["node"], categoryId: "category", categoryName: "Category", sectionName: "Section", sectionId: "section", isSolved: true, isClosed: false,
   bestAnswerPostId: "answer", posts: [
     { id: "answer", revisionId: "private-answer-revision", sourceLocale: "en", kind: "best-answer", excerpt: "Fix EPIPE" },
     { id: "reply", revisionId: "private-reply-revision", sourceLocale: "en", kind: "reply", excerpt: "Retry the stream" },
@@ -17,7 +17,7 @@ describe("current public retrieval presentation", () => {
     const answer = item({ kind: "best-answer", text: "Fix EPIPE", postId: "answer" });
     const cards = publicRetrievalCards("he", [answer, answer], 3);
     expect(cards).toEqual([{ id: "topic", title: "Broken stream", href: "/he/topics/topic#post-answer",
-      reasonKey: "retrievalMatchBestAnswer", evidence: "Fix EPIPE", isSolved: true }]);
+      reasonKey: "retrievalMatchBestAnswer", evidence: "Fix EPIPE", isSolved: true, hasBestAnswer: true }]);
     expect(JSON.stringify(cards)).not.toContain("private-");
     expect(publicRetrievalCards("en", [item({ kind: "tag", text: "node" })], 3)[0].href).toBe("/en/topics/topic");
   });
@@ -58,4 +58,11 @@ describe("current public retrieval presentation", () => {
     expect(isRetrievalTagKey("a%2Fb")).toBe(false);
     expect(isRetrievalTagKey("node")).toBe(true);
   });
+});
+
+it("shows current best-answer presence independently of the match reason and does not expose its ID", () => {
+  const title = publicRetrievalCards("en", [item({ kind: "title", text: source.title })], 3)[0];
+  expect(title).toMatchObject({ hasBestAnswer: true, reasonKey: "helpSolutionsSimilarMatchTitle" });
+  expect(title).not.toHaveProperty("bestAnswerPostId");
+  expect(publicRetrievalCards("en", [item({ kind: "title", text: source.title }, { ...source, bestAnswerPostId: null })], 3)[0].hasBestAnswer).toBe(false);
 });

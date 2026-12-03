@@ -7,7 +7,7 @@ import { CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER } 
 import { consultantSessionBinding } from "../consultant/identity.server";
 import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import { explainCurrentTopic, wantsTopicExplanation } from "../consultant/grounded.server";
-import { projectDisclosure } from "../consultant/disclosure.server";
+import { projectDisclosure, sameDisclosure } from "../consultant/disclosure.server";
 import type { NavigationEvidenceCheck } from "../consultant/discovery.server";
 
 const privacy = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -52,7 +52,7 @@ export async function action({ request, context }: { request: Request; context: 
     await deps.assertActive(session.user.id);
     const disclosure = await deps.disclosure(session.user.id);
     const provider = deps.provider();
-    provider?.bindTurn(input.consultationId, input.turnId);
+    provider?.bindTurn(input.consultationId, input.turnId, disclosure);
     if (disclosure.complete) await provider?.observeBoundTurn();
     const fallback = () => navigateConsultant(input, session.user.id, projectDisclosure(null, false), deps, request.signal);
     let usedU4 = false;
@@ -72,10 +72,8 @@ export async function action({ request, context }: { request: Request; context: 
       let disclosureUnchanged = false;
       if (provider) {
         const fresh = await deps.disclosure(session.user.id, true);
-        disclosureUnchanged = disclosure.complete && fresh.complete && fresh.exactOwner === disclosure.exactOwner &&
-          fresh.layer === disclosure.layer && fresh.permissions.size === disclosure.permissions.size &&
-          [...disclosure.permissions].every(permission => fresh.permissions.has(permission));
-        const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
+        disclosureUnchanged = sameDisclosure(disclosure, fresh);
+        const editorSuggestion = input.page.kind === "editor" && result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
         if (!disclosureUnchanged || editorSuggestion && (await deps.restrictions(session.user.id)).has("topics.create")) {
           result = await fallback();
           outputAllowed = false;
@@ -93,10 +91,8 @@ export async function action({ request, context }: { request: Request; context: 
       if (!boundary) return failure(503, "unavailable");
       result = await boundary(session, async snapshot => {
         const fresh = deps.outputDisclosure(session.user.id, snapshot);
-        const unchanged = disclosure.complete && fresh.complete && fresh.exactOwner === disclosure.exactOwner &&
-          fresh.layer === disclosure.layer && fresh.permissions.size === disclosure.permissions.size &&
-          [...disclosure.permissions].every(permission => fresh.permissions.has(permission));
-        const editorSuggestion = result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
+        const unchanged = sameDisclosure(disclosure, fresh);
+        const editorSuggestion = input.page.kind === "editor" && result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
         if (!outputAllowed || !unchanged || editorSuggestion && snapshot.restrictions.has("topics.create")) return fallback();
         if (navigationEvidence) {
           try { if (!await navigationEvidence(snapshot)) result = await fallback(); }

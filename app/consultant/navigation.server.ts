@@ -1,5 +1,6 @@
+import { consultantPlacement, placementSubject } from "./placement.server";
 import { adminAccess } from "../admin/access";
-import { consultantDiscoveryTerm, discoverConsultantTopics, suggestConsultantEditor, type NavigationEvidenceCheck } from "./discovery.server";
+import { consultantDiscoveryTerm, wantsTopicDiscovery, discoverConsultantTopics, suggestConsultantEditor, type NavigationEvidenceCheck } from "./discovery.server";
 import { allowedAdminEntries, allowedAttentionEntries, adminEntryPath, attentionEntryPath, canEnterAdministratorPreferences } from "../settings/workspace-access";
 import { settingsAccountPath, settingsAdministratorPath, settingsForumPath, settingsPath, settingsPrivacyPath, settingsUserPath } from "../settings/paths";
 import { forumBookmarksPath, forumCategoryPath, forumFiltersPath, forumIndexPath, forumNotificationsPath, forumPopularPath, forumProfilePath, forumSearchPath, forumSectionPath, forumTagsPath, forumTopicPath, forumUnansweredPath, forumUnreadPath } from "../forum/paths";
@@ -111,6 +112,23 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
   let cards: ConsultantCard[] = selected ? [card(selected)] : fallback();
   let kind: ConsultantResult["kind"] = selected && disclosure.complete ? "navigation" : "fallback";
 
+  const explicitDiscovery = wantsTopicDiscovery({ ...input, continuation: undefined });
+  const explicitNavigation = !!selected && /^(?:where|how|где|как|איפה|איך)(?:\s|$)/iu.test(question);
+  // A pending clarification is one bounded intent hint, never a sticky mode.
+  const guided = explicitDiscovery || explicitNavigation || followup ? { ...input, continuation: undefined } : input;
+  const placement = placementSubject(guided);
+  const term = consultantDiscoveryTerm(guided);
+  const naturalDiscovery = wantsTopicDiscovery(guided);
+  if (disclosure.complete && (input.page.kind !== "editor" && placement.requested || !followup && naturalDiscovery && !term)) {
+    try {
+      return await consultantPlacement(guided, placement.requested ? placement.term : null, actor, disclosure, deps,
+        !placement.requested, onEvidence);
+    } catch (error) {
+      if (!(error instanceof ForumStorageUnavailableError)) throw error;
+      return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
+        turnId: input.turnId, kind: "fallback", cards: fallback() };
+    }
+  }
   if (disclosure.complete && deps.retrieval()) {
     try {
       const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps, signal, onU4, onEvidence);
@@ -119,8 +137,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
         cards: editorCards.length ? editorCards : fallback() };
       // Explicit discovery may override a conflicting navigation keyword only
       // through the existing U1 discovery classifier; ordinary private navigation stays local.
-      if (!followup && (discovery || !selected || selected.feature === "search")) {
-        const term = consultantDiscoveryTerm(input);
+      if (!followup && (discovery || naturalDiscovery || !selected || selected.feature === "search")) {
         if (term) onU4?.();
         const found = term ? await discoverConsultantTopics(input, term, deps, signal) : null;
         if (found) {
@@ -130,7 +147,11 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
           const current = await deps.disclosure(actor, true);
           if (!current.complete) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
             turnId: input.turnId, kind: "fallback", cards: fallback() };
-          if (found.cards.length) onEvidence?.(found.revalidate);
+          if (!found.cards.length) {
+            const placed = await consultantPlacement(guided, term, actor, current, deps, true, onEvidence);
+            return { ...placed, moreHref: found.moreHref };
+          }
+          onEvidence?.(found.revalidate);
           return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
             turnId: input.turnId, kind: found.cards.length ? "navigation" : "fallback",
             cards: found.cards.length ? found.cards : fallback(), moreHref: found.moreHref };
@@ -162,7 +183,11 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
             || !!topic.duplicateOf || !topic.posts.slice(1).some(item => item.kind !== "hidden" && item.id !== topic.bestAnswerPostId))) {
           cards = fallback(); kind = "fallback";
         } else {
-          cards = [{ ...card(selected), href: forumTopicPath(locale, topic.id) +
+          const active = selected.feature === "watch" ? await deps.reader().readTopicWatch(actor, topic.id)
+            : selected.feature === "save-topic" ? await deps.reader().readTopicBookmark(actor, topic.id) : false;
+          cards = [{ ...card(selected),
+            ...(active ? { labelKey: selected.feature === "watch" ? "topicWatchOn" as const : "topicBookmarkOn" as const,
+              instructionKey: "consultantOpenPage" as const } : {}), href: forumTopicPath(locale, topic.id) +
             (post && selected.feature === "report" ? "#post-" + encodeURIComponent(post.id) : ""),
             ...(selected.feature === "report" && !post ? { labelKey: "complaintReportTitle" as const } : {}) }];
         }

@@ -52,8 +52,9 @@ function page(value: unknown): ConsultantPage {
 }
 export function parseConsultantRequest(value: unknown): ConsultantRequest {
   const input = record(value, ["consultationId", "turnId", "question", "page", "continuation"]);
-  const c = input.continuation === undefined ? undefined : record(input.continuation, ["selectedFeature", "selectedTopicId"]);
+  const c = input.continuation === undefined ? undefined : record(input.continuation, ["selectedFeature", "selectedTopicId", "clarifyIntent"]);
   const selectedFeature = c?.selectedFeature;
+  if (c?.clarifyIntent !== undefined && c.clarifyIntent !== "discovery" && c.clarifyIntent !== "placement") throw new ConsultantInputError();
   if (selectedFeature !== undefined && !isConsultantFeature(selectedFeature)) throw new ConsultantInputError();
   return {
     consultationId: randomId(input.consultationId), turnId: randomId(input.turnId),
@@ -62,6 +63,7 @@ export function parseConsultantRequest(value: unknown): ConsultantRequest {
     ...(c === undefined ? {} : { continuation: {
       ...(selectedFeature === undefined ? {} : { selectedFeature }),
       ...(c.selectedTopicId === undefined ? {} : { selectedTopicId: id(c.selectedTopicId) }),
+      ...(c.clarifyIntent === undefined ? {} : { clarifyIntent: c.clarifyIntent as "discovery" | "placement" }),
     } }),
   };
 }

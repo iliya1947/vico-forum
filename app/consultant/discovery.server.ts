@@ -10,6 +10,12 @@ import type { ConsultantCard, ConsultantRequest } from "./contract";
 import type { ConsultantDependencies } from "./dependencies.server";
 import type { Disclosure } from "./disclosure.server";
 
+import { meaningfulSubject } from "./placement.server";
+
+export function wantsTopicDiscovery(input: ConsultantRequest): boolean {
+  return input.continuation?.clarifyIntent === "discovery" || /^(?:(?:is there|are there)\s+(?:(?:already|an?|any|existing)\s+)*(?:topics?|discussions?)|(?:find|search(?: for)?|look for)\s+(?:a |the |existing )?(?:topics?|discussions?)|(?:есть (?:ли )?(?:уже )?|найди |найти |ищу )тем[аыу]|יש (?:כבר )?נושא|(?:מצא|חפש) נושא)/iu.test(input.question.normalize("NFKC").trim());
+}
+
 const normalize = (value: string) => value.normalize("NFKC").trim().replace(/\s+/gu, " ");
 function safeTerm(value: string): string | null {
   const term = normalize(value).replace(/[?!]+$/u, "").trim();
@@ -24,6 +30,9 @@ export function consultantDiscoveryTerm(input: ConsultantRequest): string | null
     return safeTerm(input.page.term);
   }
   const patterns = [
+    /^(?:is there|are there)\s+(?:(?:already|an?|any|existing)\s+)*(?:topics?|discussions?)(?: already)?\s+(?:about|on|for)\s+(.+)$/iu,
+    /^есть\s+(?:ли\s+)?(?:уже\s+)?тем[аы]\s+(?:про|об?)\s+(.+)$/iu,
+    /^יש\s+(?:כבר\s+)?נושא\s+(?:על|בנושא)\s+(.+)$/u,
     /^(?:please\s+)?(?:find|search(?: for)?|look for)\s+(?:(?:a|the|existing)\s+)?(?:topics?|discussions?)\s+(?:about|on)\s+(.+)$/iu,
     /^(?:find|search for|look for)\s+(.+)$/iu,
     /^(?:найди|найти|ищу|поиск)\s+(?:тем[уыа]\s+)?(?:про\s+|об?\s+)?(.+)$/iu,
@@ -33,8 +42,9 @@ export function consultantDiscoveryTerm(input: ConsultantRequest): string | null
   ];
   for (const pattern of patterns) {
     const match = pattern.exec(value);
-    if (match) return safeTerm(match[1]);
+    if (match) return meaningfulSubject(match[1]) ? safeTerm(match[1]) : null;
   }
+  if (input.continuation?.clarifyIntent === "discovery") return meaningfulSubject(value) ? safeTerm(value) : null;
   // A submitted standalone technical identifier is useful without inference.
   return /^[A-Za-z0-9_.:/#+@-]+$/u.test(value) && /[A-Za-z]/u.test(value) &&
     (/[0-9_.:/#+@-]/u.test(value) || /^[A-Z][A-Z0-9_]{2,}$/u.test(value)) ? safeTerm(value) : null;
@@ -74,7 +84,7 @@ export async function discoverConsultantTopics(input: ConsultantRequest, term: s
       .filter(item => boundedRetrievalLabel(item.title, 200).trim()).slice(0, 3);
     const cards: ConsultantCard[] = presented.map(item => ({
       feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: item.reasonKey,
-      href: item.href, resourceLabel: boundedRetrievalLabel(item.title, 200), evidence: item.evidence, isSolved: item.isSolved,
+      href: item.href, resourceLabel: boundedRetrievalLabel(item.title, 200), evidence: item.evidence, isSolved: item.isSolved, hasBestAnswer: item.hasBestAnswer,
     }));
     const ids = new Set(presented.map(item => item.id));
     const evidence = result.ranked.filter(item => ids.has(item.source.id)).map(item => item.source);
@@ -112,9 +122,11 @@ export async function suggestConsultantEditor(input: ConsultantRequest, actor: s
   const retrieval = deps.retrieval();
   if (!retrieval) return null;
   onU4?.();
+  deps.provider()?.requireTopicCreation();
   if (!disclosure.complete || !disclosure.permissions.has("forum.topic.create") ||
     (await deps.restrictions(actor)).has("topics.create") || !intent.term) return [];
   const page = input.page;
+  if (intent.kind === "tags" && page.tagIds === undefined) return [];
   const locale = deps.locale();
   const reader = deps.reader();
   const help = forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID);

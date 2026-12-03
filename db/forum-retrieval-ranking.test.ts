@@ -8,7 +8,7 @@ import type { PublicRetrievalSource } from "./forum-retrieval-source";
 
 function source(id: string, overrides: Partial<PublicRetrievalSource> = {}): PublicRetrievalSource {
   return { id, titleRevisionId: id + "-r", title: "Unrelated " + id, sourceLocale: "en", tags: [], posts: [],
-    categoryId: "category", sectionId: "section", isSolved: false, isClosed: false, bestAnswerPostId: null, ...overrides };
+    categoryId: "category", categoryName: "Category", sectionName: "Section", sectionId: "section", isSolved: false, isClosed: false, bestAnswerPostId: null, ...overrides };
 }
 function searchItem(item: PublicRetrievalSource): ForumSearchResult {
   return { id: item.id, title: item.title, sourceLocale: item.sourceLocale, authorName: "Fixture",
@@ -266,4 +266,15 @@ describe("U4 shared retrieval orchestration", () => {
     for (const query of queries) expect((await service.hybridSearch({ scope: "forum", query }, 3)).ranked).toEqual([]);
     expect(lookups).toBe(0);
   });
+});
+
+it("ranks only current structure names and keeps renames outside vector identity", async () => {
+  const old = source("current-structure", { categoryName: "Runtime Tools", sectionName: "Cloudflare Workers" });
+  const renamed = { ...old, sectionName: "Edge Services" };
+  expect(rankForumRetrieval("forum", "Cloudflare", [old.id], [], [old], 3)[0].reason).toEqual({ kind: "section", text: "Cloudflare Workers" });
+  expect(rankForumRetrieval("forum", "Cloudflare", [old.id], [], [renamed], 3)).toEqual([]);
+  expect(rankForumRetrieval("forum", "Edge Services", [old.id], [], [renamed], 3)[0].source.id).toBe(old.id);
+  expect(rankForumRetrieval("forum", "Runtime Tools", [old.id], [], [renamed], 3)[0].reason.kind).toBe("category");
+  expect(await buildRetrievalIndexDocument(old)).toEqual(await buildRetrievalIndexDocument(renamed));
+  expect(rankForumRetrieval("help", "Runtime Tools", [old.id], [], [{ ...old, sectionId: null }], 3)).toEqual([]);
 });

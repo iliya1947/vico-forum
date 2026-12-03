@@ -54,6 +54,7 @@
     "app/consultant/input.server.ts",
     "app/consultant/dependencies.server.ts",
     "app/consultant/discovery.server.ts",
+    "app/consultant/placement.server.ts",
     "app/consultant/navigation.server.ts",
     "app/administrative-routing/request-context.ts",
     "app/settings/workspace-access.ts",

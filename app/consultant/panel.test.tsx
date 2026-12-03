@@ -8,7 +8,7 @@ import { canonicalEnglishCatalog } from "../localization/catalog";
 import { russianCommonValues, hebrewCommonValues } from "../localization/manual-values";
 import { createTranslationRuntime } from "../localization/runtime";
 import { CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, type ConsultantIdentityObservation, type ConsultantPage, type ConsultantRequest } from "./contract";
-import { ConsultantEntry, ConsultantForumBoundary } from "./panel";
+import { ConsultantEntry, ConsultantForumBoundary, useConsultantEditorTags } from "./panel";
 import routes from "../routes";
 
 const actor = { id: "actor-a", name: "A" };
@@ -562,4 +562,22 @@ describe("persistent Consultant layout UI", () => {
     expect(getItem).not.toHaveBeenCalled();
     expect(removeItem).not.toHaveBeenCalled();
   });
+});
+
+it("does not reuse the selected-tag context across accounts in a retained native form", async () => {
+  function Selection() {
+    const selected = useConsultantEditorTags();
+    return <><input aria-label="Native tags" defaultValue="node" ref={selected.ref} onChange={selected.onChange} />
+      <output aria-label="Bounded selected tags">{JSON.stringify(selected.tagIds ?? null)}</output></>;
+  }
+  const tree = (id: string) => <HeaderAuthProvider initialUser={{ id, name: id }}><Selection /></HeaderAuthProvider>;
+  const view = render(tree("old-actor"));
+  const field = view.getByLabelText("Native tags");
+  await waitFor(() => expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('["node"]'));
+  fireEvent.change(field, { target: { value: "private-old-selection" } });
+  expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('["private-old-selection"]');
+  view.rerender(tree("new-actor"));
+  await waitFor(() => expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent("null"));
+  fireEvent.change(field, { target: { value: "streams" } });
+  expect(view.getByLabelText("Bounded selected tags")).toHaveTextContent('["streams"]');
 });

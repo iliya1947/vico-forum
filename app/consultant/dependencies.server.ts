@@ -1,5 +1,5 @@
 import { createContext, type RouterContextProvider } from "react-router";
-import { authSessionForRequest } from "../auth/request-context";
+import { authSessionForRequest, type AuthSession } from "../auth/request-context";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
 import { isBoundOwner } from "../authorization/owner";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
@@ -11,7 +11,8 @@ import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { localeContext } from "../localization/request-context";
 import { administrativeRoutingForRequest } from "../administrative-routing/request-context";
-import { projectDisclosure } from "./disclosure.server";
+import type { UserAiEgressFence } from "./workers-ai.server";
+import { sameDisclosure, projectDisclosure, type Disclosure } from "./disclosure.server";
 import { consultantProviderContext } from "./provider-context.server";
 
 /** Request-local canonical readers and an optional separately admitted U5 provider. No domain write capability. */
@@ -27,7 +28,7 @@ export function createConsultantDependencies(context: RouterContextProvider,
     },
     locale: () => context.get(localeContext).translationLocale,
     routing: () => administrativeRoutingForRequest(context),
-    reader: (): Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage"> => forumReaderForRequest(context),
+    reader: (): Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "readTopicWatch" | "readTopicBookmark"> => forumReaderForRequest(context),
     retrieval: () => context.get(forumRetrievalContext),
     provider: () => context.get(consultantProviderContext),
     outputBoundary: () => context.get(forumOutputBoundaryContext),
@@ -53,3 +54,22 @@ export function createConsultantDependencies(context: RouterContextProvider,
 }
 export type ConsultantDependencies = ReturnType<typeof createConsultantDependencies>;
 export const consultantDependenciesContext = createContext<ConsultantDependencies>();
+
+/** The final interactive proof runs entirely in the native read-only view.
+ * A mutation after that MVCC point belongs to the unavoidable network boundary;
+ * no independent authority/source DB wait follows this proof. */
+export function requestUserAiEgressFence(deps: ConsultantDependencies, session: AuthSession,
+  initial: () => Disclosure | undefined): UserAiEgressFence {
+  return async (proof, requirements) => {
+    const boundary = deps.outputBoundary();
+    if (!boundary || session.session.expiresAt.getTime() <= Date.now()) return false;
+    const valid = await boundary(session, async snapshot => {
+      const fresh = deps.outputDisclosure(session.user.id, snapshot);
+      const expected = requirements.disclosure ?? initial();
+      if (!expected || !sameDisclosure(expected, fresh) || requirements.topicCreate &&
+          (!fresh.permissions.has("forum.topic.create") || snapshot.restrictions.has("topics.create"))) return false;
+      return proof(snapshot);
+    });
+    return valid && session.session.expiresAt.getTime() > Date.now();
+  };
+}

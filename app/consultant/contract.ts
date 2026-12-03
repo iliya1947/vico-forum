@@ -31,7 +31,7 @@ export interface ConsultantRequest {
   turnId: string;
   question: string;
   page: ConsultantPage;
-  continuation?: { selectedFeature?: ConsultantFeature; selectedTopicId?: string };
+  continuation?: { selectedFeature?: ConsultantFeature; selectedTopicId?: string; clarifyIntent?: "discovery" | "placement" };
 }
 export interface ConsultantCard {
   feature: ConsultantFeature;
@@ -42,6 +42,7 @@ export interface ConsultantCard {
   /** Present only for a verified current public topic card. */
   evidence?: string;
   isSolved?: boolean;
+  hasBestAnswer?: boolean;
 }
 export interface ConsultantResult {
   catalogVersion: typeof CONSULTANT_CATALOG_VERSION;
@@ -50,6 +51,8 @@ export interface ConsultantResult {
   kind: "navigation" | "fallback";
   cards: readonly ConsultantCard[];
   moreHref?: string;
+  notice?: "no-match" | "no-match-read" | "clarify";
+  clarification?: "discovery" | "placement";
   answer?: ConsultantAnswer;
 }
 export interface ConsultantAnswer {

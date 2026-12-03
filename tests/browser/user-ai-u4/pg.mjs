@@ -56,11 +56,15 @@ try {
         await forum.createCategory({ id: input.prefix, name: "U4 retrieval acceptance category" });
         await forum.createSection({ id: input.prefix, categoryId: input.prefix, name: "U4 retrieval acceptance section" });
         const topics = {};
-        const tag = [{ key: "node", name: "Node" }];
+        const tag = [{ key: "node", name: "Node" }, { key: "streams", name: "Streams" }];
         topics.exact = await createTopic(input.author, input.prefix, "EPIPE", tag);
         topics.related = await createTopic(input.author, input.prefix, "Broken stream transport", tag);
         topics.help = await createTopic(input.author, HELP_SOLUTIONS_SERVICE_SECTION_ID, "Broken pipe in Help", tag);
         topics.weak = await createTopic(input.author, input.prefix, "Unrelated graphics", []);
+        const bestId = crypto.randomUUID();
+        await forum.createPost({ id: bestId, topicId: topics.related.id, authorId: input.author,
+          bodyRevision: { id: crypto.randomUUID(), originalContent: "A current selected public answer", sourceLocale: "en" } });
+        await forum.selectBestAnswer(topics.related.id, bestId, input.author);
         const index = new ForumRetrievalIndex(drizzle(client), browserDocumentFixture);
         await index.backfill(null, 16);
         for (let i = 0; i < 16; i++) {

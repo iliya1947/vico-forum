@@ -2,6 +2,8 @@ import { boundedRetrievalQuery, normalizeRetrievalVector, unsuitableText, Retrie
 import { USER_AI_EMBEDDING_MODEL, USER_AI_GENERATION_MODEL, USER_AI_INDEX_MODEL, USER_AI_TIMEOUT_MS,
   validUserAiPolicy, validUserAiSecret, type UserAiAdmission, type UserAiPolicy, type UserAiPurpose } from "./provider-policy.server";
 import { CLOUDFLARE_M2M100_MODEL, type CloudflareWorkersAiRunner } from "../localization/cloudflare-m2m100-provider";
+import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
+import type { Disclosure } from "./disclosure.server";
 import { TranslationExecutionFailure } from "../localization/translation-failures";
 
 /** Narrow binding seam: fixed text-only models, no gateway, tools, URLs,
@@ -15,6 +17,9 @@ export interface GroundedInput {
   evidence: readonly { id: string; text: string }[];
 }
 export interface GroundedOutput { text: string; evidenceIds: string[] }
+export type UserAiSourceProof = (snapshot?: ForumOutputSnapshot) => Promise<boolean>;
+export interface UserAiEgressRequirements { disclosure?: Disclosure; topicCreate: boolean }
+export type UserAiEgressFence = (proof: UserAiSourceProof, requirements: UserAiEgressRequirements) => Promise<boolean>;
 export interface TranslationAttemptContext { task: string; attempt: string }
 const encoder = new TextEncoder();
 export function utf8Prefix(text: string, maximum: number): string {
@@ -60,24 +65,29 @@ export class WorkersAiProvider {
   private turnClosed = false;
   private finishPromise: Promise<boolean> | null = null;
   private bookkeepingHealthy = true;
+  private readonly egressRequirements: UserAiEgressRequirements = { topicCreate: false };
   get replayStatus() { return this.replay; }
 
   constructor(private readonly binding: WorkersAiBinding, policy: UserAiPolicy,
     identityKey: string, private readonly admission: UserAiAdmission,
     private readonly actor: string | null, private readonly authorize: () => Promise<boolean>,
-    private readonly requestSignal?: AbortSignal, private readonly keepAlive?: (task: Promise<void>) => void) {
+    private readonly requestSignal?: AbortSignal, private readonly keepAlive?: (task: Promise<void>) => void,
+    private readonly egressFence?: UserAiEgressFence) {
     if (!validUserAiPolicy(policy) || !validUserAiSecret(identityKey)) throw new TypeError("Workers AI is not approved");
     this.policy = Object.freeze({ ...policy });
     this.hmac = crypto.subtle.importKey("raw", encoder.encode(identityKey), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   }
 
-  bindTurn(consultationId: string, turnId: string): void {
+  bindTurn(consultationId: string, turnId: string, disclosure?: Disclosure): void {
     if (this.turnClosed || this.turn || this.turnPromise || !this.actor) throw new TypeError("Provider turn already bound");
     // The API accepts all hex cases of UUIDv4. Case is not a new logical
     // consultation/turn identity (RFC 9562 §4). Canonicalize only admission
     // identities; leave the request/response correlation DTO unchanged.
+    this.egressRequirements.disclosure = disclosure;
     this.turn = { consultationId: consultationId.toLowerCase(), turnId: turnId.toLowerCase() };
   }
+  /** Only strengthens the request's surface requirement; never grants authority. */
+  requireTopicCreation(): void { this.egressRequirements.topicCreate = true; }
   private async identity(domain: string, ...parts: unknown[]): Promise<string> {
     const input = encoder.encode(JSON.stringify(["vico-workers-ai-v1", this.policy.account, domain, ...parts]));
     // The account is credential-independent. Every other identity uses the
@@ -190,7 +200,7 @@ export class WorkersAiProvider {
   }
 
   private async call(model: string, payload: Record<string, unknown>, inputTokens: number, outputTokens: number,
-    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal, workAttempt?: string): Promise<unknown> {
+    purpose: UserAiPurpose, occurrence: string, revalidate: UserAiSourceProof, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal, workAttempt?: string): Promise<unknown> {
     let started = false;
     let reserved = false;
     let mayOwnReservation = false;
@@ -231,10 +241,15 @@ export class WorkersAiProvider {
       if (!await this.admission.startDispatch(account, occurrenceKey, identityKeyProof, ownerToken)) return null;
       // Admission and dispatch authorization can wait for locks. Revalidate
       // current authorization/source AFTER both, immediately before egress.
-      // The caller's canonical source/job proof must follow every potentially
-      // blocking actor/admission gate. A later authorize() DB read would reopen
-      // the same stale-evidence window immediately before physical egress.
-      if (!await this.current() || !await revalidate() || !this.bookkeepingHealthy || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
+      // Interactive runtime supplies ONE fresh native snapshot for authority,
+      // exact session, surface restrictions and caller-specific public source.
+      // Merely ordering separate authority/source reads protects one race direction.
+      // The interactive production factory always supplies this fence.
+      // Standalone fixtures/background adapters retain their injected current/job proof.
+      const current = this.egressFence && (purpose === "query" || purpose === "generation")
+        ? await this.egressFence(revalidate, this.egressRequirements)
+        : await this.current() && await revalidate();
+      if (!current || !this.bookkeepingHealthy || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
       const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
       let dispatchPermitted = false;
       const result = Promise.resolve().then(() => !dispatchPermitted || !this.bookkeepingHealthy || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
@@ -349,13 +364,13 @@ export class WorkersAiProvider {
     return Array.isArray(items) && items.length === 1 ? normalizeRetrievalVector(record(items[0])?.embedding as number[]) ?? [] : [];
   }
 
-  generate(input: GroundedInput, revalidate: () => Promise<boolean>): Promise<GroundedOutput | null> {
+  generate(input: GroundedInput, revalidate: UserAiSourceProof): Promise<GroundedOutput | null> {
     const work = this.generateGrounded(input, revalidate);
     this.hold(work);
     return work;
   }
 
-  private async generateGrounded(input: GroundedInput, revalidate: () => Promise<boolean>): Promise<GroundedOutput | null> {
+  private async generateGrounded(input: GroundedInput, revalidate: UserAiSourceProof): Promise<GroundedOutput | null> {
     if (!this.actor || !this.turn || !input.evidence.length || input.evidence.length > 3 ||
         input.evidence.some(e => !/^e[0-2]$/u.test(e.id) || !e.text.trim() || unsuitableText(e.text)) ||
         unsuitableText(input.question) || /[\p{Cc}\p{Cs}\p{Cf}]/u.test(input.question) || !/^[A-Za-z0-9-]{2,64}$/u.test(input.locale)) return null;

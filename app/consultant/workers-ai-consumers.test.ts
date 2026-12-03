@@ -38,3 +38,15 @@ it("keeps repository Workers AI and translation construction behind the shared a
   expect(consumers.CloudflareM2m100TranslationProvider).toEqual(["app/consultant/workers-ai-account.server.ts"]);
   expect(consumers.WorkersAiProvider.sort()).toEqual(["app/consultant/workers-ai-account.server.ts", "workers/user-ai.ts"]);
 });
+
+it("pins every User AI acceptance checkout to the exact PR head with a dispatch SHA fallback", () => {
+  for (const stage of ["u2", "u4", "u5", "u6"]) {
+    const workflow = readFileSync(`.github/workflows/user-ai-${stage}-browser.yml`, "utf8");
+    expect(workflow).toMatch(/uses: actions\/checkout@[^\n]+\n\s+with:\n\s+ref: \$\{\{ github\.event_name == 'pull_request' && github\.event\.pull_request\.head\.sha \|\| github\.sha \}\}/u);
+  }
+});
+
+it("wires the coherent native pre-egress fence into the sole interactive production factory", () => {
+  const factory = readFileSync("workers/user-ai.ts", "utf8");
+  expect(factory).toContain("request.signal, keepAlive, requestUserAiEgressFence(deps, session, () => initial)");
+});

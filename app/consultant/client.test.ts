@@ -38,7 +38,7 @@ it.each([
     { href: "/en/topics/" + encodeURIComponent(encodeURIComponent(topicId)), label: "Public topic" },
   ] } }, topicRequest, "en", known)).toBeNull();
   const evidence = { feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: "retrievalMatchBestAnswer",
-    href, resourceLabel: "Public topic", evidence: "Public evidence.", isSolved: true };
+    href, resourceLabel: "Public topic", evidence: "Public evidence.", isSolved: true, hasBestAnswer: false };
   expect(decodeConsultantResult({ ...valid, cards: [evidence] }, topicRequest, "en", key => known(key) ||
     key === evidence.labelKey || key === evidence.instructionKey)?.cards).toEqual([evidence]);
 });
@@ -92,7 +92,7 @@ describe("Consultant resource client", () => {
 
 it("decodes current public evidence and rejects oversized or incomplete evidence and unsafe full-result links", () => {
   const evidence = { feature: "search", labelKey: "retrievalRelatedTopic", instructionKey: "helpSolutionsSimilarMatchTitle",
-    href: "/en/topics/epipe", resourceLabel: "EPIPE", evidence: "EPIPE", isSolved: false };
+    href: "/en/topics/epipe", resourceLabel: "EPIPE", evidence: "EPIPE", isSolved: false, hasBestAnswer: false };
   const messages = (key: string) => known(key) || key === evidence.labelKey || key === evidence.instructionKey;
   const result = { ...valid, cards: [evidence], moreHref: "/en/search?q=EPIPE" };
   expect(decodeConsultantResult(result, request, "en", messages)).toEqual(result);
@@ -107,4 +107,16 @@ it("decodes current public evidence and rejects oversized or incomplete evidence
     { ...result, cards: [{ ...evidence, feature: "help" }] },
     { ...result, cards: [{ ...evidence, evidence: undefined }] },
   ]) expect(decodeConsultantResult(invalid, request, "en", messages)).toBeNull();
+});
+
+it("accepts only the closed local notice and clarification intent enums", () => {
+  const request = { consultationId: "c", turnId: "t", question: "Where to ask?", page: { kind: "none" as const } };
+  const response = { catalogVersion: 1, consultationId: "c", turnId: "t", kind: "navigation", cards: [
+    { feature: "help", labelKey: "helpSolutionsHeading", instructionKey: "helpSolutionsIntro", href: "/en/categories/help-solutions" }],
+    notice: "clarify", clarification: "placement" };
+  expect(decodeConsultantResult(response, request, "en", () => true)).toMatchObject({ notice: "clarify", clarification: "placement" });
+  for (const invalid of [ { ...response, notice: ["clarify"] }, { ...response, notice: "unknown" },
+    { ...response, clarification: "admin" }, { ...response, notice: undefined }, { ...response, clarification: undefined } ]) {
+    expect(decodeConsultantResult(invalid, request, "en", () => true)).toBeNull();
+  }
 });

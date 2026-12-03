@@ -20,16 +20,16 @@ export function decodeSearchRelated(value: unknown, locale: string, query: strin
   for (const raw of record.cards) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
     const card = raw as Record<string, unknown>;
-    if (Object.keys(card).some(key => !["id", "title", "href", "reasonKey", "evidence", "isSolved"].includes(key)) ||
+    if (Object.keys(card).some(key => !["id", "title", "href", "reasonKey", "evidence", "isSolved", "hasBestAnswer"].includes(key)) ||
       typeof card.id !== "string" || !isRetrievalRouteId(card.id) || seen.has(card.id) ||
       typeof card.title !== "string" || !card.title.trim() || card.title.length > 640 ||
       typeof card.evidence !== "string" || !card.evidence.trim() || card.evidence.length > RETRIEVAL_PUBLIC_EVIDENCE_LIMIT ||
-      !isRetrievalReasonKey(card.reasonKey) || typeof card.isSolved !== "boolean" ||
+      !isRetrievalReasonKey(card.reasonKey) || typeof card.isSolved !== "boolean" || typeof card.hasBestAnswer !== "boolean" ||
       typeof card.href !== "string") return null;
     if (!isRetrievalTopicHref(locale, card.href, card.id)) return null;
     seen.add(card.id);
     cards.push({ id: card.id, title: card.title, href: card.href, evidence: card.evidence,
-      reasonKey: card.reasonKey, isSolved: card.isSolved });
+      reasonKey: card.reasonKey, isSolved: card.isSolved, hasBestAnswer: card.hasBestAnswer });
   }
   return cards;
 }
@@ -44,6 +44,7 @@ export function RelatedTopicCards({ cards }: { cards: readonly PublicRetrievalCa
           <small>{t(card.reasonKey)}</small>
           <small><bdi dir="auto">{card.evidence}</bdi></small>
           <small>{t(card.isSolved ? "solved" : "retrievalUnsolved")}</small>
+          {card.hasBestAnswer ? <small>{t("bestAnswer")}</small> : null}
         </span>
       </Link>
     </li>)}

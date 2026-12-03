@@ -1,3 +1,4 @@
+import { isRetrievalTagKey } from "../forum/retrieval-presentation";
 import {
   createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore,
   type ReactNode,
@@ -19,6 +20,7 @@ interface EntryContext {
   opened: boolean;
   refreshing: boolean;
   open(page: ConsultantPage | undefined, trigger: HTMLElement): void;
+  syncEditor(page: ConsultantPage): void;
 }
 const ConsultantEntryContext = createContext<EntryContext | null>(null);
 
@@ -27,10 +29,33 @@ const ConsultantEntryContext = createContext<EntryContext | null>(null);
 export function ConsultantEntry({ page }: { page: ConsultantPage }) {
   const entry = useContext(ConsultantEntryContext);
   const { t } = useTranslation("common");
+  const pageKey = JSON.stringify(page);
+  const sync = entry?.syncEditor;
+  useEffect(() => { if (page.kind === "editor") sync?.(page); }, [pageKey, sync]); // bounded selected values only
   if (!entry) return null;
   return <button type="button" className="consultant-context-entry" aria-haspopup="dialog"
     aria-controls={entry.panelId} aria-expanded={entry.opened} disabled={entry.refreshing && entry.opened}
     onClick={event => entry.open(page, event.currentTarget)}>{t("consultantTitle")}</button>;
+}
+
+export function useConsultantEditorTags() {
+  const actor = useHeaderAuthUser()?.id ?? null;
+  const actorRef = useRef(actor);
+  useLayoutEffect(() => { actorRef.current = actor; }, [actor]);
+  const [selection, setTags] = useState<{ actor: string | null; tagIds: readonly string[] | undefined }>({ actor, tagIds: [] });
+  const field = useRef<HTMLInputElement | null>(null);
+  const read = useCallback(() => {
+    const value = field.current?.value ?? "";
+    if (value.length > 1024) { setTags({ actor: actorRef.current, tagIds: undefined }); return; }
+    const tags = [...new Set(value.split(",").map(item => item.normalize("NFKC").trim().replace(/\s+/gu, " ").toLocaleLowerCase("en-US")).filter(Boolean))];
+    // Native forms accept ten tags; the Consultant request accepts eight.
+    // Never describe a truncated selection as complete: tag advice then closes,
+    // while title/placement and native publication keep their ordinary behavior.
+    setTags({ actor: actorRef.current, tagIds: tags.length <= 8 && tags.every(isRetrievalTagKey) ? tags : undefined });
+  }, []);
+  const ref = useCallback((node: HTMLInputElement | null) => { field.current = node; if (node) queueMicrotask(read); }, [read]);
+  const onReset = useCallback(() => queueMicrotask(read), [read]);
+  return { tagIds: selection.actor === actor ? selection.tagIds : undefined, ref, onChange: read, onReset };
 }
 
 const NARROW = "(max-width: 48rem)";
@@ -311,8 +336,15 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
     }
   }
 
+  const syncEditor = useCallback((page: ConsultantPage) => {
+    const current = store.get();
+    const previous = current.consultation?.page;
+    if (current.actor && previous?.kind === "editor" && page.kind === "editor" &&
+        previous.destination === page.destination && (page.destination === "help" ||
+          previous.destination === "section" && previous.sectionId === page.sectionId)) store.start(current.actor, page);
+  }, [store]);
   const returnTo = safeForumReturnPath(locale, location.pathname, location.search, location.hash);
-  return <ConsultantEntryContext.Provider value={{ panelId, opened, refreshing, open }}>
+  return <ConsultantEntryContext.Provider value={{ panelId, opened, refreshing, open, syncEditor }}>
     {children}
     <div className="consultant-launcher-space" aria-hidden="true" />
     <button ref={launcher} type="button" className="consultant-launcher"
@@ -365,7 +397,10 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
             {consultation?.error ? <p role="status">{t(consultation.error === "invalid" ? "consultantInvalid"
               : consultation.error === "changed" ? "consultantChanged" : "consultantUnavailable")}</p> : null}
             {consultation?.result ? <>
-              <p>{t(consultation.result.kind === "fallback" ? "consultantFallback" : "consultantResult")}</p>
+              <p>{t(consultation.result.notice === "clarify" ? "consultantClarifySubject"
+                : consultation.result.notice === "no-match" ? "consultantNoMatch"
+                : consultation.result.notice === "no-match-read" ? "consultantNoMatchBrowse"
+                : consultation.result.kind === "fallback" ? "consultantFallback" : "consultantResult")}</p>
               {consultation.result.answer ? <>
                 <p><bdi dir="auto">{consultation.result.answer.text}</bdi></p>
                 <ul>{consultation.result.answer.sources.map((source, index) =>
@@ -378,6 +413,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
                   <p>{t(card.instructionKey)}</p>
                   {card.evidence ? <p><bdi dir="auto">{card.evidence}</bdi></p> : null}
                   {card.isSolved !== undefined ? <p>{t(card.isSolved ? "solved" : "retrievalUnsolved")}</p> : null}
+                  {card.hasBestAnswer ? <p>{t("bestAnswer")}</p> : null}
                 </li>)}
               </ul>
               {consultation.result.moreHref ? <Link to={consultation.result.moreHref}>{t("retrievalMoreResults")}</Link> : null}

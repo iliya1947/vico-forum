@@ -22,6 +22,8 @@ export interface PublicRetrievalSource {
   readonly tags: readonly string[];
   readonly posts: readonly RetrievalSourcePost[];
   readonly categoryId: string;
+  readonly categoryName: string;
+  readonly sectionName: string | null;
   readonly sectionId: string | null;
   readonly isSolved: boolean;
   readonly isClosed: boolean;
@@ -34,7 +36,7 @@ export function matchingPublicRetrievalSources(expected: readonly PublicRetrieva
   current: readonly PublicRetrievalSource[]): ReadonlySet<string> {
   const signature = (source: PublicRetrievalSource) => JSON.stringify([
     source.id, source.titleRevisionId, source.title, source.sourceLocale,
-    source.categoryId, source.sectionId, source.isClosed, source.isSolved,
+    source.categoryId, source.sectionId, source.categoryName, source.sectionName, source.isClosed, source.isSolved,
     source.bestAnswerPostId, source.tags,
     source.posts.map(post => [post.id, post.revisionId, post.sourceLocale, post.excerpt, post.kind]),
   ]);
@@ -64,6 +66,8 @@ type RetrievalRow = {
   tags: string[];
   posts: RetrievalSourcePost[];
   category_id: string;
+  category_name: string;
+  section_name: string;
   section_id: string;
   is_solved: boolean;
   is_closed: boolean;
@@ -95,6 +99,7 @@ export async function readPublicRetrievalSources(
   const result = await database.execute<RetrievalRow>(sql`
     SELECT t.id, title.id AS title_revision_id, left(title.original_content, 320) AS title,
       title.source_locale, s.id AS section_id, c.id AS category_id,
+      left(s.name, 200) AS section_name, left(c.name, 200) AS category_name,
       t.is_solved, t.is_closed,
       CASE WHEN best.id IS NOT NULL AND best_revision.id IS NOT NULL THEN best.id ELSE NULL END AS best_answer_post_id,
       tags.items AS tags, selected.items AS posts
@@ -158,6 +163,8 @@ export async function readPublicRetrievalSources(
       kind: post.kind,
     })),
     categoryId: row.category_id,
+    categoryName: row.category_name,
+    sectionName: row.section_id === HELP_SOLUTIONS_SERVICE_SECTION_ID ? null : row.section_name,
     sectionId: row.section_id === HELP_SOLUTIONS_SERVICE_SECTION_ID ? null : row.section_id,
     isSolved: row.is_solved,
     isClosed: row.is_closed,
@@ -167,4 +174,23 @@ export async function readPublicRetrievalSources(
     const source = byId.get(id);
     return source ? [source] : [];
   });
+}
+
+/** Current public structure is read-side ranking evidence, never vector identity.
+ * Ordinary Search/Help lexical predicates are unchanged. The service section's
+ * implementation name must not create public candidates or ranking evidence. */
+export async function readStructureRetrievalIds(database: Pick<NodePgDatabase, "execute">,
+  query: string, scope: RetrievalScope): Promise<string[]> {
+  const term = query.normalize("NFKC").trim().toLowerCase().replace(/\s+/gu, " ");
+  if (scope !== "forum" || term.length < 3 || term.length > 200) return [];
+  const result = await database.execute<{ id: string }>(sql`
+    SELECT t.id FROM forum_topics t
+    INNER JOIN forum_sections s ON s.id=t.section_id
+    INNER JOIN forum_categories c ON c.id=s.category_id
+    WHERE NOT t.is_hidden AND s.id <> ${HELP_SOLUTIONS_SERVICE_SECTION_ID}
+      AND (strpos(lower(regexp_replace(normalize(s.name,NFKC), '[[:space:]]+', ' ', 'g')), ${term}) > 0
+        OR strpos(lower(regexp_replace(normalize(c.name,NFKC), '[[:space:]]+', ' ', 'g')), ${term}) > 0)
+    ORDER BY t.id LIMIT ${RETRIEVAL_SOURCE_LIMIT}
+  `);
+  return result.rows.map(row => row.id);
 }

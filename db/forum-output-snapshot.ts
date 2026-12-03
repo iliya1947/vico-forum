@@ -15,7 +15,7 @@ import { isPostgresAvailabilityFailure } from "../app/localization/persistent-re
 export interface ForumOutputSnapshot {
   readonly authorization: UserAuthorization;
   readonly restrictions: ReadonlySet<UserMeasureRestrictionId>;
-  readonly reader: Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "searchHelpSolutionsSimilar">;
+  readonly reader: Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "searchHelpSolutionsSimilar" | "readTopicWatch" | "readTopicBookmark">;
   publicSources(ids: readonly string[], scope?: RetrievalScope): Promise<readonly PublicRetrievalSource[]>;
 }
 export type ForumOutputBoundary = <T>(session: AuthSession,
@@ -46,6 +46,8 @@ export function createHyperdriveForumOutputBoundary(connection: string, ownerUse
         const repository = new DrizzleForumRepository(tx);
         return read({ authorization, restrictions,
           reader: {
+            readTopicWatch: (actor, id) => repository.readTopicWatch(actor, id),
+            readTopicBookmark: (actor, id) => repository.readTopicBookmark(actor, id),
             readTopicPage: id => repository.readTopicPage(id),
             readSection: id => repository.readSection(id),
             readCategory: (id, limit) => repository.readCategory(id, limit),

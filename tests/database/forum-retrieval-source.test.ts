@@ -4,7 +4,7 @@ import { Client, Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DrizzleForumRepository } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
-import { readPublicRetrievalSources } from "../../db/forum-retrieval-source";
+import { readPublicRetrievalSources, readStructureRetrievalIds } from "../../db/forum-retrieval-source";
 import { buildRetrievalIndexDocument } from "../../db/forum-retrieval-document";
 import { ForumRetrievalService } from "../../db/forum-retrieval";
 
@@ -113,4 +113,32 @@ describe("current public retrieval evidence in PostgreSQL", () => {
     expect(await retrieval.lexicalSearch({ scope: "help", query }))
       .toEqual({ scope: "help", items: await repository.searchHelpSolutionsSimilar(query) });
   });
+});
+
+it("uses canonical current structure names immediately on rename without vector reindex or lexical widening", async () => {
+  const item = await seed();
+  const service = new ForumRetrievalService(repository, {
+    readStructureMatches: (query, scope) => readStructureRetrievalIds(database, query, scope),
+    readSnapshot: async (ids, scope) => ({ sources: await readPublicRetrievalSources(database, ids, scope), current: [] }),
+  });
+  const original = await buildRetrievalIndexDocument((await readPublicRetrievalSources(database, [item.topicId]))[0]);
+  const sectionName = "CurrentSection" + crypto.randomUUID();
+  const categoryName = "CurrentCategory" + crypto.randomUUID();
+  await client.query("update forum_sections set name=$1 where id='retrieval-section'", [sectionName]);
+  await client.query("update forum_categories set name=$1 where id='retrieval-category'", [categoryName]);
+  expect(await repository.search(sectionName)).toEqual([]);
+  let found = await service.hybridSearch({ scope: "forum", query: sectionName, limit: 50 }, 16);
+  expect(found.lexical.items).toEqual([]);
+  expect(found.ranked.find(hit => hit.source.id === item.topicId)?.reason).toEqual({ kind: "section", text: sectionName });
+  const renamed = "RenamedSection" + crypto.randomUUID();
+  await client.query("update forum_sections set name=$1 where id='retrieval-section'", [renamed]);
+  expect((await service.hybridSearch({ scope: "forum", query: sectionName, limit: 50 }, 16)).ranked).toEqual([]);
+  found = await service.hybridSearch({ scope: "forum", query: renamed, limit: 50 }, 16);
+  expect(found.ranked.some(hit => hit.source.id === item.topicId)).toBe(true);
+  expect((await service.hybridSearch({ scope: "forum", query: categoryName, limit: 50 }, 16)).ranked.some(hit => hit.source.id === item.topicId)).toBe(true);
+  expect(await readStructureRetrievalIds(database, renamed, "help")).toEqual([]);
+  expect(await readStructureRetrievalIds(database, "unknown" + crypto.randomUUID(), "forum")).toEqual([]);
+  const current = (await readPublicRetrievalSources(database, [item.topicId]))[0];
+  expect(current.sectionName).toBe(renamed);
+  expect(await buildRetrievalIndexDocument(current)).toEqual(original);
 });
