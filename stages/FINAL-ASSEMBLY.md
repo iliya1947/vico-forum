@@ -49,3 +49,21 @@ Reproduction: main original preview `?embed=1&scenario=home-guest&identity=manag
 The stable first-PR branch is published without force push. The five intermediate PRs #375/#385/#412/#418/#420 are superseded by #373; accepted commits/branches are retained for provenance. GitHub automatically closed them with merged markers into `feature/ui-progress-preview-p0` and retargeted the dependent bases there after the first-PR branch update. No explicit merge API was called; no merge into main occurred. Their titles/descriptions now identify the superseding final PR. #373 remains open/draft, main remains `34ba66a…`. Deployed Pages verification, P6 and independent review were not performed.
 
 Mira owns final whole-feature source review and fresh exact-head CI/acceptance. A later independent reviewer must differ from Leva, who authored P4/P5 and assembled the final branch. Only the owner merges. Deployed Pages/source-SHA smoke and separate documentation closeout remain P6; this includes carrying the P5-F01 general error-log row recorded in service into main.
+
+
+## Coordinator whole-feature review — part 1/5 PASS
+
+Reviewed stable final #373 exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`.
+
+### Assembly / current-main integrity
+- Merge commit parents independently verified as accepted P5 `a54f8185204e183dba1d430bbb69428e8ee2a8ce` + current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
+- Compared accepted P5 → final head: exactly 23 commits ahead (22 current-main commits + assembly merge) and only `AGENTS.md` / `AGENT_LOGIC_ERRORS.md` differ. Thus accepted product/preview tree is preserved byte-for-byte across the fold while current-main process/log state is retained.
+- #373 remains open/draft against current main and mergeable. No main merge/P6 occurred.
+
+### Responsive observation classification
+- Author's 238/240 full responsive result was independently checked against source/blast radius.
+- `app/auth/auth-controls.tsx` and `app/forum/ui.tsx` blob SHAs are identical between unchanged current main and final #373.
+- `app/styles.css` differs only by the two `.virtual-resource-download` rules added by this feature; no header/layout CSS changed.
+- Combined with the documented counterfactual reproduction on unchanged main, the RU privileged-header overflow at 703/704px is classified as **external current-Stage UI/UX defect, not a #369/current-task defect**. It does not expand or block the preview-architecture task and is not handed to Leva as a final-PR correction. It remains for the separate UI/UX hardening/acceptance boundary.
+
+**Part 1/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observations: 1 (RU 703/704 long-name header overflow). No CI/acceptance launched. No correction handoff occurs before all whole-feature review parts are complete.**
