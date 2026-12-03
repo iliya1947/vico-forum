@@ -1,7 +1,26 @@
 # Лена — UI progress preview
 
-## Handoff complete — STOP
+## Active assignment — final correction package #373
 
-- P3-F43/F44/F45 implemented together on #412 exact `8f1e204f4ec4a422e5313037655192782813af47`; accepted P2 base unchanged.
-- Complete source self-check and scope: `stages/P3-SEVENTH-CORRECTION.md`. Execution unverified.
-- Next owner: Mira for corrected-head review and applicable CI. Lena STOP until new assignment. P4/P5 assigned to Лёва after respective predecessor PASS, not started.
+Исправить в final implementation PR **#373** весь единый пакет из **11 подтверждённых current-task defects #369** после independent HOLD Марка.
+
+Исходный HOLD exact:
+
+`e5159bc6a460da04813ba8ed52717d9a05602ca9`
+
+Рабочие источники:
+- `stages/INDEPENDENT-REVIEW.md` — воспроизведение и исходные findings Марка;
+- `stages/INDEPENDENT-REVIEW-TRIAGE.md` — итоговая классификация Миры: 11 обязательных defects, sequential import observation не blocking;
+- `PLAN.md` — действующий технический контракт.
+
+Результат:
+1. все 11 подтверждённых defects исправлены как один correction package;
+2. не добавлена работа ради non-blocking finding про sequential import, если она не нужна для обязательного исправления;
+3. проведён полный author self-check correction package и blast radius;
+4. передан один новый stable exact head #373 Мире.
+
+Не передавать работу после первого/нескольких исправлений. Если один finding блокирует часть проверки, продолжить остальные доступные части пакета и собрать единый итог.
+
+Если именно defect границы PLAN §4/§11 объективно требует изменения технического плана, зафиксировать конкретный blocker для Миры/Лёвы; не менять PLAN самостоятельно.
+
+GitHub CI/acceptance Лена не запускает.
