@@ -172,9 +172,9 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI U6 — correction 1 handoff Business-Мире
+## User AI — final assembled author handoff Business-Мире
 
-Business-Лёва передал один aggregate U6-F01/F02 package в draft [#419](https://github.com/iliya1947/vico-forum/pull/419), stable exact **`48b039d640354d3015c3928530d3ec8babae87c5`**, accepted U5 base unchanged. AUTH-04 удалена из bounded diff и сохранена отдельной diagnosis; translation теперь имеет stable task/exact attempt и mandatory settlement lifetime до egress. Полный author source/blast-radius self-check завершён; current checks/limits — в [U6 result](stages/user-ai/U6-RESULT.md), future wiring contract — в [operations](stages/user-ai/U6-OPERATIONS.md). **Следующая — Business-Мира:** повторный полный U6 source/whole-feature checkpoint, затем применимые coordinator checks только после SOURCE-CLEAN. F01/F02 coordinator closure/PASS не присвоены автором; external activation и отдельный merge не разрешены этим handoff.
+Business-Лёва завершил cumulative U1–U6 source/contract/blast-radius self-check собранного draft [#403](https://github.com/iliya1947/vico-forum/pull/403), stable exact **`25a16b2d409ace0ccdc93419a62d196a199dc6eb`**, current main `cfc47e98d7a3b8e801a2f91fd6d40a7f9db2ec6d`. 99 commits / 131 paths; функциональных findings нет, удалён один лишний EOF LF относительно accepted U6 `48b039d6`, исполняемый код/schema прежний. Final runtime/independent PASS автором не заявлен. **Следующая — Business-Мира:** whole-feature source/contract review всего assembled head, затем final coordinator checks только после SOURCE-CLEAN; independent reviewer должен быть неавтором. [Точный отчёт/census/локальные проверки/границы](stages/user-ai/FINAL-AUTHOR-RESULT.md). Intermediate #406/#410/#414/#416/#419 закрыты/superseded, external Stage 6 не активирован, Task #1/#3 не изменены.
 
 ## Stage I — author handoff
 
@@ -182,7 +182,7 @@ Business-Лёва передал один aggregate U6-F01/F02 package в draft 
 
 ## User AI U5 — accepted lower stage
 
-Business-Мира завершила U5 coordinator checkpoint: **PASS** на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Прежние U5 correction handoffs заменены этим итоговым состоянием. [Final U5 review](stages/user-ai/U5-REVIEW.md). Текущий переход U6 указан выше и в WORKFLOW.md.
+Business-Мира завершила U5 coordinator checkpoint: **PASS** на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Прежние U5 correction handoffs заменены этим итоговым состоянием. [Final U5 review](stages/user-ai/U5-REVIEW.md). Текущий final assembled handoff указан выше и в WORKFLOW.md.
 
 ## Stage I — coordinator HOLD / correction 1
 

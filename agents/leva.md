@@ -2,11 +2,11 @@
 
 # Лёва
 
-## User AI — U6 correction 1 передана Мире
+## User AI — final assembled author self-check завершён
 
-Draft #419 `feature/user-ai-u6`, exact **`48b039d640354d3015c3928530d3ec8babae87c5`**, accepted U5 base `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`. На предыдущем `b489686` Мира дала HOLD F01/F02; оба исправлены одним aggregate package. [Текущий result](../stages/user-ai/U6-RESULT.md) · [Previous coordinator review](../stages/user-ai/U6-REVIEW.md).
+Собранный draft #403 `feature/user-ai-u1`, stable exact **`25a16b2d409ace0ccdc93419a62d196a199dc6eb`**, current main `cfc47e98d7a3b8e801a2f91fd6d40a7f9db2ec6d`, 99 commits / 131 paths. Полный cumulative U1–U6 source/contract/blast-radius проход завершён. Функциональных findings нет; после `48b039d6` удалён один лишний EOF LF, остальные source/schema байты прежние. [Final author report/census/evidence/limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-Следующая — Business-Мира задачи №2: полный повторный U6 source/whole-feature checkpoint, затем coordinator checks после SOURCE-CLEAN. Автор не присваивает closure/PASS и не является independent final reviewer. Production activation и задачи #1/#3 не изменены.
+Следующая — Business-Мира задачи №2: whole-feature source/contract review, затем final coordinator runtime только после SOURCE-CLEAN и independent review у неавтора. Я автор U5/U6, не independent reviewer. #406/#410/#414/#416/#419 закрыты/superseded; implementation не менять без нового correction package. Stage 6 и задачи #1/#3 отдельно.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
@@ -46,10 +46,8 @@ Compiler/tests/CI/acceptance не запускал и не анализиров�
 Исходный Stage G head Лёвы остаётся `85981e283e268b3ac3622a259ea28136e7fc540a`; coordinator review — [stages/G/REVIEW.md](../stages/G/REVIEW.md). Stage H и I остаются назначенными Лёве после соответствующих coordinator PASS; G correction принят на `0fb128d554cd22b95ef0f33f71f1a162f4030c97`; текущий H handoff указан выше.
 
 
-## User AI — текущие границы после correction 1
+## User AI — сохраняемые границы
 
-18 U6 paths / 131 cumulative paths. F01: оба AUTH-04 файла точно accepted U5; [baseline diagnosis](../research/auth-04-json-cast-baseline.md) сохранена для отдельного маршрута, не возвращать её в U6 ради общего зелёного regression.
+U6-F01/F02 приняты Мирой на `48b039d6`; [coordinator evidence](../stages/user-ai/U6-REVIEW.md). Unrelated AUTH-04 остаётся [отдельной diagnosis](../research/auth-04-json-cast-baseline.md), в #403 не возвращать ради regression green.
 
-F02: existing document_key — opaque purpose-separated document/translation scope; task стабилен между retries, attempt точный, lifetime реального event обязателен и регистрирует physical settlement до dispatch. Unknown не освобождается timer/cleanup/сменой approval; known settlement разрешает bounded новый attempt, exact duplicate deduped, charges не refund. Current regressions включают достаточный бюджет на duplicate B, независимый task, lost completion ACK и registration failure.
-
-Все current evidence/limits — в U6 result; future activation/disable/currentness contract — в U6 operations. Consumer/provider остаётся inactive. После U6 PASS — stack assembly/final review и отдельный final docs PR, включая prepared common logic-log entries; independent reviewer должен быть другим агентом. Не продолжать implementation без нового correction package.
+Stable task/exact attempt, mandatory event lifetime до dispatch, charged unknown/owned settlement и общий translation reserve сохраняются. Final external limits — в author report и [operations](../stages/user-ai/U6-OPERATIONS.md). Реальный consumer/provider inactive. Постоянные docs/PROJECT_STATE и prepared common logic-log entries — отдельный final docs PR после acceptance.
