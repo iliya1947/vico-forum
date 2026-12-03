@@ -3,10 +3,12 @@
 ## Активное назначение
 
 - Служебный PR #369, **не merge**. Канонический технический план — PLAN.md.
-- **Final coordinator PASS:** [#373](https://github.com/iliya1947/vico-forum/pull/373) stable exact **`e5159bc6a460da04813ba8ed52717d9a05602ca9`**. Next gate: independent whole-feature review by an eligible reviewer other than Leva.
-- Лёва завершил единый final stacked assembly + final author self-check. Это не independent review и не final coordinator PASS.
-- Final head содержит accepted P0–P5 и current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. Все 22 main-only commits сохранены; product tree идентичен accepted top P5, process/error-log files — main.
-- Whole-feature source/blast-radius review **5/5 PASS**; current-task findings **0**. Final CI `47051573467` SUCCESS (checks/database), final UI-preview acceptance `47051573630` SUCCESS 7/7, and all 20 applicable connected acceptance workflows SUCCESS. One external current-Stage UI/UX observation remains outside #369. Implementation head stays frozen for independent review.
+- **Ада: independent whole-feature review** финального [#373](https://github.com/iliya1947/vico-forum/pull/373), implementation exact **`e5159bc6a460da04813ba8ed52717d9a05602ca9`**.
+- Назначение независимое: Ада не участвовала в P0–P5, corrections или final fold этой задачи. Лена/Лира/Лёва для этого gate не подходят из-за участия в реализации; Марк остаётся резервом.
+- Scope — весь финальный whole-feature результат #373 против актуального проекта/Stage/source-of-truth и технического PLAN #369. Проверка не ограничивается P4/P5 или последними correction-файлами.
+- Не использовать выводы Миры/Лёвы как доказательство корректности. Предыдущие coordinator/author материалы допустимы только как навигация/evidence, существенные выводы должны быть проверены независимо.
+- Implementation head frozen. Ада не исправляет найденные дефекты, не меняет #373 и не запускает GitHub CI/acceptance. Все подтверждённые current-task findings после полного прохода передаются одним пакетом; итог — independent PASS либо HOLD на том же exact head.
+- Coordinator cycle уже завершён; owner merge и P6 запрещены до independent PASS.
 
 ## Принятые bounded checkpoints (архивные stage heads)
 
@@ -32,6 +34,6 @@ Intermediate PRs closed automatically by GitHub as their accepted heads entered 
 
 ## Следующий шаг и оставшийся маршрут
 
-Whole-feature coordinator cycle is **PASS** on unchanged #373 exact `e5159bc6…`: source review 5/5, CI `47051573467` SUCCESS, UI-preview acceptance `47051573630` SUCCESS 7/7, all 20 applicable connected acceptance workflows SUCCESS, open current-task findings 0. Main later moved by one process-log-only commit (`AGENT_LOGIC_ERRORS.md`); per current AGENTS this does not invalidate the implementation cycle. Next: independent whole-feature reviewer **other than Leva** on the same implementation head → owner merge → P6 actual deployed Pages/source-SHA smoke and separate documentation closeout.
+Whole-feature coordinator cycle is **PASS** on #373 exact `e5159bc6…`. **Active next gate: Ada independent whole-feature review of the same exact implementation head.** После independent PASS → owner merge → P6 actual deployed Pages/source-SHA smoke and separate documentation closeout.
 
 No production/Stage-6 activation. Служебный #369 никогда не merge. Final independent reviewer cannot be Leva (P4/P5 author and assembler).
