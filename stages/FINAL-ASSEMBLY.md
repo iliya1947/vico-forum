@@ -67,3 +67,21 @@ Reviewed stable final #373 exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`.
 - Combined with the documented counterfactual reproduction on unchanged main, the RU privileged-header overflow at 703/704px is classified as **external current-Stage UI/UX defect, not a #369/current-task defect**. It does not expand or block the preview-architecture task and is not handed to Leva as a final-PR correction. It remains for the separate UI/UX hardening/acceptance boundary.
 
 **Part 1/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observations: 1 (RU 703/704 long-name header overflow). No CI/acceptance launched. No correction handoff occurs before all whole-feature review parts are complete.**
+
+## Coordinator whole-feature review — part 2/5 PASS
+
+Stable #373 exact remained `e5159bc6a460da04813ba8ed52717d9a05602ca9`.
+
+Reviewed the complete production/shared-neutral-seam surface: **150 changed files** outside `app/ui-preview`, browser harness and workflow/package layers. The review included both full/patch reads of the product-touch files and a second all-file semantic-line scan to catch changes hidden among import relocations.
+
+### Production-default and shared-contract result
+- Runtime-neutral error/validation contracts were extracted from server/PostgreSQL modules without creating parallel identities. Production repositories/Hyperdrive modules re-export/use the same extracted classes; application routes import the neutral source directly. No `instanceof` split was found.
+- `ComplaintsService` and `UserMeasuresService` now accept structural persistence ports, but production still supplies the existing PostgreSQL repositories and the validation/permission/transaction logic is unchanged.
+- Owner lifecycle validation, Owner session cursor parsing, structure validation/counters, registration errors, monitoring field catalog, attachment UUID/errors and other extracted contracts preserve the previous algorithms; SQL/domain authority remains in existing production repositories.
+- `browserAddress` defaults to native `window.location/history/hashchange`; `provider-navigation` defaults to native Better Auth behavior when no preview owner is installed. Thus production link/proof/provider behavior remains unchanged by default.
+- Attachment presentation now carries typed attachment references through one resolver. The default resolver reconstructs the same guarded `/api/attachments/file/...` URLs and view modes; complaint evidence download defaults to the original native anchor. Preview-only providers are opt-in boundaries, not production defaults.
+- Root locale/dir resolution was extracted byte-semantically from `root.tsx` into `root-document.ts`; production Layout uses the same resolution rules.
+- Product-touch changes were reviewed rather than treated as neutral automatically: read-state acknowledgement is actor-bound and suppresses only its own loader revalidation; blocked-post reveal scope resets synchronously on actor/snapshot change; automatic content-generation queue distinguishes fresh responses without requiring an observable busy render; visibility submit button mirrors its existing revalidation submit guard; permanent forum links are adapted only at presentation; technical-block trailing spacing prevents a following attachment from entering a closing code fence. Targeted tests preserve canonical product behavior and do not manufacture preview-only success.
+- No permission/RBAC, schema, migration, production runtime composition, external-provider activation or product-scope expansion was introduced by these shared changes.
+
+**Part 2/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observation remains 1 from part 1. No CI/acceptance launched. No correction handoff before all five parts complete.**
