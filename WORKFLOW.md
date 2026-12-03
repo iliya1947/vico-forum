@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final independent whole-feature review 3 — Марк назначен.** Coordinator PASS уже зафиксирован на #399 exact `8300941444c1ba9599a381cc0cea77447c4340a9`. Марк выполняет новую независимую проверку всего cumulative A–I с нуля по [FINAL-INDEPENDENT-REVIEW-3.md](stages/FINAL-INDEPENDENT-REVIEW-3.md). Это не fix-verification; прошлые findings не задают направление проверки. Implementation не менять, CI/acceptance не запускать. Stage 6 inactive.
+**ChatGPT-control #399 — HOLD после третьей независимой проверки.** Марк завершил проверку A–I на `8300941444c1ba9599a381cc0cea77447c4340a9`. [Восемь замечаний и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW-3.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующий — Марк.** Завершить полный независимый whole-feature review по [FINAL-INDEPENDENT-REVIEW-3.md](stages/FINAL-INDEPENDENT-REVIEW-3.md) на exact #399 `8300941444c1ba9599a381cc0cea77447c4340a9` и вернуть один aggregate PASS/HOLD после проверки всего доступного scope. После его handoff следующая — Мира для проверки verdict и merge gate либо aggregate correction cycle.
+**Следующая — Мира (ChatGPT-control).** Проверить основания R3-01–R3-08 и подготовить единое задание на исправление #399. [Отчёт Марка](stages/FINAL-INDEPENDENT-REVIEW-3.md).
 
 ## Независимая финальная проверка
 
