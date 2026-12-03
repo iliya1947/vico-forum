@@ -314,3 +314,13 @@ Business-Мира repeated the entire U6 source/contract/whole-feature checkpoin
 6. Next: assemble U1–U6 into the designated first User AI implementation PR, then Business-Мира performs full assembled-head whole-feature source/contract review and routes a different independent reviewer.
 7. External Stage 6 remains prohibited without explicit owner permission. **Информация не проверена:** live account quota/plan, real model quality/cost/token framing, deployed runtime/Queue/Hyperdrive/Neon behavior.
 
+## Final stack assembly — complete / author self-check assigned
+
+1. After U6 PASS, Business-Мира fast-forwarded the final U6 head `48b039d640354d3015c3928530d3ec8babae87c5` into the designated first PR branch `feature/user-ai-u1`.
+2. Final assembled PR **#403** is open draft, exact same head, target `main`, **98 commits / 131 changed paths**, mergeable/clean.
+3. Intermediate #406/#410/#414/#416/#419 are closed/superseded and are not separate merge targets.
+4. Current-main divergence at assembly was checked: main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`; its post-plan changes are in project process/log files and are not reverted by #403. Final whole-feature review will still use current main source-of-truth.
+5. Business-Лёва is assigned the final author self-check of all cumulative U1–U6 on #403. Exact contract: [FINAL-AUTHOR-SELF-CHECK.md](../stages/user-ai/FINAL-AUTHOR-SELF-CHECK.md).
+6. Business-Мира waits for one stable author handoff, then performs the full assembled-head whole-feature review; final coordinator runtime follows only after SOURCE-CLEAN.
+7. Independent reviewer must be another agent because Business-Лёва authored U5/U6. Stage 6 remains inactive.
+
