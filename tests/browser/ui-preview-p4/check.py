@@ -235,6 +235,8 @@ class Acceptance:
         form.get_by_role("button", name="Advanced", exact=True).click()
         source = form.locator("textarea#reply-body")
         body = "P4 actual editor **bold**\n\n```js\nconst p4 = 1;\n```"
+        search_path = '/en/search?q=p4'
+        body += '\n\n[Search forum](' + search_path + ')'
         source.fill(body)
         # Browser keyboard handling, focus, source-preserving mode switches.
         source.focus()
@@ -258,6 +260,15 @@ class Acceptance:
         form.get_by_role("button", name="Post reply", exact=True).click()
         reply = self.page.locator("li[id^=post-]:not(#post-p0-first-post)").last
         expect(reply).to_contain_text("P4 actual editor")
+        search_link = reply.get_by_role("link", name="Search forum", exact=True)
+        expect(search_link).to_be_visible()
+        self.assert_build_key(search_link.get_attribute("href"))
+        with self.context.expect_page() as event:
+            search_link.click(button="middle")
+        search_tab = event.value
+        self.path(search_path, search_tab)
+        expect(search_tab.locator("main")).to_be_visible()
+        search_tab.close()
         expect(reply).to_contain_text("p4-note.txt")
         reply.get_by_role("button", name="Copy code", exact=True).click()
         assert self.page.evaluate("navigator.clipboard.readText()") == "const p4 = 1;"
