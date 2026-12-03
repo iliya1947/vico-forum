@@ -1,89 +1,103 @@
-# User AI — final assembled author result, aggregate correction 3
+# User AI — итоговая авторская самопроверка, correction 4
 
-03.12.2026. Автор: Business-Лёва. Task №2, final draft #403 `feature/user-ai-u1`.
+04.12.2026. Business-Лёва, Task №2 / draft #403 `feature/user-ai-u1`.
 
-Stable implementation head: **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**. Current main: **`a678051c0403d1734a2aab649b3458c987b4cf22`**. One aggregate correction from reviewed `0b14ca93a592d72f1907a61fe38a9c3df44f32bd`; 102 cumulative commits / 137 cumulative paths. Correction: 23 files changed, 309 insertions(+), 40 deletions(-). [Coordinator review 3 / исходный HOLD](FINAL-COORDINATOR-REVIEW-3.md).
+**Stable exact head: `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`.** Current main: `9cbe6e29471d9ad0239b8996380a484339201bc0`. 103 cumulative commits / 137 cumulative paths. Один aggregate commit после reviewed `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`: 6 files changed, 187 insertions(+), 24 deletions(-).
 
-Оба residual independently reproduced и исправлены одним пакетом. Повторный assembled author source/contract/blast-radius self-check завершён. Это author evidence; coordinator closure, CI/acceptance и independent PASS не присваиваются. Review-3 HOLD относится к прежнему head; новый exact head передаётся Business-Мире для полного review.
+Runtime/source pass использовал main `999ff99eeaf3bbca320185ded793440b90c471a5`; финальный fetch обнаружил `9cbe6e29471d9ad0239b8996380a484339201bc0`. Exact delta — только две строки `AGENT_LOGIC_ERRORS.md`, без User AI/product/runtime/workflow/dependency changes; текущий verdict и проверки применимы к тому же source. Synthetic merge ниже сохраняет новые main process blobs.
 
-## FINAL-F02-R1 — truthful category destination
+Исправлен весь **FINAL-F02-R2**, включая начальную пригодность destination, late `1 usable section → 0` и соседние уже существующие create-navigation paths. Повторная assembled U1–U6 author source/contract/blast-radius самопроверка завершена. Это author evidence, не coordinator closure или independent review. [Исходный review-4 HOLD](FINAL-COORDINATOR-REVIEW-4.md) · [Запрошенная владельцем квалификация до исправления](FINAL-F02-R2-QUALIFICATION.md).
 
-Category-only evidence теперь возвращает existing `categoryLabel` и локализованное `consultantCategoryBrowse`: открыть категорию для просмотра её разделов. Category является явным промежуточным browse path, включая пустую категорию; она не называется разделом или topic composer. Даже при create allow no-hit использует `no-match-read`, а не обещание “You can start a question here”. Actual Section/Help behavior и native create/AP-10 guards сохранены.
+## Конечное поведение
 
-Тот же semantic effect устранён в contextual/native navigation: category card не получает общий `consultantPlacement` override. Финальная evidence-проверка повторно вычисляет результат из current native snapshot; позднее переименование/изменение destination отбрасывает старую подсказку. Новый EN/RU/HE descriptor имеет собственный reviewed fingerprint; остальные fingerprints не обновлялись.
+- **No-hit, category без пригодного section:** она исключается из placement candidates до выбора лучшего совпадения. При однозначном отсутствии альтернатив Consultant ведёт в существующий Help: разрешённая native creation surface при create allow, read-only instruction при deny/AP-10. При неоднозначных пригодных альтернативах остаётся одно bounded уточнение.
+- **Contextual placement на пустой category:** она не используется как промежуточный выбор section; сохраняется Help и одно уточнение цели. Повторное уточнение не образует цикл.
+- **Category с одним/несколькими пригодными sections:** остаётся допустимым промежуточным browse path, даже если в самих sections пока нет тем.
+- **Последний section потерян до final snapshot:** повторное вычисление больше не подтверждает старую карточку. Неактуальная карточка отбрасывается в существующий безопасный public catalog fallback; в зависимости от исходного intent это Home/Search/Help, без прежнего no-hit/create promise. При `2→1` путь сохраняется, если остался пригодный section.
+- **Соседняя native navigation:** уже распознаваемые `help-ask` и catalog phrase `new topic` тоже не направляют создание в пустую category, включая named/contextual cases. Новых intents или UI-входов не добавлено.
+- **Обычный явный browse:** запрос открыть конкретную пустую category по-прежнему открывает её. Само существование пустой category не запрещается; denied не получает право публикации.
 
-Regressions: category-only с 0/1/2 child sections × create allow/deny; late category change. Реальный U4 следует всем шести category destinations, проверяет доступные child links и отсутствие native topic/question composer. Existing Section/Help regressions сохранены.
+Пригодность проверяет общий `hasPlacementSection`: есть текущий ordinary child с допустимым native route ID, отличный от reserved Help service section. Используются уже возвращаемые canonical arrays; новых SQL queries, taxonomy, структуры permissions или дополнительных полей DTO нет. Фильтрация пустой сильнее совпавшей category не маскирует существующий пригодный Section.
 
-## FINAL-F07-R1 — existing public keys before serialization
+Final callback по-прежнему исполняется в принятом общем native snapshot: реальная session, authority/AP-10 и актуальные native readers согласованы существующим boundary. Изменение до этого snapshot наблюдается; гарантировать неизменность структуры после snapshot/между ответом и будущим кликом не требуется. Не добавлены блокировки через network, versioning всей структуры, новый fence protocol или model calls.
 
-Нативные create-capable Help/Section loaders получают небольшой projection из **того же `ForumReader.readTags`**, который обслуживает ordinary public tag directory. Его public eligibility не менялась: tag обязан использоваться хотя бы одной non-hidden темой; hidden-only/unused names отсутствуют. Projection содержит только keys, без topic/profile/body metadata.
+## Исходное поведение и дифференциальные доказательства
 
-`readTags` получил optional SQL limit; вызовы без аргумента и ordinary Tags page сохраняют прежний результат. Helper запрашивает 257 rows и допускает только полный directory не более 256 syntactically safe public keys. Overflow/unavailable → unknown, не частичная taxonomy. Это предел доступности hint в v1: при более 256 public tags непустой selected-tag context опускается, а tag advice закрывается; native Editor, title/placement и ordinary tag directory продолжают работать. Новой taxonomy authority, schema, grants или lookup endpoint нет.
+На reviewed `d9c5011...` получены **22 контрпримера в unit-тестах**: 17 начальных, 4 дополнительных late native-create cases и 1 ambiguous-destination case. Positive controls сохраняют пригодный путь. Это один finding, а не 22 отдельных дефекта.
 
-Hook локально нормализует comma field по нативным правилам и передаёт только пересечение с loader-proven public keys. Пример: `NODE, PRIVATE_R3_DRAFT_TAG, hidden_r3_only_tag` → `tagIds: ["node"]`. Новые/private/hidden-only draft names не сериализуются и не отправляются на tag-validation endpoint. Изменение поля не делает HTTP/inference request. Native title/body и attachment state hook не читает и не изменяет.
+Отдельный PostgreSQL regression исполняет реальный `PostgresStructureWriter.moveSection` с canonical RBAC на собственном disposable schema:
 
-Known empty selection остаётся `[]`; unavailable/incomplete selection остаётся omitted/unknown. Native ten-tag cap, Consultant eight-key cap и fail-closed behavior не расширялись. Dictionary refresh пересчитывает safe intersection; actor change сбрасывает proof, deferred field reads также привязаны к actor. Возврат A→B→A не возрождает старый selection.
+1. Два существующих пустых child sections, native category reader и актуальный native permission snapshot: карточка category пригодна.
+2. Перенос первого section: ID/name category прежние, `2→1`; callback принимает результат.
+3. Перенос последнего section: ID/name category прежние, `1→0`; **baseline принимает**, исправленный callback отклоняет результат.
+4. Новое вычисление на пустой category даёт существующий Help creation path.
 
-Сервер считает hints недоверенными: для tag advice сначала проверяет выбранные IDs против native public taxonomy до retrieval; затем повторяет proof через transaction-backed `snapshot.reader.readTags` в общем final output view. Late withdrawal/forged/private key не допускает старую рекомендацию. Provider получает только явно отправленный вопрос и разрешённые evidence, не draft names/dictionary.
+Baseline test падает именно на принятии `1→0`; после correction весь native file проходит. Это тест destination predicate на реальных native readers/writer, не замена request auth factory. Существующие F01 coherent-boundary regressions сохранены в полном наборе.
 
-Regression source: mixed existing/new/private/hidden-only tags, known-empty/unknown, 8/10 and 256/257 bounds, refreshed dictionary, account isolation, optional reader outage, forged nonpublic hints and late public-key withdrawal. Real-PG test proves native public filtering, SQL bound and removal after last visible use. Real Help **и** Section browser checks verify public selected tag exclusion and absence of raw title/body, private/hidden tag names and selected file name/bytes from Consultant request. Attachment upload deliberately returns local 503 in this canary probe so file selection stays in the native draft; this probe does not claim successful upload/storage acceptance.
+Regression matrix включает no-hit/contextual allow+deny, AP-10, `0/1/multiple`, `1→0`/`2→1`, отсутствие маскирования пригодного Section, one-turn clarification, named/contextual native-create navigation, explicit empty-category browse и late rename control.
 
-U2 fixture tag теперь связан с видимой native topic: одна строка в `forum_tags` без public use не выдаётся за existing public context.
+Real U4 проходит фактические destinations: при пустой category Help ask form открывается и видима при allow, а при deny отсутствуют ask toggle/form; при nonempty category сохранены child links. Все прежние real Help/Section public/new/private/hidden-only tag и title/body/file canary checks сохранены.
 
-## Local verification of frozen source
-
-Runtime: pinned Node 24.21.0 / pnpm 12.3.4, PostgreSQL 17.6 + pgvector 0.8.0, repo Playwright 1.62, installed Chromium 156.0.8078.79. Branded Chrome channel отсутствует; local launch adapter выбирает installed Chromium без изменения assertions. U2 — production Worker entrypoint + real X11 lifecycle; U4/U5/U6 — disposable fixture composition. Paid/live inference не использовался. Temporary fixture configuration восстановлена; final production build использует штатный `workers/app.ts`.
+## Локальные проверки frozen source
 
 | Проверка | Результат |
 | --- | --- |
-| Independent reviewed-source reproduction | 7 expected failures: 6 category cases + raw draft tag exposure |
-| Focused Consultant/panel | 118 PASS |
-| Native PostgreSQL retrieval/public-tag suite | 5 PASS |
-| Full unit `pnpm test --maxWorkers=2` | 263 files / 3577 tests PASS (319.73s (environment 41%, tests 31%, import 25%, transform 3%)) |
-| Full PostgreSQL `pnpm db:test`, own loopback `*_auth_test` | 127 files / 2157 tests PASS (264.17s (tests 82%, import 17%, transform 1%)) |
-| U2 native connected | 15/15 groups PASS |
-| U4, U5, U6 connected | PASS, PASS, PASS |
+| Baseline unit counterexamples | 22 expected failures, controls reached |
+| Baseline native PostgreSQL | expected failure after canonical last-section move |
+| Focused Consultant | 104 PASS |
+| Focused native PostgreSQL | 6 PASS |
+| Full unit | 263 files / 3611 tests PASS (281.59s) |
+| Full PostgreSQL | 127 files / 2158 tests PASS (242.19s) |
+| U2 connected / native OS lifecycle | 15/15 groups PASS |
+| U4 / U5 / U6 connected | PASS / PASS / PASS |
 | Final typecheck / lint / schema check / production build | PASS / PASS (one existing warning) / PASS / PASS |
-| `git diff --check` / synthetic merge with current main | PASS / conflict-free; main process blobs preserved |
+| `git diff --check` / synthetic merge with current main | PASS / conflict-free; current-main process blobs preserved |
 
-U6 bounded synthetic corpus: **66/66**, 22 each EN/RU/HE; per-locale recall@3, canonical route and exact accuracy = 1.0, no misses. Corpus SHA256 `b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`. Эти числа описывают controlled orchestration; live model quality не проверена.
+U6: **66/66**, по 22 EN/RU/HE; per-locale recall@3 / canonical route / exact accuracy = 1.0, misses нет. Закреплённый corpus SHA256: `b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`. Это controlled synthetic orchestration, не live-model quality.
 
-Local evidence paths: `/tmp/user-ai-r3-before.log`, `*-focused-final.log`, `*-pg-focused.log`, `*-official-unit-final.log`, `*-official-pg.log`, `*-official-{typecheck,lint,dbcheck,build}.log`, `*-browser-{u2,u4,u5,u6}-final.log`, `*-u2-evidence`, `*-u6-metrics/metrics.json` (prefix `user-ai-r3`).
+Среда: pinned Node 24.21.0 / pnpm 12.3.4, PostgreSQL 17.6 / pgvector 0.8.0, Playwright 1.62 / installed Chromium 156.0.8078.79. Branded Chrome channel локально отсутствует; launch-only adapter выбирает installed Chromium, assertions не изменяет. U2 использует production Worker и настоящий X11 lifecycle; U4/U5/U6 — disposable fixture compositions. Live/paid inference не применялся. Temporary wrangler main/.dev.vars восстановлены; final production build использует штатный `workers/app.ts`.
 
-Initial full unit attempt при одновременных browser/build/lint завершился 3575 PASS / 2 failures: ожидание раскрытия Block message (`public-read.test.tsx:5117`) и второго manual POST (`visibility-pending.test.tsx:118`). Это не объявлено PASS. Оба existing cases затем прошли отдельно без source/timeout изменений; итоговый полный прогон выполнен с двумя workers. Final 263/3577 PASS без других параллельных browser/build jobs; source/таймауты этих двух cases не менялись. Точная первопричина transient failures не доказана; воспроизводимого product regression не установлено. Existing unused-eslint-disable warning `app/forum/ui.test.tsx:174` сохранён. Промежуточный новый final-key test первоначально не достигал final gate из-за ordinary source в Help-only fixture; fixture исправлена на public Help source, assertion не ослаблен.
+Evidence prefix `/tmp/user-ai-r4-`: `before.log`, `before-extra.log`, `before-ambiguity.log`, `before-pg.log`, `focused-final.log`, `pg-focused-final.log`, `official-{unit,pg,typecheck,lint,dbcheck,build}.log`, `browser-{u2,u4,u5,u6}-final.log`, `u2-evidence`, `u6-metrics/metrics.json`. Baseline worktree `/workspace/vico-user-ai-r4-before` имеет только скопированные diagnostic tests поверх `d9c5011`.
 
-Cloud transport кратко сообщил environment starting; ожидание того же environment восстановило доступ, процессы и логи сохранились. U5/U6 completion и config restoration проверены по фактическим итогам, а не угаданы по живому порту. Raw cookies, credentials, transcripts и provider payload logs не публикуются.
+### Промежуточная диагностика
 
-GitHub CI/acceptance автор не запускал и не анализировал. Предыдущие stage/runtime PASS не выдаются за coordinator acceptance этого нового head.
+- Новые unit assertions первоначально требовали именно Help после проваленного final proof. Existing public catalog fallback также корректно использует Search/Home. После проверки неизменённого fallback handler assertions проверяют invalidation, отсутствие старой карточки/notice и только известные public routes; handler ради теста не менялся.
+- В native-PG fixture имя `Placement child` само совпадало с запросом после move и создавало допустимую ambiguity. Fixture child назван `Child`; проверка потери последнего section и её positive controls не ослаблены. Baseline и corrected runs используют одну итоговую fixture.
+- Первый U4 probe получил разрешённое одно уточнение: `Storage Atlas Zero/One/Many` пересекались по словам после исключения empty exact category. Отдельный unit regression закрепляет bounded clarification; browser fixture использует непересекающиеся names, чтобы проверить прямой Help/form path.
+- Предварительный typecheck прошёл, но временная browser configuration могла пересекаться с его поздней фазой; в итоговую таблицу входит новый final production-config typecheck. Full unit исполнялся отдельно с двумя workers, полный PG — после него. Старые source/timeouts для unrelated UI/DB tests не менялись.
+- Existing unused-eslint-disable warning `app/forum/ui.test.tsx:174` сохранён; исправления unrelated source не выполнялись.
 
-## Repeated assembled contract / runtime / reverse-consumer pass
+GitHub CI/acceptance автор **не запускал и не анализировал**. Historical stage/local PASS не объявляется coordinator PASS нового head. Raw credentials, cookies, transcript и provider payload logs не публикуются.
 
-| Scope | Проверенный конечный контракт |
+## Повторная assembled source / contract / blast-radius самопроверка
+
+Проверка выполнялась по текущим D-25–D-32, принятому product concept/PLAN, source-of-truth main, review-4 и отдельной квалификации владельцу. Все production correction hunks и их reverse consumers прочитаны; проверена достижимость новых regressions из существующих API/native UI. Полный cumulative census ниже фиксирует scope, а не заявление о построчном чтении generated snapshots.
+
+| Область | Проверенный текущий контракт |
 | --- | --- |
-| Product / native intent | D-25–D-32, function catalog, discovery/no-hit/one clarification, truthful category versus actual Section/Help, Editor advisory only, grounded current-topic explanation. |
-| Session / authority / privacy | Bounded same-origin POST/DTO, exact current session, canonical RBAC/Owner/AP-10, private/no-store aliases/errors, provider-free fallback; request and final output traced through native shared snapshot. |
-| Browser / Editor / memory | One tab-local store, credential-route exclusion, Close/Finish/account/locale/focus/pagehide, stale cancellation; real native Editor→public taxonomy proof→bounded DTO→server canonical proof, no raw draft or persistent transcript. |
-| Retrieval / ranking / metadata | Native lexical independence and Help isolation, public eligibility/current revisions, current structure names without reindex, no padding/fabricated reason, solved/visible best-answer and personal Watch/Save currentness. |
-| Index / native writes | Current source generation/model/projection/digest/lease/CAS/backfill/retry/cleanup, canonical invalidation/rollback and final source proof preserved; no inference inside transaction. |
-| Provider / account / translation | Current production composition and query/document/generation/translation consumers, coherent interactive physical pre-egress fence, Editor create requirement, fixed text-only models, purpose identities, reserve/translation priority, exact owned settlement/charged unknown/no paid retry, lifetime registration. |
-| Integration / reverse consumers | Native `readTags` callers and both optional loader consumers, Hyperdrive and final transaction reader, TS project graphs/mocks, localization/fingerprints/client decode, exact-head U2/U4/U5/U6 workflows, schema/manifest/ACL and current main compatibility. |
-| Downgrade / external limits | Ordinary Search/Help/Editor/local navigation survive unavailable AI/index/taxonomy; no provider/schema/grant/dependency/config activation in this correction. |
+| Intent / native destination | Discovery/no-hit/placement/одно уточнение, actual Section/Help versus category browse, usable child без требования существующих topics; explicit browse и canonical permission/AP-10 retained. |
+| Session / authority / privacy | Same-origin bounded POST/DTO, canonical active exact session/RBAC/Owner/restrictions, protected unavailable fail-closed, private/no-store aliases/errors, actor/locale/focus/stale cancellation. |
+| Final output / pre-egress | Native shared snapshot остаётся единственной финальной точкой; новый predicate исполняется через те же readers. Physical inference, request lifetime, durable admission/settlement/unknown handling и запрет external I/O внутри transaction сохранены. |
+| Retrieval / index / metadata | Native lexical и Help isolation, current revisions/visibility/reasons/solved/best-answer, current structure ranking без reindex, generation/model/digest/lease/CAS/backfill/cleanup и canonical writer invalidation не изменены. |
+| UI / Editor / memory | Один tab-local panel, guest/credentials isolation и native lifecycle; existing public-tag projection до request и повторная native taxonomy validation, bounds 8/10/256/257, no raw draft/attachments or persistent transcript. |
+| Integration / reverse consumers | Два использующих category placement paths, final callbacks, typed readers/TS graphs, localization/client decoding, all four exact-head workflows и native source fixtures; schema/grants/dependencies/production config не изменены. |
+| Degradation / limits | Existing Home/Search/Help public fallback при invalidation; ordinary forum/editor and translation priority, zero paid fallback, Stage-6-off boundaries сохранены. |
 
-Source-closed by Mira in review 3: **FINAL-F01-R1, F03, F04, F05, F06**. Эти механизмы сохранены и проверены в assembled flow; новый пакет не пересматривает принятый coherent MVCC point и не вводит обязательное mixed-query decomposition. Изменённые source/fixture hunks проверены полностью, current control/data flow и reverse consumers — по contract matrix; generated metadata — структурно. Это не заявление о построчном чтении generated snapshots или выполнении всех GitHub workflows.
+**F01-R1/F03/F04/F05/F06/F07-R1**, закрытые Мирой на source level, не возобновлены. Provider, ledger, index, public-tag/privacy, workflows, migrations и localization correction не менялись. Не вводились обязательная mixed-query decomposition или post-snapshot immutability. Подтверждённая R3 author omission уже записана Мирой в обоих service journals; duplicate entries не добавлены.
 
-Synthetic merge tree: `34a79be277c2210b577f9b4476e1fa433ad639f8`; current main process blobs AGENTS/log сохраняются. Actual merge/main push не выполнялись. Avoidable author omission на `0b14ca93` независимо подтверждена и уже записана Мирой в обоих service journals; duplicate error entries не добавлены.
+Synthetic merge tree with current main: `af6cfec24e3bc4b3258f77ca4bd5f23efde19610`. Main `AGENTS.md` и `AGENT_LOGIC_ERRORS.md` сохраняются. Actual merge/main push не выполнялись. Более поздние Task #1 service changes сохранены отдельно.
 
-## Limits and next gate
+## Ограничения и следующий переход
 
-**Информация не проверена:** live Cloudflare/Neon quota/plan/retention/logging, real model quality/tokenization/cost, deployed Worker/Queue/Hyperdrive capacity and production pgvector/grants, physical mobile keyboard/device behavior. Controlled vectors/answers и viewport tests этого не доказывают. Semantic corpus, source/provider excerpts и public-tag projection остаются bounded.
+**Информация не проверена:** live Cloudflare/Neon plan/quota/retention/logging, реальные model quality/tokenization/cost, deployed Worker/Queue/Hyperdrive capacity и production pgvector/grants, physical mobile keyboard/device behavior. Эти owner-gated Stage 6 проверки не подменяются локальной synthetic acceptance. [Operations](U6-OPERATIONS.md).
 
-External Stage 6 inactive: production consumer/provider/binding/secret/cron/traffic не активированы. [Operations and future live gates](U6-OPERATIONS.md). Unrelated AUTH-04 не возвращается ради green. Task #1/#3 отдельно; permanent product/runtime docs / PROJECT_STATE / common journal reconciliation — отдельный final docs PR после acceptance.
+External Stage 6 inactive; production provider/translation consumer/binding/secret/cron/traffic не активированы. Task #1/#3 и permanent product/runtime docs / PROJECT_STATE / reconciliation common journals — отдельно; final docs PR после acceptance. Unrelated AUTH-04 не возвращалась ради green.
 
-**Следующая — Business-Мира:** заново выполнить **весь assembled U1–U6 source/contract/blast-radius review** exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`** против then-current main, включая оба residual и adjacent category/taxonomy seams. Только SOURCE-CLEAN допускает final coordinator runtime на том же stable head. Только coordinator PASS допускает independent whole-feature reviewer, не участвовавшего в реализации. Business-Лёва как автор не eligible. Merge — после полного цикла владельцем.
+**Следующая — Business-Мира:** повторить **весь assembled U1–U6 source/contract/blast-radius review** exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`** против then-current main, включая F02-R2 и same-class effects. Только SOURCE-CLEAN допускает coordinator runtime на этом же stable head. После coordinator PASS — independent whole-feature reviewer, не участвовавший в реализации. Лёва как автор не eligible. Merge — владельцем после полного цикла.
 
 ## Cumulative 137-path census
 
-`git diff --name-only origin/main...d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`:
+`git diff --name-only origin/main...10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`:
 
 ```text
 001 .github/production-schema-manifest.json

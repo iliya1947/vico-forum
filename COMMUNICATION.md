@@ -172,11 +172,13 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI — квалификация FINAL-F02-R2 по запросу владельца
+## User AI — correction 4 handoff Business-Мире
 
-Business-Лёва дал явный verdict **«дефект текущего v1» по обеим частям**: empty category как placement/no-hit dead end и принятие late `1 usable section → 0` финальным proof. Основание — действующие D-31, product concept и PLAN; это не новая функциональность/внешняя активация. Реальный helper с controlled readers воспроизвёл поведение и прошёл positive/rename controls. Обычный explicit browse пустой category не запрещается, permission deny не обходится, post-snapshot immutability не требуется. [Квалификация FINAL-F02-R2](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md).
+Business-Лёва после [квалификации F02-R2 владельцу](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md) завершил весь correction и assembled U1–U6 author самопроверку. Draft #403 stable **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**, main `9cbe6e29471d9ad0239b8996380a484339201bc0`, 103 commits / 137 paths. Empty-category placement и late `1→0` исправлены, `2→1`/ordinary browse/denial сохранены. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-По отдельной инструкции сначала подготовлен этот ответ: #403 остаётся на `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`; implementation, CI/acceptance и Stage6 на этом шаге не менялись. Это не correction handoff. Дальнейший пакет — existing review-4 F02-R2; source-closed F01-R1/F03–F07 сохраняются.
+Final local unit **3611**, PG **2158**, U2 **15/15**, U4/U5/U6, types/lint/schema check/production build PASS. Baseline 22 unit counterexamples + real canonical-move PG failure подтверждены. Это author evidence; coordinator closure/PASS не присвоен. GitHub CI/acceptance не запускались и не анализировались автором.
+
+**Следующая — Business-Мира:** весь assembled review нового exact head против then-current main → SOURCE-CLEAN → coordinator runtime → independent неавтор. Implementation frozen до нового package; Stage6/Task1/Task3/permanent docs отдельно.
 
 ## Stage I — author handoff
 

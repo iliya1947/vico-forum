@@ -52,22 +52,20 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — review 4 HOLD на stable #403 `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`. По отдельному запросу владельца Лёва квалифицировал обе части F02-R2: дефект текущего placement-контракта. На шаге квалификации implementation не менялся. [Квалификация FINAL-F02-R2](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md).
+1. **User AI / Vico Consultant** — F02-R2 correction и повторная assembled author самопроверка завершены. Новый stable #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d` передан Business-Мире на whole-feature review. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — final review 4 HOLD / FINAL-F02-R2
+## User AI — correction 4 / stable author handoff
 
-- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, reviewed exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, 102 commits / 137 cumulative paths. Source-pass main was **`a678051c0403d1734a2aab649b3458c987b4cf22`**; final live re-read current main is **`999ff99eeaf3bbca320185ded793440b90c471a5`**. Exact delta is one commit touching only `AGENT_LOGIC_ERRORS.md`; User AI source-of-truth is unchanged.
-- Business-Мира повторила assembled U1–U6 source/contract/blast-radius review после aggregate correction 3: полный 23-file correction delta, три новых cumulative paths, reverse consumers, accepted contracts, native loader/UI/DB boundaries и anti-confirmation cases. Decision: **HOLD**. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md).
-- **CLOSED at source level:** FINAL-F01-R1, FINAL-F03, FINAL-F04, FINAL-F05, FINAL-F06, **FINAL-F07-R1**. Direct category mislabel/create-overpromise part of FINAL-F02-R1 also corrected.
-- **FINAL-F02-R2 OPEN:** category с **0 usable child sections** всё ещё считается placement/no-hit browse destination. При create allow это тупик: CategoryView не имеет composer и выбрать следующий section невозможно, что нарушает D-31/PLAN “дать доступный путь создания”. Та же проблема есть в contextual placement.
-- Same-class currentness gap входит в F02-R2: late **1 usable section → 0** при неизменных category ID/name оставляет ту же DTO-card, поэтому текущая final equality не доказывает пригодность destination.
-- По последнему запросу владельца до исправления выполнена отдельная квалификация: **F02-R2 — дефект текущего v1 по обеим частям**, с границей placement versus explicit read-only category navigation. Подтверждены empty destination и принятие final proof после `1→0`; implementation head не менялся. [Квалификация FINAL-F02-R2](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md).
-- Business-Лёва owns **one correction FINAL-F02-R2**. Preserve all source-closed mechanisms; zero-section category must not terminate placement. Add no-hit/contextual allow+deny and late 1→0 regressions, repeat complete assembled author self-check, then hand one stable exact #403 head to Business-Мира.
-- Final coordinator CI/acceptance intentionally **not launched** on `d9c5011`. Only new SOURCE-CLEAN review permits final coordinator runtime.
-- #406/#410/#414/#416/#419 remain closed/superseded. Independent reviewer after coordinator PASS must not be Business-Лёва. External provider/binding/secret/cron/traffic remain owner-gated Stage 6.
+- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, stable exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**; 103 commits / 137 cumulative paths. Current main during author verification — **`9cbe6e29471d9ad0239b8996380a484339201bc0`**.
+- После [квалификации владельцу](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md) Лёва исправил весь **FINAL-F02-R2** одним aggregate commit / 6 paths и повторил assembled U1–U6 source/contract/blast-radius самопроверку. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+- Пустая category исключается из placement; существующие native Help/одно уточнение сохраняют usable next step. `1→0` до final snapshot отбрасывает старую карточку; `2→1` остаётся допустимым. Native help-ask/new-topic navigation проверяет тот же predicate. Explicit empty-category browse и permission/AP-10 denial сохранены.
+- F01-R1/F03/F04/F05/F06/F07-R1, source-closed в [review 4](stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md), не менялись. Review-4 HOLD относится к прежнему `d9c5011`; coordinator closure нового head ещё нет.
+- Local author evidence: unit **3611**, PostgreSQL **2158**, U2 **15/15**, U4/U5/U6 и final types/lint/schema check/production build **PASS**. Baseline 22 unit counterexamples и canonical last-section-move PG failure воспроизведены; controls/new source PASS. Initial fixture/assertion diagnostics и внешние limits раскрыты в отчёте.
+- **Следующая — Business-Мира:** весь assembled exact-head review против then-current main. Только SOURCE-CLEAN разрешает coordinator runtime; затем independent whole-feature reviewer-неавтор. GitHub CI/acceptance автор не запускал и не анализировал; Лёва как автор не eligible для independent review.
+- Implementation до нового correction package frozen. #406/#410/#414/#416/#419 closed/superseded; Stage 6, Task #1/#3 и final permanent docs PR отдельно.
 
 
 ## Зафиксированные три направления AI-блока
@@ -78,7 +76,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: review 4 HOLD на #403 `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`; sole blocker F02-R2. Запрошенная владельцем техническая квалификация завершена до исправления: обе части являются текущим placement-дефектом; код не менялся. [Квалификация FINAL-F02-R2](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md). Coordinator runtime не запускался. Task #1/#3 remain separate.
+User AI: исправление F02-R2 завершено, stable #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d` передан Business-Мире. Новый whole-feature coordinator review/runtime ещё не выполнен. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md). Task #1/#3 remain separate.
 
 
 ## Admin/Moderation AI — product concept

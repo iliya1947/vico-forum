@@ -2,13 +2,13 @@
 
 # Лёва
 
-## User AI — F02-R2 квалифицирован до исправления
+## User AI — correction 4 / author handoff завершён
 
-04.12.2026. По последнему отдельному запросу владельца в #400 выполнена квалификация finding, не автоматическое исправление. **Вердикт: обе части F02-R2 — дефект текущего placement/no-hit контракта**, а не future-proofing. D-31/PLAN требуют доступного пути создания; пустая CategoryView не имеет composer/child section. Native moveSection уже позволяет `1→0` до final snapshot при прежних category ID/name; текущая JSON equality принимает тот же непригодный результат. Реальный helper с controlled readers подтвердил обе ветки, allow/deny и живые positive/rename controls. [Полное основание, границы, evidence](../stages/user-ai/FINAL-F02-R2-QUALIFICATION.md).
+Draft #403 `feature/user-ai-u1`, stable **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**, main `9cbe6e29471d9ad0239b8996380a484339201bc0`, 103 commits / 137 paths. После [отдельной квалификации F02-R2](../stages/user-ai/FINAL-F02-R2-QUALIFICATION.md) выполнен весь пакет и повторная assembled U1–U6 author самопроверка. Один commit / 6 files: общий native child-availability predicate, initial/final placement и existing create-navigation branches; explicit empty-category browse сохранён. [Полный current report / census / diagnostics / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-Граница: обычный explicit browse пустой category сам по себе не дефект; denied не обязан получать разрешённую публикацию вопреки правам. После accepted final MVCC point не требуется блокировать будущие изменения структуры. Это квалификация, не новый whole-feature review или correction handoff.
+Baseline22 unit counterexamples + real PG canonical last-section-move failure; current104 focused/6 PG/полный unit3611/полный PG2158/U2 15-of-15/U4/U5/U6/types/lint/schema/build PASS. Native `2→1` положительный control и `1→0` invalidation, allow/deny/AP10/clarification и usable-child-empty-topic cases проверены. Source-closed F01-R1/F03–F07 не менялись; post-snapshot immutability не требуется. Main process blobs сохранены synthetic merge, actual merge не делался.
 
-#403 остаётся frozen `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`; implementation не менялся. Main `999ff99e` отличается от прежнего baseline только двумя строками logic log. Старые author results/source-closed F01-R1/F03–F07 сохранены; новое исправление/CI/acceptance/Stage6 не выполнялись. Дальнейшее correction — по existing review-4 package после ответа владельцу. Я автор и не independent reviewer. Author omission уже в обоих service journals; duplicate entry не добавлен.
+Следующая — Business-Мира: весь assembled review → SOURCE-CLEAN → coordinator runtime → independent неавтор. Я автор, не eligible; implementation до нового package не менять. GitHub CI/acceptance не запускал/не анализировал. R3 author omission already logged by Mira in both journals, не дублировал. Stage6/Task1/Task3/permanent docs PR отдельно.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
