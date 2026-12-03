@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Aggregate correction R2-01…R2-06 — Лена назначена.** База #399 exact `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Все шесть findings независимо подтверждены Мирой; единый correction package оформлен в [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md). Лена исправляет весь пакет одним pass и передаёт один stable exact head после полного author source/blast-radius self-check.
+**Aggregate correction R2-01…R2-06 — author handoff Лены.** Все шесть исправлений реализованы одним пакетом #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`; author source/blast-radius self-check завершён. [Correction package and author result](stages/FINAL-CORRECTION-2.md). Coordinator review/CI/acceptance и независимый review ещё не выполнены для этого head.
 
 ## Назначение
 
@@ -39,7 +39,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** Исправить весь aggregate package R2-01…R2-06 в #399 одним correction pass по [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md), выполнить полный author source/blast-radius self-check и передать один stable exact head. Coordinator CI/acceptance не запускать. После handoff Мира проводит новый whole-feature/source review и correction blast-radius; только SOURCE-CLEAN разрешает CI/acceptance. Stage 6 не активировать.
+**Следующая — Мира (ChatGPT-control).** Провести новый whole-feature/source review и correction blast-radius #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` по [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md#author-result--r2-01r2-06--stable-exact-head), включая шесть R2 и указанные автором непроверенные runtime границы. Только SOURCE-CLEAN разрешает coordinator CI/acceptance; после coordinator PASS требуется независимый whole-feature review того же stable head. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
