@@ -15,9 +15,13 @@ describe("Stage C read and preparation contracts", () => {
   it("exposes each bounded reader and inspection without a write dispatcher", () => {
     const names = connectedReadDescriptors.map(tool => tool.name);
     expect(new Set(names).size).toBe(names.length);
-    for (const name of [...readToolNames, ...inspectionToolNames, "prepare_task", "read_task_status"]) {
-      expect(names).toContain(name);
-    }
+    expect(new Set(names)).toEqual(new Set([...readToolNames, ...inspectionToolNames,
+      "prepare_task", "read_task_status", "read_request_status"]));
+    // Mirror the connected coverage guard: do not silently exclude native
+    // readers such as inspect_hidden_topic from the canonical reader set.
+    const nonReaders = new Set<string>(["prepare_task", "read_task_status", "read_request_status",
+      ...writeToolNames.map(name => "inspect_" + name)]);
+    expect(new Set(names.filter(name => !nonReaders.has(name)))).toEqual(new Set(readToolNames));
     for (const name of writeToolNames) {
       expect(names).not.toContain(name);
       expect(isReadTransportRequest(request(name, { taskId: id, targetIndex: 0, stepIndex: 0 }))).toBe(false);
