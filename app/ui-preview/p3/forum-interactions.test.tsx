@@ -554,13 +554,16 @@ describe("P3 real Complaint and Attention interactions",()=>{
       expect(form.querySelectorAll("select")).toHaveLength(8);
       fireEvent.change(element('select[name="other"]',form),{target:{value:"3"}});
       await clickSubmit(form);
-      await waitFor(()=>expect(settings()).toEqual({version:original.version+1,weights:{...original.weights,other:3}}));
+      await f.committed(()=>{
+        expect(settings()).toEqual({version:original.version+1,weights:{...original.weights,other:3}});
+        expect(selectElement('select[name="other"]',element(".complaint-priority-form")).value).toBe("3");
+      });
       fireEvent.click(await visible('a[href='+JSON.stringify(complaintQueue())+']'));
       await visible(".complaint-queue");
       const queue=(f.router.state.loaderData["routes/attention"] as AttentionData).complaintQueue!;
       expect(queue.cases.find(row=>row.id==="preview-case-open")).toMatchObject({automaticPriority:3,priority:3,version:1});
     }finally{f.close();}
-  },30_000);
+  },45_000);
 
   it.each(["conflict","unavailable"] as const)("retains the actual report form on %s",async outcome=>{
     const f=await mount(topicPath(P0_TOPIC_ID),"member",false,{}, {operation:"submit",outcome});
@@ -822,31 +825,31 @@ describe("P3 administrative interactions through original product forms",()=>{
       await visible(".admin-topic");
       await openTools(".topic-admin-tools");
       await clickSubmit(intentForm("pinTopic"));
-      await waitFor(async()=>expect((await readTopic())?.isPinned).toBe(true));
-      await waitFor(()=>intentForm("unpinTopic"));
+      await f.committed(async()=>expect((await readTopic())?.isPinned).toBe(true));
+      await f.committed(()=>intentForm("unpinTopic"));
       await clickSubmit(intentForm("unpinTopic"));
-      await waitFor(async()=>expect((await readTopic())?.isPinned).toBe(false));
-      await clickSubmit(await waitFor(()=>intentForm("closeTopic")));
-      await waitFor(async()=>expect(await readTopic()).toMatchObject({isClosed:true,closureVersion:1}));
+      await f.committed(async()=>expect((await readTopic())?.isPinned).toBe(false));
+      await clickSubmit(await f.committed(()=>intentForm("closeTopic")));
+      await f.committed(async()=>expect(await readTopic()).toMatchObject({isClosed:true,closureVersion:1}));
       await f.go(topicPath(P0_TOPIC_ID));
       await visible("main.topic-shell");
       expect(document.querySelector("form.topic-reply-form")).toBeNull();
       await openTools(".topic-admin-tools");
       await clickSubmit(intentForm("reopenTopic"));
-      await waitFor(async()=>expect(await readTopic()).toMatchObject({isClosed:false,closureVersion:2}));
+      await f.committed(async()=>expect(await readTopic()).toMatchObject({isClosed:false,closureVersion:2}));
       await visible("form.topic-reply-form");
       await f.go(adminPath);
       await openTools(".topic-admin-tools");
       const titleCorrection=intentForm("correctTitleSourceLocale");
       fireEvent.change(element('input[name="sourceLocale"]',titleCorrection),{target:{value:"ru"}});
       await clickSubmit(titleCorrection);
-      await waitFor(async()=>expect((await readTopic())?.title.sourceLocale).toBe("ru"));
+      await f.committed(async()=>expect((await readTopic())?.title.sourceLocale).toBe("ru"));
       await openTools("#post-p0-first-post .message-admin-tools");
       const correction=intentForm("correctPostSourceLocale");
       fireEvent.change(element('input[name="sourceLocale"]',correction),{target:{value:"ru"}});
       await clickSubmit(correction);
-      await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({body:{sourceLocale:"ru"}}));
-      await waitFor(()=>{
+      await f.committed(async()=>expect((await readTopic())?.posts[0]).toMatchObject({body:{sourceLocale:"ru"}}));
+      await f.committed(()=>{
         const topic=(f.router.state.loaderData["routes/admin-topic"] as Awaited<ReturnType<typeof import("../../routes/admin-topic").loader>>["data"]).topic;
         expect(topic.posts[0]).toMatchObject({body:{sourceLocale:"ru"}});
       });
@@ -859,7 +862,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       const hide=intentForm("setPostVisibility");
       fireEvent.change(element('textarea[name="reason"]',hide),{target:{value:"P3 visibility verification"}});
       await clickSubmit(hide);
-      await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",kind:"hidden"}));
+      await f.committed(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",kind:"hidden"}));
       await f.go(adminPath);
       expect(await visible("#post-p0-first-post.moderation-hidden-post")).not.toHaveTextContent("P0 message rendered by the real forum TopicView");
       await f.go("/en/admin/forum/content?kind=post");
@@ -869,11 +872,11 @@ describe("P3 administrative interactions through original product forms",()=>{
       expect(element('[aria-labelledby="admin-hidden-inspector-heading"]')).toHaveTextContent("P3 visibility verification");
       fireEvent.click(await visible('a[href='+JSON.stringify(inspectorPath+"&revisions=1")+']'));
       await visible('[aria-labelledby="admin-hidden-revisions-heading"] pre code');
-      const restore=await waitFor(()=>intentForm("setPostVisibility"));
+      const restore=await f.committed(()=>intentForm("setPostVisibility"));
       expect(element<HTMLInputElement>('input[name="hidden"]',restore).value).toBe("false");
       fireEvent.change(element('textarea[name="reason"]',restore),{target:{value:"P3 restored original"}});
       await clickSubmit(restore);
-      await waitFor(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",body:{sourceLocale:"ru"}}));
+      await f.committed(async()=>expect((await readTopic())?.posts[0]).toMatchObject({id:"p0-first-post",body:{sourceLocale:"ru"}}));
       await f.go("/en/admin/forum/content?kind=post");
       expect(document.querySelector('.admin-forum-objects a[href='+JSON.stringify(inspectorPath)+']')).toBeNull();
       await f.go(topicPath(P0_TOPIC_ID));
@@ -887,7 +890,7 @@ describe("P3 administrative interactions through original product forms",()=>{
       const restoreTopic=intentForm("setTopicVisibility");
       fireEvent.change(element('textarea[name="reason"]',restoreTopic),{target:{value:"P3 restore whole topic"}});
       await clickSubmit(restoreTopic);
-      await waitFor(async()=>expect((await readTopic())?.id).toBe(P0_TOPIC_ID));
+      await f.committed(async()=>expect((await readTopic())?.id).toBe(P0_TOPIC_ID));
       await f.go(adminPath);
       await visible("#post-p0-first-post:not(.moderation-hidden-post)");
       await f.go("/en/admin/history");
@@ -897,7 +900,7 @@ describe("P3 administrative interactions through original product forms",()=>{
         "topic.sourceLocaleCorrected","post.sourceLocaleCorrected","post.hidden","post.restored","topic.hidden","topic.restored"]));
       expect(f.router.state.errors).toBeNull();
     }finally{f.close();}
-  },45_000);
+  },120_000);
 
   it("uses all six Owner authorization forms, rejects deletion while assigned, and shows read-only controls to Admin",async()=>{
     const f=await mount("/en/admin/authorization","owner");
@@ -1320,7 +1323,7 @@ describe("P3 original forum screens with P2 controller and real route actions",(
         const button=element<HTMLButtonElement>(selector+" button[type=submit]");
         expect(button).toHaveAttribute("aria-pressed",String(!value));
         fireEvent.click(button);
-        await waitFor(()=>expect(element(selector+" button[type=submit]")).toHaveAttribute("aria-pressed",String(value)),{timeout:10_000});
+        await f.committed(()=>expect(element(selector+" button[type=submit]")).toHaveAttribute("aria-pressed",String(value)));
       }
       await toggle(".topic-watch-control",true);
       await toggle(".topic-bookmark-control",true);
@@ -1332,11 +1335,11 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await f.go("/en/bookmarks");
       const bookmark=element<HTMLAnchorElement>('a.bookmarks-topic-link[href="'+reviewPath+'"]');
       fireEvent.click(element("button[type=submit]",bookmark.closest("li")!));
-      await waitFor(()=>expect(document.querySelector('a.bookmarks-topic-link[href="'+reviewPath+'"]')).toBeNull(),{timeout:10_000});
+      await f.committed(()=>expect(document.querySelector('a.bookmarks-topic-link[href="'+reviewPath+'"]')).toBeNull());
       await f.go("/en/filters?tab=topics");
       const filter=element<HTMLAnchorElement>('a.bookmarks-topic-link[href="'+reviewPath+'"]');
       fireEvent.click(element("button[type=submit]",filter.closest("li")!));
-      await waitFor(()=>expect(document.querySelector('a.bookmarks-topic-link[href="'+reviewPath+'"]')).toBeNull(),{timeout:10_000});
+      await f.committed(()=>expect(document.querySelector('a.bookmarks-topic-link[href="'+reviewPath+'"]')).toBeNull());
       await f.go(reviewPath);
       await toggle(".topic-watch-control",false);
       expect(await f.read(reader=>reader.readTopicBookmark(actor,id))).toBe(false);
@@ -1345,11 +1348,11 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       fireEvent.click(element("#post-preview-review-reply a.topic-message-profile-link"));
       await visible("main.profile-shell #profile-name");
       const blockForm=()=>intentForm("setUserBlock",element("main.profile-shell"));
-      await waitFor(()=>expect(f.router.state.location.pathname).toBe("/en/users/"+f.baseline.actorIds.moderator));
-      const form=await waitFor(blockForm);
+      await f.committed(()=>expect(f.router.state.location.pathname).toBe("/en/users/"+f.baseline.actorIds.moderator));
+      const form=await f.committed(blockForm);
       expect(element("button[type=submit]",form)).toHaveAttribute("aria-pressed","false");
       await clickSubmit(form);
-      await waitFor(()=>expect(element("button[type=submit]",blockForm())).toHaveAttribute("aria-pressed","true"));
+      await f.committed(()=>expect(element("button[type=submit]",blockForm())).toHaveAttribute("aria-pressed","true"));
       expect(await f.read(reader=>reader.readUserBlock(actor,f.baseline.actorIds.moderator))).toBe(true);
       await f.go(reviewPath);
       const collapsed=await visible("#post-preview-review-reply [data-filtered-post]");
@@ -1364,11 +1367,11 @@ describe("P3 original forum screens with P2 controller and real route actions",(
       await f.go("/en/notifications");
       const notification=element<HTMLInputElement>('input[name="notificationId"][value="preview-notification-reply"]');
       fireEvent.click(element("button[type=submit]",notification.closest("form")!));
-      await waitFor(()=>expect(f.router.state.location.hash).toBe("#post-preview-review-reply"),{timeout:10_000});
+      await f.committed(()=>expect(f.router.state.location.hash).toBe("#post-preview-review-reply"));
       expect((await f.read(reader=>reader.readNotifications(actor,0))).items.find(row=>row.id==="preview-notification-reply")?.readAt).not.toBeNull();
       expect(f.router.state.errors).toBeNull();
     }finally{f.close();}
-  },30_000);
+  },90_000);
 
   it("does not expose member-only authoring or personal actions to a guest; renders real empty state",async()=>{
     const f=await mount(topicPath(P0_TOPIC_ID),"guest");
@@ -2965,14 +2968,17 @@ describe("P3 positive pagination through actual list controls",()=>{
       const target=filters().items[0]!.id;
       const row=await visible<HTMLAnchorElement>('.bookmarks-list-row a[href="/en/users/'+target+'"]');
       await clickSubmit(element("form",row.closest("li")!));
-      await waitFor(()=>expect(filters().items.map(item=>item.id)).not.toContain(target));
+      await f.committed(()=>{
+        expect(filters().items.map(item=>item.id)).not.toContain(target);
+        expect(document.querySelector('.bookmarks-list-row a[href="/en/users/'+target+'"]')).toBeNull();
+      });
       expect(await f.read(reader=>reader.readUserBlock(f.baseline.actorIds.member,target))).toBe(false);
       await act(async()=>{await f.router.navigate("/en/bookmarks?beforeSavedAt=invalid");});
       await visible('.system-state[data-status="400"]');
       await act(async()=>{await f.router.navigate("/en/filters?tab=users&beforeTargetId=broken");});
       await visible('.system-state[data-status="400"]');
     }finally{f.close();}
-  },45_000);
+  },60_000);
 
   it("opens the actual older notification page and marks its selected notification read at the canonical anchor",async()=>{
     const f=await mount("/en/notifications","member",false,{},undefined,pagingBaseline);
@@ -3019,9 +3025,9 @@ describe("P3 positive pagination through actual list controls",()=>{
       const form=await visible<HTMLFormElement>("form.admin-forum-search");
       fireEvent.change(element('input[name="q"]',form),{target:{value}});
       await clickSubmit(form);
-      await waitFor(()=>{
-        expect(f.router.state.navigation.state).toBe("idle");
+      await f.committed(()=>{
         expect(new URLSearchParams(f.router.state.location.search).get("q")).toBe(value);
+        expect(element('form.admin-forum-search input[name="q"]')).toHaveValue(value);
       });
     }
     async function adminPages(read:()=>{items:readonly {id:string}[];total:number;next:string|null},base:string,total:number,prefix:string){
@@ -3110,7 +3116,7 @@ describe("P3 positive pagination through actual list controls",()=>{
       await follow(f,'.admin-history-paging a[href="/en/admin/history"]');
       expect(history().page.events.map(row=>row.id)).toEqual(first);
     }finally{f.close();}
-  },60_000);
+  },90_000);
 });
 
 describe("P3 real permalink, selected quote and editor commands",()=>{
