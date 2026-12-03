@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction 2 coordinator whole-feature/source review завершён — HOLD.** Проверен #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99` тремя проходами и финальным cross-stage census. R2-01/R2-02/R2-03/R2-04 и исходный R2-06 source-closed; R2-05 частично закрыт. Подтверждены два оставшихся current-task defect: **R2-05-F01** — retained negative write receipt после artifact expiry/rebind не позволяет установить canonical target даже через `requestId -> read_request_status`; **R2-06-F01** — при потере первого transport response non-write MCP path выбрасывает generic error и теряет уже локально известный request UUID, поэтому возможную зарегистрированную read/inspection/preparation запись нельзя штатно восстановить через `read_request_status`. Новых findings вне этих двух полный correction/cross-stage census не выявил. CI/acceptance не запускались и запрещены до нового SOURCE-CLEAN head.
+**Final correction 3 — aggregate R2-05-F01 + R2-06-F01, Лена назначена.** База #399 exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`. Полный предыдущий coordinator review завершён; открыты ровно два подтверждённых current-task defect. Лена исправляет оба одним cycle и возвращает один stable exact head после полного author source/blast-radius self-check. Пакет: [FINAL-CORRECTION-3.md](stages/FINAL-CORRECTION-3.md). CI/acceptance автор не запускает; Stage 6 inactive.
 
 ## Назначение
 
@@ -42,7 +42,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control): aggregate correction package.** Оформить единый bounded correction для **R2-05-F01 + R2-06-F01** и одним handoff назначить Лене. После её одного stable exact head Мира повторяет весь затронутый source/blast-radius review; только SOURCE-CLEAN разрешает coordinator CI/acceptance. Stage 6 не активировать.
+**Следующая — Лена.** Выполнить [FINAL-CORRECTION-3.md](stages/FINAL-CORRECTION-3.md) на #399 от exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`: закрыть R2-05-F01 и R2-06-F01 одним aggregate correction cycle, закончить полный author source/blast-radius self-check и передать один stable exact head. CI/acceptance не запускать. После handoff следующая — Мира для повторного source review.
 
 ## Независимая финальная проверка
 
