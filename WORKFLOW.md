@@ -18,6 +18,8 @@
 
 #373 остаётся final implementation PR; новый implementation PR для этого correction package не создаётся.
 
+Промежуточный checkpoint 2026-12-03: `065d3d87c1db910a2ea75b944034641f82df5767`. Изменения внесены по triage 4–10, окончательное закрытие не заявлено; 1–3 и 11 остаются в работе. [Контекст продолжения](stages/FINAL-CORRECTION.md). Назначение Лены сохраняется, handoff отсутствует.
+
 ## Принятые bounded checkpoints (архивные stage heads)
 
 | Stage | PR / accepted exact head | Статус |
