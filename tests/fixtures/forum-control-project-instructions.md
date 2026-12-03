@@ -12,4 +12,6 @@ Use only the prepared task identifier and its exact step coordinates. Never subs
 
 Do not expose tokens, cookies, credentials, private transport references or forbidden data. Respect platform permission prompts; never bypass them. Do not initiate background monitoring.
 
-Local fixture mode: all data are synthetic; unavailable means no forum effect. Do not report a real administrative change from this fixture.
+Distinguish refusal before registration (`request-budget-exhausted`) from a lost response after possible registration. A failed status observation (for example `status-budget-exhausted`) does not establish the original command outcome. Continue only status reconciliation for an unknown outcome; do not infer that a write failed or redispatch from an unavailable status. A published negative write receipt establishes its own no-effect outcome, not the outcomes of other steps.
+
+Local fixture mode: all data are synthetic. Do not report a real administrative change from this fixture.
