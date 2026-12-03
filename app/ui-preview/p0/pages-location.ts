@@ -1,4 +1,4 @@
-import { createPath, type createMemoryRouter, type To } from "react-router";
+import { createPath, matchRoutes, type createMemoryRouter, type To } from "react-router";
 import { installBrowserAddress } from "../../browser-address";
 import type { createPagesAddressCodec } from "./pages-address";
 
@@ -34,6 +34,20 @@ export function installPagesLocationAdapter(
   const restoreBrowserAddress = installBrowserAddress({
     read: readAddress,
     href: (path) => codec.href(path),
+    linkHref(href) {
+      // Only actual navigable screen routes use the Pages bootstrap.
+      // Assets, resources/downloads, external addresses and unsafe URLs keep
+      // their original presentation. The generated route tree is the only map.
+      if (!href || href.startsWith("//") || href.includes("\\")
+        || [...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return href;
+      let target: URL;
+      try { target = new URL(href, readAddress()); } catch { return href; }
+      if (target.origin !== host.location.origin || !["http:", "https:"].includes(target.protocol)) return href;
+      const matches = matchRoutes(router.routes, target.pathname);
+      const leaf = matches?.at(-1)?.route;
+      if (target.pathname !== "/" && !leaf?.Component) return href;
+      return codec.href(target.pathname + target.search + target.hash);
+    },
     replace(path) {
       host.history.replaceState(host.history.state, "", codec.href(path));
       // As with native replaceState, scrubbing a proof is not a hash event.
