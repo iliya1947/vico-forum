@@ -252,6 +252,13 @@ describe("Stage G canonical commands and transactional request receipts", () => 
       .toEqual(["role.created", "role.renamed", "role.grantsChanged"]);
     expect((await db.query("select id from authz_roles where id=$1", [createdBy])).rowCount).toBe(0);
 
+    // An assignment would make its initially unused planned role undeletable.
+    const future = await inspect("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Future role" });
+    const assignFuture = await inspect("assign_user_role", { userId: target, roleId: { createdBy: future } });
+    const deleteFuture = await inspect("delete_custom_role", { roleId: { createdBy: future } });
+    expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [future, assignFuture, deleteFuture] }] }))
+      .toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
+
     // A second, independently approved creation can be deleted by its result
     // without choosing an existing role from live state.
     const disposable = await inspect("create_custom_role", { slug: "g-" + crypto.randomUUID(), displayName: "Disposable" });
