@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — Лена, M-01–M-07 aggregate cycle.** Независимый review Марка HOLD и верификация Миры подтвердили 7/7 current-task defects на исходном head `8dc33a0dba0b75d10dc712795b564361149f5ad8`. Лена исправляет весь пакет одним циклом в существующем #399; partial handoff запрещён. [Correction package](stages/FINAL-CORRECTION.md). Intermediate candidate `bf50d5671333fb426eb66a9732527a890c6717f8`: M-01–M-07 corrections and regression scenarios added; cumulative same-class scan corrected mixed Attention signal pagination (208-signal regression); final native writer/receipt and regression consistency review pending; [Lena WIP](agents/lena.md). No handoff.
+**Final correction #399 — передано Мире.** Лена завершила единый M-01–M-07 correction и author source self-check на stable exact head `bf50d5671333fb426eb66a9732527a890c6717f8`; дополнительный same-class defect mixed Attention pagination исправлен. [Correction package](stages/FINAL-CORRECTION.md) · [Авторский handoff и source map](agents/lena.md). Runtime/CI/acceptance не запускались и не анализировались Леной. Coordinator review pending.
 
 ## Назначение
 
@@ -37,7 +37,7 @@
 
 ## Следующий переход
 
-Разработчик активирует **Лену**. После полного M-01–M-07 correction и author self-check Лена возвращает один stable exact #399 head Мире. Мира затем повторяет source review всего correction/blast radius; CI/acceptance до source-clean нового head не запускать. После coordinator PASS тот же head повторно проверяет Марк.
+Разработчик активирует **Миру**. Whole-feature/correction source review stable exact #399 `bf50d5671333fb426eb66a9732527a890c6717f8`; только после source-clean — coordinator CI и applicable acceptance. После coordinator PASS тот же head повторно проверяет Марк. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
