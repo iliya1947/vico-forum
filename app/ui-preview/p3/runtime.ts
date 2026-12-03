@@ -1,10 +1,10 @@
-import { createElement } from "react";
+import { createElement, Fragment } from "react";
 import { readThemePreference, setThemePreference, subscribeThemePreference } from "../../theme";
 import { validatePreviewVirtualPath } from "../p0/pages-address";
 import { installProviderNavigation } from "../../auth/provider-navigation";
 import { completeLocalProviderNavigation } from "./provider-navigation";
 import { createRoot } from "react-dom/client";
-import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
+import { createMemoryRouter, RouterContextProvider, RouterProvider, ScrollRestoration } from "react-router";
 import { AttachmentUrlProvider } from "../../forum/attachment-url";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { createP3ResourceDownload } from "./resource-download";
@@ -91,6 +91,16 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
   };
   const onPageHide = (event: PageTransitionEvent) => { if (!event.persisted) dispose(); };
   try {
+    const rootRoute = routes[0]!;
+    const RootComponent = rootRoute.Component;
+    if (!RootComponent) throw new Error("Preview root component is missing");
+    // Use React Router's public Data Mode restoration after committed DOM,
+    // with the Pages adapter's real browser-history entry identity.
+    const getScrollKey = (location: { key: string }) => pages?.scrollKey(location) ?? location.key;
+    rootRoute.Component = () => createElement(Fragment, null,
+      createElement(RootComponent), createElement(ScrollRestoration, {
+        getKey: getScrollKey, storageKey: "vico-preview-scroll-positions",
+      }));
     transport.configure(routes, modules);
     router = createMemoryRouter(routes, {
       initialEntries: [initialPath],
