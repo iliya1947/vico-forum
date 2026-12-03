@@ -26,7 +26,7 @@ import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
 import {isSolutionWriteTool,isLocaleWriteTool,isVisibilityWriteTool,isPostTargetWrite,isDuplicateWriteTool,isDuplicatePreparation,isSignalPreparation,signalDependencies,topicWriteTargetKind,parseAffectedSignals,type TopicFlagWriteRequest,type TopicFlagWriteTool} from "../../app/forum-control/pin-command.server";
-import type {PreparedTarget,PreparedStep} from "../../app/forum-control/prepared-task.server";
+import {forumStructureReadDependency,taskDependenciesConflict,type PreparedTarget,type PreparedStep} from "../../app/forum-control/prepared-task.server";
 
 
 const url=process.env.DATABASE_URL!;
@@ -1718,8 +1718,8 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
     op==="reparent_section"?await readStructurePreparation(client,actor.userId,op,args):
     isVisibilityWriteTool(op)?await repository.readVisibilityPreparation(topicId,null):await repository.readTopicFlagPreparation(topicId);
    if(!baseline)throw new Error("Missing Move fixture preparation");
-   const dependencies=op==="move_topic"?["topic:"+topicId,"forum-structure"]:op==="reparent_section"?["forum-structure"]:["topic:"+topicId];
-   const after=steps.flatMap((prior,index)=>prior.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
+   const dependencies=op==="move_topic"?["topic:"+topicId,forumStructureReadDependency]:op==="reparent_section"?["forum-structure"]:["topic:"+topicId];
+   const after=steps.flatMap((prior,index)=>taskDependenciesConflict(prior.dependencies,dependencies)?[index]:[]);
    steps.push({inspectionId:crypto.randomUUID(),op,args,summary:op,observedAt:new Date().toISOString(),
     target:{kind:op==="reparent_section"?"section":"topic",id:op==="reparent_section"?args.sectionId:topicId},
     preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),dependencies,consequences:[],...(after.length?{after}:{})});
