@@ -323,15 +323,9 @@ const markdownComponents: Components = {
   h6: ({ children, dir }) => <h6 dir={dir === "ltr" || dir === "rtl" ? dir : "auto"}>{children}</h6>,
   img: ({ src }) => <ForumInlineImage src={src} />,
   a: ({ children: linkChildren, href, title }) => {
-    // Authorship/mention Markdown stores canonical forum paths, not
-    // preview bootstrap URLs. Adapt only their native presentation.
-    const localForumLink = href && ![...href].some(character => {
-      const code = character.charCodeAt(0);
-      return code < 32 || code === 127;
-    }) &&
-      (/^\/[^/?#\\]+\/topics\/[^/?#\\]+#post-[^?#\\]+$/u.test(href)
-        || /^\/[^/?#\\]+\/users\/[^/?#\\]+\/?$/u.test(href));
-    return <a href={localForumLink ? browserAddress().href(href) : href} title={title}
+    // Authored URLs remain unchanged in storage; only native presentation
+    // crosses the active browser address boundary.
+    return <a href={href === undefined ? undefined : browserAddress().linkHref(href)} title={title}
       rel="nofollow noopener noreferrer ugc" target="_blank">{linkChildren}</a>;
   },
   pre: ({ children: preChildren }) => <>{preChildren}</>,
