@@ -1,6 +1,12 @@
 import type { TaskProgress } from "./request-store.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { InvalidTransportInput } from "./transport-wire.server";
+import { maxReceiptGitHubSubrequests } from "./github-transport.server";
+
+// Reserve eight of the plan's 50 external subrequests for non-receipt work.
+// Count the worst case even for already published receipts: the comment may
+// have disappeared, a token may expire, or publication may race.
+export const taskProgressPageSize = Math.floor((50 - 8) / maxReceiptGitHubSubrequests);
 
 /** A target may span pages, but its original step coordinates never change.
  * Receipt-only cursors also bind the exact visible retained sequence. */
@@ -17,7 +23,7 @@ export async function taskProgressPage(secret: string, grantId: string, progress
         decoded >= progress.steps.length) throw new InvalidTransportInput();
     offset = decoded;
   }
-  const steps = progress.steps.slice(offset, offset + 10);
+  const steps = progress.steps.slice(offset, offset + taskProgressPageSize);
   const next = offset + steps.length;
   return { steps, nextCursor: next < progress.steps.length ? await codec.encode(next) : null };
 }
