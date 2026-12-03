@@ -9,7 +9,7 @@ import type { P2ComplaintFault } from "../p2/complaints-state";
 import { installBrowserAddress, browserAddress } from "../../browser-address";
 import { publishedMentionRecipients } from "../../forum/mentions";
 import { applyThemePreference } from "../../theme";
-import { createMemoryRouter, RouterContextProvider, RouterProvider } from "react-router";
+import { createMemoryRouter, createPath, RouterContextProvider, RouterProvider } from "react-router";
 import routeConfig from "../../routes";
 import type { ForumTopicPage } from "../../../db/forum-repository";
 import { AttachmentUrlProvider } from "../../forum/attachment-url";
@@ -23,7 +23,7 @@ import { createP2AuthSessionFlow } from "../p2/session-context";
 import { P0_TOPIC_ID } from "../p0/fixture";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
 import { createPagesAddressCodec } from "../p0/pages-address";
-import { installPagesLocationAdapter } from "../p0/pages-location";
+import { installPagesLocationAdapter, previewScreenLinkHref } from "../p0/pages-location";
 import { installProviderNavigation } from "../../auth/provider-navigation";
 import { completeLocalProviderNavigation } from "./provider-navigation";
 import type { P2GoogleScenario } from "../p2/google-auth";
@@ -176,8 +176,10 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
       window.history.replaceState(null,"",codec.href(path));
     }
     const pages=codec?installPagesLocationAdapter(router,{codec}):null;
+    const previewHref=(path:string)=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"});
     const restoreAddress=pages?()=>pages.dispose()
-      :installBrowserAddress({...nativeAddress,href:path=>"/preview/?"+new URLSearchParams({embed:"1",path,actor,scenario:"baseline"})});
+      :installBrowserAddress({...nativeAddress,href:previewHref,
+        linkHref:href=>previewScreenLinkHref(href,new URL(createPath(router.state.location),origin),router.routes,previewHref)});
     releases.push(restoreAddress);
     const restoreProvider=authScenario?installProviderNavigation(target=>completeLocalProviderNavigation(target,origin,
       (input,init)=>window.fetch(input,init),async path=>{await router.navigate(path,{replace:true});router.revalidate();})):()=>{};
