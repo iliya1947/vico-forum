@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Независимая проверка #399 завершена — HOLD; coordinator verification Марка complete.** Exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Все шесть findings R2-01…R2-06 независимо подтверждены Мирой как current-task defects. Correction handoff ещё не выполнен; следующий отдельный шаг — сформировать один aggregate correction package и назначить реализацию. [Отчёт Марка](stages/FINAL-INDEPENDENT-REVIEW-2.md).
+**Aggregate correction R2-01…R2-06 — Лена назначена.** База #399 exact `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Все шесть findings независимо подтверждены Мирой; единый correction package оформлен в [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md). Лена исправляет весь пакет одним pass и передаёт один stable exact head после полного author source/blast-radius self-check.
 
 ## Назначение
 
@@ -39,7 +39,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Сформировать один aggregate correction package R2-01…R2-06 с проверяемыми критериями закрытия и назначить реализатора. Не дробить исправления по findings и не запускать CI до нового полного source/blast-radius review. Stage 6 не активировать.
+**Следующая — Лена.** Исправить весь aggregate package R2-01…R2-06 в #399 одним correction pass по [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md), выполнить полный author source/blast-radius self-check и передать один stable exact head. Coordinator CI/acceptance не запускать. После handoff Мира проводит новый whole-feature/source review и correction blast-radius; только SOURCE-CLEAN разрешает CI/acceptance. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
