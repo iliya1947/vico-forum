@@ -14,7 +14,6 @@ type Measure = {
   id: string; targetUserId: string; issuerId: string; floor: UserMeasureAuthorityLevel;
   createdAt: Date; expiresAt: string | null; liftedAt: string | null;
   version: number; reason: string; latestChangeReason: string | null; restrictions: UserMeasureRestrictionId[];
-  createFingerprint?: string;
 };
 type Appeal = UserMeasureAppealView & { measureId: string; appellantId: string };
 const notFound = (message: string): never => { throw new UserMeasureNotFoundError(message); };
@@ -67,7 +66,7 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
       restrictions:[...row.restrictions],usedAppeals:list.length,pendingAppeal:active(row)&&list.some(a=>a.status==="pending") };
   }
   function record(actorId: string, row: Measure, action: UserMeasureHistoryChange["action"], reason: string,
-    before: UserMeasureHistoryState | null, options: Partial<Pick<UserMeasureHistoryChange["context"],"operationId"|"fingerprint"|"appealId"|"outcome"|"remedy">> = {}, at = clock(), eventId?: string) {
+    before: UserMeasureHistoryState | null, options: Partial<Pick<UserMeasureHistoryChange["context"],"appealId"|"outcome"|"remedy">> = {}, at = clock(), eventId?: string) {
     forum.recordHistory(actorId, { action,targetType:"user-measure",targetId:row.id,targetLabel:target(row.targetUserId).identity.name,
       reason,context:{targetUserId:row.targetUserId,before,after:copyState(row),...options} },at,eventId);
   }
@@ -100,18 +99,14 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
   }
   function expected(row: Measure,version: number) {
     requireActive(row);
-    if(row.version!==version||row.version>=2147483647)conflict("measure version changed or exhausted");
+    if(row.version!==version)conflict("measure version changed");
   }
-  function replay(id: string, operationId: string, actorId: string, action: UserMeasureHistoryChange["action"], fingerprint: string) {
-    const prior=forum.history.find(event=>event.change.targetType==="user-measure"&&event.change.targetId===id
-      &&event.change.context.operationId===operationId);
-    if(!prior)return undefined;
-    const change=prior.change;
-    if(change.targetType!=="user-measure"||prior.actorId!==actorId||change.action!==action||change.context.fingerprint!==fingerprint)
-      return conflict("operation ID conflicts with committed operation");
-    return change.context.after.version;
-  }
-  function transition(row: Measure,input:ValidatedChange|ValidatedLift,issuerLevel:UserMeasureAuthorityLevel,requireChange=false):Measure {
+  // Transient patches supply the next real form/History view. The production
+  // service validates commands; no operation receipt or fingerprint comparison
+  // is implemented by this fixture.
+  type MeasurePatch = Pick<ValidatedChange,"expectedVersion"|"reason"|"restrictions"|"expiresAt">
+    | Pick<ValidatedLift,"expectedVersion"|"reason">;
+  function transition(row: Measure,input:MeasurePatch,issuerLevel:UserMeasureAuthorityLevel,requireChange=false):Measure {
     expected(row,input.expectedVersion);
     if("restrictions" in input) {
       assertUserMeasureAdminRestrictionsAuthority(issuerLevel,input.restrictions);
@@ -143,27 +138,21 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
     function changeOrLift(input:ValidatedChange|ValidatedLift,action:"measure.changed"|"measure.lifted") {
       admit(input.actorId);
       const row=rowFor(input.measureId),issuerLevel=authority(input.actorId,row.targetUserId,row.floor);
-      const prior=replay(row.id,input.operationId,input.actorId,action,input.fingerprint);
-      if(prior!==undefined)return {id:row.id,version:prior,changed:true};
       manager(input.actorId);
       const after=transition(row,input,issuerLevel);
-      if(after!==row){store(after);record(input.actorId,after,action,input.reason,copyState(row),{operationId:input.operationId,fingerprint:input.fingerprint});}
+      if(after!==row){store(after);record(input.actorId,after,action,input.reason,copyState(row));}
       return {id:row.id,version:after.version,changed:after!==row};
     }
     const repository:UserMeasureCommandRepository={
       async create(input) {
         admit(input.actorId);
         const issuerLevel=authority(input.actorId,input.targetUserId);
-        const prior=measures.get(input.id);
-        if(prior){
-          if(prior.targetUserId!==input.targetUserId||prior.issuerId!==input.actorId||prior.createFingerprint!==input.fingerprint)
-            conflict("measure ID belongs to a different request");
-          return {id:input.id,version:1};
-        }
-        manager(input.actorId);assertUserMeasureAdminRestrictionsAuthority(issuerLevel,input.restrictions);requireFuture(input.expiresAt);
+        manager(input.actorId);
+        if(measures.has(input.id))conflict("Synthetic measure ID conflict");
+        assertUserMeasureAdminRestrictionsAuthority(issuerLevel,input.restrictions);requireFuture(input.expiresAt);
         const row:Measure={id:input.id,targetUserId:input.targetUserId,issuerId:input.actorId,floor:issuerLevel,
           createdAt:clock(),expiresAt:input.expiresAt,liftedAt:null,version:1,reason:input.reason,latestChangeReason:null,
-          restrictions:[...input.restrictions],createFingerprint:input.fingerprint};
+          restrictions:[...input.restrictions]};
         store(row);record(input.actorId,row,"measure.created",input.reason,null);
         return {id:row.id,version:1};
       },
@@ -171,11 +160,7 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
       async lift(input){return changeOrLift(input,"measure.lifted");},
       async submitAppeal(input) {
         admit(input.actorId);const row=rowFor(input.measureId);own(input.actorId,row);
-        const prior=appeals.get(input.id);
-        if(prior){
-          if(prior.measureId!==row.id||prior.appellantId!==input.actorId||prior.body!==input.body)conflict("appeal ID already committed");
-          return {id:prior.id,measureId:row.id,ordinal:prior.ordinal};
-        }
+        if(appeals.has(input.id))conflict("Synthetic appeal ID conflict");
         requireActive(row);
         const list=appealsFor(row.id),ordinal=(list.at(-1)?.ordinal??0)+1;
         if(ordinal>3||list.length>=3||list.some(a=>a.status==="pending"))conflict("appeal quota exhausted or pending");
@@ -189,18 +174,14 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
         const appeal=appeals.get(input.appealId);
         if(!appeal||appeal.measureId!==row.id||appeal.appellantId!==row.targetUserId)return notFound("appeal does not belong to measure");
         const result=(version:number)=>({appealId:appeal.id,measureId:row.id,outcome:input.outcome,version,remedy:input.remedy});
-        const prior=replay(row.id,input.operationId,input.actorId,"measure.appealResolved",input.fingerprint);
-        if(prior!==undefined)return result(prior);
         manager(input.actorId);requireActive(row);
         if(row.version!==input.expectedVersion||appeal.status!=="pending")conflict("measure or appeal changed");
-        const common={measureId:row.id,operationId:input.operationId,actorId:input.actorId,expectedVersion:input.expectedVersion,
-          reason:input.explanation,fingerprint:input.fingerprint};
+        const common={expectedVersion:input.expectedVersion,reason:input.explanation};
         const after=input.outcome==="rejected"?row:transition(row,input.remedy==="change"?
           {...common,restrictions:input.restrictions!,expiresAt:input.expiresAt}:common,issuerLevel,true);
         appeals.set(appeal.id,{...appeal,status:input.outcome,resolvedAt:clock().toISOString(),explanation:input.explanation,remedy:input.remedy});
         if(after!==row)store(after,appeal.id);
-        record(input.actorId,after,"measure.appealResolved",input.explanation,copyState(row),{operationId:input.operationId,
-          fingerprint:input.fingerprint,appealId:appeal.id,outcome:input.outcome,...(input.remedy?{remedy:input.remedy}:{})});
+        record(input.actorId,after,"measure.appealResolved",input.explanation,copyState(row),{appealId:appeal.id,outcome:input.outcome,...(input.remedy?{remedy:input.remedy}:{})});
         return result(after.version);
       },
     };
