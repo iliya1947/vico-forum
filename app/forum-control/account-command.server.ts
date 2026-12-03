@@ -81,7 +81,9 @@ export function publicAccountPreconditions(step: PreparedStep, op: AccountWriteT
       values.revision = state.revision;
       values.roleSlug = f.role.slug;
       values.currentDisplayName = f.role.displayName;
-      if (op !== "rename_custom_role") values.assignmentCount = f.assignments;
+      if (op !== "rename_custom_role") values.explicitAssignmentCount = f.assignments;
+      if (op === "replace_role_grants")
+        values.appliesToImplicitDefaultRoleUsers = f.role.slug === "user" && f.role.isSystem === true;
       if (op !== "rename_custom_role") values.currentGrants = list(f.role.grants);
       break;
     case "assign_user_role":
