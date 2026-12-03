@@ -57,3 +57,5 @@
 24. 03.12.2026 — Мира завершила независимую верификацию final-review findings Марка по #399 (`8dc33a0d...`): M-01–M-07 подтверждены 7/7 как дефекты текущей задачи. M-07 уточнён: 57 read tools, 22 имеют positive connected call, 35 отсутствуют. Final #399 остаётся HOLD до aggregate correction cycle.
 
 25. 03.12.2026 — Business-Лёва завершил техническую эскалацию всего U5 F07–F09 от candidate Ады `38d8765` и передал Business-Мире stable exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`. F09 runtime cause установлена локально; полный connected F03 PASS, PG suite 126 files / 2094 tests PASS, остальные проверки и initial failures/reruns зафиксированы в [U5 result](stages/user-ai/U5-RESULT.md#correction-3). Код и подробный service report опубликованы с разрешения владельца. U5 coordinator checkpoint pending; U6 blocked.
+
+25. 03.12.2026 — после полного coordinator source review final correction #399 остался один confirmed current-task defect FC-F01 (>200 attachments делают допустимый post непроходимым через `read_topic`). FC-F01 оформлен отдельным bounded correction package и назначен Лене; CI/acceptance не запускались.
