@@ -3,10 +3,10 @@
 ## Активное назначение
 
 - Служебный PR #369, **не merge**. Канонический технический план — PLAN.md.
-- **Мира: final exact-head execution gates** [#373](https://github.com/iliya1947/vico-forum/pull/373), stable exact **`e5159bc6a460da04813ba8ed52717d9a05602ca9`**, target `main`.
+- **Final coordinator PASS:** [#373](https://github.com/iliya1947/vico-forum/pull/373) stable exact **`e5159bc6a460da04813ba8ed52717d9a05602ca9`**. Next gate: independent whole-feature review by an eligible reviewer other than Leva.
 - Лёва завершил единый final stacked assembly + final author self-check. Это не independent review и не final coordinator PASS.
 - Final head содержит accepted P0–P5 и current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. Все 22 main-only commits сохранены; product tree идентичен accepted top P5, process/error-log files — main.
-- Whole-feature source/blast-radius review **5/5 PASS**; current-task findings **0**. One external current-Stage UI/UX observation remains classified outside #369. Implementation head stays frozen. Fresh final #373 GitHub CI/acceptance have not yet been launched.
+- Whole-feature source/blast-radius review **5/5 PASS**; current-task findings **0**. Final CI `47051573467` SUCCESS (checks/database), final UI-preview acceptance `47051573630` SUCCESS 7/7, and all 20 applicable connected acceptance workflows SUCCESS. One external current-Stage UI/UX observation remains outside #369. Implementation head stays frozen for independent review.
 
 ## Принятые bounded checkpoints (архивные stage heads)
 
@@ -32,6 +32,6 @@ Intermediate PRs closed automatically by GitHub as their accepted heads entered 
 
 ## Следующий шаг и оставшийся маршрут
 
-Whole-feature source/blast-radius review of the **entire #373 head is complete: 5/5 PASS, open current-task findings 0**. Next: fresh exact-head `run:ci` / `run:acceptance` on unchanged `e5159bc6…` → if both fully PASS, coordinator PASS → independent whole-feature reviewer **other than Leva** → owner merge → P6 actual deployed Pages/source-SHA smoke and separate documentation closeout.
+Whole-feature coordinator cycle is **PASS** on unchanged #373 exact `e5159bc6…`: source review 5/5, CI `47051573467` SUCCESS, UI-preview acceptance `47051573630` SUCCESS 7/7, all 20 applicable connected acceptance workflows SUCCESS, open current-task findings 0. Main later moved by one process-log-only commit (`AGENT_LOGIC_ERRORS.md`); per current AGENTS this does not invalidate the implementation cycle. Next: independent whole-feature reviewer **other than Leva** on the same implementation head → owner merge → P6 actual deployed Pages/source-SHA smoke and separate documentation closeout.
 
 No production/Stage-6 activation. Служебный #369 никогда не merge. Final independent reviewer cannot be Leva (P4/P5 author and assembler).
