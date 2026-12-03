@@ -183,13 +183,25 @@ export default {
           let recoveryAttempted = false;
           const started = Date.now();
           let outcome: Record<string, unknown>;
-          try { outcome = await transport(source, "request", input); }
-          catch (error) {
+          try {
+            outcome = await transport(source, "request", input);
+            // Local fault injection after the first response is lost; no
+            // second request or status poll is made inside this call.
+            if (source.headers.get("X-Fixture-Initial-Response-Loss") === secret) throw new Error("Fixture initial response loss");
+          }
+          catch {
             // Even if the first response disappeared, the request and task
             // IDs are known. The canonical command ID may not be known yet.
             // Return correlation, never manufacture a fresh dispatch.
-            if (!isTopicFlagWriteTool(tool) || !isRecord(args) || typeof args.taskId !== "string") throw error;
-            return { requestId, taskId: args.taskId, op: tool,
+            if (isTopicFlagWriteTool(tool)) {
+              if (!isRecord(args) || typeof args.taskId !== "string") throw new Error("Missing write task identity");
+              return { requestId, taskId: args.taskId, op: tool,
+                status: "outcome-unknown", code: "transport-unavailable" };
+            }
+            // Registration is not proven. The original UUID is still the
+            // only legitimate correlation for status-only reconciliation.
+            return { requestId,
+              ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
               status: "outcome-unknown", code: "transport-unavailable" };
           }
           // Bounded synchronous tool wait; the separate status tool continues
