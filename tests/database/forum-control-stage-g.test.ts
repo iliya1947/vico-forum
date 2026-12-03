@@ -547,6 +547,12 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(valid.status).toBe("read-ok");
     const sameChange = await plan("inspect_change_measure", { measureId, restrictions: ["replies.create"], expiresAt: null, reason: "Admitted no-op" });
     expect(sameChange.status).toBe("read-ok");
+    const first = await plan("inspect_change_measure", { measureId, restrictions: ["topics.create"], expiresAt: null, reason: "Same remedy" });
+    if (first.status !== "read-ok" || valid.status !== "read-ok" || sameChange.status !== "read-ok") throw new Error("Inspection missing");
+    expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [first.result.inspectionId, valid.result.inspectionId] }] }))
+      .toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
+    expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [sameChange.result.inspectionId, valid.result.inspectionId] }] }))
+      .toMatchObject({ status: "read-ok" });
     expect((await db.query("select status from user_measure_appeals where id=$1", [appealId])).rows[0].status).toBe("pending");
     expect((await db.query("select version from user_measures where id=$1", [measureId])).rows[0].version).toBe(1);
     expect((await db.query("select count(*)::int n from admin_history")).rows[0].n).toBe(historyBefore);
@@ -596,6 +602,12 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     const plan = planning(), measureId = await createMeasure(), appealId = crypto.randomUUID();
     await webMeasures.submitAppeal({ actorId: target, measureId, id: appealId, body: "Pending appeal" });
     // Boundary fixture: exercising billions of native updates is not needed.
+    await db.query("update user_measures set version=2147483646 where id=$1", [measureId]);
+    const change = await plan("inspect_change_measure", { measureId, restrictions: ["topics.create"], expiresAt: null, reason: "Last change" });
+    const lift = await plan("inspect_lift_measure", { measureId, reason: "Last lift" });
+    if (change.status !== "read-ok" || lift.status !== "read-ok") throw new Error("Boundary inspection missing");
+    expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [change.result.inspectionId, lift.result.inspectionId] }] }))
+      .toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
     await db.query("update user_measures set version=2147483647 where id=$1", [measureId]);
     expect(await plan("inspect_change_measure", { measureId, restrictions: ["replies.create"], expiresAt: null, reason: "Exhausted" })).toMatchObject({ status: "conflict" });
     expect(await plan("inspect_lift_measure", { measureId, reason: "Exhausted" })).toMatchObject({ status: "conflict" });
@@ -603,8 +615,14 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(await plan("inspect_resolve_measure_appeal", { ...appeal, outcome: "accepted", remedy: "lift" })).toMatchObject({ status: "conflict" });
     expect(await plan("inspect_resolve_measure_appeal", { ...appeal, outcome: "rejected", remedy: null })).toMatchObject({ status: "read-ok" });
     const registration = await new PostgresRegistrationSettingsRepository(pool).read();
-    await db.query("update forum_registration_settings set version=2147483647 where id=1");
+    await db.query("update forum_registration_settings set version=2147483646 where id=1");
     try {
+      const google = await plan("inspect_set_google_registration", { enabled: !registration.googleRegistrationEnabled });
+      const email = await plan("inspect_set_email_registration", { enabled: !registration.emailRegistrationEnabled });
+      if (google.status !== "read-ok" || email.status !== "read-ok") throw new Error("Boundary inspection missing");
+      expect(await plan("prepare_task", { mode: "compound", targets: [{ steps: [google.result.inspectionId, email.result.inspectionId] }] }))
+        .toMatchObject({ status: "conflict", code: "incompatible-task-sequence" });
+      await db.query("update forum_registration_settings set version=2147483647 where id=1");
       expect(await plan("inspect_set_google_registration", { enabled: !registration.googleRegistrationEnabled })).toMatchObject({ status: "conflict" });
       expect(await plan("inspect_set_email_registration", { enabled: !registration.emailRegistrationEnabled })).toMatchObject({ status: "conflict" });
       expect(await plan("inspect_set_google_registration", { enabled: registration.googleRegistrationEnabled })).toMatchObject({ status: "read-ok" });
