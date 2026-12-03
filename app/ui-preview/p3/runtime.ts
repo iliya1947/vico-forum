@@ -101,7 +101,9 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       createElement(RootComponent), createElement(ScrollRestoration, {
         getKey: getScrollKey, storageKey: "vico-preview-scroll-positions",
       }));
-    transport.configure(routes, modules);
+    const resourceRoutes = attachP3RequestLifecycle(
+      createPreviewDataRoutes(routeManifest, modules, true, () => url.origin, "resource"), flow, url.origin);
+    transport.configure(resourceRoutes, modules);
     router = createMemoryRouter(routes, {
       initialEntries: [initialPath],
       getContext: () => new RouterContextProvider(),
