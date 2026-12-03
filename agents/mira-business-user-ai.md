@@ -279,3 +279,21 @@ Business-Мира created the stacked U6 implementation setup after U5 PASS:
 5. implementation owner — Business-Лёва; Business-Мира remains coordinator;
 6. U6 external provider/production activation remains prohibited without separate owner/Stage-6 permission.
 
+
+
+## U6 checkpoint 1 — HOLD / correction
+
+Implementation PR: **#419**  
+Accepted U5 base: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`  
+Reviewed exact head: `b489686e8103c661e510759e1a452e098959ca80`  
+[Coordinator review](../stages/user-ai/U6-REVIEW.md)
+
+Business-Мира completed the full available U6 source/contract checkpoint before coordinator CI/acceptance. All 15 U6 changed paths, cumulative U1–U6 inventory, D-25–D-32, PLAN/U6 operations and reverse consumers were checked. Decision: **HOLD**.
+
+1. **U6-F01 OPEN:** #419 contains a real but unrelated AUTH-04 email-change verification correction. The defect existed in accepted U5 and is not required for User AI U6 correctness. Remove the production/test auth correction from bounded U6; retain its diagnosis for separate routing.
+2. **U6-F02 OPEN:** the shared translation bridge has exact provider-attempt occurrence identity but no stable logical translation-task fence. Retry after a timeout can overlap an unresolved physical call, while reuse of one occurrence would block a legitimate retry after known settlement. Add logical task scope + exact attempt fencing, guaranteed settlement lifetime and provider/real-PG regressions for unknown→retry, known-settled→retry, duplicate attempt, rotation and concurrency/charge invariants.
+3. Hebrew mute/current-topic correction, 66-query RU/HE/EN synthetic corpus, no-egress/currentness/downgrade checks and shared account reserve were source-reviewed; no additional confirmed U6 source defect was found in the completed available pass.
+4. Author local runtime evidence is not coordinator PASS. Coordinator CI/database/connected acceptance was **not launched** because source findings remain open.
+5. Live Cloudflare/Neon account state, model quality/cost/token framing and deployed behavior remain external Stage-6 gates. **Информация не проверена.**
+6. One aggregate U6-F01/F02 correction is assigned to **Business-Лёва**. No partial handoff. After a new stable exact #419 head and complete author source/blast-radius self-check, Business-Мира repeats the entire U6 checkpoint.
+7. External provider/binding/secret/cron/traffic remains prohibited without separate owner permission. Business-Лёва cannot be final independent whole-feature reviewer.
