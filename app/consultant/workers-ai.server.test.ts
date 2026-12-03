@@ -361,12 +361,64 @@ describe("Workers AI hard boundary", () => {
   });
 
   it("reuses the existing translation adapter through the same account admission", async () => {
-    const t = setup(vi.fn(async () => ({ translated_text: "שלום" })));
-    const runner = t.provider.translationRunner("translation-occurrence", { verified: true, maxSourceBytes: 100, microNeurons: 50_000 }, async () => true);
+    const lifetime: Promise<void>[] = [];
+    const t = setup(vi.fn(async () => {
+      expect(lifetime).toHaveLength(2); // Outer work + actual physical settlement.
+      return { translated_text: "שלום" };
+    }));
+    const provider = new WorkersAiProvider({ run: t.run }, policy, "synthetic-secret-that-is-at-least-32-bytes",
+      t.admission, null, t.authorize, undefined, work => { lifetime.push(work); });
+    const runner = provider.translationRunner({ task: "translation-task", attempt: "attempt-one" }, { verified: true, maxSourceBytes: 100, microNeurons: 50_000 }, async () => true);
     const translator = new CloudflareM2m100TranslationProvider(runner);
     const result = await translator.translate({ domain: "ui", source: "Hello", sourceLocale: "en", targetLocale: "he", messageKind: "plain", operation: "plain" });
     expect(result.value).toBe("שלום");
     expect(vi.mocked(t.admission.reserve).mock.calls[0][0]).toMatchObject({ purpose: "translation", microNeurons: 50_000, subjectKey: null });
     expect(t.admission.beginTurn).not.toHaveBeenCalled();
+    await Promise.all(lifetime);
+  });
+
+  it("separates stable translation-task scope from exact attempt and document scope", async () => {
+    const t = setup(vi.fn(async () => ({ translated_text: "שלום" })));
+    const lifetime: Promise<void>[] = [];
+    const provider = new WorkersAiProvider({ run: t.run }, policy, "synthetic-secret-that-is-at-least-32-bytes",
+      t.admission, null, t.authorize, undefined, work => { lifetime.push(work); });
+    const input = { text: "Hello", source_lang: "en", target_lang: "he" };
+    const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 50_000 };
+    for (const attempt of ["attempt-a", "attempt-b", "attempt-a"]) {
+      await provider.translationRunner({ task: "canonical-task", attempt }, envelope, async () => true)
+        .run("@cf/meta/m2m100-1.2b", input);
+    }
+    const [first, next, duplicate] = vi.mocked(t.admission.reserve).mock.calls.map(args => args[0]);
+    expect(first.documentKey).toMatch(/^[a-f0-9]{64}$/u);
+    expect(next.documentKey).toBe(first.documentKey);
+    expect(next.occurrenceKey).not.toBe(first.occurrenceKey);
+    expect(duplicate.occurrenceKey).toBe(first.occurrenceKey);
+    expect(JSON.stringify(first)).not.toMatch(/canonical-task|attempt-a/);
+    await provider.translationRunner({ task: "other-task", attempt: "attempt-a" }, envelope, async () => true)
+      .run("@cf/meta/m2m100-1.2b", input);
+    expect(vi.mocked(t.admission.reserve).mock.calls[3][0].documentKey).not.toBe(first.documentKey);
+    expect(vi.mocked(t.admission.reserve).mock.calls[3][0].occurrenceKey).not.toBe(first.occurrenceKey);
+    t.run.mockResolvedValueOnce({ data: [{ embedding: vector }] });
+    await provider.embed([{ kind: "title", locale: "en", text: "OAuth" }],
+      { occurrence: "canonical-task", attempt: "attempt-a", revalidate: async () => true });
+    expect(vi.mocked(t.admission.reserve).mock.calls[4][0].documentKey).not.toBe(first.documentKey);
+    await Promise.all(lifetime);
+  });
+
+  it("fails closed without settlement lifetime and before egress if registration throws", async () => {
+    const t = setup(vi.fn(async () => ({ translated_text: "שלום" })));
+    const context = { task: "canonical-task", attempt: "attempt-a" };
+    const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 50_000 };
+    const input = { text: "Hello", source_lang: "en", target_lang: "he" };
+    await expect(t.provider.translationRunner(context, envelope, async () => true)
+      .run("@cf/meta/m2m100-1.2b", input)).rejects.toThrow();
+    expect(t.admission.reserve).not.toHaveBeenCalled();
+    const provider = new WorkersAiProvider({ run: t.run }, policy, "synthetic-secret-that-is-at-least-32-bytes",
+      t.admission, null, t.authorize, undefined, () => { throw new Error("Synthetic lifetime failure"); });
+    await expect(provider.translationRunner(context, envelope, async () => true)
+      .run("@cf/meta/m2m100-1.2b", input)).rejects.toThrow();
+    expect(t.admission.reserve).toHaveBeenCalledOnce();
+    expect(t.admission.complete).toHaveBeenCalledOnce();
+    expect(t.run).not.toHaveBeenCalled();
   });
 });

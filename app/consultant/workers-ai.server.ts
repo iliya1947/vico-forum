@@ -15,6 +15,7 @@ export interface GroundedInput {
   evidence: readonly { id: string; text: string }[];
 }
 export interface GroundedOutput { text: string; evidenceIds: string[] }
+export interface TranslationAttemptContext { task: string; attempt: string }
 const encoder = new TextEncoder();
 export function utf8Prefix(text: string, maximum: number): string {
   let result = "", size = 0;
@@ -181,14 +182,15 @@ export class WorkersAiProvider {
     return this.finishPromise;
   }
 
-  private hold(work: Promise<unknown>): void {
+  private hold(work: Promise<unknown>, required = false): boolean {
     const settled = work.then(() => undefined, () => undefined);
-    try { this.keepAlive?.(settled); }
-    catch { /* A terminated Worker cannot release the durable unknown marker. */ }
+    if (!this.keepAlive) return !required;
+    try { this.keepAlive(settled); return true; }
+    catch { return !required; /* No translation dispatch without registration. */ }
   }
 
   private async call(model: string, payload: Record<string, unknown>, inputTokens: number, outputTokens: number,
-    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal, documentAttempt?: string): Promise<unknown> {
+    purpose: UserAiPurpose, occurrence: string, revalidate: () => Promise<boolean>, query = "", approvedMicroNeurons?: number, lookupSignal?: AbortSignal, workAttempt?: string): Promise<unknown> {
     let started = false;
     let reserved = false;
     let mayOwnReservation = false;
@@ -204,11 +206,12 @@ export class WorkersAiProvider {
       if ((purpose === "query" || purpose === "generation") && !ids) return null;
       account = ids?.account ?? await this.identity("account");
       identityKeyProof = ids?.identityKeyProof ?? await this.identity("namespace");
-      // Each document attempt has its own charge and replay marker, but
-      // every unresolved attempt excludes another in the same document scope.
-      const documentKey = purpose === "document" ? await this.identity("document", occurrence) : null;
-      occurrenceKey = purpose === "document"
-        ? await this.identity("call", purpose, occurrence, documentAttempt)
+      // The existing opaque document_key column also stores translation-task
+      // scopes. Domain and purpose separation preserve document identities.
+      const scoped = purpose === "document" || purpose === "translation";
+      const documentKey = scoped ? await this.identity(purpose === "document" ? "document" : "translation-task", occurrence) : null;
+      occurrenceKey = scoped
+        ? await this.identity("call", purpose, occurrence, workAttempt)
         : await this.identity("call", purpose, ids?.turn ?? occurrence);
       // Prices in neurons per million tokens equal micro-neurons per token.
       const microNeurons = approvedMicroNeurons ?? Math.ceil(inputTokens * (model === USER_AI_EMBEDDING_MODEL ? 154 : 9091) + outputTokens * 27273);
@@ -229,9 +232,9 @@ export class WorkersAiProvider {
       // Admission and dispatch authorization can wait for locks. Revalidate
       // current authorization/source AFTER both, immediately before egress.
       if (!await revalidate() || !await this.current() || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted) return null;
-      started = true;
       const admittedAccount = account, admittedOccurrence = occurrenceKey, admittedProof = identityKeyProof;
-      const result = Promise.resolve().then(() => this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
+      let dispatchPermitted = false;
+      const result = Promise.resolve().then(() => !dispatchPermitted || this.turnClosed || this.requestSignal?.aborted || lookupSignal?.aborted ? null : this.binding.run(model, payload));
       // A timeout is not proof of provider cancellation. Hold concurrency until
       // the binding settles; a crashed Worker leaves an explicit unknown marker.
       const complete = () => this.reconcileKnown(purpose, () =>
@@ -243,7 +246,15 @@ export class WorkersAiProvider {
       // Keep the actual settlement continuation alive after the UX response.
       // If the Worker still dies/cancels, the durable unknown marker is not
       // released. Neither a timer nor waitUntil is proof of cancellation.
-      this.hold(settled);
+      if (!this.hold(settled, purpose === "translation")) {
+        // Registration failed before binding.run could start. Settle only
+        // this owned, provably undispatched reservation; keep its charge.
+        await settled;
+        mayOwnReservation = false;
+        return null;
+      }
+      started = true;
+      dispatchPermitted = true;
       return await Promise.race([settled, new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), USER_AI_TIMEOUT_MS); })]);
     } catch (error) {
       if (purpose === "document" && !reserved) {
@@ -264,14 +275,16 @@ export class WorkersAiProvider {
   }
 
   /** Reuse the existing translation adapter and its data/capability policy.
-   * The occurrence comes from the canonical translation attempt. A separate
+   * Stable task identity and exact attempt come from the canonical job. A separate
    * verified M2M100 cost envelope is mandatory; generation prices are not
    * silently reused for translation. Stage 6 must wire all account consumers
    * through this same admission before enabling User AI. */
-  translationRunner(occurrence: string, envelope: { verified: boolean; maxSourceBytes: number; microNeurons: number },
+  translationRunner(context: TranslationAttemptContext, envelope: { verified: boolean; maxSourceBytes: number; microNeurons: number },
     revalidate: () => Promise<boolean>): CloudflareWorkersAiRunner {
     return { run: async (model, input) => {
-      if (model !== CLOUDFLARE_M2M100_MODEL || envelope.verified !== true || !occurrence || occurrence.length > 256 ||
+      if (model !== CLOUDFLARE_M2M100_MODEL || envelope.verified !== true || !context ||
+          [context.task, context.attempt].some(value => typeof value !== "string" || !value.trim() || value.length > 256) ||
+          typeof this.keepAlive !== "function" ||
           !Number.isSafeInteger(envelope.maxSourceBytes) || envelope.maxSourceBytes <= 0 || envelope.maxSourceBytes > 8000 ||
           !Number.isSafeInteger(envelope.microNeurons) || envelope.microNeurons <= 0 ||
           encoder.encode(input.text).length > envelope.maxSourceBytes) {
@@ -279,7 +292,7 @@ export class WorkersAiProvider {
       }
       const work = this.call(CLOUDFLARE_M2M100_MODEL, {
         text: input.text, source_lang: input.source_lang, target_lang: input.target_lang,
-      }, 0, 0, "translation", occurrence, revalidate, "", envelope.microNeurons);
+      }, 0, 0, "translation", context.task, revalidate, "", envelope.microNeurons, undefined, context.attempt);
       this.hold(work);
       const result = await work;
       if (result === null) throw new TranslationExecutionFailure("retryable", "provider-rate-limited", "Workers AI allowance unavailable");

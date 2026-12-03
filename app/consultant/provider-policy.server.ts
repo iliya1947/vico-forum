@@ -49,7 +49,8 @@ export interface ProviderReservation {
   accountKey: string;
   identityKeyProof: string;
   occurrenceKey: string;
-  /** Stable pseudonymous document generation scope, not an attempt or user ID. */
+  /** Legacy document_key column: stable document-generation OR translation-task
+   * scope, purpose/domain separated. Never an attempt, payload or user ID. */
   documentKey: string | null;
   /** Random invocation ownership, independent of the durable dedupe identity. */
   ownerToken: string;

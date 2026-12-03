@@ -22,21 +22,26 @@ export function approvedWorkersAiConfig(env: unknown) {
 }
 
 /** Inactive until an approved translation consumer explicitly supplies its
- * canonical attempt and cost envelope. Uses the SAME account/identity store
+ * stable canonical task, exact attempt, event lifetime and cost envelope.
+ * Uses the SAME account/identity store
  * as User AI; disabling Consultant must not disable the translation reserve.
  * No job consumer, binding, scheduler or content capability is enabled here.
  */
 export function createAccountTranslationProvider(env: unknown, connection: string, input: {
-  occurrence: string;
+  task: string;
+  attempt: string;
   envelope: { verified: boolean; maxSourceBytes: number; microNeurons: number };
   revalidate: () => Promise<boolean>;
   dataPolicy?: TranslationProviderDataPolicy;
-  keepAlive?: (task: Promise<void>) => void;
+  /** The real Worker/Queue execution context; register before physical egress.
+   * If the event is killed, durable unknown fencing must remain in place. */
+  lifetime: { waitUntil(task: Promise<void>): void };
 }): CloudflareM2m100TranslationProvider | null {
   const config = approvedWorkersAiConfig(env);
-  if (!config) return null;
+  if (!config || typeof input?.lifetime?.waitUntil !== "function") return null;
+  const keepAlive = input.lifetime.waitUntil.bind(input.lifetime);
   const account = new WorkersAiProvider(config.binding, config.policy, config.identityKey,
-    createHyperdriveUserAiAdmission(connection, config.policy), null, input.revalidate, undefined, input.keepAlive);
+    createHyperdriveUserAiAdmission(connection, config.policy), null, input.revalidate, undefined, keepAlive);
   return new CloudflareM2m100TranslationProvider(
-    account.translationRunner(input.occurrence, input.envelope, input.revalidate), input.dataPolicy);
+    account.translationRunner({ task: input.task, attempt: input.attempt }, input.envelope, input.revalidate), input.dataPolicy);
 }

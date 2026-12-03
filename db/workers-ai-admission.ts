@@ -159,7 +159,7 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
     if (!key(r.identityKeyProof) || !key(r.occurrenceKey) || !owner(r.ownerToken) || (r.subjectKey !== null && !key(r.subjectKey)) ||
         (r.consultationKey !== null && !key(r.consultationKey)) || (r.turnKey !== null && !key(r.turnKey)) ||
         !["query", "document", "generation", "translation"].includes(r.purpose) ||
-        (r.purpose === "document" ? !key(r.documentKey) : r.documentKey !== null) ||
+        (["document", "translation"].includes(r.purpose) ? !key(r.documentKey) : r.documentKey !== null) ||
         !Number.isSafeInteger(r.microNeurons) || r.microNeurons <= 0 || r.microNeurons > this.policy.dailyMicroNeurons ||
         (["query", "generation"].includes(r.purpose)
           ? !r.subjectKey || !r.consultationKey || !r.turnKey || !owner(r.turnOwnerToken)
@@ -184,7 +184,7 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
         // The account lock serializes this check with reservation and
         // settlement. A new claim cannot overlap an unknown prior attempt.
         const pending = await tx.execute(sql`SELECT 1 FROM workers_ai_attempts
-          WHERE account_key=${r.accountKey} AND purpose='document'
+          WHERE account_key=${r.accountKey} AND purpose=${r.purpose}
             AND document_key=${r.documentKey} AND completed_at IS NULL LIMIT 1`);
         if (pending.rows.length) return false;
       }

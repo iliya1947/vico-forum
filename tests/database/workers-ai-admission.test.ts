@@ -24,7 +24,7 @@ const token = (identity: string) => "00000000-0000-4000-8000-" + identity.slice(
 const request = (id: number, purpose: ProviderReservation["purpose"] = "document", cost = 10): ProviderReservation => ({
   accountKey: account, identityKeyProof: proof, occurrenceKey: k(id), ownerToken: token(k(id)),
   turnOwnerToken: null, subjectKey: null, consultationKey: null, turnKey: null,
-  documentKey: purpose === "document" ? k(id + 10000) : null, purpose, microNeurons: cost,
+  documentKey: ["document", "translation"].includes(purpose) ? k(id + 10000) : null, purpose, microNeurons: cost,
 });
 const interactive = (id: number, cost = 10): ProviderReservation => ({ ...request(id, "query", cost), subjectKey: subject, consultationKey: consultation, turnKey: turn, turnOwnerToken: token(turn) });
 async function counters() { return (await pool.query("select * from workers_ai_budget where account_key=$1", [account])).rows[0]; }
@@ -419,8 +419,9 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
       } };
     }
     const a = binding(() => { callsA++; }), b = binding(() => { callsB++; });
+    const lifetime: Promise<void>[] = [];
     function instance(providerBinding: WorkersAiBinding, actor: string | null) {
-      return new WorkersAiProvider(providerBinding, p, stableKey, new WorkersAiAdmissionStore(db, p), actor, async () => true);
+      return new WorkersAiProvider(providerBinding, p, stableKey, new WorkersAiAdmissionStore(db, p), actor, async () => true, undefined, work => { lifetime.push(work); });
     }
     const first = instance(a, "ordinary-actor");
     first.bindTurn("consultation-a", "turn-a");
@@ -444,8 +445,8 @@ describe("U5 provider lifecycle through real PostgreSQL admission", () => {
     const envelope = { verified: true, maxSourceBytes: 100, microNeurons: 1000 };
     const translation = { text: "Hello", source_lang: "en", target_lang: "he" };
     const model = "@cf/meta/m2m100-1.2b";
-    const translationA = instance(a, null).translationRunner("translation-occurrence", envelope, async () => true);
-    const translationB = instance(b, null).translationRunner("translation-occurrence", envelope, async () => true);
+    const translationA = instance(a, null).translationRunner({ task: "translation-task", attempt: "translation-occurrence" }, envelope, async () => true);
+    const translationB = instance(b, null).translationRunner({ task: "translation-task", attempt: "translation-occurrence" }, envelope, async () => true);
     expect(await translationA.run(model, translation)).toEqual({ translated_text: "Synthetic translation" });
     await expect(translationB.run(model, translation)).rejects.toThrow();
     expect(callsA).toBe(3); expect(callsB).toBe(0);
@@ -495,9 +496,10 @@ describe("U5-F06 real PostgreSQL reconciliation, no inference retry or refund", 
         : model === USER_AI_GENERATION_MODEL ? generationOutput : { translated_text: "Synthetic translation" };
     } };
     const interactivePurpose = purpose === "query" || purpose === "generation";
+    const lifetime: Promise<void>[] = [];
     const instance = (admission: UserAiAdmission, id = "first") => {
       const provider = new WorkersAiProvider(binding, providerPolicy, stableKey, admission,
-        interactivePurpose ? "actor" : null, async () => true);
+        interactivePurpose ? "actor" : null, async () => true, undefined, work => { lifetime.push(work); });
       if (purpose === "generation") provider.bindTurn("fault-consultation", "fault-turn-" + id);
       return provider;
     };
@@ -515,7 +517,7 @@ describe("U5-F06 real PostgreSQL reconciliation, no inference retry or refund", 
         if (successful) expect(await work).toEqual(vector);
         else await expect(work).rejects.toThrow();
       } else {
-        const work = provider.translationRunner("fault-translation-" + id, envelope, async () => true).run("@cf/meta/m2m100-1.2b", translation);
+        const work = provider.translationRunner({ task: "fault-translation-task-" + id, attempt: "attempt-one" }, envelope, async () => true).run("@cf/meta/m2m100-1.2b", translation);
         if (successful) expect(await work).toEqual({ translated_text: "Synthetic translation" });
         else await expect(work).rejects.toThrow();
       }
