@@ -85,3 +85,35 @@ Reviewed the complete production/shared-neutral-seam surface: **150 changed file
 - No permission/RBAC, schema, migration, production runtime composition, external-provider activation or product-scope expansion was introduced by these shared changes.
 
 **Part 2/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observation remains 1 from part 1. No CI/acceptance launched. No correction handoff before all five parts complete.**
+
+## Coordinator whole-feature review — part 3/5 PASS
+
+Stable #373 exact remained `e5159bc6a460da04813ba8ed52717d9a05602ca9`.
+
+Reviewed P0–P1 route/runtime/transport foundation against the canonical PLAN and current route tree.
+
+### Route graph / Framework adaptation
+- `createPreviewRouteManifest()` derives the tree from the actual `app/routes.ts`, preserves IDs/path/index/case sensitivity and rejects missing/outside files, duplicate IDs and invalid index children.
+- The P1 virtual module automatically imports every generated current route; P0 alone uses an explicitly bounded diagnostic subset. No P1 handwritten feature route registry exists.
+- Build-time route-export inspection fails closed for unsupported Framework runtime exports (`clientLoader`, `clientMiddleware`, `HydrateFallback`, unknown exports) and permits only the known helper exports on their owning route.
+- Data Router adaptation preserves original loaders/actions/clientActions/middleware/ErrorBoundary/handle/shouldRevalidate. Framework component and error-boundary props are bridged without replacing the original route components/handlers.
+
+### Request/context/action/resource transport
+- Screen navigation/action/fetcher/resource requests obtain fresh `RouterContextProvider` instances; clientAction and its serverAction share the same action context, while concurrent requests remain isolated.
+- Action normalization rewrites only the synthetic Memory Router request target to the hosted origin and fills a missing non-GET Origin; an explicitly supplied foreign Origin is preserved and therefore still fails the production same-origin guard.
+- Current screen loaders use `request.url` for query/path/cursor parsing rather than origin authority. The only production same-origin authority examined is the mutation/resource guard, so direct loader passthrough does not currently change security or product behavior.
+- P1 resource discovery comes from loaded generated resource modules, not URL allowlists. `/api/*` is a concrete generated route; unknown current API paths stay inside the real catch-all handler and cannot fall through to Pages.
+- Local fetch preserves Response/data status+headers, HEAD behavior, middleware, method guards and redirect modes; external redirects/fetches are denied. 301/302/303/307/308 follow-up is re-dispatched locally with a 20-hop bound.
+- Abort/dispose/reset is generation-scoped. Pending fetch/XHR is aborted, stale module-captured fetch fails closed after dispose, and reset deliberately preserves the installed fetch/XHR function identities captured by already imported product modules.
+- The XMLHttpRequest shim implements the real editor surface used here (body/headers/text response/upload progress/load/error/abort) and delegates only ordinary static assets to native XHR. Application HTTP remains on the local dispatcher.
+
+### Pages/document/attachment boundaries
+- Pages codec validates virtual paths, actor/scenario and optional opaque build key; duplicate/unknown fields and foreign bases fail closed. Back/Forward/hash, relative Link href, proof-fragment scrubbing and native browser-address restoration are covered by the same codec/adapter boundary.
+- Document adapter reuses production root locale/dir resolution and matched real meta/links exports without mounting a duplicate Framework document.
+- Production attachment URLs stay the original guarded HTTP endpoints. Preview attachment presentation resolves only admitted typed references into mode-specific Blob URLs, rejects unsupported modes/unknown references and revokes URLs on generation disposal.
+- P1 attachment fixture invokes the original upload/list/download handlers with synthetic capabilities, preserving admission, Origin, operation/context isolation, cancellation retirement, private/public byte modes and orphan-reservation semantics. Unsupported capability methods fail loudly rather than simulating success.
+- Browser import graph guard rejects reachable Node/Cloudflare/pg/Hyperdrive infrastructure and emitted external CDN imports.
+
+Potential loader-origin and native-asset escape concerns were explicitly checked against the current route tree/current callers and are not current-task defects: loaders do not trust the Memory Router origin, `/api/*` has a concrete route match, and current application HTTP endpoints do not use the static-asset fallback.
+
+**Part 3/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observation remains 1 from part 1. No CI/acceptance launched. No correction handoff before all five parts complete.**
