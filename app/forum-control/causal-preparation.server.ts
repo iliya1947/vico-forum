@@ -1,5 +1,6 @@
 import { isAccountWriteTool } from "../../db/account-command";
 import { isComplaintWriteTool } from "../../db/complaint-command";
+import { isStructureOperation } from "../../db/forum-structure";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { isDuplicateWriteTool, isVisibilityWriteTool, parseAffectedSignals } from "./pin-command.server";
 import type { PreparedStep } from "./prepared-task.server";
@@ -38,6 +39,16 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
   const needsDetails = new Set<string>();
   const moderation = new Map<string, string | null>();
   const movedTopics = new Map<string, string>();
+  // Only known structural positions are tracked. An unaddressable planned
+  // creation is represented by its inspection, never by a fabricated ID.
+  type KnownPosition = { parent: string | null; position: bigint };
+  const categoryPositions = new Map<string, KnownPosition>();
+  const sectionPositions = new Map<string, KnownPosition>();
+  const appendedCategories: KnownPosition[] = [];
+  const appendedSections: KnownPosition[] = [];
+  const movedSections = new Set<string>();
+  const names = new Map<string, string>();
+  const position = (v: unknown): bigint | undefined => typeof v === "string" && /^\d+$/.test(v) ? BigInt(v) : undefined;
 
   function addAssignment(role: string | null, delta: number) {
     if (role !== null) roleAssignmentDelta.set(role, (roleAssignmentDelta.get(role) ?? 0) + delta);
@@ -98,6 +109,52 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
       }
       // Account deactivation does not invalidate AP-10 operations on a
       // retained target; role/grant changes do not reduce bound Owner authority.
+      continue;
+    }
+
+    if (isStructureOperation(op)) {
+      const category = op.endsWith("category"), id = String(f.resourceId);
+      const positions = category ? categoryPositions : sectionPositions;
+      const appended = category ? appendedCategories : appendedSections;
+      const parent = text(f.parentCategoryId) ?? null, targetParent = text(f.targetCategoryId) ?? null;
+      const before = position(f.beforePosition), neighbor = text(f.neighborId), neighborBefore = position(f.neighborPosition);
+      if (before !== undefined && !positions.has(id)) positions.set(id, { parent, position: before });
+      if (neighbor && neighborBefore !== undefined && !positions.has(neighbor))
+        positions.set(neighbor, { parent, position: neighborBefore });
+      const current = positions.get(id);
+      if (op.startsWith("rename_")) {
+        const nameKey = (category ? "category:" : "section:") + id;
+        const currentName = names.get(nameKey) ?? f.beforeName;
+        if ((currentName !== args.name) !== f.plannedChanged) return true;
+        names.set(nameKey, String(args.name));
+      } else if (op.startsWith("reorder_") && current) {
+        if (!category && (movedSections.has(id) || (neighbor && movedSections.has(neighbor)))) return true;
+        const adjacent = neighbor ? positions.get(neighbor) : undefined;
+        const direction = (p: bigint) => args.direction === "up" ? p < current.position : p > current.position;
+        if (neighbor && (!adjacent || adjacent.parent !== current.parent || !direction(adjacent.position))) return true;
+        // An inserted or relocated known sibling strictly nearer than the
+        // approved neighbor proves that the frozen swap can no longer apply.
+        const nearer = (p: KnownPosition) => p.parent === current.parent && direction(p.position) &&
+          (!adjacent || (args.direction === "up" ? p.position > adjacent.position : p.position < adjacent.position));
+        if (appended.some(nearer) || Array.from(positions.entries()).some(([other, p]) => other !== id && other !== neighbor && nearer(p))) return true;
+        if (neighbor && adjacent) {
+          positions.set(id, { ...current, position: adjacent.position });
+          positions.set(neighbor, { ...adjacent, position: current.position });
+        }
+      } else if (op.startsWith("create_") || op === "reparent_section") {
+        if (op === "reparent_section" && movedSections.has(id)) return true;
+        const append = position(f.appendPosition);
+        if (append !== undefined) {
+          let next = append;
+          for (const p of [...appended, ...positions.values()]) {
+            if (p.parent === targetParent && p.position >= next) next = p.position + 1n;
+          }
+          if (op === "reparent_section") {
+            movedSections.add(id);
+            positions.set(id, { parent: targetParent, position: next });
+          } else appended.push({ parent: targetParent, position: next });
+        }
+      }
       continue;
     }
 
