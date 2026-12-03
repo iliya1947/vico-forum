@@ -114,7 +114,7 @@ export const prepareTaskDescriptor = {
 } as const;
 export const requestStatusDescriptor = {
   name: "read_request_status",
-  description: "Read the existing request status and permitted receipt. Never reissue or resume a mutation.",
+  description: "Read the existing request status and permitted receipt. Unavailable status observation without a verified receipt does not establish the original command outcome. Never reissue or resume a mutation.",
   inputSchema: requestStatusInputSchema, outputSchema: requestStatus,
   ...readToolSecurity,
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
