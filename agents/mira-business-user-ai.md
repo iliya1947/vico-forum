@@ -249,3 +249,22 @@ Initial correction-3 assignment to Ада was superseded on 03.12.2026 by the te
 5. Required handoff back to Business-Мира: actual F09 boundary established in a permitted repository-local runtime; demonstrated cause fixed without timeout inflation; F07/F08 retained/verified; complete connected F03 matrix and whole U1–U5 author source/blast-radius self-check completed as available; one stable exact #416 head.
 6. Business-Мира performs a fresh full exact-head source checkpoint only after that handoff. Coordinator CI/database/U5 connected acceptance only after source-clean. No acceptance is implied by this routing decision.
 
+## U5 final checkpoint 4 — PASS / U6 unblocked
+
+Implementation PR: **#416**  
+Accepted U5 exact head: `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`  
+Accepted U4 base: `f93a602df6634285ab4960151f4fba09e72888cb`  
+[Final U5 review](../stages/user-ai/U5-REVIEW.md)
+
+Business-Мира completed the full exact-head source/contract review before coordinator runtime. No open source finding remained; **U5-F01–F09 CLOSED**.
+
+1. Main CI #10130: SUCCESS. Lint/Typecheck PASS; application **262/262 files / 3521/3521 tests**; production build, UI preview, migration metadata and Drizzle parity PASS.
+2. Database: SUCCESS; **126/126 files / 2094/2094 tests**; retrieval-index 35/35, retrieval-source 3/3; 79-table manifest, runtime privileges/provisioning/credential and built-Worker smokes PASS.
+3. Dedicated U5 connected #4: SUCCESS with full-matrix marker for production composition, privacy, currentness, admission and replay.
+4. All **22 actually executing acceptance workflows SUCCESS**; active=0, failures=0. Skipped duplicate dispatches are not evidence.
+5. Final PR head re-read unchanged at `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`.
+6. #416 stays intermediate stacked draft/no separate merge.
+7. **U6 is unblocked; implementation owner Business-Лёва.** Business-Мира remains coordinator.
+8. External provider/production binding, secrets, cron and traffic remain behind the separate owner/Stage-6 gate.
+9. Final independent whole-feature reviewer after U6 must not be Business-Лёва because he authored U5/U6.
+
