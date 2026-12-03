@@ -1,7 +1,13 @@
-import type { ActionFunctionArgs, ClientActionFunctionArgs } from "react-router";
+import type { ActionFunctionArgs, ClientActionFunctionArgs, ClientLoaderFunctionArgs, LoaderFunctionArgs } from "react-router";
+
+// A middleware chain and its handlers receive the same normalized Request.
+// Cache by request and origin, not by context (which may outlive an action).
+const normalizedRequests = new WeakMap<Request, { origin: string; request: Request }>();
 
 /** Normalize the local Data Router request without weakening production Origin checks. */
 export function normalizePreviewActionRequest(request: Request, origin: string): Request {
+  const cached = normalizedRequests.get(request);
+  if (cached?.origin === origin) return cached.request;
   const pageOrigin = origin;
   const incoming = new URL(request.url);
   const local = new URL(incoming.pathname + incoming.search, pageOrigin);
@@ -9,6 +15,10 @@ export function normalizePreviewActionRequest(request: Request, origin: string):
   // Memory Data Router supplies a localhost URL without the browser Origin.
   // Never overwrite an explicitly supplied Origin: the real origin guard must run.
   if (!headers.has("Origin") && request.method !== "GET" && request.method !== "HEAD") headers.set("Origin", pageOrigin);
+  if (incoming.href === local.href && request.headers.get("Origin") === headers.get("Origin")) {
+    normalizedRequests.set(request, { origin, request });
+    return request;
+  }
   const localRequest = new Request(local, {
     method: request.method,
     headers,
@@ -21,7 +31,21 @@ export function normalizePreviewActionRequest(request: Request, origin: string):
   // The local in-process server still requires a trustworthy Origin header;
   // preserve the verified request headers on the local Request object itself.
   Object.defineProperty(localRequest, "headers", { value: headers });
+  normalizedRequests.set(request, { origin, request: localRequest });
+  normalizedRequests.set(localRequest, { origin, request: localRequest });
   return localRequest;
+}
+
+export function normalizePreviewEntryArgs<T extends { request: Request; url: URL }>(args: T, origin: string): T {
+  const request = normalizePreviewActionRequest(args.request, origin);
+  const url = new URL(args.url.pathname + args.url.search, origin);
+  return { ...args, request, url };
+}
+
+function cloneRequest(request: Request) {
+  const clone = request.clone();
+  Object.defineProperty(clone, "headers", { value: new Headers(request.headers) });
+  return clone;
 }
 
 /**
@@ -36,25 +60,21 @@ export function previewAction(
 ): (args: ActionFunctionArgs) => Promise<unknown> {
   const server = routeModule.action;
   const client = routeModule.clientAction;
-  if (typeof client !== "function" || typeof server !== "function") {
-    throw new Error("Expected original clientAction and action on route: " + id);
-  }
-  return async ({ request, params, context }: ActionFunctionArgs) => {
-    const localRequest = normalizePreviewActionRequest(request, origin());
-    const headers = localRequest.headers;
-
+  if (typeof client !== "function") throw new Error("Expected original clientAction on route: " + id);
+  return async (incoming: ActionFunctionArgs) => {
+    const local = normalizePreviewEntryArgs(incoming, origin());
+    // Clone before the client can read its body; a server delegate is a
+    // separate Framework request with the same URL/pattern/context.
+    const serverRequest = typeof server === "function" ? cloneRequest(local.request) : null;
+    let response: Promise<unknown> | undefined;
     console.info("P0_ACTION_CHAIN_CLIENT", id);
     const args = {
-      request: localRequest,
-      params,
-      context,
-      pattern: "",
-      url: new URL(localRequest.url),
-      serverAction: async () => {
+      ...local,
+      serverAction: () => response ??= (async () => {
+        if (typeof server !== "function" || !serverRequest) throw new Error("Missing original action on route: " + id);
+        local.request.signal.throwIfAborted();
         console.info("P0_ACTION_CHAIN_SERVER", id);
-        const serverRequest = localRequest.clone();
-        Object.defineProperty(serverRequest, "headers", { value: new Headers(headers) });
-        const result: unknown = await server({ request: serverRequest, params, context });
+        const result: unknown = await server({ ...local, request: serverRequest });
         const status = result instanceof Response ? result.status
           : result && typeof result === "object" && "init" in result
             && result.init && typeof result.init === "object" && "status" in result.init
@@ -63,8 +83,32 @@ export function previewAction(
         const error = payload && typeof payload === "object" && "error" in payload ? payload.error : null;
         console.info("P0_ACTION_SERVER_RESULT", id, status, error);
         return result;
-      },
+      })(),
     } as ClientActionFunctionArgs;
     return await client(args);
+  };
+}
+
+/** Invoke the real client loader, with one original server-loader delegation. */
+export function previewLoader(
+  id: string,
+  routeModule: Readonly<Record<string, unknown>>,
+  origin: () => string = () => window.location.origin,
+): (args: LoaderFunctionArgs) => Promise<unknown> {
+  const server = routeModule.loader;
+  const client = routeModule.clientLoader;
+  if (typeof client !== "function") throw new Error("Expected original clientLoader on route: " + id);
+  return async (incoming) => {
+    const local = normalizePreviewEntryArgs(incoming, origin());
+    const serverRequest = typeof server === "function" ? cloneRequest(local.request) : null;
+    let response: Promise<unknown> | undefined;
+    return client({
+      ...local,
+      serverLoader: () => response ??= (async () => {
+        if (typeof server !== "function" || !serverRequest) throw new Error("Missing original loader on route: " + id);
+        local.request.signal.throwIfAborted();
+        return server({ ...local, request: serverRequest });
+      })(),
+    } as ClientLoaderFunctionArgs);
   };
 }
