@@ -51,22 +51,21 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U6 accepted, final author self-check complete. Собранный #403 exact `25a16b2d409ace0ccdc93419a62d196a199dc6eb`; следующая — Business-Мира для whole-feature review. [Final author result](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+1. **User AI / Vico Consultant** — U1–U6 accepted; FINAL-F01 correction и повторный полный author self-check complete. Собранный #403 exact `0d98e90ca1077063ad72c5168ad3517c6ecaefcc`; следующая — Business-Мира для повторного whole-feature review. [Final author result](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — final coordinator review HOLD / FINAL-F01 correction assigned
+## User AI — FINAL-F01 corrected / whole-feature handoff Business-Мире
 
-- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, reviewed exact **`25a16b2d409ace0ccdc93419a62d196a199dc6eb`**, 99 commits / 131 changed paths.
-- Current main during review — `cfc47e98d7a3b8e801a2f91fd6d40a7f9db2ec6d`; main-only divergence remains `AGENTS.md` / `AGENT_LOGIC_ERRORS.md`.
-- Business-Мира completed the full assembled U1–U6 source/contract/blast-radius review before final coordinator runtime. Decision: **HOLD**. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW.md).
-- One aggregate blocking class: **FINAL-F01 — final output currentness fence is incomplete across late DB gates.** Search related and Help hybrid materialize current topic evidence and then perform late AccountState/session/permission/measure awaits without a final source proof. Consultant discovery/summary revalidates evidence and then performs another persisted-session await; contextual topic/section cards and relevant user-measure applicability have no equivalent final evidence fence.
-- This is an avoidable repository-level race, not the unavoidable instant after the last read: the stale window contains real PostgreSQL round-trips. A concurrent hide/edit/current-revision or restriction change can occur after evidence/applicability was proved and before the already-materialized output is returned.
-- Existing U4/U5 race tests do not cover this interleaving: they mutate session/permission during retrieval or source during inference, not source/applicability during a later post-hydration/post-revalidation DB gate.
-- **Business-Лёва assigned one FINAL-F01 correction package** across Search/Help/Consultant. Required regressions and criteria are in `FINAL-COORDINATOR-REVIEW.md`. No partial handoff; after correction repeat the complete assembled author self-check and provide one stable exact #403 head.
-- Final coordinator CI/acceptance was intentionally **not launched** on `25a16b2`. After corrected handoff Business-Мира repeats the entire assembled-head source review; only SOURCE-CLEAN advances to final runtime.
-- #406/#410/#414/#416/#419 remain closed/superseded. External provider/translation consumer/binding/secret/cron/traffic remain separate owner-gated Stage 6. Independent reviewer after coordinator PASS must not be Business-Лёва.
+- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, corrected exact **`0d98e90ca1077063ad72c5168ad3517c6ecaefcc`**, 100 commits / 133 cumulative paths. Current main checked: `a678051c0403d1734a2aab649b3458c987b4cf22`; main-only changes AGENTS.md / AGENT_LOGIC_ERRORS.md сохранены synthetic merge proof.
+- Business-Мира завершила весь source/contract/blast-radius review предыдущего `25a16b2` с **HOLD / FINAL-F01**. [Исходный пакет](stages/user-ai/FINAL-COORDINATOR-REVIEW.md) сохраняется как review того head; автор не присваивает coordinator closure.
+- Business-Лёва независимо воспроизвёл stale source/applicability после поздних PostgreSQL gates и исправил весь aggregate class. Собственный same-class census дополнительно подтвердил provider-free privileged catalog при отзыве session/permission и stale input до physical inference egress.
+- Финальные native session/AccountState/authority/measures/public resource proofs теперь согласованы в одном свежем read-only snapshot. Все обычные Consultant answers проходят final boundary; actor waits предшествуют final source proof до physical dispatch, synchronous health fences сохранены. Повторного inference/paid fallback нет.
+- Повторён полный cumulative U1–U6 author self-check, все 133 paths и обратные consumers. Final full unit 3528 PASS; targeted 176 PASS; deterministic real-PG matrix 77 PASS; types/lint PASS. Полная локальная evidence, initial failures, браузерные результаты и пределы установлены в [FINAL-AUTHOR-RESULT.md](stages/user-ai/FINAL-AUTHOR-RESULT.md); один полностью зелёный final global DB run не заявлен.
+- **Следующая — Business-Мира:** повторить весь assembled U1–U6 whole-feature source/contract/blast-radius review exact `0d98e90ca1077063ad72c5168ad3517c6ecaefcc` против current main, не только fix verification. Только SOURCE-CLEAN допускает final coordinator runtime на том же stable head. CI/acceptance автор не запускал и не анализировал; old stage PASS не переносится на correction.
+- После coordinator PASS — независимый whole-feature reviewer, не участвовавший в реализации. Лёва — автор U5/U6/F01 и не eligible. #406/#410/#414/#416/#419 remain closed/superseded; merge выполняет владелец.
+- External provider/translation consumer/binding/secret/cron/traffic остаются отдельным Stage 6; product/runtime docs и prepared common logic-log entries — отдельный final docs PR после acceptance. Task #1/#3 не менялись.
 
 
 ## Зафиксированные три направления AI-блока
@@ -77,7 +76,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: final assembled #403 review HOLD on exact `25a16b2d409ace0ccdc93419a62d196a199dc6eb`; one aggregate FINAL-F01 output-currentness correction assigned to Business-Лёва. Final coordinator runtime not launched. [Review](stages/user-ai/FINAL-COORDINATOR-REVIEW.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: FINAL-F01 author correction complete; assembled #403 exact `0d98e90ca1077063ad72c5168ad3517c6ecaefcc` передан Business-Мире для повторного whole-feature source review, затем final coordinator runtime после SOURCE-CLEAN. Coordinator closure/PASS pending. [Текущий handoff](stages/user-ai/FINAL-AUTHOR-RESULT.md). Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept

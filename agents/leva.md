@@ -2,11 +2,13 @@
 
 # Лёва
 
-## User AI — final assembled author self-check завершён
+## User AI — FINAL-F01 correction / final author handoff завершён
 
-Собранный draft #403 `feature/user-ai-u1`, stable exact **`25a16b2d409ace0ccdc93419a62d196a199dc6eb`**, current main `cfc47e98d7a3b8e801a2f91fd6d40a7f9db2ec6d`, 99 commits / 131 paths. Полный cumulative U1–U6 source/contract/blast-radius проход завершён. Функциональных findings нет; после `48b039d6` удалён один лишний EOF LF, остальные source/schema байты прежние. [Final author report/census/evidence/limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+Draft #403 `feature/user-ai-u1`, stable exact **`0d98e90ca1077063ad72c5168ad3517c6ecaefcc`**, current main `a678051c0403d1734a2aab649b3458c987b4cf22`, 100 commits / 133 paths. После подтверждённого coordinator HOLD предыдущего `25a16b2` завершён единый correction и повторён весь cumulative U1–U6 source/contract/blast-radius pass. Исправлены согласованный final output snapshot, provider-free catalog и physical inference egress; исходная author omission записана в обоих журналах. [Final author report/census/evidence/limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-Следующая — Business-Мира задачи №2: whole-feature source/contract review, затем final coordinator runtime только после SOURCE-CLEAN и independent review у неавтора. Я автор U5/U6, не independent reviewer. #406/#410/#414/#416/#419 закрыты/superseded; implementation не менять без нового correction package. Stage 6 и задачи #1/#3 отдельно.
+Final full unit 3528 PASS, targeted 176 PASS, real-PG 77 PASS, types/lint PASS. Broad PG intermediate localization timeout/cascade и isolated baseline/current 17/17 PASS указаны явно; полностью зелёный final global DB run не заявлен. Browser/build evidence — в итоговом report. GitHub CI/acceptance не запускал и не анализировал.
+
+Следующая — Business-Мира задачи №2: повторный whole-feature source/contract/blast-radius review, затем final coordinator runtime только после SOURCE-CLEAN и independent review у неавтора. Я автор U5/U6/F01, не independent reviewer. #406/#410/#414/#416/#419 закрыты/superseded; implementation не менять без нового correction package. Stage 6 и задачи #1/#3 отдельно.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 

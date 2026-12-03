@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Stacked U1→U6 принят по этапам и собран в первый implementation PR **#403**, `feature/user-ai-u1`. Final author self-check завершён Business-Лёвой на exact **`25a16b2d409ace0ccdc93419a62d196a199dc6eb`** (99 commits / 131 paths); функциональных findings нет, исправлен только лишний EOF LF. #406/#410/#414/#416/#419 superseded/closed. Business-Мира остаётся координатором задачи №2. [Final assembled author handoff](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+4. Stacked U1→U6 принят по этапам и собран в первый implementation PR **#403**, `feature/user-ai-u1`. После coordinator HOLD на `25a16b2` Business-Лёва завершил единый FINAL-F01 correction и повторный полный assembled author self-check на exact **`0d98e90ca1077063ad72c5168ad3517c6ecaefcc`** (100 commits / 133 paths). Исправлены late-output, provider-free catalog и pre-egress варианты той же гонки; coordinator closure/PASS ещё не присвоен. #406/#410/#414/#416/#419 superseded/closed. Business-Мира остаётся координатором задачи №2. [Final assembled author handoff](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:
@@ -71,4 +71,4 @@
 
 Technical escalation F07–F09 завершена Business-Лёвой, после чего Business-Мира провела полный exact-head source checkpoint и coordinator runtime. **U5 PASS** на `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130, database and dedicated U5 connected #4 PASS; все 22 фактически исполнявшиеся acceptance workflows SUCCESS. #416 принят как stage checkpoint, затем закрыт/superseded при сборке #403; отдельного merge нет.
 
-**Следующая — Business-Мира:** полный assembled U1–U6 whole-feature source/contract review #403 на exact `25a16b2d409ace0ccdc93419a62d196a199dc6eb`, затем final coordinator runtime только после SOURCE-CLEAN. После coordinator PASS — независимый whole-feature reviewer, не участвовавший в реализации. [Проверенный scope, findings, evidence и внешние gates](stages/user-ai/FINAL-AUTHOR-RESULT.md). External Stage 6 не активирован; product/runtime docs — отдельный final docs PR.
+**Следующая — Business-Мира:** полный assembled U1–U6 whole-feature source/contract review #403 на exact `0d98e90ca1077063ad72c5168ad3517c6ecaefcc`, включая весь FINAL-F01 correction, затем final coordinator runtime только после SOURCE-CLEAN. После coordinator PASS — независимый whole-feature reviewer, не участвовавший в реализации. [Проверенный scope, findings, evidence и внешние gates](stages/user-ai/FINAL-AUTHOR-RESULT.md). External Stage 6 не активирован; product/runtime docs — отдельный final docs PR.
