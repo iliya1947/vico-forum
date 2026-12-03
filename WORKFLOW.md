@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 4 coordinator source review SOURCE-CLEAN / PASS.** Stable exact head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`. R3-01…R3-08 + R3-C01 source-closed across Pass 1–3; final current-v1 A–I invariant census found no additional current-task defect. [Coordinator review](stages/FINAL-CORRECTION-4-REVIEW.md). Coordinator CI/connected acceptance has not run yet. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 5 / Лена assigned.** Failed runtime exact head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`. Final correction 4 source review was SOURCE-CLEAN, but coordinator runtime is **HOLD** on two confirmed current-task fixture defects: FC5-01 lint `preserve-caught-error`; FC5-02 category-outage `Client.query` injection violates pooled callback semantics and hangs the Forum-control browser acceptance. [Runtime review](stages/FINAL-CORRECTION-4-REVIEW.md) · [Correction package](stages/FINAL-CORRECTION-5.md). No rerun on unchanged head. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Run the applicable coordinator CI + connected acceptance on the same exact #399 head `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`. Do not change implementation or activate Stage 6. If the head changes, revalidate the affected source scope before runtime acceptance.
+**Следующая — Лена.** Исправить FC5-01 + FC5-02 одним correction cycle на #399, выполнить same-class source/blast-radius self-check по `stages/FINAL-CORRECTION-5.md` и передать Мире один stable exact head. Автор не запускает GitHub CI/acceptance. После handoff Мира начинает coordinator cycle заново с самостоятельной проверки нового head; runtime только после нового SOURCE-CLEAN.
 
 
 ## Независимая финальная проверка
