@@ -993,7 +993,11 @@ describe("AUTH-04 account lifecycle", () => {
     expect(reset).not.toBeNull();
     const service = makeService();
     const initial = await service.requestEmailChange(owner, "invalidate@example.test");
-    const next = await service.confirmEmailChange(owner, initial.token);
+    // A sequential plan must not cast unrelated native reset values to JSON.
+    await first.query("set enable_indexscan=off; set enable_bitmapscan=off");
+    let next: Awaited<ReturnType<typeof service.confirmEmailChange>>;
+    try { next = await service.confirmEmailChange(owner, initial.token); }
+    finally { await first.query("reset enable_indexscan; reset enable_bitmapscan"); }
     if (!("proof" in next)) throw new Error("Expected second phase");
     await service.confirmEmailChange(owner, next.proof.token);
     expect(await rows()).toEqual([]); // includes the hashed native reset record

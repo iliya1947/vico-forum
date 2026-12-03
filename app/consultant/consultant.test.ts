@@ -318,8 +318,18 @@ describe("Consultant deterministic canonical navigation", () => {
     ["en", "Where is Help?", "/en/categories/help-solutions"],
     ["ru", "Куда писать, если перевод сообщения неправильный?", "/ru/categories/help-solutions"],
     ["he", "איפה הסימניות שלי?", "/he/bookmarks"],
+    ["he", "איך להשתיק נושא?", "/he/filters"],
+    ["he", "השתק נושא", "/he/filters"],
   ])("routes %s navigation without model calls", async (locale, question, href) => {
     expect((await ask(setup({ locale }), question)).cards[0]?.href).toBe(href);
+  });
+  it("routes Hebrew mute forms through the same current-topic guard", async () => {
+    for (const question of ["השתק נושא", "איך להשתיק נושא?"]) {
+      const env = setup({ locale: "he" });
+      env.readTopicPage.mockResolvedValue(topic());
+      expect((await ask(env, question, { kind: "topic", topicId: "public-topic" })).cards[0]?.href)
+        .toBe("/he/topics/public-topic");
+    }
   });
   it("builds current public topic/report links; a hidden or missing target yields the same fallback", async () => {
     const env = setup();

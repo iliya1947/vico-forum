@@ -78,10 +78,16 @@ export class AccountSecurityLifecycle {
     const proof = await this.decode(actor, token);
     let destination: string | undefined;
     if (proof.phase === "old-address") {
+      // Native verification rows may contain plaintext. Materialize the exact
+      // lifecycle row before JSON casts; WHERE evaluation order is unspecified.
       const pending = await this.client.query<{ new_email: string }>(`
-        select value::jsonb->>'newEmail' new_email from verification
-        where id='vico-auth-lifecycle:v1:email-change:' || encode(sha256(convert_to($1,'UTF8')),'hex')
-          and identifier=id and value::jsonb->>'generation'=$2
+        with pending as materialized (
+          select value from verification
+          where id='vico-auth-lifecycle:v1:email-change:' || encode(sha256(convert_to($1,'UTF8')),'hex')
+            and identifier=id
+        )
+        select value::jsonb->>'newEmail' new_email from pending
+        where value::jsonb->>'generation'=$2
       `, [actor.userId, proof.generation]);
       destination = pending.rows[0]?.new_email;
       if (!destination) throw new InvalidLifecycleProofError();

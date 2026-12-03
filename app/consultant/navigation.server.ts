@@ -49,7 +49,7 @@ export function permittedNavigationCatalog(actor: string, disclosure: Disclosure
   add("popular", "popularNav", "popularNav", forumPopularPath(locale), /\bpopular\b|популяр|פופולר/iu, true);
   add("unanswered", "unansweredNav", "unansweredNav", forumUnansweredPath(locale), /\bunanswered\b|без ответа|ללא תשובה/iu, true);
   add("bookmarks", "bookmarksNav", "bookmarksIntro", forumBookmarksPath(locale), /\b(bookmarks?|saved topics?|save topic)\b|заклад|сохран[а-я]* тем|סימניות|נושאים שמורים/iu);
-  add("filters", "personalFiltersNav", "consultantFilters", forumFiltersPath(locale), /\b(mute|unmute|block|unblock|personal filters)\b|заглуш|отключ[а-я]* уведом|блокиров|заблок|חסימ|חסום|השתק/iu);
+  add("filters", "personalFiltersNav", "consultantFilters", forumFiltersPath(locale), /\b(mute|unmute|block|unblock|personal filters)\b|заглуш|отключ[а-я]* уведом|блокиров|заблок|חסימ|חסום|השת(?:י)?ק/iu);
   add("language", "settingsPreferredLocale", "settingsPreferredLocaleIntro", settingsUserPath(locale), /\b(language|locale)\b|язык|локал[ьи]|שפה|שפות/iu);
   add("account", "settingsAccount", "consultantAccount", settingsAccountPath(locale), /\b(account|password|sessions?|email|security settings)\b|аккаунт|парол|сеанс|почт|חשבון|סיסמ|דוא"ל/iu);
   add("privacy", "settingsPrivacy", "consultantPrivacy", settingsPrivacyPath(locale), /\b(privacy|online visibility)\b|приватност|видимость онлайн|פרטיות/iu);
@@ -148,7 +148,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
       if (selected.feature === "report" && (await deps.restrictions(actor)).has("complaints.submit")) {
         cards = fallback(); kind = "fallback";
       } else if ((["report", "watch", "best-answer", "select-best-answer", "save-topic"].includes(selected.feature) ||
-        selected.feature === "filters" && /\b(?:mute|unmute)\b|заглуш|השתק/iu.test(question)) &&
+        selected.feature === "filters" && /\b(?:mute|unmute)\b|заглуш|השת(?:י)?ק/iu.test(question)) &&
         (input.page.kind === "topic" || followup && input.continuation?.selectedTopicId)) {
         const page = input.page.kind === "topic" ? input.page
           : { kind: "topic" as const, topicId: input.continuation!.selectedTopicId!, postId: undefined };
