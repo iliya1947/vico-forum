@@ -2,13 +2,13 @@
 
 # Лёва
 
-## User AI — aggregate correction 2 / author handoff завершён
+## User AI — aggregate correction 3 / author handoff завершён
 
-Draft #403 `feature/user-ai-u1`, stable exact **`0b14ca93a592d72f1907a61fe38a9c3df44f32bd`**, main `a678051c0403d1734a2aab649b3458c987b4cf22`, 101 commits / 134 paths. После review-2 HOLD на `0d98e90` выполнен весь пакет FINAL-F01-R1 + FINAL-F02–F07 и заново проверен assembled U1–U6 source/contract/blast radius. [Current report / census / before-after / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+Draft #403 `feature/user-ai-u1`, stable exact **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**, main `a678051c0403d1734a2aab649b3458c987b4cf22`, 102 commits / 137 paths. Review-3 F02-R1/F07-R1 independently reproduced (7 before failures) и исправлены одним commit: truthful category browse destination, native public-taxonomy proof до сериализации Editor tags и server/final revalidation. Source-closed F01-R1/F03–F06 сохранены. Повторён весь assembled U1–U6 author pass. [Current report / full census / evidence / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-R1 использует общий native read-only view перед physical interactive egress, включая Editor-specific create restriction. F02–F07 закрыты в real runtime/UI; selected-tag seam дополнительно различает cap10/native и cap8/context, actor scope и known-empty/unknown selection. Baseline real PG reverse race и 14 contract failures независимо подтверждены, новые controls PASS. Final full unit 263/3550, full PG127/2156, все U2/U4/U5/U6, types/lint/schema check/prod build PASS. Old localization timeout не воспроизвёлся в новом полном sequential PG run; чужой код/timeouts не менялись. Один существующий lint warning сохранён.
+Final local unit263/3577, PG127/2157, U2 15/15, U4/U5/U6, types/lint/schema check/prod build PASS. Два initial transient UI-wait failures отдельно и в полном повторе PASS без code/timeout changes; причина transient не доказана. Bounded public dictionary: readTags257 → complete≤256, overflow/unavailable unknown; no draft-validation endpoint. Real Help/Section/browser negative private/hidden/file canaries PASS. Current main process blobs preserved by synthetic merge; real merge не выполнялся.
 
-Следующая — Business-Мира: весь assembled U1–U6 review, затем final coordinator runtime только после SOURCE-CLEAN, затем независимый reviewer неавтор. Я автор U5/U6/F01/R2 и не eligible. GitHub CI/acceptance не запускал/не анализировал, coordinator closure/PASS не присваивал. Intermediate branches/PRs закрыты; implementation не менять без нового package. Stage 6 и Task #1/#3 отдельно. Prepared common logic-log entry сохранять с актуальным main log в final docs PR; Mira's existing AGENT_ERRORS entry не дублировал.
+Следующая — Business-Мира: весь assembled review, SOURCE-CLEAN → coordinator runtime → independent reviewer-неавтор. Я автор U5/U6/F01/R2/R3 и не eligible. До нового package implementation не менять. GitHub CI/acceptance не запускал/не анализировал; coordinator closure не присваивал. Review-3 author omission already logged in both service journals; не дублировал. Stage6, Task1/3 и final permanent docs PR отдельно.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 
