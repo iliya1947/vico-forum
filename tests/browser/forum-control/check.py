@@ -1988,6 +1988,81 @@ def run():
         assert structural_page_sizes == [7, 10]
         assert structural_seen == expected_ids
 
+        # FC-F01: read actual published 0/1/200/401/0 attachment posts.
+        # Check the emitted full MCP output, not just the catalog envelope.
+        attachment_topic = "fc-f01-topic"
+        attachment_counts = [0, 1, 200, 401, 0]
+        expected_attachment_pages = [[(0, 0), (1, 1)], [(2, 200)], [(3, 200)], [(3, 200)], [(3, 1), (4, 0)]]
+        attachment_validator = Draft202012Validator(all_by_name["read_topic"]["outputSchema"])
+        Draft202012Validator.check_schema(all_by_name["read_topic"]["outputSchema"])
+        attachment_seen = [[] for _ in attachment_counts]
+        attachment_cursor = None
+        attachment_cursors = set()
+        attachment_pages = []
+        first_split = None
+        first_split_args = None
+        first_split_cursor = None
+        for page_index, expected_page in enumerate(expected_attachment_pages):
+            reset_introspection_budget()
+            fields = {"topicId": attachment_topic, **({"cursor": attachment_cursor} if attachment_cursor else {})}
+            receipt = completed_tool("read_topic", fields)
+            attachment_validator.validate(receipt)
+            result = receipt["result"]
+            assert result["coverage"] == "complete" and result["projection"]["id"] == attachment_topic
+            assert len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= 65536
+            posts = result["projection"]["posts"]
+            assert len(posts) == len(expected_page)
+            actual_page = []
+            for post, (p, count) in zip(posts, expected_page):
+                assert post["id"] == attachment_topic + "-" + str(p)
+                assert post["parentPostId"] == (attachment_topic + "-0" if p else None)
+                assert post["body"] == {"id": post["id"] + "-revision", "originalContent": "Attachment paging post " + str(p), "sourceLocale": "en"}
+                assert len(post["attachments"]) == count
+                actual_page.append((p, len(post["attachments"])))
+                for asset in post["attachments"]:
+                    i = len(attachment_seen[p])
+                    expected_id = "fca00000-0000-4000-8000-" + format(p * 1000 + i, "012x")
+                    assert asset == {"id": expected_id, "fileName": "file-" + str(i + 1) + ".txt", "byteSize": 4, "detectedType": "text"}
+                    attachment_seen[p].append(asset["id"])
+            attachment_pages.append(actual_page)
+            attachment_cursor = result["nextCursor"]
+            if page_index == 2:
+                first_split, first_split_args, first_split_cursor = receipt, fields, attachment_cursor
+                assert_read_replay(first_split, first_split_args, "read-ok")
+            if page_index < len(expected_attachment_pages) - 1:
+                assert attachment_cursor and attachment_cursor not in attachment_cursors
+                attachment_cursors.add(attachment_cursor)
+            else:
+                assert attachment_cursor is None
+        assert attachment_pages == expected_attachment_pages
+        assert [len(ids) for ids in attachment_seen] == attachment_counts
+        assert len(set(asset for ids in attachment_seen for asset in ids)) == sum(attachment_counts)
+        assert first_split_cursor and first_split and first_split_args
+        # An old continuation must not reveal newly hidden attachments.
+        reset_introspection_budget()
+        hide_attachment = prepare_group("single", [[("hide_post", {"topicId": attachment_topic,
+            "postId": attachment_topic + "-3", "reason": "FC-F01 continuation privacy"})]])
+        assert call_write("hide_post", coords(hide_attachment, 0, 0))["status"] == "committed"
+        assert_read_replay(first_split, first_split_args, "stale")
+        reset_introspection_budget()
+        denied = mcp(both["access_token"], "tools/call", {"name": "read_topic", "arguments":
+            {"topicId": attachment_topic, "cursor": first_split_cursor}}).json()["result"]["structuredContent"]
+        denied = await_terminal(both["access_token"], denied)
+        assert denied["status"] == "denied" and "result" not in denied
+        attachment_validator.validate(denied)
+        reset_introspection_budget()
+        restore_attachment = prepare_group("single", [[("restore_post", {"topicId": attachment_topic,
+            "postId": attachment_topic + "-3", "reason": "FC-F01 continuation privacy complete"})]])
+        assert call_write("restore_post", coords(restore_attachment, 0, 0))["status"] == "committed"
+        reset_introspection_budget()
+        # Hide/Restore ABA cannot revive the old attachment continuation.
+        denied = mcp(both["access_token"], "tools/call", {"name": "read_topic", "arguments":
+            {"topicId": attachment_topic, "cursor": first_split_cursor}}).json()["result"]["structuredContent"]
+        denied = await_terminal(both["access_token"], denied)
+        assert denied["status"] == "denied" and "result" not in denied
+        assert all("fc-f01-private-object-" not in item["body"] for item in comments)
+        print("FORUM_CONTROL_BROWSER fc-f01-native-attachment-continuation-and-privacy", flush=True)
+
         # M-04 same-class: traverse all 208 fixture signals in mixed Attention.
         # A page of 50 topic groups previously could overflow 200 cases.
         mixed_cursor = None
