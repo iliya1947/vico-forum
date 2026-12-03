@@ -333,7 +333,12 @@ const complaintQueue=(group:"group1"|"group2"|"group3"="group1")=>"/en/attention
 
 describe("P3 real Complaint and Attention interactions",()=>{
   it("reports a title, follows the reviewer queue, triages, records a note and decision, and opens the reporter appeal result",async()=>{
-    const f=await mount(topicPath(P0_TOPIC_ID));
+    // Activity is exercised explicitly below. A hidden jsdom document keeps
+    // mount/interval pings from starting a competing background revalidation
+    // that can finish with a pre-mutation Case snapshot after a fetcher action.
+    // Real visible-document behavior remains covered by Chromium acceptance.
+    const visibility=vi.spyOn(document,"visibilityState","get").mockReturnValue("hidden");
+    const f=await mount(topicPath(P0_TOPIC_ID)).catch(error=>{visibility.mockRestore();throw error;});
     const attention=()=>f.router.state.loaderData["routes/attention"] as AttentionData;
     const review=()=> (f.router.state.loaderData["routes/complaint-review"] as ComplaintReviewData).item;
     const triage=()=> (f.router.state.loaderData["routes/complaint-triage"] as ComplaintTriageData).item;
@@ -524,7 +529,7 @@ describe("P3 real Complaint and Attention interactions",()=>{
       expect(document.querySelector('input[name="intent"][value="appeal"]')).toBeNull();
       await act(async()=>{await f.router.navigate(casePath+"/review");});
       await visible('.system-state[data-status="403"]');
-    }finally{f.close();}
+    }finally{try{f.close();}finally{visibility.mockRestore();}}
   },150_000); // Includes the bounded current-form and terminal mutation waits.
 
   it("updates all-reason priority settings through the real Owner form and re-reads automatic queue priority",async()=>{
