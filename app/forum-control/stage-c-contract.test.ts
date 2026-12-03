@@ -102,6 +102,20 @@ describe("Stage C read and preparation contracts", () => {
     expect(isValidReadToolInput("read_authorization_settings", { after: "raw-key" })).toBe(false);
   });
 
+  it("keeps Help availability independent of display-title truncation and preserves default assignment state", () => {
+    const cases = [
+      { id: "visible", topicId: "topic-visible", topicTitle: "Visible".repeat(1000), topicUnavailable: false },
+      { id: "hidden", topicId: "topic-hidden", topicTitle: "", topicUnavailable: true },
+    ];
+    const base = projectRead(readProjections.read_attention_signals, { cases: cases.map(item => ({ ...item, topicTitle: "" })) });
+    const truncated = projectRead(readProjections.read_attention_signals, { cases }, jsonByteLength(base.projection));
+    expect(truncated.partial).toBe(true);
+    expect(truncated.projection).toEqual(base.projection);
+    for (const explicitAssignment of [false, true])
+      expect(projectRead(readProjections.read_user_authorization, { userId: "user", explicitAssignment }).projection)
+        .toEqual({ userId: "user", explicitAssignment });
+  });
+
   it("projects only permitted fields, including nested attachment and session objects", () => {
     const topic = projectRead(readProjections.read_topic, { id: "topic", posts: [{ id: "post",
       attachments: [{ id: "asset", fileName: "example.txt", objectKey: "private-key" }],
