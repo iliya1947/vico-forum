@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — SOURCE-CLEAN.** Stable exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907`. Повторный coordinator source review FC-F01 и затронутого cumulative blast radius завершён PASS; M-01–M-07 и FC-F01 source-level закрыты, открытых confirmed current-task findings нет. Coordinator CI/acceptance на этом head ещё не запускались. [Review](stages/FINAL-CORRECTION-REVIEW.md).
+**Final correction #399 — runtime HOLD / FC-F02.** Exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907`: source review M-01–M-07 + FC-F01 был SOURCE-CLEAN, но coordinator runtime gate выявил один confirmed current-task test-fixture regression `FC-F02`. CI `47026191785`: `checks` SUCCESS, `database` FAILURE (5 Move tests). Все 20 sibling applicable acceptance SUCCESS; Forum-control initial failure в `47026195348` не воспроизвёлся — same-head failed-job rerun `143982715436` SUCCESS. [Review](stages/FINAL-CORRECTION-REVIEW.md).
 
 ## Назначение
 
@@ -34,10 +34,11 @@
 4. Account-specific Site/OAuth/write-approval behavior остаётся обязательным Stage-6 gate. Информация не проверена до разрешённой внешней проверки.
 5. Stage A coordinator checkpoint: **PASS**. CI run `46148681007` — success; Forum control local OAuth Chromium acceptance run `46149123687` — success; оба на exact head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`.
 6. Stage I coordinator checkpoint: **PASS** на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Main CI `46957673938` — SUCCESS; Forum-control same-head rerun job `143742974312` — SUCCESS; все 12 фактически запущенных sibling acceptance — SUCCESS. Первый Forum-control attempt не воспроизвёлся; его точная нижележащая причина secret-safe harness не раскрывает.
+7. Final correction runtime gate на `6ad83844780c81d7016752d651c1c7d2a8ecb907`: **HOLD / FC-F02**. Production M-03 semantics используют `forum-structure:read`, но ручной Move test helper в `tests/database/forum-admin-history.test.ts` остался на legacy `forum-structure`, поэтому 5 Move tests детерминированно получают `prepared-step-mismatch`. Остальной runtime пакет зелёный после diagnostic Forum-control rerun.
 
 ## Следующий переход
 
-Следующая команда владельца активирует Миру на **coordinator runtime gate exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907`**: `run:ci` + applicable `run:acceptance`, затем полный анализ фактически запущенных checks. При implementation head drift source validation повторяется. После coordinator PASS тот же stable head передаётся независимому reviewer. Stage 6 не активировать.
+Следующая команда владельца активирует **Лену на единый FC-F02 correction cycle в #399**. Scope: синхронизировать ручные prepared-Move fixtures с `forumStructureReadDependency`, просканировать остальные test/fixture reverse consumers M-03, не откатывать production split `forum-structure:read` ↔ `forum-structure`, выполнить полный author self-check и вернуть один stable exact head. После этого Мира повторяет source/blast-radius review; coordinator CI + applicable acceptance запускаются только на новом source-clean head. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
