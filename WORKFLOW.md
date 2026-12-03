@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — SOURCE-CLEAN after FC-F02.** Stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Coordinator source/blast-radius review FC-F02 завершён PASS; correction — только `tests/database/forum-admin-history.test.ts`, production unchanged. M-01–M-07, FC-F01 и FC-F02 source-level закрыты. Runtime нового head ещё не запускался. [Review](stages/FINAL-CORRECTION-REVIEW.md).
+**Final correction #399 — COORDINATOR PASS.** Stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. M-01–M-07, FC-F01 и FC-F02 закрыты; source/blast-radius review PASS. Main CI `47030229458` SUCCESS (`checks` + `database`); 21/21 фактически исполнявшихся applicable acceptance SUCCESS, включая Forum-control `47030231924` с первой фактической попытки. Failures отсутствуют. [Review](stages/FINAL-CORRECTION-REVIEW.md).
 
 ## Назначение
 
@@ -34,11 +34,12 @@
 4. Account-specific Site/OAuth/write-approval behavior остаётся обязательным Stage-6 gate. Информация не проверена до разрешённой внешней проверки.
 5. Stage A coordinator checkpoint: **PASS**. CI run `46148681007` — success; Forum control local OAuth Chromium acceptance run `46149123687` — success; оба на exact head `ce85db5f4ae7bc33992174cc6ae69b47da0bf2cd`.
 6. Stage I coordinator checkpoint: **PASS** на exact head `9c7f898b5aaeb8f0b4c881d0357257cc45e689ce`. Main CI `46957673938` — SUCCESS; Forum-control same-head rerun job `143742974312` — SUCCESS; все 12 фактически запущенных sibling acceptance — SUCCESS. Первый Forum-control attempt не воспроизвёлся; его точная нижележащая причина secret-safe harness не раскрывает.
-7. Final correction runtime gate на `6ad83844780c81d7016752d651c1c7d2a8ecb907`: **HOLD / FC-F02**. Production M-03 semantics используют `forum-structure:read`, но ручной Move test helper в `tests/database/forum-admin-history.test.ts` остался на legacy `forum-structure`, поэтому 5 Move tests детерминированно получают `prepared-step-mismatch`. Остальной runtime пакет зелёный после diagnostic Forum-control rerun.
+7. Final correction predecessor `6ad83844780c81d7016752d651c1c7d2a8ecb907` был HOLD из-за FC-F02 (stale manual Move fixture).
+8. Final corrected head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`: **COORDINATOR PASS**. FC-F02 source-closed; CI `47030229458` SUCCESS; 21/21 applicable acceptance SUCCESS; failures отсутствуют.
 
 ## Следующий переход
 
-**Мира — повторный coordinator review #399** на stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Лена завершила FC-F02 correction и author source self-check: prepared Move fixtures используют canonical read dependency и conflict matcher; production unchanged. [Author handoff](agents/lena.md). Повторить source/blast-radius review; только после SOURCE-CLEAN запустить coordinator CI + applicable acceptance. Затем независимый whole-feature review на том же exact head. Stage 6 не активировать.
+Следующий отдельный этап — **независимый whole-feature review #399** на том же stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Reviewer должен быть неавтором проверяемой реализации; Лёва как автор G/H/I не подходит. Перед активацией reviewer Мира оформляет нейтральный handoff без передачи собственных технических выводов как исходной посылки. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
