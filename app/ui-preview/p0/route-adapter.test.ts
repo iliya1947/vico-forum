@@ -89,10 +89,10 @@ describe("P0 generated Data Router adaptation", () => {
       const resource = createStaticHandler(createPreviewDataRoutes(manifest, modules, true, () => origin, "resource"));
       const value = await resource.queryRoute(new Request(origin + "/en/topics/item?q=1"), {
         routeId:"routes/topic",requestContext:context,
-        generateMiddlewareResponse: async query => Response.json(await query(new Request(origin + "/en/topics/item?q=1"))),
+        generateMiddlewareResponse: query => query(new Request(origin + "/en/topics/item?q=1")),
       });
       expect(value).toBeInstanceOf(Response);
-      expect(await (value as Response).json()).toBe("server");
+      expect(await (value as Response).text()).toBe("server");
       expect(seen).toEqual(["server middleware","server loader"]);
     } finally { router.dispose(); }
   });
