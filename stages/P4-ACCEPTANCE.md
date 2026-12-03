@@ -171,3 +171,17 @@ After correction: new #418 exact head requires coordinator source/blast-radius r
 - GitHub CI/acceptance Лёва не запускал и их результаты не проверял. Никакой coordinator PASS нового head не заявлен.
 
 **Следующая — Мира:** полный применимый corrected-head source/blast-radius review, затем `run:ci` и fresh applicable `run:acceptance` на f976deef53e547a98cac4ce2e8717c2418de1bc9. P4 HOLD до coordinator PASS; P5 не начат и после PASS уже назначен Лёве.
+
+
+## Coordinator corrected-head review — PASS
+
+- Reverified Draft #418 current exact `f976deef53e547a98cac4ce2e8717c2418de1bc9`; accepted P3 base remains `8f1e204f4ec4a422e5313037655192782813af47`.
+- Previous reviewed P4 head `b0e096b…` → current head is exactly one commit, two files: `.github/workflows/ci.yml` and new `.github/scripts/ci-exact-head.test.mjs`; no runtime/browser/product source changed.
+- Both `checks` and `database` jobs now always run the live-PR resolver for either `run:ci` label or `workflow_dispatch`. Event/input PR number, expected head and expected base are compared with live open PR state before any checkout output is published.
+- Each job has exactly one checkout and pins `ref` to `steps.pr-context.outputs.head_sha`. The previous default pull-request merge-ref checkout path is removed.
+- The checks job preserves `fetch-depth: 0`; migration-history verification receives `steps.pr-context.outputs.base_ref`, preserving the accepted base-dependent contract.
+- Existing checks/database test/build/smoke scope is unchanged. Correction adds only the offline regression test for the resolver/workflow contract.
+- Regression test exercises the actual resolver shell extracted from both jobs and fail-closed cases for moved head, closed PR, retargeted base, missing values and API failure, and checks single pinned checkout/base propagation.
+- Manual dispatch behavior remains the same contract: required PR/head/base inputs are verified against the live PR and the verified head is checked out.
+- Because the correction diff does not touch P4 runtime/browser source, the prior 3/3 runtime/blast-radius source review remains applicable to those unchanged files. Per AGENTS, the new implementation exact head still requires fresh applicable PR gates before P4 PASS.
+- **Corrected-head source/blast-radius review: PASS. No open finding.** Next allowed action: fresh `run:ci` and `run:acceptance` on unchanged exact `f976deef…`, followed by full result analysis.
