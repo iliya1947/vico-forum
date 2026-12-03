@@ -251,7 +251,8 @@ describe("Stage G canonical commands and transactional request receipts", () => 
     expect(created.status).toBe("committed");
     expect(deleted).toMatchObject({ status: "committed", target: created.target });
     const failed = await dispatch(manifest, 0, 2);
-    expect(failed).toMatchObject({ status: "stale", requestId: expect.any(String), commandId: expect.any(String) });
+    expect(failed).toMatchObject({ status: "stale", requestId: expect.any(String), commandId: expect.any(String),
+      attemptedTarget: { kind: "role", id: created.commandId } });
     expect(await dispatch(manifest, 0, 2)).toEqual(failed);
     await expect(dispatch(manifest, 0, 3)).rejects.toMatchObject({ status: "skipped", code: "previous-step-failed" });
     expect(await dispatch(manifest, 1, 0)).toMatchObject({ status: "committed", changed: true });
@@ -303,7 +304,8 @@ describe("Stage G canonical commands and transactional request receipts", () => 
       await db.query("update forum_control_request set result=$2::jsonb where id=$1", [first.requestId, JSON.stringify({ ...prior, ...alteration })]);
       try {
         const failure = await dispatch(manifest, 0, 1);
-        expect(failure).toMatchObject({ status: "stale" });
+        expect(failure).toMatchObject({ status: "stale", attemptedTarget: { kind: "role", id: first.commandId } });
+        expect(failure).not.toHaveProperty("target");
         expect(await dispatch(manifest, 0, 1)).toEqual(failure);
         expect((await db.query("select count(*)::int n from forum_control_request where task_id=$1 and step_index=1 and replay_of is null and finished_at is not null", [manifest.taskId])).rows[0].n).toBe(1);
         expect(await historyCount()).toBe(before);
