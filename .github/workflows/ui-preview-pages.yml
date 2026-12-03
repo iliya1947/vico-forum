@@ -11,10 +11,6 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: ui-preview-pages
-  cancel-in-progress: true
-
 jobs:
   build:
     if: github.ref == 'refs/heads/main'
@@ -44,6 +40,12 @@ jobs:
           path: dist/ui-preview
 
   deploy:
+    # Build runs independently. Serialize publication without allowing an
+    # older re-run to cancel a newer running or queued main deployment.
+    concurrency:
+      group: ui-preview-pages
+      queue: max
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
