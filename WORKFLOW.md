@@ -45,7 +45,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — U1–U5 accepted. U5 final coordinator **PASS** on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130 SUCCESS (262/262 files, 3521/3521 tests; database 126/126 files, 2094/2094 tests); dedicated U5 connected #4 SUCCESS; all 22 actually executed acceptance workflows SUCCESS, active/failures=0. #416 remains intermediate stacked draft. **U6 is unblocked and assigned to Business-Лёва.** [U5 review](stages/user-ai/U5-REVIEW.md).
+1. **User AI / Vico Consultant** — U1–U5 accepted. U5 final coordinator **PASS** on exact #416 head `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. Main CI #10130 SUCCESS (262/262 files, 3521/3521 tests; database 126/126 files, 2094/2094 tests); dedicated U5 connected #4 SUCCESS; all 22 actually executed acceptance workflows SUCCESS, active/failures=0. #416 remains intermediate stacked draft. **U6 active: Business-Лёва, draft #419 `feature/user-ai-u6`, exact empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444`, base exact accepted U5, changed files 0.** [U5 review](stages/user-ai/U5-REVIEW.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -59,7 +59,7 @@
 - Dedicated U5 connected acceptance #4: **SUCCESS**, explicit full-matrix marker for production composition, privacy, currentness, admission and replay.
 - All **22 actually executed acceptance workflows SUCCESS**, active=0, failures=0. Skipped duplicate dispatches are not evidence.
 - #416 remains an intermediate stacked draft/no separate merge. **U5 coordinator PASS is final for this stage.**
-- **Next stage U6 is unblocked and owned by Business-Лёва** under the existing direct owner assignment. U6 must stay stacked on exact accepted U5 and preserve the external-activation owner gate.
+- **U6 setup is ready:** draft #419, branch `feature/user-ai-u6`, base `feature/user-ai-u5` exact `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`, empty setup head `ca3b7495d2cfe120333039efc476630ecc7da444` with 0 changed files. Business-Лёва owns implementation under the existing direct owner assignment. Preserve the external-activation owner gate.
 - Final whole-feature independent review after U6 must use a reviewer other than Business-Лёва because he authored U5/U6.
 
 
