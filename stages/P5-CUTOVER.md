@@ -93,3 +93,18 @@ Corrected stable #420 head: **`a54f8185204e183dba1d430bbb69428e8ee2a8ce`**. Corr
 The omission is recorded in service `AGENT_ERRORS.md` and `AGENT_LOGIC_ERRORS.md`. The general-log row must be carried into main with the separate documentation closeout; it is not mixed into the implementation PR.
 
 **Next:** Mira repeats applicable whole-P5 source/blast-radius review at this corrected head before fresh exact-head `run:ci` / `run:acceptance`. P5 remains HOLD pending that coordinator cycle; no fold/merge/deploy/P6 was performed.
+
+
+## Coordinator P5-F01 corrected-head review — PASS
+
+- Reverified #420 stable exact `a54f8185204e183dba1d430bbb69428e8ee2a8ce`; base accepted P4 remains `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.
+- Reviewed correction delta from `f2e3072a…`: exactly one commit, six files, +100 −12. No production product source, schema, dependencies or CI/publication workflow changed by the correction.
+- Reconciled PLAN §9.1 now matches current main `docs/UI_UX_PASS.md`: canonical embedded Pages URLs carry an opaque build-specific cache key derived from the current hashed module-script asset.
+- `previewBuildKey()` derives only the loaded document entry filename; incoming stale URL/source SHA/actor/scenario cannot choose the current key.
+- Canonical controller and embedded runtime both supply the current key to the one Pages codec. Public iframe/internal-link/share/history URLs carry it; application router/loader/action URLs remain virtual through the existing Pages location/browser-address ports.
+- Old syntactically valid cache keys and legacy build-less bookmarks remain readable, but generated/replaced URLs canonicalize to the current key. Invalid/empty/path-shaped/non-ASCII/oversized cache keys, duplicate `build` and unknown/duplicate fields remain rejected.
+- Browser guard now checks the actual hashed entry key on direct embedded navigation, internal links/new tab/back/forward, copied permalink, controller iframe/share, stale-key bookmark normalization, refresh, reset/actor replacement. The new assertion would fail the reviewed pre-fix artifact because its iframe URL had no `build` field.
+- Revalidated whole P5 blast radius against the prior complete 3/3 review: the other P5 files are unchanged; cutover/runtime, publication/provenance/CI and responsive/anti-drift conclusions remain valid. No legacy Preview controller/P3 entry was reintroduced.
+- **Corrected-head source/blast-radius review: PASS. Open P5 findings: 0.** GitHub CI/acceptance have not yet been launched on this head.
+
+Next gate: fresh exact-head `run:ci` + applicable `run:acceptance` on unchanged `a54f8185…`. P5 remains HOLD until both execution gates are fully analyzed.
