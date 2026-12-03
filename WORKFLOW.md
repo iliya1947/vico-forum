@@ -4,10 +4,10 @@
 
 - Служебный PR #369, **не merge**. Канонический технический план — PLAN.md.
 - Delivery: stacked P0 → P1 → P2 → P3 → P4 → P5, затем merge владельцем и P6.
-- **Активно: P5 implementation → Лёва.** P4 coordinator PASS завершён на exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`; P5 начинает stacked cutover от этого принятого head.
+- **Активно: P5 stable-head coordinator checkpoint → Мира.** Лёва завершил author self-check; [#420](https://github.com/iliya1947/vico-forum/pull/420), exact `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`, base #418 accepted P4.
 - Base P5: feature/ui-progress-preview-p4 exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` (#418).
 - P5 scope по PLAN.md: atomic cutover на один build entry, удаление старого parallel Preview* layer и его отдельного поведения, сохранение только нужного controller/raw fixtures/assets/neutral CSS, main-only publication/source metadata и обязательный CI wiring.
-- **P5 coordinator PASS ещё не заявлен.** Реализация P5 не проверяется Мирой до author self-check и stable exact head.
+- **P5 coordinator PASS ещё не заявлен.** Stable head передан Мире для bounded source/blast-radius review, затем её exact-head CI/acceptance gates.
 
 ## Принятое основание stack
 
@@ -23,10 +23,11 @@ P3 принят по управляющему [сообщению Миры](http
 
 ## P5 — активное назначение
 
-- P4 закрыт coordinator PASS на exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`.
-- Реализатор P5: **Лёва**, уже назначен разработчиком.
-- Требуемый результат и gate берутся из P5 раздела PLAN.md; не расширять продуктовый scope и не начинать fold/final whole-feature review внутри реализации P5.
-- После author self-check Лёва возвращает один stable exact P5 head. Мира проводит bounded source/blast-radius review нового head, затем запускает применимые PR gates. До этого CI/acceptance Лёва не запускает.
+- Stable implementation: **#420 exact `f2e3072aae269b182fc436b0c3f3ee55e5bc7c1f`**, stacked от принятого P4 #418; base не менялась.
+- Лёва завершил bounded cutover и author self-check. Подробный scope, проверки и ограничения — [stages/P5-CUTOVER.md](stages/P5-CUTOVER.md).
+- Локально: 298/298 unit files, 3824/3824 tests на идентичном unit/application source; typecheck/targeted lint/production + preview builds; 28/28 offline workflow checks. На final exact head: provenance PASS, Chromium 7/7 и responsive EN/320 smoke 3/3, zero page errors/unexpected network.
+- **Мира:** bounded P5 source/blast-radius review stable head, затем применимые fresh `run:ci` и `run:acceptance`. Лёва GitHub gates не запускал и их результаты не анализировал.
+- Fold/final whole-feature review/merge/P6 не входят в этот checkpoint; сначала P5 coordinator PASS. Лёва ждёт checkpoint или подтверждённых findings и не меняет head самовольно.
 
 ## Оставшийся маршрут
 
