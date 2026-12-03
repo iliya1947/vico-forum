@@ -25,6 +25,8 @@ const scenarios: Readonly<Record<string, Scenario>> = {
   "attachment-bucket-unavailable": { profile: { attachments: "bucket-unavailable" } },
   "attachment-storage-unavailable": { profile: { attachments: "storage-unavailable" } },
   "attachment-delayed": { profile: { attachments: "delayed-upload" } },
+  "publication-reply-notice": { profile: { publication: "reply-notice" } },
+  "publication-conflict": { profile: { publication: "conflict" } },
   "complaint-conflict": { complaint: { operation: "submit", outcome: "conflict" } },
   "complaint-unavailable": { complaint: { operation: "submit", outcome: "unavailable" } },
   "registry-unavailable": { localization: "registry-unavailable" },
