@@ -117,3 +117,32 @@ Reviewed P0–P1 route/runtime/transport foundation against the canonical PLAN a
 Potential loader-origin and native-asset escape concerns were explicitly checked against the current route tree/current callers and are not current-task defects: loaders do not trust the Memory Router origin, `/api/*` has a concrete route match, and current application HTTP endpoints do not use the static-asset fallback.
 
 **Part 3/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observation remains 1 from part 1. No CI/acceptance launched. No correction handoff before all five parts complete.**
+
+## Coordinator whole-feature review — part 4/5 PASS
+
+Stable #373 exact remained `e5159bc6a460da04813ba8ed52717d9a05602ca9`.
+
+Reviewed the complete P2–P3 fixture/capability/interaction boundary against PLAN P2/P3, the production context contracts, current generated route/action inventory and the accepted shared runtime from parts 2–3.
+
+### P2 connected baseline and typed capabilities
+- Raw baseline integrity keeps stable actor/content identities, exact bound Owner identity, inactive/missing lifecycle state, coherent cross-reader references and immutable authorship. Scenario overlays remove/alter related raw facts coherently and are revalidated rather than rewriting ownership.
+- Production context inventory is source-derived: Worker/Auth/support registrations are compared against the actual registrations, and every required typed context is bound for guest/member/moderator/admin/owner/inactive requests. Capability method sets are compared with the production interfaces instead of accepting a generic proxy success surface.
+- Auth/session state is controller-local. Request identity comes from the selected local session, not form/header actor claims; inactive accounts are unauthenticated; fresh-session requirements, verification/password/email/link/unlink/session-revocation rules and same-Origin checks remain in the original Auth/Settings routes. Revocation and credential changes do not mutate the shared raw baseline or leak across fresh controllers.
+- Authorization keeps raw role/override state separate from effective permission resolution. Bound Owner is an exact user identity, not a role. Mutations re-check current authenticated actor/account/fresh permission before changing local state; six Owner authorization writers are explicit and unsupported capability members fail loudly.
+- Forum readers/writers share one controller state. Writers enforce current actor, account state, permissions/restrictions, revision/version expectations and attachment publication admission. Notifications/read-state/bookmark/watch/mute/block/profile/help/admin/history views read the same identities rather than screen-specific DTO stores.
+- Complaints use the real `ComplaintsService` over a typed controller-local repository; queue/review/evidence/timeline/participant appeals share one case state and versioning. Environment fault profiles choose infrastructure outcomes; form input cannot select conflict/unavailable/rate-limit.
+- Measures use the real `UserMeasuresService` input validation and authority policy; Owner immunity, authority floors, CAS/version, operation fingerprints, appeal limits and accepted remedies are retained.
+- Settings, structure and attachments preserve exact Owner/actor admission, CAS/version counters and owner/context/operation fencing. Attachment async PUT rechecks the current actor after the awaited stream; cancelled operations cannot reopen and preview presentation uses the same admitted bytes/reference state.
+- Localization reuses registry/UI/content presentation and current-revision policies. The only simulated positive planning outcome is an acknowledgement that leaves the unit `pending`; no provider task/completed translation is manufactured. Admission is rechecked after asynchronous registry loading.
+- Owner/System/Data/Files/Integrations/Localization views report local fixture facts where available while external database/provider/storage/worker coverage stays unavailable/unchecked/unwired as appropriate; the preview does not present external infrastructure as successfully connected.
+- Request-mail uses only the production disabled/fake local runtime with no provider egress; request-attempt telemetry remains request-local/unknown rather than retained attributed telemetry.
+
+### P3 complete route/action and real-interaction coverage
+- `P3_ROUTE_PROBES` is asserted to contain exactly one representative probe for every current generated route ID. `P3_ACTION_INVENTORY` is asserted against every actual `action` export and every actual `clientAction` export; it is an evidence catalogue, not a dispatch table.
+- The complete `app/ui-preview/p3/forum-interactions.test.tsx` file was read through line 3203/EOF. Its 40 end-to-end jsdom interaction cases use the actual product screens/forms/routes across complaints, measures, forum structures/admin, authorization, settings/privacy/account sessions, discovery/editor/personal controls, Help/Security, Owner monitoring/profile/history, canonical Auth/mail, locale/translation, attachments/downloads, reset lifecycle, pagination and editor commands.
+- Direct route-action calls in the interaction suite are limited to test preparation or canonical actions that currently have no visible submit control; they still execute the real route action through the same request-context flow and do not inject actionData or mutate a second product store.
+- P3 provider navigation accepts only the local Google callback and a same-origin non-API redirect. Resource download rechecks the initiating authorization session after the guarded resource response before saving bytes. Runtime control messages require the exact parent/source origin and validate virtual paths.
+- Negative coverage includes guest/inactive/private denial, forged actor/session claims, foreign Origin, stale CAS/version, storage/bucket/mail/localization failures, provider denial, invalid cursors, direct Help rejection branches, unavailable resources, session change during binary download, controller dispose/reset, and fresh-controller state isolation.
+- No blanket control blockers, screen-specific fake success, external provider/network dependency, parallel route/action implementation or cross-controller mutable state was found.
+
+**Part 4/5 result: PASS. Current-task findings accumulated: 0. External current-Stage observation remains 1 from part 1. No CI/acceptance launched. No correction handoff before the final 5/5 review is complete.**
