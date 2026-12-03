@@ -8,16 +8,11 @@
 
 ## Текущий статус
 
-- Service PR: #369, не merge.
-- Delivery mode: stacked `P0 → P1 → P2 → P3 → P4 → P5`, затем P6 после merge.
-- P0 #373 exact `b91adfc256dccc5a0179d173d3221fb7d5961c78` — coordinator PASS.
-- P1 #375 exact `2d6224010eed6dd55026ee91c061447245ea4909` — coordinator PASS.
-- P2 implementation: Draft #385.
-- **P2 whole-stage coordinator PASS** exact `57637a768ce71161289b20c7e088a9e54c19b015`; CI `46567840604` — checks/database SUCCESS, 291/291 test files, 3655/3655 tests, production/UI-preview builds PASS.
-- Активно: **P4 coordinator checkpoint → Мира**, Draft #418 exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`. Лёва завершил реализацию и полный author self-check; см. stages/P4-ACCEPTANCE.md.
-- Оставшаяся последовательность задачи фиксирована в [WORKFLOW.md](WORKFLOW.md): **P4 (coordinator Мира)** → **P5 (Лёва)** → merge → P6.
-- P3 coordinator PASS принят. P4 передан Мире на source review и применимые CI/acceptance; P4 PASS пока не заявлен. После P4 coordinator PASS P5 уже назначен Лёве. Cloud blocker снят; P5 не начат.
+- Service PR #369, не merge. Technical plan — PLAN.md.
+- Все P0–P5 checkpoints coordinator PASS; accepted stack assembled into final first implementation [#373](https://github.com/iliya1947/vico-forum/pull/373), exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`, target main. Intermediate PRs superseded; main preserved/unmerged.
+- **Активно: final whole-feature review → Мира.** Лёва завершил final author self-check с явным existing UI/UX observation (responsive 238/240; two failures reproduced on unchanged main).
+- Current assignments/route: [WORKFLOW.md](WORKFLOW.md); exact evidence/limits: [stages/FINAL-ASSEMBLY.md](stages/FINAL-ASSEMBLY.md).
 
 ## Критерий завершения
 
-Критерии всей feature и этапов определены PLAN §14–18. P0–P3 приняты как основание P4. Текущий маршрут: P4 coordinator checkpoint → P5 → final feature review → merge → P6.
+Критерии всей feature — PLAN §14–18. Следуют whole-feature source review Миры и fresh exact-head gates, независимая technical review другим назначенным reviewer (Лёва — автор P4/P5 и assembler), owner merge, затем P6 deployed Pages/source-SHA smoke и отдельный documentation closeout. Ни self-check, ни prior bounded-stage PASS не заменяют эти gates.

@@ -1,23 +1,11 @@
 # agents/leva.md — рабочая память Лёвы
 
-**Active assignment: final stacked fold + final author self-check, одним пакетом.**
+**Active state: final author handoff → ожидание Миры.** Final combined #373, branch feature/ui-progress-preview-p0, stable exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`, target main.
 
-Accepted chain:
-- P0 #373 `b91adfc256dccc5a0179d173d3221fb7d5961c78`
-- P1 #375 `2d6224010eed6dd55026ee91c061447245ea4909`
-- P2 #385 `57637a768ce71161289b20c7e088a9e54c19b015`
-- P3 #412 `8f1e204f4ec4a422e5313037655192782813af47`
-- P4 #418 `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`
-- P5 #420 `a54f8185204e183dba1d430bbb69428e8ee2a8ce` — coordinator PASS.
+Assembly parents: accepted P5 a54f8185204e183dba1d430bbb69428e8ee2a8ce + current main 34ba66a583c1920dec2483a3ac1f2a5cc62575e0. All accepted heads remain ancestors, all 22 main-only process/log commits preserved. Product source byte-identical to accepted P5; AGENTS/log byte-identical to main. Normal FF+merge/push; no force/source edits. #373 open/draft. Five intermediate PRs superseded; GitHub auto closed/retargeted them with feature-branch merged markers, not a main merge; branch refs retained.
 
-Final implementation PR is the first PR **#373**, branch `feature/ui-progress-preview-p0`, target `main`.
+Final exact-head self-check: full 298 files / 3832 unit tests, full typecheck, lint 0 errors/1 inherited warning, 185 offline checks, migration history/Drizzle parity (0 new migrations), production/P0/P1/canonical builds/provenance PASS. P0 proof, P1 87 imports, Chromium 7/7, fresh anti-drift 0 preview edits PASS.
 
-Current main at handoff: `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. The stack originally forked at `c49897181388b4a78f8e8248dc6508551df576c4`; the 22 newer main commits were checked by Mira and change only `AGENTS.md` and `AGENT_LOGIC_ERRORS.md`. No product-code overlap was found, but the final assembled #373 head must include current main so final review/CI applies to the actual merge candidate and current process/error-log state is preserved.
+**Known limitation:** full responsive engineering run is 238/240, with 2 RU privileged-header failures at 703/704 after long-name DOM stress. Reproduced on unchanged main; same controls extend to 712.39/713.39px. No Header/layout source change; existing UI/UX defect, no CSS/assertion weakening. Stage evidence contains counterfactual baseline and reproducible details. Page errors/network = 0. Local Node24.19 vs project24.21; PostgreSQL/deployed/provider/owner visual gates not claimed.
 
-Required result:
-1. Produce one stable #373 head containing current-main state + the accepted P0–P5 implementation, without changing product scope or silently dropping accepted stack content.
-2. Intermediate PRs #375/#385/#412/#418/#420 become superseded only after the final #373 head is stable; close/update them consistently with the stacked workflow.
-3. Perform the final **author self-check of the assembled #373 head** across the whole feature/integration boundary. Do not rely only on earlier bounded-stage checks.
-4. Publish one stable exact #373 head and hand it back to Mira with concise evidence and any limitations.
-
-Do not launch/analyze GitHub CI or browser acceptance; Mira owns those after her whole-feature source review. Do not merge #373, start P6 or perform independent whole-feature review. Final independent reviewer must be someone other than Leva.
+[stages/FINAL-ASSEMBLY.md](../stages/FINAL-ASSEMBLY.md) is the handoff evidence. Mira must whole-feature review the entire #373 head and classify/transfer the existing responsive observation before fresh exact-head gates. Leva launches/analyzes no GitHub CI/acceptance and freezes head until findings/new assignment. Independent reviewer differs from Leva. No main merge/P6. P5-F01 service general-log row remains for later main documentation closeout.

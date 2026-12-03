@@ -1,0 +1,51 @@
+# Final stack assembly and author self-check
+
+Final stable implementation: #373 `e5159bc6a460da04813ba8ed52717d9a05602ca9`, branch `feature/ui-progress-preview-p0`, target `main`. Final author self-check completed with the pre-existing responsive observation below; this is not coordinator or independent review PASS.
+
+## Assembly integrity
+
+- Accepted chain: P0 #373 b91adfc → P1 #375 2d62240 → P2 #385 57637a7 → P3 #412 8f1e204 → P4 #418 cc1e577 → P5 #420 a54f818. Each accepted exact head was independently checked as an ancestor of accepted top `a54f8185204e183dba1d430bbb69428e8ee2a8ce`.
+- Main at assembly: `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. Its 22 commits after the original fork `c49897181388b4a78f8e8248dc6508551df576c4` change only `AGENTS.md` / `AGENT_LOGIC_ERRORS.md`.
+- Local first-PR branch fast-forwarded from accepted P0 to accepted P5, then merged current main with one ordinary merge commit. No rebase, squash, force push, product edits or conflict resolution was needed.
+- Merge parents: accepted top `a54f8185204e183dba1d430bbb69428e8ee2a8ce`, current main `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`.
+- Tree comparison: all files except the two main process/log files are byte-identical to accepted P5. Those two files are byte-identical to current main. Current main and every accepted stage remain in ancestry. No accepted implementation or main-only change was dropped.
+- Combined diff against current main: 286 files, +25301 −3412. This is the accepted whole feature, not another product implementation step.
+
+## Final author verification
+
+Checks below ran locally on assembled exact `e5159bc6a460da04813ba8ed52717d9a05602ca9`, independently of the earlier bounded-stage checks and Mira's GitHub reports.
+
+- Full repository unit suite: **298/298 files, 3832/3832 tests PASS**, serial (`--maxWorkers=1`), 504.07s. No timeouts or assertions changed.
+- Full project ESLint: **0 errors**, one inherited unused `eslint-disable` warning in `app/forum/ui.test.tsx`; source left unchanged. Full Wrangler types + route typegen + `tsc -b`: PASS.
+- All 20 offline Node workflow/guard test files: **185/185 tests PASS**. Migration history guard against main: accepted history unchanged, **0 new migrations**. Drizzle metadata check/schema generation parity: PASS, no schema/migration changes.
+- Production `react-router build`, P0 proof build, P1 proof build and canonical preview build: PASS. Browser graph/export/capability/route-manifest safeguards remain active. Canonical source metadata: exact final SHA, dirty=false, fixtureSchemaVersion=1.
+- Unchanged P0 real-route browser assertions: PASS (real loader/action/clientAction/fetcher/resources/Pages history). Unchanged P1 proof: **all 87 modules imported**, zero page errors / external or application-network requests. Only local launch configuration was adapted from unavailable Chrome channel to installed `/usr/bin/chromium` by a scratch wrapper; test assertions and repository source were not edited.
+- Canonical Chromium artifact/controller acceptance: **7/7 PASS**, zero page errors / unexpected network, including cache key, stale/build-less URL normalization, actual auth/forms/editor/complaints/attachments, native resources and pending reset disposal.
+- Fresh isolated anti-drift experiment: PASS. Shared button/link/handler and a newly added original route changed the rebuilt preview with **0 preview edits**. Temporary worktree removed; experimental source was not committed/pushed.
+- Full responsive engineering matrix: **240 cases completed, 238 PASS / 2 FAIL**, zero page errors / blocked requests. The two header containment failures are independently reproduced in unchanged main; see the explicit observation below. This run is not reported as a full PASS and is not owner product/visual acceptance.
+- Final diff check and source-preservation comparisons PASS. Temporary proof worktrees removed; generated files and scratch scripts remain uncommitted.
+
+Local runtime: Node v24.19.0 with repository-installed locked dependencies, project declares Node 24.21.0. Fresh pinned-environment CI/acceptance is still Mira's gate. Local PostgreSQL integration suite was not run; actual provider/Worker/deployed behavior and owner visual acceptance are not inferred from static-artifact checks.
+
+## Existing UI/UX observation: RU privileged header with a long public name
+
+The expanded responsive run found only `header-ru-703-owner` and `header-ru-704-owner`. Normal names fit. After the harness's existing `Long public identity `.repeat(12) DOM stress, avatar containment remains true but the bell/sign-out right edge exceeds the viewport by about 9.39px. The failing assertion is viewport containment of account controls; no runtime/page/network error occurs.
+
+Counterfactual reproduction used a fresh detached checkout of **unchanged current main 34ba66a**, its original preview build and existing Home/manager presentation (same six shared account controls), locale RU and the exact same name stress. Both failures reproduced. Source comparison confirms `app/auth/auth-controls.tsx` and `app/forum/ui.tsx` are unchanged by this feature; the only `app/styles.css` delta is two `.virtual-resource-download` rules unrelated to header layout.
+
+| Source / width | Document before stress | Document after stress | Account-control right edge after stress |
+|---|---:|---:|---:|
+| unchanged main / 703 | 703 | 718 | 712.39 |
+| assembled / 703 | 703 | 712 | 712.39 |
+| unchanged main / 704 | 704 | 719 | 713.39 |
+| assembled / 704 | 704 | 713 | 713.39 |
+
+Main also displays an unread badge absent from the Owner fixture; document widths differ, while the six shared controls have identical after-stress bounds. Avatar containment is true in all four measurements. This proves an existing shared-header layout defect rather than a fold or preview-adapter regression. CSS/controls/assertions were not altered to hide it. It is recorded for Mira's classification/transfer to the separate UI/UX hardening boundary; no product/layout scope is added to this stack-assembly assignment. All other 238 engineering cases passed (EN/RU/HE, ten widths, guest/member/owner, Simple/Advanced, in-page/fullscreen, exact raw history).
+
+Reproduction: main original preview `?embed=1&scenario=home-guest&identity=manager`, choose RU, set viewport 703 or 704; replace `.auth-user span` last text with the existing long-name stress and measure document/control bounds. Assembled equivalent uses `?embed=1&actor=owner&scenario=baseline&path=/ru`. Temporary main proof checkout was removed. No actual Worker/provider/deployed acceptance is claimed.
+
+## Publication and remaining route
+
+The stable first-PR branch is published without force push. The five intermediate PRs #375/#385/#412/#418/#420 are superseded by #373; accepted commits/branches are retained for provenance. GitHub automatically closed them with merged markers into `feature/ui-progress-preview-p0` and retargeted the dependent bases there after the first-PR branch update. No explicit merge API was called; no merge into main occurred. Their titles/descriptions now identify the superseding final PR. #373 remains open/draft, main remains `34ba66a…`. Deployed Pages verification, P6 and independent review were not performed.
+
+Mira owns final whole-feature source review and fresh exact-head CI/acceptance. A later independent reviewer must differ from Leva, who authored P4/P5 and assembled the final branch. Only the owner merges. Deployed Pages/source-SHA smoke and separate documentation closeout remain P6; this includes carrying the P5-F01 general error-log row recorded in service into main.
