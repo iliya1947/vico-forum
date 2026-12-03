@@ -238,3 +238,44 @@ Correction delta: 6 paths:
 M-01–M-07 и FC-F01 source-level закрыты. Stable exact #399 head `6ad83844780c81d7016752d651c1c7d2a8ecb907` — **SOURCE-CLEAN**.
 
 Compiler/tests/CI/connected acceptance на этом exact head ещё не запускались coordinator-ом. Следующий отдельный gate — coordinator CI + applicable acceptance этого exact head.
+
+
+## Coordinator runtime gate exact `6ad83844780c81d7016752d651c1c7d2a8ecb907` — HOLD
+
+Coordinator запустил одноразовые `run:ci` и `run:acceptance` на неизменившемся exact head.
+
+### Acceptance
+
+- Все 20 sibling/applicable acceptance, кроме Forum-control, завершились **SUCCESS** с первой попытки.
+- `Forum control local OAuth Chromium acceptance` run `47026195348` сначала завершился FAILURE после marker `stage-f-native-visibility` и до `stage-f-native-help-moderation`.
+- Source/log tracing не установил production/domain defect на этом участке: текущая final correction не меняет Help-moderation write path; первые шесть request/receipt cycles после marker завершились, следующий transport cycle не дошёл до publication.
+- Разрешённый диагностический same-head rerun только failed job того же workflow run завершился **SUCCESS**, job `143982715436`. Падение не воспроизвелось; отдельный current-task finding по нему не подтверждён.
+
+### CI
+
+Main CI run `47026191785`:
+- job `checks` — **SUCCESS**: lint, typecheck, application tests, build, preview build и schema/parity checks прошли;
+- job `database` — **FAILURE**: `tests/database/forum-admin-history.test.ts` имеет 5/5 падающих Move-сценариев внутри Stage-D durable transaction suite; общий итог database invocation — 5 failed / 2116 passed.
+
+Подтверждённый current-task finding:
+
+**FC-F02 — M-03 correction оставила legacy dependency в ручном Move test helper.**
+
+Факты:
+1. Production preflight для `move_topic` уже сохраняет `["topic:<id>", "forum-structure:read"]` через `forumStructureReadDependency`.
+2. `selectPreparedMove` корректно требует тот же новый dependency key.
+3. Но helper в `tests/database/forum-admin-history.test.ts` по-прежнему вручную собирает Move manifest с `["topic:<id>", "forum-structure"]` (и ещё один локальный helper использует старый `forum-structure`).
+4. Поэтому все пять Move tests детерминированно отклоняются в `orderedTopicFlagBaseline` как `prepared-step-mismatch`; это не evidence product Move regression, а stale reverse-consumer/test-fixture regression M-03.
+5. Finding относится к текущей final correction: coordinator CI должен быть green на accepted exact head; future/Stage-6 границ здесь нет.
+
+Критерий закрытия FC-F02:
+- привести все ручные prepared-Move fixtures к той же `forumStructureReadDependency` semantics, что production preflight/selector;
+- просканировать repository tests/fixtures на другие ручные Move manifests с legacy `forum-structure` dependency и устранить только относящиеся к Move stale consumers;
+- не откатывать M-03: structure writes должны оставаться `forum-structure`, Move read dependency — `forum-structure:read`;
+- выполнить полный author self-check correction delta и вернуть один stable exact head;
+- после нового source-clean coordinator повторяет CI + applicable acceptance на новом exact head.
+
+### Итог runtime gate
+
+Exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907` — **HOLD** из-за одного confirmed current-task finding `FC-F02`.
+Forum-control initial failure после успешного same-head rerun не классифицирован как defect. Stage 6 не активирован.
