@@ -24,13 +24,29 @@ const fixtureReadOutage = new AsyncLocalStorage<"category" | "retained" | null>(
 const nativeQuery = Client.prototype.query;
 Client.prototype.query = function(this: Client, ...args: unknown[]) {
   if (fixtureCostScope.getStore()) cost.fixture_sql++; else cost.sql++;
-  if (fixtureReadOutage.getStore() === "category" && typeof args[0] === "string" && /\bfrom forum_categories\b/.test(args[0]))
-    return Promise.reject(Object.assign(new Error("Fixture canonical category source unavailable"), { code: "57014" }));
+  // pg.Pool.query delegates to Client.query(text, values, callback).
+  // Direct Client/PoolClient callers can instead await the returned Promise.
+  // Settle exactly the requested completion channel, including on failure.
+  const callback = typeof args[2] === "function" ? args[2] : args[1];
+  if (fixtureReadOutage.getStore() === "category" && typeof args[0] === "string" && /\bfrom forum_categories\b/.test(args[0])) {
+    const error = Object.assign(new Error("Fixture canonical category source unavailable"), { code: "57014" });
+    if (typeof callback === "function") {
+      queueMicrotask(() => callback(error));
+      return;
+    }
+    return Promise.reject(error);
+  }
   // Simulate an unavailable retained result while the request metadata and
   // verified receipt remain readable. Do not mutate the actual stored row.
   if (fixtureReadOutage.getStore() === "retained" && typeof args[0] === "string" &&
-      args[0].startsWith("select result,input from forum_control_request where id=$1"))
-    return Promise.resolve({ rows: [], rowCount: 0 });
+      args[0].startsWith("select result,input from forum_control_request where id=$1")) {
+    const result = { rows: [], rowCount: 0 };
+    if (typeof callback === "function") {
+      queueMicrotask(() => callback(null, result));
+      return;
+    }
+    return Promise.resolve(result);
+  }
   return Reflect.apply(nativeQuery, this, args);
 } as typeof Client.prototype.query;
 
@@ -222,7 +238,7 @@ export default {
             // IDs are known. The canonical command ID may not be known yet.
             // Return correlation, never manufacture a fresh dispatch.
             if (isTopicFlagWriteTool(tool)) {
-              if (!isRecord(args) || typeof args.taskId !== "string") throw new Error("Missing write task identity");
+              if (!isRecord(args) || typeof args.taskId !== "string") throw new Error("Missing write task identity", { cause: error });
               return { requestId, taskId: args.taskId, op: tool,
                 status, code };
             }
