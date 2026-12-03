@@ -21,6 +21,7 @@ import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/
 import {PostgresAuthorizationRepository} from "../../db/authorization-repository";
 import {PostgresOverviewRequests,RequestIdConflict,TopicFlagWriteRejected} from "../../app/forum-control/request-store.server";
 import {forumControlScopes} from "../../app/forum-control/write-tool-contract";
+import {createCanonicalReads} from "../../app/forum-control/canonical-reads.server";
 import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/transport-wire.server";
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
@@ -1240,7 +1241,17 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    await forum.setTopicVisibility({topicId:id+"-original",actorId:"manager",hidden:true,reason:"moderation",expectedVisibilityVersion:0,expectedRevisionId:id+"-original-title"});
    expect(await repository.readHelpDuplicatePreparation("remove_help_duplicate",id,null,null)).toBeUndefined();
   }
-  const actor=await grant(),write=await duplicateClaim(actor,connected,"resolve_help_duplicate_appeal",{appealId:c.appealId!,resolution});
+  const actor=await grant();
+  const scoped=new URL(url);scoped.searchParams.set("options","-c search_path="+schema);
+  const reads=createCanonicalReads({connectionString:scoped.href,ownerUserId:actor.userId,cursorSecret:"r3-help-fixture"});
+  const attention=await reads.read("read_attention_signals",{group:"appeals"},actor);
+  if(attention.status!=="read-ok")throw new Error("Expected native Help Attention");
+  const projection=attention.result.projection as {cases:{id:string;topicId:string;topicTitle:string;topicUnavailable:boolean}[]};
+  expect(projection.cases).toEqual(expect.arrayContaining([
+   expect.objectContaining({id:c.appealId,topicId:connected,topicTitle:"",topicUnavailable:true}),
+   expect.objectContaining({id:w.appealId,topicId:web,topicTitle:"",topicUnavailable:true})]));
+  expect(JSON.stringify(projection)).not.toContain("Question "+connected);
+  const write=await duplicateClaim(actor,connected,"resolve_help_duplicate_appeal",{appealId:c.appealId!,resolution});
   expect(await route("manager",web,{intent:resolution==="accepted"?"acceptHelpDuplicateAppeal":"rejectHelpDuplicateAppeal",expectedAppealId:w.appealId!})).toMatchObject({status:302});
   const receipt=await finishDuplicate(actor,write);
   expect(receipt).toMatchObject({target:{kind:"help-duplicate-appeal",id:c.appealId},relationshipId:c.relationshipId,appealId:c.appealId,appealOutcome:resolution,supersededSignalIds:[]});
