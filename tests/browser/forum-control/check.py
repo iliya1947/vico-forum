@@ -1074,6 +1074,18 @@ def run():
         post_hide = {"topicId": a, "postId": a + "-answer", "reason": "Individual moderation"}
         topic_restore = {"topicId": a, "reason": "Topic review complete"}
         post_restore = {"topicId": a, "postId": a + "-answer", "reason": "Post review complete"}
+        # Both operations are individually valid now, but the first would
+        # make the second impossible before an external change occurs.
+        rejected_steps = []
+        for op, args in [("hide_topic", topic_hide), ("close_topic", {"topicId": a})]:
+            reset_introspection_budget()
+            rejected_steps.append(completed_tool("inspect_" + op, args)["inspection"]["inspectionId"])
+        reset_introspection_budget()
+        rejected = await_terminal(token, mcp(token, "tools/call", {"name": "prepare_task", "arguments": {
+            "mode": "compound", "targets": [{"steps": rejected_steps}]}}).json()["result"]["structuredContent"])
+        assert rejected["status"] == "conflict" and rejected["code"] == "incompatible-task-sequence"
+        assert "task" not in rejected
+        reset_introspection_budget()
         visibility_task = prepare_group("compound", [[("hide_post", post_hide), ("hide_topic", topic_hide),
             ("restore_topic", topic_restore), ("restore_post", post_restore)]])
         assert visibility_task["targets"][0]["steps"][3]["after"] == [0, 1, 2]
@@ -1436,6 +1448,21 @@ def run():
             "section.created", "section.created", "category.reordered", "category.renamed", "category.created", "category.created"]
         assert all("Stage F structure" not in item["body"] and "Stage F renamed" not in item["body"] for item in comments)
         assert not fixture_errors
+        # The public inspection and duplicate check must use the same name
+        # as the native writer, including whitespace normalization.
+        for op, fields in [("create_category", {}), ("rename_category", {"categoryId": aid}),
+                ("create_section", {"categoryId": aid}), ("rename_section", {"sectionId": sid})]:
+            duplicate_steps = []
+            for name in ("R3 canonical name", "  R3 canonical name  "):
+                reset_introspection_budget()
+                inspected = completed_tool("inspect_" + op, {**fields, "name": name})["inspection"]
+                assert inspected["args"]["name"] == "R3 canonical name"
+                duplicate_steps.append(inspected["inspectionId"])
+            reset_introspection_budget()
+            rejected = await_terminal(token, mcp(token, "tools/call", {"name": "prepare_task", "arguments": {
+                "mode": "compound", "targets": [{"steps": duplicate_steps}]}}).json()["result"]["structuredContent"])
+            assert rejected["status"] == "conflict" and rejected["code"] == "duplicate-task-step"
+            assert "task" not in rejected
         print("FORUM_CONTROL_BROWSER stage-f-native-structure", flush=True)
         reset_introspection_budget()
 
