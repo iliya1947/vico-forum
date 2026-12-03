@@ -55,7 +55,7 @@ export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstr
     return base.pathname + "?" + query.toString();
   }
 
-  function fromUrl(url: URL): string {
+  function fromUrl(url: URL, mode: "embedded" | "controller" = "embedded"): string {
     if (url.origin !== base.origin || url.pathname !== base.pathname) {
       throw new Error("Preview bootstrap outside hosted Pages base");
     }
@@ -70,14 +70,16 @@ export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstr
     };
     const fields = url.searchParams;
     if (fields.size === 0) return applyFragment(defaultPath);
-    if (fields.get("embed") !== "1" || fields.get("actor") !== actor
-      || fields.get("scenario") !== scenario || !fields.has("path")) {
-      throw new Error("Invalid preview bootstrap identity or fields");
-    }
+    // Inspect the original field multiplicity before interpreting entry mode.
     for (const key of fields.keys()) {
       if (!["embed", "path", "actor", "scenario", "build"].includes(key) || fields.getAll(key).length !== 1) {
         throw new Error("Invalid preview bootstrap fields");
       }
+    }
+    const embed = fields.get("embed");
+    if ((mode === "embedded" ? embed !== "1" : embed !== null && embed !== "0")
+      || fields.get("actor") !== actor || fields.get("scenario") !== scenario || !fields.has("path")) {
+      throw new Error("Invalid preview bootstrap identity or fields");
     }
     // Bookmarks can outlive a deployment. Validate the old opaque key, then
     // href()/history emit the loaded document's current key, never the old one.
