@@ -9,3 +9,4 @@
 - 2026-12-03: финальный whole-feature coordinator cycle #373 exact `e5159bc6a460da04813ba8ed52717d9a05602ca9` завершён PASS. По прямому решению разработчика независимый финальный review переназначен с Ады на Марка до начала проверки.
 - 2026-12-03: Марк завершил независимое ревью P0–P5 на `e5159bc6` с HOLD. [Пакет исправлений](stages/INDEPENDENT-REVIEW.md) передан Мире.
 - 2026-12-03: после independent HOLD Марка Мира перепроверила пакет: 11 findings классифицированы как current-task defects #369, sequential import — non-blocking performance observation. Единый correction package назначен Лене на final PR #373; Марк остаётся независимым reviewer следующего stable SHA.
+- 2026-12-03: Мира после полного Part 1 review `1c0d8dd1` вернула FC-R1-F01/F02; Лена передала единый [R1 correction](stages/FINAL-CORRECTION-R1.md) на `8fa09e20fdc9224b5dc49cd27f5d7a8abff28994` после доступного source self-check. Новый coordinator cycle pending, CI/acceptance Леной не запускались.
