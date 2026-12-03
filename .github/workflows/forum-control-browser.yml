@@ -56,7 +56,7 @@ jobs:
       - name: Install local browser harness
         run: |
           python3 -m venv "$RUNNER_TEMP/forum-control-playwright"
-          "$RUNNER_TEMP/forum-control-playwright/bin/pip" install playwright==1.62.0
+          "$RUNNER_TEMP/forum-control-playwright/bin/pip" install playwright==1.62.0 jsonschema==4.26.0
       - name: Run local OAuth fixture through built Worker
         run: |
           umask 077
