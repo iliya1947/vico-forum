@@ -1,3 +1,4 @@
+import { normalizeUserMeasureExpiry, normalizeUserMeasureRestrictions, userMeasureChangeNeeded } from "../../db/user-measures";
 import { isAccountWriteTool } from "../../db/account-command";
 import { isComplaintWriteTool } from "../../db/complaint-command";
 import { isStructureOperation } from "../../db/forum-structure";
@@ -23,6 +24,9 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
   const closedCases = new Set<string>();
   const resolvedComplaintAppeals = new Set<string>();
   const liftedMeasures = new Set<string>();
+  const measureConfigurations = new Map<string, { restrictions: string[]; expiresAt: string | null; version: number }>();
+  let registrationVersion: number | undefined;
+  const registrationFlags = new Map<string, boolean>();
   const resolvedMeasureAppeals = new Set<string>();
   const createdSlugs = new Set<string>();
   const deletedRoles = new Set<string>();
@@ -83,6 +87,35 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
       const role = key(args.roleId), measure = key(args.measureId);
       if (role && deletedRoles.has(role)) return true;
       if (measure && liftedMeasures.has(measure)) return true;
+      if (measure) {
+        const m = record(facts.measure);
+        const configuration = measureConfigurations.get(measure) ??
+          (Array.isArray(m.restrictions) && m.restrictions.every(v => typeof v === "string") &&
+            (m.expiresAt === null || typeof m.expiresAt === "string") && typeof m.version === "number"
+            ? { restrictions: m.restrictions as string[], expiresAt: m.expiresAt, version: m.version } : undefined);
+        if (configuration) {
+          const transition = op !== "resolve_measure_appeal" || args.outcome === "accepted";
+          if (transition && configuration.version >= 2147483647) return true;
+          if (op === "change_measure" || (op === "resolve_measure_appeal" && args.remedy === "change")) {
+            const next = { restrictions: normalizeUserMeasureRestrictions(args.restrictions), expiresAt: normalizeUserMeasureExpiry(args.expiresAt) };
+            const changed = userMeasureChangeNeeded(configuration, next);
+            if (op === "resolve_measure_appeal" && !changed) return true;
+            measureConfigurations.set(measure, { ...next, version: configuration.version + Number(changed) });
+          } else measureConfigurations.set(measure, configuration);
+        }
+      }
+      if (op === "set_google_registration" || op === "set_email_registration") {
+        const field = op === "set_google_registration" ? "googleRegistrationEnabled" : "emailRegistrationEnabled";
+        const before = registrationFlags.get(field) ?? facts[field];
+        if (registrationVersion === undefined && typeof f.revision === "string") registrationVersion = Number(f.revision);
+        if (typeof before === "boolean" && typeof args.enabled === "boolean") {
+          if (before !== args.enabled && registrationVersion !== undefined) {
+            if (registrationVersion >= 2147483647) return true;
+            registrationVersion++;
+          }
+          registrationFlags.set(field, args.enabled);
+        }
+      }
       if (op === "create_custom_role") {
         const slug = String(args.slug);
         // A second creation of the same slug is not a new independent
