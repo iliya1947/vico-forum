@@ -1,9 +1,22 @@
-# Лена — Final correction 4
+# Лена — Final correction 4 / in progress
 
-Текущее назначение: исправить в implementation PR #399 единый aggregate package [FINAL-CORRECTION-4.md](../stages/FINAL-CORRECTION-4.md).
+Implementation #399, branch `feature/chatgpt-forum-control`. Base exact `8300941444c1ba9599a381cc0cea77447c4340a9`. Full aggregate assignment [FINAL-CORRECTION-4.md](../stages/FINAL-CORRECTION-4.md), original verification [FINAL-INDEPENDENT-REVIEW-3-VERIFY.md](../stages/FINAL-INDEPENDENT-REVIEW-3-VERIFY.md).
 
-Base exact head: `8300941444c1ba9599a381cc0cea77447c4340a9`.
+## Block 1 — implementation and targeted source check
 
-Scope: R3-01…R3-08 + R3-C01, всего 9 подтверждённых current-task defects. Все findings и критерии закрытия находятся в package; исходная coordinator verification — [FINAL-INDEPENDENT-REVIEW-3-VERIFY.md](../stages/FINAL-INDEPENDENT-REVIEW-3-VERIFY.md).
+Working exact head `71f9add64c69d0d4c439231c58ff1d2de48e5ddf`. **No handoff / no aggregate PASS yet.**
 
-Нужно завершить весь пакет одним correction cycle, проверить same-class blast radius и передать Мире один stable exact #399 head после полного author self-check. Частичный handoff по отдельным defects не делать. CI/acceptance не запускать; Stage 6 inactive.
+- R3-03: `read_user_authorization` uses native targeted `authorization.resolveUser` (raw management semantics retained); output schema includes explicitAssignment. `publicAccountPreconditions` exposes explicitAssignmentCount and appliesToImplicitDefaultRoleUsers; preflight consequences explicitly describe the default-role population and override/Owner boundary. No separate user enumeration or changed authorization writer.
+- R3-06: native measure reader shares the summary select between subject list and exact-ID detail, one restriction lookup for selected measure, existing authority/appeal checks retained. Model-facing adminDetailExcerpt fetches up to 201 timeline rows at SQL boundary and emits 200 with partial flag; ordinary web/own full detail unchanged. Hyperdrive capability exposes the native bounded path. Point authorization uses existing repository targeted resolution (no global role list or elevated IDs).
+- R3-07: canonical Attention emits explicit topicUnavailable boolean from native flag; allowlist/schema preserves it independently of display text truncation; hidden content not broadened.
+- R3-08/C01: same count-based hasKnownHistoryGap applied to global and private-profile History; native reason/count preserved, other partial reasons unchanged. Sessions-only continuation reads native coverage directly without repeating timeline rows.
+- Regressions: Stage C projection contract (empty title under byte bound + flags); Stage G DB (default-role explanation, implicit→explicit, 201 unrelated roles with query census, zero/one gap on both global tools, private and sessions-only continuation); native measure DB reader (30 unrelated measures, 200/201 timeline boundary, one selected restriction query, full web/own reader unchanged); existing hidden pending appeal DB scenario calls actual canonical read before resolution. Source checked exact changed code, native SQL and schema constraints, query/read wrappers and known reverse consumers. No test execution/compiler/lint/CI/acceptance by author.
+- Exact block diff: 12 files. Main changes since previous source verification consist only of AGENT_LOGIC_ERRORS.md; applicable source contracts unchanged. Whole-package blast-radius check remains mandatory after all corrections.
+
+## Remaining work
+
+1. **Block 2 — R3-04/R3-05**: distinguish proven pre-registration 429 from actual initial response loss, preserve denied/unavailable/stale/conflict classification during revalidation of read/inspection/prepare/page/status without payload. Re-read current `worker-entry.ts`, `overview-ingress.server.ts`, `preflight.server.ts`, `canonical-reads.server.ts`, schemas and real acceptance paths. Update old browser tests expecting stale after newly denied target according to actual classification; do not relax unrelated assertions. Include all non-write and write response-loss/budget paths; do not assume status endpoint 429 implies pre-registration. 
+2. **Block 3 — R3-01/R3-02**: derive deterministic own-task incompatibility from existing canonical causal preconditions/effects; cover account/measure/complaint and adjacent deterministic topic/help cases, no overrestriction of genuinely valid chains or external race behavior. Normalize structure name before immutable identity and validate stored manifest consistently with native writer. Important: existing R2-03 Stage G regression currently uses create→delete→rename as a normally prepared task; R3-01 must reject that public preparation, so adapt that regression to a genuinely runtime-only divergence or a narrowly justified synthetic legacy/corrupt artifact to preserve durable terminal failure + independent-group regression. Inspect all DB/browser consumers of compound preparations, especially deterministic stale tests vs external race. 
+3. Finish whole correction source/blast-radius self-check of all 9 findings and regressions on one stable #399 head. Record package result and then handoff to Mira. CI/acceptance not run by Lena; Stage 6 inactive.
+
+No partial handoff. Next agent action is Lena block 2.
