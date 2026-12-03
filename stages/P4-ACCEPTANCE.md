@@ -251,3 +251,17 @@ This is an isolated jsdom lifecycle fixture. Existing P4 Chromium acceptance con
 - Mechanical reverse comparison confirmed every original assertion, command, budget and unrelated scenario byte-identical after removing just setup/cleanup visibility changes.
 - Full unit suite on committed cc1e577: **298/298 files, 3840/3840 tests PASS** (`vitest run --maxWorkers=2`, 310.20s). This was a local author run, not GitHub CI.
 - No GitHub CI/acceptance launched or inspected by Лёва. Mira owns new corrected-head review and fresh applicable gates. P4 HOLD until coordinator PASS; P5 inactive.
+
+
+## Coordinator P4-F01 corrected-head review — PASS
+
+- Reverified Draft #418 current exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190`; accepted P3 base remains `8f1e204f4ec4a422e5313037655192782813af47`.
+- Previous tested head `f976deef…` → current head is exactly one commit / one file / +7 −2: only `app/ui-preview/p3/forum-interactions.test.tsx`. No product/runtime/CI/schema/dependency file changed.
+- Reviewed the complete changed Complaint lifecycle scenario, mount/cleanup chain, `ComplaintActivity`, `ComplaintReviewView`, and the only repository application uses of `document.visibilityState` relevant to this fixture.
+- The prior CI failure was not just a short timeout: diagnostics established a post-Note sequence where loader data reached Case v4 during revalidation and was later replaced by an older v3 snapshot. `ComplaintActivity` starts an automatic POST on visible mount and calls `revalidate()` after success, so an earlier activity-triggered read can overlap the real Note fetcher action/revalidation.
+- The correction isolates this jsdom lifecycle by mocking document visibility to `hidden` before mount. That suppresses automatic visibility/interval ComplaintActivity pings while leaving the scenario's two explicit real activity POSTs unchanged. It also suppresses supplemental OnlinePresenceHeartbeat pings for this one test; that heartbeat is not part of the Complaint contract under test and does not replace any asserted interaction.
+- Cleanup is fail-safe: if mount rejects, the visibility spy is restored immediately; after successful mount, nested `finally` restores the getter even if fixture cleanup throws.
+- Mechanical predecessor→current diff confirms every existing Note/Decision/Appeal command, exact semantic assertion and wait budget is unchanged. Priority transitions, history/queue/notification/effective-outcome checks and downstream Appeal assertions remain intact.
+- Current P4 Chromium acceptance continues to cover the original visible-document Complaint flow using real browser controls; this fixture change does not claim a production/browser algorithm change.
+- No arbitrary sleep/retry, timeout inflation, fake actionData, direct capability/domain mutation, manual product state injection or product behavior change is introduced.
+- **P4-F01 corrected-head source/blast-radius review: PASS. Open findings: 0.** Fresh coordinator `run:ci` and applicable `run:acceptance` are now allowed on unchanged exact `cc1e577d…`; no P4 PASS is claimed before both gates are analyzed.
