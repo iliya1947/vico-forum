@@ -379,10 +379,11 @@ def run():
             assert data["token_type"] == "Bearer"
             return data
 
-        def mcp(token, method, params, timeout=30000, *, fail_poll=False):
+        def mcp(token, method, params, timeout=30000, *, fail_poll=False, lose_initial=False):
             reply = client.post(resource, headers={"Authorization": "Bearer " + token,
                 "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25",
-                **({"X-Fixture-Poll-Failure": secret} if fail_poll else {})},
+                **({"X-Fixture-Poll-Failure": secret} if fail_poll else {}),
+                **({"X-Fixture-Initial-Response-Loss": secret} if lose_initial else {})},
                 data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, max_redirects=0,
                 timeout=timeout)
             if diagnose:
@@ -620,17 +621,19 @@ def run():
         # R2-06: make registration succeed while the real webhook is held.
         # Only the following in-process status poll fails; the original
         # request ID must survive MCP result serialization and recovery.
-        def interrupted_read(bearer, name, args, expected_op=None):
+        def interrupted_read(bearer, name, args, expected_op=None, *, lose_initial=False):
             reset_introspection_budget()
             with fixture_lock:
                 count_before = len(deliveries)
                 drop_next_delivery.append("r2-poll")
-            response = mcp(bearer, "tools/call", {"name": name, "arguments": args}, fail_poll=True)
+            response = mcp(bearer, "tools/call", {"name": name, "arguments": args},
+                fail_poll=not lose_initial, lose_initial=lose_initial)
             assert response.status == 200
             result = response.json()["result"]
             assert result["isError"] is False
             value = result["structuredContent"]
-            assert value["status"] == "pending" and value["code"] == "status-unavailable"
+            expected = ("outcome-unknown", "transport-unavailable") if lose_initial else ("pending", "status-unavailable")
+            assert (value["status"], value["code"]) == expected
             assert set(value) == ({"requestId", "status", "code", "op"} if expected_op else {"requestId", "status", "code"})
             if expected_op:
                 assert value["op"] == expected_op
@@ -641,22 +644,29 @@ def run():
                 assert json.loads(comment["body"])["requestId"] == value["requestId"]
             return value, comment
 
-        for name, args, op, field in [
-            ("read_category", {"categoryId": "stage-b-category"}, "read_category", "result"),
-            ("inspect_rename_category", {"categoryId": "stage-b-category", "name": "R2 poll rename"}, "rename_category", "inspection"),
-            ("prepare_task", {"mode": "single", "targets": [{"steps": [inspection["inspectionId"]]}]}, None, "task"),
-            ("read_task_status", {"taskId": manifest["taskId"]}, None, "task"),
-        ]:
-            pending, held = interrupted_read(both["access_token"], name, args, op)
-            deliver(held)
-            recovered = await_terminal(both["access_token"], pending)
-            assert recovered["requestId"] == pending["requestId"] and recovered["status"] == "read-ok"
-            assert field in recovered
-            Draft202012Validator(all_by_name[name]["outputSchema"]).validate(recovered)
-            if name == "read_task_status":
-                assert recovered["task"] == manifest
-            with fixture_lock:
-                assert sum(json.loads(c["body"])["requestId"] == pending["requestId"] for c in deliveries) == 1
+        for lose_initial in (False, True):
+            for name, args, op, field in [
+                ("read_category", {"categoryId": "stage-b-category"}, "read_category", "result"),
+                ("inspect_rename_category", {"categoryId": "stage-b-category", "name": "R2 poll rename"}, "rename_category", "inspection"),
+                ("prepare_task", {"mode": "single", "targets": [{"steps": [inspection["inspectionId"]]}]}, None, "task"),
+                ("read_task_status", {"taskId": manifest["taskId"]}, None, "task"),
+            ]:
+                pending, held = interrupted_read(both["access_token"], name, args, op, lose_initial=lose_initial)
+                # Prove the unknown outcome is recoverable via the original
+                # ID, not by reissuing the reader or preparation. The webhook
+                # is still held, so status must observe the registered row.
+                state = mcp(both["access_token"], "tools/call", {"name": "read_request_status",
+                    "arguments": {"requestId": pending["requestId"]}}).json()["result"]["structuredContent"]
+                assert state["requestId"] == pending["requestId"] and state["status"] == "pending" and "receipt" not in state
+                deliver(held)
+                recovered = await_terminal(both["access_token"], state)
+                assert recovered["requestId"] == pending["requestId"] and recovered["status"] == "read-ok"
+                assert field in recovered
+                Draft202012Validator(all_by_name[name]["outputSchema"]).validate(recovered)
+                if name == "read_task_status":
+                    assert recovered["task"] == manifest
+                with fixture_lock:
+                    assert sum(json.loads(c["body"])["requestId"] == pending["requestId"] for c in deliveries) == 1
         # Revocation is exercised at the existing grant-rotation boundary
         # below, with a genuinely published receipt rather than an empty row.
         print("FORUM_CONTROL_BROWSER r2-nonwrite-poll-correlation", flush=True)
@@ -878,9 +888,12 @@ def run():
         assert all("stage-e-topic" not in item["body"] for item in comments)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-e-bulk-partial-skipped-independent", flush=True)
-        pending, held = interrupted_read(token, "read_category", {"categoryId": "stage-b-category"}, "read_category")
+        pending, held = interrupted_read(token, "read_category", {"categoryId": "stage-b-category"}, "read_category", lose_initial=True)
+        state = mcp(token, "tools/call", {"name": "read_request_status",
+            "arguments": {"requestId": pending["requestId"]}}).json()["result"]["structuredContent"]
+        assert state["status"] == "pending" and state["requestId"] == pending["requestId"]
         deliver(held)
-        published_before_revoke = await_terminal(token, pending)
+        published_before_revoke = await_terminal(token, state)
         assert published_before_revoke["requestId"] == pending["requestId"]
         assert published_before_revoke["status"] == "read-ok" and "result" in published_before_revoke
         reset_introspection_budget()
@@ -915,6 +928,12 @@ def run():
             status = observe_publication(rebound, "read_request_status", {"requestId": step["requestId"]})
             assert status["receipt"]["target"] == expected["target"]
         assert kept["target"]["id"] != independent["target"]["id"]
+        negative_step = retained["targets"][0]["steps"][1]
+        assert negative_step["status"] == "stale" and negative_step["requestId"] == stale["requestId"]
+        negative = observe_publication(rebound, "read_request_status", {"requestId": negative_step["requestId"]})["receipt"]
+        assert negative["attemptedTarget"] == {"kind": "topic", "id": b}
+        assert set(negative) == {"requestId", "taskId", "commandId", "op", "status", "code", "attemptedTarget"}
+        Draft202012Validator(all_by_name["pin_topic"]["outputSchema"]).validate(negative)
         assert not fixture_errors
         print("FORUM_CONTROL_BROWSER stage-e-rebound-minimal-receipts", flush=True)
 
