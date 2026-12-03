@@ -156,8 +156,12 @@ export class PostgresUserMeasureReader {
 
   /** Bounded model-facing excerpt. The extra row proves partial coverage.
    * The ordinary web and own-detail routes keep their full timeline. */
-  adminDetailExcerpt(actorId: string, measureId: string) {
-    return this.readAdminDetail(actorId, measureId, measureTimelineExcerptLimit + 1);
+  async adminDetailExcerpt(actorId: string, measureId: string) {
+    const detail = await this.readAdminDetail(actorId, measureId, measureTimelineExcerptLimit + 1);
+    return {
+      detail: { ...detail, timeline: detail.timeline.slice(0, measureTimelineExcerptLimit) },
+      partial: detail.timeline.length > measureTimelineExcerptLimit,
+    };
   }
 
   private readAdminDetail(actorId: string, measureId: string, timelineLimit?: number) {
