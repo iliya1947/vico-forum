@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**Final correction #399 — runtime HOLD / FC-F02.** Exact head `6ad83844780c81d7016752d651c1c7d2a8ecb907`: source review M-01–M-07 + FC-F01 был SOURCE-CLEAN, но coordinator runtime gate выявил один confirmed current-task test-fixture regression `FC-F02`. CI `47026191785`: `checks` SUCCESS, `database` FAILURE (5 Move tests). Все 20 sibling applicable acceptance SUCCESS; Forum-control initial failure в `47026195348` не воспроизвёлся — same-head failed-job rerun `143982715436` SUCCESS. [Review](stages/FINAL-CORRECTION-REVIEW.md).
+**Final correction #399 — FC-F02 author correction complete, coordinator review pending.** Новый stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Один тестовый файл, три изменённые строки; production unchanged. Предыдущий head `6ad83844780c81d7016752d651c1c7d2a8ecb907` оставался runtime HOLD. [Review](stages/FINAL-CORRECTION-REVIEW.md) · [Author handoff](agents/lena.md). Runtime нового head не проверен.
 
 ## Назначение
 
@@ -38,7 +38,7 @@
 
 ## Следующий переход
 
-Следующая команда владельца активирует **Лену на единый FC-F02 correction cycle в #399**. Scope: синхронизировать ручные prepared-Move fixtures с `forumStructureReadDependency`, просканировать остальные test/fixture reverse consumers M-03, не откатывать production split `forum-structure:read` ↔ `forum-structure`, выполнить полный author self-check и вернуть один stable exact head. После этого Мира повторяет source/blast-radius review; coordinator CI + applicable acceptance запускаются только на новом source-clean head. Stage 6 не активировать.
+**Мира — повторный coordinator review #399** на stable exact head `e6b02386a4c6f65e28376cd95919a42e0220e2fd`. Лена завершила FC-F02 correction и author source self-check: prepared Move fixtures используют canonical read dependency и conflict matcher; production unchanged. [Author handoff](agents/lena.md). Повторить source/blast-radius review; только после SOURCE-CLEAN запустить coordinator CI + applicable acceptance. Затем независимый whole-feature review на том же exact head. Stage 6 не активировать.
 
 ## Независимая финальная проверка
 
