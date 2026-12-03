@@ -8,6 +8,8 @@ export interface P2ScenarioProfile {
   readonly deferGoogleRedirect?: boolean;
   readonly mail?: P2MailScenario;
   readonly attachments?: "bucket-unavailable" | "storage-unavailable" | "delayed-upload";
+  /** Representative storage outcomes, not delivery or publication receipt logic. */
+  readonly publication?: "reply-notice" | "conflict";
 }
 
 /** Empty content uses the same raw identities, structure and registry.
