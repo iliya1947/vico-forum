@@ -12,6 +12,7 @@ import { PostgresOverviewRequests, type OverviewRequestRow } from "../../app/for
 import type { ForumControlOAuthConfig } from "../../app/forum-control/oauth-provider.server";
 import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
 import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
+import { complaintTarget } from "../../app/forum-control/complaint-command.server";
 import { createPreflight } from "../../app/forum-control/preflight.server";
 import { createCanonicalReads } from "../../app/forum-control/canonical-reads.server";
 import type { ComplaintPriorityWeights } from "../../app/complaints/queue-contract";
@@ -243,7 +244,12 @@ describe("Stage H real preflight, native writers and atomic request receipts", (
     try {
       for (const [op, args] of [["set_complaint_priority_override", { caseId: c.caseId, priority: 3 }], ["resolve_complaint_appeal", { caseId: a.caseId, appealId, outcome: "overturned", reasoning: "rollback-appeal" }], ["append_complaint_note", { caseId: c.caseId, body: "rollback-note" }], ["decide_complaint", { caseId: c.caseId, outcome: "confirmed", reasoning: "rollback-result" }], ["set_complaint_priority_weights", { weights }]] as Input[]) {
         const prepared = await ready([[[op, args]]]), before = await facts();
-        expect(await dispatch(prepared)).toMatchObject({ status: "unavailable", code: "write-rolled-back" });
+        const failure = await dispatch(prepared);
+        expect(failure).toMatchObject({ status: "unavailable", code: "write-rolled-back", attemptedTarget: complaintTarget(op, args) });
+        expect(failure).not.toHaveProperty("target");
+        expect(JSON.stringify(failure)).not.toContain("rollback-note");
+        expect(JSON.stringify(failure)).not.toContain("rollback-result");
+        expect(JSON.stringify(failure)).not.toContain("rollback-appeal");
         expect(await facts()).toEqual(before);
       }
     } finally { await mcp.db.query("drop trigger h_receipt_failure on forum_control_request; drop function h_receipt_failure()"); }
