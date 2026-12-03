@@ -382,12 +382,13 @@ def run():
             assert data["token_type"] == "Bearer"
             return data
 
-        def mcp(token, method, params, timeout=30000, *, fail_poll=False, lose_initial=False, category_outage=False):
+        def mcp(token, method, params, timeout=30000, *, fail_poll=False, lose_initial=False, category_outage=False, retained_outage=False):
             reply = client.post(resource, headers={"Authorization": "Bearer " + token,
                 "Accept": "application/json, text/event-stream", "MCP-Protocol-Version": "2025-11-25",
                 **({"X-Fixture-Poll-Failure": secret} if fail_poll else {}),
                 **({"X-Fixture-Initial-Response-Loss": secret} if lose_initial else {}),
-                **({"X-Fixture-Category-Outage": secret} if category_outage else {})},
+                **({"X-Fixture-Category-Outage": secret} if category_outage else {}),
+                **({"X-Fixture-Retained-Outage": secret} if retained_outage else {})},
                 data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params}, max_redirects=0,
                 timeout=timeout)
             if diagnose:
@@ -425,7 +426,7 @@ def run():
                     output = {**output, "status": status["status"], "code": status["code"]}
             return output
 
-        def observe_publication(token, name, arguments, *, category_outage=False):
+        def observe_publication(token, name, arguments, *, category_outage=False, retained_outage=False):
             # Only existing receipt/task observation is retried. A task's
             # genuinely undispatched steps (and terminal errors) are not
             # publication delays and must reach the original assertions.
@@ -444,7 +445,8 @@ def run():
                     diagnostic("receipt-observation-timeout")
                     raise AssertionError("Receipt observation deadline exceeded")
                 value = mcp(token, "tools/call", {"name": name, "arguments": arguments},
-                    timeout=max(1, int(remaining * 1000)), category_outage=category_outage).json()["result"]["structuredContent"]
+                    timeout=max(1, int(remaining * 1000)), category_outage=category_outage,
+                    retained_outage=retained_outage).json()["result"]["structuredContent"]
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     diagnostic("receipt-observation-timeout")
@@ -577,21 +579,22 @@ def run():
             reset_introspection_budget()
             return completed_tool(name, arguments)["result"]["projection"]
 
-        def assert_read_replay(original, arguments, expected, *, tool=None, code="projection-changed", category_outage=False):
+        def assert_read_replay(original, arguments, expected, *, tool=None, code="projection-changed", category_outage=False, retained_outage=False):
             # Observe the same persisted read through both ordinary same-ID
             # request delivery and the separate status path.
             bearer = both["access_token"]
             reset_introspection_budget()
             response = client.post(origin + "/api/forum-control/request",
                 headers={"Authorization": "Bearer " + bearer,
-                    **({"X-Fixture-Category-Outage": secret} if category_outage else {})},
+                    **({"X-Fixture-Category-Outage": secret} if category_outage else {}),
+                    **({"X-Fixture-Retained-Outage": secret} if retained_outage else {})},
                 data={"version": 1, "tool": tool or original["op"], "requestId": original["requestId"], "arguments": arguments},
                 max_redirects=0)
             assert response.status == 200
             replay = response.json()
             reset_introspection_budget()
             status = observe_publication(bearer, "read_request_status", {"requestId": original["requestId"]},
-                category_outage=category_outage)
+                category_outage=category_outage, retained_outage=retained_outage)
             assert replay["requestId"] == status["requestId"] == original["requestId"]
             assert replay["status"] == status["status"] == expected
             if expected == "read-ok":
@@ -644,6 +647,9 @@ def run():
             assert_read_replay(original, args, "unavailable", tool=name, code="canonical-reader-unavailable",
                 category_outage=True)
             assert_read_replay(original, args, "read-ok", tool=name)
+        assert_read_replay(after, {"categoryId": "stage-b-category"}, "unavailable",
+            code="retained-projection-unavailable", retained_outage=True)
+        assert_read_replay(after, {"categoryId": "stage-b-category"}, "read-ok")
         print("FORUM_CONTROL_BROWSER r3-native-revalidation-outage-and-recovery", flush=True)
 
         # R2-06: make registration succeed while the real webhook is held.
