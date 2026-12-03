@@ -125,3 +125,11 @@
 **Not verified:** tests, compiler/lint, CI and browser runtime were not executed by Lena (coordinator-only); actual measured GitHub counts are assertions in added regression, not a claimed execution result. Live Site/OAuth/production/free-tier external acceptance remains Stage 6. No coordinator PASS claimed.
 
 **Next — Mira:** whole-feature/source review and full correction blast radius on exact `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`; only SOURCE-CLEAN permits coordinator CI/acceptance. Then independent stable-head whole-feature review.
+
+## Coordinator review — Pass 1/3 and Pass 2/3
+
+- Exact reviewed implementation head: `ea2a1d739b077a2ded33a6d2d52a141fcbfc5e99`.
+- Pass 1/3: R2-01 and R2-02 source/blast-radius **PASS**; no new current-task finding.
+- Pass 2/3: R2-03 **PASS**. Durable terminal causal account failure is now recorded after rollback on a canonical command row; replay/skipped/independent-target progression remains ordered.
+- Pass 2/3: R2-05 **HOLD** due **R2-05-F01**. The committed receipt path is corrected: task progress exposes verified `requestId`, and `read_request_status` can return the canonical target under fresh permission/rebind admission. However non-committed terminal receipts do not retain or return a target: `writeReceipt` records no target for generic failures, `readPublishedWrite` returns only correlation/status fields when `row.outcome !== "committed"`, and task progress forwards only that receipt's `requestId`. Consequently, after preparation artifact expiry/rebind, two identical terminal failures against distinct objects cannot be mapped to their factual targets from the retained `taskId`, contrary to this package's R2-05 readiness criterion for each completed step.
+- Review continues with Pass 3/3 (R2-04/R2-06 + remaining cross-stage correction blast radius). No correction handoff and no coordinator CI/acceptance until the full source review is complete.
