@@ -4,7 +4,6 @@ import { isComplaintWriteTool, prepareComplaintCommand, applyComplaintCommand, C
 import { selectPreparedComplaint, complaintReceipt, verifyComplaintEffect, advanceComplaintPreparation, type ComplaintCausalEffect } from "./complaint-command.server";
 import { ComplaintConflictError, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
 import { isAccountWriteTool, isAuthorizationWrite, prepareAccountCommand, applyAccountCommand, AccountCommandStale, AccountCommandConflict, type AccountPreparation, type AccountEffect } from "../../db/account-command";
-import { createdIdReference } from "./inspection-tool-contract";
 import { selectPreparedAccount, accountReceipt, advanceAccountPreparation, verifyAccountEffect, resolveAccountStep, type AccountCausalEffect } from "./account-command.server";
 import { AuthorizationForbiddenError, AuthorizationNotFoundError, AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import { InvalidAuthorizationInputError } from "../../db/authorization-service";
@@ -390,7 +389,10 @@ export class PostgresOverviewRequests {
     const baseline = selectPreparedAccount(manifest, step, request.tool);
     if (!baseline) throw new TopicFlagWriteRejected("conflict", "prepared-step-mismatch");
     const byStep = await this.orderedCommands(manifest, request, grant, currentId);
-    if (!currentId && !createdIdReference(request.tool, manifest.targets[step.targetIndex].steps[step.stepIndex].args))
+    // Registration validates the coordinate and order, not causal effects.
+    // A terminal causal failure must belong to a durable, claimed command;
+    // completeTopicFlag records its proven no-effect receipt after rollback.
+    if (!currentId)
       return { args: manifest.targets[step.targetIndex].steps[step.stepIndex].args, baseline };
     return this.accountBaselineBeforeAdmission(manifest, request, [...byStep.values()], baseline);
   }
