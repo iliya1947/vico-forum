@@ -102,6 +102,9 @@ def describe_mcp(reply):
         states = ("pending", "read-ok", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown", "skipped")
         codes = ("registered", "accepted", "started", "receipt-unavailable", "receipt-unverified",
             "receipt-state-changed", "request-delivery-unconfirmed", "transport-unavailable",
+            "request-budget-exhausted", "status-budget-exhausted", "status-unavailable",
+            "projection-changed", "inspection-changed", "target-unavailable", "resource-unavailable",
+            "canonical-reader-unavailable", "retained-projection-unavailable", "result-revalidation-unavailable",
             "overview", "overview-denied", "overview-unavailable", "result-unavailable",
             "delivery-expired", "request-id-conflict", "write-unconfirmed", "expired-attempt-unconfirmed",
             "topic-pin-changed", "topic-pin-already-set", "topic-pin-baseline-changed", "prepared-step-mismatch",
@@ -573,7 +576,7 @@ def run():
             reset_introspection_budget()
             return completed_tool(name, arguments)["result"]["projection"]
 
-        def assert_read_replay(original, arguments, expected, *, tool=None):
+        def assert_read_replay(original, arguments, expected, *, tool=None, code="projection-changed"):
             # Observe the same persisted read through both ordinary same-ID
             # request delivery and the separate status path.
             bearer = both["access_token"]
@@ -591,7 +594,10 @@ def run():
             if expected == "read-ok":
                 assert replay == original and status["receipt"] == original
             else:
-                assert replay["code"] == status["code"] == "projection-changed"
+                assert replay["code"] == status["code"] == code
+                Draft202012Validator(all_by_name[tool or original["op"]]["outputSchema"]).validate(replay)
+                Draft202012Validator(all_by_name["read_request_status"]["outputSchema"]).validate(status)
+                assert status["transport"] == "unavailable"
                 assert all(field not in replay for field in ("result", "inspection", "task")) and "receipt" not in status
 
         # Stage B has drained. Interrupt the next read before GitHub can
@@ -1279,7 +1285,7 @@ def run():
         hidden_solution = prepare_group("single", [[("hide_topic", {"topicId": solution_id, "reason": "Retained projection freshness"})]])
         assert call_write("hide_topic", coords(hidden_solution, 0, 0))["status"] == "committed"
         for tool, args, original in protected_replays:
-            assert_read_replay(original, args, "stale", tool=tool)
+            assert_read_replay(original, args, "denied", tool=tool, code="target-unavailable")
         reset_introspection_budget()
         denied_page = await_terminal(token, mcp(token, "tools/call",
             {"name": "read_task_status", "arguments": protected_page_args}).json()["result"]["structuredContent"])
@@ -1730,15 +1736,80 @@ def run():
             assert result["status"] == "committed"
             return result
         measured("full-single-goal", complete_goal)
-        assert client.post(origin + "/_fixture/budget", headers={"X-Fixture-Secret": secret}, data={"limit": 0}).status == 204
-        try:
-            blocked = client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + token},
-                data={"version": 1, "tool": "read_admin_overview", "requestId": str(uuid.uuid4()), "arguments": {}})
-            assert blocked.status == 429
-            assert client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + token}, data={"requestId": reserved_write["requestId"]}).status == 429
-            assert len(actions_dispatches) == 2
-        finally:
-            assert client.post(origin + "/_fixture/budget", headers={"X-Fixture-Secret": secret}, data={"limit": 10000}).status == 204
+        # R3-04: a genuinely lost initial write response retains its own ID.
+        # Use a new preparation of the already pinned topic, so delivery is
+        # a native no-op without changing the later mixed-family scenario.
+        pending_task = h_prepare("single", [[("pin_topic", {"topicId": "stage-i-topic"})]])
+        reset_introspection_budget()
+        with fixture_lock:
+            before_delivery = len(deliveries)
+            drop_next_delivery.append("r3-held-write")
+        unknown = mcp(token, "tools/call", {"name": "pin_topic", "arguments": coords(pending_task, 0, 0)},
+            lose_initial=True).json()["result"]["structuredContent"]
+        assert unknown["status"] == "outcome-unknown" and unknown["code"] == "transport-unavailable"
+        assert unknown["taskId"] == pending_task["taskId"]
+        Draft202012Validator(all_by_name["pin_topic"]["outputSchema"]).validate(unknown)
+        with fixture_lock:
+            assert len(deliveries) == before_delivery + 1
+            held_write = deliveries[-1]
+            assert json.loads(held_write["body"])["requestId"] == unknown["requestId"]
+
+        # Limit 0 hits the static gate; limit 1 is already exhausted by
+        # the preceding ordinary requests and hits the durable debit gate.
+        for limit in (0, 1):
+            reset_introspection_budget()
+            assert client.post(origin + "/_fixture/budget", headers={"X-Fixture-Secret": secret}, data={"limit": limit}).status == 204
+            try:
+                with fixture_lock:
+                    before = (len(deliveries), len(comments), len(actions_dispatches))
+                blocked_id = str(uuid.uuid4())
+                blocked = client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + token},
+                    data={"version": 1, "tool": "read_admin_overview", "requestId": blocked_id, "arguments": {}})
+                assert blocked.status == 429
+                assert client.post(origin + "/api/forum-control/status", headers={"Authorization": "Bearer " + token},
+                    data={"requestId": unknown["requestId"]}).status == 429
+                refused_ids = [blocked_id]
+                for name, fields in [
+                    ("read_admin_overview", {}),
+                    ("read_category", {"categoryId": "stage-b-category"}),
+                    ("inspect_rename_category", {"categoryId": "stage-b-category", "name": "Budget refused"}),
+                    ("prepare_task", {"mode": "single", "targets": [{"steps": [inspection["inspectionId"]]}]}),
+                    ("read_task_status", {"taskId": pending_task["taskId"]}),
+                    ("read_task_status", {"taskId": i_task["taskId"]}),
+                    ("pin_topic", coords(pending_task, 0, 0)),
+                ]:
+                    reset_introspection_budget()
+                    result = mcp(token, "tools/call", {"name": name, "arguments": fields}).json()["result"]
+                    assert result["isError"] is False
+                    value = result["structuredContent"]
+                    assert value["status"] == "unavailable" and value["code"] == "request-budget-exhausted"
+                    assert all(key not in value for key in ("commandId", "result", "inspection", "task", "target", "changed"))
+                    Draft202012Validator(all_by_name[name]["outputSchema"]).validate(value)
+                    refused_ids.append(value["requestId"])
+                assert len(set(refused_ids)) == len(refused_ids)
+                for request_id in refused_ids:
+                    assert client.post(origin + "/_fixture/recovery-state", headers={"X-Fixture-Secret": secret},
+                        data={"requestId": request_id}).status == 404
+                reset_introspection_budget()
+                unavailable_status = mcp(token, "tools/call", {"name": "read_request_status",
+                    "arguments": {"requestId": unknown["requestId"]}}).json()["result"]["structuredContent"]
+                assert unavailable_status == {"requestId": unknown["requestId"], "transport": "unavailable",
+                    "status": "unavailable", "code": "status-budget-exhausted"}
+                Draft202012Validator(all_by_name["read_request_status"]["outputSchema"]).validate(unavailable_status)
+                with fixture_lock:
+                    assert (len(deliveries), len(comments), len(actions_dispatches)) == before
+            finally:
+                assert client.post(origin + "/_fixture/budget", headers={"X-Fixture-Secret": secret}, data={"limit": 10000}).status == 204
+        reset_introspection_budget()
+        state = mcp(token, "tools/call", {"name": "read_request_status", "arguments": {"requestId": unknown["requestId"]}}).json()["result"]["structuredContent"]
+        assert state["requestId"] == unknown["requestId"] and state["status"] == "pending"
+        deliver(held_write)
+        recovered = await_terminal(token, state, write=True)
+        assert recovered["requestId"] == unknown["requestId"] and recovered["status"] == "committed" and recovered["changed"] is False
+        Draft202012Validator(all_by_name["pin_topic"]["outputSchema"]).validate(recovered)
+        with fixture_lock:
+            assert sum(json.loads(item["body"])["requestId"] == unknown["requestId"] for item in deliveries) == 1
+        print("FORUM_CONTROL_BROWSER r3-proven-budget-refusal-versus-lost-response", flush=True)
         mixed = h_prepare("bulk", [[("unpin_topic", {"topicId": "stage-i-topic"}),
             ("close_topic", {"topicId": "stage-i-topic"})], [("append_complaint_note", {"caseId": ha, "body": "stage-i-private-bulk-note"})]])
         def measured_bulk():
@@ -2184,7 +2255,7 @@ def run():
         hide_attachment = prepare_group("single", [[("hide_post", {"topicId": attachment_topic,
             "postId": attachment_topic + "-3", "reason": "FC-F01 continuation privacy"})]])
         assert call_write("hide_post", coords(hide_attachment, 0, 0))["status"] == "committed"
-        assert_read_replay(first_split, first_split_args, "stale")
+        assert_read_replay(first_split, first_split_args, "denied", code="resource-unavailable")
         reset_introspection_budget()
         denied = mcp(both["access_token"], "tools/call", {"name": "read_topic", "arguments":
             {"topicId": attachment_topic, "cursor": first_split_cursor}}).json()["result"]["structuredContent"]
