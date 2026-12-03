@@ -16,6 +16,7 @@ import secrets
 from pathlib import Path
 from subprocess import DEVNULL, run as run_process
 from urllib.parse import parse_qs, urlencode, urlparse
+from jsonschema import Draft202012Validator
 from playwright.sync_api import sync_playwright, expect
 
 origin = "http://127.0.0.1:4242"
@@ -446,38 +447,23 @@ def run():
                     return value
                 sleep(min(1.0, remaining))
 
+        # Validate the complete actual catalog for both scope sets against
+        # the exact pinned upstream MCP ListToolsResult schema, offline.
+        catalog_schema = json.loads(Path(__file__).with_name("mcp-2025-11-25-list-tools.schema.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(catalog_schema)
+        catalog_validator = Draft202012Validator(catalog_schema)
+
         def listed_tools(bearer):
-            # MCP 2025-11-25 ListToolsResult/Tool schema, restricted to the
-            # actual emitted descriptor fields. No validator/network dependency.
-            # https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/schema/2025-11-25/schema.json
             reply = mcp(bearer, "tools/list", {})
             assert reply.status == 200
             result = reply.json()["result"]
-            assert isinstance(result, dict) and isinstance(result["tools"], list)
+            catalog_validator.validate(result)
             assert "nextCursor" not in result  # this fixture returns the complete catalog
-            assert "_meta" not in result or isinstance(result["_meta"], dict)
+            # Keep the stronger project boundary: every connected tool has a
+            # declared output schema; do not publish unexpected descriptor fields.
             for tool in result["tools"]:
-                assert isinstance(tool, dict) and isinstance(tool["name"], str)
                 assert set(tool) <= {"name", "title", "description", "inputSchema", "outputSchema", "annotations", "_meta"}
-                for key in ("title", "description"):
-                    assert key not in tool or isinstance(tool[key], str)
-                assert "_meta" not in tool or isinstance(tool["_meta"], dict)
-                if "annotations" in tool:
-                    annotations = tool["annotations"]
-                    assert isinstance(annotations, dict)
-                    assert "title" not in annotations or isinstance(annotations["title"], str)
-                    for key in ("readOnlyHint", "destructiveHint", "idempotentHint", "openWorldHint"):
-                        assert key not in annotations or type(annotations[key]) is bool
-                for key in ("inputSchema", "outputSchema"):
-                    schema = tool[key]
-                    assert isinstance(schema, dict) and schema.get("type") == "object"
-                    assert "$schema" not in schema or isinstance(schema["$schema"], str)
-                    if "properties" in schema:
-                        assert isinstance(schema["properties"], dict)
-                        assert all(isinstance(value, dict) for value in schema["properties"].values())
-                    if "required" in schema:
-                        assert isinstance(schema["required"], list)
-                        assert all(isinstance(value, str) for value in schema["required"])
+                assert "outputSchema" in tool
             return result["tools"]
 
         owner = context()
@@ -1960,6 +1946,47 @@ def run():
             if budget_cursor is None:
                 break
         assert seen_posts == ["final-projection-topic-" + str(i).zfill(2) for i in range(17)]
+
+        # M-04: force the structural byte ceiling, not the text allowance.
+        # Each ID is valid within the reader contract (<=2048 characters).
+        # Fifteen posts' mandatory post/revision/parent/attachment IDs alone
+        # exceed 65536 bytes. The native smaller page must not skip any.
+        structural_topic = "final-structural-topic"
+        def structural_post(i):
+            return "final-structural-post-" + str(i).zfill(2) + "x" * 1176
+        def structural_asset(i):
+            return "final-structural-asset-" + str(i).zfill(2) + "y" * 1175
+        expected_ids = [structural_post(i) for i in range(17)]
+        assert sum(len(structural_post(i)) + len(structural_post(i) + "-revision")
+            + (len(structural_post(0)) if i else 0) + len(structural_asset(i))
+            for i in range(15)) > 65536
+        structural_cursor = None
+        structural_seen = []
+        structural_page_sizes = []
+        while True:
+            reset_introspection_budget()
+            args = {"topicId": structural_topic, **({"cursor": structural_cursor} if structural_cursor else {})}
+            result = completed_tool("read_topic", args)["result"]
+            posts = result["projection"]["posts"]
+            assert posts and len(posts) <= 15 and result["coverage"] == "complete"
+            assert len(json.dumps(result, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) <= 65536
+            structural_page_sizes.append(len(posts))
+            for post in posts:
+                i = len(structural_seen)
+                assert i < len(expected_ids)
+                assert post["id"] == expected_ids[i]
+                assert post["parentPostId"] == (expected_ids[0] if i else None)
+                assert post["body"]["id"] == expected_ids[i] + "-revision"
+                assert post["body"]["sourceLocale"] == "en"
+                assert post["body"]["originalContent"] == "Structural post " + str(i)
+                assert post["attachments"] == [{"id": structural_asset(i), "fileName": "structural.txt", "byteSize": 4, "detectedType": "text"}]
+                structural_seen.append(post["id"])
+            structural_cursor = result["nextCursor"]
+            if structural_cursor is None:
+                break
+            assert len(structural_seen) < len(expected_ids)
+        assert structural_page_sizes == [7, 10]
+        assert structural_seen == expected_ids
 
         # M-05: walk the complete role keyset, including the 201st added
         # role. Compare each native grant, not just response status/count.
