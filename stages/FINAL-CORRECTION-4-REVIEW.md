@@ -53,3 +53,40 @@ No correction handoff or CI before all three passes complete.
 **PASS.** R3-01, R3-02 and R3-03 are source-closed on exact `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`.
 
 Whole-feature coordinator review remains incomplete. Next pass is R3-04…R3-06. CI/acceptance remain prohibited until all source passes are complete and aggregate result is SOURCE-CLEAN.
+
+## Pass 2/3 — PASS
+
+### R3-04 — CLOSED source-level
+
+- Shared ingress budget rejection occurs before request parsing, OAuth admission, request registration, GitHub delivery and canonical execution. In the connected in-process transport seam, HTTP 429 therefore proves that this tool attempt did not register.
+- Ordinary MCP `tools/call` maps that proven refusal to schema-valid `unavailable / request-budget-exhausted` using the caller-generated original `requestId`; it does not mint a replacement ID and does not retry.
+- The separate status tool maps its own pre-dispatch budget refusal to `unavailable / status-budget-exhausted`; this is an observation failure and does not claim a terminal outcome for the already-known command.
+- Initial response loss after ingress may have registered the request remains `outcome-unknown / transport-unavailable` with the same correlation ID. A successful pending registration followed by poll failure remains `pending / status-unavailable`.
+- Connected acceptance source covers read, inspection, preparation, preparation/status and write tool calls under a zero budget and verifies that refused request IDs have no durable row; lost-response recovery remains same-ID and no-auto-retry.
+- No same-class status/correlation defect confirmed.
+
+### R3-05 — CLOSED source-level
+
+- Canonical retained reads use typed revalidation: a fresh canonical `denied`, `unavailable`, `conflict` or `stale` outcome is preserved unchanged; only a successful current reread with a different projection becomes `stale / projection-changed`.
+- Native source/query failures classify as `unavailable / canonical-reader-unavailable`; current permission/resource loss classifies as `denied / resource-unavailable`.
+- Inspection, `prepare_task` and undispatched `read_task_status` converge through `requireCurrentStep/readPage` and the same typed failure classifier rather than a boolean currentness collapse.
+- Published protected payload is withheld for every failed revalidation. The final successful release performs another live grant admission and rereads the same published receipt; a verified publication whose retained payload cannot be read is `unavailable / retained-projection-unavailable`, not falsely `denied`.
+- Browser/source tests cover the same persisted read through both ordinary same-ID replay and `read_request_status`: native source outage → unavailable, recovery → original immutable result, resource denial → denied, successful projection mismatch → stale.
+- The checked artifact-null path does not create a demonstrated current residual: normal published revalidation occurs inside the artifact/result retention window, and actual native/source unavailability is classified separately. No confirmed current-task blocker found.
+
+### R3-06 — CLOSED source-level
+
+- Model-facing `read_measure` now calls `adminDetailExcerpt` for the exact selected measure rather than loading every measure for the target user.
+- Exact measure summary is queried by `m.id=$1`; enabled restrictions use one selected-measure lookup. Unrelated measures no longer add per-measure restriction fan-out.
+- Model-facing History is bounded at the SQL boundary with `LIMIT 201`; only 200 events are exposed and the extra row sets top-level partial coverage. Ordinary web/own detail can retain its pre-existing full timeline behavior.
+- Appeals for an exact measure remain bounded by the existing native writer quota of at most three submitted appeals per measure; no new unbounded model-facing collection is introduced.
+- Targeted `read_user_authorization` now calls `resolveUser(userId)`: exact target role, that role's grants and exact-user overrides only. It no longer loads the global roles collection or elevated-role IDs used by the web management UI.
+- Database regression source explicitly adds unrelated measures/roles and asserts the point projections and query shape remain target-bounded.
+- No same-class unbounded point-read defect confirmed in the changed reader paths.
+
+## Pass 2 result
+
+**PASS.** R3-04, R3-05 and R3-06 are source-closed on exact `cdf2cbd6c4c2b4f32caa1b4174dc5264e5de0301`.
+
+Whole-feature coordinator review remains incomplete. Next pass is R3-07, R3-08, R3-C01 plus the remaining correction/whole-feature blast-radius census. CI/acceptance remain prohibited until that final source pass is complete and the aggregate result is SOURCE-CLEAN.
+
