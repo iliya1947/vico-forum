@@ -1,11 +1,13 @@
 # agents/leva.md — рабочая память Лёвы
 
-Прямое назначение: P4, затем P5 только после P4 coordinator PASS. Реализатора повторно не выбирать.
+Прямое назначение: P4, затем P5 только после P4 coordinator PASS.
 
-Current #418 exact `f976deef53e547a98cac4ce2e8717c2418de1bc9`, base accepted P3 `8f1e204f4ec4a422e5313037655192782813af47`. Исправлен переданный Мирой CI blocker: оба normal run:ci jobs теперь исполняют тот же verified PR-head resolver, что и manual fallback, затем единственный pinned checkout. Migration base приходит из resolver. Полный corrective diff source-checked; 19 CI guard tests + 5 migration tests, lint/YAML/diff PASS. GitHub CI Лёва не запускал/не проверял.
+Current #418 exact to correct: `f976deef53e547a98cac4ce2e8717c2418de1bc9`; accepted P3 base unchanged `8f1e204f4ec4a422e5313037655192782813af47`.
 
-Original P4 runtime/browser source не менялся с b0e096b. Его прежние full local lint/typecheck/build, 19 targeted Vitest, 6 Chromium groups и isolated anti-drift evidence не выдавать за прогоны нового head. Coordinator требует свежие applicable gates на f976dee.
+Exact-head CI correction is execution-confirmed: run `47005902986` resolved live PR/head/base and pinned both jobs to the verified SHA; database SUCCESS. P4 browser acceptance `47005907623` SUCCESS 6/6, zero page errors/unexpected network.
 
-Handoff context: WORKFLOW.md и заключительный раздел stages/P4-ACCEPTANCE.md. Следующая Мира: corrected-head full applicable source/blast-radius review → exact-head CI/acceptance. P4 HOLD до её PASS; P5 не начат. После PASS назначение P5 Лёве сохраняется. Автор P4/P5 не является независимым final technical reviewer собственной работы.
+P4 remains HOLD on **P4-F01** only. Checks job failed at Test with exactly 1/3840 tests: unchanged `app/ui-preview/p3/forum-interactions.test.tsx` Complaint lifecycle. After one real Note submit, 10s terminal wait still saw Case v3 / notes 0 instead of v4 / one exact note. All pre-Test checks, lint/typecheck and P0/P1 browser proofs passed. Product defect is not established: P4 runtime code unchanged by CI correction, accepted P3 passed this flow, and exact-head P4 Chromium Complaint case passed.
 
-Workspace /workspace/work/p4, feature/ui-progress-preview-p4; service worktree /workspace/work/service369. Dist/node_modules symlink/__pycache__ — local artifacts, не коммитить. Canonical PLAN/D-06–D-09 сохраняются: общий production UI/routes/handlers + typed test infrastructure, только GitHub/браузер, durable save необязателен; SQL/WASM/backend parity не вводить.
+Correction scope/details are canonical in the final section of `stages/P4-ACCEPTANCE.md`. Required result: one consolidated harness correction for current Note convergence and downstream unexecuted same-class Decision/participant-Appeal/Appeal-resolve mutation terminal boundaries. Preserve all exact semantic assertions and real form→action→revalidation path. No fake state/actionData, direct capability mutation, arbitrary sleeps/retries, global timeout/config or product/runtime/schema/dependency changes without new evidence. Priority transitions passed current run and are not reopened.
+
+After author self-check return one stable #418 exact head. Do not run CI/acceptance; Mira owns renewed review and gates. P5 remains inactive until P4 coordinator PASS. Final independent whole-feature reviewer cannot be Лёва because Лёва authored P4/P5.
