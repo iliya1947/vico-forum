@@ -71,7 +71,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: U5 correction 3 передан Business-Мире на exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; полный coordinator checkpoint pending, U6 blocked. Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
+User AI: U5 final PASS on exact #416 `d824b8fa85de9d9eeeb6eb50ab0fe1bc774e8628`; F01–F09 CLOSED. U6 active in draft #419 (`feature/user-ai-u6`) at empty setup `ca3b7495d2cfe120333039efc476630ecc7da444`, implementation owner Business-Лёва. Общий mixed embedded-AI planning не возобновляется. Admin/Moderation AI и ChatGPT-control остаются отдельными задачами.
 
 
 ## Admin/Moderation AI — product concept
