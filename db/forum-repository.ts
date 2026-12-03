@@ -467,6 +467,14 @@ export interface ForumHiddenThreadPost {
 
 export type ForumThreadPost = ForumVisibleThreadPost | ForumHiddenThreadPost;
 
+/** The ordinary post key advances past a completed post. An attachment
+ * continuation resumes the SAME visible post and its unchanged revision. */
+export type TopicPostsReadCursor = TimedReadCursor | (TimedReadCursor & {
+  attachmentAfter: TimedReadCursor;
+  revisionId: string;
+  visibilityVersion: number;
+});
+
 export interface ForumTopicPage extends ForumTopic {
   /** Only supplied for a publicly visible topic, in the current read snapshot. */
   visibilityVersion?: number;
@@ -4874,14 +4882,17 @@ export class DrizzleForumRepository {
     return (await this.readTopicWithPosts(id))?.topic;
   }
 
-  readTopicPostsPage(id: string, after?: TimedReadCursor, size = 15) {
-    if (!Number.isInteger(size) || size < 1 || size > 15) throw new RangeError("Invalid topic page size");
-    return this.readTopicWithPosts(id, size, after);
+  readTopicPostsPage(id: string, after?: TopicPostsReadCursor, size = 15, attachmentSize = 200) {
+    if (!Number.isInteger(size) || size < 1 || size > 15 ||
+        !Number.isInteger(attachmentSize) || attachmentSize < 1 || attachmentSize > 200)
+      throw new RangeError("Invalid topic page size");
+    return this.readTopicWithPosts(id, size, after, attachmentSize);
   }
 
-  private async readTopicWithPosts(id: string, size?: number, after?: TimedReadCursor):
-    Promise<{ topic: ForumTopicPage; next: TimedReadCursor | null } | undefined> {
+  private async readTopicWithPosts(id: string, size?: number, after?: TopicPostsReadCursor, attachmentSize?: number):
+    Promise<{ topic: ForumTopicPage; next: TopicPostsReadCursor | null } | undefined> {
     return this.database.transaction(async (tx) => {
+    const resume = after && "attachmentAfter" in after ? after : undefined;
     const [topic] = await tx
       .select({
         id: forumTopics.id, sectionId: forumSections.id, sectionName: forumSections.name,
@@ -4936,25 +4947,71 @@ export class DrizzleForumRepository {
       ))
       .where(and(
         eq(forumPosts.topicId, id),
-        after && sql`(${forumPosts.createdAt}, ${forumPosts.id}) > (${after.createdAt}::timestamptz, ${after.id}::text)`,
+        resume ? sql`(${forumPosts.createdAt}, ${forumPosts.id}) >= (${resume.createdAt}::timestamptz, ${resume.id}::text)` :
+          after && sql`(${forumPosts.createdAt}, ${forumPosts.id}) > (${after.createdAt}::timestamptz, ${after.id}::text)`,
       ))
       .orderBy(asc(forumPosts.createdAt), asc(forumPosts.id));
-    const { items: posts, next } = takeReadPage(
-      await (size === undefined ? postsQuery : postsQuery.limit(size + 1)), size,
-      (post) => ({ id: post.id, createdAt: post.cursorCreatedAt }),
+    const postKey = (post: { id: string; cursorCreatedAt: string }): TimedReadCursor =>
+      ({ id: post.id, createdAt: post.cursorCreatedAt });
+    const nativePage = takeReadPage(
+      await (size === undefined ? postsQuery : postsQuery.limit(size + 1)), size, postKey,
     );
+    let posts = nativePage.items;
+    let next: TopicPostsReadCursor | null = nativePage.next;
+    // Never resume an attachment slice against a different revision or a
+    // hidden/replaced post. The caller must obtain a fresh topic page.
+    if (resume && (!posts[0] || posts[0].id !== resume.id ||
+        posts[0].cursorCreatedAt !== resume.createdAt || posts[0].isHidden ||
+        posts[0].revisionId !== resume.revisionId ||
+        posts[0].visibilityVersion !== resume.visibilityVersion)) return undefined;
+
     // A hidden post must never join attachment metadata into the public snapshot.
     const visiblePostIds = posts.filter((post) => !post.isHidden).map((post) => post.id);
-    const attached = visiblePostIds.length === 0 ? [] : await tx.select({
+    const attachmentQuery = tx.select({
       postId: forumPostAttachments.postId,
       id: forumAttachments.id,
       fileName: forumAttachments.fileName,
       byteSize: forumAttachments.byteSize,
       detectedType: forumAttachments.detectedType,
+      cursorCreatedAt: cursorTimestamp(forumPostAttachments.createdAt),
     }).from(forumPostAttachments).innerJoin(forumAttachments,
       eq(forumAttachments.id, forumPostAttachments.attachmentId),
-    ).where(inArray(forumPostAttachments.postId, visiblePostIds))
-      .orderBy(asc(forumPostAttachments.createdAt), asc(forumAttachments.id));
+    );
+    // The unpaginated web reader retains its existing attachment set/order.
+    // The connected reader bounds the TOTAL attachment rows per native page,
+    // including one lookahead, before materializing metadata in JS.
+    let attached = visiblePostIds.length === 0 ? [] : attachmentSize === undefined
+      ? await attachmentQuery.where(inArray(forumPostAttachments.postId, visiblePostIds))
+        .orderBy(asc(forumPostAttachments.createdAt), asc(forumAttachments.id))
+      : await attachmentQuery.innerJoin(forumPosts, eq(forumPosts.id, forumPostAttachments.postId))
+        .where(and(
+          inArray(forumPostAttachments.postId, visiblePostIds),
+          resume ? or(ne(forumPostAttachments.postId, resume.id),
+            sql`(${forumPostAttachments.createdAt}, ${forumPostAttachments.attachmentId}) > (${resume.attachmentAfter.createdAt}::timestamptz, ${resume.attachmentAfter.id}::text)`) : undefined,
+        )).orderBy(asc(forumPosts.createdAt), asc(forumPosts.id),
+          asc(forumPostAttachments.createdAt), asc(forumPostAttachments.attachmentId))
+        .limit(attachmentSize + 1);
+    if (attachmentSize !== undefined && attached.length > attachmentSize) {
+      const boundary = posts.findIndex(post => post.id === attached[attachmentSize].postId);
+      if (boundary < 0) throw new Error("Invalid attachment lookahead");
+      if (boundary > 0) {
+        // Defer the entire first not-fully-covered later post. This preserves
+        // ordinary post pages (including exactly 200 attachments on one post).
+        posts = posts.slice(0, boundary);
+        next = postKey(posts[posts.length - 1]);
+        const included = new Set(posts.map(post => post.id));
+        attached = attached.filter(asset => included.has(asset.postId));
+      } else {
+        // The first post alone exceeds the attachment page. Resume its
+        // unchanged revision using the last actually included attachment key.
+        const post = posts[0], last = attached[attachmentSize - 1];
+        if (!post.revisionId || last.postId !== post.id) throw new Error("Invalid attachment continuation");
+        posts = posts.slice(0, 1);
+        attached = attached.slice(0, attachmentSize);
+        next = { ...postKey(post), attachmentAfter: { id: last.id, createdAt: last.cursorCreatedAt },
+          revisionId: post.revisionId, visibilityVersion: post.visibilityVersion };
+      }
+    }
     const attachmentsByPost = new Map<string, Array<{ id: string; fileName: string; byteSize: number; detectedType: string }>>();
     for (const attachment of attached) {
       const list = attachmentsByPost.get(attachment.postId) ?? [];
