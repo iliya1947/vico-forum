@@ -574,7 +574,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
  it("retains distinct attempted targets for negative bulk receipts after expiry and rebind",async()=>{
   const ids=["stage-e-negative-a","stage-e-negative-b"];
   for(const id of ids)await topic(id);
-  const actor=await grant(),task=await multi(actor,"bulk",ids.map(topicId=>[{topicId,op:"pin_topic"}]));
+  const actor=await grant(),task=await multi(actor,"bulk",ids.map(topicId=>[{topicId,op:"pin_topic" as const}]));
   const requests:TopicFlagWriteRequest[]=[];
   for(const [index,id] of ids.entries()){
    const request=task.request(index,0);requests.push(request);
@@ -1713,6 +1713,13 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
  });
  it("refuses unapproved neighbor changes, global structure ABA, reserved containers and stale reparent",async()=>{
   const a=await createFixtureCategory("ABA"),b=await createFixtureCategory("Other"),actor=await grant();
+  const failedCreate=await structureCommand(actor,"create_category",{name:"Never created"});
+  await structureWriter.renameCategory("manager",b.id,{name:"New baseline",expectedStructureVersion:await structureVersion()});
+  expect(await store.completeTopicFlag(failedCreate.claim,client)).toMatchObject({outcome:"stale"});
+  expect(await store.recordReceiptPublication(failedCreate.row.id,actor,failedCreate.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(failedCreate.row.id,actor,failedCreate.row.receiptRef,"44")).toMatchObject({
+   status:"stale",attemptedTarget:{kind:"category-collection",id:"ordinary-categories"}});
+  await structureWriter.renameCategory("manager",b.id,{name:"Other",expectedStructureVersion:await structureVersion()});
   const stale=await structureCommand(actor,"rename_category",{categoryId:a.id,name:"Never"});
   await structureWriter.renameCategory("manager",b.id,{name:"Changed",expectedStructureVersion:await structureVersion()});
   await structureWriter.renameCategory("manager",b.id,{name:"Other",expectedStructureVersion:await structureVersion()});
@@ -1738,6 +1745,9 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   try{
    expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"unavailable",code:"write-rolled-back"});
    expect(await structureVersion()).toBe(version);
+   expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+   expect(await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44")).toMatchObject({
+    status:"unavailable",attemptedTarget:{kind:"category",id:category.id}});
    expect((await client.query("select id from forum_sections where category_id=$1",[category.id])).rows).toEqual([]);
    expect((await client.query("select id from admin_history where action='section.created' and context->'after'->>'categoryId'=$1",[category.id])).rows).toEqual([]);
   }finally{await client.query("drop trigger reject_f_structure_receipt on forum_control_request;drop function reject_f_structure_receipt()");}
@@ -1919,6 +1929,11 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   await expect(store.inspect(denied.row.id,actor)).rejects.toThrow();
   const rebound=await grant();
   expect(await store.inspect(denied.row.id,rebound,true)).toMatchObject({outcome:"denied"});
+  expect(await store.recordReceiptPublication(denied.row.id,rebound,denied.row.receiptRef,"44")).not.toBeNull();
+  expect(await store.readPublishedWrite(denied.row.id,rebound,denied.row.receiptRef,"44")).toEqual({
+   requestId:denied.row.id,taskId:denied.row.taskId,commandId:denied.row.commandId,op:"pin_topic",
+   status:"denied",code:"write-admission-denied",attemptedTarget:{kind:"topic",id}});
+  await expect(store.readPublishedWrite(denied.row.id,actor,denied.row.receiptRef,"44")).rejects.toThrow();
  });
  it("rejects replacement of the registered manifest even with a freshly valid digest",async()=>{
   const id="stage-d-manifest-original",replacement="stage-d-manifest-replacement";
