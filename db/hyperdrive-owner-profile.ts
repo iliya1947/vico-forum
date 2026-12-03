@@ -20,7 +20,8 @@ function isUnavailable(error: unknown): boolean {
 
 /** A one-operation bounded pool; no private state is cached between requests. */
 /** Classified operation-scoped pool; no cached target or cross-account state. */
-export function createHyperdriveOwnerProfile(connectionString: string): OwnerUserProfileReader & OwnerUserHistoryReader {
+export function createHyperdriveOwnerProfile(connectionString: string):
+  OwnerUserProfileReader & OwnerUserHistoryReader & Pick<PostgresOwnerUserHistory, "readCoverage"> {
   async function run<T>(operation: (pool: ReturnType<typeof createWebPool>) => Promise<T>): Promise<T> {
     const pool = createWebPool(connectionString);
     try {
@@ -36,6 +37,7 @@ export function createHyperdriveOwnerProfile(connectionString: string): OwnerUse
   }
   return {
     readTarget: query => run(pool => new PostgresOwnerUserProfile(pool).readTarget(query)),
+    readCoverage: targetId => run(pool => new PostgresOwnerUserHistory(pool).readCoverage(targetId)),
     readHistory: (targetId, before) =>
       run(pool => new PostgresOwnerUserHistory(pool).readHistory(targetId, before)),
   };
