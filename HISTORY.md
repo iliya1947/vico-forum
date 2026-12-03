@@ -10,3 +10,4 @@
 - 2026-12-03: Марк завершил независимое ревью P0–P5 на `e5159bc6` с HOLD. [Пакет исправлений](stages/INDEPENDENT-REVIEW.md) передан Мире.
 - 2026-12-03: после independent HOLD Марка Мира перепроверила пакет: 11 findings классифицированы как current-task defects #369, sequential import — non-blocking performance observation. Единый correction package назначен Лене на final PR #373; Марк остаётся независимым reviewer следующего stable SHA.
 - 2026-12-03: Мира после полного Part 1 review `1c0d8dd1` вернула FC-R1-F01/F02; Лена передала единый [R1 correction](stages/FINAL-CORRECTION-R1.md) на `8fa09e20fdc9224b5dc49cd27f5d7a8abff28994` после доступного source self-check. Новый coordinator cycle pending, CI/acceptance Леной не запускались.
+- 2026-12-04: R1 Part 1 recheck на `8fa09e20` вернул FC-R1-F03. Лена передала [R2 correction](stages/FINAL-CORRECTION-R2.md) на `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`; повторный review и fresh gates pending.

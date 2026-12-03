@@ -1,0 +1,17 @@
+# FC-R1-F03 — author correction handoff
+
+Implementation #373 exact `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`, parent `8fa09e20fdc9224b5dc49cd27f5d7a8abff28994`. One commit, HOLD.
+
+## Correction and self-check
+
+- Verified React Router exact source tag react-router@8.3.1: routeModules.ts SerializeFrom, Single Fetch unwrapSingleFetchResult, singleFetchActionStrategy, server-runtime static context → response, native query/result conversion and revalidation actionStatus.
+- Existing StaticHandler.query already converts successful data() and returned Response to the actual route payload and thrown Response/data() to route errors. The delegated path now consumes that same parsed context and the final middleware response status, not the native direct DataStrategyResult wrapper. No repeat handler invocation, new dependency or network protocol layer. Native values are retained locally; this is not a general turbo-stream codec.
+- The client bridge returns successful payload, throws converted route errors and normalized redirects, and memoizes each delegation. Action status is captured per clientAction invocation, applied to the final plain client result (including transformed/recovered payload), and does not override an explicit client Response, route error or data() metadata. Bodyless action result and redirect flags follow Framework behavior. Local middleware HTTP short-circuit errors use the public route-error predicate shape; unrelated successful non-route response is rejected, not silently presented as handler data.
+- Removed the raw-server fallback in the bridge. Existing unit cases now exercise the actual adapter. Direct grouped handlers still consume the original native DataStrategyResult map. Resource queryRoute, P3 request lifecycle, normalized URL/Origin/body cloning, middleware separation and root Layout guard remain in place.
+- Source regressions: clientLoader sees plain data()/JSON Response payload including a real application data field; transformed clientAction sees plain payload and revalidation receives status 422; returned text/JSON Response and bodyless action statuses; thrown Response/data() visible as route errors to both client handlers; explicit client action status wins. Existing direct grouped, zero server calls for client-only, delegate memoization, redirect and middleware short-circuit, index target and request-context regressions retained. Existing browser diagnostic P0_ACTION_SERVER_RESULT uses payload.error and actual action status.
+- Compared all five modified files and full recursive Git trees: no added/deleted files, 1403 other entries unchanged, one ahead/zero behind parent. Checked TS/ESLint/Vitest config (unchanged), public API types, actual product clientAction consumers (category, section, topic, editorClientAction), all bridge/pipeline call sites from the PR patch and existing P0/P1/P3 adapter paths. Main product sources/PLAN unchanged; main log-only update `9cbe6e29471d9ad0239b8996380a484339201bc0`.
+- No CI/acceptance/build/typecheck/lint/test execution by Lena. Regression source inspected, execution unverified; local dependencies/runtime not available. No wire-level turbo-stream serialization parity claimed; current in-process contract uses router-converted data, not a second transport.
+
+## Next gate
+
+Mira: repeat all Part 1 source items and blast radius on this exact head. Part 2 whole-feature review and Part 3 fresh execution gates only after clean applicable source review. Independent review by Mark follows coordinator PASS. Lena STOP. PLAN unchanged.
