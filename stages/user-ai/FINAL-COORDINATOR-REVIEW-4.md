@@ -8,7 +8,7 @@ Coordinator: **Business-Мира**, Task №2 User AI / Vico Consultant.
 - Final assembled implementation PR: **#403**.
 - Branch: `feature/user-ai-u1`.
 - Exact reviewed head: **`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`**.
-- Current `main` throughout review and at final re-read: **`a678051c0403d1734a2aab649b3458c987b4cf22`**.
+- Source-pass baseline `main`: **`a678051c0403d1734a2aab649b3458c987b4cf22`**. Final live re-read found current `main` **`999ff99eeaf3bbca320185ded793440b90c471a5`**. Exact `a678051c → 999ff99e` comparison is one commit / two added lines in **`AGENT_LOGIC_ERRORS.md` only**; no User AI, product, runtime, workflow, dependency or implementation source changed. The source verdict therefore remains valid against current main `999ff99e`.
 - #403 at final re-read: draft, mergeable/clean, **102 commits / 137 cumulative changed paths**, no coordinator runtime labels.
 - Correction from review-3 head `0b14ca93a592d72f1907a61fe38a9c3df44f32bd`: one commit, **23 changed files**, 309 additions / 40 deletions.
 - Exactly three paths are new to the cumulative implementation set versus review 3:
@@ -17,7 +17,7 @@ Coordinator: **Business-Мира**, Task №2 User AI / Vico Consultant.
   - `app/routes/section.tsx`.
 - No schema migration, package/dependency, production binding, cron, secret, grant or external activation change is present in the correction commit.
 
-Business-Мира repeated the assembled U1–U6 source/contract/blast-radius review before CI. Because review 3 already completed a full exact-head review of `0b14ca93...` and the new head is exactly one correction commit above it while current `main` is unchanged, the repeat review revalidated the full contract matrix and all affected cumulative invariants, read every production correction path, inspected new reverse consumers/tests and rechecked the prior source-closed classes for regression.
+Business-Мира repeated the assembled U1–U6 source/contract/blast-radius review before CI. Because review 3 already completed a full exact-head review of `0b14ca93...` and the new head is exactly one correction commit above it, while the only later current-main delta is the unrelated `AGENT_LOGIC_ERRORS.md` addition described above, the repeat review revalidated the full contract matrix and all affected cumulative invariants, read every production correction path, inspected new reverse consumers/tests and rechecked the prior source-closed classes for regression.
 
 Coordinator CI/acceptance was **not** launched because one confirmed source/product-contract blocker remains.
 
@@ -233,7 +233,7 @@ These remain separate owner-gated Stage 6 work.
 ## 10. Decision
 
 **Final assembled whole-feature review 4: HOLD** on exact #403 head  
-`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`.
+`d9c5011dc284d8d1714a2bddc8b1be4cacb9b229` against current main `999ff99eeaf3bbca320185ded793440b90c471a5`.
 
 Source-closed:
 - FINAL-F01-R1;
