@@ -108,3 +108,63 @@ Pass 2/3 — **HOLD** из-за одного подтверждённого curr
 M-05 и M-06 source-closed. M-04 частично закрыт, но не может считаться CLOSED до устранения FC-F01.
 
 Correction handoff пока не выполняется: по плану review сначала должен завершиться Pass 3/3 (M-07 + общий blast radius), после чего все findings будут переданы одним aggregate package.
+
+## Pass 3/3 — PASS
+
+### M-07 — CLOSED source-level
+
+Механическая сверка реального read registry и connected scenario:
+- registry: **57** canonical read tools;
+- actual positive call names: **57/57**;
+- missing: **0**.
+
+Coverage guard не основан на вручную поддерживаемом списке:
+1. read-only `tools/list` формирует `canonical_reader_names` из фактического connected catalog;
+2. исключаются только planning/status tools и inspection descriptors зарегистрированных writes;
+3. Stage-C contract отдельно доказывает, что полученный canonical set точно равен `readToolNames`;
+4. `positive_readers` пополняется только после реального `tools/call`, terminal `read-ok`, совпадения `op` и наличия object projection;
+5. финальный assert требует точного равенства `positive_readers == canonical_reader_names`.
+
+Содержательные проверки результата присутствуют для всех групп:
+- discovery/structure/topic/history/hidden/security — IDs, locales, revisions, visibility и protected evidence;
+- users/authorization/registration/measures — lifecycle, grants, overrides, versions, appeals и pagination;
+- Complaints — queue, triage/review, context/evidence, history, appeals и settings;
+- 12 Monitoring readers — area-specific native measure key/value predicates под отдельным read-only OAuth grant;
+- infrastructure — точный placeholder/partial contract;
+- Super-admin overview — полный набор 13 areas и measured connection facts;
+- Owner history / event log — scope/filter semantics и совпадение event identities.
+
+Добавленный catalog validator проверяет полный фактический `tools/list` для read-only и read+write scope через pinned MCP 2025-11-25 ListToolsResult schema. Локальный schema subset содержит 5 definitions (`ListToolsResult`, `Tool`, `ToolAnnotations`, `ToolExecution`, `Icon`) и все 5 семантически совпадают с официальным upstream `schema/2025-11-25/schema.json` на SHA `c722dd45ba83610bec2b3f576a7658d5d6dc1553`. Сохранённый license-файл точно совпадает с upstream LICENSE. Workflow добавляет только test dependency `jsonschema==4.26.0`; production dependency/runtime не меняются.
+
+### Общий correction / whole-feature blast radius
+
+Проверены все 23 paths correction delta относительно rejected `8dc33a0d...`:
+- production changes M-01/M-02/M-03/M-04/M-05/M-06;
+- adapters/repositories, затронутые pagination/dependency semantics;
+- contract tests, real-PG boundary tests, connected browser fixture/seed;
+- workflow-only validator dependency и pinned MCP schema/license.
+
+Дополнительные проверки hard-array ceiling:
+- `read_measure.appeals` — authoritative quota максимум 3;
+- `read_complaint_appeal.appeals` — appeal policy максимум 3;
+- topic tags — authoritative максимум 10;
+- monitor measures — source flatten cap 200 с honest partial;
+- complaint nested pages, users, roles, topic posts, revisions, queues, sessions/history имеют native bounds/pagination;
+- role grants / permission-like collections ограничены конечным permission catalog.
+
+Проверка M-05 raw-authorization path: `withForumAdministrativeRestrictions` изменяет только `forUser(...)` effective permission resolution; management/listRole methods распространяются неизменёнными. Поэтому live access gate остаётся restricted wrapper, а paged role/grant projection через raw capability не обходит скрывающую role projection политику — такой политики в wrapper нет.
+
+Новых подтверждённых current-task defects в Pass 3 не найдено.
+
+## Aggregate coordinator source-review result
+
+- Pass 1/3: **PASS** — M-01–M-03 source-closed.
+- Pass 2/3: **HOLD** — M-05/M-06 source-closed; M-04 оставил `FC-F01`.
+- Pass 3/3: **PASS** — M-07 source-closed; новых blast-radius findings нет.
+
+**Общий статус exact head `bf50d5671333fb426eb66a9732527a890c6717f8`: HOLD, не SOURCE-CLEAN.**
+
+Единственный открытый confirmed current-task finding после полного coordinator source review:
+- **FC-F01:** допустимый published post с >200 attachments невозможно полностью прочитать через `read_topic`: publish/domain path не имеет authoritative count ceiling, `projectRead` hard-rejects array >200, attachment-level pagination отсутствует.
+
+Coordinator CI/acceptance не запускались и не должны запускаться до исправления FC-F01 и нового source-clean review.
