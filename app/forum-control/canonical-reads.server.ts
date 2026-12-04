@@ -406,7 +406,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
       if (position !== undefined) query.searchParams.set("before", textCursor(position)!);
       const { events, next } = await adminHistory.read(parseHistoryCursor(query.href));
       return resultPage({ events: events.map(event => ({ eventId: event.id, at: event.at, actorLabel: event.actorLabel,
-        action: event.change.action, targetType: event.change.targetType, targetId: event.change.targetId, targetLabel: event.change.targetLabel })) }, next?.position);
+        action: event.change.action, targetType: event.change.targetType, targetId: event.change.targetId, targetLabel: event.change.targetLabel,
+        context: event.change.context })) }, next?.position);
     },
     read_super_admin_overview: async () => {
       if (!config.localizationConnectionString || !config.integrationFacts) return { value: {}, unavailable: true };
@@ -483,7 +484,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
     let filters;
     try { filters = parseOwnerHistoryQuery(url.href); }
     catch { throw invalidCursor(); }
-    const page = await system.readSa02History({ ...filters, limit: 20 });
+    // Native observations can carry several kilobytes of semantic values.
+    // Keep the page bounded without dropping fields or advancing past rows.
+    const page = await system.readSa02History({ ...filters, limit: 5 });
     return { ...resultPage(page, page.next), partial: hasKnownHistoryGap(page.coverage) };
   }
   function reviewPages(args: Args) {
