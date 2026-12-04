@@ -4,7 +4,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 
 /** Shared inbox producer; must use the caller's existing Decision transaction. */
-export async function insertComplaintDecisionNotifications(tx:Tx,caseId:string,decisionId:string):Promise<void>{
+export async function insertComplaintDecisionNotifications(tx:Pick<Tx,"execute">,caseId:string,decisionId:string):Promise<void>{
   await tx.execute(sql`
     insert into forum_reply_notifications(id,recipient_user_id,complaint_decision_id,kind,created_at)
     select gen_random_uuid()::text,recipients.user_id,d.id,'complaint-decision',d.created_at
@@ -22,7 +22,7 @@ export async function insertComplaintDecisionNotifications(tx:Tx,caseId:string,d
 }
 
 /** Within the same Appeal resolution transaction as CAS and immutable event. */
-export async function insertComplaintAppealResultNotifications(tx:Tx,caseId:string,appealId:string):Promise<void>{
+export async function insertComplaintAppealResultNotifications(tx:Pick<Tx,"execute">,caseId:string,appealId:string):Promise<void>{
  await tx.execute(sql`
    insert into forum_reply_notifications(id,recipient_user_id,complaint_appeal_id,kind,created_at)
    select gen_random_uuid()::text,recipients.user_id,a.id,'complaint-appeal-result',a.resolved_at

@@ -1,3 +1,4 @@
+import type { CommandTransaction } from "./command-transaction";
 import type { Pool, PoolClient, QueryResultRow } from "pg";
 import { AUTHORIZATION_MANAGE_PERMISSION, isPermissionKey, type PermissionKey } from "../app/authorization/catalog";
 import { canMutateAuthorization, isBoundOwner, ownerAwareEffectivePermissions, validOwnerUserId } from "../app/authorization/owner";
@@ -20,6 +21,7 @@ export interface UserAuthorization {
 }
 export interface AuthorizationUserSummary { id: string; name: string; email: string; role: AuthorizationRole; explicitAssignment: boolean }
 export interface AuthorizationRoleDetails extends AuthorizationRole { grants: PermissionKey[] }
+export interface AuthorizationRoleCursor { isSystem: boolean; slug: string }
 export interface AuthorizationUserDetails extends AuthorizationUserSummary { authorization: UserAuthorization }
 export interface AuthorizationManagementState { roles: AuthorizationRoleDetails[]; users: AuthorizationUserDetails[] }
 export interface AuthorizationUserManagementState {
@@ -36,10 +38,11 @@ type Queryable = Pick<Pool | PoolClient, "query">;
 
 export class PostgresAuthorizationRepository {
   constructor(
-    private readonly pool: Pool,
+    private readonly pool: Pool | null,
     private readonly ownerUserId?: string,
     private readonly measureAdmission: typeof assertNoActiveUserMeasureRestrictionPg =
       assertNoActiveUserMeasureRestrictionPg,
+    private readonly transaction?: CommandTransaction,
   ) {}
 
   /** Guard the elevated key inside the existing serialized authorization transaction. */
@@ -50,11 +53,37 @@ export class PostgresAuthorizationRepository {
   }
 
   async listRoles(): Promise<AuthorizationRole[]> {
-    return this.readRoles(this.pool);
+    return this.readRoles(this.transaction?.client ?? this.pool!);
+  }
+
+  /** Stable bounded role/grant projection; no user or override catalog reads. */
+  async listRoleDetailsPage(after?: AuthorizationRoleCursor): Promise<{ roles: AuthorizationRoleDetails[]; next: AuthorizationRoleCursor | null }> {
+    return this.withReadSnapshot(async database => {
+      const size = 25;
+      const selected = (await database.query<RoleRow>(
+        `select id, slug, display_name, is_system from authz_roles
+          where $1::boolean is null or ($1 and not is_system)
+            or (is_system=$1 and slug collate "C" > $2::text collate "C")
+          order by is_system desc, slug collate "C" limit $3`,
+        [after?.isSystem ?? null, after?.slug ?? null, size + 1])).rows;
+      const roles = selected.slice(0, size).map(mapRole);
+      const grants = roles.length ? (await database.query<{ role_id: string; permission_key: PermissionKey }>(
+        "select role_id, permission_key from authz_role_permissions where role_id=any($1::text[]) order by role_id, permission_key",
+        [roles.map(role => role.id)])).rows : [];
+      const grantsByRole = new Map<string, PermissionKey[]>();
+      for (const grant of grants) {
+        const list = grantsByRole.get(grant.role_id) ?? [];
+        list.push(grant.permission_key);
+        grantsByRole.set(grant.role_id, list);
+      }
+      const last = roles.at(-1);
+      return { roles: roles.map(role => ({ ...role, grants: grantsByRole.get(role.id) ?? [] })),
+        next: selected.length > size && last ? { isSystem: last.isSystem, slug: last.slug } : null };
+    });
   }
 
   async listUsers(): Promise<AuthorizationUserSummary[]> {
-    return this.readUsers(this.pool);
+    return this.readUsers(this.transaction?.client ?? this.pool!);
   }
 
   async readManagementState(): Promise<AuthorizationManagementState> {
@@ -123,14 +152,14 @@ export class PostgresAuthorizationRepository {
   }
 
   async readRole(roleId: string): Promise<(AuthorizationRole & { grants: PermissionKey[] }) | undefined> {
-    const role = await this.pool.query<RoleRow>(
+    const role = await (this.transaction?.client ?? this.pool!).query<RoleRow>(
       "select id, slug, display_name, is_system from authz_roles where id = $1", [roleId],
     );
     if (!role.rows[0]) return undefined;
     return { ...mapRole(role.rows[0]), grants: await this.readRoleGrants(roleId) };
   }
 
-  async readRoleGrants(roleId: string, database: Queryable = this.pool): Promise<PermissionKey[]> {
+  async readRoleGrants(roleId: string, database: Queryable = this.transaction?.client ?? this.pool!): Promise<PermissionKey[]> {
     const result = await database.query<{ permission_key: PermissionKey }>(
       "select permission_key from authz_role_permissions where role_id = $1 order by permission_key", [roleId],
     );
@@ -176,7 +205,7 @@ export class PostgresAuthorizationRepository {
   }
 
   async hasPermission(userId: string, permission: PermissionKey): Promise<boolean> {
-    return effectivePermission(this.pool, userId, permission, this.ownerUserId);
+    return effectivePermission(this.transaction?.client ?? this.pool!, userId, permission, this.ownerUserId);
   }
 
   createCustomRole(actorId: string, role: { id: string; slug: string; displayName: string }) {
@@ -299,13 +328,13 @@ export class PostgresAuthorizationRepository {
   }
 
   private roleContext(role: HistoryRole): HistoryRole { return { id: role.id, slug: role.slug, name: role.name }; }
-  private async historyRole(client: PoolClient, id: string) {
+  private async historyRole(client: Pick<PoolClient, "query">, id: string) {
     const result = await client.query<{id: string; slug: string; display_name: string}>("select id, slug, display_name from authz_roles where id = $1 for key share", [id]);
     const role = result.rows[0];
     if (!role) throw new AuthorizationNotFoundError("role does not exist");
     return { id: role.id, slug: role.slug, name: historyLabel(role.display_name), rawName: role.display_name };
   }
-  private async historyUser(client: PoolClient, id: string) {
+  private async historyUser(client: Pick<PoolClient, "query">, id: string) {
     const result = await client.query<{name: string}>('select name from "user" where id = $1 for key share', [id]);
     if (!result.rows[0]) throw new AuthorizationNotFoundError("user does not exist");
     return historyLabel(result.rows[0].name);
@@ -329,8 +358,9 @@ export class PostgresAuthorizationRepository {
       role: mapRole(row), explicitAssignment: row.explicit_assignment }));
   }
 
-  private async withReadSnapshot<T>(operation: (client: PoolClient) => Promise<T>): Promise<T> {
-    const client = await this.pool.connect();
+  private async withReadSnapshot<T>(operation: (client: Pick<PoolClient, "query">) => Promise<T>): Promise<T> {
+    if (this.transaction) return operation(this.transaction.client);
+    const client = await this.pool!.connect();
     let transactionStarted = false;
     try {
       await client.query("BEGIN TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY");
@@ -353,10 +383,8 @@ export class PostgresAuthorizationRepository {
     }
   }
 
-  private async mutate(actorId: string, operation: (client: PoolClient) => Promise<AuthorizationHistoryChange | void>): Promise<void> {
-    const client = await this.pool.connect();
-    try {
-      await client.query("begin");
+  private async mutate(actorId: string, operation: (client: Pick<PoolClient, "query">) => Promise<AuthorizationHistoryChange | void>): Promise<void> {
+    const apply = async (client: Pick<PoolClient, "query">) => {
       const lock = await client.query<{ id: number }>(
         "select id from authz_mutation_lock where id = 1 for update",
       );
@@ -374,16 +402,22 @@ export class PostgresAuthorizationRepository {
       }
       // Administrative suppression is checked in the same serialized transaction.
       await this.measureAdmission(client, actorId, "admin.usersAccess", this.ownerUserId);
+      await this.transaction?.admit();
       const change = await operation(client);
       if (change) await appendAuthorizationHistory(client, actorId, change);
+    };
+    if (this.transaction) return apply(this.transaction.client);
+    const client = await this.pool!.connect();
+    try {
+      await client.query("begin");
+      await apply(client);
       await client.query("commit");
     } catch (error) {
-      await client.query("rollback");
+      try { await client.query("rollback"); } catch { /* preserve original failure */ }
       throw error;
-    } finally {
-      client.release();
-    }
+    } finally { client.release(); }
   }
+
 }
 
 interface RoleRow extends QueryResultRow { id: string; slug: string; display_name: string; is_system: boolean }

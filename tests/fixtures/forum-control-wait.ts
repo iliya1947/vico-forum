@@ -1,0 +1,112 @@
+import { isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
+import { inspectionOperation, isRecord } from "../../app/forum-control/transport-wire.server";
+
+export class FixtureBudgetRefused extends Error {}
+class WaitDeadlineExceeded extends Error {}
+
+export const mcpWaitMs = 8000;
+
+// This bounds observation, not the lifetime of an admitted domain request.
+// A timed-out operation may already have registered or committed. The race
+// handles late rejection but cannot safely promise cancellation or rollback.
+function waitBudget() {
+  const started = Date.now(), deadline = started + mcpWaitMs;
+  return {
+    elapsed: () => Date.now() - started,
+    remaining: () => deadline - Date.now(),
+    async run<T>(work: () => Promise<T>): Promise<T> {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) throw new WaitDeadlineExceeded();
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      try {
+        const timeout = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new WaitDeadlineExceeded()), remaining);
+        });
+        const value = await Promise.race([timeout, work()]);
+        if (Date.now() >= deadline) throw new WaitDeadlineExceeded();
+        return value;
+      } catch (error) {
+        // A late rejection can reach the race before its timer callback.
+        // At the deadline it is still an expired observation, not a new
+        // proved result or a reason to discard the last known state.
+        if (Date.now() >= deadline) throw new WaitDeadlineExceeded();
+        throw error;
+      } finally {
+        if (timer !== undefined) clearTimeout(timer);
+      }
+    },
+  };
+}
+
+type Result = Record<string, unknown>;
+type Input = { version: 1; tool: string; requestId: string; arguments: unknown };
+export interface FixtureTransport {
+  request(input: Input): Promise<Result>;
+  status(requestId: string): Promise<Result>;
+  recover(requestId: string): Promise<unknown>;
+  afterInitial?(): void;
+  beforePoll?(): void;
+}
+
+export async function observeConnectedStatus(transport: Pick<FixtureTransport, "status">, requestId: string): Promise<Result> {
+  try { return await waitBudget().run(() => transport.status(requestId)); }
+  catch (error) {
+    if (!(error instanceof FixtureBudgetRefused) && !(error instanceof WaitDeadlineExceeded)) throw error;
+    // An observation failure is not a negative command receipt.
+    return { requestId, transport: "unavailable", status: "unavailable",
+      code: error instanceof FixtureBudgetRefused ? "status-budget-exhausted" : "status-unavailable" };
+  }
+}
+
+export async function callConnectedForumControl(transport: FixtureTransport, tool = "read_admin_overview", args: unknown = {}): Promise<Result> {
+  const budget = waitBudget();
+  const requestId = crypto.randomUUID();
+  const input: Input = { version: 1, tool, requestId, arguments: args };
+  const write = isTopicFlagWriteTool(tool);
+  const operation = tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool };
+  let outcome: Result;
+  try {
+    outcome = await budget.run(() => transport.request(input));
+    transport.afterInitial?.();
+  } catch (error) {
+    const refused = error instanceof FixtureBudgetRefused;
+    if (write && (!isRecord(args) || typeof args.taskId !== "string")) throw new Error("Missing write task identity", { cause: error });
+    return { requestId, ...operation, ...(write && isRecord(args) ? { taskId: args.taskId } : {}),
+      status: refused ? "unavailable" : "outcome-unknown",
+      code: refused ? "request-budget-exhausted" : "transport-unavailable" };
+  }
+  let retriedDelivery = false, recoveryAttempted = false;
+  for (let attempt = 0; outcome.status === "pending" && attempt < 24 && budget.remaining() > 0; attempt++) {
+    const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
+    try {
+      await budget.run(() => new Promise<void>(resolve => setTimeout(resolve, 200)));
+      transport.beforePoll?.();
+      const state = await budget.run(() => transport.status(canonicalId));
+      const retry = !retriedDelivery && canonicalId === requestId &&
+        outcome.code === "request-delivery-unconfirmed" && state.status === "pending" && state.code === "registered";
+      // Record the latest observed state BEFORE awaiting optional recovery
+      // or same-ID delivery. Never discard it on an ambiguous timeout.
+      outcome = isRecord(state.receipt) ? state.receipt
+        : isRecord(state.taskProgress) ? state.taskProgress
+          : { requestId: canonicalId, ...operation,
+            ...(write && isRecord(args) ? { taskId: args.taskId,
+              ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
+            status: state.status, code: state.code };
+      if (outcome.status !== "pending") return outcome;
+      if (!recoveryAttempted && budget.elapsed() >= 2200 && (outcome.code === "registered" || outcome.code === "accepted")) {
+        recoveryAttempted = true;
+        await budget.run(() => transport.recover(canonicalId));
+      }
+      if (retry) {
+        retriedDelivery = true;
+        outcome = await budget.run(() => transport.request(input));
+      }
+    } catch (error) {
+      if (error instanceof WaitDeadlineExceeded || write) return outcome;
+      // An ordinary poll failure after known registration retains the
+      // original safe correlation. Do not infer terminal failure.
+      return { requestId: canonicalId, ...operation, status: "pending", code: "status-unavailable" };
+    }
+  }
+  return outcome;
+}

@@ -208,6 +208,10 @@ const TARGET_TIMELINE_SQL=personTimelineSql();
 
 export class PostgresOwnerUserHistory implements OwnerUserHistoryReader {
   constructor(private readonly database: Pick<Pool, "query">) {}
+  async readCoverage(targetId: string): Promise<readonly OwnerSourceCoverage[]> {
+    if (!safeId(targetId)) throw new Error("Invalid trusted Owner target ID");
+    return readNativeHistoryCoverage(this.database, targetId);
+  }
   async readHistory(targetId: string, before?: string): Promise<OwnerUserHistoryPage> {
     if (!safeId(targetId)) throw new Error("Invalid trusted Owner target ID");
     const cursor = parseOwnerUserHistoryCursor(before, targetId);
@@ -219,6 +223,6 @@ export class PostgresOwnerUserHistory implements OwnerUserHistoryReader {
     const last = rows.at(-1);
     return { entries,
       next: result.rows.length > PAGE_SIZE && last ? encodeCursor(last, targetId) : null,
-      coverage: await readNativeHistoryCoverage(this.database,targetId) };
+      coverage: await this.readCoverage(targetId) };
   }
 }

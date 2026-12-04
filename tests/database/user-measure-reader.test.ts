@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFile, readdir } from "node:fs/promises";
 import { Client, Pool } from "pg";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PostgresUserMeasureReader } from "../../db/user-measure-read";
 import { PostgresUserMeasuresRepository, UserMeasuresService, UserMeasureNotFoundError, UserMeasureConflictError } from "../../db/user-measures";
 import { UserMeasureConfigurationUnavailableError, UserMeasureForbiddenError } from "../../db/user-measure-authority";
@@ -57,6 +57,62 @@ afterAll(async()=>{
 });
 
 describe("AP-10 purpose-limited own/admin measure read (PostgreSQL 17)",()=>{
+  it("pages the exact target's measures in UUID order and rechecks authority for the next page", async () => {
+    await client.query(`
+      insert into user_measures
+        (id, target_user_id, issuer_user_id, issuer_authority_floor, create_fingerprint, initial_reason, created_at)
+      select ('00000000-0000-4000-8000-' || lpad(n::text, 12, '0'))::uuid,
+        'subject', 'moderator', 1, repeat('a', 64), 'Paged measure', '2026-10-03 00:00:00+00'::timestamptz
+      from generate_series(1, 23) as ids(n)
+    `);
+    const first = await reader.adminTargetMeasuresPage(manager, subject);
+    expect(first.target.measures).toHaveLength(20);
+    expect(first.next?.id).toBe("00000000-0000-4000-8000-000000000004");
+    const second = await reader.adminTargetMeasuresPage(manager, subject, first.next!);
+    expect(second.next).toBeNull();
+    expect([...first.target.measures, ...second.target.measures])
+      .toEqual((await reader.adminTarget(manager, subject)).measures);
+    await client.query("delete from authz_user_permission_overrides where user_id=$1", [manager]);
+    await expect(reader.adminTargetMeasuresPage(manager, subject, first.next!)).rejects.toBeInstanceOf(UserMeasureForbiddenError);
+  });
+
+  it("reads an exact measure with one restriction lookup and a bounded native timeline despite unrelated measures", async()=>{
+    const selected=await create();
+    const initial=await reader.adminDetailExcerpt(manager,selected.id);
+    expect(initial.partial).toBe(false);
+    expect(initial.detail.timeline).toHaveLength(1);
+    await client.query(`insert into user_measures
+      (id,target_user_id,issuer_user_id,issuer_authority_floor,create_fingerprint,initial_reason)
+      select gen_random_uuid(),'subject','moderator',1,repeat('a',64),'Unrelated measure'
+      from generate_series(1,30)`);
+    await client.query(`insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context,reason)
+      select gen_random_uuid(),h.actor_id,h.actor_label,'measure.changed',h.target_type,h.target_id,h.target_label,
+        h.context,'Synthetic timeline boundary'
+      from admin_history h cross join generate_series(1,199)
+      where h.target_type='user-measure' and h.target_id=$1 and h.action='measure.created'`,[selected.id]);
+    expect((await reader.adminDetailExcerpt(manager,selected.id)).partial).toBe(false);
+    await client.query(`insert into admin_history(id,actor_id,actor_label,action,target_type,target_id,target_label,context,reason)
+      select gen_random_uuid(),actor_id,actor_label,'measure.changed',target_type,target_id,target_label,context,'Overflow sentinel'
+      from admin_history where target_type='user-measure' and target_id=$1 and action='measure.created'`,[selected.id]);
+    const query=vi.spyOn(Client.prototype,"query");
+    try {
+      const excerpt=await reader.adminDetailExcerpt(manager,selected.id);
+      expect(excerpt.partial).toBe(true);
+      expect(excerpt.detail.timeline).toHaveLength(200);
+      expect(excerpt.detail.id).toBe(selected.id);
+      expect(excerpt.detail.restrictions).toEqual(initial.detail.restrictions);
+      const sql=query.mock.calls.map(call=>String(call[0]));
+      expect(sql.filter(statement=>statement.includes("from user_measure_restrictions where measure_id=$1"))).toHaveLength(1);
+      expect(sql.some(statement=>statement.includes("from user_measures m where m.id=$1"))).toBe(true);
+      expect(sql.some(statement=>statement.includes("where m.target_user_id=$1"))).toBe(false);
+      expect(sql.some(statement=>statement.includes("order by position limit $2::integer"))).toBe(true);
+    }finally{query.mockRestore();}
+    const full=await reader.adminDetail(manager,selected.id);
+    expect(full.timeline).toHaveLength(201);
+    expect((await reader.adminDetailExcerpt(manager,selected.id)).detail.timeline).toEqual(full.timeline.slice(0,200));
+    await expect(reader.adminDetailExcerpt(manager,uuid())).rejects.toBeInstanceOf(UserMeasureNotFoundError);
+  });
+
   it("requires exact subject identity and serializes no actor, reviewer, email, rank or raw History context", async()=>{
     const first=await create();
     await writer.submitAppeal({id:uuid(),measureId:first.id,actorId:subject,body:"Please reconsider"});

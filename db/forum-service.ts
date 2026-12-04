@@ -28,7 +28,7 @@ type VisibilityCommandInput = {
   topicId: string; actorId: string; hidden: boolean;
   expectedVisibilityVersion: number; expectedRevisionId: string; reason: string;
 };
-function validateVisibilityCommand(input: VisibilityCommandInput & { postId?: string }): string {
+export function validateVisibilityCommand(input: VisibilityCommandInput & { postId?: string }): string {
   validateEntity(input.topicId, input.actorId);
   if ("postId" in input) requireText(input.postId ?? "", "post id");
   requireText(input.expectedRevisionId, "expected revision id");
@@ -36,11 +36,15 @@ function validateVisibilityCommand(input: VisibilityCommandInput & { postId?: st
     || !Number.isInteger(input.expectedVisibilityVersion)
     || input.expectedVisibilityVersion < 0 || input.expectedVisibilityVersion > 2_147_483_647)
     throw new InvalidForumContentError("invalid visibility state/version");
-  if (typeof input.reason !== "string" || input.reason.includes("\0")
-    || Array.from(input.reason).length > 2000)
+  return normalizeVisibilityReason(input.reason);
+}
+
+/** Shared reason validation for preparation and native visibility execution. */
+export function normalizeVisibilityReason(reason: string): string {
+  if (typeof reason !== "string" || reason.includes("\0") || Array.from(reason).length > 2000)
     throw new InvalidForumContentError("invalid visibility reason");
   // An exact-state no-op may omit a reason; state changes must provide one.
-  return input.reason.trim();
+  return reason.trim();
 }
 
 export class ForumService {
@@ -465,21 +469,7 @@ export class ForumService {
     requireText(topicId, "topic id");
     requireText(actorId, "actor id");
     requireText(expectedBestAnswerPostId, "expected best answer post id");
-    if (status !== null && status !== "needs-review" && status !== "outdated") {
-      throw new InvalidForumContentError("help solution moderation status is invalid");
-    }
-    let normalizedReason: string | null = null;
-    if (status === "outdated") {
-      if (typeof outdatedReason !== "string") {
-        throw new InvalidForumContentError("outdated solution reason is required");
-      }
-      normalizedReason = outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ");
-      if (!normalizedReason || normalizedReason.length > HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) {
-        throw new InvalidForumContentError(
-          `outdated solution reason must be between 1 and ${HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH} characters`,
-        );
-      }
-    }
+    const normalizedReason = normalizeHelpModerationReason(status, outdatedReason);
     return this.repository.setHelpSolutionModeration(
       topicId,
       status,
@@ -488,6 +478,25 @@ export class ForumService {
       expectedBestAnswerPostId,
     );
   }
+}
+
+export function normalizeHelpModerationReason(status: HelpSolutionModerationStatus | null, outdatedReason: string | null): string | null {
+  if (status !== null && status !== "needs-review" && status !== "outdated") {
+    throw new InvalidForumContentError("help solution moderation status is invalid");
+  }
+  let normalizedReason: string | null = null;
+  if (status === "outdated") {
+    if (typeof outdatedReason !== "string") {
+      throw new InvalidForumContentError("outdated solution reason is required");
+    }
+    normalizedReason = outdatedReason.normalize("NFKC").trim().replace(/\s+/gu, " ");
+    if (!normalizedReason || normalizedReason.length > HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH) {
+      throw new InvalidForumContentError(
+        `outdated solution reason must be between 1 and ${HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH} characters`,
+      );
+    }
+  }
+  return normalizedReason;
 }
 
 export const FORUM_TOPIC_TAG_MAX_COUNT = 10;
@@ -538,7 +547,7 @@ function normalizeOptionalHelpSignalExplanation(value: string | null): string | 
   return normalized;
 }
 
-function normalizeCorrectedSourceLocale(value: string): string {
+export function normalizeCorrectedSourceLocale(value: string): string {
   requireText(value, "source locale");
   const sourceLocale = canonicalizeTranslationLocale(value);
   if (!sourceLocale || sourceLocale === "und") {

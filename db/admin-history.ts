@@ -140,20 +140,32 @@ export async function appendRegistrationSettingsHistory(
 /** Structural commands append last in the same transaction; never reads topic source. */
 export async function appendStructureHistory(
   client: Pick<PoolClient, "query">, actorId: string, change: StructureHistoryChange,
-): Promise<void> {
+): Promise<string> {
   const label = change.action === "topic.moved"
     ? visibilityHistoryLabel("topic", change.targetId) : historyLabel(change.targetLabel);
   await client.query(ADMIN_HISTORY_ORDER_LOCK_SQL);
+  const id = crypto.randomUUID();
   const result = await client.query(`insert into admin_history
     (id,actor_id,actor_label,action,target_type,target_id,target_label,context)
     select $1,u.id,left(u.name,200),$3,$4,$5,$6,$7::jsonb from "user" u where u.id=$2`,
-    [crypto.randomUUID(), actorId, change.action, change.targetType, change.targetId,
+    [id, actorId, change.action, change.targetType, change.targetId,
       label, JSON.stringify(change.context)]);
   if (result.rowCount !== 1) throw new Error("History actor no longer exists");
+  return id;
 }
 
 export class PostgresAdminHistoryReader implements AdminHistoryReader {
   constructor(private readonly database: Pick<Pool, "query">) {}
+  /** Existing authorization writers append their events atomically while
+   * serialized by the authorization mutex. This position catches A→B→A
+   * changes without assuming the current role values alone identify a version. */
+  async authorizationPosition(): Promise<string> {
+    const result = await this.database.query<{ position: string }>(
+      "select coalesce(max(position),0)::text as position from admin_history " +
+      "where action in ('role.created','role.renamed','role.deleted','role.grantsChanged','user.roleAssigned','user.overrideChanged')");
+    return result.rows[0].position;
+  }
+
   async read(cursor?: HistoryCursor, limit = 25): Promise<AdminHistoryPage> {
     if (!Number.isInteger(limit) || limit < 1 || limit > 50) throw new Error("Invalid history page size");
     const result = await this.database.query<{

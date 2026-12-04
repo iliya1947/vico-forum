@@ -21,7 +21,8 @@ const preservedTables = ["forum_categories", "forum_sections", "forum_topics", "
 async function snapshot() {
   const result: Record<string, unknown[]> = {};
   for (const table of preservedTables) {
-    result[table] = (await client.query(`select to_jsonb(t) - 'sort_position' - 'location_version' value
+    const additiveSolutionVersion = table === "forum_topics" ? " - 'solution_version'" : "";
+    result[table] = (await client.query(`select to_jsonb(t) - 'sort_position' - 'location_version'${additiveSolutionVersion} value
       from ${table} t order by id`)).rows.map(row => row.value);
   }
   return result;
@@ -83,7 +84,7 @@ describe("F1 clean and upgrade PostgreSQL 17 structure foundation", () => {
     expect(await snapshot()).toEqual(before);
     expect((await client.query("select count(*)::int n from admin_history")).rows[0].n).toBe(0);
     expect((await client.query("select id,version::text from forum_structure_state")).rows).toEqual([{ id: 1, version: "0" }]);
-    expect((await client.query("select location_version::text from forum_topics where id='f1-topic'")).rows[0]).toEqual({ location_version: "0" });
+    expect((await client.query("select location_version::text,solution_version from forum_topics where id='f1-topic'")).rows[0]).toEqual({ location_version: "0", solution_version: 0 });
   });
 
   it("backfills distinct positions in legacy order, partitioned per parent, leaving Help reserved", async () => {

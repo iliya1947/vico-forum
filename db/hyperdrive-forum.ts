@@ -9,7 +9,8 @@ import {
   isPostgresQueryTimeout,
 } from "./postgres-deadlines";
 import type { ProfileFields } from "../app/forum/profile";
-import type { ForumReader } from "./forum-repository";
+import type { AuthorizationCapability } from "./authorization-service";
+import type { ForumReader, HelpDuplicateOperation } from "./forum-repository";
 import type {
   HelpDuplicateAppealResolution,
   HelpSignalKind,
@@ -18,7 +19,7 @@ import type {
   HelpSolutionModerationStatus,
   SolutionManagementScope,
 } from "./forum-repository";
-import { DrizzleForumRepository } from "./forum-repository";
+import { DrizzleForumRepository, helpSignalReviewPermission } from "./forum-repository";
 import { ForumService, type SourceLocaleCorrectionScope } from "./forum-service";
 import { forumWritePolicy, type ForumWritePolicy } from "./forum-write-policy";
 import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
@@ -79,11 +80,57 @@ export class ForumStorageUnavailableError extends Error {
 
 type ClientFactory = () => Client;
 
+/** Protected command preparation, not a public forum-read capability.
+ * Duplicate appeal review retains its native permission even for hidden topics,
+ * but exposes only the exact lifecycle metadata, never private content. */
+export function createHyperdriveHelpDuplicateReader(connectionString: string, authorization: AuthorizationCapability) {
+  return {
+    async prepare(actorId: string, op: HelpDuplicateOperation, topicId: string, originalId: string | null, appealId: string | null) {
+      if (!await authorization.forUser(actorId).has("forum.helpDuplicate.manage")) return undefined;
+      const client = createWebClient(connectionString);
+      try {
+        await client.connect();
+        return await new DrizzleForumRepository(drizzle(client)).readHelpDuplicatePreparation(op, topicId, originalId, appealId);
+      } catch (error) {
+        if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
+        throw error;
+      } finally {
+        bestEffortDiscardClient(client);
+      }
+    },
+  };
+}
+
+/** Protected inspection uses the immutable canonical signal kind for permission,
+ * before reading any explanation or review metadata. */
+export function createHyperdriveHelpSignalReader(connectionString: string, authorization: AuthorizationCapability) {
+  return {
+    async prepare(actorId: string, topicId: string, signalId: string, resolution: HelpSignalResolution) {
+      const client = createWebClient(connectionString);
+      try {
+        await client.connect();
+        const repository = new DrizzleForumRepository(drizzle(client));
+        const kind = await repository.readHelpSignalKind(topicId, signalId);
+        if (!kind || !await authorization.forUser(actorId).has(helpSignalReviewPermission(kind))) return undefined;
+        const state = await repository.readHelpSignalPreparation(topicId, signalId, resolution);
+        return state?.signalKind === kind ? state : undefined;
+      } catch (error) {
+        if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
+        throw error;
+      } finally {
+        bestEffortDiscardClient(client);
+      }
+    },
+  };
+}
+
 /** Creates the public forum read capability exposed to one Worker request. */
 export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
-): ForumReader {
+): ForumReader & Pick<DrizzleForumRepository,
+  "readHelpPreparation" | "searchTopicsPage" | "readTopicPostsPage" | "readPostHistoryPage" | "readTopicFlagPreparation" | "readTopicSolutionPreparation" | "readSourceLocalePreparation" | "readHelpModerationPreparation"
+> {
   async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
     const client = clientFactory();
     try {
@@ -111,6 +158,7 @@ export function createHyperdriveForumReader(
     readTags: () => read((repository) => repository.readTags()),
     readTag: (key) => read((repository) => repository.readTag(key)),
     search: (query, limit) => read((repository) => repository.search(query, limit)),
+    searchTopicsPage: (query, before) => read((repository) => repository.searchTopicsPage(query, before)),
     readUnreadForUser: (userId) => read((repository) => repository.readUnreadForUser(userId)),
     readTopicReadState: (userId, topicId) => read((repository) => repository.readTopicReadState(userId, topicId)),
     readTopicWatch: (userId, topicId) => read((repository) => repository.readTopicWatch(userId, topicId)),
@@ -126,11 +174,15 @@ export function createHyperdriveForumReader(
     readReplyNotifications: (userId, limit) => read((repository) => repository.readReplyNotifications(userId, limit)),
     countUnreadReplyNotifications: (userId) => read((repository) => repository.countUnreadReplyNotifications(userId)),
     readTopicPinState: (topicId) => read((repository) => repository.readTopicPinState(topicId)),
+    readTopicFlagPreparation: (topicId) => read((repository) => repository.readTopicFlagPreparation(topicId)),
+    readTopicSolutionPreparation: (topicId, postId) => read((repository) => repository.readTopicSolutionPreparation(topicId, postId)),
+    readHelpModerationPreparation: (topicId, status) => read((repository) => repository.readHelpModerationPreparation(topicId, status)),
+    readSourceLocalePreparation: (topicId, postId) => read((repository) => repository.readSourceLocalePreparation(topicId, postId)),
     readHelpSolutionsAll: (filters) => read((repository) => repository.readHelpSolutionsAll(filters)),
     readHelpSolutionsOpen: (filters) => read((repository) => repository.readHelpSolutionsOpen(filters)),
     readHelpSolutionsActive: (filters) => read((repository) => repository.readHelpSolutionsActive(filters)),
     readHelpSolutionsNeedsAttention: (filters, visibility) => read((repository) => repository.readHelpSolutionsNeedsAttention(filters, visibility)),
-    readHelpAttentionCases: (group, visibility, page) => read((repository) => repository.readHelpAttentionCases(group, visibility, page)),
+    readHelpAttentionCases: (group, visibility, page, mixedPage) => read((repository) => repository.readHelpAttentionCases(group, visibility, page, mixedPage)),
     readHelpAttentionCounts: (visibility) => read((repository) => repository.readHelpAttentionCounts(visibility)),
     readHelpSolutionsSolved: (filters) => read((repository) => repository.readHelpSolutionsSolved(filters)),
     readHelpSolutionsMine: (userId, filters) => read((repository) => repository.readHelpSolutionsMine(userId, filters)),
@@ -138,11 +190,14 @@ export function createHyperdriveForumReader(
     readHelpSolutionsForMe: (userId, filters) => read((repository) => repository.readHelpSolutionsForMe(userId, filters)),
     searchHelpSolutionsSimilar: (query, limit) => read((repository) => repository.searchHelpSolutionsSimilar(query, limit)),
     readPendingHelpDuplicateAppeal: (topicId) => read((repository) => repository.readPendingHelpDuplicateAppeal(topicId)),
+    readHelpPreparation: (topicId, originalTopicId) => read(repository => repository.readHelpPreparation(topicId, originalTopicId)),
     readHelpSignal: (id) => read((repository) => repository.readHelpSignal(id)),
     readCategory: (id, pinnedTopicsPerSection) => read((repository) => repository.readCategory(id, pinnedTopicsPerSection)),
     readSection: (id) => read((repository) => repository.readSection(id)),
     readTopicPage: (id) => read((repository) => repository.readTopicPage(id)),
+    readTopicPostsPage: (id, after, size, attachmentSize) => read((repository) => repository.readTopicPostsPage(id, after, size, attachmentSize)),
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
+    readPostHistoryPage: (postId, topicId, before) => read((repository) => repository.readPostHistoryPage(postId, topicId, before)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
   };
 }

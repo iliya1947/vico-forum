@@ -17,7 +17,12 @@ import {
   type ComplaintOutcome, type ComplaintReason, type ComplaintTarget,
 } from "./complaints-domain";
 
-type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
+type Tx = NodePgDatabase;
+/** Only server composition may join the transaction that owns this database.
+ * Native actor and Case/settings locks precede admission; caller commits the
+ * domain effects, events, notifications and its receipt together. */
+export interface ComplaintCommandAdmission { readonly admit: () => Promise<void> }
+
 export interface ComplaintCommand { operationId: string }
 export interface SubmitComplaint extends ComplaintCommand {
   target: ComplaintTarget; reason: ComplaintReason; explanation: string | null;
@@ -50,7 +55,12 @@ interface ReplayRow extends Record<string, unknown> { fingerprint: string; entit
 export class DrizzleComplaintsRepository {
   constructor(private readonly database: NodePgDatabase,
     private readonly limits: { tenMinutes: number; day: number } = COMPLAINT_SUBMISSION_LIMITS,
-    private readonly measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction) {}
+    private readonly measureAdmission: typeof assertNoActiveUserMeasureRestriction = assertNoActiveUserMeasureRestriction,
+    private readonly command?: ComplaintCommandAdmission) {}
+
+  private commandTransaction<T>(work: (tx: NodePgDatabase) => Promise<T>): Promise<T> {
+    return this.command ? work(this.database) : this.database.transaction(work);
+  }
 
   private async submissionBudget(tx: Tx, actorId: string) {
     // The caller holds the actor mutex across this read and the complaint INSERT.
@@ -95,6 +105,7 @@ export class DrizzleComplaintsRepository {
     const r = await tx.execute<CaseRow>(sql`select id,target_id as "targetId",state,version,
       initial_decision_id as "initialDecisionId",previous_case_id as "previousCaseId",priority_override as "priorityOverride" from forum_complaint_cases where id=${caseId} for update`);
     if (!r.rows[0]) throw new ComplaintNotFoundError("case not found");
+    await this.command?.admit();
     return r.rows[0];
   }
 
@@ -107,9 +118,13 @@ export class DrizzleComplaintsRepository {
 
   async savePrioritySettings(actorId: string, input: ComplaintPrioritySettingsCommand) {
     // One atomic full-map CAS; a newly restricted manager cannot commit a change.
-    await this.database.transaction(async tx => {
+    await this.commandTransaction(async tx => {
       await this.actorMutex(tx, actorId);
       await this.measureAdmission(tx, actorId, "admin.complaints");
+      if (this.command) {
+        await tx.execute(sql`select id from forum_complaint_priority_settings where id=1 for update`);
+        await this.command.admit();
+      }
       const result = await tx.execute(sql`update forum_complaint_priority_settings
         set weights=${JSON.stringify(input.weights)}::jsonb,version=version+1
         where id=1 and version=${input.expectedVersion} returning id`);
@@ -137,7 +152,7 @@ export class DrizzleComplaintsRepository {
 
   async changePriority(actorId: string, input: ComplaintPriorityCommand) {
     const fingerprint=digest("priority",input);
-    await this.database.transaction(async tx=>{
+    await this.commandTransaction(async tx=>{
       await this.actorMutex(tx,actorId);
       const c=await this.lockCase(tx,input.caseId);
       if(await this.replay(tx,actorId,input.operationId,fingerprint))return;
@@ -247,7 +262,7 @@ export class DrizzleComplaintsRepository {
 
   async addNote(actorId: string, input: ComplaintCaseCommand & { body: string }) {
     const fingerprint = digest("note", input);
-    return this.database.transaction(async tx => {
+    return this.commandTransaction(async tx => {
       await this.actorMutex(tx, actorId);
       const c = await this.lockCase(tx, input.caseId);
       const replay = await this.replay(tx, actorId, input.operationId, fingerprint);
@@ -264,7 +279,7 @@ export class DrizzleComplaintsRepository {
 
   async decide(actorId: string, input: DecideComplaint) {
     const fingerprint = digest("decide", input);
-    return this.database.transaction(async tx => {
+    return this.commandTransaction(async tx => {
       await this.actorMutex(tx, actorId);
       const c = await this.lockCase(tx, input.caseId);
       const replay = await this.replay(tx, actorId, input.operationId, fingerprint);
@@ -322,7 +337,7 @@ export class DrizzleComplaintsRepository {
 
   async resolveAppeal(actorId:string,input:ResolveComplaintAppeal){
     const fingerprint=digest("resolve-appeal",input);
-    return this.database.transaction(async tx=>{
+    return this.commandTransaction(async tx=>{
       await this.actorMutex(tx,actorId);
       const c=await this.lockCase(tx,input.caseId);
       const replay=await this.replay(tx,actorId,input.operationId,fingerprint);
