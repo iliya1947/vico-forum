@@ -162,10 +162,11 @@ describe("Stage C read and preparation contracts", () => {
           { path: "overview.recording", value: "unavailable" },
         ]),
       } } });
-      for (const terminalCoverage of [
+      const terminalCoverageCases: OwnerOverview["terminalCoverage"][] = [
         { status: "limited", observedAt: at, values: { missing: "1" } },
         { status: "unavailable", observedAt: null, values: {} },
-      ] satisfies OwnerOverview["terminalCoverage"][]) {
+      ];
+      for (const terminalCoverage of terminalCoverageCases) {
         readCurrent.mockResolvedValueOnce({ ...native, terminalCoverage });
         expect(await reader.read("read_super_admin_overview", {}, grant)).toMatchObject({
           status: "read-ok", result: { coverage: "partial", projection: {
