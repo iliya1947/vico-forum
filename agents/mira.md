@@ -143,3 +143,8 @@
 
 
 70. Independent review 5 verification on #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`: R5-01–R5-04 independently qualified **4/4 current-task**, future-only 0, no fifth finding after same-class census. R5-01 model History projections erase permitted semantic values/context; R5-02 Complaint one-based input vs zero-based native output across all page consumers; R5-03 connected.additional pre-validation hole turns known HTTP 400 into false outcome-unknown; R5-04 structure IDs use inconsistent code-point vs UTF-16 length units across preparation/registration/receipt identity. No PLAN revision/Stage6, no implementation/CI. Next separate step: aggregate correction package + implementer handoff.
+
+
+71. Independent review 5 verification завершена на #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`: R5-01–R5-04 = 4/4 CONFIRMED current-task; future-only 0; no fifth finding; PLAN/Stage6 не меняются.
+
+72. Final correction 10 сформирован единым пакетом R5-01–R5-04 и назначен Лене на frozen base `db4abecdb5a3bf0fe111a040219bea859ae10982`; файл `stages/FINAL-CORRECTION-10.md`. Следующий gate после stable author handoff — fresh affected source/contract/blast-radius review Миры; CI только после SOURCE-CLEAN, acceptance только после CI SUCCESS. Марк остаётся независимым reviewer, а не автором correction. Stage 6 inactive.
