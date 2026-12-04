@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 6 / coordinator SOURCE-CLEAN.** Stable exact `50d787685748c40a881979b7ced53b3330f1306e`. Correction delta is one commit / one path `tests/browser/forum-control/check.py` (+3/-0): the local GitHub fixture now explicitly sends `Connection: close`, matching its existing HTTP/1.0 close-after-reply behavior. Independent pinned-source review confirmed the relevant CPython and KJ/workerd connection lifecycle; no production/domain source, timeout, assertion, fault flag, recovery semantic or acceptance route changed. Historical socket reuse was not packet-captured, but the source-level mismatch is real and explains the observed between-calls stall class. Current main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc` differs from the package baseline only in `AGENT_LOGIC_ERRORS.md`. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 7 / correction assigned.** Runtime HOLD on exact `50d787685748c40a881979b7ced53b3330f1306e`: Main CI SUCCESS; primary acceptance 20/21 SUCCESS; Forum-control failed deterministically twice at one FC-F01 fixture assertion after FC6 transport correction had already passed the former stall class. FC7-01 is a current-task acceptance-fixture regression introduced by Final correction 4: ordinary first-split page replay was changed from `stale/projection-changed` to `denied/resource-unavailable`, while only the actual attachment continuation should be denied after Hide. Production/domain defect not confirmed. Package: [FINAL-CORRECTION-7](stages/FINAL-CORRECTION-7.md). Implementer — Лена. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Coordinator runtime gate on unchanged exact `50d787685748c40a881979b7ced53b3330f1306e`: run applicable `run:ci` + `run:acceptance`, inspect the complete census, and specifically verify the full Forum-control flow no longer strands a registered row. If the same-class failure persists, stop and obtain bounded secret-safe per-hop evidence instead of another blind rerun. Stage 6 inactive.
+**Следующая — Лена.** Закрыть FC7-01 одним bounded acceptance-fixture correction cycle по [FINAL-CORRECTION-7](stages/FINAL-CORRECTION-7.md), выполнить полный author source/blast-radius + same-class replay-status self-check и вернуть один stable exact #399 head. CI/acceptance автор не запускает. После handoff — Мира, fresh source review; Stage 6 inactive.
 
 
 ## Независимая финальная проверка
@@ -95,3 +95,6 @@ Product discovery завершён до полной концепции-пред
 
 - User AI: review 6 идёт на stable #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`; FINAL-F02-R3 source-correct по выполненному correction/blast-radius pass. Один новый потенциальный эффект `moreHref` передан Business-Лёве на обязательную квалификацию и пока не является defect. Coordinator runtime не запускать до закрытия квалификации и SOURCE-CLEAN. Task #1/#3 remain separate.
 - Current work file: [FINAL-COORDINATOR-REVIEW-6.md](stages/user-ai/FINAL-COORDINATOR-REVIEW-6.md).
+
+
+59. Final correction 6 coordinator runtime gate on #399 exact `50d787685748c40a881979b7ced53b3330f1306e`: **HOLD / FC7-01**. Main CI `47237811619` SUCCESS. Primary applicable acceptance census = 20 SUCCESS + Forum-control `47237829431` FAILURE. Delayed duplicate label delivery created an extra wave; duplicate Forum-control `47238043463` independently failed at the identical point, while duplicate control-workflow failures are label-removal 404 noise rather than implementation checks. Both Forum-control attempts pass the former FC6 registered→unaccepted transport-stall regions and complete private-GitHub request/webhook/receipt cycles. Deterministic failure is after `stage-g-native-measure-appeal-outcomes-replay`, before FC-F01 completion, with identical DB counters. Per-hop mapping localizes it to `assert_read_replay(first_split, first_split_args,...)` after hide_post. `first_split_args` is an ordinary post cursor, so fresh hidden-tombstone projection means stale/projection-changed; only `first_split_cursor` is the attachment continuation that must be denied. Coordinator-PASS head `8300941...` had the correct stale expectation; FC4 changed it incorrectly. Full same-class assert_read_replay census found no second current-task defect. Production/domain source remains correct; Stage 6 inactive. FC7 package assigned to Лена.
