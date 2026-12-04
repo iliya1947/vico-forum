@@ -39,6 +39,9 @@ export function createPreviewDocumentAdapter(
   }
 
   function sync(state: RouterState) {
+    // Initial loaders may be asynchronous. Framework meta belongs to the
+    // committed route data/error snapshot, not the initial empty loaderData.
+    if (!state.initialized) return;
     const matches = state.matches.map((match) => ({
       loaderData: state.loaderData[match.route.id],
     }));

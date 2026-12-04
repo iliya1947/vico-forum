@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 import subprocess
 import tempfile
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -35,10 +36,12 @@ def run(repo, browser_path):
             # Ordinary shared metadata, not a preview-specific meta implementation.
             with (checkout / "app/root.tsx").open("a") as root:
                 root.write('\nexport const meta = () => [{ name: "p4-root-meta", content: "shared parent" }];\n')
-            (checkout / "app/routes/p4-drift.tsx").write_text('''import { Form, Link, isRouteErrorResponse, useActionData, useLoaderData, useRouteError, type MetaFunction } from "react-router";
-export const meta: MetaFunction = ({ matches }) => [
+            (checkout / "app/routes/p4-drift.tsx").write_text('''import { memo, useEffect } from "react";
+import { Form, Link, isRouteErrorResponse, useActionData, useLoaderData, useLocation, useRouteError, type MetaFunction } from "react-router";
+import { browserAddress } from "../browser-address";
+export const meta: MetaFunction = ({ matches, loaderData, error }) => [
   ...matches.flatMap(match => match.meta),
-  { title: "P4 shared metadata" },
+  { title: error ? "P4 shared error metadata" : (loaderData as { title: string }).title },
 ];
 export const middleware = [async ({ params }: { params: Record<string, string | undefined> }, next: () => Promise<Response>) => {
   if (params.step === "error") return new Response("Scheduled maintenance", { status: 503 });
@@ -50,24 +53,32 @@ export async function loader({ params }: { params: Record<string, string | undef
     await new Promise(resolve => setTimeout(resolve, 500));
     console.info("P4_DRIFT_SETTLED", params.step);
   }
-  return { message: "P4 ordinary route loader", step: params.step ?? "base" };
+  if (params.step === "missing") throw new Response("Missing drift route", { status: 404 });
+  return { message: "P4 ordinary route loader", step: params.step ?? "base", title: "P4 shared metadata" };
 }
 export async function action({ request }: { request: Request }) {
   const form = await request.formData();
   return { result: "P4 ordinary route action " + form.get("proof") };
 }
-export default function DriftRoute() {
+export default memo(function DriftRoute() {
   const loaded = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
+  const location = useLocation();
+  useEffect(() => {
+    const address = browserAddress();
+    const current = address.read();
+    if (current.hash === "#p4-scrub") address.replace(current.pathname + current.search);
+  }, [location]);
   return <main><h1>{loaded.message}</h1><p data-p4-step={loaded.step}>{loaded.step}</p>
     <Link to="../topics/p0-preview-topic">P4 relative return</Link>
     <Link to="/en/p4-drift/a#first">Step A</Link>
     <Link to="/en/p4-drift/b?delay=1#middle">Step B</Link>
     <Link to="/en/p4-drift/c#last">Step C</Link>
     <Link to="/en/p4-drift/error">Early middleware error</Link>
+    <Link to="/en/p4-drift/missing">Loader error</Link>
     <Form method="post"><input name="proof" defaultValue="from actual form"/><button>Run P4 action</button></Form>
     {result && <p role="status">{result.result}</p>}</main>;
-}
+});
 export function ErrorBoundary() {
   const error = useRouteError();
   return <main role="alert">{isRouteErrorResponse(error) ? error.status + " " + error.data : "Unexpected error"}</main>;
@@ -119,8 +130,15 @@ export function ErrorBoundary() {
                     acceptance.open("/he/p4-drift", actor="guest", width=390)
                     expect(page.locator("html")).to_have_attribute("dir", "rtl")
                     expect(page.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
+                    expect(page).to_have_title("P4 shared metadata")
                     page.reload(wait_until="domcontentloaded")
                     expect(page.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
+                    expect(page).to_have_title("P4 shared metadata")
+                    # A memo screen must never become a local HTTP resource.
+                    assert page.evaluate("""async () => {
+                      try { await fetch('/he/p4-drift'); return false; }
+                      catch (error) { return String(error).includes('not a resource route'); }
+                    }""")
                     for direction in ["back", "forward"]:
                         acceptance.open("/en/p4-drift/a#first")
                         page.get_by_role("link", name="Step B", exact=True).click()
@@ -142,7 +160,38 @@ export function ErrorBoundary() {
                     page.get_by_role("link", name="Early middleware error", exact=True).click()
                     acceptance.path("/en/p4-drift/error")
                     expect(page.get_by_role("alert")).to_have_text("503 Scheduled maintenance")
-                    expect(page).to_have_title("P4 shared metadata")
+                    expect(page).to_have_title("P4 shared error metadata")
+                    acceptance.open("/en/p4-drift/missing")
+                    expect(page.get_by_role("alert")).to_have_text("404 Missing drift route")
+                    expect(page).to_have_title("P4 shared error metadata")
+                    page.reload(wait_until="domcontentloaded")
+                    expect(page.get_by_role("alert")).to_have_text("404 Missing drift route")
+                    expect(page).to_have_title("P4 shared error metadata")
+                    acceptance.open("/en/p4-drift/a")
+                    page.get_by_role("link", name="Loader error", exact=True).click()
+                    expect(page.get_by_role("alert")).to_have_text("404 Missing drift route")
+                    expect(page).to_have_title("P4 shared error metadata")
+                    # Exercise the real controller with a shared address replacement,
+                    # not an adapter-specific operation or a direct embedded entry.
+                    canonical = "/en/p4-drift?view=sample"
+                    page.goto(base + "?" + urlencode({"actor": "member", "scenario": "baseline",
+                        "path": canonical + "#p4-scrub"}))
+                    frame = page.frame_locator("iframe")
+                    expect(frame.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
+                    expect(page.get_by_label("Forum path", exact=True)).to_have_value(canonical)
+                    page.wait_for_function("p => new URLSearchParams(location.search).get('path') === p", arg=canonical)
+                    iframe = page.locator("iframe").element_handle().content_frame()
+                    assert parse_qs(urlsplit(iframe.url).query)["path"] == [canonical]
+                    share = page.get_by_role("link", name="Share current preview").get_attribute("href")
+                    assert parse_qs(urlsplit(share).query)["path"] == [canonical]
+                    frame.get_by_role("button", name="Run P4 action").click()
+                    expect(frame.get_by_role("status")).to_have_text("P4 ordinary route action from actual form")
+                    expect(page.get_by_label("Forum path", exact=True)).to_have_value(canonical)
+                    page.goto(share)
+                    expect(page.get_by_label("Forum path", exact=True)).to_have_value(canonical)
+                    expect(frame.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
+                    frame.get_by_role("link", name="Step A", exact=True).click()
+                    expect(page.get_by_label("Forum path", exact=True)).to_have_value("/en/p4-drift/a#first")
                     acceptance.finish("shared-route-meta-middleware-overlapping-history-without-preview-edits")
                     acceptance.context.close()
                     print("P4_ANTI_DRIFT " + json.dumps({"changed_product_files": changed,

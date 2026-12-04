@@ -4,6 +4,7 @@ import { createMemoryRouter, createStaticHandler, matchRoutes, RouterContextProv
 import routeConfig from "../../routes";
 import { createPreviewRouteManifest, type PreviewRouteDescriptor } from "../build/route-manifest";
 import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "../p0/route-adapter";
+import { isResourceModule } from "../p0/route-kind";
 import { resourceResponse } from "../p0/resource-transport";
 import { assertP2RawBaselineIntegrity, createP2RawBaseline } from "../p2/raw-baseline";
 import { P0_TOPIC_ID } from "../p0/fixture";
@@ -111,7 +112,7 @@ describe("P3 source-driven route-entry inventory", () => {
   it("normalizes every actual action-only route at the opted-in Data Router boundary", () => {
     const actionOnly = descriptors.filter(row => {
       const module = modules.get(row.id);
-      return typeof module?.action === "function" && typeof module.default !== "function";
+      return module !== undefined && typeof module.action === "function" && isResourceModule(module);
     }).map(row => row.id).sort();
     expect(actionOnly).toEqual([
       "routes/api", "routes/attachment-upload", "routes/auth-api",

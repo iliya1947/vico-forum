@@ -4,6 +4,7 @@ import type { ActionFunctionArgs, DataStrategyFunction, MiddlewareFunction, Rout
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
 import { normalizePreviewEntryArgs, previewAction, previewLoader, type PreviewServerDelegate } from "./action-bridge";
 import { createScreenServerPipeline, readScreenServerResult } from "./screen-server";
+import { hasRouteComponent, isResourceModule } from "./route-kind";
 
 /** Framework Mode gives route components props; Data Mode does not. */
 function withFrameworkComponentProps(id: string, Component: ComponentType<Record<string, unknown>>): ComponentType {
@@ -58,9 +59,8 @@ function createPreviewRoutes(
       return null;
     }
     used.add(descriptor.id);
-    const hasComponent = typeof module.default === "function";
-    const isResource = !hasComponent && !children.length
-      && (typeof module.loader === "function" || typeof module.action === "function");
+    const hasComponent = hasRouteComponent(module);
+    const isResource = !children.length && isResourceModule(module);
     if (!hasComponent && !isResource) {
       throw new Error("UI preview route lacks real component or resource handler: " + descriptor.id);
     }
@@ -102,7 +102,7 @@ function createPreviewRoutes(
         ? { action: previewAction(descriptor.id, module, origin, delegate!) }
         : typeof normalizedAction === "function" ? { action: normalizedAction } : {}),
       ...(middleware.length ? { middleware } : {}),
-      ...(typeof module.ErrorBoundary === "function"
+      ...(module.ErrorBoundary != null
         ? {
           ErrorBoundary: withFrameworkErrorBoundaryProps(
             descriptor.id, module.ErrorBoundary as ComponentType<Record<string, unknown>>,

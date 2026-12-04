@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { memo } from "react";
 import {
   createContext, redirect, RouterContextProvider, type RouteObject,
 } from "react-router";
@@ -105,7 +106,7 @@ describe("generic P0 resource request dispatch", () => {
       ["root", { default: () => null }],
       ["routes/api", actualApiRoute],
       ["routes/locale-boundary", { default: () => null }],
-      ["routes/topic", { default: () => null, loader: () => ({ id: "topic" }) }],
+      ["routes/topic", { default: memo(() => null), loader: () => ({ id: "topic" }) }],
       ["routes/presence", actualPresenceRoute],
     ]);
     const originalFetch = vi.fn(async () => Response.json({ native: true }));
@@ -115,6 +116,8 @@ describe("generic P0 resource request dispatch", () => {
     });
     try {
       installed.configure(createPreviewResourceRoutes(all, originalModules), originalModules);
+      await expect(window.fetch(window.location.origin + "/en/topics/sample"))
+        .rejects.toThrow(/not a resource route/);
       const missing = await window.fetch(window.location.origin + "/api/not-registered");
       expect(missing.status).toBe(404);
       const presence = await window.fetch(window.location.origin + "/en/presence", {
@@ -126,6 +129,12 @@ describe("generic P0 resource request dispatch", () => {
 
       const asset = await window.fetch(window.location.origin + "/static/example.css");
       expect(asset.status).toBe(200);
+      expect(originalFetch).toHaveBeenCalledOnce();
+      // Reset must use the same classification, not re-register memo screens.
+      installed.reset(createPreviewResourceRoutes(all, originalModules), originalModules, createP0Context);
+      await expect(window.fetch(window.location.origin + "/en/topics/sample"))
+        .rejects.toThrow(/not a resource route/);
+      expect((await window.fetch(window.location.origin + "/api/not-registered")).status).toBe(404);
       expect(originalFetch).toHaveBeenCalledOnce();
     } finally {
       installed.dispose();

@@ -51,7 +51,7 @@ describe("P2 B14 Owner System and SA02 sources", () => {
     const f = await setup("owner");
     const state = await f.context.get(ownerSa02MonitoringContext).readSa02Current();
     expect(state.monitors).toHaveLength(7);
-    expect(state.monitors.find(row => row.key === "accounts.users")?.values).toMatchObject({ total: "6", activeUsers: "5", deactivatedUsers: "1" });
+    expect(state.monitors.find(row => row.key === "accounts.users")?.values).toMatchObject({ total: "27", activeUsers: "26", deactivatedUsers: "1" });
     expect(state.monitors.find(row => row.key === "security.auth")?.coverageFrom).toBeNull();
     expect(state.recording).toBe("unavailable");
   });

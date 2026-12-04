@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { rootDocumentLocale } from "../../root-document";
 import { createPreviewDocumentAdapter } from "./document";
-import type { MetaFunction } from "react-router";
+import { createMemoryRouter, type MetaFunction } from "react-router";
 
 type Snapshot = Parameters<ReturnType<typeof createPreviewDocumentAdapter>["sync"]>[0];
 
 function state(locale = "en", direction: "ltr" | "rtl" = "ltr"): Snapshot {
   return {
+    initialized: true,
     matches: [
       { route: { id: "root" }, pathname: "/", params: {} },
       { route: { id: "routes/locale-boundary" }, pathname: "/" + locale, params: { locale } },
@@ -111,6 +112,36 @@ describe("shared Framework root document mapping", () => {
     });
     createPreviewDocumentAdapter(productionStyle).sync(state("he", "rtl"));
     expect(document.title).toBe("he · sample");
+  });
+
+  it("defers loader-dependent metadata until initial success or failure, then follows ordinary navigation", async () => {
+    let release!: (value: { heading: string }) => void;
+    const pending = new Promise<{ heading: string }>(resolve => { release = resolve; });
+    const sharedMeta = vi.fn(({ loaderData, error }: Parameters<MetaFunction>[0]) => [
+      { title: error ? "Shared route error" : (loaderData as { heading: string }).heading },
+    ]);
+    const adapter = createPreviewDocumentAdapter(new Map([["sample", { meta: sharedMeta }]]));
+    const router = createMemoryRouter([{
+      id: "sample", path: "/:step", Component: () => null, ErrorBoundary: () => null,
+      loader: ({ params }) => {
+        if (params.step === "error") throw new Response("Missing", { status: 404 });
+        return params.step === "initial" ? pending : { heading: "Next heading" };
+      },
+    }], { initialEntries: ["/initial"] });
+    const stop = router.subscribe(state => adapter.sync(state));
+    try {
+      adapter.sync(router.state);
+      expect(router.state.initialized).toBe(false);
+      expect(sharedMeta).not.toHaveBeenCalled();
+      expect(document.title).toBe("Fallback document");
+      release({ heading: "Initial heading" });
+      await vi.waitFor(() => expect(document.title).toBe("Initial heading"));
+      await router.navigate("/next");
+      expect(document.title).toBe("Next heading");
+      await router.navigate("/error");
+      expect(document.title).toBe("Shared route error");
+      expect(router.state.errors?.sample).toBeDefined();
+    } finally { release({ heading: "Initial heading" }); stop(); router.dispose(); adapter.dispose(); }
   });
 
   it("rejects unsupported metadata rather than treating malformed exports as valid", () => {

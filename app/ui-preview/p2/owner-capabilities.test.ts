@@ -98,7 +98,7 @@ describe("P2 B14 canonical Owner capabilities", () => {
     }}});
     const {context} = await flow.createRequestContext(page);
     const sa02 = context.get(ownerSa02MonitoringContext);
-    expect((await sa02.readSa02Current()).monitors.find(row=>row.key==="accounts.users")?.values).toMatchObject({activeUsers:"4",deactivatedUsers:"2"});
+    expect((await sa02.readSa02Current()).monitors.find(row=>row.key==="accounts.users")?.values).toMatchObject({activeUsers:"25",deactivatedUsers:"2"});
     const history = await sa02.readSa02History({area:"accounts",monitorKey:"accounts.users",kind:"account.deactivated"});
     expect(history.entries.filter(row=>row.id===eventId)).toHaveLength(1);
     const original = base.users.find(row=>row.identity.id===userId)!;

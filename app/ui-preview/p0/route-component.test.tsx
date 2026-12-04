@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { createElement } from "react";
+import { createElement, memo } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Form, isRouteErrorResponse, Outlet, RouterProvider, useRouteError } from "react-router";
@@ -52,7 +52,8 @@ function snapshot() {
 }
 
 describe("generic Framework component props in the preview Data Router", () => {
-  it("passes loaderData/params/matches, then actionData through the real router action", async () => {
+  it.each([["function", Topic], ["memo", memo(Topic)]] as const)(
+    "passes loaderData/params/matches and actionData through the real %s component", async (_kind, Component) => {
     const modules = new Map<string, Record<string, unknown>>([
       ["root", { default: Shell }],
       ["routes/locale-boundary", {
@@ -61,7 +62,7 @@ describe("generic Framework component props in the preview Data Router", () => {
         handle: { area: "locale" },
       }],
       ["routes/topic", {
-        default: Topic,
+        default: Component,
         loader: ({ params }: { params: { topicId: string } }) => ({ topicId: params.topicId }),
         action: async ({ request }: { request: Request }) => ({
           accepted: (await request.formData()).get("intent") === "reply",

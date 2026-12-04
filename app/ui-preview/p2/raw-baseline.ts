@@ -103,6 +103,14 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
     id, name, email: id + "@preview.invalid", emailVerified: true,
     image: null, locale, createdAt: at(-120 * day), updatedAt: at(-day),
   });
+  // Preserve the named actors; ordinary participants supply a second
+  // Admin Users page in the shipped baseline through the shared reader.
+  const participants: PreviewRawUser[] = Array.from({ length: 21 }, (_, index) => {
+    const suffix = String(index + 1).padStart(2, "0");
+    const id = "zz-preview-participant-" + suffix;
+    return { identity: identity(id, "Sample participant " + suffix),
+      state: { status: "active", userId: id }, methods: ["google"], credentialPassword: null };
+  });
   const users: PreviewRawUser[] = [
     { identity: identity(memberId, "Preview member"), state: { status: "active", userId: memberId },
       methods: ["password"], credentialPassword: "Preview-Member-2026!" },
@@ -124,6 +132,7 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
       },
       methods: ["password"], credentialPassword: "Preview-Inactive-2026!",
     },
+    ...participants,
   ];
   const core: Omit<PreviewRawBaseline, "domains"> = {
     referenceTime: new Date(referenceTime),
@@ -142,6 +151,7 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
       { userId: adminId, roleId: "admin" },
       { userId: ownerId, roleId: "user" },
       { userId: inactiveId, roleId: "user" },
+      ...participants.map(({ identity }) => ({ userId: identity.id, roleId: "user" as const })),
     ],
     overrides: [
       { userId: moderatorId, permission: "forum.complaint.reporterIdentity.read", effect: "deny" },

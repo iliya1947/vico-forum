@@ -1988,7 +1988,7 @@ describe("P3 real Owner interactions",()=>{
       expect(await visible('#owner-history [data-history-kind="account.deactivated"]')).toHaveTextContent(eventId);
       await f.go(monitoring+"/accounts");
       const counts=(f.router.state.loaderData["routes/super-admin-accounts"] as Awaited<ReturnType<typeof import("../../routes/super-admin-accounts").loader>>["data"]).state.monitors.find(row=>row.key==="accounts.users");
-      expect(counts?.values).toMatchObject({activeUsers:"4",deactivatedUsers:"2"});
+      expect(counts?.values).toMatchObject({activeUsers:"25",deactivatedUsers:"2"});
       await link(monitoring+"/accounts/accounts.users/history",'[data-monitor-key="accounts.users"]');
       const scoped=await visible<HTMLFormElement>("form.super-admin-history-filters");
       fireEvent.change(element('select[name="origin"]',scoped),{target:{value:"account-event"}});

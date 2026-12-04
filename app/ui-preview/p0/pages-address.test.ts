@@ -125,7 +125,10 @@ describe("shared native browser address port", () => {
     const codec = createPagesAddressCodec(new URL(window.location.href), id, "index-current.js");
     const initial = "/en/reset-password?returnTo=%2Fen#token=synthetic-one";
     const router = createMemoryRouter([{ path: "/en/reset-password" }], { initialEntries: [initial] });
-    const adapter = installPagesLocationAdapter(router, { codec });
+    const reported: string[] = [];
+    const adapter = installPagesLocationAdapter(router, { codec,
+      onAddressChange: () => reported.push(codec.fromUrl(new URL(window.location.href))),
+    });
     const port = browserAddress();
     let changes = 0;
     const stop = port.observeHashChange(() => { changes += 1; });
@@ -136,6 +139,11 @@ describe("shared native browser address port", () => {
       expect(new URL(window.location.href).searchParams.get("build")).toBe("index-current.js");
       expect(port.read().searchParams.has("build")).toBe(false);
       expect(router.state.location.hash).toBe("#token=synthetic-one");
+      expect(reported).toEqual(["/en/reset-password?returnTo=%2Fen"]);
+      // Subsequent router publications must read the canonical public URL,
+      // not the stale location hash kept for native replaceState semantics.
+      await router.navigate(initial, { replace: true });
+      expect(codec.fromUrl(new URL(window.location.href))).toBe("/en/reset-password?returnTo=%2Fen");
       expect(takeCredentialProof()).toBeNull();
       expect(changes).toBe(0);
       expect(codec.fromUrl(new URL(port.href("/en/sign-in?returnTo=%2Fen"), window.location.origin)))
@@ -145,6 +153,8 @@ describe("shared native browser address port", () => {
       expect(takeCredentialProof()).toBe("synthetic-two");
       expect(port.read().hash).toBe("");
       expect(changes).toBe(1);
+      expect(reported).toContain("/en/reset-password?returnTo=%2Fen#token=synthetic-two");
+      expect(reported.at(-1)).toBe("/en/reset-password?returnTo=%2Fen");
       stop();
       await router.navigate("/en/reset-password?returnTo=%2Fen#token=synthetic-three");
       expect(changes).toBe(1);

@@ -522,6 +522,24 @@ class Acceptance:
         self.page.get_by_label('Locale', exact=True).select_option('en')
         self.page.get_by_label('Actor', exact=True).select_option('owner')
         expect(frame.locator('main')).to_contain_text('P0 shared forum topic')
+        # The shipped baseline, not a test-only expanded fixture, must expose
+        # the real Admin Users cursor navigation from the ordinary controller.
+        self.page.get_by_label("Forum path", exact=True).fill("/en/admin/users")
+        self.page.get_by_role("button", name="Go", exact=True).click()
+        expect(frame.locator("#admin-users-heading")).to_be_visible()
+        rows = frame.locator(".admin-forum-objects h3")
+        expect(rows).to_have_count(25)
+        first_names = rows.all_text_contents()
+        frame.locator(".admin-forum-paging a").click()
+        expect(rows).to_have_count(2)
+        assert rows.all_text_contents() == ["Sample participant 20", "Sample participant 21"]
+        assert not set(rows.all_text_contents()).intersection(first_names)
+        frame.locator(".admin-forum-paging a").click()
+        expect(rows).to_have_count(25)
+        assert rows.all_text_contents() == first_names
+        self.page.get_by_label("Forum path", exact=True).fill(TOPIC)
+        self.page.get_by_role("button", name="Go", exact=True).click()
+        expect(frame.locator("main.topic-shell")).to_be_visible()
         # The controller itself must trigger disposal, before replacing the frame.
         self.page.get_by_label('Scenario', exact=True).select_option('attachment-delayed')
         expect(frame.locator('.markdown-editor')).to_be_visible()

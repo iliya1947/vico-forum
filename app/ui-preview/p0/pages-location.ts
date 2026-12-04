@@ -37,7 +37,7 @@ export function previewScreenLinkHref(href: string, address: URL, routes: RouteO
  */
 export function installPagesLocationAdapter(
   router: DataRouter,
-  options: { codec: PagesCodec; host?: Host },
+  options: { codec: PagesCodec; host?: Host; onAddressChange?: () => void },
 ) {
   const host = options.host ?? window;
   const codec = options.codec;
@@ -55,6 +55,7 @@ export function installPagesLocationAdapter(
     if (previous.pathname === next.pathname && previous.hash !== next.hash) {
       for (const listener of [...hashListeners]) listener();
     }
+    if (previous.href !== next.href) options.onAddressChange?.();
   };
   const restoreBrowserAddress = installBrowserAddress({
     read: readAddress,
@@ -64,6 +65,7 @@ export function installPagesLocationAdapter(
       host.history.replaceState(host.history.state, "", codec.href(path));
       // As with native replaceState, scrubbing a proof is not a hash event.
       visible = readAddress();
+      options.onAddressChange?.();
     },
     observeHashChange(listener) {
       hashListeners.add(listener);

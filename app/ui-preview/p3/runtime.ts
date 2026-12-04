@@ -109,8 +109,19 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       initialEntries: [initialPath],
       getContext: () => new RouterContextProvider(),
     });
-    pages = installPagesLocationAdapter(router, { codec });
     const activeRouter = router;
+    // Shared browserAddress.replace() can scrub a fragment without changing
+    // the Data Router location or causing a navigation/revalidation.
+    const syncController = () => {
+      const state = activeRouter.state;
+      if (disposed || window.parent === window || !state.initialized || state.navigation.state !== "idle") return;
+      const path = codec.fromUrl(new URL(window.location.href));
+      const locale = state.loaderData["routes/locale-boundary"] as
+        { activeLocales?: readonly { tag: string; nativeName: string; direction: string }[] } | undefined;
+      window.parent.postMessage({ type: "vico-preview-path", path,
+        activeLocales: locale?.activeLocales ?? [] }, url.origin);
+    };
+    pages = installPagesLocationAdapter(router, { codec, onAddressChange: syncController });
     restoreProviderNavigation = installProviderNavigation(target => completeLocalProviderNavigation(target,url.origin,
       (input,init) => window.fetch(input,init), async path => {
         if (disposed) throw new DOMException("Preview disposed","AbortError");
@@ -126,13 +137,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
     }
     const sync = () => {
       documentAdapter.sync(activeRouter.state);
-      if (window.parent !== window && activeRouter.state.initialized) {
-        const { pathname, search, hash } = activeRouter.state.location;
-        const locale = activeRouter.state.loaderData["routes/locale-boundary"] as
-          { activeLocales?: readonly { tag: string; nativeName: string; direction: string }[] } | undefined;
-        window.parent.postMessage({ type: "vico-preview-path", path: pathname + search + hash,
-          activeLocales: locale?.activeLocales ?? [] }, url.origin);
-      }
+      syncController();
     };
     unsubscribe = router.subscribe(sync);
     sync();

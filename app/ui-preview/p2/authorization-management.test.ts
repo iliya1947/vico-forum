@@ -46,6 +46,7 @@ describe("P2-B8b1 canonical authorization-management bulk snapshot", () => {
     expect(state.users.map(user => user.id)).toEqual([
       base.actorIds.inactive, base.actorIds.admin, "sample-author", base.actorIds.member,
       base.actorIds.moderator, base.ownerUserId,
+      ...Array.from({ length: 21 }, (_, index) => "zz-preview-participant-" + String(index + 1).padStart(2, "0")),
     ]);
     const cap = authorizationForRequest(await contextFor(flow));
     for (const user of state.users) {

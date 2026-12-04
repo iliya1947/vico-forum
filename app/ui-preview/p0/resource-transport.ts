@@ -3,6 +3,7 @@ import {
 } from "react-router";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
 import { installPreviewXhrTransport } from "./xhr-transport";
+import { isResourceModule } from "./route-kind";
 
 type ResourceModules = ReadonlyMap<string, Record<string, unknown>>;
 type ContextFactory = () => RouterContextProvider;
@@ -286,16 +287,14 @@ export function installPreviewResourceTransport({
       // resource modules from the same original exports used by the Data Router.
       if (resourceIds === undefined) {
         for (const [id, module] of loaded) {
-          if (typeof module.default !== "function"
-            && (typeof module.loader === "function" || typeof module.action === "function")) {
+          if (isResourceModule(module)) {
             ids.add(id);
           }
         }
       }
       for (const id of ids) {
         const module = loaded.get(id);
-        if (!module || typeof module.default === "function"
-          || (typeof module.loader !== "function" && typeof module.action !== "function")) {
+        if (!module || !isResourceModule(module)) {
           throw new Error("P0 resource module is missing real handler: " + id);
         }
       }
@@ -310,15 +309,13 @@ export function installPreviewResourceTransport({
       // Validate replacement before interrupting the working generation.
       const nextIds = new Set<string>();
       for (const [id, module] of loaded) {
-        if (typeof module.default !== "function"
-          && (typeof module.loader === "function" || typeof module.action === "function")) {
+        if (isResourceModule(module)) {
           nextIds.add(id);
         }
       }
       for (const id of nextIds) {
         const module = loaded.get(id);
-        if (!module || typeof module.default === "function"
-          || (typeof module.loader !== "function" && typeof module.action !== "function")) {
+        if (!module || !isResourceModule(module)) {
           throw new Error("P1 resource module is missing real handler: " + id);
         }
       }
