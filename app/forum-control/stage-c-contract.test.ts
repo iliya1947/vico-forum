@@ -84,6 +84,50 @@ describe("Stage C read and preparation contracts", () => {
       { ...account, projection: { ...account.projection, sessions: [{ id: "session", status: "expired" }] } })).toBe(false);
   });
 
+  it("preserves closed semantic Owner History values in all three projections", () => {
+    const values = { count: 3, state: "active", beforeGoogleEnabled: false,
+      targetUserId: "user", failure19Code: "temporary", type13activeCount: 0,
+      "web-database:lifecycle:deactivated": 2, afterName: "category", afterVersion: "8" };
+    const entry = { id: "entry", origin: "system-observation", kind: "system.requests", values };
+    const observedAt = "2026-12-03T00:00:00.000Z";
+    for (const tool of ["read_owner_history", "read_owner_event_log", "read_owner_user_private_profile"] as const) {
+      const wrap = (entries: unknown[]) => tool === "read_owner_user_private_profile"
+        ? { observedAt, history: { entries } } : { entries };
+      const input = wrap([{ ...entry, values: { ...values, passwordHash: "secret",
+        token: "secret", payload: "secret", failure20Code: "unexpected",
+        "web-database:unapproved:count": 7, fingerprint: "secret", latencyMs: { nested: "secret" } } }]);
+      const projected = projectRead(readProjections[tool], input);
+      expect(projected).toEqual({ projection: wrap([entry]), partial: false });
+      const changed = projectRead(readProjections[tool], wrap([{ ...entry, values: { ...values, count: 8 } }]));
+      const envelope = { source: "web", coverage: "complete", nextCursor: null };
+      expect(sameReadResult(tool, { ...envelope, projection: projected.projection },
+        { ...envelope, projection: changed.projection })).toBe(false);
+      expect(() => projectRead(readProjections[tool], input, jsonByteLength(projected.projection) - 1))
+        .toThrow(ProjectionTooLargeError);
+    }
+  });
+
+  it("retains typed Admin History changes without private reasons or operational metadata", () => {
+    const before = { googleRegistrationEnabled: true, emailRegistrationEnabled: true, version: 4 };
+    const middle = { ...before, googleRegistrationEnabled: false, version: 5 };
+    const after = { ...middle, emailRegistrationEnabled: false, version: 6 };
+    const measure = { version: 1, restrictions: ["forum.reply.create"], expiresAt: null, lifted: false };
+    const events = [
+      { eventId: "google", action: "settings.registrationChanged", context: { before, after: middle } },
+      { eventId: "email", action: "settings.registrationChanged", context: { before: middle, after } },
+      { eventId: "role", action: "role.grantsChanged", context: { slug: "member", added: ["admin.history.read"], removed: [] } },
+      { eventId: "measure", action: "measure.created", context: { before: null, after: measure, targetUserId: "user" } },
+      { eventId: "effect", action: "help.signalReviewed", context: { signalId: "signal", resolution: "accepted",
+        effect: { action: "help.needsDetailsChanged", context: { before: false, after: true } } } },
+      { eventId: "move", action: "topic.moved", context: { previousVersion: "7", version: "8",
+        before: { categoryId: "c", sectionId: "s" }, after: { categoryId: "d", sectionId: "t" } } },
+    ];
+    const input = { events: events.map(event => ({ ...event, reason: "private",
+      context: { ...event.context, fingerprint: "internal", operationId: "internal", payload: "private",
+        ...(event.eventId === "google" ? { before: { ...before, passwordHash: "secret" } } : {}) } })) };
+    expect(projectRead(readProjections.read_admin_history, input)).toEqual({ projection: { events }, partial: false });
+  });
+
   it("distinguishes current denied, unavailable and proven changed protected read observations", async () => {
     const stored = { source: "web", coverage: "complete", nextCursor: null,
       projection: { items: [{ id: "user", name: "Private name" }] } };
