@@ -135,6 +135,33 @@ describe("R4-03 local MCP synchronous wait budget", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("retains the existing initial loss and poll failure semantics for reads", async () => {
+    const initial = fixture();
+    const lost = await callConnectedForumControl({ ...initial, afterInitial() { throw new Error("Initial response lost"); } }, "prepare_task", {});
+    expect(lost).toEqual({ requestId: initial.request.mock.calls[0][0].requestId, status: "outcome-unknown", code: "transport-unavailable" });
+    expect(initial.status).not.toHaveBeenCalled();
+    const poll = fixture();
+    const call = callConnectedForumControl({ ...poll, beforePoll() { throw new Error("Poll failed"); } }, "read_category", { categoryId: "category" });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await call).toEqual({ requestId: poll.request.mock.calls[0][0].requestId, op: "read_category", status: "pending", code: "status-unavailable" });
+    expect(poll.status).not.toHaveBeenCalled();
+    expect(poll.recover).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("returns a task-progress page without interpreting its per-step pending transport as a new delivery", async () => {
+    const transport = fixture();
+    const page = (requestId: string) => ({ requestId, taskId, mode: "single", transport: "pending",
+      targets: [{ targetIndex: 0, steps: [{ stepIndex: 0, op: "pin_topic", status: "pending", code: "registered" }] }], nextCursor: null });
+    transport.request.mockImplementation(async input => page(input.requestId));
+    expect(await callConnectedForumControl(transport, "read_task_status", { taskId })).toEqual(page(transport.request.mock.calls[0][0].requestId));
+    expect(transport.status).not.toHaveBeenCalled();
+    expect(transport.recover).not.toHaveBeenCalled();
+    transport.status.mockImplementation(async id => ({ requestId: id, status: "read-ok", code: "task-progress", transport: "pending", taskProgress: page(id) }));
+    expect(await observeConnectedStatus(transport, taskId)).toMatchObject({ requestId: taskId, status: "read-ok", taskProgress: page(taskId) });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("bounds standalone status without inventing a command outcome and distinguishes a proven budget refusal", async () => {
     const transport = fixture();
     transport.status.mockImplementationOnce(() => rejectLater(9000));
