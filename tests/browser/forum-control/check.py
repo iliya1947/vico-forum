@@ -1729,7 +1729,11 @@ def run():
         # mutation endpoint replaces a Complaint web writer or MCP command.
         def h_read(name, fields):
             reset_introspection_budget()
-            return completed_tool(name, fields)["result"]["projection"]
+            receipt = completed_tool(name, fields)
+            if name in ("list_complaint_cases", "list_resolved_complaints", "read_complaint_history",
+                        "list_pending_complaint_appeals", "read_complaint_review", "read_complaint_appeal"):
+                Draft202012Validator(all_by_name[name]["outputSchema"]).validate(receipt)
+            return receipt["result"]["projection"]
         def h_prepare(mode, groups):
             reset_introspection_budget()
             prepared = prepare_group(mode, groups)
