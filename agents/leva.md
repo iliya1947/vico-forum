@@ -1,15 +1,10 @@
 # Лёва — R3 unified correction
 
-**ACTIVE.**
+**STOP. Assignment transferred to Lena by developer instruction.**
 
 Implementation #373 correction base:
 `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`
 
-Assigned package: **R3-F01–R3-F04 together**.
+R3-F01–R3-F04 correction is no longer assigned to Leva. Current assignment is in `WORKFLOW.md`.
 
-Canonical task:
-[INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION-TASK.md](../stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION-TASK.md)
-
-R3-F05 is excluded: coordinator classified direct `/index.html` compatibility as non-blocking future/optional hardening for this Stage.
-
-Complete the full correction package and direct author verification before handoff to Mira. Do not run coordinator CI/acceptance labels.
+Do not modify #373 unless explicitly reassigned.
