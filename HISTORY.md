@@ -85,3 +85,5 @@
 - 04.12.2026 — Business-Лёва завершил FINAL-F02-R3 correction и повторный assembled author self-check. Stable #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb` (104 commits / 137 paths), один commit / 5 files. Local unit3619 / PG2158 / U2 15-of-15 / U4/U5/U6 / types/lint/schema/build PASS; current placement сохраняется после healthy no-hit late `1→0`, stale category suppressed. Передано Business-Мире на новый whole-feature review; coordinator/independent PASS ещё нет. [Author result](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
 - 04.12.2026 — Лена завершила #399 FC7-01 fixture correction на `293c6f6075c6db0266fb5e55f6d070b514e532ce`: ordinary page replay stale/projection-changed, actual continuation Hide/ABA strict denied/resource-unavailable + schema. All 12 replay call sites source-checked; production unchanged. Передано Мире; runtime unverified. [Author result](stages/FINAL-CORRECTION-7.md).
+
+- 04.12.2026 — Марк завершил независимую проверку ChatGPT-control A–I на #399 `293c6f6`. Четыре замечания переданы Мире одним пакетом. **Independent HOLD.** [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-4.md).

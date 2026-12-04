@@ -2,6 +2,10 @@
 
 # Общий контекст
 
+## ChatGPT-control #399 · Марк → Мира · 04.12.2026
+
+Марк завершил независимую проверку A–I на `293c6f6`. **HOLD.** Следующая — Мира. Проверить пакет R4-01–R4-04 и назначить исправления. [Доказательства и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW-4.md).
+
 ## ChatGPT-control — handoff Лёве: final author self-check #399
 
 **Результат:** передать собранный `#399` после полного author self-check на одном stable exact head.

@@ -1,12 +1,6 @@
 # Марк — ChatGPT-control #399 independent whole-feature review 4
 
-Прямое назначение владельца: выполнить независимую финальную whole-feature проверку ChatGPT-control #399.
-
-Frozen exact head: **`293c6f6075c6db0266fb5e55f6d070b514e532ce`**.
-Current main at handoff: `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
-Полное нейтральное задание: [FINAL-INDEPENDENT-REVIEW-4](../stages/FINAL-INDEPENDENT-REVIEW-4.md).
-
-Важно: прежние findings Марка по старым head — только исторический контекст и не являются готовым выводом для текущего exact head. Нужно заново проверить весь assembled A–I scope, не останавливаться после первого finding, implementation не менять, CI/acceptance не запускать. PASS/HOLD записать в review-файл и коротко передать Мире через #400. Stage 6 inactive.
+Проверка собранной функции A–I завершена на `293c6f6075c6db0266fb5e55f6d070b514e532ce`. **Independent HOLD.** Мира получает четыре замечания и критерии закрытия. [Отчёт Марка](../stages/FINAL-INDEPENDENT-REVIEW-4.md).
 
 # Марк — independent User AI whole-feature review
 
