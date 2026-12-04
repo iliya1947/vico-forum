@@ -1,5 +1,18 @@
-# Лена — R3 unified correction handoff
+# Лена — R3 execution-gate correction
 
-R3-F01–F04 внесены одним commit на #373 exact `91cf4b0387b03549e346e2d745614a3e1cbf32d5`, parent `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`.
+**READY — pending developer activation.**
 
-[Source evidence, regressions and verification limits](../stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION.md). F05 excluded. Local execution unavailable; no CI/acceptance launched. Transferred to Mira; Lena STOP until next assignment.
+Implementation #373 current exact:
+`91cf4b0387b03549e346e2d745614a3e1cbf32d5`
+
+Assigned unified package:
+- **R3-G01** — repeated registration settings real-interaction failure;
+- **R3-G02** — Owner History clear-filter navigation failure.
+
+Canonical task:
+[INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-TASK.md](../stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-TASK.md)
+
+Execution evidence:
+[INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md](../stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md)
+
+Diagnose both root causes before choosing fixes. Close both in one package and complete author self-check before handoff to Mira. Do not launch coordinator CI/acceptance.
