@@ -1,27 +1,15 @@
 # Мира — UI progress preview
 
-Implementation #373 corrected exact:
-`91cf4b0387b03549e346e2d745614a3e1cbf32d5`
+Implementation #373 candidate exact:
+`806f5454206055158ac0d3aed9d9b00121d22223`
 
-Current state: **fresh execution gate HOLD**.
+Current state: **R3-G01/G02 correction source/blast review PASS; execution verification next.**
 
-Source/blast review of R3-F01–R3-F04: PASS.
+The candidate changes only the P3 interaction test synchronization. I reviewed the full delta, both failing paths and direct blast radius. No source defect found in the candidate.
 
-Fresh acceptance: PASS/no fresh failure, canonical UI preview browser acceptance SUCCESS.
+The source diagnosis is plausible and consistent with React Router transition-backed RouterProvider updates, but the actual recorded failures were not reproduced on the candidate. Therefore R3-G01/G02 are **not yet declared closed**.
 
-Fresh CI:
-- database SUCCESS;
-- checks FAILURE at full unit suite;
-- 299/300 files PASS;
-- 3875/3877 tests PASS.
+Coordinator evidence:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-COORDINATOR.md`.
 
-Open current-task gate blockers:
-- R3-G01 — registration settings real-form interaction; same failure reproduced in two CI runs on corrected head;
-- R3-G02 — Owner global History clear-filter navigation in fresh full-suite run.
-
-Parent `3f3d739…` had clean CI SUCCESS. A blind rerun is not accepted as closure.
-
-Canonical execution evidence:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md`.
-
-Next separate step: unified correction/diagnostic assignment for both R3-G01 and R3-G02. No independent review until a corrected stable exact head passes fresh coordinator gates.
+Next separate step: fresh exact-head coordinator CI on `806f5454…` as execution verification. If it is not clean, diagnose all failures before any further handoff/rerun.
