@@ -446,3 +446,15 @@ Exact #403 base: `71880f6bf693e6c99519ad8512e63b79570cf267`.
 5. One bounded correction is assigned to Business-Лёва: `stages/user-ai/FINAL-FCI01-POST-CAS-CORRECTION.md`. Preserve before-CAS rejection, final current source/authority fence, daily/purpose/user/call/translation-reserve/concurrency limits, unknown outcome, owner/dedupe and no-refund.
 6. No coordinator CI/acceptance before a new stable head reaches SOURCE-CLEAN. After coordinator PASS, Марк repeats the independent whole-feature review.
 7. Current main `973f808146b25559d1f1f04fb8b51bf538dbebe8` differs from the prior User AI review baseline only by the shared logic journal.
+
+
+## Review 8 — SOURCE-CLEAN / residual FC-I01 closed
+
+Exact #403 head: `033d4c8a74a3d651960e64716b5e32f29db282f9`; current main: `973f808146b25559d1f1f04fb8b51bf538dbebe8`.
+
+1. Fresh affected source/contract/blast-radius review completed on the one-commit / two-file residual correction.
+2. Post-CAS midnight FC-I01 residual is source-closed through conservative current-day carry of prior-window armed/unsettled exposure under the existing account lock.
+3. Before-CAS reject, final source/session/authority fence, translation reserve, per-user/call/concurrency, unknown outcome, owner/dedupe and no-refund remain intact.
+4. FC-I02/I03/I04 and prior FINAL-F01–F07 mechanisms are unchanged.
+5. No additional potential finding remained; no Business-Лёва qualification is pending.
+6. Decision: **SOURCE-CLEAN**. Next: coordinator runtime on the same exact head; after PASS, Марк repeats independent whole-feature review.
