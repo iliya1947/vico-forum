@@ -1,19 +1,6 @@
-# Текущее назначение — ChatGPT-control #399 independent whole-feature review 4
+# Текущее состояние — #399 independent review не назначен
 
-Frozen exact head: **`293c6f6075c6db0266fb5e55f6d070b514e532ce`**.  
-Current main at handoff: `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
-
-Ада назначена независимым reviewer всей assembled A–I реализации #399. В реализации ChatGPT-control #399/#402 Ада не участвовала; её прежняя implementation работа в этом service PR относится к отдельному User AI #403.
-
-Полное нейтральное задание: [FINAL-INDEPENDENT-REVIEW-4](../stages/FINAL-INDEPENDENT-REVIEW-4.md).
-
-Coordinator source/runtime на этом exact head уже PASS; это supporting evidence, не замена собственной проверки. Проверить весь scope, не останавливаться после первого finding, implementation не менять, CI/acceptance не запускать. PASS/HOLD записать в review-файл и коротко передать Мире через #400. Stage 6 inactive.
-
-Этот файл хранит персональную рабочую память Ады по самостоятельной задаче User AI / Vico Consultant.
-
-# Ада — User AI
-
-Назначение владельца: реализатор задачи №2. Координатор — Business-Мира.
+По прямому решению владельца independent whole-feature review ChatGPT-control #399 выполняет Марк, не Ада. Это изменение не затрагивает другие назначения Ады.
 
 ## Обязательная процедура авторской проверки
 
