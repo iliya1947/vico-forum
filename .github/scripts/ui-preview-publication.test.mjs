@@ -18,8 +18,8 @@ test('publication is restricted to main and deploy depends on the checked build'
   assert.match(workflow, /ref: \$\{\{ github.sha \}\}/u);
   assert.match(workflow, /needs: build/u);
   assert.doesNotMatch(workflow, /^concurrency:/mu);
-  assert.match(workflow, /  deploy:[\s\S]*?    concurrency:\n {6}group: ui-preview-pages\n {6}queue: max\n {6}cancel-in-progress: false/u);
-  assert.match(workflow, /  deploy:[\s\S]*?Check current main before publication[\s\S]*?Deploy GitHub Pages/u);
+  assert.match(workflow, / {2}deploy:[\s\S]*? {4}concurrency:\n {6}group: ui-preview-pages\n {6}queue: max\n {6}cancel-in-progress: false/u);
+  assert.match(workflow, / {2}deploy:[\s\S]*?Check current main before publication[\s\S]*?Deploy GitHub Pages/u);
   assert.match(workflow, /if: steps.current.outputs.publish == 'true'/u);
 });
 for (const [name, latest, exit, publish] of [

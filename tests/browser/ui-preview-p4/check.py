@@ -188,15 +188,27 @@ class Acceptance:
         context = self.context.browser.new_context(service_workers="block")
         try:
             context.add_init_script("window.__restoredFromCache = false; addEventListener('pageshow', e => { window.__restoredFromCache = e.persisted; });")
-            page = context.new_page()
-            self.observe(page)
+            def observe_cached_page(page):
+                self.observe(page)
+                # Keep the BFCache context passive, but still fail on sockets.
+                page.on("websocket", lambda socket: self.network.append(
+                    {"method": "WEBSOCKET", "url": socket.url}))
+            context.on("page", observe_cached_page)
+
             def observe_request(request):
                 url, base = urlsplit(request.url), urlsplit(self.base)
+                # Blob URLs resolve browser-local bytes, not HTTP requests to
+                # their embedded creator origin. Exempt only local GET blobs.
+                if url.scheme == "blob" and request.method == "GET":
+                    creator = urlsplit(url.path)
+                    if (creator.scheme, creator.netloc) == (base.scheme, base.netloc):
+                        return
                 if ((url.scheme, url.netloc) != (base.scheme, base.netloc)
                     or not (url.path == base.path or url.path.startswith(base.path + "assets/"))
                     or request.method != "GET"):
                     self.network.append({"method": request.method, "url": request.url})
             context.on("request", observe_request)
+            page = context.new_page()
             first = self.base + "?" + urlencode({"embed":"1","actor":"member","scenario":"baseline","path":TOPIC})
             second = self.base + "?" + urlencode({"embed":"1","actor":"guest","scenario":"baseline","path":"/en"})
             page.goto(first)
