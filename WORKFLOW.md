@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 9 / AUTHOR COMPLETE, coordinator review pending.** Stable exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`: FC9-01/FC9-02 corrected in two test files; author source/blast-radius census complete. [Aggregate author result](stages/FINAL-CORRECTION-9.md#aggregate-author-result--author-complete). #399 remains HOLD until coordinator and independent reviews. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 9 / coordinator SOURCE-CLEAN.** Stable exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`; FC9-01/FC9-02 and same-class reverse consumers re-reviewed, no remaining confirmed current-task defect found. Current main `973f808146b25559d1f1f04fb8b51bf538dbebe8` differs from the correction base only by AGENT_LOGIC_ERRORS.md. [Coordinator review](stages/FINAL-CORRECTION-9.md#coordinator-sourceblast-radius-review--source-clean). Next separate gate: coordinator CI on this exact head; acceptance only after CI SUCCESS. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Fresh whole-feature source/blast-radius review stable #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`; CI only after SOURCE-CLEAN; acceptance only after CI SUCCESS. [Final correction 9 author result](stages/FINAL-CORRECTION-9.md#aggregate-author-result--author-complete). Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control).** Coordinator runtime gate on frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`: one `run:ci` only. If and only if CI SUCCESS and exact head unchanged, one `run:acceptance`. No independent review before coordinator PASS. Stage 6 inactive.
 
 
 ## Независимая финальная проверка
@@ -181,3 +181,6 @@ Product discovery завершён до полной концепции-пред
 - One **potential** same-class FC-I01 boundary remains unclassified: `startDispatch` can succeed before midnight, then final egress fence can cross 00:00 before physical `binding.run`. Per owner rule this is **not a defect unless Business-Лёва qualifies it**.
 - Qualification request: #400 comment **7406953182**. [Review 7](stages/user-ai/FINAL-COORDINATOR-REVIEW-7.md).
 - Until qualification resolves: no correction package and **no coordinator CI/acceptance**. Merge remains blocked; Stage 6 inactive.
+
+
+67. Final correction 9 coordinator source/blast-radius review on #399 exact `db4abecdb5a3bf0fe111a040219bea859ae10982`: **SOURCE-CLEAN**. Net delta from failing predecessor is two test files only. FC9-01 exact `OwnerOverview["terminalCoverage"][]` contextual typing closes the TS2322 without casts/type weakening. FC9-02 manual Stage-D single/compound manifest builders now canonicalize forum args before digest/persistence; raw web-route inputs and parity/no-op/History semantics remain. Independent reverse-consumer census covered all current test/fixture artifact builders and typed Overview consumers: Stage E negatives intentional, Stage G account-only, Stage H real preflight, Stage I native inspection, structure helper already canonical, Move literals canonical. No second mismatch found. Main `973f808146b25559d1f1f04fb8b51bf538dbebe8` adds only AGENT_LOGIC_ERRORS.md relative to prior reviewed main. No CI/acceptance in this step. Next gate: coordinator CI, then acceptance only after CI SUCCESS.
