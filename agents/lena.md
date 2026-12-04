@@ -1,5 +1,5 @@
-# Лена — R4 unified correction candidate
+# Лена — R4-C01 unified correction candidate
 
-R4-F01–F04 together on #373 exact `7ec3c5d212bc3e0686915bd819a9bc117d056bbf`. [Source changes/regressions/verification limits](../stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION.md).
+Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. Shared inbox for all five accepted auth/account mail purposes; real verification navigation preserves live fixture. [Source changes/regressions/verification limits](../stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-R2.md).
 
-Local execution unavailable; no CI/acceptance launched. Transferred complete candidate to Mira for applicable verification and full corrected-head review. Lena STOP until next assignment.
+Local execution unavailable; no CI/acceptance launched. Complete package transferred to Mira; Lena STOP.
