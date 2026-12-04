@@ -116,3 +116,6 @@
 
 
 61. Final correction 7 coordinator runtime gate #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce` — **COORDINATOR PASS**. Main CI #10162 SUCCESS. One acceptance wave after CI: 21/21 applicable acceptance SUCCESS + control SUCCESS, expected opposite CI SKIPPED, zero failures/active, label cleared. Forum-control #72 SUCCESS and crosses FC-F01 plus all final markers through original-session-termination. FC7 and FC6 runtime-closed. Next independent whole-feature reviewer: Ada (non-author for #399); neutral task in `stages/FINAL-INDEPENDENT-REVIEW-4.md`. Stage 6 inactive.
+
+
+62. По прямому решению владельца independent whole-feature reviewer #399 изменён с ошибочно назначенной Ады на **Марка**. Frozen exact head остаётся `293c6f6075c6db0266fb5e55f6d070b514e532ce`; coordinator PASS не изменён. Ада снята только с этого review. Марк должен выполнить новый независимый whole-feature review текущего exact head, не переиспользуя прежние findings как готовый verdict. Stage 6 inactive.
