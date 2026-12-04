@@ -114,14 +114,21 @@ export function inspectionOperation(tool: string) {
   return isWriteToolName(operation) ? operation : null;
 }
 
+/** Shared argument admission before a transport identity is allocated.
+ * Domain applicability, permissions and cursor meaning remain server checks. */
+export function isValidReadRequestArguments(tool: string, args: unknown): boolean {
+  if (!isRecord(args)) return false;
+  if (isReadToolName(tool)) return isValidReadToolInput(tool, args);
+  const operation = inspectionOperation(tool);
+  if (operation) return isValidInspectionInput(operation, args);
+  if (tool === "prepare_task") return isValidPrepareTaskInput(args);
+  return tool === "read_task_status" && matchesInputSchema(taskStatusInputSchema, args);
+}
+
 export function isReadTransportRequest(value: unknown): value is ReadTransportRequest {
-  if (!exactKeys(value, ["version", "tool", "requestId", "arguments"]) || value.version !== 1 ||
-      typeof value.tool !== "string" || !isTransportUuid(value.requestId) || !isRecord(value.arguments)) return false;
-  if (isReadToolName(value.tool)) return isValidReadToolInput(value.tool, value.arguments);
-  const operation = inspectionOperation(value.tool);
-  if (operation) return isValidInspectionInput(operation, value.arguments);
-  if (value.tool === "prepare_task") return isValidPrepareTaskInput(value.arguments);
-  return value.tool === "read_task_status" && matchesInputSchema(taskStatusInputSchema, value.arguments);
+  return exactKeys(value, ["version", "tool", "requestId", "arguments"]) && value.version === 1 &&
+    typeof value.tool === "string" && isTransportUuid(value.requestId) &&
+    isValidReadRequestArguments(value.tool, value.arguments);
 }
 
 export async function parseReadRequest(request: Request): Promise<ReadTransportRequest> {
