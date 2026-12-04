@@ -9,7 +9,7 @@ import { createAdminOverviewReader } from "./admin-overview.server";
 import { createCanonicalReads, requiresReadProjectionRevalidation, revalidateReadResult, type ReadFailure, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
-import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
+import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, isTaskProgressObservation, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
 import { ensureReceiptComment, verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
@@ -186,7 +186,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   }
 
   async function taskProgress(request: Request, progress: TaskProgress, grant: ForumControlGrant,
-    cursor: unknown): Promise<Response> {
+    cursor: unknown, observationId: string, statusOnly: boolean): Promise<Response> {
     const page = await taskProgressPage(config.webhookSecret, grant.id, progress, cursor);
     const targets: { targetIndex: number; steps: Record<string, unknown>[] }[] = [];
     let transport: "published" | "pending" | "unavailable" | "outcome-unknown" = "published";
@@ -222,9 +222,15 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           return step.targetIndex !== old.targetIndex || step.stepIndex !== old.stepIndex ||
             step.op !== old.op || step.row?.id !== old.row?.id || step.skipped !== old.skipped;
         })) throw new TopicFlagWriteRejected("conflict", "task-progress-changed");
-    return Response.json({ taskId: progress.taskId, mode: progress.mode, transport,
+    // The page is a fresh observation of existing receipts, not a new
+    // GitHub receipt. Recheck the observation's own grant/expiry as well.
+    if (!await storage(store => store.readTaskObservation(observationId, current)))
+      return reply(observationId, "unavailable", "task-observation-unavailable", statusOnly, undefined, "read_task_status");
+    const value = { requestId: observationId, taskId: progress.taskId, mode: progress.mode, transport,
       ...(progress.coverage === "receipts-only" && progress.mode !== "single" ? { coverage: progress.coverage } : {}),
-      targets, nextCursor: page.nextCursor }, { headers });
+      targets, nextCursor: page.nextCursor };
+    return Response.json(statusOnly ? { requestId: observationId, status: "read-ok", code: "task-progress",
+      transport, taskProgress: value } : value, { headers });
   }
 
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
@@ -235,6 +241,13 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         await observeWrite(request, row, grant, scope), statusOnly);
     }
     if (row.expired) return reply(row.id, row.startedAt && !row.finishedAt ? "outcome-unknown" : "stale", "delivery-expired", statusOnly, undefined, row.tool);
+    if (isTaskProgressObservation(row)) {
+      const input = await storage(store => store.readTaskObservation(row.id, grant));
+      if (!input) return reply(row.id, "unavailable", "task-observation-unavailable", statusOnly, undefined, row.tool);
+      const progress = await storage(store => store.inspectTaskProgress(String(input.arguments.taskId), grant));
+      if (!progress) return reply(row.id, "stale", "task-progress-unavailable", statusOnly, undefined, row.tool);
+      return taskProgress(request, progress, grant, input.arguments.cursor, row.id, statusOnly);
+    }
     if (!row.finishedAt) return reply(row.id, "pending", row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered", statusOnly, undefined, row.tool);
     let commentId: string | null;
     try { commentId = await publishReceipt(row, grant); }
@@ -335,7 +348,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         if (!exactKeys(body, ["requestId"]) || !isTransportUuid(body.requestId)) return reject(400);
         let grant = await admit(request);
         const row = await storage(store => store.inspect(body.requestId as string, grant));
-        if (!row || row.replayOf || row.expired || row.startedAt || row.finishedAt) return reject(409);
+        if (!row || isTaskProgressObservation(row) || row.replayOf || row.expired || row.startedAt || row.finishedAt) return reject(409);
         // Recovery must not upgrade a read-only token into a write dispatch.
         if (row.commandId) grant = await admit(request, forumControlScopes.write);
         const message = envelope(row, "request");
@@ -370,11 +383,6 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         if (!isTopicFlagWriteRequest(input) && !isReadTransportRequest(input)) throw new InvalidTransportInput();
         requestedTool = input.tool;
         requestId = input.requestId;
-        if (input.tool === "read_task_status" && isReadTransportRequest(input)) {
-          const taskId = String(input.arguments.taskId);
-          const progress = await storage(store => store.inspectTaskProgress(taskId, grant));
-          if (progress) return await taskProgress(request, progress, grant, input.arguments.cursor);
-        }
         durableStateMayExist = true;
         const row = isTopicFlagWriteRequest(input)
           ? await storage(store => store.registerWrite(input, grant))
@@ -384,7 +392,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           if (!row.taskId) throw new Error("Invalid canonical task identity");
           registeredWrite = { id: row.id, taskId: row.taskId, commandId: row.commandId, tool: row.tool };
         }
-        if (!row.acceptedAt && !row.expired) {
+        if (!isTaskProgressObservation(row) && !row.acceptedAt && !row.expired) {
           try {
             const message = envelope(row, "request");
             if (!await config.github.find(message, row.createdAt)) await config.github.publish(message);
@@ -401,7 +409,10 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       }
       const row = await storage(store => store.inspect(requestId!, grant, statusOnly,
         requestedWrite ? forumControlScopes.write : forumControlScopes.read));
-      if (row) return await result(request, row, grant, statusOnly);
+      if (row) {
+        requestedTool = row.tool;
+        return await result(request, row, grant, statusOnly);
+      }
       if (registeredWrite && requestedWrite) return writeReply(registeredWrite,
         { status: "outcome-unknown", code: "result-unavailable" }, false);
       return reject(404);
@@ -418,7 +429,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           tool: requestedWrite.tool }, observation, false);
       }
       if (error instanceof TopicFlagWriteRejected && requestId && requestedTool === "read_task_status")
-        return reply(requestId, "conflict", error.code, false, undefined, requestedTool);
+        return reply(requestId, "conflict", error.code, statusOnly, undefined, requestedTool);
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
     }
