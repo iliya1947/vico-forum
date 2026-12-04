@@ -1,24 +1,28 @@
-# WORKFLOW.md — FC-GATE-F03 R4 corrected-head handoff
+# WORKFLOW.md — FC-GATE-F03 R4 coordinator source PASS
 
-## Active: Мира — source/blast-radius review
-
-Implementation #373 open/draft, corrected stable exact:
+Implementation #373 open/draft, stable exact:
 **`5ff6fb3b5307d14dd1f30703a900c57e557fa507`**
-Parent: `15b21a8c808cfadea842b994e43baddf332e6e42`.
 
-Leva completed the technical escalation correction and author execution verification. The pinned Workerd/DOM clone return is treated as unknown at the browser Fetch boundary, checked against the native Request constructor, then supplied to both React Router delegate paths. Same native clone and independent Headers copy; no reconstruction/body transfer/broad cast or scope expansion.
+Leva technical-escalation correction + author verification:
+**PASS**.
 
-Evidence: [stages/FINAL-CORRECTION-GATES-R4.md](stages/FINAL-CORRECTION-GATES-R4.md).
+Mira source/blast-radius review:
+**PASS**.
 
-Exact-head author results on project-pinned Node24.21/pnpm12.3.4:
-- full normal pnpm typecheck PASS, including normal Wrangler generation;
-- required action-bridge/route-adapter **22/22 PASS**;
-- direct transport/XHR regressions **12/12 PASS**;
-- targeted lint, preview build, exact clean source provenance, diff check PASS;
-- current Chromium artifact **8/8 PASS**, zero page errors/unexpected network.
+Evidence:
+- `stages/FINAL-CORRECTION-GATES-R4.md`
+- `stages/FINAL-CORRECTION-GATES-R4-COORDINATOR.md`
 
-Correction: one commit/two files/+75 −2. Existing runtime-normalization/delegate/status/error/abort logic and test assertions retained; two request-contract cases added. No product/PLAN/schema/dependency/config changes. Previous candidate FAIL remains in the R3 verification result; current results belong only to the new exact head.
+Open current-task source findings: **0**.
 
-**Лёва STOP, head frozen. Лена STOP.** No GitHub coordinator CI/acceptance launched or analyzed by Leva; no independent/whole-feature PASS claimed. Candidate remains HOLD pending Mira review and fresh gates.
+FC-GATE-F03 is source-level closed on this exact head. Correction is limited to the native Request clone/type boundary plus additive regression tests; action and loader delegation remain aligned. No PLAN/product/schema/dependency/config expansion.
 
-Next: Mira completes applicable source/blast-radius review → full fresh coordinator CI/acceptance → only complete PASS permits Mark independent whole-feature review → owner merge → P6. No merge/deploy/P6 now. Service #369 never merges.
+## Next separate gate
+
+**Mira — full fresh `run:ci` + `run:acceptance` on exact `5ff6fb3b5307d14dd1f30703a900c57e557fa507`.**
+
+Do not inherit the parent execution gate as final PASS: the implementation head changed and the previous full CI stopped at typecheck.
+
+Only complete fresh coordinator execution PASS permits neutral independent whole-feature review Mark on the same stable exact head → owner merge → P6.
+
+Leva STOP. Lena STOP. #373 remains open/draft. Service #369 never merges.
