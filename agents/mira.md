@@ -104,3 +104,6 @@
 
 
 57. Final correction 5 coordinator source/blast-radius review #399 exact `1341954ddbdc86672bc4de9388a7b863aaef2080` — **SOURCE-CLEAN**. One-commit/one-path delta independently checked. FC5-01 and FC5-02 PASS; pinned pg callback/Promise behavior verified against tagged upstream; fixture lifecycle and same-class completion seams clean; R3-04/R3-05 semantics unchanged. Main remains `f40bc6e76cad778b2cf768e22d03c7d269beae61`. Next separate gate: coordinator `run:ci` + `run:acceptance` on the unchanged exact head; Stage 6 inactive.
+
+
+58. Final correction 5 coordinator runtime gate #399 exact `1341954ddbdc86672bc4de9388a7b863aaef2080` — **HOLD / FC6-01**. CI `47232531073` SUCCESS; 20/21 applicable acceptance SUCCESS. Forum-control run `47232536130` failed initial job `144703076696`; one isolated same-head rerun `144706285678` also failed. Both pass FC5/R3 outage marker, and rerun additionally passes R2 correlation marker; each leaves exactly one durable registered row not accepted/started/finished. This confirms a current repository/local acceptance-fixture lifecycle blocker, not a proven production/domain defect. Exact lower-level loopback transport stall remains unverified; no third rerun. FC6-01 aggregate package assigned to Лена in `stages/FINAL-CORRECTION-6.md`. Main/head unchanged; Stage 6 inactive.
