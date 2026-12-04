@@ -1,24 +1,24 @@
 # Мира — UI progress preview
 
-Implementation #373 reviewed exact:
+Implementation #373 correction base:
 `837f8b15e998cf0306b95d9dd378929450a423c2`
 
-Current state: **independent R2 HOLD verified and classified**.
+Current state: **R2 unified correction assigned to Leva**.
 
-Evidence:
-`stages/INDEPENDENT-WHOLE-FEATURE-R2-COORDINATOR.md`.
-
-Verified current-task blockers:
-- R2-F01 — Pages href for redirect-only internal routes;
-- R2-F02 — overlapping browser POP/history race;
-- R2-F03 — direct middleware HTTP error misclassified as data;
-- R2-F04 — incomplete React Router 8.3.1 MetaFunction matches semantics.
+Confirmed current-task blockers:
+- R2-F01 — Pages-safe redirect-only internal links;
+- R2-F02 — overlapping POP/history race;
+- R2-F03 — middleware HTTP error → data on direct path;
+- R2-F04 — incomplete React Router 8.3.1 MetaFunction match semantics.
 
 Classification:
 - current-task: 4;
 - external current-Stage: 0;
 - future-only: 0.
 
-Pinned React Router source independently checked at tag `react-router@8.3.1` commit `da2a0f0948af60ba45d9590b427d5e58fe4b0109`.
+Active task:
+`stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md`.
 
-Next separate step: prepare one unified correction handoff for all four findings. No piecemeal correction and no CI before corrected-head source review.
+Leva must return one stable exact corrected head with all four closed and full author verification. No piecemeal handoff and no GitHub coordinator labels.
+
+Next after Leva handoff: Mira full corrected-head source/blast review before any CI/acceptance.
