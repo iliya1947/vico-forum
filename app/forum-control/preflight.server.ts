@@ -18,6 +18,7 @@ import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.
 import { scopedReadCursor } from "./read-cursor.server";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { hasIncompatibleOwnTaskEffects } from "./causal-preparation.server";
+import { hasStructureControlIdentities } from "./structure-command.server";
 import { readPreparedTask, taskDependenciesConflict, forumStructureReadDependency, type TaskSnapshot as Snapshot, type PreparedStep as Step, type PreparedTarget as Target, type PreparedManifest as Manifest } from "./prepared-task.server";
 
 type Args = Record<string, unknown>;
@@ -253,6 +254,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
       case "create_category": case "rename_category": case "reorder_category": case "create_section":
       case "rename_section": case "reorder_section": case "reparent_section": {
         const state = await reads.structurePreparation(actor, op, args);
+        if (!hasStructureControlIdentities(state)) throw conflict("structure-identity-out-of-range");
         const consequences: string[] = [];
         if (op.startsWith("create_")) consequences.push("Appends the new ordinary resource at the prepared position. The resource has no supported delete operation.");
         if (op === "reparent_section") consequences.push("Moves the existing section and all topics belonging to it; section/topic IDs and content are retained. No individual topic Move events.");
