@@ -12,3 +12,4 @@
 - 2026-12-03: Мира после полного Part 1 review `1c0d8dd1` вернула FC-R1-F01/F02; Лена передала единый [R1 correction](stages/FINAL-CORRECTION-R1.md) на `8fa09e20fdc9224b5dc49cd27f5d7a8abff28994` после доступного source self-check. Новый coordinator cycle pending, CI/acceptance Леной не запускались.
 - 2026-12-04: R1 Part 1 recheck на `8fa09e20` вернул FC-R1-F03. Лена передала [R2 correction](stages/FINAL-CORRECTION-R2.md) на `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`; повторный review и fresh gates pending.
 - 2026-12-04: FC-GATE-F01/F02 возвращены после Part 3 HOLD на `f2b8443b`; Лена передала [единый correction](stages/FINAL-CORRECTION-GATES-R1.md) на `fbea5ba11317b64b62a7316f42cb12161a7a82eb`. Fresh gates pending.
+- 2026-12-04: FC-GATE-F03 type correction candidate `15b21a8c808cfadea842b994e43baddf332e6e42` внесён Леной; обязательная локальная verification blocked отсутствием checkout/dependencies/pnpm и DNS registry. Вопрос передан Мире; HOLD.

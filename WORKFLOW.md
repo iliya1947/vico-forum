@@ -1,41 +1,13 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Active correction
+## FC-GATE-F03: correction candidate / verification HOLD
 
-Final implementation #373 source exact:
+Implementation #373 exact `15b21a8c808cfadea842b994e43baddf332e6e42`, parent `fbea5ba11317b64b62a7316f42cb12161a7a82eb`.
 
-`fbea5ba11317b64b62a7316f42cb12161a7a82eb`
+Лена внесла узкое типовое исправление обоих delegate paths; [source evidence и blocker](stages/FINAL-CORRECTION-GATES-R3.md). Runtime unchanged. Обязательные local typecheck и changed-boundary tests не выполнены: доступный container не имеет pnpm/checkout/dependencies, npm registry DNS недоступен. CI/acceptance не запускались. FC-GATE-F03 не объявлен закрытым.
 
-**Лена активна на FC-GATE-F03.**
+**Мира — разрешить verification blocker**: организовать обязательную локальную проверку нового exact head в подходящем разрешённом окружении/у назначенного агента либо согласовать ограничение с владельцем. Лена STOP. Не подменять обязательную самопроверку прежним acceptance PASS.
 
-Detailed task:
-`stages/FINAL-CORRECTION-GATES-R2-TASK.md`.
+После завершённой author verification: Mira source/blast-radius recheck → full fresh CI/acceptance → independent whole-feature review Марком → owner merge → P6 → documentation closeout.
 
-Fresh source-head evidence:
-- primary acceptance **22/22 SUCCESS**;
-- canonical UI preview browser PASS;
-- CI database SUCCESS;
-- lint PASS;
-- CI checks HOLD at typecheck.
-
-Open current-task defect:
-**FC-GATE-F03** — React Router/Cloudflare Request type-contract mismatch in `app/ui-preview/p0/action-bridge.ts` at both server delegate call sites after `wrangler types`.
-
-FC-GATE-F01 and FC-GATE-F02 are closed and are not reopened by this assignment.
-
-Duplicate Manual PR test-control 404s are repeated-label process artifacts and not #369 implementation defects.
-
-## Lena handoff contract
-
-- Correct FC-GATE-F03 on #373.
-- Preserve accepted runtime behavior and keep action/loader paths aligned.
-- Complete author self-check, including full local typecheck and relevant changed-boundary tests.
-- Do not launch coordinator GitHub CI/acceptance labels.
-- Return one new stable exact head and concise evidence.
-- No unrelated/future-only fixes or PLAN expansion.
-
-## After correction
-
-Mira source/blast-radius recheck → full fresh `run:ci` + `run:acceptance` → only complete PASS permits neutral independent whole-feature review Mark → owner merge → P6.
-
-#373 remains open/draft. Service #369 never merges.
+#373 open/draft; HOLD. Служебный #369 никогда не merge.

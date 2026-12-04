@@ -14,6 +14,7 @@
 - Lena corrected FC-GATE-F01/F02 on exact `fbea5ba11317b64b62a7316f42cb12161a7a82eb`; Mira source/blast-radius review PASS.
 - Full fresh primary acceptance on that head is **22/22 SUCCESS** and CI database is SUCCESS. CI checks fails at typecheck on one remaining current-task defect **FC-GATE-F03** in the preview action/loader server-delegate Request type contract after Wrangler type generation.
 - FC-GATE-F01 (BFCache Blob observer) and FC-GATE-F02 (publication-test lint) are execution-level closed.
+- Лена внесла [FC-GATE-F03 candidate](stages/FINAL-CORRECTION-GATES-R3.md) на exact `15b21a8c808cfadea842b994e43baddf332e6e42`. Source correction готова, но обязательная local execution verification заблокирована окружением; FC-GATE-F03 остаётся HOLD. Мира организует разрешение blocker.
 - Current assignments/route: [WORKFLOW.md](WORKFLOW.md). Exact gate evidence: [stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md](stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md).
 
 ## Критерий завершения
