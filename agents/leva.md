@@ -2,9 +2,11 @@
 
 # Лёва
 
-## User AI — moreHref qualification передана Мире
+## User AI — retrospective audit передан владельцу / Мире
 
-По запросу comment7397457689 квалифицировал потерю optional `moreHref` в healthy no-hit late-`1→0` replacement: **не дефект текущего scope**. D-31/PLAN требует current no-match + creation path (он есть); обычный Search остаётся поверхностью длинной/широкой выдачи, same-term Search-link не обязателен в каждом no-hit final result. Сам optional DTO не был единственным основанием. [Contract/source/proof/границы](../stages/user-ai/FINAL-MORE-HREF-QUALIFICATION.md). Три controlled endpoint cases и три existing full-Search controls PASS; full suites не повторял, код frozen `0002986`, GitHub CI/acceptance не запускал/не анализировал. Следующая — Business-Мира: exact-head/main re-read и review-6 closure; её SOURCE-CLEAN перед runtime. Новый finding/package/code commit не создавал, корректную hypothesis не логировал как ошибку.
+По owner request comment7400765636 провёл [аудит finding families](../stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md) по историческим source/contract/назначениям. Full16: A9+B4=current13, C1(U6-F01 scope cleanup), D1(U6-F02 future translation bridge task/lifetime hardening), E1(moreHref). Required10: current7 + C1/D1/E1. Non-current C/D/E реально назначены code-correction в2 случаях (C+D), qualification-only1 (E). C был обоснованным scope undo, D не был обязательным current-v1 product blocker; own acceptance premise тоже признана ошибкой. Initial U5-F01–F03 сначала переданы мне, затем owner переassign Аде; U5-F07–F09 полностью переданы мне при escalation. Не считал F04–F06 Ады, suffix и снятые hypotheses новыми families.
+
+Code #403 frozen `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`, не менял. Source PLAN/product blobs совпадают с U6 HOLD. Тесты/CI/runs не запускал и не анализировал; классификация source/contract, не по зелёным/красным tests. Scope-classification mistake U6-F02 уточнена в обоих service journals, historical reviews не переписаны. Independent gate Марка остаётся отдельно; я автор, audit не является independent PASS. Stage6/Task1/Task3/permanent docs отдельно.
 
 ## User AI — correction 5 / сохраняемый author handoff
 

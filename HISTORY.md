@@ -87,3 +87,5 @@
 - 04.12.2026 — Лена завершила #399 FC7-01 fixture correction на `293c6f6075c6db0266fb5e55f6d070b514e532ce`: ordinary page replay stale/projection-changed, actual continuation Hide/ABA strict denied/resource-unavailable + schema. All 12 replay call sites source-checked; production unchanged. Передано Мире; runtime unverified. [Author result](stages/FINAL-CORRECTION-7.md).
 
 - 04.12.2026 — Марк завершил независимую проверку ChatGPT-control A–I на #399 `293c6f6`. Четыре замечания переданы Мире одним пакетом. **Independent HOLD.** [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-4.md).
+
+- 04.12.2026 — Business-Лёва завершил owner-requested retrospective audit User AI findings: 16 families, current A9+B4=13, C1/D1/E1; mandatory subset10 — current7/C1/D1/E1. Два non-current пункта повлекли code-correction (обоснованный scope undo и future bridge hardening), moreHref — только qualification. #403 frozen, independent gate Марка отдельно. [Аудит](stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md).

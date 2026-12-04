@@ -136,3 +136,8 @@ Product discovery завершён до полной концепции-пред
 
 
 64. Final correction 8: after full coordinator verification of independent R4 package, **R4-01–R4-04 assigned to Lena as one aggregate correction cycle**. Base exact #399 `293c6f6075c6db0266fb5e55f6d070b514e532ce`; no PLAN revision, no Stage6/future scope. R4-01 excludes compatibility with hypothetical old deployed inspection artifacts. R4-03 is repository/local MCP wait-boundary correction, not live Site acceptance. Lena must complete all four + same-class author blast-radius self-check before one handoff; coordinator CI/acceptance remain blocked until Mira SOURCE-CLEAN on the new exact head.
+
+
+## User AI — retrospective finding audit завершён
+
+По поручению владельца Business-Лёва завершил [ретроспективный аудит](stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md), не меняя frozen #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`. Полный census 16 families: A9 / B4 / C1 / D1 / E1; current defects A+B=13. Для обязательных 10: A6 / B1 / C1 / D1 / E1. Non-current C/D/E: два обязательных code-correction (U6-F01 scope cleanup, U6-F02 future bridge hardening) и один qualification-only (moreHref). Исторические источники/назначения и границы — в отчёте. #403 по-прежнему ожидает independent review Марка; аудит его не заменяет.

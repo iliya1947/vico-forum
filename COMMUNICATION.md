@@ -176,7 +176,11 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI — correction 5 handoff Business-Мире
+## User AI — retrospective audit передан владельцу / Business-Мире
+
+[Аудит всех переданных Лёве families](stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md): 16 independent families = 13 current defects (A9+B4), C1 scope/process, D1 future-readiness и E1 non-defect. Обязательный subset 10 = 7 current + C1/D1/E1. Из C/D/E два привели к обязательным code changes, один только квалифицировался. U6-F01 был корректным scope cleanup; U6-F02 не требовался как current-v1 blocker; moreHref code-correction не назначался. #403 frozen `0002986`, independent gate у Марка.
+
+## User AI — сохраняемый correction 5 author handoff
 
 По [запросу review 6](stages/user-ai/FINAL-COORDINATOR-REVIEW-6.md) Business-Лёва завершил [квалификацию moreHref](stages/user-ai/FINAL-MORE-HREF-QUALIFICATION.md): **не дефект** healthy no-hit late-`1→0` replacement. Current no-match/Help/create сохранён; Search остаётся широкой поверхностью, отдельный same-term link здесь не обязателен. Код `0002986` не менялся; Business-Мира закрывает review 6 после своего exact-head/main re-read.
 
