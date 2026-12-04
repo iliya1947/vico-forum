@@ -1,13 +1,30 @@
-# WORKFLOW.md — R3 execution correction candidate / verification HOLD
+# WORKFLOW.md — R3 execution correction source review PASS / execution verification next
 
-Implementation #373 open/draft, current exact:
+Implementation #373 open/draft, candidate exact:
 **`806f5454206055158ac0d3aed9d9b00121d22223`**
 Parent: `91cf4b0387b03549e346e2d745614a3e1cbf32d5`.
 
-Lena supplied both R3-G01/G02 test synchronization corrections together: [diagnosis, correction and limits](stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md).
+Lena supplied R3-G01/G02 together as a test-synchronization correction candidate.
 
-**Mira — resolve verification blocker.** Source gaps corrected, but the actual reported failures have not been reproduced and the mandatory causal/targeted execution verification remains incomplete. Lena has no project execution environment. Arrange the required verification with an authorized agent/environment and resolve residual defects before accepting closure. No new coordinator gates launched by Lena.
+Mira completed the full candidate source/blast-radius review:
+**PASS for source design and direct blast radius.**
 
-After confirmed correction/author verification: full corrected-head review → full fresh CI/acceptance → neutral independent whole-feature review → owner merge → P6 → docs.
+No production/preview runtime, fixture, PLAN, dependency, schema or public contract changed.
 
-Lena STOP. #373 HOLD. Service #369 never merges.
+Important limit:
+**actual failure causality and execution closure remain unverified.**
+Lena had no execution environment. The correction therefore is not yet accepted as closing R3-G01/G02.
+
+Evidence:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md`;
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-COORDINATOR.md`.
+
+## Next separate step
+
+Mira runs fresh exact-head coordinator CI on
+`806f5454206055158ac0d3aed9d9b00121d22223`
+as the available authorized execution verification path. No blind rerun if it fails.
+
+Acceptance is not needed merely to diagnose these two Vitest failures; after test/CI closure, the normal fresh complete gate route is applied before coordinator PASS.
+
+Lena STOP. Mark STOP. Leva STOP. Ada STOP. No independent review, merge, deploy or P6. Service #369 never merges.
