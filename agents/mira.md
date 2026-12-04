@@ -3,19 +3,19 @@
 Implementation #373 stable exact:
 `806f5454206055158ac0d3aed9d9b00121d22223`
 
-Current state: **R3-G01/G02 execution correction verified; fresh acceptance next.**
+Current state: **COORDINATOR PASS.**
 
-Coordinator source/blast review: PASS.
+Completed on this exact head:
+- full source/blast review PASS;
+- fresh CI PASS;
+- full pnpm test PASS;
+- fresh normal acceptance: **21/21 applicable workflows SUCCESS**.
 
-Fresh exact-head CI run `47393359073`: PASS.
-- database SUCCESS;
-- checks SUCCESS;
-- full pnpm test SUCCESS;
-- build/UI-preview/Chromium artifact/schema checks SUCCESS.
+No open confirmed current-task blocker remains.
+R3-G01/G02 are closed.
+R3-F05 stays excluded as future/optional compatibility hardening.
 
-R3-G01 and R3-G02 are closed on this exact head.
+Latest evidence:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-ACCEPTANCE-GATE.md`.
 
-Evidence:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-VERIFICATION.md`.
-
-Next separate step: fresh normal `run:acceptance` on this same exact head. Independent whole-feature review remains after complete coordinator PASS.
+Next separate phase: prepare neutral independent whole-feature review on this same exact head. No merge/deploy/P6 before independent PASS.
