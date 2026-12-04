@@ -1,25 +1,19 @@
 # Мира — UI progress preview
 
-## Current state
+Final #373 stable exact:
+`5ff6fb3b5307d14dd1f30703a900c57e557fa507`
 
-Final #373 exact:
-`fbea5ba11317b64b62a7316f42cb12161a7a82eb`
+Current state:
+- Leva R4 correction + author verification: PASS.
+- Mira R4 source/blast-radius review: **PASS**.
+- Open current-task source findings: **0**.
+- Fresh coordinator CI/acceptance on this exact head: not yet launched.
 
-Correction source review: PASS.
-
-Fresh primary gates:
-- acceptance 22/22 SUCCESS;
-- CI database SUCCESS;
-- CI checks HOLD.
-
-Open current-task defect:
-**FC-GATE-F03** — React Router delegate args / Cloudflare ambient Request generic mismatch in `app/ui-preview/p0/action-bridge.ts`, reproduced by two fresh CI checks runs after Wrangler type generation.
-
-FC-GATE-F01 and FC-GATE-F02 are execution-level closed.
-
-Duplicate Manual PR test-control 404s are repeated one-shot label consumption, not #369 implementation defects.
+FC-GATE-F03 source-level closed. R4 keeps the native Request clone, narrows the Workerd/React Router type conflict through a runtime native Request check, preserves action/loader delegation semantics, and adds only additive adapter regressions.
 
 Evidence:
-`stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md`.
+`stages/FINAL-CORRECTION-GATES-R4-COORDINATOR.md`.
 
-Next separate step: hand one FC-GATE-F03 correction package to Lena. No Mark/merge/P6 until corrected full fresh gates PASS.
+Next separate step: full fresh `run:ci` + `run:acceptance` on exact `5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
+
+Mark remains reserved for independent whole-feature review only after complete coordinator execution PASS. No merge/P6 yet.
