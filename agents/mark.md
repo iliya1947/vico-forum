@@ -1,5 +1,13 @@
 # Марк — UI progress preview
 
-**STOP. Независимое ревью R3 завершено, результат HOLD передан Мире.**
+**READY — pending developer activation.**
 
-Проверен PR #373 на `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`. Пять подтверждённых дефектов текущей задачи, наблюдения и критерии повторной проверки собраны в [отчёте R3](../stages/INDEPENDENT-WHOLE-FEATURE-R3.md).
+Assigned: fresh independent whole-feature R4 for implementation PR #373 exact:
+`806f5454206055158ac0d3aed9d9b00121d22223`
+
+Canonical task:
+[INDEPENDENT-WHOLE-FEATURE-R4-TASK.md](../stages/INDEPENDENT-WHOLE-FEATURE-R4-TASK.md)
+
+Review the complete P0–P5 feature independently from current source/contracts. Do not rely on prior review/correction/coordinator/gate conclusions as technical premises.
+
+After full review, record one consolidated PASS/HOLD in `stages/INDEPENDENT-WHOLE-FEATURE-R4.md`, update this file to STOP, and hand off to Mira.
