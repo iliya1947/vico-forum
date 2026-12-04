@@ -60,10 +60,14 @@ function releaseGeneration(state: ReturnType<typeof createGeneration>) {
   state.urls.dispose();
   state.fixture.dispose();
 }
+const codec = createPagesAddressCodec(new URL(window.location.href), {
+  actor: P0_ACTOR_ID, scenario: "default", initialPath: "/en/topics/" + P0_TOPIC_ID,
+});
 let generation = createGeneration();
 const transport = installPreviewResourceTransport({
   manifest: routeManifest,
   createContext: () => generation.fixture.createContext(),
+  readVirtualAddress: () => new URL(codec.fromUrl(new URL(window.location.href)), window.location.origin),
 });
 let activeRouter: ReturnType<typeof createMemoryRouter> | null = null;
 let activeRoot: ReturnType<typeof createRoot> | null = null;
@@ -405,9 +409,6 @@ void (async () => {
   const screen = document.createElement("div");
   screen.id = "p1-full-router-screen";
   mount.appendChild(screen);
-  const codec = createPagesAddressCodec(new URL(window.location.href), {
-    actor: P0_ACTOR_ID, scenario: "default", initialPath: "/en/topics/" + P0_TOPIC_ID,
-  });
   const initialEntry = codec.fromUrl(new URL(window.location.href));
   const fullRouter = createMemoryRouter(routes, {
     dataStrategy,

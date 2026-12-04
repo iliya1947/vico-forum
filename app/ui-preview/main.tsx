@@ -28,6 +28,7 @@ async function boot(mount: HTMLElement) {
   // Install before importing any product module that can capture fetch/XHR.
   const transport = installPreviewResourceTransport({
     manifest: routeManifest, createContext: () => new RouterContextProvider(),
+    readVirtualAddress: () => new URL(selection.codec.fromUrl(new URL(location.href)), location.origin),
   });
   const abort = new AbortController();
   let disposeRuntime: (() => void) | undefined;

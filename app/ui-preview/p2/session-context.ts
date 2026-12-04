@@ -804,6 +804,7 @@ export function createP2AuthSessionFlow(
   complaintFault?: P2ComplaintFault,
   localizationScenario: P2LocalizationScenario = "baseline",
   profile: P2ScenarioProfile = {},
+  onAcceptedMail?: Parameters<typeof createP2RequestMail>[3],
 ) {
   baseline = p2ProfileBaseline(baseline, profile);
   const mailScenario = profile.mail ?? "disabled", attachmentScenario = profile.attachments;
@@ -851,7 +852,7 @@ export function createP2AuthSessionFlow(
       context.set(ownerDataMonitoringContext, ownerData);
       const attempts = createP2RequestAttempts();
       context.set(requestAttemptCollectorContext, attempts.collector);
-      const mail = createP2RequestMail(request, context, mailScenario);
+      const mail = createP2RequestMail(request, context, mailScenario, onAcceptedMail);
       context.set(authMailRuntimeContext, mail.runtime);
       const observedRuntime = withAttemptObservation({
         ...runtime, handle: request => runtime.handle(request, mail.runtime, () => attempts.collector.recordRegistrationDenied()),

@@ -1,5 +1,5 @@
 import type {
-  AttachmentReference, AttachmentUrlResolver, AttachmentViewMode,
+  AttachmentReference, AttachmentUrlResolver, AttachmentViewMode, DraftAttachmentUrlLifetime,
 } from "../../forum/attachment-url";
 
 export interface PreviewAttachmentAsset {
@@ -27,6 +27,7 @@ export function createPreviewAttachmentUrls(
 ) {
   const records = new Map<string, PreviewAttachmentAsset>();
   const objectUrls = new Map<string, string>();
+  const draftLeases = new Map<string, number>();
   let closed = false;
 
   for (const asset of typeof assets === "function" ? [] : assets) {
@@ -46,7 +47,7 @@ export function createPreviewAttachmentUrls(
     throw new Error("Preview attachment cannot be displayed in mode: " + mode);
   }
 
-  const resolveIfAvailable: AttachmentUrlResolver = (reference, mode) => {
+  function readAsset(reference: AttachmentReference): PreviewAttachmentAsset | null {
     if (closed) throw new Error("Preview attachment port disposed");
     const id = referenceKey(reference);
     const asset = typeof assets === "function" ? assets(reference) : records.get(id);
@@ -54,6 +55,13 @@ export function createPreviewAttachmentUrls(
     if (referenceKey(asset.reference) !== id || !asset.fileName || !asset.bytes.byteLength) {
       throw new Error("Invalid preview attachment asset: " + id);
     }
+    return asset;
+  }
+
+  const resolveIfAvailable: AttachmentUrlResolver = (reference, mode) => {
+    const asset = readAsset(reference);
+    if (!asset) return null;
+    const id = referenceKey(reference);
     const cacheKey = id + ":" + mode;
     const previous = objectUrls.get(cacheKey);
     if (previous) return previous;
@@ -71,13 +79,36 @@ export function createPreviewAttachmentUrls(
     return value;
   }
 
+  const drafts: DraftAttachmentUrlLifetime = {
+    available: reference => readAsset(reference) !== null,
+    acquire(reference, mode) {
+      const url = resolveIfAvailable(reference, mode);
+      if (url === null) return null;
+      const key = referenceKey(reference) + ":" + mode;
+      draftLeases.set(key, (draftLeases.get(key) ?? 0) + 1);
+      let released = false;
+      return { url, release() {
+        if (released || closed) return;
+        released = true;
+        const count = draftLeases.get(key)!;
+        if (count > 1) draftLeases.set(key, count - 1);
+        else {
+          draftLeases.delete(key);
+          objectUrls.delete(key);
+          urls.revokeObjectURL(url);
+        }
+      } };
+    },
+  };
+
   return {
-    resolve, resolveIfAvailable,
+    resolve, resolveIfAvailable, drafts,
     dispose() {
       if (closed) return;
       closed = true;
       for (const url of objectUrls.values()) urls.revokeObjectURL(url);
       objectUrls.clear();
+      draftLeases.clear();
       records.clear();
     },
   };

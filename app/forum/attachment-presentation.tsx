@@ -1,7 +1,7 @@
 import "./attachment-presentation.css";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useAttachmentUrlResolver, type AttachmentReference } from "./attachment-url";
+import { useAttachmentUrl, type AttachmentReference } from "./attachment-url";
 
 interface Attachment {
   id: string;
@@ -19,18 +19,17 @@ export function ForumAttachmentDisplay({ attachment, reference, deferImage = fal
 }) {
   const { t, i18n } = useTranslation("common");
   const [expanded, setExpanded] = useState(false);
-  const resolve = useAttachmentUrlResolver();
   const raster = ["png", "jpeg", "gif", "webp"].includes(attachment.detectedType);
   const textPreview = attachment.detectedType === "text" && attachment.byteSize <= 1_000_000;
-  const downloadUrl = resolve(reference, "download");
+  const downloadUrl = useAttachmentUrl(reference, "download");
+  const inlineUrl = useAttachmentUrl(downloadUrl !== null && raster && (!deferImage || expanded) ? reference : null, "inline");
+  const textUrl = useAttachmentUrl(downloadUrl !== null && textPreview ? reference : null, "text");
   if (downloadUrl === null) return (
     <div className="forum-attachment-display">
       <bdi dir="auto">{attachment.fileName}</bdi>
       <span role="status">{t("editorAttachmentErrorUnavailable")}</span>
     </div>
   );
-  const inlineUrl = raster && (!deferImage || expanded) ? resolve(reference, "inline") : null;
-  const textUrl = textPreview ? resolve(reference, "text") : null;
   return (
     <div className="forum-attachment-display">
       {inlineUrl ? (

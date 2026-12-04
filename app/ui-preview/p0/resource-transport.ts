@@ -1,9 +1,10 @@
 import {
-  createStaticHandler, matchRoutes, type RouteObject, type RouterContextProvider,
+  createStaticHandler, isRouteErrorResponse, matchRoutes, type RouteObject, type RouterContextProvider,
 } from "react-router";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
 import { installPreviewXhrTransport } from "./xhr-transport";
 import { isResourceModule } from "./route-kind";
+import { browserAddress } from "../../browser-address";
 
 type ResourceModules = ReadonlyMap<string, Record<string, unknown>>;
 type ContextFactory = () => RouterContextProvider;
@@ -40,6 +41,17 @@ export function resourceResponse(value: unknown): Response {
   return Response.json(value);
 }
 
+function httpRouteError(error: unknown): Response {
+  if (error instanceof Response) return error;
+  if (isRouteErrorResponse(error)) {
+    // Match the Framework's resource error HTTP contract without exposing
+    // internal stacks or treating an ordinary exception as an HTTP result.
+    return Response.json({ message: error.statusText || "Unexpected Server Error" },
+      { status: error.status, statusText: error.statusText });
+  }
+  throw error;
+}
+
 function localRequest(request: Request, origin: string, suppliedOrigin: string | null): Request {
   const originalUrl = new URL(request.url);
   const target = new URL(originalUrl.pathname + originalUrl.search, origin);
@@ -68,11 +80,13 @@ function localRequest(request: Request, origin: string, suppliedOrigin: string |
  */
 export function installPreviewResourceTransport({
   manifest, resourceIds, createContext, host = window,
+  readVirtualAddress = () => browserAddress().read(),
 }: {
   manifest: PreviewRouteDescriptor;
   resourceIds?: readonly string[];
   createContext: ContextFactory;
   host?: Window & typeof globalThis;
+  readVirtualAddress?: () => URL;
 }) {
   if (resourceIds === undefined) {
     if (activeP1Hosts.has(host)) {
@@ -105,6 +119,14 @@ export function installPreviewResourceTransport({
     && !hasConcreteMatch(url) && (method === "GET" || method === "HEAD")
     && /\/[^/]+\.[^/.]+$/u.test(url.pathname);
 
+  function resolveAddress(input: string, method: string): URL {
+    const physical = new URL(input, host.document.baseURI);
+    const virtual = new URL(input, readVirtualAddress());
+    // Concrete application routes win, including file-shaped API paths.
+    // Only the existing native asset boundary retains physical resolution.
+    return !hasConcreteMatch(virtual) && nativeAsset(physical, method) ? physical : virtual;
+  }
+
   async function execute(
     request: Request, id: string, suppliedOrigin: string | null, requestGeneration: number,
   ) {
@@ -125,15 +147,15 @@ export function installPreviewResourceTransport({
           try {
             return resourceResponse(await queryRoute(normalized));
           } catch (error) {
-            if (error instanceof Response) return error;
-            throw error;
+            normalized.signal.throwIfAborted();
+            return httpRouteError(error);
           }
         },
       });
       result = resourceResponse(value);
     } catch (error) {
-      if (!(error instanceof Response)) throw error;
-      result = error;
+      normalized.signal.throwIfAborted();
+      result = httpRouteError(error);
     }
     if (method === "HEAD" && result.body !== null) {
       result = new Response(null, {
@@ -233,7 +255,8 @@ export function installPreviewResourceTransport({
       if (resourceIds === undefined) throw new Error("P1 resource transport disposed");
       return originalBoundFetch(input, init);
     }
-    const request = new Request(typeof input === "string" ? new URL(input, host.document.baseURI) : input, init);
+    const request = new Request(typeof input === "string"
+      ? resolveAddress(input, (init?.method ?? "GET").toUpperCase()) : input, init);
     const suppliedOrigin = init?.headers ? new Headers(init.headers).get("Origin")
       : input instanceof Request ? input.headers.get("Origin") : null;
     if (resourceIds !== undefined) {
@@ -258,7 +281,7 @@ export function installPreviewResourceTransport({
     try {
       const activeRequest = new Request(request, { signal: controller.signal });
       return await Promise.race([
-        dispatch(activeRequest, suppliedOrigin, 0, () => originalBoundFetch(input, init),
+        dispatch(activeRequest, suppliedOrigin, 0, () => originalBoundFetch(activeRequest),
           generation),
         cancelled,
       ]);
@@ -272,7 +295,7 @@ export function installPreviewResourceTransport({
   let xhr: ReturnType<typeof installPreviewXhrTransport> | null;
   try {
     xhr = resourceIds === undefined
-      ? installPreviewXhrTransport({ host, originalXhr, nativeAsset })
+      ? installPreviewXhrTransport({ host, originalXhr, nativeAsset, resolveAddress })
       : null;
   } catch (error) {
     if (host.fetch === wrapped) host.fetch = originalFetch;

@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useLayoutEffect, useState, type ReactNode } from "react";
 
 export type AttachmentViewMode = "download" | "inline" | "text";
 export type AttachmentReference =
@@ -53,15 +53,44 @@ export function parseAttachmentReference(url: string): AttachmentReference {
   return publishedAttachmentReference(postId, attachmentId);
 }
 
-const AttachmentUrlContext = createContext<AttachmentUrlResolver>(resolveAttachmentUrl);
+export type DraftAttachmentReference = Extract<AttachmentReference, { kind: "draft" }>;
+export interface DraftAttachmentUrlLifetime {
+  available(reference: DraftAttachmentReference): boolean;
+  acquire(reference: DraftAttachmentReference, mode: AttachmentViewMode): { url: string; release(): void } | null;
+}
 
-export function AttachmentUrlProvider({ resolve, children }: {
+const AttachmentUrlContext = createContext<{
   resolve: AttachmentUrlResolver;
+  drafts?: DraftAttachmentUrlLifetime;
+}>({ resolve: resolveAttachmentUrl });
+
+export function AttachmentUrlProvider({ resolve, drafts, children }: {
+  resolve: AttachmentUrlResolver;
+  drafts?: DraftAttachmentUrlLifetime;
   children?: ReactNode;
 }) {
-  return <AttachmentUrlContext.Provider value={resolve}>{children}</AttachmentUrlContext.Provider>;
+  return <AttachmentUrlContext.Provider value={{ resolve, drafts }}>{children}</AttachmentUrlContext.Provider>;
 }
 
 export function useAttachmentUrlResolver(): AttachmentUrlResolver {
-  return useContext(AttachmentUrlContext);
+  return useContext(AttachmentUrlContext).resolve;
+}
+
+/** Production keeps synchronous native URLs (including SSR). The preview's
+ * optional draft lifetime allocates only on commit and releases when the
+ * final displayed reference disappears. A second consumer owns its own lease. */
+export function useAttachmentUrl(reference: AttachmentReference | null, mode: AttachmentViewMode): string | null {
+  const { resolve, drafts } = useContext(AttachmentUrlContext);
+  const draft = reference?.kind === "draft" && drafts ? reference : null;
+  const key = draft ? JSON.stringify(draft) : null;
+  const available = !!draft && drafts!.available(draft);
+  const [leased, setLeased] = useState<{ key: string; mode: AttachmentViewMode; url: string | null } | null>(null);
+  useLayoutEffect(() => {
+    if (!draft || !key || !available || !drafts) return;
+    const lease = drafts.acquire(draft, mode);
+    setLeased({ key, mode, url: lease?.url ?? null });
+    return () => lease?.release();
+  }, [drafts, key, mode, available]);
+  if (draft) return available && leased?.key === key && leased.mode === mode ? leased.url : null;
+  return reference ? resolve(reference, mode) : null;
 }

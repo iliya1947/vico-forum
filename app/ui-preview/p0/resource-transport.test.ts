@@ -9,6 +9,7 @@ import { createPreviewResourceRoutes } from "./route-adapter";
 import { createP0Context } from "./fixture";
 import * as actualApiRoute from "../../routes/api";
 import * as actualPresenceRoute from "../../routes/presence";
+import * as actualMentions from "../../routes/mentions";
 import * as actualLocaleNegotiation from "../../routes/locale-negotiation";
 import type { PreviewRouteDescriptor } from "../build/route-manifest";
 
@@ -242,6 +243,73 @@ describe("generic P0 resource request dispatch", () => {
       adapter.dispose();
     }
     expect(window.fetch).toBe(nativeFetch);
+  });
+
+  it("resolves virtual relative fetch and XHR after navigation, preserves physical assets and returns generated HTTP errors", async () => {
+    const all: PreviewRouteDescriptor = { id: "root", file: "root.tsx", children: [
+      { id: "routes/mentions", file: "routes/mentions.ts", path: ":locale/mentions" },
+      { id: "routes/action-only", file: "routes/action-only.ts", path: ":locale/command" },
+      { id: "routes/failure", file: "routes/failure.ts", path: ":locale/failure" },
+    ] };
+    const loader = vi.fn(actualMentions.loader);
+    const modules = new Map<string, Record<string, unknown>>([
+      ["root", { default: () => null }],
+      ["routes/mentions", { loader }],
+      ["routes/action-only", { action: () => new Response(null, { status: 204 }) }],
+      ["routes/failure", { loader: () => { throw new Error("Unexpected handler failure"); } }],
+    ]);
+    const original = vi.fn(async (input: Parameters<typeof fetch>[0]) =>
+      new Response(input instanceof Request ? input.url : String(input)));
+    window.fetch = original;
+    const origin = window.location.origin;
+    const savedUrl = window.location.href;
+    const savedState = window.history.state;
+    window.history.replaceState(null, "", "/preview/?embed=1");
+    let current = new URL("/en/topics/sample", origin);
+    const nativeOpen = vi.spyOn(window.XMLHttpRequest.prototype, "open");
+    const transport = installPreviewResourceTransport({ manifest: all, createContext: createP0Context,
+      readVirtualAddress: () => current });
+    const xhr = (method: string, path: string) => new Promise<XMLHttpRequest>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open(method, path);
+      request.onload = () => resolve(request);
+      request.onerror = () => reject(new Error("Unexpected XHR transport error"));
+      request.send();
+    });
+    try {
+      transport.configure(createPreviewResourceRoutes(all, modules), modules);
+      const absolute = await window.fetch("/en/mentions?q=");
+      const relative = await window.fetch("../mentions?q=");
+      expect(relative.status).toBe(absolute.status);
+      expect(await relative.json()).toEqual(await absolute.json());
+      expect(loader.mock.calls.map(([args]) => new URL(args.request.url).pathname)).toEqual([
+        "/en/mentions", "/en/mentions",
+      ]);
+      current = new URL("/ru/topics/sample", origin);
+      const next = await xhr("GET", "../mentions?q=");
+      expect(next.status).toBe(200);
+      expect(new URL(loader.mock.calls.at(-1)![0].request.url).pathname).toBe("/ru/mentions");
+      const post = await window.fetch("../mentions", { method: "POST" });
+      expect(post.status).toBe(405);
+      const wrong = await xhr("POST", "../mentions");
+      expect(wrong.status).toBe(405);
+      expect(wrong.readyState).toBe(4);
+      expect(loader).toHaveBeenCalledTimes(3);
+      expect((await window.fetch("../command")).status).toBe(400);
+      await expect(window.fetch("../failure")).rejects.toThrow("Unexpected handler failure");
+      await expect(window.fetch("https://external.invalid/mentions")).rejects.toThrow(/external fetch denied/);
+      expect(original).not.toHaveBeenCalled();
+      expect(await (await window.fetch("assets/example.css")).text()).toBe(origin + "/preview/assets/example.css");
+      expect((original.mock.calls[0]![0] as Request).url).toBe(origin + "/preview/assets/example.css");
+      // The full XHR adapter uses the same resolver, including native assets.
+      const asset = new XMLHttpRequest();
+      asset.open("GET", "assets/example.css");
+      expect(nativeOpen).toHaveBeenCalledWith("GET", origin + "/preview/assets/example.css", true);
+    } finally {
+      transport.dispose();
+      nativeOpen.mockRestore();
+      window.history.replaceState(savedState, "", savedUrl);
+    }
   });
 
   it("preserves original redirect Location/headers and handles P1 fetch redirect modes locally", async () => {

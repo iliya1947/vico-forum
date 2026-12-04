@@ -19,6 +19,7 @@ import { createP2RawBaseline } from "../p2/raw-baseline";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
 import { parseP3Bootstrap } from "./scenarios";
 import { previewBuildKey } from "../build-key";
+import { createPreviewRecoveryInbox } from "./preview-mail";
 
 type Transport = ReturnType<typeof installPreviewResourceTransport>;
 function ids(route: typeof routeManifest): string[] {
@@ -30,8 +31,16 @@ function ids(route: typeof routeManifest): string[] {
 export async function mountP3Runtime(mount: HTMLElement, transport: Transport, signal?: AbortSignal) {
   const url = new URL(window.location.href);
   const { actor, options, codec, path: initialPath } = parseP3Bootstrap(url, previewBuildKey());
+  const inbox = createPreviewRecoveryInbox(url.origin);
+  let disposed = false;
+  const publishInbox = () => {
+    if (!disposed && window.parent !== window) {
+      window.parent.postMessage({ type: "vico-preview-recovery-mail", messages: inbox.list() }, url.origin);
+    }
+  };
   const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), actor,
-    options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true });
+    options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true },
+    input => { if (!disposed && inbox.accept(input)) publishInbox(); });
   const modules = new Map<string, Record<string, unknown>>();
   for (const id of ids(routeManifest)) modules.set(id, await importRoute(id));
   signal?.throwIfAborted();
@@ -60,7 +69,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
   let unsubscribe: (() => void) | undefined;
   let restoreProviderNavigation: (() => void) | undefined;
   let unsubscribeTheme: (() => void) | undefined;
-  let disposed = false;
+  let recoveryPath: string | undefined;
   const onControl = (event: MessageEvent) => {
     if (event.origin !== url.origin || event.source !== window.parent || window.parent === window) return;
     if (event.data?.type === "vico-preview-theme") {
@@ -70,12 +79,19 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       let path: string;
       try { path = validatePreviewVirtualPath(event.data.path); } catch { return; }
       void router?.navigate(path);
+    } else if (event.data?.type === "vico-preview-open-recovery" && typeof event.data.id === "string") {
+      const path = inbox.path(event.data.id);
+      if (path && router) {
+        recoveryPath = path;
+        void router.navigate(path);
+      }
     }
   };
 
   const dispose = () => {
     if (disposed) return;
     disposed = true;
+    inbox.clear();
     window.removeEventListener("pagehide", onPageHide);
     window.removeEventListener("message", onControl);
     unsubscribe?.();
@@ -116,6 +132,10 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       const state = activeRouter.state;
       if (disposed || window.parent === window || !state.initialized || state.navigation.state !== "idle") return;
       const path = codec.fromUrl(new URL(window.location.href));
+      // Let the actual reset page capture and scrub its fragment before
+      // reflecting the mail navigation in controller/share state.
+      if (path === recoveryPath) return;
+      recoveryPath = undefined;
       const locale = state.loaderData["routes/locale-boundary"] as
         { activeLocales?: readonly { tag: string; nativeName: string; direction: string }[] } | undefined;
       window.parent.postMessage({ type: "vico-preview-path", path,
@@ -134,6 +154,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
         type: "vico-preview-theme-changed", theme: readThemePreference(),
       }, url.origin));
       window.parent.postMessage({ type: "vico-preview-ready" }, url.origin);
+      publishInbox();
     }
     const sync = () => {
       documentAdapter.sync(activeRouter.state);
@@ -142,7 +163,7 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
     unsubscribe = router.subscribe(sync);
     sync();
     root = createRoot(mount);
-    root.render(createElement(AttachmentUrlProvider, { resolve: attachmentUrls.resolveIfAvailable },
+    root.render(createElement(AttachmentUrlProvider, { resolve: attachmentUrls.resolveIfAvailable, drafts: attachmentUrls.drafts },
       createElement(ResourceDownloadProvider, { download: resourceDownload.download },
         createElement(RouterProvider, { router }))));
     window.addEventListener("pagehide", onPageHide);

@@ -148,6 +148,23 @@ class Acceptance:
         profile.click()
         self.path(target)
         expect(self.page.locator("main")).to_contain_text("Preview author")
+        # Resolve relative HTTP in the virtual route, including generated 405.
+        for method in ("GET", "POST"):
+            result = self.page.evaluate("""async method => {
+              const absolute = await fetch('/en/mentions?q=', {method});
+              const relative = await fetch('../mentions?q=', {method});
+              const xhr = await new Promise((resolve, reject) => {
+                const request = new XMLHttpRequest();
+                request.open(method, '../mentions?q=');
+                request.onload = () => resolve(request.status);
+                request.onerror = () => reject(new Error('Unexpected XHR transport failure'));
+                request.send();
+              });
+              return [absolute.status, relative.status, xhr,
+                await absolute.text() === await relative.text()];
+            }""", method)
+            expected = 200 if method == "GET" else 405
+            assert result == [expected, expected, expected, True], result
         self.page.go_back()
         self.path(initial)
         expect(self.page.locator("main.topic-shell")).to_be_visible()
@@ -310,14 +327,39 @@ class Acceptance:
         expect(form.get_by_role("dialog")).to_be_visible()
         source.press("Escape")
         expect(form.get_by_role("dialog")).to_have_count(0)
+        original_image = self.page.locator("img[alt='p0-preview-swatch.png']").first
+        expect(original_image).to_be_visible()
+        original_url = original_image.get_attribute("src")
+        for index in range(2):
+            name = f"removed-{index}.txt"
+            form.locator("input[type=file]").set_input_files(
+                {"name":name, "mimeType":"text/plain", "buffer":b"Removed draft"})
+            row = form.locator(".markdown-editor-attachment.is-stored")
+            expect(row).to_have_count(1)
+            draft_download = row.locator(f"a[download='{name}']")
+            draft_preview = row.get_by_role("link", name="Preview", exact=True)
+            expect(draft_download).to_be_visible()
+            expect(draft_preview).to_be_visible()
+            draft_urls = [draft_download.get_attribute("href"), draft_preview.get_attribute("href")]
+            assert self.page.evaluate("urls => urls.every(url => __p4.live.has(url))", draft_urls)
+            row.get_by_role("button", name="Remove", exact=True).click()
+            expect(row).to_have_count(0)
+            self.page.wait_for_function("urls => urls.every(url => !__p4.live.has(url))", arg=draft_urls)
+            assert self.page.evaluate("url => __p4.live.has(url)", original_url)
         # Real XHR upload through the original editor, then real publication.
         form.locator("input[type=file]").set_input_files(
             {"name": "p4-note.txt", "mimeType": "text/plain", "buffer": b"P4 native text attachment\n"})
         expect(form.locator(".markdown-editor-attachment-list")).to_contain_text("p4-note.txt")
         expect(form.locator("input[name=editorAttachmentIds]")).not_to_have_value("[]")
+        pending_download = form.locator("a[download='p4-note.txt']")
+        pending_preview = form.locator(".markdown-editor-attachment.is-stored").get_by_role("link", name="Preview", exact=True)
+        expect(pending_download).to_be_visible()
+        expect(pending_preview).to_be_visible()
+        completed_urls = [pending_download.get_attribute("href"), pending_preview.get_attribute("href")]
         form.get_by_role("button", name="Post reply", exact=True).click()
         reply = self.page.locator("li[id^=post-]:not(#post-p0-first-post)").last
         expect(reply).to_contain_text("P4 actual editor")
+        self.page.wait_for_function("urls => urls.every(url => !__p4.live.has(url))", arg=completed_urls)
         search_link = reply.get_by_role("link", name="Search forum", exact=True)
         expect(search_link).to_be_visible()
         self.assert_build_key(search_link.get_attribute("href"))
@@ -565,6 +607,32 @@ class Acceptance:
         self.page.get_by_role('button', name='Go', exact=True).click()
         expect(frame.locator('main')).to_contain_text('401')
         self.assert_build_key(self.page.locator('iframe').get_attribute('src'))
+        # Use the shipped synthetic mail control and the original recovery UI.
+        self.page.get_by_label("Scenario", exact=True).select_option("mail-accepted")
+        expect(frame.locator("#root")).to_have_attribute("data-status", "router-mounted")
+        self.page.get_by_label("Forum path", exact=True).fill("/en/forgot-password")
+        self.page.get_by_role("button", name="Go", exact=True).click()
+        expect(frame.locator("#forgot-password-heading")).to_be_visible()
+        frame.locator("input[name=email]").fill("p0-preview-user@preview.invalid")
+        frame.get_by_role("button", name="Send a recovery link", exact=True).click()
+        expect(frame.locator(".credential-page [role=status]")).to_contain_text("check your email")
+        self.page.get_by_text("Preview recovery mail (synthetic)", exact=True).click()
+        recovery = self.page.get_by_role("button", name="Open password reset link", exact=True)
+        expect(recovery).to_be_visible()
+        recovery.click()
+        expect(frame.locator("#reset-password-heading")).to_be_visible()
+        expect(frame.locator("input[name=newPassword]")).to_be_visible()
+        canonical = "/en/reset-password?returnTo=%2Fen"
+        expect(self.page.get_by_label("Forum path", exact=True)).to_have_value(canonical)
+        share = self.page.get_by_role("link", name="Share current preview").get_attribute("href")
+        assert parse_qs(urlsplit(share).query)["path"] == [canonical]
+        iframe = self.page.locator("iframe").element_handle().content_frame()
+        assert parse_qs(urlsplit(iframe.url).query)["path"] == [canonical]
+        frame.locator("input[name=newPassword]").fill("Synthetic-fixture-recovery!")
+        frame.get_by_role("button", name="Reset password", exact=True).click()
+        expect(frame.locator(".credential-page [role=status]")).to_have_text("Password changed.")
+        self.page.get_by_role("button", name="Reset", exact=True).click()
+        expect(self.page.get_by_role("button", name="Open password reset link", exact=True)).to_have_count(0)
         self.finish('controller-build-key-share-source-locale-theme-viewport-reset-pending-actor')
 
     def run(self):

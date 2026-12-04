@@ -9,7 +9,7 @@ import { segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdo
 import { isAttributedQuoteHeader } from "./quote-markdown";
 import { browserAddress } from "../browser-address";
 import { ForumQuotedBlock } from "./quote-presentation";
-import { useAttachmentUrlResolver, type AttachmentReference } from "./attachment-url";
+import { useAttachmentUrl, type AttachmentReference } from "./attachment-url";
 
 export interface ForumInlineAttachment {
   id: string;
@@ -39,12 +39,11 @@ function forumUrlTransform(url: string, key: string): string {
 export function ForumInlineImage({ src }: { src?: string }) {
   const { t } = useTranslation("common");
   const attachments = useContext(InlineAttachmentsContext);
-  const resolve = useAttachmentUrlResolver();
   const match = src ? inlineImageId.exec(src) : null;
-  if (!match) return null;
-  const attachment = attachments.find((item) => item.id === match[1]);
-  if (!attachment || !rasterTypes.has(attachment.detectedType)) return null;
-  const inlineUrl = resolve(attachment.reference, "inline");
+  const attachment = match ? attachments.find((item) => item.id === match[1]) : undefined;
+  const raster = !!attachment && rasterTypes.has(attachment.detectedType);
+  const inlineUrl = useAttachmentUrl(raster ? attachment!.reference : null, "inline");
+  if (!attachment || !raster) return null;
   if (inlineUrl === null) return <span role="status">{attachment.fileName}: {t("editorAttachmentErrorUnavailable")}</span>;
   return <a href={inlineUrl} target="_blank" rel="noopener noreferrer"
     aria-label={attachment.fileName}>

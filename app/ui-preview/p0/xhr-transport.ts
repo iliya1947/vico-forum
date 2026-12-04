@@ -1,10 +1,11 @@
 /** Browser XHR surface used by the real editor; all application HTTP uses the fetch dispatcher. */
 export function installPreviewXhrTransport({
-  host, originalXhr, nativeAsset,
+  host, originalXhr, nativeAsset, resolveAddress,
 }: {
   host: Window & typeof globalThis;
   originalXhr: typeof XMLHttpRequest;
   nativeAsset: (url: URL, method: string) => boolean;
+  resolveAddress: (input: string, method: string) => URL;
 }) {
   const active = new Set<PreviewXhr>();
   let closed = false;
@@ -77,7 +78,7 @@ export function installPreviewXhrTransport({
       if (!asynchronous) throw new Error("P1 synchronous XMLHttpRequest is unsupported");
       if (this.sent && !this.finished) this.abort();
       this.method = method.toUpperCase();
-      this.url = new URL(url, host.location.href);
+      this.url = resolveAddress(url, this.method);
       this.headers = new Headers();
       this.responseHeaders = new Headers();
       this.statusValue = 0;

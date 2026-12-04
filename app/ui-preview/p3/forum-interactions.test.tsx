@@ -212,7 +212,7 @@ async function mount(path:string,actor:PreviewActor="member",empty=false,profile
     const screen=<RouterProvider router={router}/>;
     // Also release a partially rendered tree if render itself throws.
     releases.push(cleanup);
-    render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable}>
+    render(<AttachmentUrlProvider resolve={urls.resolveIfAvailable} drafts={urls.drafts}>
       {authScenario?.downloads?<ResourceDownloadProvider download={download.download}>{screen}</ResourceDownloadProvider>:screen}
     </AttachmentUrlProvider>);
     // Wait for the actual router operation and the asserted committed UI, not a fixed delay.

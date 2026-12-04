@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createP2CredentialLifecycle } from "./credential-lifecycle";
 import { createP2RawBaseline } from "./raw-baseline";
 import { createP2AuthSessionFlow } from "./session-context";
+import { createPreviewRecoveryInbox } from "../p3/preview-mail";
 import { action as authAction } from "../../routes/auth-api";
 import { loader as accountLoader } from "../../routes/settings-account";
 
@@ -75,3 +76,39 @@ it("commits a synthetic credential through the real Auth route and reads it in S
   expect(account.data).toMatchObject({hasPassword:true,linkedMethods:["google","password"],sessionId:initial.session.id});
   expect(createP2AuthSessionFlow(base,"owner").runtime.previewAccounts().find(row => row.identity.id === initial.user.id)?.methods).toEqual(["google"]);
 });
+
+it.each(["accepted", "rejected", "unavailable", "uncertain", "disabled"] as const)(
+  "exposes only accepted reset mail through the local inbox in %s", async mail => {
+    const inbox = createPreviewRecoveryInbox(origin);
+    const flow = createP2AuthSessionFlow(base, "guest", "existing", undefined, "baseline", { mail },
+      input => { inbox.accept(input); });
+    const run = (endpoint: string, body: object) => {
+      const req = request(endpoint, body);
+      return flow.runRequest(req, async ({ context }) => authAction({ request: req, context }));
+    };
+    const first = await run("request-password-reset", { email: member.identity.email, redirectTo: "/en" });
+    expect(first.status).toBe(200);
+    expect(await first.json()).toEqual({ status: true });
+    if (mail !== "accepted") {
+      expect(inbox.list()).toEqual([]);
+      return;
+    }
+    const initial = inbox.list()[0]!;
+    expect(initial).toEqual({ id: expect.any(String), recipient: member.identity.email });
+    await run("request-password-reset", { email: member.identity.email, redirectTo: "/en" });
+    const latest = inbox.list()[0]!;
+    expect(latest.id).not.toBe(initial.id);
+    expect(inbox.path(initial.id)).toBeUndefined();
+    const path = inbox.path(latest.id)!;
+    const url = new URL(path, origin);
+    expect(url.pathname).toBe("/en/reset-password");
+    expect(url.searchParams.get("returnTo")).toBe("/en");
+    const token = new URLSearchParams(url.hash.slice(1)).get("token");
+    expect(token).toBeTruthy();
+    expect((await run("reset-password", { token, newPassword: "New-preview-password!" })).status).toBe(200);
+    expect((await run("reset-password", { token, newPassword: "New-preview-password!" })).status).toBe(400);
+    inbox.clear();
+    expect(inbox.path(latest.id)).toBeUndefined();
+    expect(inbox.list()).toEqual([]);
+  },
+);

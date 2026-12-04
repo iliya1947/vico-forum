@@ -22,10 +22,15 @@ const attachmentUrls = createPreviewAttachmentUrls([{
 const mount = document.getElementById("root");
 if (!mount) throw new Error("P0 candidate mount is missing");
 
+const codec = createPagesAddressCodec(new URL(window.location.href), {
+  actor: P0_ACTOR_ID, scenario: "default", initialPath: "/en/topics/" + P0_TOPIC_ID,
+});
+
 // A single transport is installed before dynamically importing product modules.
 const resourceRouteIds = ["routes/presence", "routes/mentions"] as const;
 const transport = installPreviewResourceTransport({
   manifest: routeManifest, resourceIds: resourceRouteIds, createContext: createP0Context,
+  readVirtualAddress: () => new URL(codec.fromUrl(new URL(window.location.href)), window.location.origin),
 });
 
 async function boot() {
@@ -38,9 +43,6 @@ async function boot() {
 
   const { routes, dataStrategy } = createPreviewScreenAdapter(routeManifest, modules);
   transport.configure(createPreviewResourceRoutes(routeManifest, modules), modules);
-  const codec = createPagesAddressCodec(new URL(window.location.href), {
-    actor: P0_ACTOR_ID, scenario: "default", initialPath: "/en/topics/" + P0_TOPIC_ID,
-  });
   const initialEntry = codec.fromUrl(new URL(window.location.href));
   const router = createMemoryRouter(routes, {
     dataStrategy,
