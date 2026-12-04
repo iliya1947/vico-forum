@@ -1,32 +1,23 @@
-# WORKFLOW.md — R2 coordinator PASS; independent review next
+# WORKFLOW.md — independent whole-feature R3 active
 
 Implementation #373 open/draft, stable exact:
 **`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`**
 
-Leva unified R2 correction/self-check: **PASS**.
+Coordinator cycle on this exact head is complete. The next separate gate is a fresh neutral independent whole-feature review.
 
-Mira corrected-head source/blast review: **PASS**.
+## Active assignment
 
-Fresh coordinator execution on the same exact head: **PASS**.
+**Mark — ACTIVE.**
 
-Evidence:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION.md` — author correction/evidence;
-- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md` — source/blast review;
-- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-EXECUTION.md` — fresh coordinator gates.
+Review the complete assembled P0–P5 feature independently at the exact head above and return one consolidated PASS/HOLD result.
 
-Fresh results:
-- CI #10171 / run `47314752749`: **SUCCESS**;
-- checks + database: **SUCCESS**;
-- full unit suite: **300 files / 3875 tests PASS**;
-- production build, preview build, provenance, canonical Chromium, migration metadata and schema parity: **PASS**;
-- acceptance label-event: **22/22 applicable non-skipped SUCCESS**;
-- canonical UI preview #21 / run `47314864045`: **SUCCESS**, 9/9 cases, zero page errors/unexpected network;
-- open current-task findings: **0**.
+Task:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-TASK.md`
 
-## Next separate step
+The review must derive its conclusions from current source-of-truth and the implementation itself, not from prior review/correction/coordinator conclusions.
 
-Mira prepares a **new neutral independent whole-feature review assignment** on this same stable exact head.
+## State of other agents
 
-Leva implemented the correction and therefore must not independently review this head. The reviewer must establish PASS/HOLD independently from the current source-of-truth rather than inheriting coordinator conclusions.
+Leva STOP. Lena STOP. Ada STOP. Mira waits for Mark's completed independent result.
 
-No merge/deploy/P6 yet. Leva STOP. Mark STOP pending new assignment. Lena STOP. #373 remains open/draft. Service #369 never merges.
+No merge/deploy/P6 yet. #373 remains open/draft. Service #369 never merges.
