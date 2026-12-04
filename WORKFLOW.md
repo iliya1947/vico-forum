@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — independent HOLD.** Марк завершил проверку A–I на `293c6f6075c6db0266fb5e55f6d070b514e532ce` после coordinator PASS на том же коммите. Следующая — Мира. Задача — проверить весь пакет R4-01–R4-04 и передать подтверждённые исправления одним назначением. [Отчёт и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW-4.md).
+**ChatGPT-control #399 — independent HOLD / coordinator verification complete.** Марк завершил A–I review frozen exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`; Мира independently verified the complete package: **R4-01–R4-04 = 4/4 CONFIRMED current-task defects**, fifth same-class finding not established. No PLAN revision or Stage-6 work. R4-01 old pre-deploy artifact compatibility is excluded from current closure. [Verification](stages/FINAL-INDEPENDENT-REVIEW-4-VERIFY.md). Next separate step: one aggregate correction package and implementer handoff.
 
 ## Назначение
 
@@ -130,3 +130,6 @@ Product discovery завершён до полной концепции-пред
 
 
 61. Final correction 7 coordinator runtime gate on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **COORDINATOR PASS**. Main CI `47244432985` (#10162) SUCCESS. Acceptance was deliberately triggered only after CI completed: one `run:acceptance` event, Manual PR test controls `47245143302` SUCCESS, 21/21 applicable acceptance workflows SUCCESS, opposite CI `47245143497` expected SKIPPED, failures/active zero and label auto-cleared. Forum-control `47245143301` (#72), job `144746405021`, SUCCESS. Log reaches R3 outage/recovery, R2 nonwrite correlation, all A–I markers, `fc-f01-native-attachment-continuation-and-privacy`, `final-read-addressability-and-role-pagination`, `final-positive-canonical-readers-57`, and `original-session-termination`. FC7-01 runtime-closed; FC6 transport correction also remains closed in this successful full run. Frozen exact head rechecked unchanged. Next gate: independent whole-feature review by non-author Ada; Stage 6 inactive.
+
+
+63. Final independent review 4 coordinator verification complete on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **4/4 CONFIRMED** (R4-01 canonical planning args, R4-02 task-status observation correlation, R4-03 global MCP wait budget, R4-04 Super-admin Overview coverage flags). Same-class census found no fifth current-task defect. All four belong to current repository/local v1; none is future/Stage6. No PLAN revision required. Narrowing: compatibility with inspection artifacts created by a pre-correction deployed version is future rollout compatibility and not a mandatory current closure while Stage 6 is inactive. Next separate step is one aggregate correction package; no implementation assignment in this verification subtask.
