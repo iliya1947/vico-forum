@@ -1,4 +1,4 @@
-import type { createMemoryRouter } from "react-router";
+import type { createMemoryRouter, MetaFunction } from "react-router";
 import { rootDocumentLocale } from "../../root-document";
 
 type RouterState = ReturnType<typeof createMemoryRouter>["state"];
@@ -46,32 +46,41 @@ export function createPreviewDocumentAdapter(
     doc.documentElement.lang = locale.lang;
     doc.documentElement.dir = locale.dir;
 
-    const metaMatches = state.matches.map((match) => ({
-      id: match.route.id,
-      pathname: match.pathname,
-      params: match.params,
-      loaderData: state.loaderData[match.route.id],
-      handle: match.route.handle,
-    }));
+    // Framework Meta/Links stop at the rendered error boundary. Every meta
+    // function sees processed parents and its own initially empty meta field.
+    const errors = state.errors;
+    const activeMatches = errors
+      ? state.matches.slice(0, state.matches.findIndex(match => errors[match.route.id] !== undefined) + 1)
+      : state.matches;
+    const error = errors?.[activeMatches.at(-1)?.route.id ?? ""] ?? null;
+    const metaMatches: Parameters<MetaFunction>[0]["matches"] = [];
     let meta: Record<string, unknown>[] = [];
     const links: Record<string, unknown>[] = [];
-    for (const match of state.matches) {
+    for (const match of activeMatches) {
       const module = modules.get(match.route.id);
       if (!module) throw new Error("Document adapter missing matched module: " + match.route.id);
       if (module.links !== undefined) {
         if (typeof module.links !== "function") throw new TypeError("Invalid route links export");
         links.push(...descriptors(module.links(), "links"));
       }
+      const metaMatch: (typeof metaMatches)[number] = {
+        id: match.route.id, pathname: match.pathname, params: match.params,
+        loaderData: state.loaderData[match.route.id], handle: match.route.handle, error, meta: [],
+      };
+      metaMatches.push(metaMatch);
+      let routeMeta = [...meta];
       if (module.meta !== undefined) {
         if (typeof module.meta !== "function") throw new TypeError("Invalid route meta export");
-        meta = descriptors(module.meta({
+        routeMeta = descriptors(module.meta({
           loaderData: state.loaderData[match.route.id],
           params: match.params,
           location: state.location,
           matches: metaMatches,
-          error: state.errors?.[match.route.id],
-        }), "meta");
+          error,
+        }) ?? [], "meta");
       }
+      metaMatch.meta = routeMeta;
+      meta = [...routeMeta];
     }
 
     const created: Element[] = [];

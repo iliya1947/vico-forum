@@ -1,4 +1,4 @@
-import { createPath, matchRoutes, type createMemoryRouter, type To } from "react-router";
+import { createPath, matchRoutes, type createMemoryRouter, type RouteObject, type To } from "react-router";
 import { installBrowserAddress } from "../../browser-address";
 import type { createPagesAddressCodec } from "./pages-address";
 
@@ -7,7 +7,7 @@ type Host = Window & typeof globalThis;
 type PagesCodec = ReturnType<typeof createPagesAddressCodec>;
 
 /** Resolve authored URLs against the virtual document, then use the real route tree. */
-export function previewScreenLinkHref(href: string, address: URL, routes: DataRouter["routes"], toHref: (path: string) => string) {
+export function previewScreenLinkHref(href: string, address: URL, routes: RouteObject[], toHref: (path: string) => string) {
   if (!href || href.startsWith("//") || href.includes("\\")
     || [...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return href;
   let target: URL;
@@ -20,7 +20,14 @@ export function previewScreenLinkHref(href: string, address: URL, routes: DataRo
   const concreteMatch = matches?.some(({ route }) => route.path?.split("/").some(part =>
     part !== "" && part !== "*" && !part.startsWith(":")));
   if (!concreteMatch && /\/[^/]+\.[^/.]+$/u.test(target.pathname)) return href;
-  if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null) return href;
+  // Loader-only navigation aliases declare their document intent in the shared
+  // module handle. Neither an absent component nor an ErrorBoundary identifies
+  // a file/resource route reliably; do not infer intent from a URL or handler.
+  const handle: unknown = leaf?.handle;
+  const documentNavigation = !!handle && typeof handle === "object"
+    && "documentNavigation" in handle && handle.documentNavigation === true;
+  if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null
+    && !documentNavigation) return href;
   return toHref(target.pathname + target.search + target.hash);
 }
 
@@ -88,6 +95,7 @@ export function installPagesLocationAdapter(
   let lastVirtualPath = createPath(router.state.location);
   let lastRouterKey = router.state.location.key;
   let restoringFromBrowser = false;
+  let browserNavigation = 0;
   let disposed = false;
 
   try {
@@ -140,14 +148,15 @@ export function installPagesLocationAdapter(
       console.error("P0_PAGES_INVALID_HISTORY", error);
       return;
     }
-    if (restoringFromBrowser) return;
-    if (target === lastVirtualPath) {
+    if (target === lastVirtualPath && !restoringFromBrowser) {
       notifyAddressChange();
       return;
     }
     restoringFromBrowser = true;
+    const navigation = ++browserNavigation;
     browserScrollKey = historyScrollKey();
     void router.navigate(target, { replace: true }).finally(() => {
+      if (disposed || navigation !== browserNavigation) return;
       restoringFromBrowser = false;
       browserScrollKey = undefined;
       console.info("P0_PAGES_POP", target);

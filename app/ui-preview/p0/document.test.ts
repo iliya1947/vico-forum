@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { rootDocumentLocale } from "../../root-document";
 import { createPreviewDocumentAdapter } from "./document";
+import type { MetaFunction } from "react-router";
 
 type Snapshot = Parameters<ReturnType<typeof createPreviewDocumentAdapter>["sync"]>[0];
 
@@ -116,5 +117,61 @@ describe("shared Framework root document mapping", () => {
     const broken = modules();
     broken.set("routes/topic", { meta: () => ({ title: "not-an-array" }) });
     expect(() => createPreviewDocumentAdapter(broken).sync(state())).toThrow(/Invalid route meta export/);
+  });
+
+  it("evaluates typed shared meta progressively, including inherited parent metadata and an empty current meta", () => {
+    const calls: string[][] = [];
+    const shared: MetaFunction = ({ matches, error }) => {
+      calls.push(matches.map(match => match.id));
+      expect(error).toBeNull();
+      expect(matches.at(-1)?.meta).toEqual([]);
+      expect(matches.every(match => match.error === null)).toBe(true);
+      return [...matches.flatMap(match => match.meta), { title: "Shared metadata" },
+        { "script:ld+json": { "@type": "DiscussionForumPosting", headline: "Shared metadata" } }];
+    };
+    const current = modules();
+    current.set("routes/topic", { meta: shared });
+    current.set("root", { meta: (({ matches }) => {
+      calls.push(matches.map(match => match.id));
+      expect(matches[0]?.meta).toEqual([]);
+      return [{ name: "parent", content: "inherited" }];
+    }) satisfies MetaFunction });
+    createPreviewDocumentAdapter(current).sync(state());
+    expect(calls).toEqual([["root"], ["root", "routes/locale-boundary", "routes/topic"]]);
+    expect(document.title).toBe("Shared metadata");
+    expect(document.querySelector('meta[name="parent"]')?.getAttribute("content")).toBe("inherited");
+    expect(JSON.parse(document.querySelector('script[type="application/ld+json"]')!.textContent!))
+      .toEqual({ "@type": "DiscussionForumPosting", headline: "Shared metadata" });
+  });
+
+  it("limits meta and links to the error boundary and supplies the same error to its parents", () => {
+    const current = modules();
+    const error = new Error("Boundary failed");
+    const snapshot = state();
+    snapshot.errors = { "routes/locale-boundary": error };
+    const rootMeta: MetaFunction = ({ matches, error: actual }) => {
+      expect(actual).toBe(error);
+      expect(matches.map(match => match.id)).toEqual(["root"]);
+      expect(matches[0]?.error).toBe(error);
+      return [{ title: "Error parent" }];
+    };
+    current.set("root", { meta: rootMeta });
+    current.set("routes/locale-boundary", { meta: (({ matches, error: actual }) => {
+      expect(actual).toBe(error);
+      return [...matches.flatMap(match => match.meta), { name: "error", content: "boundary" }];
+    }) satisfies MetaFunction });
+    current.set("routes/topic", { meta: () => { throw new Error("Unrendered route meta ran"); },
+      links: () => { throw new Error("Unrendered route links ran"); } });
+    createPreviewDocumentAdapter(current).sync(snapshot);
+    expect(document.title).toBe("Error parent");
+    expect(document.querySelector('meta[name="error"]')?.getAttribute("content")).toBe("boundary");
+  });
+
+  it("accepts an undefined MetaFunction result as empty metadata", () => {
+    const current = modules();
+    current.set("routes/topic", { meta: (() => undefined) satisfies MetaFunction });
+    createPreviewDocumentAdapter(current).sync(state());
+    expect(document.title).toBe("Fallback document");
+    expect(document.querySelector('meta[name="parent-only"]')).toBeNull();
   });
 });

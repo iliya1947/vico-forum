@@ -31,9 +31,27 @@ def run(repo, browser_path):
             (checkout / "node_modules").symlink_to((repo / "node_modules").resolve(), target_is_directory=True)
             replace_once(checkout / "app/routes.ts",
                          '    route("*", "routes/not-found.ts"),',
-                         '    route("p4-drift", "routes/p4-drift.tsx"),\n    route("*", "routes/not-found.ts"),')
-            (checkout / "app/routes/p4-drift.tsx").write_text('''import { Form, Link, useActionData, useLoaderData } from "react-router";
-export function loader() { return { message: "P4 ordinary route loader" }; }
+                         '    route("p4-drift/:step?", "routes/p4-drift.tsx"),\n    route("*", "routes/not-found.ts"),')
+            # Ordinary shared metadata, not a preview-specific meta implementation.
+            with (checkout / "app/root.tsx").open("a") as root:
+                root.write('\nexport const meta = () => [{ name: "p4-root-meta", content: "shared parent" }];\n')
+            (checkout / "app/routes/p4-drift.tsx").write_text('''import { Form, Link, isRouteErrorResponse, useActionData, useLoaderData, useRouteError, type MetaFunction } from "react-router";
+export const meta: MetaFunction = ({ matches }) => [
+  ...matches.flatMap(match => match.meta),
+  { title: "P4 shared metadata" },
+];
+export const middleware = [async ({ params }: { params: Record<string, string | undefined> }, next: () => Promise<Response>) => {
+  if (params.step === "error") return new Response("Scheduled maintenance", { status: 503 });
+  return next();
+}];
+export async function loader({ params }: { params: Record<string, string | undefined> }) {
+  if (params.step === "b") {
+    console.info("P4_DRIFT_PENDING", params.step);
+    await new Promise(resolve => setTimeout(resolve, 500));
+    console.info("P4_DRIFT_SETTLED", params.step);
+  }
+  return { message: "P4 ordinary route loader", step: params.step ?? "base" };
+}
 export async function action({ request }: { request: Request }) {
   const form = await request.formData();
   return { result: "P4 ordinary route action " + form.get("proof") };
@@ -41,9 +59,18 @@ export async function action({ request }: { request: Request }) {
 export default function DriftRoute() {
   const loaded = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
-  return <main><h1>{loaded.message}</h1><Link to="../topics/p0-preview-topic">P4 relative return</Link>
+  return <main><h1>{loaded.message}</h1><p data-p4-step={loaded.step}>{loaded.step}</p>
+    <Link to="../topics/p0-preview-topic">P4 relative return</Link>
+    <Link to="/en/p4-drift/a#first">Step A</Link>
+    <Link to="/en/p4-drift/b?delay=1#middle">Step B</Link>
+    <Link to="/en/p4-drift/c#last">Step C</Link>
+    <Link to="/en/p4-drift/error">Early middleware error</Link>
     <Form method="post"><input name="proof" defaultValue="from actual form"/><button>Run P4 action</button></Form>
     {result && <p role="status">{result.result}</p>}</main>;
+}
+export function ErrorBoundary() {
+  const error = useRouteError();
+  return <main role="alert">{isRouteErrorResponse(error) ? error.status + " " + error.data : "Unexpected error"}</main>;
 }
 ''')
             replace_once(checkout / "app/forum/topic-watch-control.tsx",
@@ -59,7 +86,7 @@ export default function DriftRoute() {
                          '  if (watchIntent) {',
                          '  if (watchIntent) {\n    return data({ operation: "topicWatch", error: "forbidden" }, { status: 403 });')
             changed = subprocess.check_output(["git", "diff", "--name-only"], cwd=checkout, text=True).splitlines()
-            assert sorted(changed) == sorted(["app/routes.ts", "app/forum/topic-watch-control.tsx",
+            assert sorted(changed) == sorted(["app/routes.ts", "app/root.tsx", "app/forum/topic-watch-control.tsx",
                                               "app/forum/views.tsx", "app/forum/actions.server.ts"]), changed
             # Product route added above is untracked; neither generated route
             # manifest/module list nor preview screens/adapters are edited.
@@ -82,6 +109,8 @@ export default function DriftRoute() {
                     page.locator("a.topic-message-profile-link").first.click()
                     acceptance.path("/en/p4-drift")
                     expect(page.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
+                    expect(page).to_have_title("P4 shared metadata")
+                    expect(page.locator('meta[name="p4-root-meta"]').first).to_have_attribute("content", "shared parent")
                     page.get_by_role("button", name="Run P4 action").click()
                     expect(page.get_by_role("status")).to_have_text("P4 ordinary route action from actual form")
                     page.get_by_role("link", name="P4 relative return").click()
@@ -92,7 +121,29 @@ export default function DriftRoute() {
                     expect(page.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
                     page.reload(wait_until="domcontentloaded")
                     expect(page.get_by_role("heading", name="P4 ordinary route loader")).to_be_visible()
-                    acceptance.finish("shared-button-link-handler-new-route-without-preview-edits")
+                    for direction in ["back", "forward"]:
+                        acceptance.open("/en/p4-drift/a#first")
+                        page.get_by_role("link", name="Step B", exact=True).click()
+                        expect(page.locator("[data-p4-step]")).to_have_text("b")
+                        page.get_by_role("link", name="Step C", exact=True).click()
+                        expect(page.locator("[data-p4-step]")).to_have_text("c")
+                        with page.expect_console_message(predicate=lambda msg: msg.text == "P4_DRIFT_PENDING b"):
+                            page.evaluate("history.back()")
+                        with page.expect_console_message(predicate=lambda msg: msg.text == "P4_DRIFT_SETTLED b"):
+                            page.evaluate("history." + direction + "()")
+                        latest = "a#first" if direction == "back" else "c#last"
+                        acceptance.path("/en/p4-drift/" + latest)
+                        expect(page.locator("[data-p4-step]")).to_have_text(latest[0])
+                        # Confirm the neighboring entry was not overwritten.
+                        page.evaluate("history." + ("forward" if direction == "back" else "back") + "()")
+                        expect(page.locator("[data-p4-step]")).to_have_text("b")
+                        acceptance.path("/en/p4-drift/b?delay=1#middle")
+                    acceptance.open("/en/p4-drift/a")
+                    page.get_by_role("link", name="Early middleware error", exact=True).click()
+                    acceptance.path("/en/p4-drift/error")
+                    expect(page.get_by_role("alert")).to_have_text("503 Scheduled maintenance")
+                    expect(page).to_have_title("P4 shared metadata")
+                    acceptance.finish("shared-route-meta-middleware-overlapping-history-without-preview-edits")
                     acceptance.context.close()
                     print("P4_ANTI_DRIFT " + json.dumps({"changed_product_files": changed,
                           "new_route": "app/routes/p4-drift.tsx", "preview_edits": 0}), flush=True)

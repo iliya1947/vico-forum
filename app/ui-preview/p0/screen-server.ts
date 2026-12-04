@@ -173,13 +173,13 @@ export function createScreenServerPipeline(
     }
     // A server middleware short-circuited or replaced the response. Do not
     // return stale handler data. Redirects must also escape a client delegate.
-    const results = Object.fromEntries(ids.map((id, index) => {
-      const result: DataStrategyResult = {
-        type: redirected ? "error" : "data",
-        result: index === 0 ? response : response.clone(),
-      };
-      return [id, result] as const;
-    }));
+    // Use the same Framework HTTP interpretation as client delegation. A
+    // middleware body has no route payload/context, including a 200 body that
+    // cannot be decoded as route data. Keep response readable for delegates.
+    const parsed = await readScreenServerResult({ results: {}, response: response.clone() }, ids[0]!, args.request.method);
+    const result: DataStrategyResult = parsed.result.type === "data" && parsed.status !== undefined
+      ? { type: "data", result: data(parsed.result.result, parsed.status) } : parsed.result;
+    const results = Object.fromEntries(ids.map(id => [id, result]));
     return { results, response };
   };
 }

@@ -6,6 +6,9 @@ import { ForumStorageUnavailableError } from "../../db/forum-storage-error";
 import { ForumRouteError } from "../forum/ui";
 export { headers, meta } from "./admin";
 
+// Preserve document navigation semantics for the guarded compatibility alias.
+export const handle = { documentNavigation: true };
+
 /** Old AP09 detail is a guarded compatibility entry, never a second user-detail page. */
 export async function loader({ params, context }: {
   params: { locale?: string; userId?: string }; context: RouterContextProvider;

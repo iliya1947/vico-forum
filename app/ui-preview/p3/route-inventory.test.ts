@@ -17,6 +17,8 @@ import { requestAttemptCollectorContext } from "../../observability/attempt-coll
 import { draftAttachmentReference, publishedAttachmentReference } from "../../forum/attachment-url";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
 import { createP3ResourceDownload } from "./resource-download";
+import { previewScreenLinkHref } from "../p0/pages-location";
+import { createPagesAddressCodec } from "../p0/pages-address";
 
 const manifest = createPreviewRouteManifest(routeConfig, resolve(process.cwd(), "app"));
 function flatten(route: PreviewRouteDescriptor): PreviewRouteDescriptor[] {
@@ -69,6 +71,19 @@ function post(path: string, fields: Record<string, string>): Request {
 }
 
 describe("P3 source-driven route-entry inventory", () => {
+  it.each(["/en/posts/preview-review-post/edit", "/en/admin/users/p0-preview-user"])(
+    "presents the real guarded navigation alias as a Pages-safe link: %s", path => {
+      const codec = createPagesAddressCodec(new URL(origin + "/project/"), {
+        actor: "p0-preview-user", scenario: "default", initialPath: "/en",
+      });
+      const href = previewScreenLinkHref(path, new URL(origin + "/en"), screenAdapter.routes, codec.href);
+      expect(new URL(href, origin).pathname).toBe("/project/");
+      expect(codec.fromUrl(new URL(href, origin))).toBe(path);
+      const file = "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post";
+      expect(previewScreenLinkHref(file, new URL(origin + "/en"), screenAdapter.routes, codec.href)).toBe(file);
+    },
+  );
+
   it("has exactly one representative probe for every generated route ID", () => {
     expect(P3_ROUTE_PROBES.map(row => row.id).sort()).toEqual(descriptors.map(row => row.id).sort());
     expect(new Set(P3_ROUTE_PROBES.map(row => row.id)).size).toBe(P3_ROUTE_PROBES.length);

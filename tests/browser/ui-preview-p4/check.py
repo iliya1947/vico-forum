@@ -6,7 +6,7 @@ init script only observes native resources and transport cleanup.
 import argparse
 import json
 from pathlib import Path
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -252,6 +252,40 @@ class Acceptance:
             expect(watch).to_be_enabled()
             assert self.page.evaluate("document.documentElement.scrollWidth <= innerWidth + 1"), (locale, width)
         self.finish("en-ru-he-mobile-rtl-real-watch-form")
+
+    def redirect_aliases(self):
+        cases = [
+            ("member", "/en/posts/preview-review-post/edit",
+             "/en/topics/preview-review-topic?editPost=preview-review-post#post-preview-review-post"),
+            ("owner", "/en/admin/users/p0-preview-user", "/en/users/p0-preview-user"),
+        ]
+        for actor, alias, destination in cases:
+            self.open(actor=actor)
+            form = self.page.locator("form.topic-reply-form")
+            form.locator("textarea#reply-body").fill("[Open guarded alias](" + alias + ")")
+            form.get_by_role("button", name="Post reply", exact=True).click()
+            link = self.page.locator("li[id^=post-]").last.get_by_role("link", name="Open guarded alias", exact=True)
+            expect(link).to_be_visible()
+            href = link.get_attribute("href")
+            assert urlsplit(href).path == urlsplit(self.base).path, href
+            assert parse_qs(urlsplit(href).query)["path"] == [alias], href
+            self.assert_build_key(href)
+            # Native click and middle-click both open a Pages-safe new document.
+            for button in ["left", "middle"]:
+                with self.context.expect_page() as event:
+                    link.click(button=button)
+                tab = event.value
+                self.path(destination, tab)
+                expect(tab.locator("main")).to_be_visible()
+                tab.close()
+            # Copy/paste uses the exact authored link's public href.
+            copied = self.context.new_page()
+            response = copied.goto(urljoin(self.base, href))
+            assert response and response.status == 200
+            self.path(destination, copied)
+            expect(copied.locator("main")).to_be_visible()
+            copied.close()
+        self.finish("guarded-redirect-alias-click-copy-new-tab")
 
     def editor_attachments(self):
         self.open()
@@ -521,6 +555,7 @@ class Acceptance:
             self.cached_document_history()
             self.locale_mobile()
             self.editor_attachments()
+            self.redirect_aliases()
             self.auth_private_owner()
             self.complaints()
             self.faults_and_cleanup()
