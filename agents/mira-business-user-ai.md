@@ -433,3 +433,16 @@ Frozen #403: `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`.
 2. Under the direct owner rule, Business-Мира does not classify any of them independently.
 3. All four were sent together to Business-Лёва in #400 comment `7403613287` for separate current-v1 defect/non-defect verdicts and minimal closure only if confirmed.
 4. Until that qualification: no correction assignment, no code change, no new runtime gate. Merge remains blocked by unresolved independent HOLD.
+
+
+## Review 7 — confirmed post-CAS FC-I01 residual / correction assigned
+
+Exact #403 base: `71880f6bf693e6c99519ad8512e63b79570cf267`.
+
+1. Review 7 found one potential same-class midnight seam after the original independent correction. Per owner rule, Business-Мира did not classify it independently.
+2. Business-Лёва qualified `startDispatch before midnight → final egress fence crosses 00:00 → physical binding.run after midnight` as a **current v1 defect (A), residual of the same FC-I01 family**. It is not a new independent fifth finding and not Stage-6 work.
+3. Actual WorkersAiProvider + WorkersAiAdmissionStore + real PG17 evidence: 2 query/document counterexamples / 6 controls. Full report: `stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md`.
+4. Review 7 decision: **HOLD** solely on that residual. FC-I02/I03/I04 remain source-clean and are not reopened.
+5. One bounded correction is assigned to Business-Лёва: `stages/user-ai/FINAL-FCI01-POST-CAS-CORRECTION.md`. Preserve before-CAS rejection, final current source/authority fence, daily/purpose/user/call/translation-reserve/concurrency limits, unknown outcome, owner/dedupe and no-refund.
+6. No coordinator CI/acceptance before a new stable head reaches SOURCE-CLEAN. After coordinator PASS, Марк repeats the independent whole-feature review.
+7. Current main `973f808146b25559d1f1f04fb8b51bf538dbebe8` differs from the prior User AI review baseline only by the shared logic journal.
