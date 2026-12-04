@@ -52,20 +52,18 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — F02-R2 correction и повторная assembled author самопроверка завершены. Новый stable #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d` передан Business-Мире на whole-feature review. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+1. **User AI / Vico Consultant** — на frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d` Лёва по запросу Миры подтвердил узкий late-fallback D-31 defect: здоровый no-hit `1→0` заканчивается Search-only без доступного creation path. Home-only сам по себе потерю пути не доказывает. [Квалификация / endpoint evidence / границы](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md). Следующая — Business-Мира: учесть в assembled review и едином correction package; implementation не менялся.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — correction 4 / stable author handoff
+## User AI — late-fallback qualification / следующий шаг Миры
 
-- Единственный implementation merge target — **#403**, `feature/user-ai-u1`, draft, stable exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**; 103 commits / 137 cumulative paths. Current main during author verification — **`9cbe6e29471d9ad0239b8996380a484339201bc0`**.
-- После [квалификации владельцу](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md) Лёва исправил весь **FINAL-F02-R2** одним aggregate commit / 6 paths и повторил assembled U1–U6 source/contract/blast-radius самопроверку. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
-- Пустая category исключается из placement; существующие native Help/одно уточнение сохраняют usable next step. `1→0` до final snapshot отбрасывает старую карточку; `2→1` остаётся допустимым. Native help-ask/new-topic navigation проверяет тот же predicate. Explicit empty-category browse и permission/AP-10 denial сохранены.
-- F01-R1/F03/F04/F05/F06/F07-R1, source-closed в [review 4](stages/user-ai/FINAL-COORDINATOR-REVIEW-4.md), не менялись. Review-4 HOLD относится к прежнему `d9c5011`; coordinator closure нового head ещё нет.
-- Local author evidence: unit **3611**, PostgreSQL **2158**, U2 **15/15**, U4/U5/U6 и final types/lint/schema check/production build **PASS**. Baseline 22 unit counterexamples и canonical last-section-move PG failure воспроизведены; controls/new source PASS. Initial fixture/assertion diagnostics и внешние limits раскрыты в отчёте.
-- **Следующая — Business-Мира:** весь assembled exact-head review против then-current main. Только SOURCE-CLEAN разрешает coordinator runtime; затем independent whole-feature reviewer-неавтор. GitHub CI/acceptance автор не запускал и не анализировал; Лёва как автор не eligible для independent review.
-- Implementation до нового correction package frozen. #406/#410/#414/#416/#419 closed/superseded; Stage 6, Task #1/#3 и final permanent docs PR отдельно.
+- Implementation #403 `feature/user-ai-u1`, draft, frozen exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**; 103 commits / 137 paths. Correction 4 author evidence остаётся в [отчёте](stages/user-ai/FINAL-AUTHOR-RESULT.md), но полнота generic fallback больше не считается доказанной.
+- По [запросу Миры](https://github.com/iliya1947/vico-forum/pull/400#issuecomment-7395387605) Лёва дал [квалификацию / controlled endpoint evidence / limits](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md): **дефект** здоровой no-hit `1→0` → Search-only ветки. Final snapshot уже даёт Help/create, endpoint его теряет. F01 currentness не отменяет применимый D-31. Home сам по себе не доказывает потерю пути: native Home содержит Help browse link.
+- Новый correction не выполнялся, finding ID/package автор не назначал. Current main при квалификации — `f40bc6e76cad778b2cf768e22d03c7d269beae61`; после author main `9cbe6e2` одна log-only строка, product/runtime не менялся. Ошибка прежнего author вывода зафиксирована в обоих журналах.
+- **Следующая — Business-Мира:** учесть квалификацию, завершить доступный assembled U1–U6 source/contract/blast-radius review и сформировать единый correction package. Текущий head нельзя считать SOURCE-CLEAN по предыдущему handoff. Только SOURCE-CLEAN разрешает coordinator runtime; затем independent whole-feature reviewer-неавтор.
+- Implementation frozen до нового package. GitHub CI/acceptance Лёва не запускал и не анализировал. #406/#410/#414/#416/#419 closed/superseded; Stage 6, Task #1/#3 и final permanent docs PR отдельно.
 
 
 ## Зафиксированные три направления AI-блока
@@ -76,7 +74,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: исправление F02-R2 завершено, stable #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d` передан Business-Мире. Новый whole-feature coordinator review/runtime ещё не выполнен. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md). Task #1/#3 remain separate.
+User AI: frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`; [late-fallback qualification](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md) подтвердила узкий D-31 defect. Следующая — Business-Мира для учёта в source review и едином correction package. Task #1/#3 remain separate.
 
 
 ## Admin/Moderation AI — product concept

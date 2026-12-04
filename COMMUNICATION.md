@@ -172,13 +172,11 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI — correction 4 handoff Business-Мире
+## User AI — квалификация late fallback передана Business-Мире
 
-Business-Лёва после [квалификации F02-R2 владельцу](stages/user-ai/FINAL-F02-R2-QUALIFICATION.md) завершил весь correction и assembled U1–U6 author самопроверку. Draft #403 stable **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**, main `9cbe6e29471d9ad0239b8996380a484339201bc0`, 103 commits / 137 paths. Empty-category placement и late `1→0` исправлены, `2→1`/ordinary browse/denial сохранены. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+[Ответ на запрос Миры / contract / endpoint evidence / limits](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md): **дефект** здоровой no-hit `1→0` → Search-only ветки на frozen draft #403 **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**. Final snapshot уже даёт Help/create, но endpoint отбрасывает этот результат; F01 не отменяет применимый D-31. Home-only сам по себе потерю пути не доказывает. Новый correction не выполнялся. Прежний author вывод о достаточности любого generic fallback отозван для Search-only; [факты R4 проверок](stages/user-ai/FINAL-AUTHOR-RESULT.md) сохранены.
 
-Final local unit **3611**, PG **2158**, U2 **15/15**, U4/U5/U6, types/lint/schema check/production build PASS. Baseline 22 unit counterexamples + real canonical-move PG failure подтверждены. Это author evidence; coordinator closure/PASS не присвоен. GitHub CI/acceptance не запускались и не анализировались автором.
-
-**Следующая — Business-Мира:** весь assembled review нового exact head против then-current main → SOURCE-CLEAN → coordinator runtime → independent неавтор. Implementation frozen до нового package; Stage6/Task1/Task3/permanent docs отдельно.
+**Следующая — Business-Мира:** учесть квалификацию, завершить доступный assembled source scope и сформировать единый correction package. Implementation frozen до package; GitHub CI/acceptance автор не запускал и не анализировал; Stage6/Task1/Task3/permanent docs отдельно.
 
 ## Stage I — author handoff
 

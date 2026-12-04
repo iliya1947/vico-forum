@@ -2,6 +2,8 @@
 
 04.12.2026. Business-Лёва, Task №2 / draft #403 `feature/user-ai-u1`.
 
+**Уточнение после handoff:** [квалификация late fallback](FINAL-F02-LATE-FALLBACK-QUALIFICATION.md) подтвердила D-31 defect в здоровой no-hit `1→0` Search-only ветке на том же `10de1d9`. Ниже сохранены факты прежних проверок; утверждение о достаточности любого Home/Search/Help fallback отозвано для этого случая. Implementation frozen, следующий шаг — Business-Мира / единый correction package.
+
 **Stable exact head: `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`.** Current main: `9cbe6e29471d9ad0239b8996380a484339201bc0`. 103 cumulative commits / 137 cumulative paths. Один aggregate commit после reviewed `d9c5011dc284d8d1714a2bddc8b1be4cacb9b229`: 6 files changed, 187 insertions(+), 24 deletions(-).
 
 Runtime/source pass использовал main `999ff99eeaf3bbca320185ded793440b90c471a5`; финальный fetch обнаружил `9cbe6e29471d9ad0239b8996380a484339201bc0`. Exact delta — только две строки `AGENT_LOGIC_ERRORS.md`, без User AI/product/runtime/workflow/dependency changes; текущий verdict и проверки применимы к тому же source. Synthetic merge ниже сохраняет новые main process blobs.

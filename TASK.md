@@ -57,6 +57,7 @@
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
 4. Stacked U1→U6 принят по этапам и собран в первый implementation PR **#403**, `feature/user-ai-u1`. После квалификации владельцу и review-4 HOLD на `d9c5011` Business-Лёва исправил весь F02-R2 и повторил assembled author самопроверку. Новый stable exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`** (103 commits / 137 paths), main `9cbe6e29471d9ad0239b8996380a484339201bc0`. Следующая — Business-Мира для нового whole-feature review; coordinator/independent PASS нового head ещё нет. Intermediate PRs closed/superseded. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+   Актуальное уточнение того же head: [late-fallback qualification](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md) подтвердила D-31 defect здоровой no-hit `1→0` → Search-only ветки; полная достаточность generic fallback отозвана. Implementation frozen; Business-Мира учитывает это в source review и едином correction package.
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:
