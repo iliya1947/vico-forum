@@ -2581,9 +2581,17 @@ def run():
             assert infrastructure["source"] == "placeholder" and infrastructure["coverage"] == "partial"
             assert infrastructure["projection"] == {"area": "infrastructure", "state": "placeholder", "measures": []}
             reset_introspection_budget()
-            super_overview = completed_tool("read_super_admin_overview", {})["result"]
+            super_receipt = completed_tool("read_super_admin_overview", {})
+            Draft202012Validator(all_by_name["read_super_admin_overview"]["outputSchema"]).validate(super_receipt)
+            super_overview = super_receipt["result"]
             assert super_overview["source"] == "combined" and super_overview["coverage"] in ("complete", "partial")
-            areas = {a["area"]: a for a in super_overview["projection"]["areas"]}
+            overview_projection = super_overview["projection"]
+            assert isinstance(overview_projection["recentUnavailable"], bool)
+            assert isinstance(overview_projection["sampleCoverageUnavailable"], bool)
+            if overview_projection["recentUnavailable"] or overview_projection["sampleCoverageUnavailable"]:
+                assert super_overview["coverage"] == "partial"
+            assert "recent" not in overview_projection and "samples" not in overview_projection
+            areas = {a["area"]: a for a in overview_projection["areas"]}
             assert set(areas) == {"system", "accounts", "security", "forum", "localization", "notifications", "files",
                 "administration", "moderation", "background", "data", "integrations", "infrastructure"}
             assert areas["infrastructure"]["status"] == "placeholder"
