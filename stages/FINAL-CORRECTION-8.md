@@ -148,3 +148,18 @@ Stable #399 head **`f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`**; correction base
 
 **Handoff:** Мира — whole-feature source/blast-radius review of #399 at `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`, followed by coordinator runtime only after its independent source closure, then independent non-author review. No intermediate handoff.
 
+
+
+## Coordinator source/blast-radius review — SOURCE-CLEAN
+
+Мира independently reviewed stable #399 exact **`f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`** against correction base `293c6f6075c6db0266fb5e55f6d070b514e532ce` and current main **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**.
+
+**Verdict: SOURCE-CLEAN.** No remaining confirmed current-task defect found in R4-01–R4-04 or the reviewed same-class/cross-consumer blast radius.
+
+- **R4-01:** verified all seven forum argument families from closed input → native-equivalent normalization → inspection/public artifact → duplicate identity → immutable manifest decoder → canonical execution/causal receipt. Noncanonical persisted forms are rejected. Existing account/complaint/structure normalization is preserved.
+- **R4-02:** verified registration-before-progress, stable UUID/digest identity, immutable observation kind, fresh grant/permission checks, cursor binding, expiry/retention, and exclusion from GitHub accept/recovery/claim. Task-progress observation cannot dispatch or re-dispatch a command. Unchanged consumers were checked for the new page-level `requestId`.
+- **R4-03:** verified the shared local adapter wait helper and every connected call/status path. The absolute 8s budget bounds initial delivery, polling sleep/status, recovery and same-ID redelivery; ambiguous timeout preserves the last proven state/correlation and does not start a fresh mutation. This remains repository/local acceptance only, not live Site timing evidence.
+- **R4-04:** verified native `recentUnavailable` / `sampleCoverageUnavailable` → explicit model-facing booleans → page partial coverage. Raw recent History and retained sample rows remain excluded; other monitor schemas are unchanged.
+- **Preservation:** FC5/FC6/FC7 regions, Owner/session/grant/AP-10, replay/stale/unknown/privacy, receipt publication, page GitHub cost ceiling, migrations, dependencies and production configuration were not weakened or expanded.
+
+Exact #399 head and main were rechecked unchanged at verdict time. **CI/acceptance not run here.** Next separate gate is coordinator runtime on the same exact head. Stage 6 inactive.
