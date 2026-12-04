@@ -138,3 +138,11 @@ Product discovery завершён до полной концепции-пред
 ## User AI — retrospective finding audit завершён
 
 По поручению владельца Business-Лёва завершил [ретроспективный аудит](stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md), не меняя frozen #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`. Полный census 16 families: A9 / B4 / C1 / D1 / E1; current defects A+B=13. Для обязательных 10: A6 / B1 / C1 / D1 / E1. Non-current C/D/E: два обязательных code-correction (U6-F01 scope cleanup, U6-F02 future bridge hardening) и один qualification-only (moreHref). Исторические источники/назначения и границы — в отчёте. #403 по-прежнему ожидает independent review Марка; аудит его не заменяет.
+
+
+## User AI — independent HOLD / qualification pending
+
+- Frozen implementation remains #403 **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.
+- Марк завершил independent whole-feature review U1–U6: **HOLD**, но передал **4 воспроизведённых наблюдения**, а не автоматически подтверждённые defects. [Independent review](stages/user-ai/FINAL-INDEPENDENT-REVIEW.md).
+- По прямому owner rule Business-Мира **не квалифицирует** эти наблюдения самостоятельно. Все четыре одним пакетом переданы Business-Лёве в #400 comment **7403613287** для отдельных verdict `дефект / не дефект` + current-contract reasoning.
+- До квалификации Лёвы: no correction package, no implementation change, no CI/acceptance rerun, no Stage 6. Independent HOLD remains unresolved, owner merge blocked.
