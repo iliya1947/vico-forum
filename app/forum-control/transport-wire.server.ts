@@ -3,6 +3,8 @@ import { isValidInspectionInput } from "./inspection-tool-contract";
 import { isWriteToolName } from "./write-tool-contract";
 import { sha256Text } from "../localization/fingerprint";
 
+export const forumControlRequestByteLimit = 65536;
+
 /** Stage B wire boundaries. A parsed envelope is not an authorization grant. */
 export class InvalidTransportInput extends Error {
   constructor() { super("Invalid forum control transport input"); this.name = "InvalidTransportInput"; }
@@ -133,7 +135,7 @@ export function isReadTransportRequest(value: unknown): value is ReadTransportRe
 
 export async function parseReadRequest(request: Request): Promise<ReadTransportRequest> {
   if (!isJsonPost(request)) throw new InvalidTransportInput();
-  const body = decodeTransportJson(await readBoundedBody(request, 65536));
+  const body = decodeTransportJson(await readBoundedBody(request, forumControlRequestByteLimit));
   if (!isReadTransportRequest(body)) throw new InvalidTransportInput();
   return body;
 }
