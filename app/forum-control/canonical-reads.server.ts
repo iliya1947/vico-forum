@@ -413,11 +413,15 @@ export function createCanonicalReads(config: ControlReadConfig) {
       const value = await createHyperdriveOwnerOverview(db, config.localizationConnectionString, owner, config.mode ?? "local", config.integrationFacts, () => null).readCurrent();
       const monitors = flattenMonitors("overview", {
         figures: value.areas.map(area => ({ area: area.area, figures: area.figures.slice(0, 3) })),
-        recording: value.recording, recentUnavailable: value.recentUnavailable, terminalCoverage: value.terminalCoverage,
+        recording: value.recording, terminalCoverage: value.terminalCoverage,
       });
       const summary = monitors.value as Record<string, unknown>;
-      return { ...monitors, value: { ...summary, areas: value.areas.map(({area, status, sources}) => ({ area, status, sources })) },
-        source: "combined", partial: monitors.partial ||
+      // Explicit native coverage facts, not recent History content or sample
+      // rows. Keep them outside the generic sensitive-key/measure filter.
+      return { ...monitors, value: { ...summary,
+        recentUnavailable: value.recentUnavailable, sampleCoverageUnavailable: value.sampleCoverageUnavailable,
+        areas: value.areas.map(({area, status, sources}) => ({ area, status, sources })) },
+        source: "combined", partial: monitors.partial || value.recentUnavailable || value.sampleCoverageUnavailable ||
           value.areas.some(area => area.figures.length > 3 || area.status === "partial" || area.status === "unavailable") };
     },
     read_monitor_system: async () => flattenMonitors("system", await system.readSystem()),
