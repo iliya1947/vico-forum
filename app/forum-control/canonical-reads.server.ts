@@ -10,7 +10,7 @@ import { requireAdminActorAccess } from "../admin/access.server";
 import { parseHistoryCursor } from "../admin/history.server";
 import { hiddenQueueQuery } from "../admin/visibility-queue-path";
 import { parseOwnerHistoryQuery } from "../super-admin/history-query.server";
-import { complaintId, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
+import { COMPLAINT_MAX_PAGE_INDEX, complaintId, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
 import type { PermissionKey } from "../authorization/catalog";
 import type { IntegrationRuntimeFacts } from "../observability/integration-runtime";
 import { createHyperdriveAdminForum } from "../../db/hyperdrive-admin-forum";
@@ -155,6 +155,28 @@ const numberPage = (value: unknown): number => {
   if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 10000) throw invalidCursor();
   return Number(value);
 };
+/** Complaints expose one-based pages, independent of the native zero-based
+ * service. An omitted page is the first page; never coerce arbitrary input. */
+function complaintPageIndex(value: unknown): number {
+  if (value === undefined) return 0;
+  if (typeof value !== "number" || !Number.isSafeInteger(value) ||
+      value < 1 || value > COMPLAINT_MAX_PAGE_INDEX + 1) throw invalidCursor();
+  return value - 1;
+}
+function publishComplaintPage<T extends { page: number; hasMore: boolean }>(native: T) {
+  const pageLimitReached = native.page === COMPLAINT_MAX_PAGE_INDEX && native.hasMore;
+  return { ...native, page: native.page + 1, hasMore: native.hasMore && !pageLimitReached, pageLimitReached };
+}
+function complaintPage<T extends { page: number; hasMore: boolean }>(native: T): Page {
+  const value = publishComplaintPage(native);
+  return { value, partial: value.pageLimitReached };
+}
+function publishComplaintReview(native: import("../../app/complaints/review-contract").ReviewCase) {
+  const reports = publishComplaintPage(native.reports), notes = publishComplaintPage(native.notes);
+  const evidence = publishComplaintPage(native.evidence), context = publishComplaintPage(native.context);
+  return { value: { ...native, reports, notes, evidence, context },
+    partial: [reports, notes, evidence, context].some(page => page.pageLimitReached) };
+}
 function textCursor(value: unknown): string | undefined {
   if (value === undefined || typeof value === "string") return value;
   throw invalidCursor();
@@ -379,19 +401,23 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return { ...resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
         sessions || history.next ? { sessions, history: history.next } : null), partial: hasKnownHistoryGap(history.coverage) };
     },
-    list_complaint_cases: async (actor, args) => resultPage(await queue.readQueue(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
+    list_complaint_cases: async (actor, args) => complaintPage(await queue.readQueue(actor, complaintPageIndex(args.page))),
     read_complaint_triage: async (actor, args) => resultPage(await queue.readTriage(actor, complaintId(args.caseId))),
-    read_complaint_review: async (actor, args) => resultPage(await review.read(actor, complaintId(args.caseId), reviewPages(args))),
+    read_complaint_review: async (actor, args) => publishComplaintReview(await review.read(actor, complaintId(args.caseId), reviewPages(args))),
     read_complaint_context: async (actor, args) => resultPage(await review.context(actor, complaintId(args.caseId), complaintId(args.postId))),
     read_complaint_evidence: async (actor, args) => {
       const [id, asset] = [complaintId(args.caseId), complaintId(args.attachmentId)];
       const { fileName, byteSize } = await review.evidence(actor, id, asset);
       return resultPage({ id: asset, fileName, byteSize, path: "/en/attention/complaints/" + encodeURIComponent(id) + "/evidence/" + encodeURIComponent(asset) });
     },
-    list_resolved_complaints: async (actor, args) => resultPage(await queue.readResolvedHistory(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
-    read_complaint_history: async (actor, args) => resultPage(await queue.readHistoryTimeline(actor, complaintId(args.caseId), numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
-    list_pending_complaint_appeals: async (actor, args) => resultPage(await appeal.pendingQueue(actor, numberPage(args.page === undefined ? 0 : Number(args.page) - 1))),
-    read_complaint_appeal: async (actor, args) => resultPage(await appeal.review(actor, complaintId(args.caseId), complaintId(args.appealId), reviewPages(args))),
+    list_resolved_complaints: async (actor, args) => complaintPage(await queue.readResolvedHistory(actor, complaintPageIndex(args.page))),
+    read_complaint_history: async (actor, args) => complaintPage(await queue.readHistoryTimeline(actor, complaintId(args.caseId), complaintPageIndex(args.page))),
+    list_pending_complaint_appeals: async (actor, args) => complaintPage(await appeal.pendingQueue(actor, complaintPageIndex(args.page))),
+    read_complaint_appeal: async (actor, args) => {
+      const native = await appeal.review(actor, complaintId(args.caseId), complaintId(args.appealId), reviewPages(args));
+      const review = publishComplaintReview(native.caseReview);
+      return { value: { ...native, caseReview: review.value }, partial: review.partial };
+    },
     read_complaint_appeal_context: async (actor, args) => resultPage(await appeal.context(actor, complaintId(args.caseId), complaintId(args.appealId), complaintId(args.postId))),
     read_complaint_appeal_evidence: async (actor, args) => {
       const [id, aid, asset] = [complaintId(args.caseId), complaintId(args.appealId), complaintId(args.attachmentId)];
@@ -490,7 +516,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
     return { ...resultPage(page, page.next), partial: hasKnownHistoryGap(page.coverage) };
   }
   function reviewPages(args: Args) {
-    const index = (key: string) => numberPage(args[key] === undefined ? 0 : Number(args[key]) - 1);
+    const index = (key: string) => complaintPageIndex(args[key]);
     return { reports: index("reports"), notes: index("notes"), evidence: index("evidence"), context: index("context") };
   }
   return {
