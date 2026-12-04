@@ -56,3 +56,10 @@ Coordinator runtime on the same exact head:
 Результат записать в этот файл и коротко передать в service PR #400.
 
 Следующая после результата Ады — Мира: при PASS owner merge gate #399; при HOLD coordinator verification/routing aggregate correction package.
+
+
+## Main drift check
+
+Coordinator source review начался при main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`; к independent handoff main = `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
+
+Direct compare: ровно 1 commit / 1 changed file — `AGENT_LOGIC_ERRORS.md` (+1 line). Implementation source, task/product contracts and `AGENTS.md` не изменились. Coordinator PASS therefore remains applicable to frozen #399 exact head; Ada nevertheless reviews against current main as required.
