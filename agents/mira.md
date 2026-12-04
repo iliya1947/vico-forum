@@ -140,3 +140,6 @@
 
 
 69. Independent review 5 handoff: Mark assigned fresh whole-feature A–I review on frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`, main `973f808146b25559d1f1f04fb8b51bf538dbebe8`. Neutral task file `stages/FINAL-INDEPENDENT-REVIEW-5.md`; no expected findings supplied, no implementation/CI/acceptance action. Await Mark aggregate PASS/HOLD, then independently verify/routе.
+
+
+70. Independent review 5 verification on #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`: R5-01–R5-04 independently qualified **4/4 current-task**, future-only 0, no fifth finding after same-class census. R5-01 model History projections erase permitted semantic values/context; R5-02 Complaint one-based input vs zero-based native output across all page consumers; R5-03 connected.additional pre-validation hole turns known HTTP 400 into false outcome-unknown; R5-04 structure IDs use inconsistent code-point vs UTF-16 length units across preparation/registration/receipt identity. No PLAN revision/Stage6, no implementation/CI. Next separate step: aggregate correction package + implementer handoff.
