@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 9 / HOLD, assigned to Лена.** Frozen failing head `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`; coordinator CI `47299664012` completed FAILURE in both jobs. Full available census found two current-task root causes: FC9-01 R4-04 typed regression does not compile; FC9-02 R4-01 stale manual persisted-manifest fixture class causes 3 deterministic database failures. Acceptance was not triggered. Current main `6804f7c279e54f82b4c310e04e9e7f6ec2883212` unchanged. [Correction package](stages/FINAL-CORRECTION-9.md). Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 9 / AUTHOR COMPLETE, coordinator review pending.** Stable exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`: FC9-01/FC9-02 corrected in two test files; author source/blast-radius census complete. [Aggregate author result](stages/FINAL-CORRECTION-9.md#aggregate-author-result--author-complete). #399 remains HOLD until coordinator and independent reviews. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена (ChatGPT-control).** Выполнить единый Final correction 9 package на #399, сделать same-class census и передать один stable exact head. После handoff — Мира: fresh source/blast-radius review; CI только после SOURCE-CLEAN, acceptance только после CI SUCCESS. [Final correction 9](stages/FINAL-CORRECTION-9.md). Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control).** Fresh whole-feature source/blast-radius review stable #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`; CI only after SOURCE-CLEAN; acceptance only after CI SUCCESS. [Final correction 9 author result](stages/FINAL-CORRECTION-9.md#aggregate-author-result--author-complete). Stage 6 inactive.
 
 
 ## Независимая финальная проверка
