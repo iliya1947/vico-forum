@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 6 / author handoff to Мира.** Stable exact candidate `50d787685748c40a881979b7ced53b3330f1306e`. Confirmed local HTTP/1.0 / pinned KJ connection-reuse protocol mismatch corrected by explicit Connection: close in common Python reply. Source/blast-radius self-check and focused local socket primitive complete; historical failure causality and full pinned runtime remain unverified. Only check.py (+3/-0). [Correction and evidence](stages/FINAL-CORRECTION-6.md). Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 6 / coordinator SOURCE-CLEAN.** Stable exact `50d787685748c40a881979b7ced53b3330f1306e`. Correction delta is one commit / one path `tests/browser/forum-control/check.py` (+3/-0): the local GitHub fixture now explicitly sends `Connection: close`, matching its existing HTTP/1.0 close-after-reply behavior. Independent pinned-source review confirmed the relevant CPython and KJ/workerd connection lifecycle; no production/domain source, timeout, assertion, fault flag, recovery semantic or acceptance route changed. Historical socket reuse was not packet-captured, but the source-level mismatch is real and explains the observed between-calls stall class. Current main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc` differs from the package baseline only in `AGENT_LOGIC_ERRORS.md`. Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Fresh whole-feature source/blast-radius review exact `50d787685748c40a881979b7ced53b3330f1306e`, then applicable coordinator runtime only after SOURCE-CLEAN. If the same-class failure persists, obtain bounded secret-safe per-hop evidence rather than blind reruns or speculative workarounds. No author CI/browser/connected acceptance; Stage 6 inactive.
+**Следующая — Мира.** Coordinator runtime gate on unchanged exact `50d787685748c40a881979b7ced53b3330f1306e`: run applicable `run:ci` + `run:acceptance`, inspect the complete census, and specifically verify the full Forum-control flow no longer strands a registered row. If the same-class failure persists, stop and obtain bounded secret-safe per-hop evidence instead of another blind rerun. Stage 6 inactive.
 
 
 ## Независимая финальная проверка
