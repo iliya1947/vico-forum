@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 8 / coordinator SOURCE-CLEAN.** Stable exact head `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`; Mira completed the full correction source/blast-radius review of R4-01–R4-04 and all changed/cross-consumer paths. No remaining confirmed current-task defect found. Current main `6804f7c279e54f82b4c310e04e9e7f6ec2883212` unchanged. Next separate gate: coordinator runtime (CI → applicable acceptance) on this exact head only; Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 9 / HOLD, assigned to Лена.** Frozen failing head `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`; coordinator CI `47299664012` completed FAILURE in both jobs. Full available census found two current-task root causes: FC9-01 R4-04 typed regression does not compile; FC9-02 R4-01 stale manual persisted-manifest fixture class causes 3 deterministic database failures. Acceptance was not triggered. Current main `6804f7c279e54f82b4c310e04e9e7f6ec2883212` unchanged. [Correction package](stages/FINAL-CORRECTION-9.md). Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Whole-feature coordinator source/blast-radius review stable #399 `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927` against current main and accepted scope; CI/acceptance only after SOURCE-CLEAN. Then independent reviewer on same stable head. [Correction 8 author result and limits](stages/FINAL-CORRECTION-8.md#final-aggregate-author-result--ready-for-coordinator-source-review). Stage 6 inactive.
+**Следующая — Лена (ChatGPT-control).** Выполнить единый Final correction 9 package на #399, сделать same-class census и передать один stable exact head. После handoff — Мира: fresh source/blast-radius review; CI только после SOURCE-CLEAN, acceptance только после CI SUCCESS. [Final correction 9](stages/FINAL-CORRECTION-9.md). Stage 6 inactive.
 
 
 ## Независимая финальная проверка
@@ -169,3 +169,6 @@ Product discovery завершён до полной концепции-пред
 - [Full author evidence, differential baseline, inventory, census, limits](stages/user-ai/FINAL-AUTHOR-RESULT.md). Первоначальный U2 wrapper error раскрыт, полный frozen-wrapper повтор PASS; implementation tree не менялся.
 - Следующая — **Business-Мира**: complete affected-source/contract/blast-radius review exact head. Только SOURCE-CLEAN разрешает coordinator CI + applicable acceptance; только coordinator PASS — repeat independent whole-feature **Марк** того же head. Author не присваивает SOURCE-CLEAN/PASS.
 - Stage 6 inactive; Task №1/№3 и permanent product/runtime docs не менялись. Owner merge остаётся blocked до independent PASS.
+
+
+66. Final correction 8 coordinator runtime gate on #399 exact `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`: **HOLD / Final correction 9 required**. CI `47299664012` completed FAILURE; acceptance not triggered. Checks job `144927747268`: lint had only an unrelated warning, then typecheck deterministically failed in new R4-04 `stage-c-contract.test.ts` terminalCoverage union (FC9-01); downstream checks after typecheck are therefore unverified. Database job `144927746664`: 127/128 files and 2125/2128 tests PASS; exactly 3 failures in `tests/database/forum-admin-history.test.ts`, all stale manual persisted-manifest fixtures rejected by the intended R4-01 canonicality gate (FC9-02). Production inspection/preflight normalization remains the intended source of canonical persisted args; no production-domain regression proven. Full available failure census completed before handoff. Labels auto-cleared; no rerun on unchanged head. Aggregate package assigned to Лена. [Package](stages/FINAL-CORRECTION-9.md).
