@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 8 assigned.** R4-01–R4-04 independently found by Mark and verified by Mira: **4/4 CONFIRMED current-task defects**, no fifth same-class finding, no PLAN revision/Stage6. One aggregate package assigned to **Лена** on correction base `293c6f6075c6db0266fb5e55f6d070b514e532ce`: [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). #399 implementation remains HOLD until author handoff → fresh Mira source/blast-radius review → coordinator runtime → independent review.
+**ChatGPT-control #399 — Final correction 8 / active author implementation.** R4-01 implemented at intermediate exact head `2289ae4cb01d7e736fa05d09f976c8b3e3f6396d`; R4-02–R4-04 outstanding. All four remain one aggregate package under **Лена**: [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). No partial handoff or coordinator gate; #399 remains HOLD.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** Исправить единым пакетом R4-01–R4-04 по [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md), выполнить полный author self-check и передать один stable exact #399 head Мире. CI/acceptance не запускать; Stage 6 inactive.
+**Следующая — Лена.** R4-02 durable task-progress observation correlation; then R4-03–R4-04 and full aggregate author self-check per [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). One stable exact #399 head to Mira only after all four corrections. CI/acceptance не запускать; Stage 6 inactive.
 
 
 ## Независимая финальная проверка
