@@ -1,5 +1,5 @@
 import { isComplaintWriteTool, normalizeComplaintArguments } from "../../db/complaint-command";
-import { normalizeStructureInspectionArguments } from "../../db/forum-structure";
+import { ForumInspectionArgumentError, normalizeForumInspectionArguments } from "./forum-inspection-arguments.server";
 import { complaintDependencies, complaintTarget, publicComplaintPreconditions } from "./complaint-command.server";
 import { isAccountWriteTool, normalizeAccountInspectionArguments, type PlannedAccountCreation } from "../../db/account-command";
 import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
@@ -22,8 +22,13 @@ import { readPreparedTask, taskDependenciesConflict, forumStructureReadDependenc
 
 type Args = Record<string, unknown>;
 function normalizeInspectionArguments(op: WriteToolName, args: Args): Args {
-  return isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, args)
-    : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, args) : normalizeStructureInspectionArguments(op, args);
+  try {
+    return isAccountWriteTool(op) ? normalizeAccountInspectionArguments(op, args)
+      : isComplaintWriteTool(op) ? normalizeComplaintArguments(op, args) : normalizeForumInspectionArguments(op, args);
+  } catch (error) {
+    if (error instanceof ForumInspectionArgumentError) throw conflict(error.code);
+    throw error;
+  }
 }
 type GetArtifact = PostgresOverviewRequests["readArtifact"];
 const stale = (code: string) => new ReadRejected("stale", code);
