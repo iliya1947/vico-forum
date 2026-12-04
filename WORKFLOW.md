@@ -222,11 +222,11 @@ Product discovery завершён до полной концепции-пред
 - Next gate: coordinator CI + applicable acceptance on this exact unchanged head via one-shot `run:ci` / `run:acceptance`. Only runtime PASS permits repeat independent whole-feature review by Марк. Merge blocked; Stage 6 inactive.
 
 
-## User AI — повторная независимая проверка завершена с HOLD
+## User AI — repeat independent HOLD / квалификация R2-01–R2-03 завершена
 
-- Frozen #403 exact **`033d4c8a74a3d651960e64716b5e32f29db282f9`**, 106 commits / 139 paths; current main **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
-- Final coordinator review 8: **SOURCE-CLEAN**; coordinator runtime on the same exact head: **PASS**.
-- Main CI #10175 / `47360831091` SUCCESS (`checks` + `database`).
-- User AI U2 `47360838649`, U4 `47360838626`, U5 `47360838799`, U6 `47360838511` — all SUCCESS.
-- Complete two-label census: **27 SUCCESS / 25 expected SKIPPED / 0 FAILURE / 0 active**; labels auto-cleared.
-- Марк подтвердил закрытие FC-I01–FC-I04 и передал Бизнес-Мире R2-01–R2-03 для квалификации. Merge #403 ожидает независимого PASS. [Отчёт, сценарии и критерии закрытия](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2.md).
+- Frozen #403 exact **`033d4c8a74a3d651960e64716b5e32f29db282f9`**, 106 commits / 139 paths. Review 8 и прежний author handoff сохранены в профильных отчётах; новые CI/acceptance Лёва не запускал и не анализировал.
+- Марк подтвердил закрытие FC-I01–FC-I04, но repeat independent review 2 завершил **HOLD** по трём новым наблюдениям. [Independent report](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2.md).
+- По назначению Business-Миры `7422874294` Business-Лёва независимо квалифицировал весь пакет: **3 current-v1 defects / 0 non-defects / 0 future-readiness-only**. [Вердикты, contract/source chains, 48 local diagnostic rows, census и bounded scope](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md).
+- R2-01: source-unavailable нельзя превращать в verified no-hit; native Search/Help lexical fallback сохраняется. R2-02: exact translation-help scenario и same-class report overlap теряются до specialized instruction. R2-03: штатные 202 markers теряются в client/store/panel; timeout→explicit next turn делает in-progress достижимым без двойного submit.
+- Implementation/source/tests/workflows не менялись. Current main **`9f8053057c8beb840c096c0c335e15e582813cfd`**: от `973f808...` только +3 journal rows, без contract/runtime drift.
+- **Следующая — Business-Мира:** назначить отдельный единый bounded correction package по всем трём семьям. До назначения implementation frozen; owner merge blocked, Stage 6 inactive; Task #1/#3 отдельно. Это qualification handoff, не исправление и не whole-feature acceptance.

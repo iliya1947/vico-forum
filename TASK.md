@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Stacked U1→U6 собран в draft **#403**, stable exact **`033d4c8a74a3d651960e64716b5e32f29db282f9`** (106 commits / 139 paths). Business-Лёва завершил весь post-CAS FC-I01 residual одним aggregate commit / 2 files / +267/-17. Author self-check: unit3649 / PG2185 / focused90 / U5/U6 / types/lint/schema/build PASS. Следующая — Business-Мира: fresh complete affected source/contract/blast-radius review → SOURCE-CLEAN → coordinator runtime → repeat independent whole-feature Марк на том же head. Нового coordinator/independent PASS ещё нет. [Author result / exact inventory / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md). FC-I02/I03/I04 unchanged; Stage 6 inactive, owner merge blocked.
+4. Stacked U1→U6 собран в draft **#403**, frozen exact **`033d4c8a74a3d651960e64716b5e32f29db282f9`** (106 commits / 139 paths). Repeat independent review 2 Марка — **HOLD**, прежние FC-I01–FC-I04 закрыты. Business-Лёва завершил обязательную [квалификацию R2-01–R2-03](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md): **3 current-v1 defects / 0 non-defects / 0 future-only**. Следующая — Business-Мира: отдельное назначение одного bounded aggregate correction package. До назначения implementation frozen; qualification не является correction или independent PASS. Stage 6 inactive, owner merge blocked.
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:

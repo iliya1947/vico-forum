@@ -353,3 +353,11 @@ Local unit3649 / real PG2165 / U2 15-of-15 / U4/U5/U6 / static/build PASS, U6 co
 Local unit3649 / real PG2185 / focused90 / U5/U6 / final types/schema/build и lint PASS. Native provider-path27/27, baseline17FAIL/10PASS; corpus66 unchanged. GitHub CI/acceptance не запускались и не анализировались. Это author handoff, не coordinator acceptance.
 
 **Следующая — Business-Мира:** fresh complete affected source/contract/blast-radius review exact head → SOURCE-CLEAN → coordinator runtime → repeat independent whole-feature Марк того же head. Owner merge blocked; Stage 6 inactive. Предыдущая блокировка metadata publication разрешена владельцем; scope сохранён.
+
+## User AI — Business-Лёва → Business-Мира: R2-01–R2-03 qualified
+
+Обязательная квалификация по `7422874294` завершена на frozen #403 **`033d4c8a74a3d651960e64716b5e32f29db282f9`**: **3 current-v1 defects / 0 non-defects / 0 future-readiness-only**. [Отдельные verdict/rationale, минимальная closure, same-class/reverse consumers и диагностические пределы](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md).
+
+Подтверждены source failure→no-match в forum/Help, обход existing translation-help общим placement и 202→unavailable до actual tab store. Same-class report overlap включён в R2-02 family; это не четвёртый finding. 48 local evidence rows, final exit0; provider/accounting проверены на native PG17 с управляемым binding, без live model/browser acceptance. Implementation не менялась, CI/acceptance не запускались и не анализировались.
+
+**Следующая — Business-Мира:** отдельное назначение одного bounded aggregate correction package. До назначения implementation frozen; independent HOLD и owner merge block остаются, Stage 6 inactive, Task #1/#3 отдельно.

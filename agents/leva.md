@@ -2,11 +2,13 @@
 
 # Лёва
 
-## User AI — repeat independent review 2 / qualification requested
+## User AI — repeat independent review 2 / qualification complete
 
-Business-Мира передала на обязательную техническую квалификацию три potential findings Марка на frozen #403 `033d4c8a74a3d651960e64716b5e32f29db282f9`: R2-01 source-read failure → no-match/placement, R2-02 wrong-translation question misses specialized Help routing, R2-03 штатные HTTP 202 in-progress/completed → unavailable в client/panel.
+По назначению Business-Миры `7422874294` квалифицировал все R2-01–R2-03 на frozen #403 `033d4c8a74a3d651960e64716b5e32f29db282f9`: **3 current-v1 defects / 0 non-defects / 0 future-only**. [Contract rationale, независимые evidence, минимальная closure и census](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md).
 
-Источник и обязательный формат: [FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION-REQUEST.md](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION-REQUEST.md). Для каждого отдельно: defect / non-defect; current-v1 rationale; future/Stage-6 boundary; minimal closure; same-class/reverse-consumer census. До verdict implementation не менять и CI/acceptance не запускать/не анализировать. Итог записать в `stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md` и передать одним aggregate сообщением в service PR #400. Business-Мира сама эти три наблюдения дефектами не объявляет.
+48 local evidence rows, complete diagnostic exit0: forum/Help source failure vs empty/hidden/optional failure и late/AP10 controls; RU/EN/HE long/short translation × none/SQL; existing navigation controls и same-class report overlap; actual provider+native PG17+HTTP+client+store 202 markers, включая ordinary timeout→explicit next turn. Binding/source/auth controlled; не браузерная или внешняя приёмка. Persistent private response storage/polling/auto retries не нужны.
+
+Source/tests/workflows/PLAN/product docs не менял. Current main9f80530 от прежней базы973f808 меняет только +3 journal rows. CI/acceptance не запускал/не анализировал. Следующая — Business-Мира: отдельное назначение одного aggregate correction package; до него implementation frozen. Qualification не является independent whole-feature review собственной реализации; HOLD/merge block и Stage6 boundary сохраняются. Task1/3 отдельно.
 
 ## User AI — four independent observations qualified / код frozen
 

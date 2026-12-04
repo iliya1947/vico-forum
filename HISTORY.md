@@ -103,3 +103,5 @@
 - 04.12.2026 — Марк завершил шестую независимую проверку ChatGPT-control A–I на #399 `84cb8ce`. **HOLD**. Четыре прежних замечания закрыты, шесть текущих переданы Мире. [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-6.md).
 
 - 04.12.2026 — Марк завершил повторную независимую проверку User AI U1–U6 на #403 `033d4c8`. Четыре прежних замечания закрыты, три текущих переданы Бизнес-Мире. Итог **HOLD**. [Отчёт](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2.md).
+
+- 04.12.2026 — Business-Лёва завершил назначенную техническую квалификацию всех R2-01–R2-03 на frozen #403 `033d4c8`: **3 current-v1 defects / 0 non-defects / 0 future-only**. 48 local diagnostic rows подтверждают failure/no-hit, existing Help intent arbitration и 202 client/store state; native PG17, controlled binding, без CI/acceptance. Code unchanged; следующий шаг — отдельный aggregate correction package Business-Миры. [Квалификация](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md).
