@@ -29,7 +29,7 @@ const dataFields = (source: string, check: string, fields: readonly string[]) =>
   ["status", "code", ...fields].map(field => source + ":" + check + ":" + field);
 const ownerHistoryFields = [
   // Original System, authentication, account, Admin and attachment facts.
-  "state component version code count latencyMs build method context actorUserId targetUserId entityType entityId operationId retainAtLeastUntil targetType targetId uploadId uploadedByUserId detectedType reason declaredByteSize",
+  "state component version code count latencyMs build method linkContext context actorUserId targetUserId entityType entityId operationId retainAtLeastUntil targetType targetId uploadId uploadedByUserId detectedType reason declaredByteSize",
   "beforeGoogleEnabled afterGoogleEnabled beforeEmailEnabled afterEmailEnabled beforeVersion afterVersion beforeExists beforeName afterName beforeSortPosition afterSortPosition beforeCategoryId afterCategoryId beforeCategoryName afterCategoryName beforeSectionId afterSectionId beforeSectionName afterSectionName neighborId neighborBeforePosition neighborAfterPosition beforeStructureVersion afterStructureVersion",
   // Coalesced attempt groups and native source events.
   "recordingEpochStart networkIp networkQuality operation outcome httpStatus directCode firstOccurredAt lastOccurredAt saturated slot topicId postId revisionId sourceLocale caseId complaintId decisionId noteId appealId priority signalId signalKind originalTopicId relationshipId measureId actorSource notificationKind",
