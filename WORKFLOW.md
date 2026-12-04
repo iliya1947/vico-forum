@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 10 / COORDINATOR SOURCE-CLEAN.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`: fresh complete affected source/contract/blast-radius review closed R5-01–R5-04 plus the correction-time History fixes with no remaining confirmed current-task finding; future-only = 0. [Coordinator review](stages/FINAL-CORRECTION-10.md#coordinator-sourcecontractblast-radius-review--source-clean). No coordinator runtime has run on this head yet. Next separate gate is one `run:ci`; acceptance only after CI SUCCESS and exact-head recheck. No PLAN revision / no Stage 6.
+**ChatGPT-control #399 — Final correction 10 / COORDINATOR CI PASS.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Coordinator CI run `47380195665` is final SUCCESS after one targeted same-head rerun of the failed `database` job. Attempt 1: `checks` SUCCESS; `database` had 128/128 test files and 2130/2130 tests pass but Vitest reported one unhandled rejection from unchanged `tests/database/personal-filters-concurrency.test.ts` after the expected Mute/Hide rejection path. The test file and `db/forum-repository.ts` blobs were identical to prior green head `db4abec...`; prior green database run passed that same 28-test file. No product regression was established. Attempt 2 reran only `database` on the same exact head and completed SUCCESS through full PostgreSQL 17, schema/privilege and Worker smoke steps. Acceptance has not been run on this head yet. No PLAN revision / no Stage 6.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control): coordinator CI.** Recheck frozen #399 exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`, then issue exactly one `run:ci`. Complete the whole CI failure census if any job fails; do not infer a product defect from a red test before diagnosis. Acceptance remains blocked until CI SUCCESS. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control): coordinator acceptance.** Recheck frozen #399 exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`, then issue exactly one `run:acceptance`. Census every applicable acceptance workflow to terminal state; diagnose any failure before classifying it. After acceptance PASS, next separate gate is independent whole-feature review by a non-author on the same exact head. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
