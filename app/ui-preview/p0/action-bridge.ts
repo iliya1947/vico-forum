@@ -45,7 +45,8 @@ export function normalizePreviewEntryArgs<T extends { request: Request; url: URL
   return { ...args, request, url };
 }
 
-function cloneRequest(request: Request) {
+// Preserve the router's Request specialization through the native clone().
+function cloneRequest(request: ActionFunctionArgs["request"]): ActionFunctionArgs["request"] {
   const clone = request.clone();
   Object.defineProperty(clone, "headers", { value: new Headers(request.headers) });
   return clone;
