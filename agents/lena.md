@@ -20,6 +20,6 @@ Implementation PR #399 correction base: **`293c6f6075c6db0266fb5e55f6d070b514e53
 
 ## Intermediate author progress
 
-- R4-01–R4-03 implemented; exact intermediate #399 head `82dbc8507c162e33c944a57dd426d9c8ce0ff9ab`. Regressions added, not executed; aggregate self-check pending.
-- R4-04 outstanding. Next: explicit native Overview recentUnavailable and sampleCoverageUnavailable flags, partial/coverage and empty-vs-unavailable regression. See [author progress](../stages/FINAL-CORRECTION-8.md).
-- Лена remains ACTIVE; no handoff, no CI/acceptance, no coordinator gate.
+- R4-01–R4-04 implemented; exact intermediate #399 head `b5a2bd7daba8ffb48a190af8ec53912f28186a47`. Regressions added, not executed.
+- Next: full aggregate author source/blast-radius self-check per [FINAL-CORRECTION-8](../stages/FINAL-CORRECTION-8.md), covering every changed path, same-class paths, regression fixtures, schemas, source-of-truth and preserved boundaries. Correct any confirmed defect before handoff.
+- Лена remains ACTIVE; no handoff, no CI/acceptance, no coordinator gate. Stage 6 inactive.
