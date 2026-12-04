@@ -385,3 +385,14 @@ Reviewed exact #403 head: `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`. Current ma
 5. One bounded correction is assigned to Business-Лёва: preserve/rebuild the current actionable placement path for that confirmed branch, keep stale category suppressed, preserve deny/AP-10, explicit empty-category browse, accepted contextual Home and all previously closed F01-R1/F03–F07 mechanisms.
 6. No other potential finding remained after the available correction/blast-radius/anti-confirmation pass.
 7. Coordinator CI/acceptance is not launched. Only new SOURCE-CLEAN on a corrected stable #403 head permits runtime.
+
+
+## Final assembled whole-feature review 6 — SOURCE-CLEAN
+
+Exact #403 head: `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`; current main at closure: `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
+
+1. FINAL-F02-R3 is source-closed after full correction-delta/reverse-consumer/blast-radius review.
+2. The only remaining potential observation, loss of optional `moreHref` on healthy late placement replacement, was sent to Business-Лёва under the direct owner rule and qualified **non-defect**.
+3. No other potential source finding remained.
+4. Review 6 decision: **SOURCE-CLEAN**. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-6.md) · [qualification](../stages/user-ai/FINAL-MORE-HREF-QUALIFICATION.md).
+5. Next gate: coordinator CI + applicable acceptance on the same exact head via the established one-shot labels. Only runtime PASS permits independent whole-feature review by a non-author.
