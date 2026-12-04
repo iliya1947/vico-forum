@@ -11,6 +11,9 @@ import * as ownerOverview from "../../db/hyperdrive-owner-overview";
 import type { OwnerOverview } from "../../db/owner-overview-catalog";
 import { createPreflight } from "./preflight.server";
 import { emptyComplaintPreparation } from "../../db/complaint-command";
+import { COMPLAINT_MAX_PAGE_INDEX } from "../../db/complaints-domain";
+import type { ReviewCase, ReviewPages } from "../complaints/review-contract";
+import type { AppealReviewSummary } from "../../db/complaint-appeal-read";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { readResultByteLimit } from "./read-result-limits";
 import { forumControlScopes } from "./write-tool-contract";
@@ -82,6 +85,162 @@ describe("Stage C read and preparation contracts", () => {
       { ...account, projection: { ...account.projection, observedAt: "2026-12-03T00:00:01.000Z" } })).toBe(true);
     expect(sameReadResult("read_owner_user_private_profile", account,
       { ...account, projection: { ...account.projection, sessions: [{ id: "session", status: "expired" }] } })).toBe(false);
+  });
+
+  it("round-trips one-based Complaint pages across all four top-level lists and both nested reviews", async () => {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
+      ownerUserId: grant.userId, cursorSecret: "complaint-pagination-test" });
+    const at = new Date("2026-12-03T00:00:00.000Z"), timestamp = at.toISOString();
+    const max = COMPLAINT_MAX_PAGE_INDEX + 1;
+    // Synthetic native reader pages: distinct identities, independent totals
+    // and a lookahead even at the final supported native offset.
+    const meta = (page: number, total: number) => ({ page, total, hasMore: true });
+    const queue = vi.spyOn(reader.queue, "readQueue").mockImplementation(async (_actor, page) => ({
+      ...meta(page, 300001), cases: [{ id: "open-" + page, version: 1, state: "open", kind: "post",
+        topicId: "topic", postId: "post", revisionId: "rev", topicTitle: "Topic", topicLocale: "en",
+        excerpt: "excerpt", sourceLocale: "en", reasons: { spam: 1 }, reportCount: 1,
+        firstReportedAt: timestamp, lastReportedAt: timestamp, automaticPriority: 1, priorityOverride: null,
+        priority: 1, activeElsewhere: false }],
+    }));
+    const resolved = vi.spyOn(reader.queue, "readResolvedHistory").mockImplementation(async (_actor, page) => ({
+      ...meta(page, 300002), cases: [{ id: "resolved-" + page, kind: "post", text: "excerpt",
+        sourceLocale: "en", resolvedAt: at, outcome: "confirmed", independentReporterCount: 1 }],
+    }));
+    const history = vi.spyOn(reader.queue, "readHistoryTimeline").mockImplementation(async (_actor, caseId, page) => ({
+      ...meta(page, 600003), caseId, resolvedAt: at, outcome: "confirmed",
+      events: [{ id: "event-" + page, kind: "submitted", createdAt: at, moderatorName: null,
+        reason: "spam", explanation: null, noteBody: null, decisionOutcome: null, reasoning: null,
+        priorityOverride: null, appealArgument: null, appealSide: null, appealOrdinal: null,
+        appealOutcome: null, appealReasoning: null, reporterName: null, reporterId: null,
+        appellantName: null, appellantId: null }],
+    }));
+    const pending = vi.spyOn(reader.appeal, "pendingQueue").mockImplementation(async (_actor, page) => ({
+      ...meta(page, 300004), appeals: [{ id: "pending-" + page, caseId: "case", ordinal: 1,
+        createdAt: at, kind: "post", excerpt: "excerpt", sourceLocale: "en",
+        initialOutcome: "confirmed", effectiveOutcome: "confirmed", ownInitialDecision: false }],
+    }));
+    const source = { revisionId: "rev", originalContent: "body", sourceLocale: "en", createdAt: timestamp };
+    const user = { id: "user", name: "User" };
+    const nested = (pages: ReviewPages): ReviewCase => ({
+      id: "case", previousCaseId: null, state: "resolved", version: 1, kind: "post",
+      targetId: "target", topicId: "topic", postId: "post", activeElsewhere: false,
+      reported: source, current: source, currentTopicTitle: source, targetPresent: true,
+      automaticPriority: 1, priorityOverride: null, priority: 1,
+      independentReporterCount: 600001,
+      reports: { ...meta(pages.reports, 600001), items: [{ id: "report-" + pages.reports, reason: "spam",
+        explanation: null, createdAt: timestamp, reporter: user }] },
+      notes: { ...meta(pages.notes, 600002), items: [{ id: "note-" + pages.notes, body: "note",
+        author: user, createdAt: timestamp }] },
+      evidence: { ...meta(pages.evidence, 600003), items: [{ id: "asset-" + pages.evidence, fileName: "file.txt",
+        byteSize: 4, detectedType: "text" }] },
+      context: { ...meta(pages.context, 300004), items: [{ id: "post-" + pages.context, number: pages.context + 1,
+        author: user, createdAt: timestamp, excerpt: "body", truncated: false, sourceLocale: "en" }] },
+      topic: { id: "topic", title: source, authorId: user.id, sectionId: "section", isPinned: false,
+        isSolved: false, bestAnswerPostId: null, duplicateRelationshipId: null, duplicateOf: null,
+        bestAnswer: null, pendingHelpDuplicateAppeal: null },
+      decision: { id: "decision", outcome: "confirmed", reasoning: "reason", createdAt: timestamp, reviewerName: "Reviewer" },
+      permissions: { pin: false, solution: false, duplicate: false, sourceLocale: false, solutionModeration: false, identity: true },
+    });
+    const review = vi.spyOn(reader.review, "read").mockImplementation(async (_actor, _caseId, pages) => nested(pages));
+    const appealSummary: AppealReviewSummary = { id: "appeal", caseId: "case", decisionId: "decision", ordinal: 1,
+      side: "author", argument: "argument", status: "pending", outcome: null, reasoning: null,
+      createdAt: at, resolvedAt: null, initialOutcome: "confirmed", effectiveOutcome: "confirmed", ownInitialDecision: false };
+    const appeal = vi.spyOn(reader.appeal, "review").mockImplementation(async (_actor, _caseId, _appealId, pages) =>
+      ({ appeal: appealSummary, appeals: [appealSummary], caseReview: nested(pages) }));
+    const invalid = [0, -1, max + 1, 1.5, "1", null, Infinity, NaN];
+    const readPage = async (name: Parameters<typeof reader.read>[0], args: Record<string, unknown>) => {
+      expect(isValidReadToolInput(name, args)).toBe(true);
+      expect(isReadTransportRequest(request(name, args))).toBe(true);
+      const result = await reader.read(name, args, grant);
+      if (result.status !== "read-ok") throw Error("Expected Complaint page");
+      expect(result.result.nextCursor).toBeNull();
+      return result.result;
+    };
+    try {
+      for (const [name, args, field, prefix, total, native] of [
+        ["list_complaint_cases", {}, "cases", "open-", 300001, queue],
+        ["list_resolved_complaints", {}, "cases", "resolved-", 300002, resolved],
+        ["read_complaint_history", { caseId: "case" }, "events", "event-", 600003, history],
+        ["list_pending_complaint_appeals", {}, "appeals", "pending-", 300004, pending],
+      ] as const) {
+        const first = await readPage(name, args);
+        expect(first.projection).toMatchObject({ page: 1, total, hasMore: true, pageLimitReached: false,
+          [field]: [{ id: prefix + "0" }] });
+        const firstNumber = Number((first.projection as Record<string, unknown>).page);
+        expect((await readPage(name, { ...args, page: firstNumber })).projection).toEqual(first.projection);
+        expect((await readPage(name, { ...args, page: firstNumber + 1 })).projection).toMatchObject({
+          page: 2, total, hasMore: true, pageLimitReached: false, [field]: [{ id: prefix + "1" }],
+        });
+        expect(await readPage(name, { ...args, page: max })).toMatchObject({ coverage: "partial",
+          projection: { page: max, total, hasMore: false, pageLimitReached: true, [field]: [{ id: prefix + (max - 1) }] } });
+        expect(native.mock.calls.map(call => call.at(-1))).toEqual([0, 0, 1, max - 1]);
+        for (const value of invalid) {
+          const bad = { ...args, page: value };
+          expect(isValidReadToolInput(name, bad)).toBe(false);
+          expect(isReadTransportRequest(request(name, bad))).toBe(false);
+          expect(await reader.read(name, bad, grant)).toMatchObject({ status: "conflict" });
+        }
+        expect(native).toHaveBeenCalledTimes(4);
+      }
+
+      const sections = ["reports", "notes", "evidence", "context"] as const;
+      const prefixes = ["report-", "note-", "asset-", "post-"];
+      const totals = [600001, 600002, 600003, 300004];
+      for (const [name, args, native] of [
+        ["read_complaint_review", { caseId: "case" }, review],
+        ["read_complaint_appeal", { caseId: "case", appealId: "appeal" }, appeal],
+      ] as const) {
+        const extract = (projection: unknown) => {
+          const p = projection as Record<string, unknown>;
+          return (name === "read_complaint_appeal" ? p.caseReview : p) as Record<string, { page: number }>;
+        };
+        const first = await readPage(name, args);
+        const current = extract(first.projection);
+        for (const [i, section] of sections.entries()) expect(current[section]).toMatchObject({
+          page: 1, total: totals[i], hasMore: true, pageLimitReached: false, items: [{ id: prefixes[i] + "0" }],
+        });
+        const returned = Object.fromEntries(sections.map(key => [key, current[key].page]));
+        expect((await readPage(name, { ...args, ...returned })).projection).toEqual(first.projection);
+        const positions = { reports: 2, notes: 3, evidence: 4, context: 5 };
+        const next = extract((await readPage(name, { ...args, ...positions })).projection);
+        for (const [i, section] of sections.entries()) expect(next[section]).toMatchObject({
+          page: positions[section], total: totals[i], hasMore: true, pageLimitReached: false,
+          items: [{ id: prefixes[i] + (positions[section] - 1) }],
+        });
+        expect(native.mock.calls.map(call => call.at(-1))).toEqual([
+          { reports: 0, notes: 0, evidence: 0, context: 0 },
+          { reports: 0, notes: 0, evidence: 0, context: 0 },
+          { reports: 1, notes: 2, evidence: 3, context: 4 },
+        ]);
+        for (const [i, section] of sections.entries()) {
+          const last = await readPage(name, { ...args, [section]: max });
+          expect(last.coverage).toBe("partial");
+          const projected = extract(last.projection);
+          expect(projected[section]).toMatchObject({ page: max, total: totals[i], hasMore: false,
+            pageLimitReached: true, items: [{ id: prefixes[i] + (max - 1) }] });
+          for (const [j, other] of sections.entries()) if (other !== section)
+            expect(projected[other]).toMatchObject({ page: 1, total: totals[j], hasMore: true, pageLimitReached: false });
+          expect(native.mock.calls.at(-1)?.at(-1)).toEqual({ reports: 0, notes: 0, evidence: 0, context: 0, [section]: max - 1 });
+          for (const value of invalid) {
+            const bad = { ...args, [section]: value };
+            expect(isValidReadToolInput(name, bad)).toBe(false);
+            expect(isReadTransportRequest(request(name, bad))).toBe(false);
+            expect(await reader.read(name, bad, grant)).toMatchObject({ status: "conflict" });
+          }
+        }
+        expect(native).toHaveBeenCalledTimes(7);
+      }
+      // At an actual end, including an empty page, do not report a cap or
+      // incomplete coverage merely because the request used the max index.
+      queue.mockResolvedValueOnce({ page: max - 1, total: 3, hasMore: false, cases: [] });
+      expect(await readPage("list_complaint_cases", { page: max })).toMatchObject({ coverage: "complete",
+        projection: { page: max, total: 3, hasMore: false, pageLimitReached: false, cases: [] } });
+    } finally {
+      for (const native of [queue, resolved, history, pending, review, appeal]) native.mockRestore();
+    }
   });
 
   it("preserves closed semantic Owner History values in all three projections", () => {
