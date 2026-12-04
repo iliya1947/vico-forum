@@ -194,23 +194,48 @@ describe("P3 source-driven route-entry inventory", () => {
 
   it("uses canonical visibility POST to open the private hidden-attachment resource", async () => {
     const baseline = createP2RawBaseline(new Date());
-    const flow = createP2AuthSessionFlow(baseline, "owner");
-    const hidden = await dispatch(flow, post("/en/topics/" + P0_TOPIC_ID + "?visibilityAction=1", {
+    const topicPath = "/en/topics/" + P0_TOPIC_ID;
+    const fields = {
       intent: "setTopicVisibility", editorActorId: baseline.ownerUserId,
       hidden: "true", expectedVisibilityVersion: "0", expectedRevisionId: "p0-topic-title-revision",
       reason: "Representative hidden content inspection",
-    }), "routes/topic");
-    // The real clientAction navigates from a now-hidden topic to its protected inspector.
-    expect(hidden.status).toBe(302);
-    expect(hidden.headers.get("Location")).toBe("/en/admin/forum/topics/" + P0_TOPIC_ID + "/inspect");
-    const privatePath = "/en/admin/forum/topics/" + P0_TOPIC_ID + "/posts/p0-first-post/attachments/" + P0_ATTACHMENT_ID;
-    const resource = await dispatch(flow, new Request(origin + privatePath), "routes/admin-forum-hidden-attachment");
-    expect(resource.status).toBe(200);
-    expect((await resource.arrayBuffer()).byteLength).toBe(baseline.attachments[0]!.byteSize);
-    const publicResource = await dispatch(flow,
-      new Request(origin + "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post"), "routes/attachment-download");
-    expect(publicResource.status).toBe(404);
-  });
+    };
+    // Direct HTTP/resource dispatch runs only the real server action. The
+    // screen's clientAction owns the subsequent navigation to inspection.
+    const serverOnly = await dispatch(createP2AuthSessionFlow(baseline, "owner"),
+      post(topicPath + "?visibilityAction=1", fields), "routes/topic");
+    expect(serverOnly.status).toBe(200);
+    expect(serverOnly.headers.get("Location")).toBeNull();
+    expect(await serverOnly.json()).toMatchObject({
+      operation: "contentVisibility", ok: true, target: "topic", topicId: P0_TOPIC_ID, hidden: true,
+    });
+
+    const flow = createP2AuthSessionFlow(baseline, "owner");
+    const router = createMemoryRouter(attachP3RequestLifecycle(screenAdapter.routes, flow, origin), {
+      dataStrategy: screenAdapter.dataStrategy, initialEntries: [topicPath],
+      getContext: () => new RouterContextProvider(),
+    });
+    try {
+      await vi.waitFor(() => {
+        expect(router.state.initialized).toBe(true);
+        expect(router.state.errors).toBeNull();
+      }, { timeout: 10_000 });
+      const formData = new FormData();
+      for (const [key, value] of Object.entries(fields)) formData.set(key, value);
+      await router.navigate(topicPath + "?visibilityAction=1", { formMethod: "post", formData });
+      expect(router.state.navigation.state).toBe("idle");
+      expect(router.state.errors).toBeNull();
+      expect(router.state.location.pathname).toBe("/en/admin/forum/topics/" + P0_TOPIC_ID + "/inspect");
+      expect(router.state.historyAction).toBe("REPLACE");
+      const privatePath = "/en/admin/forum/topics/" + P0_TOPIC_ID + "/posts/p0-first-post/attachments/" + P0_ATTACHMENT_ID;
+      const resource = await dispatch(flow, new Request(origin + privatePath), "routes/admin-forum-hidden-attachment");
+      expect(resource.status).toBe(200);
+      expect((await resource.arrayBuffer()).byteLength).toBe(baseline.attachments[0]!.byteSize);
+      const publicResource = await dispatch(flow,
+        new Request(origin + "/api/attachments/file/" + P0_ATTACHMENT_ID + "?post=p0-first-post"), "routes/attachment-download");
+      expect(publicResource.status).toBe(404);
+    } finally { router.dispose(); }
+  }, 30_000);
 
   it("shares one P2 controller across screen navigation, HTTP sign-out and fresh protected revalidation", async () => {
     const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), "member");

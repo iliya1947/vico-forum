@@ -107,6 +107,8 @@ function TopicErrorBoundary({
   return createElement("output", { "data-testid": "framework-error-props" }, JSON.stringify({
     status: isRouteErrorResponse(error) ? error.status : null,
     hookStatus: isRouteErrorResponse(hookError) ? hookError.status : null,
+    errorData: isRouteErrorResponse(error) ? error.data : null,
+    sameError: hookError === error,
     loaderData, actionData, params,
   }));
 }
@@ -117,7 +119,9 @@ function errorSnapshot() {
   return JSON.parse(raw) as {
     status: number | null;
     hookStatus: number | null;
-    loaderData?: { topicId: string };
+    errorData: unknown;
+    sameError: boolean;
+    loaderData?: unknown;
     actionData?: unknown;
     params: { locale: string; topicId: string };
   };
@@ -143,7 +147,7 @@ describe("generic Framework ErrorBoundary props in the preview Data Router", () 
       render(createElement(RouterProvider, { router }));
       await screen.findByTestId("framework-error-props");
       expect(errorSnapshot()).toEqual({
-        status: 404, hookStatus: 404,
+        status: 404, hookStatus: 404, errorData: "Missing topic", sameError: true,
         params: { locale: "he", topicId: "missing" },
       });
     } finally {
@@ -151,7 +155,7 @@ describe("generic Framework ErrorBoundary props in the preview Data Router", () 
     }
   });
 
-  it("passes thrown action HTTP error and retains loaded data at the boundary", async () => {
+  it("passes thrown action HTTP error and clears the throwing route's loaderData", async () => {
     const modules = new Map<string, Record<string, unknown>>([
       ["root", { default: Shell }],
       ["routes/locale-boundary", { default: Shell }],
@@ -170,13 +174,49 @@ describe("generic Framework ErrorBoundary props in the preview Data Router", () 
     try {
       render(createElement(RouterProvider, { router }));
       await screen.findByRole("button", { name: "Reply" });
+      expect(snapshot().loaderData).toEqual({ topicId: "topic-2" });
       fireEvent.click(screen.getByRole("button", { name: "Reply" }));
       await screen.findByTestId("framework-error-props");
       expect(errorSnapshot()).toEqual({
-        status: 409, hookStatus: 409,
-        loaderData: { topicId: "topic-2" },
+        status: 409, hookStatus: 409, errorData: "Conflict", sameError: true,
         params: { locale: "en", topicId: "topic-2" },
       });
+      expect(router.state.loaderData["routes/topic"]).toBeUndefined();
+    } finally {
+      router.dispose();
+    }
+  });
+
+  it("passes ancestor loaderData when a descendant action error bubbles to its boundary", async () => {
+    const modules = new Map<string, Record<string, unknown>>([
+      ["root", { default: Shell }],
+      ["routes/locale-boundary", {
+        default: Shell,
+        loader: () => ({ translationLocale: "en" }),
+        ErrorBoundary: TopicErrorBoundary,
+      }],
+      ["routes/topic", {
+        default: Topic,
+        loader: ({ params }: { params: { topicId: string } }) => ({ topicId: params.topicId }),
+        action: () => { throw new Response("Conflict", { status: 409 }); },
+      }],
+    ]);
+    const { routes, dataStrategy } = createPreviewScreenAdapter(manifest, modules);
+    const router = createMemoryRouter(routes, { dataStrategy, initialEntries: ["/en/topics/topic-3"] });
+    try {
+      render(createElement(RouterProvider, { router }));
+      await screen.findByRole("button", { name: "Reply" });
+      expect(snapshot().loaderData).toEqual({ topicId: "topic-3" });
+      expect(snapshot().matches[1]?.loaderData).toEqual({ translationLocale: "en" });
+      fireEvent.click(screen.getByRole("button", { name: "Reply" }));
+      await screen.findByTestId("framework-error-props");
+      expect(errorSnapshot()).toEqual({
+        status: 409, hookStatus: 409, errorData: "Conflict", sameError: true,
+        loaderData: { translationLocale: "en" },
+        params: { locale: "en", topicId: "topic-3" },
+      });
+      expect(router.state.loaderData["routes/topic"]).toBeUndefined();
+      expect(router.state.loaderData["routes/locale-boundary"]).toEqual({ translationLocale: "en" });
     } finally {
       router.dispose();
     }
