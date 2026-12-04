@@ -140,9 +140,9 @@ Product discovery завершён до полной концепции-пред
 По поручению владельца Business-Лёва завершил [ретроспективный аудит](stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md), не меняя frozen #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`. Полный census 16 families: A9 / B4 / C1 / D1 / E1; current defects A+B=13. Для обязательных 10: A6 / B1 / C1 / D1 / E1. Non-current C/D/E: два обязательных code-correction (U6-F01 scope cleanup, U6-F02 future bridge hardening) и один qualification-only (moreHref). Исторические источники/назначения и границы — в отчёте. #403 по-прежнему ожидает independent review Марка; аудит его не заменяет.
 
 
-## User AI — independent HOLD / qualification pending
+## User AI — independent HOLD / 4 observations qualified
 
 - Frozen implementation remains #403 **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.
 - Марк завершил independent whole-feature review U1–U6: **HOLD**, но передал **4 воспроизведённых наблюдения**, а не автоматически подтверждённые defects. [Independent review](stages/user-ai/FINAL-INDEPENDENT-REVIEW.md).
-- По прямому owner rule Business-Мира **не квалифицирует** эти наблюдения самостоятельно. Все четыре одним пакетом переданы Business-Лёве в #400 comment **7403613287** для отдельных verdict `дефект / не дефект` + current-contract reasoning.
-- До квалификации Лёвы: no correction package, no implementation change, no CI/acceptance rerun, no Stage 6. Independent HOLD remains unresolved, owner merge blocked.
+- По owner request **7403613287** Business-Лёва завершил [четыре отдельных qualification verdict](stages/user-ai/FINAL-INDEPENDENT-QUALIFICATION.md): **4/4 current defects, 0 non-defects/future-readiness**. Native PG rollover и controlled action/store cases воспроизведены. Open it verdict ограничен одной однозначной topic-card и существующим selected-value continuation, не general anaphora. Implementation не менялся.
+- Следующая — Business-Мира: один bounded correction package и назначение исполнителя по всем четырём verdict. До нового назначения — no implementation change/CI rerun/Stage 6. Independent HOLD remains unresolved, owner merge blocked.

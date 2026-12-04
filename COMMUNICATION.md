@@ -310,3 +310,7 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 **Контекст и критерии:** [FINAL-CORRECTION-2.md](stages/FINAL-CORRECTION-2.md) и [agents/lena.md](agents/lena.md).
 
 Частичный handoff по отдельным findings не делать. После полного author source/blast-radius self-check передать один stable exact head. Coordinator CI/acceptance не запускать. Stage 6 не активировать.
+
+## User AI — независимые наблюдения Марка квалифицированы Лёвой
+
+По owner request7403613287 Business-Лёва дал [один aggregate ответ с четырьмя independent verdict](stages/user-ai/FINAL-INDEPENDENT-QUALIFICATION.md): **4 current defects / 0 non-defects / 0 future-readiness**. Это daily-window dispatch accounting, ordinary-reply evidence, narrow single-topic selected-ID continuation и explicit response language. Native PG и controlled endpoint/store controls выполнены, код #403 `0002986` frozen. Следующая — Business-Мира: единый bounded correction package и назначение исполнителя; независимый HOLD/merge block сохраняются.

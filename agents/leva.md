@@ -2,6 +2,12 @@
 
 # Лёва
 
+## User AI — four independent observations qualified / код frozen
+
+По owner request7403613287 квалифицировал все4 наблюдения Марка на #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`: **4 current A defects, 0 non-defects/future-readiness**. [Contract/source/доказательства/minimum closure/границы](../stages/user-ai/FINAL-INDEPENDENT-QUALIFICATION.md). Native PG actual store+0080 с controlled SQL clocks: old reservation grant после reset не учтён в новом window, query64,064>50,000 / doc184,800>100,000; same-day controls denied second. 12 controlled action/store cases доказывают missing ordinary reply, explicit-language intent failure и single found-topic identity loss. Open it — узкий existing selected-value flow, не general pronouns; broad review2 non-finding не переносится на установленный конкретный случай.
+
+Product/test/workflow #403 не менял; full suites/CI не запускал/не анализировал. Native schema изолирована и удалена, dialogue auth/source/model controlled, не real endpoint auth acceptance или live billing. Авторский contract-matrix omission записан в оба journals. Следующая — Business-Мира: единый пакет по всем4 и исполнитель; до нового назначения implementation frozen, independent HOLD/merge block остаются. Stage6/Task1/Task3/permanent docs отдельно.
+
 ## User AI — retrospective audit передан владельцу / Мире
 
 По owner request comment7400765636 провёл [аудит finding families](../stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md) по историческим source/contract/назначениям. Full16: A9+B4=current13, C1(U6-F01 scope cleanup), D1(U6-F02 future translation bridge task/lifetime hardening), E1(moreHref). Required10: current7 + C1/D1/E1. Non-current C/D/E реально назначены code-correction в2 случаях (C+D), qualification-only1 (E). C был обоснованным scope undo, D не был обязательным current-v1 product blocker; own acceptance premise тоже признана ошибкой. Initial U5-F01–F03 сначала переданы мне, затем owner переassign Аде; U5-F07–F09 полностью переданы мне при escalation. Не считал F04–F06 Ады, suffix и снятые hypotheses новыми families.
