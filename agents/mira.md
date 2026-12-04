@@ -3,20 +3,17 @@
 Implementation #373 stable exact:
 `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`
 
-Current state: **FULL COORDINATOR PASS after R2 correction**.
+Current state: **R3 coordinator triage complete; correction required.**
 
-Evidence:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md`;
-- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-EXECUTION.md`.
+Independent R3 reported five findings. I rechecked all five against current main, task/PLAN and exact-head source:
 
-Verified on the same exact head:
-- R2 corrected-head source/blast: PASS;
-- fresh CI #10171: PASS;
-- checks + database: PASS;
-- full unit suite: 300/300 files, 3875/3875 tests PASS;
-- production/preview builds, provenance, canonical Chromium, migration/schema checks: PASS;
-- fresh acceptance: 22/22 applicable non-skipped workflows PASS;
-- canonical UI preview #21: 9/9 cases, page_errors=[], unexpected_network=[];
-- open current-task findings: 0.
+- R3-F01 — confirmed current-task defect;
+- R3-F02 — confirmed current-task defect;
+- R3-F03 — confirmed current-task defect;
+- R3-F04 — confirmed current-task defect;
+- R3-F05 — rejected as current-task blocker; direct `/index.html` alias is not required by the current preview contract.
 
-Next separate step: prepare a neutral independent whole-feature review on the same stable exact head. Leva cannot independently review his own correction.
+Canonical triage:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-TRIAGE.md`.
+
+Next separate step: prepare one correction package containing F01–F04 only. No CI/acceptance until a corrected exact head completes fresh coordinator source/blast review.
