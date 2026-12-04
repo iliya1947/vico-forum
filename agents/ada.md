@@ -1,3 +1,19 @@
+## User AI — repeat independent review 2 correction ACTIVE
+
+Business-Мира назначила один aggregate correction package по #403 frozen base `033d4c8a74a3d651960e64716b5e32f29db282f9` после mandatory qualification Business-Лёвы: **R2-01–R2-03 = 3 current-v1 defects / 0 non-defects / 0 future-only**.
+
+Пакет: [FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md).
+
+Обязательная граница:
+1. R2-01 — различить verified-empty и source-unavailable до no-hit/placement advice, сохранив Search/Help lexical fallback и current public evidence.
+2. R2-02 — уже распознанные специализированные Help/navigation intents (exact translation scenario + same-class report overlap) не должны проигрывать generic placement; explicit discovery и обычное размещение сохранить.
+3. R2-03 — штатные `202 in-progress/completed` провести как отдельные truthful client/store/panel outcomes, без persistent private replay, auto polling/retry и без изменений accounting/provider budgets.
+4. Один полный same-class/reverse-consumer author pass, без partial handoff. Первый исправленный пример не завершает проверку.
+5. Не менять product concept/PLAN, schema, provider models, budgets, FC-I01–FC-I04, prior FINAL-F01–F07, Task #1/#3 или Stage 6 без нового concrete contradiction/назначения.
+6. Автор не запускает и не анализирует coordinator CI/acceptance. Передать Business-Мире один stable exact #403 head с полным author result/evidence/limits.
+
+После handoff — Business-Мира fresh source/contract/blast-radius review; только SOURCE-CLEAN → coordinator runtime; только coordinator PASS → repeat independent whole-feature review Марка.
+
 # Текущее состояние — #399 independent review не назначен
 
 По прямому решению владельца independent whole-feature review ChatGPT-control #399 выполняет Марк, не Ада. Это изменение не затрагивает другие назначения Ады.
