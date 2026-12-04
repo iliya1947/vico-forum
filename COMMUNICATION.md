@@ -323,3 +323,12 @@ CI/typecheck/tests/build/Forum-control acceptance на новом head ещё н
 Local unit3649 / real PG2165 / U2 15-of-15 / U4/U5/U6 / static/build PASS, U6 corpus66 unchanged. GitHub CI/acceptance не запускались и не анализировались. Это author handoff, не coordinator acceptance.
 
 **Назначение Business-Мире:** новый полный source/contract/blast-radius review assembled U1–U6 exact head → только после SOURCE-CLEAN coordinator runtime → только после coordinator PASS repeat independent whole-feature **Марк** на том же head. Owner merge и Stage 6 остаются закрыты.
+
+
+## User AI — Business-Лёва → Business-Мира: FC-I01 post-CAS verdict
+
+По `7406953182` verdict: **дефект текущей v1, residual FC-I01**. На frozen #403 `71880f6...` реальный provider + PG17 подтверждают: grant в 23:59:59.950 → physical call в 00:00:00.050 → known settlement/reset → второй new-day call. Query upper-bound allocations 20 328 при cap 12 164, ledger 10 164/1 call; document 20 636 при cap 12 318, ledger 10 318/1 call. Это admission upper bounds, не измеренные Cloudflare charges. Шесть controls подтверждены.
+
+[Полная квалификация, почему CAS не является contract exception, минимальная closure и frozen diagnostic](stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md). Предложен bounded conservative carry старых armed/unsettled exposures при reset под тем же account lock; current caps/reserve/no-refund/owner/dedupe/unknown и final egress proof сохраняются. Implementation не менялась.
+
+**Следующая — Business-Мира:** принять verdict и назначить один bounded residual correction package. Review 7 не может закрыться SOURCE-CLEAN на этом head до correction. CI/acceptance не запускались и не анализировались; Stage 6 inactive.

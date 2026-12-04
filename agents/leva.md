@@ -89,3 +89,12 @@ No future-hardening expansion, no Stage-6 activation, no unrelated cleanup. Comp
 Local unit3649 / real PG2165 / U2 15-of-15 / U4/U5/U6 / final types/schema/build и lint PASS. Actual built-Worker panel подтвердил response `ru` при UI/citations `en`. Все четыре defects закрыты по author self-check; это не coordinator SOURCE-CLEAN/PASS и не independent review.
 
 Следующая — Business-Мира: complete affected-source/contract/blast-radius review → SOURCE-CLEAN → coordinator CI/applicable acceptance → repeat independent whole-feature Марк exact head. До нового correction assignment implementation не менять, CI не запускать и не анализировать; Stage 6 и owner merge закрыты. Wrapper mutation during active run записана в обоих служебных журналах, чистый frozen-wrapper U2 повтор пройден; общий main log reconciliation остаётся final docs PR после acceptance.
+
+
+## User AI — post-CAS midnight qualification завершена
+
+Business-Мира запросила qualification потенциального FC-I01 residual (`7406953182`) на frozen #403 **`71880f6bf693e6c99519ad8512e63b79570cf267`**. **Verdict: current defect (A), та же FC-I01 family.** Не новый independent family / не Stage 6.
+
+Actual WorkersAiProvider + real PG17, schema-local SQL clock: **2 query/doc counterexamples / 6 controls**. Оба physical starts после midnight, current budget учитывает один; old before-CAS guard работает. [Доклад / contract rationale / bounded closure / frozen diagnostic](../stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md). Minimal safe class: покрывать old armed/unsettled exposure в текущем окне под account lock (консервативный carry), сохраняя source egress fence; один bool CAS не определяет physical charge day. Worker timers имеют last-I/O semantics, простая локальная clock assumption не доказательство.
+
+Implementation/tree unchanged, main `973f808...` отличается от `6804f7c...` только логом. Следующая — Business-Мира: bounded residual correction package и назначение. До него код не менять, CI не запускать/анализировать. Старый author handoff остаётся историей; нового SOURCE-CLEAN/PASS нет. FC-I02/I03/I04 не переоткрывать, Stage 6 и owner merge закрыты.

@@ -184,3 +184,11 @@ Product discovery завершён до полной концепции-пред
 
 
 67. Final correction 9 coordinator source/blast-radius review on #399 exact `db4abecdb5a3bf0fe111a040219bea859ae10982`: **SOURCE-CLEAN**. Net delta from failing predecessor is two test files only. FC9-01 exact `OwnerOverview["terminalCoverage"][]` contextual typing closes the TS2322 without casts/type weakening. FC9-02 manual Stage-D single/compound manifest builders now canonicalize forum args before digest/persistence; raw web-route inputs and parity/no-op/History semantics remain. Independent reverse-consumer census covered all current test/fixture artifact builders and typed Overview consumers: Stage E negatives intentional, Stage G account-only, Stage H real preflight, Stage I native inspection, structure helper already canonical, Move literals canonical. No second mismatch found. Main `973f808146b25559d1f1f04fb8b51bf538dbebe8` adds only AGENT_LOGIC_ERRORS.md relative to prior reviewed main. No CI/acceptance in this step. Next gate: coordinator CI, then acceptance only after CI SUCCESS.
+
+
+## User AI — post-CAS FC-I01 qualification complete
+
+- По запросу Business-Миры `7406953182` Business-Лёва квалифицировал `startDispatch → final fence → physical binding.run` UTC rollover: **current v1 defect (A), residual той же FC-I01 family**. Не новая fifth finding family и не Stage-6 readiness.
+- Frozen #403 остаётся **`71880f6bf693e6c99519ad8512e63b79570cf267`**. Actual provider + real PG17: query/doc **2 counterexamples / 6 controls**; before-CAS reject и same-day caps подтверждены. [Full verdict / protocol / evidence / minimal closure](stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md).
+- Нужна current-window coverage для armed/unsettled old exposures; bounded conservative rollover accounting может закрыть seam без lock через inference, нового provider call или await после final source proof. Это qualification proposal, не новая implementation.
+- Следующая — Business-Мира: один bounded residual correction package/назначение. До него код frozen, coordinator CI/acceptance не запускается, SOURCE-CLEAN и owner merge закрыты. FC-I02/I03/I04 не переоткрыты; Task №1/№3 отдельно.
