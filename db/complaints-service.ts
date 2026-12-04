@@ -4,7 +4,7 @@ import type { PermissionKey } from "../app/authorization/catalog";
 import type { ComplaintPrioritySettingsCommand, ComplaintPriorityWeights, ComplaintPriorityCommand } from "../app/complaints/queue-contract";
 import {
   ComplaintForbiddenError, ComplaintInputError, complaintId, complaintOutcome,
-  COMPLAINT_REASONS, complaintReason, complaintText, type ComplaintTarget,
+  COMPLAINT_REASONS, COMPLAINT_MAX_PAGE_INDEX, complaintReason, complaintText, type ComplaintTarget,
 } from "./complaints-domain";
 import { DrizzleComplaintsRepository, type AppealComplaint, type DecideComplaint, type ResolveComplaintAppeal, type SubmitComplaint } from "./complaints-repository";
 
@@ -37,17 +37,17 @@ export class ComplaintsService {
   }
   async readQueue(actor: string, page: number) {
     await this.require(actor,"forum.complaint.review");
-    if(!Number.isSafeInteger(page)||page<0||page>10000)throw new ComplaintInputError("invalid page");
+    if(!Number.isSafeInteger(page)||page<0||page>COMPLAINT_MAX_PAGE_INDEX)throw new ComplaintInputError("invalid page");
     return this.repository.readQueue(actor,page);
   }
   async readResolvedHistory(actor:string,page:number){
     await this.require(actor,"forum.complaint.review");
-    if(!Number.isSafeInteger(page)||page<0||page>10000)throw new ComplaintInputError("invalid page");
+    if(!Number.isSafeInteger(page)||page<0||page>COMPLAINT_MAX_PAGE_INDEX)throw new ComplaintInputError("invalid page");
     return this.repository.readResolvedHistory(page);
   }
   async readHistoryTimeline(actor:string,caseId:string,page:number){
     const identity=await this.reviewIdentity(actor,"forum.complaint.review");
-    if(!Number.isSafeInteger(page)||page<0||page>10000)throw new ComplaintInputError("invalid page");
+    if(!Number.isSafeInteger(page)||page<0||page>COMPLAINT_MAX_PAGE_INDEX)throw new ComplaintInputError("invalid page");
     return this.repository.readHistoryTimeline(complaintId(caseId),page,identity);
   }
 
@@ -80,14 +80,14 @@ export class ComplaintsService {
   }
   async readCase(actor: string, caseId: string, pages = { reports: 0, notes: 0, events: 0 }) {
     const elevated = await this.reviewIdentity(actor, "forum.complaint.review");
-    for (const value of Object.values(pages)) if (!Number.isSafeInteger(value) || value < 0 || value > 10000) throw new ComplaintInputError("invalid page");
+    for (const value of Object.values(pages)) if (!Number.isSafeInteger(value) || value < 0 || value > COMPLAINT_MAX_PAGE_INDEX) throw new ComplaintInputError("invalid page");
     return this.repository.readCase(complaintId(caseId), elevated, pages);
   }
 
   /** One consistent effective-permission snapshot controls all optional Case projections. */
   async readReview(actor: string, caseId: string, pages: ReviewPages) {
     complaintId(actor);
-    for(const n of Object.values(pages))if(!Number.isSafeInteger(n)||n<0||n>10000)throw new ComplaintInputError("invalid page");
+    for(const n of Object.values(pages))if(!Number.isSafeInteger(n)||n<0||n>COMPLAINT_MAX_PAGE_INDEX)throw new ComplaintInputError("invalid page");
     const resolved=await this.authorization.forUser(actor).resolve();
     const has=(key:PermissionKey)=>resolved.effectivePermissions.includes(key);
     if(!has("forum.complaint.review"))throw new ComplaintForbiddenError();
@@ -115,12 +115,12 @@ export class ComplaintsService {
   }
   async readAppealQueue(actor:string,page:number){
     await this.require(actor,"forum.complaint.appeal.review");
-    if(!Number.isSafeInteger(page)||page<0||page>10000)throw new ComplaintInputError("invalid page");
+    if(!Number.isSafeInteger(page)||page<0||page>COMPLAINT_MAX_PAGE_INDEX)throw new ComplaintInputError("invalid page");
     return this.repository.readAppealQueue(actor,page);
   }
   async readAppealCaseForReviewer(actor:string,caseId:string,appealId:string,pages:ReviewPages){
     complaintId(actor);
-    for(const n of Object.values(pages))if(!Number.isSafeInteger(n)||n<0||n>10000)
+    for(const n of Object.values(pages))if(!Number.isSafeInteger(n)||n<0||n>COMPLAINT_MAX_PAGE_INDEX)
       throw new ComplaintInputError("invalid page");
     const resolved=await this.authorization.forUser(actor).resolve();
     const has=(key:PermissionKey)=>resolved.effectivePermissions.includes(key);
