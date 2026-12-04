@@ -1,31 +1,28 @@
-# Лёва — R2 unified correction ACTIVE
+# Лёва — R2 unified author handoff / STOP
 
-Implementation #373 correction base:
-`837f8b15e998cf0306b95d9dd378929450a423c2`
+Implementation #373 stable exact **`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`**.
+Parent: `837f8b15e998cf0306b95d9dd378929450a423c2`.
 
-Assignment:
-`../stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md`.
+All four assigned R2-F01–R2-F04 corrections completed together; initial diagnostic regressions independently reproduced each failure on the parent runtime. No PLAN conflict found.
 
-Fix all four confirmed current-task blockers in one package:
+[Causes, design choices, exact commands/results and direct blast radius](../stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION.md).
 
-- R2-F01 — Pages-safe handling of current internal redirect-only navigation routes;
-- R2-F02 — overlapping browser POP/history race;
-- R2-F03 — middleware short-circuit HTTP error classification parity;
-- R2-F04 — React Router 8.3.1 MetaFunction matches/meta semantics.
+Important F01 choice: Component/ErrorBoundary presence cannot reliably distinguish a loader-only redirect alias from a native file. Shared alias modules declare documentNavigation intent via the existing handle; generic preview mapping consumes that declaration. No URL/ID/destination table or duplicate route implementation.
 
-Do not hand back findings/fixes piecemeal. Complete all four and their direct blast radius first.
+F02 uses existing Data Router cancellation plus a completion sequence; F03 reuses the existing response reader and preserves early 204/205 action status; F04 follows pinned progressive MetaMatch.meta/error and active error-boundary behavior.
 
-Stay within the accepted P0–P5 PLAN. If the correction genuinely requires a PLAN/architecture change, STOP before implementing that change and return the concrete conflict/evidence to Mira.
+Pinned author checks:
+- affected adapter/inventory surface **162/162 PASS**;
+- full repository units **300 files / 3875 tests PASS**;
+- normal typecheck/lint, changed-source lint and Python compilation **PASS**;
+- production + preview builds, exact clean source provenance **PASS**;
+- canonical Chromium **9/9 PASS**, zero page errors/unexpected network;
+- isolated shared-route experiment **PASS**, preview edits=0.
 
-Before handoff provide:
-- targeted regressions for all four;
-- full repository unit suite;
-- normal full typecheck and applicable lint;
-- production + UI preview builds;
-- applicable local preview/browser acceptance;
-- direct diff/blast review;
-- exact final #373 head and exact commands/results.
+Diff: 11 files, +395 −31. Three adapters + two additive shared metadata declarations + six regression/harness files. No schema/dependency/config/PLAN or product behavior change. Experimental product/root/new-route edits are not committed.
 
-Do not launch GitHub CI/acceptance labels.
+Native canonical artifact was moved outside the checkout before repeating lint; generated dist is not excluded by the existing ESLint config. Source config was not changed.
 
-After stable author handoff: STOP for Mira corrected-head review.
+Confirmed prior F01 reasoning error recorded in service AGENT_ERRORS and separate main journal draft #421. No independent self-review, GitHub CI/acceptance analysis/launch, main merge, deploy or P6.
+
+**Лёва STOP; head frozen** pending Mira full corrected-head source/blast review and fresh coordinator gates, then a new independent whole-feature review after complete coordinator PASS.

@@ -10,9 +10,10 @@
 
 - Service PR #369, не merge. Канонический technical plan — PLAN.md.
 - P0–P5 собраны в [#373](https://github.com/iliya1947/vico-forum/pull/373), target main; intermediate PRs superseded.
-- Independent whole-feature review Марка на `837f8b15e998cf0306b95d9dd378929450a423c2` — HOLD.
-- Мира независимо проверила пакет: R2-F01–R2-F04 — **4/4 current-task defects**, external current-Stage 0, future-only 0.
-- Активная работа — единый correction package Лёвы на все четыре findings: [stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md](stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md).
+- Лёва завершил единый author correction R2-F01–R2-F04 на stable exact `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`, parent `837f8b15e998cf0306b95d9dd378929450a423c2`.
+- Локальные результаты: targeted 162/162, полный unit-набор 300 файлов / 3875 тестов, normal typecheck/lint, обе сборки, exact clean source provenance, Chromium 9/9 и изолированный shared-route эксперимент — PASS.
+- Назначение correction: [task](stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md); причины, решения, exact commands/results и blast radius: [author evidence](stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION.md).
+- Активна Мира: полный corrected-head source/blast review, затем fresh coordinator gates. Author checks не заменяют coordinator/independent whole-feature PASS. Лёва STOP; implementation head frozen.
 - Текущее назначение и дальнейший gate route — [WORKFLOW.md](WORKFLOW.md).
 
 ## Критерий завершения
