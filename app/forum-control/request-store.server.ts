@@ -17,7 +17,7 @@ import { applyTopicPin, applyTopicClosure, applyTopicSolved, applyBestAnswer, ap
 import { applyTopicMove, type TopicMovePreparation } from "../../db/topic-move";
 import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
 import { applyPreparedStructure, isStructureOperation, StructureConflictError, StructureNotFoundError, StructureForbiddenError, StructureValidationError, type StructurePreparation } from "../../db/forum-structure";
-import { selectPreparedStructure, structureReceipt, verifyStructureReceipt, advanceStructurePreparation, type StructureCausalEffect } from "./structure-command.server";
+import { isStructureControlId, selectPreparedStructure, structureReceipt, verifyStructureReceipt, advanceStructurePreparation, type StructureCausalEffect } from "./structure-command.server";
 import { normalizeCorrectedSourceLocale, validateVisibilityCommand, normalizeHelpModerationReason } from "../../db/forum-service";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
@@ -139,7 +139,8 @@ type AttemptedTarget = { kind: string; id: string };
 function readAttemptedTarget(tool: WriteToolName, value: unknown): AttemptedTarget | null {
   const kind = attemptedTargetKind(tool);
   if (!exactKeys(value, ["kind", "id"]) || value.kind !== kind ||
-      typeof value.id !== "string" || !value.id.length || value.id.length > 2048 ||
+      typeof value.id !== "string" || !value.id.length ||
+      (isStructureOperation(tool) ? !isStructureControlId(value.id) : value.id.length > 2048) ||
       (kind === "category-collection" && value.id !== "ordinary-categories") ||
       (kind === "registration-settings" && value.id !== "registration-settings") ||
       (kind === "complaint-priority-settings" && value.id !== "global")) return null;
