@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — independent whole-feature review 5 assigned.** Frozen exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`; coordinator cycle complete. Марк назначен на fresh independent review всего A–I без переиспользования прежних findings как verdict. [Review task](stages/FINAL-INDEPENDENT-REVIEW-5.md). Implementation frozen; Stage 6 inactive.
+**ChatGPT-control #399 — Independent HOLD.** Марк завершил пятую независимую проверку A–I на замороженном коммите `db4abecdb5a3bf0fe111a040219bea859ae10982`. Четыре замечания переданы Мире для квалификации. [Результат Марка](stages/FINAL-INDEPENDENT-REVIEW-5.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Марк (ChatGPT-control).** Выполнить [independent whole-feature review 5](stages/FINAL-INDEPENDENT-REVIEW-5.md) на frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982` и вернуть один aggregate Independent PASS/HOLD. Implementation/CI/acceptance не менять и не запускать.
+**Следующая — Мира (ChatGPT-control).** Независимо квалифицировать R5-01–R5-04 по [отчёту Марка](stages/FINAL-INDEPENDENT-REVIEW-5.md) до назначения исправлений. Stage 6 закрыт.
 
 
 ## Независимая финальная проверка

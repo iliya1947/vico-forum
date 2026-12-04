@@ -1,10 +1,6 @@
-# Марк — ChatGPT-control #399 independent whole-feature review 5 / ACTIVE
+# Марк — ChatGPT-control #399 independent whole-feature review 5
 
-Frozen exact #399: **`db4abecdb5a3bf0fe111a040219bea859ae10982`**. Current main: **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
-
-Назначение: выполнить fresh independent whole-feature review всего assembled A–I с нуля по [FINAL-INDEPENDENT-REVIEW-5](../stages/FINAL-INDEPENDENT-REVIEW-5.md). Прежние #399 findings/verdicts не использовать как готовый вывод; implementation не менять; CI/acceptance не запускать; первый finding не завершает проверку. Итог — один aggregate Independent PASS/HOLD после полного доступного review.
-
-Stage 6 inactive.
+Проверка A–I завершена на `db4abecdb5a3bf0fe111a040219bea859ae10982`. **Independent HOLD.** Четыре замечания R5-01–R5-04 переданы Мире для независимой квалификации. [Отчёт и критерии закрытия](../stages/FINAL-INDEPENDENT-REVIEW-5.md).
 
 # Марк — ChatGPT-control #399 independent whole-feature review 4
 

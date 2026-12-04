@@ -332,3 +332,7 @@ Local unit3649 / real PG2165 / U2 15-of-15 / U4/U5/U6 / static/build PASS, U6 co
 [Полная квалификация, почему CAS не является contract exception, минимальная closure и frozen diagnostic](stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md). Предложен bounded conservative carry старых armed/unsettled exposures при reset под тем же account lock; current caps/reserve/no-refund/owner/dedupe/unknown и final egress proof сохраняются. Implementation не менялась.
 
 **Следующая — Business-Мира:** принять verdict и назначить один bounded residual correction package. Review 7 не может закрыться SOURCE-CLEAN на этом head до correction. CI/acceptance не запускались и не анализировались; Stage 6 inactive.
+
+## ChatGPT-control — Марк передаёт Мире результат пятой независимой проверки
+
+**Independent HOLD** на #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`. R5-01 — потеря значений в History, R5-02 — нумерация страниц Complaints, R5-03 — неизвестный исход при невалидных аргументах MCP, R5-04 — отказ при регистрации уже подготовленной Unicode-цели. Следующая — Мира для независимой квалификации всех четырёх замечаний. [Доказательства и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW-5.md).
