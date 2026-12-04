@@ -70,7 +70,7 @@ const stepStatus = {
 const taskStatus = {
   type: "object", additionalProperties: false,
   properties: {
-    taskId: uuid, mode, transport, coverage: { const: "receipts-only" },
+    requestId: uuid, taskId: uuid, mode, transport, coverage: { const: "receipts-only" },
     targets: { type: "array", maxItems: 100, items: {
       type: "object", additionalProperties: false,
       properties: { targetIndex: index, steps: { type: "array", maxItems: 100, items: stepStatus } },
@@ -78,7 +78,7 @@ const taskStatus = {
     } },
     nextCursor: cursor,
   },
-  required: ["taskId", "mode", "transport", "targets", "nextCursor"],
+  required: ["requestId", "taskId", "mode", "transport", "targets", "nextCursor"],
 } as const;
 
 const requestStatus = {
@@ -87,13 +87,17 @@ const requestStatus = {
     requestId: uuid, transport,
     status: { enum: ["read-ok", "pending", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown", "skipped"] },
     code,
+    taskProgress: taskStatus,
     receipt: { anyOf: [adminOverviewDescriptor.outputSchema, ...adminReads.map(tool => tool.outputSchema),
       ...inspections.map(tool => tool.outputSchema), preparation, ...writeToolNames.map(name => writeToolDescriptor(name).outputSchema)] },
   },
   required: ["requestId", "transport", "status", "code"],
   allOf: [{
-    if: { properties: { status: { const: "read-ok" } } },
-    then: { required: ["receipt"], properties: { transport: { const: "published" } } },
+    if: { required: ["taskProgress"] },
+    then: { properties: { status: { const: "read-ok" }, code: { const: "task-progress" } },
+      not: { required: ["receipt"] } },
+    else: { if: { properties: { status: { const: "read-ok" } } },
+      then: { required: ["receipt"], properties: { transport: { const: "published" } } } },
   }, {
     // Only an actually published write receipt can require attemptedTarget.
     // Direct transport errors and rejected coordinates may have no receipt.
@@ -114,14 +118,14 @@ export const prepareTaskDescriptor = {
 } as const;
 export const requestStatusDescriptor = {
   name: "read_request_status",
-  description: "Read the existing request status and permitted receipt. Unavailable status observation without a verified receipt does not establish the original command outcome. Never reissue or resume a mutation.",
+  description: "Read the existing request status and permitted receipt, or the current task-progress page for the original observation requestId. Unavailable status observation without a verified receipt does not establish the original command outcome. Never reissue or resume a mutation.",
   inputSchema: requestStatusInputSchema, outputSchema: requestStatus,
   ...readToolSecurity,
   annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false },
 } as const;
 export const taskStatusDescriptor = {
   name: "read_task_status",
-  description: "Read the existing immutable preparation, including further pages, or ordered execution progress and permitted retained receipts. Follow nextCursor for remaining steps; transport describes the returned page. Use a verified step's requestId with read_request_status for its permitted canonical target (attemptedTarget for a negative receipt) and receipt. A receipts-only result does not describe the whole original task. Never execute, retry or add a step.",
+  description: "Read the existing immutable preparation, including further pages, or ordered execution progress and permitted retained receipts. Follow nextCursor for remaining steps; transport describes the returned page. The page requestId identifies this read observation; use read_request_status with that ID to recover the page. Use a verified step's requestId with read_request_status for its permitted canonical target (attemptedTarget for a negative receipt) and receipt. A receipts-only result does not describe the whole original task. Never execute, retry or add a step.",
   inputSchema: taskStatusInputSchema, outputSchema: { type: "object", anyOf: [preparation, taskStatus] },
   ...readToolSecurity,
 } as const;
