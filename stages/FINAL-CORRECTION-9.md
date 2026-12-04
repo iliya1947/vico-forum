@@ -94,3 +94,28 @@ Reviewed stable #399 exact **`db4abecdb5a3bf0fe111a040219bea859ae10982`** agains
 5. No migrations, dependencies, public contracts, production bindings, secrets or Stage-6 state changed.
 
 **Verdict: SOURCE-CLEAN.** No coordinator CI/acceptance was run in this review step. Next separate gate: one coordinator `run:ci` on the unchanged exact head; `run:acceptance` only after CI SUCCESS and exact-head recheck.
+
+
+## Coordinator runtime — COORDINATOR PASS
+
+Frozen #399 exact **`db4abecdb5a3bf0fe111a040219bea859ae10982`**, current main **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
+
+1. Coordinator CI run **`47319514203`** finished **SUCCESS**.
+   - Database job completed SUCCESS, including the full PostgreSQL suite and later Worker smokes. This runtime-closes FC9-02; the prior three `prepared-step-mismatch` failures did not recur.
+   - Initial checks job `144995063722` passed lint and pinned TypeScript 5.9.3 typecheck, runtime-closing FC9-01, then hit one unrelated timeout in unchanged `app/admin/visibility-pending.test.tsx` (1 failed / 3421 passed).
+   - Diagnosis before rerun: that test and both `VisibilityHideForm`/`VisibilityRestoreForm` source blobs are byte-identical on current head, current main and prior coordinator-PASS head `293c6f...`; prior CI `47244432985` ran the same 5-test file successfully. No Final correction 9 or R4 path changed those sources.
+   - One targeted same-head rerun of only the failed checks job (`144999663367`) completed SUCCESS. No source/head change and no second rerun. Final CI workflow conclusion is SUCCESS.
+
+2. Acceptance was triggered only after final CI SUCCESS and exact-head recheck.
+   - **21/21 applicable acceptance workflows SUCCESS**.
+   - Forum-control local OAuth run **`47321608395` SUCCESS**.
+   - SA08 Overview/whole-program run **`47321608305` SUCCESS**.
+   - Manual PR test controls SUCCESS.
+   - Opposite-label CI run `47321608509` SKIPPED as designed.
+   - Final acceptance-wave census: **22 SUCCESS + 1 expected SKIPPED, 0 failures, 0 active**.
+
+3. Final head stayed exactly `db4abecdb5a3bf0fe111a040219bea859ae10982`; labels auto-cleared. No production/Stage-6 action occurred.
+
+**Verdict: COORDINATOR PASS.**
+
+Next separate gate: repeat independent whole-feature review by a non-author on this same stable exact head. Mark remains the eligible reviewer for #399; Lena authored the latest corrections and Leva authored earlier implementation.
