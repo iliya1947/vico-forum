@@ -1,24 +1,22 @@
 # Мира — UI progress preview
 
-Implementation #373 correction base:
-`837f8b15e998cf0306b95d9dd378929450a423c2`
+Implementation #373 stable exact:
+`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`
 
-Current state: **R2 unified correction assigned to Leva**.
+Current state: **R2 corrected-head source/blast PASS; fresh gates pending**.
 
-Confirmed current-task blockers:
-- R2-F01 — Pages-safe redirect-only internal links;
-- R2-F02 — overlapping POP/history race;
-- R2-F03 — middleware HTTP error → data on direct path;
-- R2-F04 — incomplete React Router 8.3.1 MetaFunction match semantics.
+Evidence:
+`stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md`.
 
-Classification:
-- current-task: 4;
-- external current-Stage: 0;
-- future-only: 0.
+Reviewed the complete R2 correction and direct P0–P5 blast radius:
+- F01 PASS;
+- F02 PASS;
+- F03 PASS;
+- F04 PASS;
+- open current-task source findings: 0.
 
-Active task:
-`stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md`.
+Main advanced only by a journal-only `AGENT_LOGIC_ERRORS.md` commit; no relevant source
+or contract drift.
 
-Leva must return one stable exact corrected head with all four closed and full author verification. No piecemeal handoff and no GitHub coordinator labels.
-
-Next after Leva handoff: Mira full corrected-head source/blast review before any CI/acceptance.
+Next separate step: full fresh coordinator `run:ci` + `run:acceptance` on the exact
+head above. No labels launched during source review.
