@@ -2,6 +2,12 @@
 
 # Business-Мира — User AI
 
+## Active — repeat independent review 2 correction assigned
+
+Repeat independent review 2 Марка on #403 `033d4c8a74a3d651960e64716b5e32f29db282f9` = HOLD. Business-Лёва completed mandatory qualification: **R2-01–R2-03 = 3/3 current-v1 defects; 0 non-defects; 0 future-only**. No PLAN revision / no Stage 6.
+
+One bounded aggregate correction package is assigned to **Ада**: [FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md). Business-Лёва is not the implementer for this package because qualification established no technical-plan revision/escalation. #403 remains frozen until Ada publishes one stable corrected head. No coordinator CI/acceptance before Business-Мира SOURCE-CLEAN on that new exact head. Mark remains the independent reviewer after coordinator PASS.
+
 Назначение владельца: координатор **задачи №2** из трёх направлений #300 — User AI.
 
 ## Не входит
