@@ -1,18 +1,7 @@
 Этот файл хранит только текущий рабочий контекст Лены в задаче #400.
 
-# Лена — Final correction 6 / active assignment
+# Лена — Final correction 6 / handed off
 
-Implementation #399 correction base exact `1341954ddbdc86672bc4de9388a7b863aaef2080`.
-
-Final correction 5 source fixes сами по себе runtime-closed: Main CI полностью SUCCESS, lint/typecheck PASS, Forum-control фактически проходит `r3-native-revalidation-outage-and-recovery`. Но обязательный Forum-control whole-feature acceptance дважды failed в одном классе local private-GitHub lifecycle: durable request остаётся `registered`, но не достигает `accepted/started/finished`; initial attempt и один isolated same-head rerun падают в разных поздних точках.
-
-Твоя задача — **FC6-01 целиком**, не один симптом. Полный package и evidence: [FINAL-CORRECTION-6](../stages/FINAL-CORRECTION-6.md).
-
-Важно:
-- точная нижележащая причина loopback transport stall пока не установлена;
-- production/domain defect не доказан;
-- не ослаблять timeout/tests и не обходить настоящий local GitHub/webhook route;
-- проверить весь same-class lifecycle и закрыть найденные current-task defects одним correction cycle;
-- CI/browser/connected acceptance не запускать.
-
-Handoff Мире: один stable exact #399 head после полного source/blast-radius + same-class self-check. Если потребуется пересмотр технического плана — эскалировать, а не строить workaround. Stage 6 inactive.
+Implementation #399 stable exact `50d787685748c40a881979b7ced53b3330f1306e`. Исправлен подтверждённый protocol mismatch между HTTP/1.0 local GitHub fixture и pinned KJ pooled HTTP client: общий reply явно объявляет Connection: close. Один файл, +3/-0; локальный HTTP primitive 10/10, source/blast-radius review завершён. Точная причина конкретных прежних runtime failures и полный pinned-runtime acceptance ещё не подтверждены.
+[Author result](../stages/FINAL-CORRECTION-6.md).
+Следующая — Мира: fresh source review exact head, затем применимый runtime gate только после SOURCE-CLEAN. CI/browser/connected acceptance автором не запускались. Stage 6 inactive.
