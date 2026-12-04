@@ -1,3 +1,4 @@
+import { ForumInspectionArgumentError } from "./forum-inspection-arguments.server";
 import { createComplaintPreparation } from "../../db/hyperdrive-complaint-command";
 import { ComplaintCommandStale } from "../../db/complaint-command";
 import { AccountCommandConflict, AccountCommandStale } from "../../db/account-command";
@@ -115,6 +116,7 @@ export async function revalidateReadResult(name: ReadToolName, stored: Record<st
 }
 
 export function classifyReadFailure(error: unknown): ReadFailure {
+  if (error instanceof ForumInspectionArgumentError) return { status: "conflict", code: error.code };
   if (error instanceof ProjectionTooLargeError) return { status: "conflict", code: "projection-too-large" };
   if (error instanceof AuthorizationRoleSlugConflictError) return { status: "conflict", code: "role-slug-in-use" };
   if (error instanceof ComplaintCommandStale) return { status: "stale", code: "complaint-command-baseline-changed" };
