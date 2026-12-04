@@ -1,0 +1,115 @@
+# Final correction 7 — attachment replay expectation after visibility change
+
+Назначение файла — единый bounded correction package после coordinator runtime gate Final correction 6.
+
+Implementation PR: #399.
+Correction base exact head: `50d787685748c40a881979b7ced53b3330f1306e`.
+Current main: `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`.
+Stage 6 inactive.
+
+## Runtime gate result
+
+Final correction 6 прошёл fresh coordinator source/blast-radius review до runtime.
+
+Обязательный primary gate на exact head:
+- Main CI `47237811619` — **SUCCESS**.
+- 21 применимый acceptance primary census: **20 SUCCESS, 1 FAILURE**.
+- Единственный implementation acceptance failure — Forum-control `47237829431` (#68), job `144721370796`.
+- Все 20 sibling acceptance surfaces получили SUCCESS, включая AP-10, SA01/03/04/05/06/07/08, Forum structure, Watch/Bookmarks/Mute-Block, auth и Complaints.
+- Из-за задержки обработки `pull_request:labeled` coordinator повторно эмитировал одноразовые labels до появления runs. Позднее GitHub доставил исходные events, поэтому образовалась лишняя duplicate wave. Она не является отдельным требуемым gate.
+- Duplicate Forum-control `47238043463` (#70), job `144722114722`, независимо завершился тем же deterministic FAILURE.
+- Два Manual PR test controls failures относятся к гонке снятия уже снятого one-shot label после delayed duplicate events, а не к реализации #399.
+- Новых test triggers/reruns после подтверждения blocker не запускалось.
+
+## FC6 result
+
+Final correction 6 сохраняется.
+
+Обе новые Forum-control попытки проходят прежние проблемные зоны:
+- `r3-native-revalidation-outage-and-recovery`;
+- `r2-nonwrite-poll-correlation`;
+- все последующие видимые private-GitHub transport cycles до текущего blocker имеют полный `published-request → webhook HTTP 202 → published-receipt → verify`.
+
+Предыдущий registered→unaccepted transport stall не является текущей точкой отказа. Explicit `Connection: close` не ослабляет acceptance и остаётся локальной protocol correction.
+
+## FC7-01 — FC4 changed a normal replay page from stale to denied
+
+Обе actual Forum-control attempts останавливаются после:
+`FORUM_CONTROL_BROWSER stage-g-native-measure-appeal-outcomes-replay`
+и до:
+`FORUM_CONTROL_BROWSER fc-f01-native-attachment-continuation-and-privacy`.
+
+Обе имеют одинаковые final DB counters:
+`registered=533 accepted=496 started=496 finished=496 published=496 read_ok=359 denied=8 unavailable=0`.
+
+Per-hop census после последнего marker в duplicate #70:
+- 12 request publications;
+- 12 webhook HTTP 202;
+- 12 receipt publications;
+- transport cycles полностью завершаются.
+
+Эти 12 publications точно покрывают:
+1. две M-04 ordinary read_topic pages;
+2. две structural-byte pages;
+3. пять attachment pages;
+4. inspect_hide_post;
+5. prepare_task;
+6. hide_post write.
+
+Следующее действие не публикует новый request: `assert_read_replay(first_split, first_split_args, ...)` переиспользует уже сохранённый requestId. Именно внутри него возникает failure.
+
+### Установленная причина
+
+В FC-F01 paging:
+- `first_split_args` сохраняется из входных `fields` page_index=2;
+- этот input использует **обычный timed post cursor после post #2**, а не attachment continuation;
+- `first_split_cursor` отдельно сохраняет output cursor этой страницы и именно он содержит attachment continuation с `attachmentAfter + revisionId + visibilityVersion`.
+
+После Hide post #3:
+- повтор `first_split_args` остаётся валидным ordinary page read; native reader видит изменённую страницу с hidden tombstone;
+- canonical revalidation поэтому правильно классифицирует immutable stored result как **`stale/projection-changed`**;
+- отдельный `first_split_cursor` действительно становится недействительным attachment continuation: native `readTopicWithPosts()` проверяет hidden/revision/visibility mismatch и возвращает unavailable target, что canonical path переводит в **`denied/resource-unavailable`**.
+
+Это подтверждается текущим production source:
+- `db/forum-repository.ts` attachment-resume guard;
+- `app/forum-control/canonical-reads.server.ts` typed revalidation;
+- `app/forum-control/overview-ingress.server.ts` published-read status projection.
+
+На coordinator-PASS predecessor `8300941444c1ba9599a381cc0cea77447c4340a9` эта же ordinary replay assertion ожидала `stale`. Final correction 4 ошибочно поменяла только её на `denied/resource-unavailable` вместе с R3-05 typed-denial work.
+
+Классификация: **current-task acceptance-fixture regression**. Production/domain defect не подтверждён. Future/Stage-6 groundwork отсутствует.
+
+## Same-class review complete
+
+Проверены все текущие `assert_read_replay` call sites и FC4 изменения этого класса.
+
+- Category source outage / retained outage expectations — корректны.
+- Ordinary projection mutation cases (Attention/user snapshot) — корректно остаются stale.
+- Protected inspection/prepare/read_task_status после фактического disappearance target — корректно используют typed `denied/target-unavailable`; это подтверждается `requireTarget()`, `requireCurrentStep()` и `revalidateProjection()`.
+- FC-F01 ordinary first-split replay — единственный ошибочно переклассифицированный существующий case.
+- FC-F01 **actual attachment continuation** через `first_split_cursor` после Hide и после Hide→Restore ABA должен по-прежнему оставаться denied и не раскрывать attachments.
+- No second current-task finding найден в этом same-class scope.
+
+## Correction scope
+
+Закрыть FC7-01 минимально в acceptance fixture.
+
+Требуемый результат:
+1. Ordinary saved page replay после Hide отражает фактическую semantics `stale/projection-changed`.
+2. Actual attachment continuation после Hide и после Hide→Restore ABA остаётся `denied/resource-unavailable` без protected payload.
+3. Не менять production/domain revalidation, native reader, cursor shape, timeout, transport, fault injection или FC6 `Connection: close`, если отдельного нового доказательства production defect нет.
+4. Не ослаблять assertions и не skip-ать FC-F01/R3 regression.
+5. Выполнить same-class self-check всех `assert_read_replay` expectations после correction; первый найденный соседний defect не завершает проверку.
+
+## Handoff criterion
+
+Лена передаёт Мире один stable exact #399 head после:
+- FC7-01 correction;
+- полного source/blast-radius self-check correction delta;
+- повторной same-class проверки replay status matrix;
+- подтверждения, что actual attachment continuation privacy assertions остались строгими;
+- подтверждения, что production/domain source не менялся без нового доказательства.
+
+GitHub CI/browser/connected acceptance автор не запускает. Новый exact head сначала проходит coordinator source/blast-radius review Миры, затем только SOURCE-CLEAN разрешает следующий runtime gate.
+
+Если source analysis опровергнет установленную классификацию или потребует production semantic change, остановиться и эскалировать, а не расширять correction автоматически.
