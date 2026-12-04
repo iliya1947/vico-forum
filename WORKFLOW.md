@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 7 / coordinator SOURCE-CLEAN.** Stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`. One commit from FC6 head, only `tests/browser/forum-control/check.py` (+5/-3). FC7-01 independently verified: ordinary first-split replay is again `stale/projection-changed`; both actual attachment-continuation paths after Hide and Hide→Restore ABA require exact `denied/resource-unavailable`, no result, and output-schema validation. Production/domain source, cursor contract, FC5 and FC6 transport correction unchanged. Same-class replay matrix remains source-clean; no second current-task finding. Current main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`. Runtime on this head has not run. Stage 6 inactive.
+**ChatGPT-control #399 — coordinator PASS / independent whole-feature review assigned.** Frozen exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`. Final correction 7 source-clean + runtime PASS: Main CI #10162 SUCCESS; 21/21 applicable acceptance SUCCESS, Forum-control #72 SUCCESS through FC-F01 and final markers; labels cleared, failures/active zero. Next independent reviewer — **Ада**, who has no #399 implementation participation. Neutral assignment: [FINAL-INDEPENDENT-REVIEW-4](stages/FINAL-INDEPENDENT-REVIEW-4.md). Stage 6 inactive.
 
 ## Назначение
 
@@ -127,3 +127,6 @@ Product discovery завершён до полной концепции-пред
 - Green CI/acceptance is supporting evidence only, not a substitute for review. Do not change implementation while reviewing. Do not stop at the first finding; finish the full review and aggregate findings.
 - If PASS: record independent PASS on the same exact head and hand back to Business-Мира/owner for merge gate. If HOLD: record the complete aggregate finding package with evidence and affected current contract; implementation remains frozen pending coordinator routing.
 - Stage 6 remains inactive. Task #1/#3 and permanent docs remain separate.
+
+
+61. Final correction 7 coordinator runtime gate on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **COORDINATOR PASS**. Main CI `47244432985` (#10162) SUCCESS. Acceptance was deliberately triggered only after CI completed: one `run:acceptance` event, Manual PR test controls `47245143302` SUCCESS, 21/21 applicable acceptance workflows SUCCESS, opposite CI `47245143497` expected SKIPPED, failures/active zero and label auto-cleared. Forum-control `47245143301` (#72), job `144746405021`, SUCCESS. Log reaches R3 outage/recovery, R2 nonwrite correlation, all A–I markers, `fc-f01-native-attachment-continuation-and-privacy`, `final-read-addressability-and-role-pagination`, `final-positive-canonical-readers-57`, and `original-session-termination`. FC7-01 runtime-closed; FC6 transport correction also remains closed in this successful full run. Frozen exact head rechecked unchanged. Next gate: independent whole-feature review by non-author Ada; Stage 6 inactive.
