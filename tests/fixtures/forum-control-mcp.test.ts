@@ -4,7 +4,7 @@ import { createLocalForumControlMcpFixture, type ConnectedOverview } from "./for
 import { callConnectedForumControl, type FixtureTransport } from "./forum-control-wait";
 import { adminOverviewDescriptor } from "../../app/forum-control/overview-tool-contract";
 import { connectedReadDescriptors, requestStatusDescriptor } from "../../app/forum-control/task-tool-contract";
-import { isReadTransportRequest, isValidReadRequestArguments } from "../../app/forum-control/transport-wire.server";
+import { forumControlRequestByteLimit, isReadTransportRequest, isValidReadRequestArguments } from "../../app/forum-control/transport-wire.server";
 import { forumControlScopes, writeToolDescriptor } from "../../app/forum-control/write-tool-contract";
 import {
   isValidReadToolInput, readToolNames, isReadToolName, isValidPrepareTaskInput,
@@ -86,6 +86,17 @@ describe("local forum-control fixture", () => {
       ["read_request_status", { requestId: "not-uuid" }],
       ["pin_topic", { ...step, targetIndex: 100 }],
     ] as const) await reject(name, args);
+    // A compact MCP message can fit its body limit while the resulting
+    // private envelope is too large. This is known before registration.
+    const historyArgs = { area: "\u0001".repeat(2048), monitor: "\u0001".repeat(2048),
+      origin: "\u0001".repeat(2048), kind: "\u0001".repeat(2048), cursor: "\u0001".repeat(2704) };
+    const name = "read_owner_history";
+    expect(isValidReadRequestArguments(name, historyArgs)).toBe(true);
+    expect(new TextEncoder().encode(await request("tools/call", { name, arguments: historyArgs }).text()).byteLength)
+      .toBeLessThanOrEqual(forumControlRequestByteLimit);
+    expect(new TextEncoder().encode(JSON.stringify({ version: 1, tool: name,
+      requestId: step.taskId, arguments: historyArgs })).byteLength).toBeGreaterThan(forumControlRequestByteLimit);
+    await reject(name, historyArgs);
     expect(call).not.toHaveBeenCalled();
     expect(status).not.toHaveBeenCalled();
 
