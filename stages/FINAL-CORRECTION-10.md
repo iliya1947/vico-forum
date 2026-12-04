@@ -157,3 +157,22 @@ Stable #399 exact head: **`84cb8ced7ee243cbb102b7bbe64c06ed18329985`**. Main CI 
 **Verification boundary:** browser/connected acceptance has not yet been triggered for this head.
 
 **Next separate gate:** recheck exact head, then one coordinator `run:acceptance`; after acceptance PASS, independent whole-feature review by a non-author on the same stable head. Stage 6 remains inactive.
+
+
+## Coordinator acceptance — PASS
+
+Stable #399 exact head: **`84cb8ced7ee243cbb102b7bbe64c06ed18329985`**.
+
+**Verdict: acceptance PASS.** One `run:acceptance` label wave was consumed; no implementation change occurred.
+
+- Applicable acceptance workflows: **21**.
+- SUCCESS: **21/21**.
+- FAILURE/CANCELLED/active: **0**.
+- Control workflow: SUCCESS.
+- CI workflow emitted by the acceptance label path: expected SKIPPED.
+- Forum-control primary acceptance: `47388738003` — **SUCCESS**.
+- Other applicable connected/browser suites, including structure, Complaints/AccountState, AP-10, Owner/Super-admin, SA06–SA08, Watch, Bookmarks, Mute/Block, auth and attachments/R2 — **SUCCESS**.
+
+Coordinator cycle for Final correction 10 is therefore **PASS** on exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`: source-clean + CI PASS + acceptance PASS.
+
+**Next separate gate:** independent whole-feature review by a non-author on the same frozen exact head. Neutral assignment: [Final independent review 6](FINAL-INDEPENDENT-REVIEW-6.md). Stage 6 remains inactive.
