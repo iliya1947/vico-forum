@@ -25,6 +25,12 @@ function waitBudget() {
         const value = await Promise.race([timeout, work()]);
         if (Date.now() >= deadline) throw new WaitDeadlineExceeded();
         return value;
+      } catch (error) {
+        // A late rejection can reach the race before its timer callback.
+        // At the deadline it is still an expired observation, not a new
+        // proved result or a reason to discard the last known state.
+        if (Date.now() >= deadline) throw new WaitDeadlineExceeded();
+        throw error;
       } finally {
         if (timer !== undefined) clearTimeout(timer);
       }
