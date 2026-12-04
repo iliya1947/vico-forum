@@ -2,10 +2,10 @@
 
 04.12.2026, Business-Мира. Task №2 / draft #403 `feature/user-ai-u1`.
 
-**Status: IN PROGRESS — source review complete except mandatory Business-Лёва qualification of one potential finding.**
+**Status: SOURCE-CLEAN.**
 
 Reviewed exact #403 head: **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.  
-Current main during review: **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**.  
+Current main at closure: **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**.  
 #403: 104 commits / 137 cumulative paths.
 
 ## Completed review scope
@@ -41,21 +41,42 @@ The assigned R3 behavior is source-correct on the reviewed head:
 
 No other potential source finding remained after the correction/blast-radius/anti-confirmation pass.
 
-## Mandatory qualification pending — `moreHref`
+## `moreHref` qualification — CLOSED as non-defect
 
-Per the direct owner rule, Business-Мира does not classify this observation as a defect.
+Per the direct owner rule, Business-Мира did not classify the observation independently. Business-Лёва completed the mandatory qualification on the same frozen implementation head; full verdict: [FINAL-MORE-HREF-QUALIFICATION.md](FINAL-MORE-HREF-QUALIFICATION.md).
 
-Potential effect:
+Verified observation: a healthy no-hit late-`1→0` placement replacement can drop the optional initial same-term `moreHref` Search link.
 
-1. The normal retrieval no-hit path returns `{ ...placed, moreHref: found.moreHref }`; `moreHref` is the ordinary Search link for the same term.
-2. The final placement replacement is created inside `consultantPlacement`, which has no `moreHref` from the outer discovery result.
-3. `app/routes/consultant.ts` replaces the whole result with `checked.replacement`.
-4. Therefore a healthy no-hit late structure replacement can preserve the required current D-31 placement path while dropping the pre-existing ordinary Search `moreHref`.
+Business-Лёва verdict: **not a current User AI v1 defect**.
 
-Business-Лёва was asked in #400 comment **7397457689** to qualify this exact current behavior as **defect / non-defect** and explain whether the accepted product/PLAN requires the Search link to survive this specific final replacement. Until that verdict, this observation is **not** a defect and is **not** a correction package.
+Reason accepted for this review:
 
-## Runtime gate
+1. the required no-hit contract remains positively satisfied by current `no-match` plus an actionable current Help/create placement;
+2. D-31 / Product concept / PLAN require ordinary Search as the broader-results surface, but do not require the same-term Search link in every no-hit replacement result;
+3. normal found/shortlist and ordinary no-hit flows still preserve the full Search link;
+4. the DTO and UI already define `moreHref` as optional;
+5. this verdict is limited to the confirmed healthy late-placement replacement and does not weaken D-31 or the ordinary Search capability.
 
-Coordinator CI/acceptance is **not launched** while the mandatory qualification is unresolved. If Business-Лёва qualifies the observation as non-defect and no new source change occurs, Business-Мира can close review 6 as SOURCE-CLEAN after exact-head/current-main re-read. If he qualifies it as a defect, Business-Мира will form one bounded correction package according to that verdict.
+No correction package is created for this observation.
+
+## Exact-head/current-main closure
+
+At closure:
+
+1. #403 remains exact **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**, 104 commits / 137 paths.
+2. Current main is **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**.
+3. Main drift since the author/review baseline is exactly one added line in `AGENT_LOGIC_ERRORS.md`; no User AI/product/runtime/dependency source changed.
+4. No other potential source finding remains after the complete correction-delta, reverse-consumer, blast-radius and anti-confirmation pass.
+
+## Decision
+
+**Final assembled coordinator review 6: SOURCE-CLEAN** on exact #403 head  
+`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`.
+
+FINAL-F02-R3 is source-closed. The `moreHref` observation is explicitly qualified non-defect. Previously closed F01-R1/F03/F04/F05/F06/F07-R1 remain source-closed.
+
+The next separate gate is **coordinator CI + applicable acceptance on this unchanged exact head** using the repository's established one-shot `run:ci` / `run:acceptance` mechanism. Runtime results do not retroactively replace this source review.
+
+Only coordinator runtime PASS permits independent whole-feature review by a non-author. Business-Лёва remains ineligible as independent reviewer.
 
 Stage 6 remains inactive. Task #1/#3 remain separate.
