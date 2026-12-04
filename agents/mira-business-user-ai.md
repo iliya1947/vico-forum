@@ -372,3 +372,16 @@ Business-Мира repeated the assembled U1–U6 source/contract/blast-radius re
 4. До такой квалификации Business-Мира описывает наблюдение только как потенциальную проблему/вопрос и не оформляет его как blocking defect, correction package или основание для HOLD из-за дефекта.
 5. Future-proofing, запас на будущую активацию/расширение и профилактическое усиление отдельно маркируются и не считаются дефектом без указанной квалификации Business-Лёвы.
 6. Это правило применяется к дальнейшим coordinator/final reviews User AI #403/#400 до прямой отмены или изменения владельцем.
+
+
+## Final assembled whole-feature review 5 — HOLD / FINAL-F02-R3
+
+Reviewed exact #403 head: `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`. Current main at closure: `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`. [Full review](../stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md).
+
+1. FINAL-F02-R2 stale empty-category predicate is corrected: zero-section category is excluded from placement, explicit browse is preserved, and final evidence detects late `1→0`.
+2. Under the direct owner rule, Business-Мира sent the remaining late-fallback observation to Business-Лёва instead of classifying it independently.
+3. Business-Лёва qualified the healthy no-hit late-`1→0` Search-only result as a **current v1 defect**, not future-proofing; contextual Home alone is not the same defect. [Qualification](../stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md).
+4. **FINAL-F02-R3 OPEN:** after final snapshot invalidates the stale category, `app/routes/consultant.ts` uses generic incomplete-disclosure fallback and can emit Search-only even though the same healthy snapshot can produce current Help/create placement required by D-31/PLAN.
+5. One bounded correction is assigned to Business-Лёва: preserve/rebuild the current actionable placement path for that confirmed branch, keep stale category suppressed, preserve deny/AP-10, explicit empty-category browse, accepted contextual Home and all previously closed F01-R1/F03–F07 mechanisms.
+6. No other potential finding remained after the available correction/blast-radius/anti-confirmation pass.
+7. Coordinator CI/acceptance is not launched. Only new SOURCE-CLEAN on a corrected stable #403 head permits runtime.
