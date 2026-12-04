@@ -1,13 +1,20 @@
 Этот файл хранит только текущий рабочий контекст Лены в задаче #400.
 
-# Лена — Final correction 7 / handed off
+# Лена — Final correction 8 / ACTIVE
 
-Implementation #399 stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`.
+Implementation PR #399 correction base: **`293c6f6075c6db0266fb5e55f6d070b514e532ce`**.
 
-FC7-01 author correction завершён и independently accepted by Mira source/blast-radius review:
-- ordinary first-split page replay after Hide = `stale/projection-changed`;
-- actual attachment continuation after Hide and Hide→Restore ABA = exact `denied/resource-unavailable`, no protected result, schema-valid;
-- only `tests/browser/forum-control/check.py` changed; production/domain source unchanged;
-- all 12 replay call sites covered by author census; coordinator found no second current-task mismatch.
+Прямое текущее назначение: исправить **единым пакетом R4-01–R4-04** после Final independent review 4 и coordinator verification Миры.
 
-Coordinator verdict: **SOURCE-CLEAN**. Лена сейчас не активна. Следующая — Мира: runtime gate on the same exact head. Stage 6 inactive.
+Полное задание: [FINAL-CORRECTION-8](../stages/FINAL-CORRECTION-8.md).  
+Основание/верификация: [FINAL-INDEPENDENT-REVIEW-4-VERIFY](../stages/FINAL-INDEPENDENT-REVIEW-4-VERIFY.md).
+
+Обязательный результат: все четыре defects исправлены, same-class blast radius проверен, точечные regressions добавлены, один stable exact #399 head передан Мире. Не останавливаться после отдельного finding и не передавать частичный correction. GitHub CI/acceptance не запускать/не анализировать. Stage 6 inactive.
+
+## Preserve
+
+- accepted A–I behavior вне R4 package;
+- Owner/session/grant/AP-10/replay/stale/unknown/privacy boundaries;
+- FC5/FC6/FC7;
+- no future old-artifact compatibility, live Site/production work, generic executor or unrelated refactor.
+
