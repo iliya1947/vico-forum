@@ -154,3 +154,6 @@
 
 
 74. Final correction 10 coordinator CI: PASS on #399 `84cb8ced7ee243cbb102b7bbe64c06ed18329985`, run `47380195665`. Attempt 1 checks SUCCESS; database reported 128/128 files and 2130/2130 tests passed but one Vitest unhandled rejection in unchanged personal-filters Mute/Hide concurrency path. Same test/repository blobs as prior green `db4abec...`; prior database job passed the same 28-test file. Classified as nondeterministic test-harness rejection timing, not a proven product/current-task regression. One targeted same-head database rerun passed the full DB step and every downstream schema/privilege/Worker smoke step; overall run SUCCESS. No implementation change. Next separate gate: one `run:acceptance` after exact-head recheck; then independent whole-feature non-author review if acceptance PASS. Stage 6 inactive.
+
+
+75. Final correction 10 coordinator acceptance: PASS on #399 `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. One `run:acceptance` wave completed 21/21 applicable workflows SUCCESS; failures/active 0; primary Forum-control run `47388738003` SUCCESS. Combined with SOURCE-CLEAN and Main CI `47380195665` final SUCCESS, coordinator cycle = PASS. Implementation remained frozen. Neutral independent whole-feature review 6 assigned to Mark in `stages/FINAL-INDEPENDENT-REVIEW-6.md`; Stage 6 inactive.
