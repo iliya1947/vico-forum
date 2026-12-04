@@ -10,12 +10,12 @@
 
 - Service PR #369, не merge. Канонический technical plan — PLAN.md.
 - P0–P5 собраны в [#373](https://github.com/iliya1947/vico-forum/pull/373), target main; intermediate PRs superseded.
-- Stable exact `837f8b15e998cf0306b95d9dd378929450a423c2` прошёл author correction verification, Mira source/blast-radius review и полный fresh coordinator gate cycle.
-- Fresh CI #10168: checks/database PASS; unit 298 файлов / 3853 теста PASS; production/preview builds, provenance, canonical Chromium, migration/schema checks PASS.
-- Fresh acceptance: 22/22 applicable non-skipped workflows PASS; canonical UI preview #19 — 8/8 P4 cases, без page errors/unexpected network.
-- Текущее продолжение — отдельная подготовка нейтральной independent whole-feature проверки Марка на том же stable exact head.
-- Актуальные назначения: [WORKFLOW.md](WORKFLOW.md). Coordinator evidence: [stages/FINAL-CORRECTION-GATES-R5-EXECUTION.md](stages/FINAL-CORRECTION-GATES-R5-EXECUTION.md).
+- Stable exact для текущего independent whole-feature review:
+  `837f8b15e998cf0306b95d9dd378929450a423c2`.
+- Активный следующий gate — независимая проверка Марка всего P0–P5 на этом exact head.
+- Независимый reviewer устанавливает PASS/HOLD самостоятельно по текущему source-of-truth; результаты прошлых агентских review/correction/coordinator циклов не являются техническими предпосылками его вывода.
+- Актуальное назначение и handoff contract — [WORKFLOW.md](WORKFLOW.md) и [stages/INDEPENDENT-WHOLE-FEATURE-R2-TASK.md](stages/INDEPENDENT-WHOLE-FEATURE-R2-TASK.md).
 
 ## Критерий завершения
 
-Критерии всей feature — PLAN §14–18. После coordinator PASS нужен independent whole-feature PASS Марка на том же stable exact head. Затем owner merge, P6 deployed Pages/source-SHA smoke и отдельный documentation closeout. Ни self-check, ни coordinator PASS сами по себе не заменяют independent review, owner merge и P6.
+Критерии всей feature — PLAN §14–18. После independent whole-feature PASS на том же stable exact head владелец выполняет merge #373. Затем P6 проверяет фактически опубликованный Pages/source SHA и выполняется отдельный documentation closeout. Independent HOLD возвращает полный подтверждённый blocker package координатору до любых исправлений.
