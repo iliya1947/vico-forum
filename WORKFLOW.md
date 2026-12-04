@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — coordinator PASS / independent whole-feature review assigned.** Frozen exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`. Final correction 7 source-clean + runtime PASS: Main CI #10162 SUCCESS; 21/21 applicable acceptance SUCCESS, Forum-control #72 SUCCESS through FC-F01 and final markers; labels cleared, failures/active zero. Next independent reviewer — **Ада**, who has no #399 implementation participation. Neutral assignment: [FINAL-INDEPENDENT-REVIEW-4](stages/FINAL-INDEPENDENT-REVIEW-4.md). Stage 6 inactive.
+**ChatGPT-control #399 — coordinator PASS / independent whole-feature review assigned.** Frozen exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`. Final correction 7 source-clean + runtime PASS: Main CI #10162 SUCCESS; 21/21 applicable acceptance SUCCESS, Forum-control #72 SUCCESS through FC-F01 and final markers; labels cleared, failures/active zero. Next independent reviewer — **Марк**, who has no #399 implementation participation. Neutral assignment: [FINAL-INDEPENDENT-REVIEW-4](stages/FINAL-INDEPENDENT-REVIEW-4.md). Stage 6 inactive.
 
 ## Назначение
 
