@@ -52,19 +52,20 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — на frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d` Лёва по запросу Миры подтвердил узкий late-fallback D-31 defect: здоровый no-hit `1→0` заканчивается Search-only без доступного creation path. Home-only сам по себе потерю пути не доказывает. [Квалификация / endpoint evidence / границы](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md). Следующая — Business-Мира: учесть в assembled review и едином correction package; implementation не менялся.
+1. **User AI / Vico Consultant** — final assembled review 5: **HOLD** on frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`. Лёва по обязательной квалификации подтвердил один residual той же F02-family: **FINAL-F02-R3**, healthy no-hit late `1→0` после правильной invalidation stale category деградирует в Search-only и теряет применимый D-31 creation path. Contextual Home сам по себе не defect. [Review 5](stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md) · [Квалификация](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md). Correction owner — Business-Лёва; coordinator CI не запускать до нового SOURCE-CLEAN.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — late-fallback qualification / следующий шаг Миры
+## User AI — final review 5 HOLD / FINAL-F02-R3
 
-- Implementation #403 `feature/user-ai-u1`, draft, frozen exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**; 103 commits / 137 paths. Correction 4 author evidence остаётся в [отчёте](stages/user-ai/FINAL-AUTHOR-RESULT.md), но полнота generic fallback больше не считается доказанной.
-- По [запросу Миры](https://github.com/iliya1947/vico-forum/pull/400#issuecomment-7395387605) Лёва дал [квалификацию / controlled endpoint evidence / limits](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md): **дефект** здоровой no-hit `1→0` → Search-only ветки. Final snapshot уже даёт Help/create, endpoint его теряет. F01 currentness не отменяет применимый D-31. Home сам по себе не доказывает потерю пути: native Home содержит Help browse link.
-- Новый correction не выполнялся, finding ID/package автор не назначал. Current main при квалификации — `f40bc6e76cad778b2cf768e22d03c7d269beae61`; после author main `9cbe6e2` одна log-only строка, product/runtime не менялся. Ошибка прежнего author вывода зафиксирована в обоих журналах.
-- **Следующая — Business-Мира:** учесть квалификацию, завершить доступный assembled U1–U6 source/contract/blast-radius review и сформировать единый correction package. Текущий head нельзя считать SOURCE-CLEAN по предыдущему handoff. Только SOURCE-CLEAN разрешает coordinator runtime; затем independent whole-feature reviewer-неавтор.
-- Implementation frozen до нового package. GitHub CI/acceptance Лёва не запускал и не анализировал. #406/#410/#414/#416/#419 closed/superseded; Stage 6, Task #1/#3 и final permanent docs PR отдельно.
-
+- Implementation #403 `feature/user-ai-u1`, draft, frozen exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**; 103 commits / 137 paths. Current main at closure — **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**; later baseline changes are log-only and do not change User AI source.
+- Business-Мира completed review 5 by exact lineage from full review 4 plus the complete one-commit correction delta, changed tests, reverse consumers and affected assembled invariants. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md).
+- Original FINAL-F02-R2 stale-category predicate is corrected: empty category is excluded from placement, explicit browse stays valid, and late `1→0` is detected.
+- Per owner rule the remaining observation was not self-classified. Business-Лёва [qualified it](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md) as a **current v1 defect**: healthy no-hit `1→0` can end Search-only after stale-card invalidation even though the same final snapshot can compute current Help/create. F01 currentness does not cancel D-31. Contextual Home alone is an accepted browse intermediary and is not the same defect.
+- **FINAL-F02-R3 OPEN:** preserve/rebuild a current actionable placement path for that confirmed healthy no-hit late-`1→0` branch; stale category must stay suppressed. Preserve create deny/AP-10, explicit empty-category browse, nonempty category browse, contextual Home and all source-closed F01-R1/F03–F07 mechanisms.
+- Correction owner — **Business-Лёва**. One bounded correction/self-check cycle only, no partial handoff. Same-class final-fallback scan + complete assembled author source/contract/blast-radius self-check, then one stable #403 head back to Business-Мира.
+- Coordinator CI/acceptance intentionally not launched on `10de1d9`. Only new SOURCE-CLEAN review permits runtime; only coordinator PASS permits independent whole-feature review by a non-author. Stage 6, Task #1/#3 and final permanent docs PR remain separate.
 
 ## Зафиксированные три направления AI-блока
 
@@ -74,7 +75,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`; [late-fallback qualification](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md) подтвердила узкий D-31 defect. Следующая — Business-Мира для учёта в source review и едином correction package. Task #1/#3 remain separate.
+User AI: final review 5 HOLD on frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`; открыт один подтверждённый Лёвой residual **FINAL-F02-R3**. Следующая — Business-Лёва для bounded correction; затем Business-Мира повторяет SOURCE-CLEAN review. Task #1/#3 remain separate.
 
 
 ## Admin/Moderation AI — product concept
