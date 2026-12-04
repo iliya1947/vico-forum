@@ -123,3 +123,14 @@ Intermediate #399 exact `82dbc8507c162e33c944a57dd426d9c8ce0ff9ab`; three fixtur
 
 Next: R4-04 explicit native Overview coverage flags, then aggregate author source/blast-radius review and one stable head handoff. Stage 6 inactive.
 
+## Author progress — R4-04 implemented / aggregate self-check pending
+
+Intermediate #399 exact `b5a2bd7daba8ffb48a190af8ec53912f28186a47`; four paths changed since R4-03 `82dbc8507c162e33c944a57dd426d9c8ce0ff9ab`. Main unchanged `6804f7c279e54f82b4c310e04e9e7f6ec2883212`. **All four corrections implemented; no handoff until aggregate author self-check.**
+
+- Native OwnerOverview DTO and PostgresOwnerOverview.readCurrent traced: recentUnavailable derives from recent===null; sampleCoverageUnavailable derives independently from sample-coverage source failure and remains true even if recording adds newly recorded samples. Neither source is in areaSources. Old projection sent recentUnavailable through the generic /recent/i filter and omitted sampleCoverageUnavailable, so these booleans did not participate in partial.
+- Only read_super_admin_overview now projects both native booleans as explicitly allowlisted top-level projection fields, outside flattenMonitors, and ORs them into existing page.partial. projectRead preserves both true and false. Closed projection schema extended only for this tool; recent History contents and sample rows remain excluded. Same generic filtering, measure limits, area source/status and truncation, recording and terminalCoverage behavior retained. No native reader, other monitoring tool, grant check, or receipt retention changed.
+- Stage C regression exercises actual createCanonicalReads.read with substituted native Overview reader: four independent flag combinations with otherwise measured sources and empty success data, failed retained coverage even with newly recorded sample, terminal limited/unavailable, area partial, wrong owner denied and other monitor projection excludes new fields. Browser positive read also validates the actual connected output schema, boolean types, partial implication, absence of raw recent/sample payload and unchanged area/source checks. Regressions not run.
+- Compared exact delta to preceding head and re-read changed production path, projection schema and test logic. Native OwnerOverview explicit coverage fields exhaust the R4-04 scope; recording and terminalCoverage retained. No CI/acceptance or compiler execution. Information on runtime remains unverified.
+
+Next: full aggregate author source/blast-radius self-check of R4-01–R4-04 on the assembled exact head, including all new regressions and consumers, before one handoff to Mira. Fix any confirmed remaining current-task defects first. Stage 6 inactive.
+
