@@ -29,15 +29,14 @@ jobs:
     if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'run:ci'
     runs-on: ubuntu-latest
     steps:
-      - name: Resolve dispatched PR context
-        if: github.event_name == 'workflow_dispatch'
-        id: dispatch-pr
+      - name: Resolve exact PR context
+        id: pr-context
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          EXPECTED_HEAD_SHA: ${{ inputs.head_sha }}
-          EXPECTED_BASE_REF: ${{ inputs.base_ref }}
+          PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.event.pull_request.head.sha }}
+          EXPECTED_BASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.base_ref || github.event.pull_request.base.ref }}
         run: |
           pr_json="$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")"
           state="$(jq -r '.state' <<<"$pr_json")"
@@ -53,17 +52,11 @@ jobs:
           fi
           echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "base_ref=$base_ref" >> "$GITHUB_OUTPUT"
-      - name: Checkout pull request event
-        if: github.event_name != 'workflow_dispatch'
+      - name: Checkout verified PR head
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-      - name: Checkout dispatched PR head
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-          ref: ${{ steps.dispatch-pr.outputs.head_sha }}
+          ref: ${{ steps.pr-context.outputs.head_sha }}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 12.3.4
@@ -74,8 +67,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Protect accepted migration history
         env:
-          VICO_CI_BASE_REF: ${{ github.event_name == 'workflow_dispatch' && steps.dispatch-pr.outputs.base_ref || github.base_ref }}
+          VICO_CI_BASE_REF: ${{ steps.pr-context.outputs.base_ref }}
         run: |
+          node --test .github/scripts/ci-exact-head.test.mjs .github/scripts/ui-preview-publication.test.mjs
           node --test .github/scripts/migration-history.test.mjs
           node --test .github/scripts/production-privileges.test.mjs
           node --test .github/scripts/runtime-privileges.test.mjs
@@ -99,12 +93,78 @@ jobs:
         run: pnpm lint
       - name: Typecheck
         run: pnpm typecheck
+      - name: Verify shared P0 error identity
+        run: pnpm exec vitest run app/ui-preview/build/import-error-seams.test.ts
+      - name: Build isolated P0 browser import candidate
+        run: pnpm ui-preview:p0-build
+      - name: Chromium P0 real-route import smoke
+        run: |
+          python3 -m venv "$RUNNER_TEMP/ui-p0-playwright"
+          "$RUNNER_TEMP/ui-p0-playwright/bin/pip" install playwright==1.62.0
+          pnpm exec vite preview --config app/ui-preview/p0/vite.config.ts --base /preview-sandbox/ --host 127.0.0.1 --port 4249 --strictPort > "$RUNNER_TEMP/ui-p0-vite.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 50); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:4249/preview-sandbox/ > /dev/null; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$preview_pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            tail -n 120 "$RUNNER_TEMP/ui-p0-vite.log"
+            exit 1
+          fi
+          "$RUNNER_TEMP/ui-p0-playwright/bin/python" tests/browser/ui-preview-p0/check.py --url http://127.0.0.1:4249/preview-sandbox || {
+            tail -n 120 "$RUNNER_TEMP/ui-p0-vite.log"
+            exit 1
+          }
+      - name: Build P1 complete browser route import candidate
+        run: pnpm ui-preview:p1-import-build
+      - name: Chromium P1 full Framework module import proof
+        run: |
+          pnpm exec vite preview --config app/ui-preview/p1/vite.config.ts --base /preview-sandbox/ --host 127.0.0.1 --port 4250 --strictPort > "$RUNNER_TEMP/ui-p1-vite.log" 2>&1 &
+          preview_pid=$!
+          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
+          ready=false
+          for attempt in $(seq 1 50); do
+            if curl --silent --fail --max-time 2 http://127.0.0.1:4250/preview-sandbox/ > /dev/null; then
+              ready=true
+              break
+            fi
+            if ! kill -0 "$preview_pid" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            tail -n 120 "$RUNNER_TEMP/ui-p1-vite.log"
+            exit 1
+          fi
+          "$RUNNER_TEMP/ui-p0-playwright/bin/python" tests/browser/ui-preview-p1/check.py --url http://127.0.0.1:4250/preview-sandbox || {
+            tail -n 120 "$RUNNER_TEMP/ui-p1-vite.log"
+            exit 1
+          }
       - name: Test
         run: pnpm test
       - name: Build
         run: pnpm build
       - name: Build UI preview
         run: pnpm ui-preview:build
+      - name: Verify preview artifact source
+        env:
+          EXPECTED_SOURCE_SHA: ${{ steps.pr-context.outputs.head_sha }}
+        run: node .github/scripts/ui-preview-source.mjs dist/ui-preview/source.json
+      - name: Preview Chromium artifact and controller acceptance
+        run: |
+          "$RUNNER_TEMP/ui-p0-playwright/bin/python" tests/browser/ui-preview-p4/check.py --artifact dist/ui-preview
+      - name: Preserve exact-head preview artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-preview-${{ steps.pr-context.outputs.head_sha }}
+          path: dist/ui-preview
+          retention-days: 7
+          if-no-files-found: error
       - name: Validate migration metadata
         run: pnpm db:check
       - name: Verify Drizzle schema parity
@@ -137,15 +197,14 @@ jobs:
       CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test
       CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test
     steps:
-      - name: Resolve dispatched PR context
-        if: github.event_name == 'workflow_dispatch'
-        id: dispatch-pr
+      - name: Resolve exact PR context
+        id: pr-context
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ inputs.pr_number }}
-          EXPECTED_HEAD_SHA: ${{ inputs.head_sha }}
-          EXPECTED_BASE_REF: ${{ inputs.base_ref }}
+          PR_NUMBER: ${{ github.event_name == 'workflow_dispatch' && inputs.pr_number || github.event.pull_request.number }}
+          EXPECTED_HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.event.pull_request.head.sha }}
+          EXPECTED_BASE_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.base_ref || github.event.pull_request.base.ref }}
         run: |
           pr_json="$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")"
           state="$(jq -r '.state' <<<"$pr_json")"
@@ -161,14 +220,10 @@ jobs:
           fi
           echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "base_ref=$base_ref" >> "$GITHUB_OUTPUT"
-      - name: Checkout pull request event
-        if: github.event_name != 'workflow_dispatch'
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-      - name: Checkout dispatched PR head
-        if: github.event_name == 'workflow_dispatch'
+      - name: Checkout verified PR head
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
-          ref: ${{ steps.dispatch-pr.outputs.head_sha }}
+          ref: ${{ steps.pr-context.outputs.head_sha }}
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 12.3.4

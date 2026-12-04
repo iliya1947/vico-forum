@@ -1,0 +1,76 @@
+name: UI preview browser acceptance
+
+on:
+  pull_request:
+    types: [labeled]
+    paths:
+      - "app/**"
+      - "db/**"
+      - "workers/app.ts"
+      - "tests/browser/ui-preview-p4/**"
+      - ".github/workflows/ui-preview-browser.yml"
+      - "package.json"
+      - "pnpm-lock.yaml"
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Pull request number
+        type: number
+        required: true
+      head_sha:
+        description: Expected exact PR head
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  preview_browser:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'run:acceptance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Resolve exact head
+        id: target
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr_number }}
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || inputs.head_sha }}
+        run: |
+          head_sha=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq 'select(.state == "open") | .head.sha')
+          test -n "$head_sha" && test "$head_sha" = "$EXPECTED_HEAD"
+          echo "sha=$head_sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: ${{ steps.target.outputs.sha }}
+          fetch-depth: 0
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 12.3.4
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare browser runner
+        run: |
+          python3 -m venv "$RUNNER_TEMP/preview-playwright"
+          "$RUNNER_TEMP/preview-playwright/bin/pip" install playwright==1.62.0
+      - name: Build release candidate
+        run: pnpm ui-preview:build
+      - name: Chromium artifact acceptance without backend
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/preview-playwright/bin/python" tests/browser/ui-preview-p4/check.py \
+            --artifact dist/ui-preview | tee "$RUNNER_TEMP/preview-acceptance.log"
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ui-preview-browser-${{ steps.target.outputs.sha }}
+          path: ${{ runner.temp }}/preview-*.log
+          retention-days: 7
+          if-no-files-found: warn

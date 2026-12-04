@@ -1,23 +1,21 @@
+import { InvalidForumContentError, ConcurrentRevisionError, ForumAuthorizationError,
+  ForumEntityNotFoundError, ForumStateConflictError } from "./forum-errors";
 import { canonicalizeTranslationLocale } from "../app/localization/locale";
-import {
-  ConcurrentRevisionError,
-  ForumAuthorizationError,
-  ForumEntityNotFoundError,
-  ForumStateConflictError,
-  type CreatePostInput,
-  type CreateTopicInput,
-  type CreateTopicWithInitialPostInput,
-  type DrizzleForumRepository,
-  type ForumRevisionContent,
-  type ForumTag,
-  type HelpDuplicateAppealResolution,
-  type HelpSignalKind,
-  type HelpSignalResolution,
-  type HelpSolutionModerationStatus,
-  type SolutionManagementScope,
+import type {
+  CreatePostInput,
+  CreateTopicInput,
+  CreateTopicWithInitialPostInput,
+  DrizzleForumRepository,
+  ForumRevisionContent,
+  ForumTag,
+  HelpDuplicateAppealResolution,
+  HelpSignalKind,
+  HelpSignalResolution,
+  HelpSolutionModerationStatus,
+  SolutionManagementScope,
 } from "./forum-repository";
 
-export class InvalidForumContentError extends Error {}
+export { InvalidForumContentError } from "./forum-errors";
 
 export type SourceLocaleCorrectionScope = "own" | "any";
 export const HELP_SOLUTION_OUTDATED_REASON_MAX_LENGTH = 1000;
@@ -41,6 +39,59 @@ function validateVisibilityCommand(input: VisibilityCommandInput & { postId?: st
     throw new InvalidForumContentError("invalid visibility reason");
   // An exact-state no-op may omit a reason; state changes must provide one.
   return input.reason.trim();
+}
+
+export function normalizeForumPost(input: CreatePostInput) {
+  validateEntity(input.id, input.authorId);
+  requireText(input.topicId, "topic id");
+  if (input.parentPostId) {
+    requireText(input.parentPostId, "parent post id");
+    if (input.parentPostId === input.id) {
+      throw new InvalidForumContentError("post cannot reply to itself");
+    }
+  }
+  const bodyRevision = normalizeRevision(input.bodyRevision, !!input.publishedDraft?.attachmentIds?.length);
+  return { ...input, parentPostId: input.parentPostId ?? null, bodyRevision };
+}
+
+export function normalizeForumTopicWithInitialPost(input: CreateTopicWithInitialPostInput) {
+  validateEntity(input.id, input.authorId);
+  requireText(input.sectionId, "section id");
+  validateEntity(input.initialPost.id, input.initialPost.authorId);
+  if (input.initialPost.topicId !== input.id || input.initialPost.authorId !== input.authorId) {
+    throw new InvalidForumContentError("initial post must belong to the new topic and author");
+  }
+  if (input.initialPost.parentPostId) {
+    throw new InvalidForumContentError("initial post cannot reply to another post");
+  }
+  return {
+    ...input,
+    titleRevision: normalizeRevision(input.titleRevision),
+    tags: normalizeTags(input.tags ?? []),
+    initialPost: { ...input.initialPost, bodyRevision: normalizeRevision(input.initialPost.bodyRevision, !!input.publishedDraft?.attachmentIds?.length) },
+  };
+}
+
+export function normalizeForumTitleEdit(input: {
+  topicId: string; actorId: string; expectedRevisionId: string; title: string;
+}) {
+  validateEntity(input.topicId, input.actorId);
+  requireText(input.expectedRevisionId, "expected revision id");
+  requireText(input.title, "title");
+  if (input.title.includes("\u0000")) throw new InvalidForumContentError("title contains NUL");
+  return { ...input, title: input.title.trim() };
+}
+
+export function validateForumPostEdit(input: {
+  topicId: string; postId: string; actorId: string;
+  expectedRevisionId: string; body: string;
+  draftId: string; attachmentIds: readonly string[]; retainedAttachmentIds?: readonly string[];
+}) {
+  validateEntity(input.postId, input.actorId);
+  requireText(input.topicId, "topic id");
+  requireText(input.expectedRevisionId, "revision id");
+  if (typeof input.body !== "string") throw new InvalidForumContentError("body must be text");
+  return input;
 }
 
 export class ForumService {
@@ -67,34 +118,11 @@ export class ForumService {
   }
 
   createPost(input: CreatePostInput) {
-    validateEntity(input.id, input.authorId);
-    requireText(input.topicId, "topic id");
-    if (input.parentPostId) {
-      requireText(input.parentPostId, "parent post id");
-      if (input.parentPostId === input.id) {
-        throw new InvalidForumContentError("post cannot reply to itself");
-      }
-    }
-    const bodyRevision = normalizeRevision(input.bodyRevision, !!input.publishedDraft?.attachmentIds?.length);
-    return this.repository.createPost({ ...input, parentPostId: input.parentPostId ?? null, bodyRevision });
+    return this.repository.createPost(normalizeForumPost(input));
   }
 
   createTopicWithInitialPost(input: CreateTopicWithInitialPostInput) {
-    validateEntity(input.id, input.authorId);
-    requireText(input.sectionId, "section id");
-    validateEntity(input.initialPost.id, input.initialPost.authorId);
-    if (input.initialPost.topicId !== input.id || input.initialPost.authorId !== input.authorId) {
-      throw new InvalidForumContentError("initial post must belong to the new topic and author");
-    }
-    if (input.initialPost.parentPostId) {
-      throw new InvalidForumContentError("initial post cannot reply to another post");
-    }
-    return this.repository.createTopicWithInitialPost({
-      ...input,
-      titleRevision: normalizeRevision(input.titleRevision),
-      tags: normalizeTags(input.tags ?? []),
-      initialPost: { ...input.initialPost, bodyRevision: normalizeRevision(input.initialPost.bodyRevision, !!input.publishedDraft?.attachmentIds?.length) },
-    });
+    return this.repository.createTopicWithInitialPost(normalizeForumTopicWithInitialPost(input));
   }
 
   reviseTopicTitle(topicId: string, expectedRevisionId: string, revision: ForumRevisionContent, authorId: string) {
@@ -128,26 +156,12 @@ export class ForumService {
     return this.repository.setTopicWatch(input);
   }
 
-  editOwnTopicTitle(input: {
-    topicId: string; actorId: string; expectedRevisionId: string; title: string;
-  }) {
-    validateEntity(input.topicId, input.actorId);
-    requireText(input.expectedRevisionId, "expected revision id");
-    requireText(input.title, "title");
-    if (input.title.includes("\u0000")) throw new InvalidForumContentError("title contains NUL");
-    return this.repository.editOwnTopicTitle({ ...input, title: input.title.trim() });
+  editOwnTopicTitle(input: Parameters<typeof normalizeForumTitleEdit>[0]) {
+    return this.repository.editOwnTopicTitle(normalizeForumTitleEdit(input));
   }
 
-  editPublishedPost(input: {
-    topicId: string; postId: string; actorId: string;
-    expectedRevisionId: string; body: string;
-    draftId: string; attachmentIds: readonly string[]; retainedAttachmentIds?: readonly string[];
-  }) {
-    validateEntity(input.postId, input.actorId);
-    requireText(input.topicId, "topic id");
-    requireText(input.expectedRevisionId, "revision id");
-    if (typeof input.body !== "string") throw new InvalidForumContentError("body must be text");
-    return this.repository.editPublishedPost(input);
+  editPublishedPost(input: Parameters<typeof validateForumPostEdit>[0]) {
+    return this.repository.editPublishedPost(validateForumPostEdit(input));
   }
 
   revisePostBody(postId: string, expectedRevisionId: string, revision: ForumRevisionContent, authorId: string) {

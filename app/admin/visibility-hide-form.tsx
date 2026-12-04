@@ -82,7 +82,7 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
     <label>{t("visibilityHideReason")}
       <textarea name="reason" rows={2} required maxLength={2000}/>
     </label>
-    <button type="submit" disabled={fetcher.state !== "idle" || conflicted || denied || unconfirmed || verifying || confirmed}>
+    <button type="submit" disabled={fetcher.state !== "idle" || revalidator.state !== "idle" || conflicted || denied || unconfirmed || verifying || confirmed}>
       {t(isPost ? "visibilityHidePost" : "visibilityHideTopic")}
     </button>
     {submitted && fetcher.state !== "idle" ? <p role="status" className="visibility-pending">{t("visibilityPending")}</p> : null}

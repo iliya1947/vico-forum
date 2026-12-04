@@ -12,6 +12,7 @@ import {MessageQuickActions} from "../admin/message-quick-actions";
 import { hiddenInspectionPath } from "../admin/visibility-queue-path";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { ForumAttachmentDisplay } from "./attachment-presentation";
+import { publishedAttachmentReference } from "./attachment-url";
 import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
@@ -72,6 +73,7 @@ import {
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { attributedQuoteMarkdown } from "./quote-markdown";
+import { browserAddress } from "../browser-address";
 
 export function HomeView({
   locale,
@@ -2343,9 +2345,13 @@ export function TopicView({
   const hasBlockSnapshot = blockedAuthorIds !== undefined;
   const blockSnapshotIsStale = hasBlockSnapshot && headerActorId !== (blockedActorId ?? null);
   const blockedAuthorSet = new Set(blockedAuthorIds ?? []);
-  const blockScope = JSON.stringify([headerActorId ?? blockedActorId, topic.id, [...(blockedAuthorIds ?? [])].sort()]);
-  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
-  useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
+  const blockScope = JSON.stringify([headerActorId, blockedActorId ?? null, topic.id, [...(blockedAuthorIds ?? [])].sort(), blockSnapshotIsStale]);
+  const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>(() => ({ scope: blockScope, ids: [] }));
+  // Discard the old scope before rendering children, not in a delayed effect
+  // that could erase a reveal from the new scope.
+  if (revealedBlockedPosts.scope !== blockScope) {
+    setRevealedBlockedPosts({ scope: blockScope, ids: [] });
+  }
   const replyScope = JSON.stringify([topic.id, headerActorId]);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
@@ -2529,18 +2535,20 @@ export function TopicView({
 
   const deliveredLatestPostId = topicReadState ? topic.posts.at(-1)?.id : undefined;
   useEffect(() => {
-    // Never advance beyond the latest post actually delivered in this page
-    // snapshot. A separate read-state query may already observe a concurrent post.
+    // Acknowledge only the delivered snapshot for its authenticated viewer.
+    // The acknowledgement changes read-state storage, not this page's content
+    // or notification count. Do not start a competing loader revalidation.
     const latestPostId = deliveredLatestPostId;
-    if (!latestPostId) return;
-    const snapshot = `${topic.id}:${latestPostId}`;
+    if (!latestPostId || !watchActorId || headerActorId !== watchActorId
+      || navigation.state !== "idle" || readStateFetcher.state !== "idle") return;
+    const snapshot = JSON.stringify([watchActorId, topic.id, latestPostId]);
     if (markedReadSnapshot.current === snapshot) return;
     markedReadSnapshot.current = snapshot;
     void readStateFetcher.submit(
-      { intent: "markTopicRead", postId: latestPostId },
-      { method: "post" },
+      { intent: "markTopicRead", postId: latestPostId, editorActorId: watchActorId },
+      { method: "post", action: forumTopicPath(locale, topic.id), defaultShouldRevalidate: false },
     );
-  }, [deliveredLatestPostId, readStateFetcher, topic.id]);
+  }, [deliveredLatestPostId, readStateFetcher, topic.id, locale, watchActorId, headerActorId, navigation.state]);
 
   const completedEditOperationId = editRecovery?.topicId === topic.id && editRecovery.post.id === editingPostId
     ? editRecovery.completedOperationId : undefined;
@@ -2557,8 +2565,8 @@ export function TopicView({
 
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-      const topicUrl = new URL(forumTopicPath(locale, topic.id), window.location.origin);
-      const permanentUrl = `${topicUrl.origin}${topicUrl.pathname}#post-${encodeURIComponent(postId)}`;
+      const path = forumTopicPath(locale, topic.id) + "#post-" + encodeURIComponent(postId);
+      const permanentUrl = new URL(browserAddress().href(path), window.location.origin).href;
       await navigator.clipboard.writeText(permanentUrl);
       if (requestId === messageLinkRequestId.current) {
         setMessageLinkFeedback({ postId, state: "copied" });
@@ -2969,16 +2977,16 @@ export function TopicView({
                         <div className="topic-question-heading-main">
                           <TopicTitlePresentation presentation={titlePresentation} />
                           {headerActorId && headerActorId === watchActorId && topicWatchState &&
-                            <TopicWatchControl key={JSON.stringify([topic.id, headerActorId])}
+                            <TopicWatchControl key={JSON.stringify(["watch", topic.id, headerActorId])}
                               topicId={topic.id} actorId={headerActorId} locale={locale} state={topicWatchState} />}
                           {headerActorId && headerActorId === bookmarkActorId && topicBookmarkState &&
-                            <TopicBookmarkControl key={JSON.stringify([topic.id, headerActorId])}
+                            <TopicBookmarkControl key={JSON.stringify(["bookmark", topic.id, headerActorId])}
                               topicId={topic.id} actorId={headerActorId} locale={locale} state={topicBookmarkState} />}
                           {headerActorId && headerActorId === muteActorId && topicMuteState &&
                             <PersonalFilterControl key={JSON.stringify(["topic", topic.id, headerActorId])}
                               kind="topic" targetId={topic.id} actorId={headerActorId} locale={locale} state={topicMuteState} />}
                           {headerActorId && <TopicTitleEditor
-                            key={JSON.stringify([topic.id, headerActorId])}
+                            key={JSON.stringify(["title", topic.id, headerActorId])}
                             topicId={topic.id} actorId={headerActorId} locale={locale}
                             title={topic.title} canEdit={canEditOwnTitle}
                           />}
@@ -3022,7 +3030,7 @@ export function TopicView({
                     >
                       <ForumInlineAttachmentProvider attachments={(post.attachments ?? []).map((attachment) => ({
                         ...attachment,
-                        url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
+                        reference: publishedAttachmentReference(post.id, attachment.id),
                       }))}>
                         <PostBodyContent presentation={recoveredPost?.id === post.id ? {
                           ...postPresentation, selected: "original", content: post.body.originalContent,
@@ -3071,7 +3079,7 @@ export function TopicView({
                           disabled={isEditSubmitting}
                           existingInlineAttachments={(post.attachments ?? []).map((attachment) => ({
                             ...attachment,
-                            url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
+                            reference: publishedAttachmentReference(post.id, attachment.id),
                           }))}
                         />
                         {editBaseRevisionId !== post.body.id || completedEditOperationId ? (
@@ -3092,7 +3100,7 @@ export function TopicView({
                       <div className="topic-message-attachments" aria-label={t("editorAttachments")}>
                         {post.attachments.map((attachment) => (
                           <ForumAttachmentDisplay key={attachment.id} attachment={attachment}
-                            url={`/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`} />
+                            reference={publishedAttachmentReference(post.id, attachment.id)} />
                         ))}
                       </div>
                     ) : null}

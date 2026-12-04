@@ -194,9 +194,19 @@ describe("SET-02 stale Owner registration policy UI", () => {
   it("refreshes current version and toggles after a 409 without silently replaying the write", async () => {
     let snapshot = { googleRegistrationEnabled: true, emailRegistrationEnabled: true, version: 7 };
     const writes: FormData[] = [];
+    const reads: number[] = [];
+    // Hold only the refreshed loader response until the actual 409 UI has
+    // committed. This controls the test's async boundary, not product state.
+    let releaseRefresh!: () => void;
+    const refreshGate = new Promise<void>(resolve => { releaseRefresh = resolve; });
     const router = createMemoryRouter([{
       path: "/en/settings/forum",
-      loader: () => ({ ...ownerState, registration: snapshot }),
+      loader: async () => {
+        const registration = snapshot;
+        reads.push(registration.version);
+        if (registration.version === 8) await refreshGate;
+        return { ...ownerState, registration };
+      },
       action: async ({ request }) => {
         writes.push(await request.formData());
         return data({ ok: false, error: "conflict" }, { status: 409 });
@@ -208,14 +218,50 @@ describe("SET-02 stale Owner registration policy UI", () => {
         <RouterProvider router={router} />
       </HeaderAuthProvider>
     </I18nextProvider>);
-    await screen.findByRole("heading", { name: "Registration" });
-    snapshot = { googleRegistrationEnabled: false, emailRegistrationEnabled: true, version: 8 };
-    await userEvent.click(screen.getByRole("button", { name: "Save registration settings" }));
-    await waitFor(() => expect(writes).toHaveLength(1));
-    await screen.findByText("Settings changed. Review the current values and try again.");
-    await waitFor(() => expect(page.container.querySelector('input[name="expectedVersion"]')).toHaveValue("8"));
-    expect(screen.getByRole("checkbox", { name: "Allow new accounts through Google" })).not.toBeChecked();
-    expect(writes).toHaveLength(1);
-    page.unmount(); router.dispose();
-  });
+    try {
+      await waitFor(() => {
+        expect(screen.getByRole("heading", { name: "Registration" })).toBeVisible();
+        expect(page.container.querySelector('input[name="expectedVersion"]')).toHaveValue("7");
+        expect(screen.getByRole("checkbox", { name: "Allow new accounts through Google" })).toBeChecked();
+        expect(screen.getByRole("checkbox", { name: "Allow new accounts through email and password" })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Save registration settings" })).toBeEnabled();
+      }, { timeout: 10_000 });
+      expect(reads).toEqual([7]);
+      const staleForm = page.container.querySelector(".settings-registration-form");
+      expect(staleForm).toBeInTheDocument();
+      snapshot = { googleRegistrationEnabled: false, emailRegistrationEnabled: true, version: 8 };
+      await userEvent.click(screen.getByRole("button", { name: "Save registration settings" }));
+      // Observe the conflict before allowing the real refresh to finish.
+      await waitFor(() => {
+        expect(writes).toHaveLength(1);
+        expect(writes[0]!.get("expectedVersion")).toBe("7");
+        expect(writes[0]!.get("googleRegistrationEnabled")).toBe("on");
+        expect(writes[0]!.get("emailRegistrationEnabled")).toBe("on");
+        expect(screen.getByRole("alert")).toHaveTextContent("Settings changed. Review the current values and try again.");
+        expect(staleForm).toBeInTheDocument();
+        expect(page.container.querySelector('input[name="expectedVersion"]')).toHaveValue("7");
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("loading");
+        expect(reads).toEqual([7, 8]);
+      }, { timeout: 10_000 });
+      releaseRefresh();
+      // The conflict receipt need not survive the completed revalidation.
+      await waitFor(() => {
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.revalidation).toBe("idle");
+        expect(router.state.errors).toBeNull();
+        expect(reads).toEqual([7, 8]);
+        expect(staleForm).not.toBeInTheDocument();
+        expect(page.container.querySelector('input[name="expectedVersion"]')).toHaveValue("8");
+        expect(screen.getByRole("checkbox", { name: "Allow new accounts through Google" })).not.toBeChecked();
+        expect(screen.getByRole("checkbox", { name: "Allow new accounts through email and password" })).toBeChecked();
+        expect(screen.getByRole("button", { name: "Save registration settings" })).toBeEnabled();
+      }, { timeout: 10_000 });
+      expect(router.state.location.pathname).toBe("/en/settings/forum");
+      expect(writes).toHaveLength(1);
+    } finally {
+      releaseRefresh();
+      page.unmount(); router.dispose();
+    }
+  }, 40_000); // Three sequential 10s waits plus setup, interaction and cleanup.
 });

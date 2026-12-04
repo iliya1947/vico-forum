@@ -382,7 +382,7 @@ export class DrizzleComplaintsRepository {
         from forum_complaint_evidence_attachments e join forum_attachments a on a.id=e.attachment_id
         where e.target_id=${row.targetId} order by a.id limit 101`);
       return { ...row, reports: page(reports.rows), notes: page(notes.rows), events: page(events.rows),
-        appeals: appeals.rows, decision: decisions.rows[0] ?? null, independentReporterCount: counts.rows[0]!.total,
+        appeals: appeals.rows, decision: decisions.rows.at(0) ?? null, independentReporterCount: counts.rows[0]!.total,
         evidence: { items: evidence.rows.slice(0,100), hasMore: evidence.rows.length > 100 } };
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }

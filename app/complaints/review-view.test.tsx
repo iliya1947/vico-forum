@@ -6,6 +6,7 @@ import {afterEach,describe,it,expect,vi} from "vitest";
 import {canonicalEnglishCatalog} from "../localization/catalog";
 import {hebrewCommonValues,russianCommonValues} from "../localization/manual-values";
 import {ComplaintReviewView} from "./review-view";
+import {ResourceDownloadProvider,type ResourceDownload} from "../forum/resource-download-link";
 import {ComplaintAppealReviewView} from "./appeal-review-view";
 import {AttentionCenterView} from "../forum/views";
 import type {AppealReviewPage,PendingAppealsPage} from "../../db/complaint-appeal-read";
@@ -36,7 +37,7 @@ function fixture():ReviewCase{
  };
 }
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
-async function mount(locale:string,item:ReviewCase){
+async function mount(locale:string,item:ReviewCase,download?:ResourceDownload){
  const i18n=createInstance();
  const common=locale==="ru"?russianCommonValues:locale==="he"?hebrewCommonValues:
    Object.fromEntries(Object.entries(canonicalEnglishCatalog.common).map(([k,v])=>[k,v.source]));
@@ -44,7 +45,8 @@ async function mount(locale:string,item:ReviewCase){
  const router=createMemoryRouter([{path:":locale/attention/complaints/:caseId/review",
    element:<ComplaintReviewView locale={locale} item={item}/>},{path:"*",element:<div/>}],
    {initialEntries:[`/${locale}/attention/complaints/case-one/review`]});
- const rendered=render(<I18nextProvider i18n={i18n}><RouterProvider router={router}/></I18nextProvider>);
+ const view=<RouterProvider router={router}/>;
+ const rendered=render(<I18nextProvider i18n={i18n}>{download?<ResourceDownloadProvider download={download}>{view}</ResourceDownloadProvider>:view}</I18nextProvider>);
  return {i18n,router,rendered};
 }
 describe("full Case review presentation",()=>{
@@ -241,4 +243,19 @@ describe("Package 6 Appeal target metadata presentation",()=>{
    expect(screen.getByText("Evidence 1").closest("[dir]")?.getAttribute("dir")).toBe("rtl");
   }finally{router.dispose();}
  });
+});
+
+it("the actual review evidence control invokes the virtual download boundary and shows failure",async()=>{
+ let finish:(ok:boolean)=>void=()=>{};
+ const download=vi.fn<ResourceDownload>(()=>new Promise<boolean>(resolve=>{finish=resolve;}));
+ const {router}=await mount("en",fixture(),download);
+ try {
+  const control=screen.getByRole("button",{name:"evidence.txt"}) as HTMLButtonElement;
+  fireEvent.click(control);
+  expect(control.disabled).toBe(true);
+  expect(download).toHaveBeenCalledExactlyOnceWith("/en/attention/complaints/case-one/evidence/attachment","evidence.txt",expect.any(AbortSignal));
+  finish(false);
+  await waitFor(()=>expect(control.disabled).toBe(false));
+  expect(screen.getByRole("alert")).toBeTruthy();
+ }finally{router.dispose();}
 });

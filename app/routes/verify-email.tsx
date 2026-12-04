@@ -1,5 +1,6 @@
+import { browserAddress } from "../browser-address";
 import { useEffect, useRef, useState } from "react";
-import { data, useLoaderData } from "react-router";
+import { data, Link, useLoaderData, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { credentialPagePath, verificationPagePath, verificationReturnPath } from "../auth/credential-path";
 import { verificationClientActions, type VerificationResult } from "../auth/auth-client";
@@ -16,6 +17,13 @@ export function loader({ request, params }: { request: Request; params: { locale
 
 type State = "loading" | "ready" | "confirming" | "confirmed" | Exclude<VerificationResult, "ok">;
 export default function VerifyEmailPage() {
+  // Opening another mail link is a new document-style verification attempt,
+  // including a same-route navigation. Revalidation and address scrubbing
+  // retain the existing attempt because they do not change the location key.
+  return <VerificationAttempt key={useLocation().key} />;
+}
+
+function VerificationAttempt() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
   const { t } = useTranslation("common");
   const token = useRef<string | null | undefined>(undefined);
@@ -25,13 +33,14 @@ export default function VerifyEmailPage() {
   useEffect(() => {
     let active = true;
     if (token.current === undefined) {
-      const url = new URL(window.location.href);
+      const address = browserAddress();
+      const url = address.read();
       const values = url.searchParams.getAll("token");
       token.current = values.length === 1 && /^[A-Za-z0-9._~-]{1,2048}$/.test(values[0]) ? values[0] : null;
       try {
         // Keep React Router history metadata; no router navigation/revalidation
         // and no token in browser storage or a rendered form.
-        window.history.replaceState(window.history.state, "", verificationPagePath(locale, "verify-email", returnTo));
+        address.replace(verificationPagePath(locale, "verify-email", returnTo));
       } catch { token.current = null; }
     }
     if (!token.current) { setState("invalid"); return; }
@@ -73,8 +82,8 @@ export default function VerifyEmailPage() {
       <p className="credential-hint">{t("authVerificationSessionNote")}</p>
     </> : null}
     {state !== "loading" && state !== "confirming" ? <div className="credential-alternatives">
-      {state !== "confirmed" ? <a href={verificationPagePath(locale, "resend-verification", returnTo)}>{t("authVerificationResend")}</a> : null}
-      <a href={credentialPagePath(locale, "sign-in", returnTo)}>{t("authVerificationSignIn")}</a>
+      {state !== "confirmed" ? <Link to={verificationPagePath(locale, "resend-verification", returnTo)}>{t("authVerificationResend")}</Link> : null}
+      <Link to={credentialPagePath(locale, "sign-in", returnTo)}>{t("authVerificationSignIn")}</Link>
     </div> : null}
   </main>;
 }

@@ -2,6 +2,7 @@ import {useEffect,useRef,useState,type FormEvent} from "react";
 import {Link,useFetcher} from "react-router";
 import {useTranslation} from "react-i18next";
 import {ForumShell} from "../forum/ui";
+import {ResourceDownloadLink} from "../forum/resource-download-link";
 import {TopicQuickActions} from "../admin/quick-actions";
 import {ComplaintActivity,complaintQueuePath,complaintReviewPath,complaintTriagePath} from "./queue-view";
 import type {ReviewCase,ReviewPages,ReviewPage,ReviewContextPost,ReviewSource,ReviewFullPost} from "./review-contract";
@@ -101,8 +102,8 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
   <section>
    <h2>{t("complaintReviewAttachments")}</h2>
    <ul>{item.evidence.items.map(a=><li key={a.id}>
-    <a href={"/"+encodeURIComponent(locale)+"/attention/complaints/"+encodeURIComponent(item.id)+"/evidence/"+encodeURIComponent(a.id)}>
-     {a.fileName}</a> · {a.byteSize}
+    <ResourceDownloadLink href={"/"+encodeURIComponent(locale)+"/attention/complaints/"+encodeURIComponent(item.id)+"/evidence/"+encodeURIComponent(a.id)}
+      fileName={a.fileName}/> · {a.byteSize}
    </li>)}</ul>
    <PageLinks locale={locale} id={item.id} kind="evidence" pages={pages} value={item.evidence}/>
   </section>

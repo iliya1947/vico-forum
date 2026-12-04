@@ -1,26 +1,60 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { RouterContextProvider } from "react-router";
+import { routeManifest } from "virtual:vico-ui-preview-routes";
+import { installPreviewResourceTransport } from "./p0/resource-transport";
+import { parseP3Bootstrap } from "./p3/scenarios";
+import { previewBuildKey } from "./build-key";
 
-import "../styles.css";
-import "./preview.css";
-import { EmbeddedPreview, PreviewController, type PreviewIdentity } from "./preview-app";
+const mount = document.getElementById("root");
+if (!mount) throw new Error("UI preview root element is missing");
 
-const root = document.getElementById("root");
-if (!root) throw new Error("UI preview root element is missing.");
+function showBootFailure(error: unknown) {
+  mount!.dataset.status = "boot-failed";
+  const message = document.createElement("p");
+  message.setAttribute("role", "alert");
+  message.textContent = "Cannot open UI preview: " + (error instanceof Error ? error.message : String(error));
+  mount!.replaceChildren(message);
+  console.error("PREVIEW_BOOT_FAILURE", error);
+}
 
-const params = new URLSearchParams(window.location.search);
-const embedded = params.get("embed") === "1";
-const identityParam = params.get("identity");
-const identity: PreviewIdentity | undefined =
-  identityParam === "guest" || identityParam === "user" || identityParam === "manager"
-    ? identityParam
-    : undefined;
-document.body.classList.add(embedded ? "ui-preview-embedded" : "ui-preview-controller");
+async function boot(mount: HTMLElement) {
+  // Validate the unmodified URL before choosing either entry or loading product modules.
+  const selection = parseP3Bootstrap(new URL(location.href), previewBuildKey());
+  if (!selection.embedded) {
+    const { mountController } = await import("./controller");
+    mountController(mount, selection);
+    return;
+  }
 
-createRoot(root).render(
-  <StrictMode>
-    {embedded
-      ? <EmbeddedPreview scenarioId={params.get("scenario") ?? "home-guest"} identity={identity} />
-      : <PreviewController />}
-  </StrictMode>,
-);
+  // Install before importing any product module that can capture fetch/XHR.
+  const transport = installPreviewResourceTransport({
+    manifest: routeManifest, createContext: () => new RouterContextProvider(),
+    readVirtualAddress: () => new URL(selection.codec.fromUrl(new URL(location.href)), location.origin),
+  });
+  const abort = new AbortController();
+  let disposeRuntime: (() => void) | undefined;
+  const dispose = () => {
+    abort.abort();
+    disposeRuntime?.();
+    transport.dispose();
+    window.removeEventListener("pagehide", onPageHide);
+  };
+  // BFCache restores the same live document. A controller Reset dispatches a
+  // plain pagehide event and must still dispose the old runtime synchronously.
+  const onPageHide = (event: PageTransitionEvent) => {
+    if (!event.persisted) dispose();
+  };
+  window.addEventListener("pagehide", onPageHide);
+  try {
+    const { mountP3Runtime } = await import("./p3/runtime");
+    if (abort.signal.aborted) return;
+    const runtime = await mountP3Runtime(mount, transport, abort.signal);
+    disposeRuntime = runtime.dispose;
+    if (abort.signal.aborted) dispose();
+  } catch (error) {
+    const cancelled = abort.signal.aborted;
+    dispose();
+    if (!cancelled) throw error;
+  }
+}
+
+void boot(mount).catch(showBootFailure);

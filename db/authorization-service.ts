@@ -1,14 +1,10 @@
 import { isPermissionKey, PERMISSION_CATALOG, type PermissionKey } from "../app/authorization/catalog";
-import { PostgresAuthorizationRepository, type OverrideEffect, type UserAuthorization } from "./authorization-repository";
+import type { PostgresAuthorizationRepository, OverrideEffect, UserAuthorization } from "./authorization-repository";
 
-export class InvalidAuthorizationInputError extends Error {}
+import { InvalidAuthorizationInputError } from "./authorization-error";
+export { InvalidAuthorizationInputError } from "./authorization-error";
 
-export class AuthorizationUnavailableError extends Error {
-  constructor(options?: ErrorOptions) {
-    super("authorization infrastructure unavailable", options);
-    this.name = "AuthorizationUnavailableError";
-  }
-}
+export { AuthorizationUnavailableError } from "./authorization-error";
 
 export interface PermissionResolver {
   has(permission: PermissionKey): Promise<boolean>;
@@ -33,40 +29,49 @@ export interface AuthorizationManagementCapability extends AuthorizationCapabili
   setUserOverride(actorId: string, userId: string, permission: unknown, effect: unknown): ReturnType<AuthorizationService["setUserOverride"]>;
 }
 
-export class AuthorizationService {
-  constructor(private readonly repository: PostgresAuthorizationRepository) {}
+/** Only the command persistence contract; the shared application validation does not require SQL. */
+export type AuthorizationCommandRepository = Pick<PostgresAuthorizationRepository,
+  "createCustomRole" | "renameCustomRole" | "replaceRoleGrants" | "deleteCustomRole" | "assignUserRole" | "setUserOverride">;
+
+export class AuthorizationCommandService {
+  constructor(private readonly commandRepository: AuthorizationCommandRepository) {}
+  createCustomRole(actorId: string, input: { slug: string; displayName: string }) {
+    return this.commandRepository.createCustomRole(text(actorId, "actor id"), {
+      id: crypto.randomUUID(), slug: slug(input.slug), displayName: text(input.displayName, "display name"),
+    });
+  }
+  renameCustomRole(actorId: string, roleId: string, input: { displayName: string }) {
+    return this.commandRepository.renameCustomRole(text(actorId, "actor id"), text(roleId, "role id"), {
+      displayName: text(input.displayName, "display name"),
+    });
+  }
+  replaceRoleGrants(actorId: string, roleId: string, permissions: unknown) {
+    if (!Array.isArray(permissions)) invalid("permissions must be known catalog keys");
+    const keys: unknown[] = Array.from(permissions);
+    if (!keys.every(isPermissionKey)) invalid("permissions must be known catalog keys");
+    return this.commandRepository.replaceRoleGrants(text(actorId, "actor id"), text(roleId, "role id"), [...new Set(keys)]);
+  }
+  deleteCustomRole(actorId: string, roleId: string) {
+    return this.commandRepository.deleteCustomRole(text(actorId, "actor id"), text(roleId, "role id"));
+  }
+  assignUserRole(actorId: string, userId: string, roleId: string) {
+    return this.commandRepository.assignUserRole(text(actorId, "actor id"), text(userId, "user id"), text(roleId, "role id"));
+  }
+  setUserOverride(actorId: string, userId: string, permission: unknown, effect: unknown) {
+    if (!isPermissionKey(permission)) invalid("permission must be a known catalog key");
+    if (effect !== "allow" && effect !== "deny" && effect !== null) invalid("override must be allow, deny, or null");
+    return this.commandRepository.setUserOverride(text(actorId, "actor id"), text(userId, "user id"), permission, effect as OverrideEffect | null);
+  }
+}
+
+export class AuthorizationService extends AuthorizationCommandService {
+  constructor(private readonly repository: PostgresAuthorizationRepository) { super(repository); }
   listRoles() { return this.repository.listRoles(); }
   listUsers() { return this.repository.listUsers(); }
   readManagementState() { return this.repository.readManagementState(); }
   readUserManagementState(userId: string) { return this.repository.readUserManagementState(text(userId, "user id")); }
   readRole(roleId: string) { return this.repository.readRole(text(roleId, "role id")); }
   resolveUser(userId: string) { return this.repository.resolveUser(text(userId, "user id")); }
-
-  createCustomRole(actorId: string, input: { slug: string; displayName: string }) {
-    return this.repository.createCustomRole(text(actorId, "actor id"), {
-      id: crypto.randomUUID(), slug: slug(input.slug), displayName: text(input.displayName, "display name"),
-    });
-  }
-  renameCustomRole(actorId: string, roleId: string, input: { displayName: string }) {
-    return this.repository.renameCustomRole(text(actorId, "actor id"), text(roleId, "role id"), {
-      displayName: text(input.displayName, "display name"),
-    });
-  }
-  replaceRoleGrants(actorId: string, roleId: string, permissions: unknown) {
-    if (!Array.isArray(permissions) || !permissions.every(isPermissionKey)) invalid("permissions must be known catalog keys");
-    return this.repository.replaceRoleGrants(text(actorId, "actor id"), text(roleId, "role id"), [...new Set(permissions)]);
-  }
-  deleteCustomRole(actorId: string, roleId: string) {
-    return this.repository.deleteCustomRole(text(actorId, "actor id"), text(roleId, "role id"));
-  }
-  assignUserRole(actorId: string, userId: string, roleId: string) {
-    return this.repository.assignUserRole(text(actorId, "actor id"), text(userId, "user id"), text(roleId, "role id"));
-  }
-  setUserOverride(actorId: string, userId: string, permission: unknown, effect: unknown) {
-    if (!isPermissionKey(permission)) invalid("permission must be a known catalog key");
-    if (effect !== "allow" && effect !== "deny" && effect !== null) invalid("override must be allow, deny, or null");
-    return this.repository.setUserOverride(text(actorId, "actor id"), text(userId, "user id"), permission, effect as OverrideEffect | null);
-  }
 }
 
 export function createAuthorizationCapability(repository: PostgresAuthorizationRepository): AuthorizationCapability {
@@ -89,7 +94,7 @@ export function createAuthorizationCapability(repository: PostgresAuthorizationR
   } };
 }
 
-function text(value: unknown, field: string): string {
+export function text(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim() === "") invalid(`${field} must not be blank`);
   return value as string;
 }
