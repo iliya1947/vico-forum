@@ -575,6 +575,30 @@ def run():
             "set_user_permission_override", "create_measure", "change_measure", "lift_measure", "resolve_measure_appeal",
             "deactivate_account", "set_google_registration", "set_email_registration", "set_complaint_priority_override",
             "append_complaint_note", "decide_complaint", "resolve_complaint_appeal", "set_complaint_priority_weights"} <= set(names)
+        # R5-03: reject known invalid arguments before the transport even
+        # when the genuine-response-loss fixture is enabled. No request or
+        # receipt may be delivered for any of these invalid inputs.
+        with fixture_lock:
+            invalid_before = (len(deliveries), len(comments))
+        for name, invalid_input in [
+            ("read_category", {}),
+            ("read_complaint_review", {"caseId": "case", "reports": 0}),
+            ("list_complaint_cases", {"page": 10002}),
+            ("inspect_rename_category", {"categoryId": "category"}),
+            ("inspect_set_help_solution_moderation", {"topicId": "topic", "status": "outdated", "outdatedReason": None}),
+            ("prepare_task", {"mode": "single", "targets": []}),
+            ("prepare_task", {"mode": "single", "targets": [{"steps": [args["taskId"]]}, {"steps": [args["taskId"]]}]}),
+            ("read_task_status", {"taskId": "invalid"}),
+        ]:
+            reset_introspection_budget()
+            invalid_reply = mcp(both["access_token"], "tools/call",
+                {"name": name, "arguments": invalid_input}, lose_initial=True)
+            assert invalid_reply.status == 200
+            assert invalid_reply.json() == {"jsonrpc": "2.0", "id": 1,
+                "error": {"code": -32602, "message": "Invalid tool arguments"}}
+        with fixture_lock:
+            assert (len(deliveries), len(comments)) == invalid_before
+        reset_introspection_budget()
         missing = mcp(both["access_token"], "tools/call", {"name": "pin_topic", "arguments": args}).json()["result"]["structuredContent"]
         assert missing["status"] == "denied" and missing["code"] == "prepared-task-unavailable" and missing["taskId"] == args["taskId"]
         # Derive canonical reader coverage from the actual connected catalog.
