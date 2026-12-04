@@ -1,3 +1,9 @@
+# Марк — ChatGPT-control #399 independent whole-feature review 6 / ASSIGNED
+
+Текущее назначение в ChatGPT-control: независимая whole-feature проверка frozen #399 **`84cb8ced7ee243cbb102b7bbe64c06ed18329985`** после coordinator PASS. Нейтральный scope и формат результата: [Final independent review 6](../stages/FINAL-INDEPENDENT-REVIEW-6.md).
+
+Implementation/CI/acceptance не менять. Результат — один aggregate PASS/HOLD в assignment file и короткий сигнал через #400.
+
 # Марк — repeat independent User AI whole-feature review
 
 Текущее прямое назначение: **повторная независимая финальная проверка User AI / Vico Consultant** после correction independent findings.
