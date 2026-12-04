@@ -1,33 +1,32 @@
-# WORKFLOW.md — R2 corrected-head source review PASS
+# WORKFLOW.md — R2 coordinator PASS; independent review next
 
 Implementation #373 open/draft, stable exact:
 **`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`**
 
-Correction parent:
-`837f8b15e998cf0306b95d9dd378929450a423c2`.
+Leva unified R2 correction/self-check: **PASS**.
 
-Leva unified R2-F01–R2-F04 correction/self-check: **PASS**.
+Mira corrected-head source/blast review: **PASS**.
 
-Mira full corrected-head source/blast review: **PASS**.
+Fresh coordinator execution on the same exact head: **PASS**.
 
 Evidence:
 - `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION.md` — author correction/evidence;
-- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md` — coordinator source/blast review.
+- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md` — source/blast review;
+- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-EXECUTION.md` — fresh coordinator gates.
 
-Verified:
-- F01 current guarded redirect aliases stay inside Pages without converting native resources;
-- F02 latest overlapping browser POP wins and stale completion cannot overwrite it;
-- F03 direct/delegated early middleware HTTP semantics share the same Framework reader;
-- F04 MetaFunction matches follow pinned React Router 8.3.1 progressive meta/error semantics;
-- current main drift is journal-only and does not affect implementation review;
-- open current-task source findings: **0**.
+Fresh results:
+- CI #10171 / run `47314752749`: **SUCCESS**;
+- checks + database: **SUCCESS**;
+- full unit suite: **300 files / 3875 tests PASS**;
+- production build, preview build, provenance, canonical Chromium, migration metadata and schema parity: **PASS**;
+- acceptance label-event: **22/22 applicable non-skipped SUCCESS**;
+- canonical UI preview #21 / run `47314864045`: **SUCCESS**, 9/9 cases, zero page errors/unexpected network;
+- open current-task findings: **0**.
 
-## Next separate gate
+## Next separate step
 
-Mira runs full fresh `run:ci` + `run:acceptance` on exact `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`.
+Mira prepares a **new neutral independent whole-feature review assignment** on this same stable exact head.
 
-Only complete fresh coordinator execution PASS permits a new independent whole-feature review
-on this same stable exact head.
+Leva implemented the correction and therefore must not independently review this head. The reviewer must establish PASS/HOLD independently from the current source-of-truth rather than inheriting coordinator conclusions.
 
-Leva STOP. Mark STOP. Lena STOP. #373 remains open/draft. No merge/deploy/P6.
-Service #369 never merges.
+No merge/deploy/P6 yet. Leva STOP. Mark STOP pending new assignment. Lena STOP. #373 remains open/draft. Service #369 never merges.
