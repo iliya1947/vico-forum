@@ -1,37 +1,24 @@
-# WORKFLOW.md — FC-GATE-F03 technical escalation
+# WORKFLOW.md — FC-GATE-F03 R4 corrected-head handoff
 
-## Active: Лёва — correction + author verification
+## Active: Мира — source/blast-radius review
 
-Implementation #373 current exact:
-`15b21a8c808cfadea842b994e43baddf332e6e42`
+Implementation #373 open/draft, corrected stable exact:
+**`5ff6fb3b5307d14dd1f30703a900c57e557fa507`**
+Parent: `15b21a8c808cfadea842b994e43baddf332e6e42`.
 
-Leva's verification-only run reproduced FC-GATE-F03 under the pinned toolchain:
-- normal Wrangler generation PASS;
-- full `pnpm typecheck` FAIL;
-- `app/ui-preview/p0/action-bridge.ts(52,3)` TS2322;
-- targeted tests not run after required typecheck FAIL;
-- no source changes during verification.
+Leva completed the technical escalation correction and author execution verification. The pinned Workerd/DOM clone return is treated as unknown at the browser Fetch boundary, checked against the native Request constructor, then supplied to both React Router delegate paths. Same native clone and independent Headers copy; no reconstruction/body transfer/broad cast or scope expansion.
 
-The Lena candidate only moved the mismatch from both delegate call sites into `cloneRequest` return typing; it did not close the defect.
+Evidence: [stages/FINAL-CORRECTION-GATES-R4.md](stages/FINAL-CORRECTION-GATES-R4.md).
 
-Because Lena cannot perform the required execution self-check and her first candidate failed, this is now a technical escalation under AGENTS.md.
+Exact-head author results on project-pinned Node24.21/pnpm12.3.4:
+- full normal pnpm typecheck PASS, including normal Wrangler generation;
+- required action-bridge/route-adapter **22/22 PASS**;
+- direct transport/XHR regressions **12/12 PASS**;
+- targeted lint, preview build, exact clean source provenance, diff check PASS;
+- current Chromium artifact **8/8 PASS**, zero page errors/unexpected network.
 
-**Leva is active as correction implementer**:
-`stages/FINAL-CORRECTION-GATES-R4-TASK.md`.
+Correction: one commit/two files/+75 −2. Existing runtime-normalization/delegate/status/error/abort logic and test assertions retained; two request-contract cases added. No product/PLAN/schema/dependency/config changes. Previous candidate FAIL remains in the R3 verification result; current results belong only to the new exact head.
 
-Scope is FC-GATE-F03 only. No PLAN revision is established. Keep correction local unless evidence proves a wider change is necessary.
+**Лёва STOP, head frozen. Лена STOP.** No GitHub coordinator CI/acceptance launched or analyzed by Leva; no independent/whole-feature PASS claimed. Candidate remains HOLD pending Mira review and fresh gates.
 
-Leva must:
-- correct the real Workerd/React Router request/delegate type boundary;
-- run full `pnpm typecheck`;
-- run targeted action-bridge + route-adapter tests;
-- review direct blast radius;
-- return one stable exact head and evidence;
-- not launch GitHub `run:ci` / `run:acceptance`.
-
-Lena remains STOP.
-
-After Leva handoff:
-Mira source/blast-radius review → full fresh coordinator CI/acceptance → only complete PASS permits independent whole-feature review Mark → owner merge → P6.
-
-#373 remains open/draft. Service #369 never merges.
+Next: Mira completes applicable source/blast-radius review → full fresh coordinator CI/acceptance → only complete PASS permits Mark independent whole-feature review → owner merge → P6. No merge/deploy/P6 now. Service #369 never merges.
