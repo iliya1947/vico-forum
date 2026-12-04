@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 9 / coordinator SOURCE-CLEAN.** Stable exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`; FC9-01/FC9-02 and same-class reverse consumers re-reviewed, no remaining confirmed current-task defect found. Current main `973f808146b25559d1f1f04fb8b51bf538dbebe8` differs from the correction base only by AGENT_LOGIC_ERRORS.md. [Coordinator review](stages/FINAL-CORRECTION-9.md#coordinator-sourceblast-radius-review--source-clean). Next separate gate: coordinator CI on this exact head; acceptance only after CI SUCCESS. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 9 / COORDINATOR PASS.** Stable exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`; source/blast-radius review clean, CI `47319514203` final SUCCESS, 21/21 applicable acceptance SUCCESS, Forum-control `47321608395` SUCCESS, SA08 `47321608305` SUCCESS, labels cleared. Initial checks attempt had one unrelated unchanged visibility-pending timeout; one targeted same-head failed-job rerun passed, with no source/head change. [Correction/runtime evidence](stages/FINAL-CORRECTION-9.md#coordinator-runtime--coordinator-pass). Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Coordinator runtime gate on frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`: one `run:ci` only. If and only if CI SUCCESS and exact head unchanged, one `run:acceptance`. No independent review before coordinator PASS. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control).** Оформить нейтральный repeat independent whole-feature review для Марка на том же frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`. Implementation до independent verdict не менять. Stage 6 inactive.
 
 
 ## Независимая финальная проверка
@@ -194,3 +194,6 @@ Product discovery завершён до полной концепции-пред
 - Frozen #403 остаётся **`71880f6bf693e6c99519ad8512e63b79570cf267`**. Actual provider + real PG17: query/doc **2 counterexamples / 6 controls**; before-CAS reject и same-day caps подтверждены. [Full verdict / protocol / evidence / minimal closure](stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md).
 - Нужна current-window coverage для armed/unsettled old exposures; bounded conservative rollover accounting может закрыть seam без lock через inference, нового provider call или await после final source proof. Это qualification proposal, не новая implementation.
 - Следующая — Business-Мира: один bounded residual correction package/назначение. До него код frozen, coordinator CI/acceptance не запускается, SOURCE-CLEAN и owner merge закрыты. FC-I02/I03/I04 не переоткрыты; Task №1/№3 отдельно.
+
+
+68. Final correction 9 coordinator runtime gate on #399 exact `db4abecdb5a3bf0fe111a040219bea859ae10982`: **COORDINATOR PASS**. CI `47319514203` final SUCCESS. Database SUCCESS closes FC9-02; pinned TypeScript 5.9.3 typecheck SUCCESS closes FC9-01. Initial checks job had one unrelated timeout in unchanged `app/admin/visibility-pending.test.tsx`; test + both visibility forms are byte-identical to current main and prior green `293c6f...`, where the same file passed 5/5. One targeted same-head rerun of the failed checks job succeeded; no code/head change and no second rerun. Acceptance then ran once: 21/21 applicable SUCCESS + Manual PR controls SUCCESS, expected opposite-label CI SKIPPED, 0 failures/active. Forum-control `47321608395` and SA08 `47321608305` SUCCESS. Labels empty, head unchanged. Next separate gate: neutral repeat independent whole-feature review by Mark on the same exact head.
