@@ -80,3 +80,12 @@ Required scope only:
 4. explicit supported response-language override for topic summary.
 
 No future-hardening expansion, no Stage-6 activation, no unrelated cleanup. Complete all four + full affected blast-radius/self-check, then hand Business-Мира exactly one stable #403 head. Do not self-accept or act as independent reviewer. Марк remains the repeat independent reviewer after coordinator PASS.
+
+
+## User AI — independent correction передан Мире
+
+Пакет FC-I01–I04 полностью реализован одним commit после frozen `00029865...`. Stable draft #403 **`71880f6bf693e6c99519ad8512e63b79570cf267`**, tree `a4321af34515cd8e09fa721f5ca901c485e261e3`; cumulative 105 commits / 139 paths. [Полный author self-check / differential evidence / inventory / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+
+Local unit3649 / real PG2165 / U2 15-of-15 / U4/U5/U6 / final types/schema/build и lint PASS. Actual built-Worker panel подтвердил response `ru` при UI/citations `en`. Все четыре defects закрыты по author self-check; это не coordinator SOURCE-CLEAN/PASS и не independent review.
+
+Следующая — Business-Мира: complete affected-source/contract/blast-radius review → SOURCE-CLEAN → coordinator CI/applicable acceptance → repeat independent whole-feature Марк exact head. До нового correction assignment implementation не менять, CI не запускать и не анализировать; Stage 6 и owner merge закрыты. Wrapper mutation during active run записана в обоих служебных журналах, чистый frozen-wrapper U2 повтор пройден; общий main log reconciliation остаётся final docs PR после acceptance.

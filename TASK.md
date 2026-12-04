@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Stacked U1→U6 принят по этапам и собран в первый implementation PR **#403**, `feature/user-ai-u1`. После review-5 HOLD Business-Лёва исправил весь FINAL-F02-R3 и повторил assembled author self-check. Stable exact **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`** (104 commits / 137 paths), current main **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**. Следующая — Business-Мира для нового whole-feature review; coordinator/independent PASS этого head ещё нет. Intermediate PRs closed/superseded. [Author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+4. Stacked U1→U6 собран в draft **#403**, `feature/user-ai-u1`. Business-Лёва исправил весь independent package **FC-I01–I04** одним aggregate commit и завершил assembled author source/contract/blast-radius self-check. Stable exact **`71880f6bf693e6c99519ad8512e63b79570cf267`** (105 commits / 139 paths), current main **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**. Local unit3649 / PG2165 / U2-U4-U5-U6 / static/build PASS. Следующая — Business-Мира: новый complete source review → SOURCE-CLEAN → coordinator runtime → repeat independent whole-feature Марк на том же head. Новый head ещё не имеет coordinator/independent PASS; owner merge blocked. [Author result / correction inventory / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:

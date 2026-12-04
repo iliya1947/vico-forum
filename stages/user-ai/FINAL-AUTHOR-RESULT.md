@@ -1,97 +1,101 @@
-# User AI — итоговая авторская самопроверка, correction 5
+# User AI — авторская самопроверка independent correction FC-I01–I04
 
 04.12.2026. Business-Лёва, Task №2 / draft #403 `feature/user-ai-u1`.
 
-**Stable exact head: `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`. Current main: `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`.** 104 cumulative commits / 137 cumulative paths. Один aggregate commit после reviewed `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`: **5 files, 83 insertions, 11 deletions**; production changes — три файла, остальные два — regressions. Main после `f40bc6e` изменился только одной строкой `AGENT_LOGIC_ERRORS.md`; product/runtime/dependencies не менялись.
+**Stable exact head: `71880f6bf693e6c99519ad8512e63b79570cf267`. Current main: `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.** 105 cumulative commits / 139 cumulative paths. Один aggregate commit после frozen `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`: **9 files, +337/-16**; шесть production files и три regression files. Проверяемое source tree: **`a4321af34515cd8e09fa721f5ca901c485e261e3`**.
 
-Весь **FINAL-F02-R3** из [review 5](FINAL-COORDINATOR-REVIEW-5.md) исправлен по author self-check. Выполнена повторная assembled U1–U6 source/contract/blast-radius проверка и same-class final-fallback scan. Это author handoff; coordinator SOURCE-CLEAN/PASS нового head ещё не присвоен.
+Все четыре пункта [пакета Миры](FINAL-INDEPENDENT-CORRECTION.md) исправлены по author self-check. [Independent review Марка](FINAL-INDEPENDENT-REVIEW.md) и [квалификация Лёвы](FINAL-INDEPENDENT-QUALIFICATION.md) остаются историческими входами; они не переписаны. Новый coordinator SOURCE-CLEAN/PASS и repeat independent PASS этому head ещё не присвоены.
 
-## Конечное поведение и локальное исправление
+## Изменение конечного поведения
 
-- При здоровом no-hit и late `1 usable section → 0` первоначальная category **не публикуется**. Final callback уже вычисляет актуальный placement из того же native snapshot; теперь этот результат передаётся в ответ вместо Search-only.
-- Внутренний `NavigationEvidenceCheck` возвращает `true` для неизменного результата, `false` для discard/fallback либо `{ replacement: ConsultantResult }` для текущего локального no-hit placement. Action разворачивает только `replacement`, поэтому wire DTO, decoder, schema/catalog version и локализация не менялись.
-- Replacement применяется только после прежних `outputAllowed` и exact current-disclosure gates. Используются `snapshot.reader` и `snapshot.restrictions`; повторного retrieval/model call, authority lookup, новой SQL-операции или external I/O не добавлено. Число native placement reads не выросло: вычисление уже существовало внутри equality callback.
-- Create allow даёт текущий Help/create path либо разрешённый usable intermediary/одно уточнение по существующему placement builder. Deny и действующий/поздний AP-10 дают read-only wording. При authority revoke, недоступном final reader или иных прежних failure gates сохраняется fail-closed public fallback.
-- Contextual placement сохраняет прежний `false → Home` путь; native Home содержит Help browse link. Обычный explicit empty-category browse, пригодные category с одним/несколькими sections и Section/Help не менялись.
-- Source-dependent discovery/Editor checks по-прежнему возвращают boolean и отбрасывают stale evidence. Provider, summary, Watch/Save, request close/replay и final authoritative snapshot не переделывались.
-
-Принятые D-31/PLAN и F01 совместно выполняются на конечном ответе: он содержит актуальный пригодный next step и не сохраняет старую category. Post-snapshot immutability, model retry и новый fence protocol не требуются.
+| Пункт | Исправление и сохранённая граница |
+| --- | --- |
+| FC-I01 | `startDispatch` под прежним account row lock требует `child.created_at >= current UTC day`. Старый unarmed reserve отклоняется после rollover; нового rebooking/refund нет. Неоконченный armed physical call не становится settled/retryable из-за часов. Свежий current-day child у ещё живого parent прошлого дня разрешён и учитывается в текущем бюджете. Query/document/generation/translation используют один CAS; translation reserve и прочие caps не менялись. |
+| FC-I02 | В canonical bounded projection приоритет получают непустые question/best-answer, свободные места занимают ordinary replies. Не более двух post excerpts плюс title: прежние `e0..e2`, 140/180 UTF-8 bytes, один generation call и server-built citations. Reply-only и explicit selected reply работают; empty/непригодный/недоступный источник остаётся fallback. Source signature/digest/solved/best-answer и final native snapshot proof сохранены. |
+| FC-I03 | Store извлекает bounded ID из единственной canonical found-topic card (и её последующего topic card), включая canonical Unicode/legacy ID и post fragment. Несколько cards не выбираются автоматически. На существующий `Open it` server повторно читает native public topic, возвращает current title/destination и повторно проверяет их в final snapshot. Hint не предоставляет authority; скрытая/недоступная/поздно скрытая тема не подтверждается. Native Watch/current-topic follow-up сохранён. |
+| FC-I04 | На прежнем topic-summary intent допускается один explicit language suffix. Только generation получает response locale; UI/route/citations сохраняют request locale. Healthy request `LocaleRegistry` определяет supported active languages по точному tag/alias/native/display name; EN/RU/HE грамматические формы дополняют имена, без потолка в три языка. Unsupported/ambiguous/degraded/unavailable qualifier не запускает generation. Plain summary сохраняет UI locale. Нет UI switch, второй model call или background translation. |
 
 ## Дифференциальные доказательства
 
-На production source predecessor `10de1d9...`, с новыми contract assertions:
+Те же окончательные regression files запущены в отдельном detached worktree с **неизменённым production source `00029865...`**:
 
-- **8 unit counterexamples FAIL / 8 controls PASS / 96 skipped**: два no-hit late-`1→0` allow/deny случая из прежней матрицы и шесть новых snapshot endpoint cases. Контрпримеры проверяют функциональный конечный результат, а не только absence old card/public-route allowlist.
-- **1 real-PostgreSQL counterexample FAIL / 5 skipped**: canonical `PostgresStructureWriter.moveSection` переводит real category `2→1→0` при неизменных ID/name; `2→1` подтверждается, но последний move на predecessor возвращает только false вместо актуального Help placement.
+- action/store unit files: **16 FAIL / 137 PASS**, всего 153. Контрпримеры покрывают ordinary replies, paired plain/explicit EN/RU/HE, active German по имени/tag/native name, потерю unique-topic identity и canonical Unicode/legacy extraction. Plain language control использует question+reply, поэтому языковой дефект проверяется отдельно от reply-only.
+- real PostgreSQL midnight file: **4 FAIL / 3 PASS**. До исправления старые unarmed query/document/generation/translation получают grant после midnight; armed-unknown и свежий child от live old parent — отдельные controls.
+- После исправления те же два unit files и новый PG file входят в полные зелёные suites ниже.
 
-На исправленном source:
+Midnight fixture — реальный PostgreSQL 17.6 и неизменённый store/SQL business logic/transactions/locks. Только schema-local `clock_timestamp()` читает fixture instant; `pg_catalog` явно стоит после изолированной schema. Время `23:59:59Z → 00:00:01Z` не зависит от wall clock/таймера. Схема удаляется после теста. Проверены no-refund, owner mismatch, one dispatch, replay, same-window cap denial, translation protected capacity и unknown exclusion. Production clock API/schema не менялись.
 
-- профильный action file — **112/112 PASS**;
-- native source/placement PostgreSQL file — **6/6 PASS**;
-- `1→1`, `2→1`, initial `0→0`, explicit empty browse, contextual Home, AP-10 и bounded clarification controls сохранены;
-- новые endpoint cases EN/RU/HE используют отдельный final snapshot reader, а request-local reader после входа в snapshot намеренно отвергает чтение. Проверены ровно один initial retrieval, один initial resolver и один fresh-discovery resolver; никакого повторного inference/retrieval/revalidation lookup после final proof;
-- create allow, create deny, постоянный/поздний AP-10, authority revoke и final native-reader unavailable различаются. Old category отсутствует во всех late-`1→0` outputs. Native PG proof дополнительно проверяет read-only replacement при restriction.
+Dialogue regressions используют настоящий action → dependencies → bounded retrieval → `WorkersAiProvider`/generation parsing → final proof, а continuation дополнительно проходит реальный store prepare/append. Подменены inference binding/admission и request/native fixture data; это deterministic source proof, не внешний model-quality или whole-endpoint real-PG auth-race acceptance.
 
-Граница доказательства: новые endpoint cases используют controlled request context/final view; native PG case использует реальные readers, authorization и canonical writer на helper boundary. Это не заявление о новом whole-endpoint real-PG auth race test. Production coherent-boundary factory прочитана и не менялась; её ранее принятые regressions входят в полный PG-набор. Реальные destination UI/guards дополнительно проверены connected U4.
-
-Local raw logs: `/tmp/user-ai-r5-before.log`, `-before-pg.log`, `-focused.log`, `-focused-pg.log`, `-unit-full.log`, `-pg-full.log`, `-browser-u{2,4,5,6}.log`, `-typecheck-final.log`, `-lint.log`, `-schema-final.log`, `-production-build.log`.
-
-## Проверки текущего frozen source
+## Локальные проверки frozen source
 
 | Проверка | Результат |
 | --- | --- |
-| Full unit, `pnpm test --maxWorkers=2` | **263 files / 3619 tests PASS**, 256.54s |
-| Full PostgreSQL 17.6, `pnpm db:test --maxWorkers=2` | **127 files / 2158 tests PASS**, 276.27s |
-| U2 built production Worker + native browser | **15/15 groups PASS**, page errors 0, external requests 0 |
-| U4 connected | **PASS**: Search/Help/Consultant/Editor, actual empty-category Help create/read-only surfaces и privacy canaries |
-| U5 connected | **PASS**: production composition, privacy/currentness, admission/replay |
-| U6 connected | **PASS**: 66/66 cases, EN/RU/HE по 22; по каждой локали recall@3 / canonical route / exact accuracy **1.0**; 22 cross-language/code cases |
+| Full unit, `pnpm test --maxWorkers=2` | **263 files / 3649 tests PASS**, 265.94s |
+| Full real PostgreSQL 17.6, `pnpm db:test --maxWorkers=2` | **128 files / 2165 tests PASS**, 284.15s |
+| U2 built production Worker + native browser | **15/15 groups PASS**, page errors 0, external requests 0; clean повтор wrapper exit 0 |
+| U4 connected | **PASS**: Search/Help/Consultant/Editor, native placement/tag/privacy boundaries |
+| U5 connected | **PASS**: production composition, source currentness, admission/replay/privacy; дополнительный actual-panel FC-I04: response payload `ru`, UI и server citations `en` |
+| U6 connected | **66/66 PASS**, EN/RU/HE по 22; по каждой локали recall@3 / canonical route / exact accuracy **1.0**; 22 cross-language/code cases |
 | Final production-config typecheck | **PASS** |
-| Lint | **PASS**, один прежний unused-disable warning `app/forum/ui.test.tsx:174` |
-| Schema check | **PASS** |
-| Final production build | **PASS** |
+| Lint | **PASS**, один прежний warning `app/forum/ui.test.tsx:174` |
+| Final schema check | **PASS** |
+| Final production-config build | **PASS** |
+| Source freeze / whitespace / config restoration | **PASS**: source tree `a4321af...` неизменно, tracked worktree clean после каждого завершённого wrapper и финального build |
 
-U6 controlled corpus SHA-256: `b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`. Это synthetic algorithm/output evidence, не live-model quality. Full unit, PG и browser stages запускались последовательно; source/timeouts/assertions unrelated suites не менялись. Final types/schema/build выполнены после восстановления production configuration.
+U6 corpus SHA-256: **`b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`**, unchanged. Результаты относятся к repository orchestration с controlled synthetic inference, не к live-model quality.
 
-Диагностика/адаптации окружения:
+Локальные evidence: `/tmp/user-ai-r6-unit-final.log`, `/tmp/user-ai-r6-pg-full.log`, `/tmp/user-ai-r6-final-baseline-unit.log`, `/tmp/user-ai-r6-final-baseline-pg.log`, `/tmp/user-ai-r6-u2-evidence/results.json`, `/tmp/user-ai-r6-u6-metrics/metrics.json`, U4/U5/U6 и final types/schema/build logs с prefix `/tmp/user-ai-r6-`. Frozen browser wrapper SHA-256 `24a899d2ad51cceeba93305c4814db67f39d9e9685b010cedf0093382bd27851`; дополнительный local U5 runner только добавляет FC-I04 assertion к неизменённому repository check, SHA-256 `ec66608870fcc869bd1fac4c0a28c18ace976c64056ef590539f8429076d8754`. Эти файлы находятся в текущем execution workspace; воспроизводимые регрессии и основной browser harness входят в #403.
 
-- После старта Cloud instance disposable PG был остановлен; первые setup attempts не достигли тестов. Собственный PG instance восстановлен с явным loopback port 5439; затем baseline/native/full suites выполнены полностью. Это не product failure и не доказательство baseline defect до реального запуска.
-- Local browser использует Chromium 156 вместо отсутствующего branded Chrome channel через тот же небольшой `/tmp` path adapter; assertions unchanged. U2 использует существующий disposable X11/native context. Repository wrappers/acceptance source не менялись.
-- Browser fixture временно менял только локальную config/dev-vars копию и восстановил её. Patch SHA-256 до и после всех runtime checks одинаков: `6a713499a5166ca74ccd2c39dbc5263a06fca2ac56b2136f97eda92624e10f46`. Commit содержит ровно этот проверенный source; generated Python caches удалены.
-- Нефатальные pg Client.query deprecation notices и build tooling notices не потребовали product/test correction.
+Проверки выполнялись локально, без запуска/анализа GitHub CI или coordinator acceptance. Browser wrappers временно переключали только локальный fixture entrypoint и disposable `.dev.vars`, с восстановлением по EXIT. Использован системный Chromium через прежний local launch adapter; repository assertions не обходились. Unit и полный PG выполнялись последовательно, browser stages — последовательно; TypeScript/lint/schema — без активной подмены browser config.
 
-GitHub CI/acceptance автор **не запускал и не анализировал**. Local author evidence не заменяет coordinator runtime.
+На стадии настройки real-provider regression helper неверная сигнатура authorize callback дала локальные test failures и TypeScript errors; helper исправлен до freeze, production correction из-за этого не менялась. Первоначальный полный unit проходил 3649/3649; затем language control изолирован от ordinary-reply дефекта и полный suite повторён на окончательном tree. Первый U2 выполнил все 15 groups, но wrapper завершился exit 2: я изменил файл исполняемой bash-обёртки во время ожидания browser subprocess. Синтаксически исправный новый текст нарушил позицию чтения уже запущенного shell. Этот wrapper outcome не принят как PASS; выполнен полный повтор с заранее проверенной замороженной копией. Ошибка и правило не изменять активный runner записаны в обоих служебных журналах; implementation tree не менялся. Известное lint warning в `app/forum/ui.test.tsx:174` и прежние pg client.query deprecation warnings не менялись. Иных локальных failures, остающихся без объяснения, нет.
 
 ## Повторная assembled source / contract / blast-radius проверка
 
-Метод: полный correction diff и все reverse consumers прочитаны; весь assembled contract повторно сопоставлен с текущими механизмами, exact lineage, native destinations и runtime evidence. Cumulative census ниже охватывает все 137 paths, включая unchanged generated snapshots; это не утверждение об их новом построчном чтении.
+Полный correction diff (включая новые files) прочитан. Direct/reverse consumers четырёх механизмов повторно проверены; assembled U1–U6 сопоставлен с исходной задачей, current PLAN/product contract, native routes, previous correction mechanisms и текущим source inventory. Census 139 paths ниже — полный cumulative scope, а не заявление о новом построчном чтении всех unchanged generated snapshots.
 
-| Область | Основание текущего вывода |
+| Область | Результат author pass |
 | --- | --- |
-| D-25–D-32 / native navigation | Current no-hit placement, честные category browse labels, Section/Help create guards, одно уточнение и отсутствие stale destination проверены до конечного action output; Home оценён отдельно от Search. |
-| Session / disclosure / privacy | Same-origin/DTO, active exact session, native RBAC/Owner и AP-10 остаются до выдачи; replacement не может обойти unchanged-disclosure/outputAllowed gates. Public catalog при unavailability/revoke сохранён; client decoding и private/no-store не менялись. |
-| Final output / source proof | Единственный consumer NavigationEvidenceCheck явно обрабатывает true/false/replacement. Все callback producers просмотрены: только no-hit placement выдаёт current replacement; discovery/Editor/native applicability сохраняют boolean discard. Coherent read-only RR snapshot и memoized request close сохранены. |
-| Same-class fallback scan | No-hit текущий локальный placement можно перестроить; source revision/visibility failure не объявляется no-hit и остаётся safe discard. Native help-ask fallback ведёт в Help, sections/contextual fallback — в Home с Help link. Deny/unavailable не превращаются в create allow. |
-| Retrieval / index / metadata | Public projection, current revisions/visibility/reasons/solved/best-answer, current structure-name ranking без reindex, generation/model/digest/lease/CAS/backfill/cleanup и canonical invalidation не изменены; source-dependent proofs не принимают replacement как true. |
-| UI / Editor / memory | Wire decoder/panel/store и localized notices получают прежний DTO. Tab-local continuity, guest/credential isolation, cancellation, native public-tag projection/validation, bounds и отсутствие raw draft/attachment egress сохранены и проверены полными suites/U2/U4. |
-| Provider / budget / lifetime | Query/generation source proofs отделены от NavigationEvidenceCheck. Durable dedupe/unknown settlement, required lifetime до translation dispatch, shared translation reserve, zero paid fallback и Stage-6-off не менялись; U5/U6 повторены. |
-| Integration / schema / process | TypeScript graph всех consumers, workflows exact-head checkout, schema/manifest/grants/dependencies/production config не изменены. Task #1/#3 и permanent docs scope сохранены. |
+| Admission / same class | `account` UTC reset → reserve counters → startDispatch owner/lease/CAS → completion/recovery/turn state. Day gate применяется к child, не к parent; unknown marker не закрывается clock rollover. Query/document/generation/translation identities, protected slots/calls/budget и factory-only consumers сохранены. Нет locks через inference. |
+| Summary / same class | Canonical public projection максимум шесть posts; hidden root/reply membership, question/best/reply selection, empty evidence, explicit post, UTF-8 bounds, model `e0..e2`/token/output validation, server paths и repeated currentness proofs сохранены. Новых scans/ranking/provider phases нет. |
+| Continuation / same class | Client decoder → in-tab store → bounded request parser → permitted Search follow-up → native reader → coherent final view. URL не передаётся как authority; IDs валидируются. Exactly-one/multiple, other current page, Unicode/fragment, hidden/unavailable/late hidden, native Watch и identity reset/cancellation проверены. General pronoun resolution/persistence/redirect не добавлены. |
+| Response language / same class | Старый anchored summary vocabulary сохранён; suffix bounded, matching exact, supported active registry authoritative. Paired UI/response cases и unknown/ambiguous/inactive/unavailable/degraded cases проверены; дополнительная active German исключает искусственный EN/RU/HE ceiling. Provider locale и citation locale разделены до inference; финальный source proof не менялся. |
+| FINAL-F01-R1 | Post-startDispatch coherent authority/session/restrictions/source egress fence в production factory сохраняется. Новая registry resolution выполняется до provider/source boundary; final reply snapshot не получает посторонний registry wait. |
+| FINAL-F02 / R2 / R3 | No-hit placement по-прежнему строит current replacement внутри native snapshot; current usable category/Help/create, deny/AP-10, explicit empty browse и contextual Home сохраняются. Новый topic-follow-up callback остаётся boolean, не превращает stale source в no-hit replacement. |
+| FINAL-F03 | Exact-head workflow checkout/dispatch fallback неизменны; workflow consumer guard входит в unit suite. Runtime/CI results не читались. |
+| FINAL-F04 | Watch/Save active state и final applicability остаются native; topic identity branch узко ограничена Search+follow-up и не меняет precedence existing actions. |
+| FINAL-F05 / F06 | Current visible best-answer boolean и solved metadata, category/section read-side names/ranking/current source matching сохраняются. Они не превращены в vector identity и не требуют reindex. |
+| FINAL-F07-R1 / Editor | Native public tags before serialization, bounded selected tags, completeness/unknown, exact public validation, AP-10 and final selected-tag/source checks неизменны. Raw draft/attachment/private content не добавлено ни в request, ни в provider context. |
+| Integration / scope | Wire DTO/catalog version, schema/migrations, dependencies, grants, production config/bindings/cron/traffic неизменны. U1–U6 lifecycle/index/CAS/backfill/cleanup/private-no-store/fallback/UI boundaries подтверждены общими suites и локальными browser stages. Task №1/№3 и permanent docs не менялись. |
 
-Закрытые Мирой **F01-R1/F03/F04/F05/F06/F07-R1** не изменены; F02-R2 destination predicate остаётся действующим. Новый head требует самостоятельного coordinator review. Прежняя ошибка о достаточности любого public fallback уже записана в обоих журналах при [квалификации](FINAL-F02-LATE-FALLBACK-QUALIFICATION.md); duplicate entries не добавлены. Исторический R4 author report/evidence доступен в Git (`7198d9a`), review 5 и qualification не переписаны.
+Новых blocking observations после correction/anti-confirmation pass не осталось по авторской проверке. Это не independent review собственной реализации. Ошибки пропуска четырёх defects уже отражены при квалификации в обоих журналах; дубли не добавлены.
 
-Conflict-free synthetic merge tree с current main: **`dc9d5d538195d722fd2e5d99e2bf3db68f6be174`**. Main `AGENTS.md`, `AGENT_LOGIC_ERRORS.md`, `PROJECT.md` и `PROJECT_STATE.md` сохранены byte-for-byte. Actual merge/main push не выполнялись.
+## Current-main и границы передачи
 
-## Границы и передача
+Current main не изменился относительно independent qualification: `6804f7c...`. Conflict-free synthetic merge tree: **`51777ab5b679408db5826866436496853f48bc4d`**. Main `AGENTS.md`, `AGENT_LOGIC_ERRORS.md`, `PROJECT.md`, `PROJECT_STATE.md` сохранены byte-for-byte; actual merge/main push не выполнялись.
 
-**Информация не проверена:** live Cloudflare/Neon plans/quotas/retention/logging, actual model quality/tokenization/cost, deployed Worker/Queue/Hyperdrive capacity, production vector/grants и физическая mobile keyboard/device behavior. Это owner-gated Stage 6, локальные synthetic checks их не подтверждают. [Operations](U6-OPERATIONS.md).
+**Информация не проверена:** live Cloudflare/Neon plans/quotas/retention/logging, actual model language quality/tokenization/cost, deployed Worker/Queue/Hyperdrive capacity, production vector/grants, физическая mobile keyboard/device behavior. Это отдельные Stage-6 gates; synthetic metrics их не подтверждают. [Operations](U6-OPERATIONS.md). Stage 6 и реальный provider/production consumer остаются inactive. Unrelated AUTH-04 не возвращалась ради green. Permanent docs/PROJECT_STATE/common-journal reconciliation — отдельный final docs PR после acceptance.
 
-Stage 6/provider/production consumer/binding/secret/cron/traffic не активированы. Task #1/#3 и permanent product/runtime docs/PROJECT_STATE/common-journal reconciliation остаются отдельно; final docs PR после acceptance. Unrelated AUTH-04 не включалась ради green.
+**Следующая — Business-Мира:** новый complete affected-source/contract/blast-radius review всего assembled U1–U6 на exact **`71880f6bf693e6c99519ad8512e63b79570cf267`**, включая FC-I01–I04 и прежние closed mechanisms. Только SOURCE-CLEAN допускает coordinator CI + applicable acceptance; только coordinator PASS — повторную independent whole-feature проверку **Марка** на том же head. Owner merge остаётся закрыт до independent PASS.
 
-**Следующая — Business-Мира:** весь assembled U1–U6 source/contract/blast-radius review exact **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`** против then-current main, включая FINAL-F02-R3 и same-class fallback behavior. Только SOURCE-CLEAN разрешает coordinator runtime на том же head. Затем independent whole-feature reviewer-неавтор; Лёва как автор не eligible. Merge выполняет владелец после полного цикла.
+## Correction inventory
 
-## Cumulative 137-path census
+```text
+app/consultant/consultant.test.ts          +137 -5
+app/consultant/dependencies.server.ts      +6   -1
+app/consultant/grounded.server.ts          +20  -5
+app/consultant/navigation.server.ts        +11  -2
+app/consultant/response-language.server.ts +23  -0
+app/consultant/session-store.test.ts       +16  -0
+app/consultant/session-store.ts            +13  -1
+db/workers-ai-admission.ts                +5   -2
+tests/database/workers-ai-midnight.test.ts +106 -0
+```
 
-`git diff --name-only origin/main...00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`:
+## Cumulative 139-path census
+
+`git diff --name-only origin/main...71880f6bf693e6c99519ad8512e63b79570cf267`:
 
 ```text
 001 .github/production-schema-manifest.json
@@ -144,91 +148,93 @@ Stage 6/provider/production consumer/binding/secret/cron/traffic не актив
 048 app/consultant/placement.server.ts
 049 app/consultant/provider-context.server.ts
 050 app/consultant/provider-policy.server.ts
-051 app/consultant/session-store.test.ts
-052 app/consultant/session-store.ts
-053 app/consultant/workers-ai-account.server.ts
-054 app/consultant/workers-ai-consumers.test.ts
-055 app/consultant/workers-ai.server.test.ts
-056 app/consultant/workers-ai.server.ts
-057 app/forum/actions.server.ts
-058 app/forum/content-generation-navigation.test.tsx
-059 app/forum/mutations.server.ts
-060 app/forum/public-read.test.tsx
-061 app/forum/request-context.ts
-062 app/forum/retrieval-contract.ts
-063 app/forum/retrieval-navigation.test.tsx
-064 app/forum/retrieval-presentation.test.ts
-065 app/forum/retrieval-presentation.ts
-066 app/forum/retrieval-routes.test.ts
-067 app/forum/retrieval-view.tsx
-068 app/forum/views.tsx
-069 app/localization/catalog.ts
-070 app/localization/manual-fingerprints.ts
-071 app/localization/manual-values.ts
-072 app/routes.ts
-073 app/routes/category.tsx
-074 app/routes/consultant.ts
-075 app/routes/locale-boundary.test.ts
-076 app/routes/locale-boundary.tsx
-077 app/routes/not-found.test.ts
-078 app/routes/search-related.ts
-079 app/routes/search.tsx
-080 app/routes/section.tsx
-081 app/styles.css
-082 db/forum-help-similarity-terms.ts
-083 db/forum-output-snapshot.ts
-084 db/forum-repository.ts
-085 db/forum-retrieval-document.test.ts
-086 db/forum-retrieval-document.ts
-087 db/forum-retrieval-index.ts
-088 db/forum-retrieval-ranking.test.ts
-089 db/forum-retrieval-ranking.ts
-090 db/forum-retrieval-source.ts
-091 db/forum-retrieval.ts
-092 db/hyperdrive-consultant-admission.ts
-093 db/hyperdrive-forum.ts
-094 db/schema.ts
-095 db/user-measure-admin-forum.ts
-096 db/user-measure-read.ts
-097 db/web-runtime-wiring.test.ts
-098 db/workers-ai-admission.ts
-099 drizzle/0079_forum_retrieval_index.sql
-100 drizzle/0080_workers_ai_admission.sql
-101 drizzle/meta/0079_snapshot.json
-102 drizzle/meta/0080_snapshot.json
-103 drizzle/meta/_journal.json
-104 tests/browser/sa05/check.py
-105 tests/browser/user-ai-u2/check.py
-106 tests/browser/user-ai-u2/native_browser.py
-107 tests/browser/user-ai-u2/native_isolation.py
-108 tests/browser/user-ai-u2/pg.mjs
-109 tests/browser/user-ai-u4/check.py
-110 tests/browser/user-ai-u4/fixture.ts
-111 tests/browser/user-ai-u4/pg.mjs
-112 tests/browser/user-ai-u4/worker-entry.ts
-113 tests/browser/user-ai-u5/check.py
-114 tests/browser/user-ai-u5/mock.ts
-115 tests/browser/user-ai-u5/pg.mjs
-116 tests/browser/user-ai-u5/policy.ts
-117 tests/browser/user-ai-u5/worker-entry.ts
-118 tests/browser/user-ai-u6/check.py
-119 tests/browser/user-ai-u6/corpus.json
-120 tests/browser/user-ai-u6/fixture.ts
-121 tests/browser/user-ai-u6/pg.mjs
-122 tests/browser/user-ai-u6/worker-entry.ts
-123 tests/database/account-state.test.ts
-124 tests/database/forum-retrieval-index.test.ts
-125 tests/database/forum-retrieval-source.test.ts
-126 tests/database/global-setup.ts
-127 tests/database/migrations.test.ts
-128 tests/database/owner-authorization.test.ts
-129 tests/database/sa07-data-monitoring.test.ts
-130 tests/database/user-ai-u6-account.test.ts
-131 tests/database/workers-ai-admission.test.ts
-132 tsconfig.cloudflare.json
-133 tsconfig.node.json
-134 vitest.database.config.ts
-135 workers/app.ts
-136 workers/private-failure-response.ts
-137 workers/user-ai.ts
+051 app/consultant/response-language.server.ts
+052 app/consultant/session-store.test.ts
+053 app/consultant/session-store.ts
+054 app/consultant/workers-ai-account.server.ts
+055 app/consultant/workers-ai-consumers.test.ts
+056 app/consultant/workers-ai.server.test.ts
+057 app/consultant/workers-ai.server.ts
+058 app/forum/actions.server.ts
+059 app/forum/content-generation-navigation.test.tsx
+060 app/forum/mutations.server.ts
+061 app/forum/public-read.test.tsx
+062 app/forum/request-context.ts
+063 app/forum/retrieval-contract.ts
+064 app/forum/retrieval-navigation.test.tsx
+065 app/forum/retrieval-presentation.test.ts
+066 app/forum/retrieval-presentation.ts
+067 app/forum/retrieval-routes.test.ts
+068 app/forum/retrieval-view.tsx
+069 app/forum/views.tsx
+070 app/localization/catalog.ts
+071 app/localization/manual-fingerprints.ts
+072 app/localization/manual-values.ts
+073 app/routes.ts
+074 app/routes/category.tsx
+075 app/routes/consultant.ts
+076 app/routes/locale-boundary.test.ts
+077 app/routes/locale-boundary.tsx
+078 app/routes/not-found.test.ts
+079 app/routes/search-related.ts
+080 app/routes/search.tsx
+081 app/routes/section.tsx
+082 app/styles.css
+083 db/forum-help-similarity-terms.ts
+084 db/forum-output-snapshot.ts
+085 db/forum-repository.ts
+086 db/forum-retrieval-document.test.ts
+087 db/forum-retrieval-document.ts
+088 db/forum-retrieval-index.ts
+089 db/forum-retrieval-ranking.test.ts
+090 db/forum-retrieval-ranking.ts
+091 db/forum-retrieval-source.ts
+092 db/forum-retrieval.ts
+093 db/hyperdrive-consultant-admission.ts
+094 db/hyperdrive-forum.ts
+095 db/schema.ts
+096 db/user-measure-admin-forum.ts
+097 db/user-measure-read.ts
+098 db/web-runtime-wiring.test.ts
+099 db/workers-ai-admission.ts
+100 drizzle/0079_forum_retrieval_index.sql
+101 drizzle/0080_workers_ai_admission.sql
+102 drizzle/meta/0079_snapshot.json
+103 drizzle/meta/0080_snapshot.json
+104 drizzle/meta/_journal.json
+105 tests/browser/sa05/check.py
+106 tests/browser/user-ai-u2/check.py
+107 tests/browser/user-ai-u2/native_browser.py
+108 tests/browser/user-ai-u2/native_isolation.py
+109 tests/browser/user-ai-u2/pg.mjs
+110 tests/browser/user-ai-u4/check.py
+111 tests/browser/user-ai-u4/fixture.ts
+112 tests/browser/user-ai-u4/pg.mjs
+113 tests/browser/user-ai-u4/worker-entry.ts
+114 tests/browser/user-ai-u5/check.py
+115 tests/browser/user-ai-u5/mock.ts
+116 tests/browser/user-ai-u5/pg.mjs
+117 tests/browser/user-ai-u5/policy.ts
+118 tests/browser/user-ai-u5/worker-entry.ts
+119 tests/browser/user-ai-u6/check.py
+120 tests/browser/user-ai-u6/corpus.json
+121 tests/browser/user-ai-u6/fixture.ts
+122 tests/browser/user-ai-u6/pg.mjs
+123 tests/browser/user-ai-u6/worker-entry.ts
+124 tests/database/account-state.test.ts
+125 tests/database/forum-retrieval-index.test.ts
+126 tests/database/forum-retrieval-source.test.ts
+127 tests/database/global-setup.ts
+128 tests/database/migrations.test.ts
+129 tests/database/owner-authorization.test.ts
+130 tests/database/sa07-data-monitoring.test.ts
+131 tests/database/user-ai-u6-account.test.ts
+132 tests/database/workers-ai-admission.test.ts
+133 tests/database/workers-ai-midnight.test.ts
+134 tsconfig.cloudflare.json
+135 tsconfig.node.json
+136 vitest.database.config.ts
+137 workers/app.ts
+138 workers/private-failure-response.ts
+139 workers/user-ai.ts
 ```
