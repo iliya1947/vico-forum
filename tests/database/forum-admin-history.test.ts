@@ -21,6 +21,7 @@ import {PostgresAdminHistoryReader,ADMIN_HISTORY_ORDER_LOCK_SQL} from "../../db/
 import {PostgresAuthorizationRepository} from "../../db/authorization-repository";
 import {PostgresOverviewRequests,RequestIdConflict,TopicFlagWriteRejected} from "../../app/forum-control/request-store.server";
 import {forumControlScopes} from "../../app/forum-control/write-tool-contract";
+import {normalizeForumInspectionArguments} from "../../app/forum-control/forum-inspection-arguments.server";
 import {createCanonicalReads} from "../../app/forum-control/canonical-reads.server";
 import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/transport-wire.server";
 import {sha256Text} from "../../app/localization/fingerprint";
@@ -357,7 +358,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
    :isSolutionWriteTool(tool)?await repository.readTopicSolutionPreparation(topicId,tool==="set_best_answer"?postId:null):await repository.readTopicFlagPreparation(topicId))!;
   const taskId=crypto.randomUUID(),inspectionId=crypto.randomUUID();
   const targets=[{targetIndex:0,steps:[{
-   inspectionId,op:tool,args:{topicId,...(tool==="set_best_answer"||isPostTargetWrite(tool)?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{}),...(isVisibilityWriteTool(tool)?{reason}:{}),...(tool==="set_help_solution_moderation"?{status,outdatedReason}:{})},summary:"Prepared topic operation",observedAt:new Date().toISOString(),
+   inspectionId,op:tool,args:normalizeForumInspectionArguments(tool,{topicId,...(tool==="set_best_answer"||isPostTargetWrite(tool)?{postId}:{}),...(isLocaleWriteTool(tool)?{sourceLocale}:{}),...(isVisibilityWriteTool(tool)?{reason}:{}),...(tool==="set_help_solution_moderation"?{status,outdatedReason}:{})}),summary:"Prepared topic operation",observedAt:new Date().toISOString(),
    target:{kind:isPostTargetWrite(tool)?"post":"topic",id:isPostTargetWrite(tool)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
    consequences:[],dependencies:["topic:"+topicId,...("affectedSignalIds" in baseline?parseAffectedSignals(baseline.affectedSignalIds)!.map(id=>"help-signal:"+id):[])],
   }]}];
@@ -398,7 +399,7 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
     const dependencies=isSignalPreparation(baseline)?signalDependencies(baseline):["topic:"+topicId,...(isDuplicatePreparation(baseline)?["topic:"+baseline.originalTopicId]:[]),
      ...("affectedSignalIds" in baseline?parseAffectedSignals(baseline.affectedSignalIds)!.map(id=>"help-signal:"+id):[])];
     const after=steps.flatMap((previous,index)=>previous.dependencies.some(key=>dependencies.includes(key))?[index]:[]);
-    steps.push({inspectionId:crypto.randomUUID(),op,args:{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{}),...(op==="confirm_help_duplicate"?{originalTopicId}:{}),...(op==="resolve_help_duplicate_appeal"?{appealId,resolution}:{}),...(op==="resolve_help_signal"?{signalId,resolution}:{})},summary:"Prepared operation",observedAt:new Date().toISOString(),
+    steps.push({inspectionId:crypto.randomUUID(),op,args:normalizeForumInspectionArguments(op,{topicId,...(op==="set_best_answer"||isPostTargetWrite(op)?{postId}:{}),...(isLocaleWriteTool(op)?{sourceLocale}:{}),...(isVisibilityWriteTool(op)?{reason}:{}),...(op==="set_help_solution_moderation"?{status,outdatedReason}:{}),...(op==="confirm_help_duplicate"?{originalTopicId}:{}),...(op==="resolve_help_duplicate_appeal"?{appealId,resolution}:{}),...(op==="resolve_help_signal"?{signalId,resolution}:{})}),summary:"Prepared operation",observedAt:new Date().toISOString(),
      target:{kind:topicWriteTargetKind(op),id:op==="resolve_help_signal"?signalId!:op==="resolve_help_duplicate_appeal"?appealId!:isPostTargetWrite(op)?postId:topicId},preconditions:Object.entries(baseline).map(([name,value])=>({name,value})),
      consequences:[],dependencies,...(after.length?{after}:{})});
    }
