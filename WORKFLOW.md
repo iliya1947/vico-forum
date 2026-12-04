@@ -1,25 +1,30 @@
-# WORKFLOW.md — R4 triage complete / correction package next
+# WORKFLOW.md — R4 unified correction READY / Lena next
 
-Implementation #373 open/draft, reviewed exact:
+Implementation #373 open/draft, correction base exact:
 **`806f5454206055158ac0d3aed9d9b00121d22223`**
 
 Independent R4: **HOLD**.
 
 Mira independently triaged the complete four-finding package:
-- **R4-F01 CONFIRMED current-task** — password recovery cannot reach the synthetic reset link through browser-accessible preview actions;
-- **R4-F02 CONFIRMED current-task** — relative application HTTP URLs resolve from physical Pages instead of virtual forum location; this is a current anti-drift/transport contract defect, not future-only groundwork;
+- **R4-F01 CONFIRMED current-task** — password recovery cannot reach the synthetic reset transition through browser-accessible preview actions;
+- **R4-F02 CONFIRMED current-task** — relative application HTTP URLs resolve from physical Pages instead of the virtual forum location;
 - **R4-F03 CONFIRMED current-task** — Router-generated 405 escapes as a transport failure rather than an HTTP result;
 - **R4-F04 CONFIRMED current-task** — removed/completed draft attachment Blob URLs remain retained until whole-runtime dispose.
 
-No R4 finding is classified as future-only.
+No R4 finding is future-only.
 
 Canonical triage:
 - `stages/INDEPENDENT-WHOLE-FEATURE-R4-TRIAGE.md`
 
-## Next separate step
+Canonical correction assignment:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-TASK.md`
 
-Prepare one unified correction assignment for **R4-F01 through R4-F04 together**.
+## Next step
 
-Do not launch CI/acceptance before a new stable corrected head has completed author self-check and full coordinator source/blast review.
+**Lena — READY** for one unified correction package covering **R4-F01 through R4-F04 together** on #373 from exact `806f5454206055158ac0d3aed9d9b00121d22223`.
 
-Mark STOP. Lena STOP. Leva STOP. Ada STOP. Mira owns next correction handoff preparation. No merge, deploy or P6. Service #369 never merges.
+No partial correction handoff. Lena performs applicable author self-check and returns one stable corrected exact head. Lena does not launch coordinator CI/acceptance.
+
+After Lena's full author handoff, Mira repeats complete corrected-head source/blast review before any fresh coordinator execution gates.
+
+Mark STOP. Leva STOP. Ada STOP. Mira waits for Lena's completed correction handoff. No merge, deploy or P6. Service #369 never merges.
