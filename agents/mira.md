@@ -119,3 +119,6 @@
 
 
 62. По прямому решению владельца independent whole-feature reviewer #399 изменён с ошибочно назначенной Ады на **Марка**. Frozen exact head остаётся `293c6f6075c6db0266fb5e55f6d070b514e532ce`; coordinator PASS не изменён. Ада снята только с этого review. Марк должен выполнить новый независимый whole-feature review текущего exact head, не переиспользуя прежние findings как готовый verdict. Stage 6 inactive.
+
+
+63. Independent review 4 verification on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **R4-01–R4-04 4/4 CONFIRMED current-task**. Same-class census complete, no fifth finding. R4-01 scope covers exactly 7 forum ops with execution normalizers not reflected in planning identity; old pre-deploy artifact compatibility excluded as future rollout concern. R4-02 is the sole pre-registration read fast path. R4-03 is a shared local MCP wait-budget acceptance defect, not deployed-Site evidence. R4-04 loses exactly the two explicit OwnerOverview availability/coverage flags while recording/terminalCoverage remain represented. No PLAN revision/Stage6. Next separate step: aggregate correction package + implementer handoff.
