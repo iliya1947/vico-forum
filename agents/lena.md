@@ -6,7 +6,7 @@
 
 Полный bounded package и критерии готовности: [Final correction 10](../stages/FINAL-CORRECTION-10.md). Coordinator verification: [R5 verification](../stages/FINAL-INDEPENDENT-REVIEW-5-VERIFY.md).
 
-Промежуточный head #399: `6677c63943f3b5e04acfed9bee65a3e23ac434eb`. R5-01/R5-02 implemented; source census and regression additions for those slices complete, runtime unverified. Следующая подзадача — R5-03 pre-transport validation of connected.additional, затем R5-04 и aggregate self-check. Не передавать частичный пакет.
+Промежуточный head #399: `fe87387be967935ab2c0f36beacc26449d141595`. R5-01/R5-02/R5-03 implemented; source census and regression additions for those slices complete, runtime unverified. Следующая подзадача — R5-04 structure identity boundary, затем aggregate self-check. Не передавать частичный пакет.
 
 Обязательный выход: весь пакет закрыт одним stable exact #399 head; fresh same-class/blast-radius census и доступная author self-check завершены; aggregate author result записан в correction file и коротко передан через #400.
 
