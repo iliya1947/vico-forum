@@ -1,5 +1,5 @@
-# Лена — R3 execution correction candidate
+# Лена — R4 unified correction candidate
 
-R3-G01/G02 together on #373 exact `806f5454206055158ac0d3aed9d9b00121d22223`. [Diagnosis, corrections, verification limits](../stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md).
+R4-F01–F04 together on #373 exact `7ec3c5d212bc3e0686915bd819a9bc117d056bbf`. [Source changes/regressions/verification limits](../stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION.md).
 
-Confirmed source synchronization gaps addressed; actual execution failure causality/closure unverified. Local environment blocker transferred to Mira; Lena STOP until new assignment. No coordinator gates launched.
+Local execution unavailable; no CI/acceptance launched. Transferred complete candidate to Mira for applicable verification and full corrected-head review. Lena STOP until next assignment.

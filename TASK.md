@@ -16,6 +16,7 @@
 - Independent R3 review returned HOLD; Mira confirmed R3-F01–F04, excluded F05. Lena transferred [unified source correction](stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION.md) at exact `91cf4b0387b03549e346e2d745614a3e1cbf32d5`. Local execution verification unavailable; Mira resolves outstanding applicable checks and conducts full corrected-head review before fresh gates.
 - Лёва реализовывал correction и не может быть независимым reviewer этого head.
 - R3 source/blast review accepted F01–F04; coordinator execution gate returned R3-G01/G02. Lena supplied [unified correction candidate](stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md) at `806f5454206055158ac0d3aed9d9b00121d22223`. Causal reproduction and targeted execution verification still blocked; Mira arranges resolution before gate closure.
+- Independent R4 HOLD: four current-task defects confirmed. Lena supplied [unified R4 correction candidate](stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION.md) at `7ec3c5d212bc3e0686915bd819a9bc117d056bbf`; applicable execution verification and complete corrected-head review pending.
 - Актуальный маршрут — [WORKFLOW.md](WORKFLOW.md).
 
 ## Критерий завершения

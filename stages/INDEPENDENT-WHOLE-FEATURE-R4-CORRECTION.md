@@ -1,0 +1,28 @@
+# R4 unified correction — author handoff candidate
+
+Implementation #373 exact `7ec3c5d212bc3e0686915bd819a9bc117d056bbf`, parent `806f5454206055158ac0d3aed9d9b00121d22223`. One commit, all four findings addressed in source. HOLD pending verification.
+
+## R4-F01 — synthetic recovery
+
+The existing credential issue path already calls deliverLifecycleMail, whose validated input includes the exact canonical actionURL, purpose, recipient and operationId. The preview request-mail boundary now passively observes accepted envelopes only; rejected/unavailable/uncertain/disabled mail is not exposed. A controller-generation-local recovery inbox stores latest accepted password-reset mail per recipient. The parent receives only opaque message IDs and synthetic recipient labels via existing same-origin/source-checked messaging. In mail-accepted scenario the controller exposes Preview recovery mail / Open password reset link; the iframe resolves the selected ID to the actual generated route and navigates within the same live fixture. The real ResetPasswordPage captures/scrubs the proof and submits its original handler; controller sync suppresses the pending recovery path until that scrub, so the proof does not enter Share/Forum path. No production mail or provider, no HTTP response containing a proof, no second reset implementation. Inbox cleared on runtime disposal/controller restart. This is deliberately a controller surface for the accepted scenario, not a general-purpose mail product or a standalone embedded inbox.
+
+## R4-F02/F03 — HTTP
+
+Common string URL resolver uses current virtual address; a concrete generated application match takes priority, with the existing native file asset boundary preserving physical Pages resolution otherwise. Fetch and XHR open use the same function. P0/P1/production preview bootstrap supply their validated codec before product import, so relative URL resolution also works before the route adapter is installed. URL/Request inputs remain explicit addresses. Native full-mode asset fetch receives the resolved Request rather than re-resolving a string. Existing local dispatch, redirect, method, Origin and cancellation boundaries retained. Router isRouteErrorResponse normalized at both inner and outer queryRoute catch boundaries to an HTTP JSON response with its status/statusText and no internal stack. Existing Response preserved; genuine unexpected exceptions and aborts propagate. Verified RR 8.3.1 handleResourceRequest/errorResponseToJson public classification; exact internal error serialization not duplicated.
+
+## R4-F04 — draft lifetime
+
+Optional draft lifetime port at the existing shared AttachmentUrlProvider. Actual ForumAttachmentDisplay and ForumInlineImage use the common hook. Production still resolves its original native HTTP URLs synchronously, including SSR. P3 draft URL allocation occurs in layout effect after a committed consumer; per-reference/mode leases keep a shared URL until the last mounted consumer releases it. Availability remains checked against the admitted asset on render. Removed/rebased/completed draft references release when their views disappear; unrelated active consumers retain their leases. Dispose revokes remaining URLs and clears lease state. Published asset caching and P0/P1 fixture proofs unchanged. The canonical P3 interaction harness now uses the same draft lifetime port. No production storage, removal or publication semantics changed.
+
+## Source regressions and verification
+
+- Credential lifecycle: real Auth route, all five mail outcomes, accepted canonical link, latest replacement, proof consumption and inbox reset. Canonical browser controller scenario uses real forgot/reset controls, checks scrubbed iframe/controller/share address and password-change success.
+- Resource: real mentions loader, relative/root-absolute fetch, updated virtual locale, XHR, generated 405/400, unexpected error, external deny and physical asset fetch/XHR. Canonical browser navigation checks relative fetch/XHR and 405 against the shipped resource after virtual navigation.
+- Draft lifetime: committed two-consumer lease, last consumer release, reacquisition, access disappearance and disposal. Existing browser editor scenario adds/removes two real text attachments, checks obsolete modes revoked while published image survives, and checks publication revokes draft modes before existing published download/text preview checks.
+- Inspected original reset/forgot/auth mail paths, fixture request context, controller and Pages codec, transport/XHR and RR 8.3.1 resource source, both attachment presentation consumers and editor operation lifecycle; reviewed affected tests and P0/P1/P3 composition roots. PROJECT.md/PROJECT_STATE.md/PLAN unchanged. Full Git tree: 17 modified + 2 new files, 1394 unchanged original entries, no removals. Exact ref verified. Main log-only commit `9f8053057c8beb840c096c0c335e15e582813cfd`.
+
+## Verification limits
+
+No local project execution: available container Node 22.16.0, no pnpm or checkout/dependencies, registry DNS unavailable. Source inspection and regression authoring do not establish actual typecheck/lint/unit/browser PASS; all runtime evidence on this head is unverified. No CI/acceptance launched or inspected by Lena. Both newly introduced shared seams and all four targeted scenarios require applicable execution verification before closure. No PLAN/schema/dependency/public storage changes.
+
+Mira receives the complete R4 package with verification limitations. Arrange applicable outstanding author checks, then complete corrected-head source/blast review before fresh gates. Lena STOP. No merge/deploy/P6.
