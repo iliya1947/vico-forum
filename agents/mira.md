@@ -1,19 +1,29 @@
 # Мира — UI progress preview
 
-Final #373 stable exact:
+Implementation #373 stable exact:
 `5ff6fb3b5307d14dd1f30703a900c57e557fa507`
 
-Current state:
-- Leva R4 correction + author verification: PASS.
-- Mira R4 source/blast-radius review: **PASS**.
-- Open current-task source findings: **0**.
-- Fresh coordinator CI/acceptance on this exact head: not yet launched.
-
-FC-GATE-F03 source-level closed. R4 keeps the native Request clone, narrows the Workerd/React Router type conflict through a runtime native Request check, preserves action/loader delegation semantics, and adds only additive adapter regressions.
+Current coordinator state: **fresh gates HOLD**.
 
 Evidence:
-`stages/FINAL-CORRECTION-GATES-R4-COORDINATOR.md`.
+`stages/FINAL-CORRECTION-GATES-R4-COORDINATOR-R2.md`.
 
-Next separate step: full fresh `run:ci` + `run:acceptance` on exact `5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
+Verified on this exact head:
+- R4 source/blast-radius: PASS;
+- FC-GATE-F03 typecheck: execution-level closed;
+- fresh acceptance: 22/22 SUCCESS;
+- canonical UI preview browser #17: SUCCESS;
+- CI database: SUCCESS;
+- CI lint/typecheck/P0/P1 proofs: PASS.
 
-Mark remains reserved for independent whole-feature review only after complete coordinator execution PASS. No merge/P6 yet.
+Primary CI #10166 failed in the full unit suite:
+- 296/298 files PASS;
+- 3850/3852 tests PASS.
+
+Exactly two current-task findings remain:
+- FC-GATE-F04: same-route ErrorBoundary loaderData expectation contradicts pinned React Router 8.3.1 action-error semantics;
+- FC-GATE-F05: P3 resource dispatcher is incorrectly expected to execute the topic clientAction redirect.
+
+Later CI checks were skipped after unit failure and must be rerun from the start after correction.
+
+Next separate step: one consolidated correction handoff FC-GATE-F04 + FC-GATE-F05 to Leva. No independent review/merge/P6 yet.
