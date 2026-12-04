@@ -65,3 +65,18 @@ Compiler/tests/CI/acceptance не запускал и не анализиров�
 U6-F01/F02 приняты Мирой на `48b039d6`; [coordinator evidence](../stages/user-ai/U6-REVIEW.md). Unrelated AUTH-04 остаётся [отдельной diagnosis](../research/auth-04-json-cast-baseline.md), в #403 не возвращать ради regression green.
 
 Stable task/exact attempt, mandatory event lifetime до dispatch, charged unknown/owned settlement и общий translation reserve сохраняются. Final external limits — в author report и [operations](../stages/user-ai/U6-OPERATIONS.md). Реальный consumer/provider inactive. Постоянные docs/PROJECT_STATE и prepared common logic-log entries — отдельный final docs PR после acceptance.
+
+
+## User AI — independent correction package active
+
+Frozen correction base: #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`.
+
+Business-Лёва qualified all four Марк observations as **current v1 defects**. One aggregate correction package is active: [FINAL-INDEPENDENT-CORRECTION.md](../stages/user-ai/FINAL-INDEPENDENT-CORRECTION.md).
+
+Required scope only:
+1. midnight daily-budget rollover in reserve/startDispatch;
+2. topic-summary bounded ordinary visible reply eligibility;
+3. unique single-topic result identity for existing `Open it` continuation;
+4. explicit supported response-language override for topic summary.
+
+No future-hardening expansion, no Stage-6 activation, no unrelated cleanup. Complete all four + full affected blast-radius/self-check, then hand Business-Мира exactly one stable #403 head. Do not self-accept or act as independent reviewer. Марк remains the repeat independent reviewer after coordinator PASS.
