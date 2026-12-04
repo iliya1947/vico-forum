@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { I18nextProvider } from "react-i18next";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -26,6 +26,7 @@ function show(url: string) {
   const router = createMemoryRouter([{ path: "/:locale/verify-email", loader, Component: VerifyEmailPage }],
     { initialEntries: [url] });
   render(<I18nextProvider i18n={i18n}><RouterProvider router={router} /></I18nextProvider>);
+  return router;
 }
 afterEach(() => {
   cleanup(); vi.restoreAllMocks(); window.history.replaceState(null, "", "/");
@@ -58,6 +59,27 @@ describe("email verification presentation", () => {
     expect(screen.getByRole("link", { name: "Continue to sign in" }))
       .toHaveAttribute("href", "/en/sign-in?returnTo=%2Fen%2Ftopics%2Fone");
     expect(window.location.href).not.toContain(bearer);
+  });
+  it("treats a new mail navigation on the mounted route as a fresh verification attempt", async () => {
+    const inspect = vi.spyOn(verificationClientActions, "inspect").mockResolvedValue("ok");
+    const confirm = vi.spyOn(verificationClientActions, "confirm").mockResolvedValue("ok");
+    const router = show(path);
+    await userEvent.click(await screen.findByRole("button", { name: "Confirm email" }));
+    expect(await screen.findByText("Email confirmed. Sign in to continue.")).toBeInTheDocument();
+    const nextProof = "another.synthetic.proof";
+    const nextPath = path.replace(bearer, nextProof);
+    // The native browser address and router move together, as on a normal
+    // navigation; the page itself still owns proof capture and scrubbing.
+    await act(async () => {
+      window.history.replaceState(null, "", nextPath);
+      await router.navigate(nextPath);
+    });
+    const next = await screen.findByRole("button", { name: "Confirm email" });
+    expect(inspect.mock.calls).toEqual([[bearer], [nextProof]]);
+    expect(window.location.search).not.toContain("token");
+    await userEvent.click(next);
+    expect(confirm.mock.calls).toEqual([[bearer], [nextProof]]);
+    expect(await screen.findByText("Email confirmed. Sign in to continue.")).toBeInTheDocument();
   });
   it("rejects duplicate tokens without sending any request or exposing either token", async () => {
     const inspect = vi.spyOn(verificationClientActions, "inspect");

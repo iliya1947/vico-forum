@@ -19,7 +19,7 @@ import { createP2RawBaseline } from "../p2/raw-baseline";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
 import { parseP3Bootstrap } from "./scenarios";
 import { previewBuildKey } from "../build-key";
-import { createPreviewRecoveryInbox } from "./preview-mail";
+import { containsMailProof, createPreviewMailInbox } from "./preview-mail";
 
 type Transport = ReturnType<typeof installPreviewResourceTransport>;
 function ids(route: typeof routeManifest): string[] {
@@ -31,11 +31,11 @@ function ids(route: typeof routeManifest): string[] {
 export async function mountP3Runtime(mount: HTMLElement, transport: Transport, signal?: AbortSignal) {
   const url = new URL(window.location.href);
   const { actor, options, codec, path: initialPath } = parseP3Bootstrap(url, previewBuildKey());
-  const inbox = createPreviewRecoveryInbox(url.origin);
+  const inbox = createPreviewMailInbox(url.origin);
   let disposed = false;
   const publishInbox = () => {
     if (!disposed && window.parent !== window) {
-      window.parent.postMessage({ type: "vico-preview-recovery-mail", messages: inbox.list() }, url.origin);
+      window.parent.postMessage({ type: "vico-preview-mail", messages: inbox.list() }, url.origin);
     }
   };
   const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), actor,
@@ -69,7 +69,6 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
   let unsubscribe: (() => void) | undefined;
   let restoreProviderNavigation: (() => void) | undefined;
   let unsubscribeTheme: (() => void) | undefined;
-  let recoveryPath: string | undefined;
   const onControl = (event: MessageEvent) => {
     if (event.origin !== url.origin || event.source !== window.parent || window.parent === window) return;
     if (event.data?.type === "vico-preview-theme") {
@@ -79,12 +78,9 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       let path: string;
       try { path = validatePreviewVirtualPath(event.data.path); } catch { return; }
       void router?.navigate(path);
-    } else if (event.data?.type === "vico-preview-open-recovery" && typeof event.data.id === "string") {
+    } else if (event.data?.type === "vico-preview-open-mail" && typeof event.data.id === "string") {
       const path = inbox.path(event.data.id);
-      if (path && router) {
-        recoveryPath = path;
-        void router.navigate(path);
-      }
+      if (path && router) void router.navigate(path);
     }
   };
 
@@ -132,10 +128,9 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       const state = activeRouter.state;
       if (disposed || window.parent === window || !state.initialized || state.navigation.state !== "idle") return;
       const path = codec.fromUrl(new URL(window.location.href));
-      // Let the actual reset page capture and scrub its fragment before
-      // reflecting the mail navigation in controller/share state.
-      if (path === recoveryPath) return;
-      recoveryPath = undefined;
+      // The original credential consumers scrub both query and fragment
+      // proofs. Never publish a proof-bearing location, even on history POP.
+      if (containsMailProof(path, url.origin)) return;
       const locale = state.loaderData["routes/locale-boundary"] as
         { activeLocales?: readonly { tag: string; nativeName: string; direction: string }[] } | undefined;
       window.parent.postMessage({ type: "vico-preview-path", path,

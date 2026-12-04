@@ -616,7 +616,7 @@ class Acceptance:
         frame.locator("input[name=email]").fill("p0-preview-user@preview.invalid")
         frame.get_by_role("button", name="Send a recovery link", exact=True).click()
         expect(frame.locator(".credential-page [role=status]")).to_contain_text("check your email")
-        self.page.get_by_text("Preview recovery mail (synthetic)", exact=True).click()
+        self.page.get_by_text("Preview auth mail (synthetic)", exact=True).click()
         recovery = self.page.get_by_role("button", name="Open password reset link", exact=True)
         expect(recovery).to_be_visible()
         recovery.click()
@@ -633,6 +633,101 @@ class Acceptance:
         expect(frame.locator(".credential-page [role=status]")).to_have_text("Password changed.")
         self.page.get_by_role("button", name="Reset", exact=True).click()
         expect(self.page.get_by_role("button", name="Open password reset link", exact=True)).to_have_count(0)
+        # All mail transitions below use only the real controller buttons
+        # and shared product forms, in the same live runtime for each flow.
+        def go(path):
+            self.page.get_by_label("Forum path", exact=True).fill(path)
+            self.page.get_by_role("button", name="Go", exact=True).click()
+
+        def open_mail(label):
+            button = self.page.get_by_role("button", name=label, exact=True)
+            summary = self.page.get_by_text("Preview auth mail (synthetic)", exact=True)
+            if summary.locator("..").get_attribute("open") is None:
+                summary.click()
+            expect(button).to_be_visible()
+            button.click()
+
+        def assert_clean_path(path):
+            expect(self.page.get_by_label("Forum path", exact=True)).to_have_value(path)
+            share = self.page.get_by_role("link", name="Share current preview")
+            self.page.wait_for_function("""path => {
+                const href = document.querySelector('a[href*="path="][href*="scenario="]');
+                return href && new URL(href.href).searchParams.get('path') === path;
+            }""", arg=path)
+            assert parse_qs(urlsplit(share.get_attribute("href")).query)["path"] == [path]
+            embedded = self.page.locator("iframe").element_handle().content_frame()
+            assert parse_qs(urlsplit(embedded.url).query)["path"] == [path]
+
+        # Registration mail, then the actual verification page's resend
+        # navigation and replacement mail; verify and sign in without reset.
+        go("/en/sign-up")
+        form = frame.locator("form.credential-form")
+        expect(form.locator("input[name=name]")).to_be_visible()
+        address = "p4-mail-flow@preview.invalid"
+        password = "Synthetic-fixture-registration!"
+        form.locator("input[name=name]").fill("P4 mail fixture")
+        form.locator("input[name=email]").fill(address)
+        form.locator("input[name=password]").fill(password)
+        form.get_by_role("button", name="Create account", exact=True).click()
+        expect(frame.locator(".credential-page [role=status]")).to_be_visible()
+        open_mail("Open email verification link")
+        expect(frame.get_by_role("button", name="Confirm email", exact=True)).to_be_visible()
+        assert_clean_path("/en/verify-email?returnTo=%2Fen")
+        frame.get_by_role("link", name="Request another confirmation link", exact=True).click()
+        expect(frame.locator("#resend-heading")).to_be_visible()
+        form = frame.locator("form.credential-form")
+        form.locator("input[name=email]").fill(address)
+        form.get_by_role("button", name="Request another confirmation link", exact=True).click()
+        expect(frame.locator(".credential-page [role=status]")).to_be_visible()
+        open_mail("Open email verification link")
+        confirm = frame.get_by_role("button", name="Confirm email", exact=True)
+        expect(confirm).to_be_visible()
+        assert_clean_path("/en/verify-email?returnTo=%2Fen")
+        confirm.click()
+        expect(frame.locator(".credential-page [role=status]")).to_have_text("Email confirmed. Sign in to continue.")
+        frame.get_by_role("link", name="Continue to sign in", exact=True).click()
+        form = frame.locator("form.credential-form")
+        form.locator("input[name=email]").fill(address)
+        form.locator("input[name=password]").fill(password)
+        form.get_by_role("button", name="Sign in with email", exact=True).click()
+        expect(frame.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
+
+        # Google-only existing Owner fixture. No restart between credential
+        # creation and both confirmation phases of the same account.
+        self.page.get_by_label("Actor", exact=True).select_option("owner")
+        expect(frame.locator("#root")).to_have_attribute("data-status", "router-mounted")
+        go("/en/settings/account")
+        methods = frame.locator('section[aria-labelledby="settings-account-methods"]')
+        methods.get_by_role("button", name="Send a recovery link", exact=True).click()
+        expect(methods.get_by_role("status")).to_contain_text("Check your email")
+        open_mail("Open password creation link")
+        create = methods.locator("form")
+        expect(create.locator("input[name=newPassword]")).to_be_visible()
+        assert_clean_path("/en/settings/account?returnTo=%2Fen")
+        create.locator("input[name=newPassword]").fill("Synthetic-fixture-owner!")
+        create.get_by_role("button", name="Add a password", exact=True).click()
+        expect(methods.get_by_role("status")).to_have_text("Password changed.")
+        expect(frame.locator("#settings-current-password")).to_be_visible()
+        account = frame.locator('section[aria-labelledby="account-email-heading"]')
+        updated = "p4-owner-new@preview.invalid"
+        account.locator("input[name=newEmail]").fill(updated)
+        account.get_by_role("button", name="Request email change", exact=True).click()
+        expect(account).to_contain_text("Awaiting confirmation of your current address")
+        open_mail("Open old email confirmation link")
+        expect(account.get_by_role("button", name="Confirm email change", exact=True)).to_be_visible()
+        assert_clean_path("/en/settings/account?returnTo=%2Fen")
+        account.get_by_role("button", name="Confirm email change", exact=True).click()
+        expect(account).to_contain_text("Awaiting verification of the new address")
+        expect(account.locator("bdi").first).to_have_text("preview-owner@preview.invalid")
+        open_mail("Open new email verification link")
+        expect(account.get_by_role("button", name="Confirm email change", exact=True)).to_be_visible()
+        assert_clean_path("/en/settings/account?returnTo=%2Fen")
+        account.get_by_role("button", name="Confirm email change", exact=True).click()
+        expect(account.locator("bdi").first).to_have_text(updated)
+        expect(account).not_to_contain_text("Awaiting verification of the new address")
+        expect(frame.get_by_role("button", name="Sign out", exact=True)).to_be_visible()
+        self.page.get_by_role("button", name="Reset", exact=True).click()
+        expect(self.page.get_by_role("button", name="Open new email verification link", exact=True)).to_have_count(0)
         self.finish('controller-build-key-share-source-locale-theme-viewport-reset-pending-actor')
 
     def run(self):

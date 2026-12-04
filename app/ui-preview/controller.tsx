@@ -5,7 +5,7 @@ import { previewBuildKey } from "./build-key";
 import { createPagesAddressCodec, validatePreviewVirtualPath } from "./p0/pages-address";
 import { P3_ACTORS, P3_SCENARIOS, type parseP3Bootstrap } from "./p3/scenarios";
 import { readThemePreference, type ThemePreference } from "../theme";
-import type { PreviewRecoveryMessage } from "./p3/preview-mail";
+import { previewMailLabels, type PreviewMailMessage } from "./p3/preview-mail";
 import "../styles.css";
 import "./preview.css";
 
@@ -17,7 +17,7 @@ type ActiveLocale = { tag: string; nativeName: string };
 function Controller({ initial }: { initial: Selection }) {
   const [selection, setSelection] = useState(initial);
   const [activeLocales, setActiveLocales] = useState<ActiveLocale[]>([]);
-  const [recoveryMessages, setRecoveryMessages] = useState<PreviewRecoveryMessage[]>([]);
+  const [mailMessages, setMailMessages] = useState<PreviewMailMessage[]>([]);
   const [boot, setBoot] = useState(() => ({ ...selection, generation: 0 }));
   const [pathInput, setPathInput] = useState(selection.path);
   const [pathError, setPathError] = useState("");
@@ -48,10 +48,12 @@ function Controller({ initial }: { initial: Selection }) {
         if (value === "system" || value === "light" || value === "dark") setTheme(value);
         return;
       }
-      if (event.data?.type === "vico-preview-recovery-mail" && Array.isArray(event.data.messages)) {
-        setRecoveryMessages(event.data.messages.filter((message: unknown): message is PreviewRecoveryMessage =>
+      if (event.data?.type === "vico-preview-mail" && Array.isArray(event.data.messages)) {
+        setMailMessages(event.data.messages.filter((message: unknown): message is PreviewMailMessage =>
           !!message && typeof message === "object" && "id" in message && typeof message.id === "string"
-          && "recipient" in message && typeof message.recipient === "string"));
+          && "recipient" in message && typeof message.recipient === "string"
+          && "purpose" in message && typeof message.purpose === "string"
+          && Object.hasOwn(previewMailLabels, message.purpose)));
         return;
       }
       if (event.data?.type !== "vico-preview-path" || typeof event.data.path !== "string") return;
@@ -78,7 +80,7 @@ function Controller({ initial }: { initial: Selection }) {
     frame.current?.contentWindow?.dispatchEvent(new Event("pagehide"));
     setReady(false);
     setActiveLocales([]);
-    setRecoveryMessages([]);
+    setMailMessages([]);
     setSelection(next);
     setPathInput(next.path);
     setBoot(value => ({ ...next, generation: value.generation + 1 }));
@@ -134,13 +136,13 @@ function Controller({ initial }: { initial: Selection }) {
       <button type="submit" disabled={!ready}>Go</button>{pathError && <p role="alert">{pathError}</p>}
     </form>
     {selection.scenario === "mail-accepted" && <details className="preview-controls">
-      <summary>Preview recovery mail (synthetic)</summary>
-      {recoveryMessages.length === 0 ? <p>No delivered recovery mail.</p> : <ul>
-        {recoveryMessages.map(message => <li key={message.id}>
+      <summary>Preview auth mail (synthetic)</summary>
+      {mailMessages.length === 0 ? <p>No delivered auth mail.</p> : <ul>
+        {mailMessages.map(message => <li key={message.id}>
           <span>{message.recipient} </span>
           <button type="button" disabled={!ready} onClick={() => send({
-            type: "vico-preview-open-recovery", id: message.id,
-          })}>Open password reset link</button>
+            type: "vico-preview-open-mail", id: message.id,
+          })}>{previewMailLabels[message.purpose]}</button>
         </li>)}
       </ul>}
     </details>}

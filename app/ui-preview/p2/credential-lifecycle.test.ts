@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createP2CredentialLifecycle } from "./credential-lifecycle";
 import { createP2RawBaseline } from "./raw-baseline";
 import { createP2AuthSessionFlow } from "./session-context";
-import { createPreviewRecoveryInbox } from "../p3/preview-mail";
+import { createPreviewMailInbox } from "../p3/preview-mail";
 import { action as authAction } from "../../routes/auth-api";
 import { loader as accountLoader } from "../../routes/settings-account";
 
@@ -79,7 +79,7 @@ it("commits a synthetic credential through the real Auth route and reads it in S
 
 it.each(["accepted", "rejected", "unavailable", "uncertain", "disabled"] as const)(
   "exposes only accepted reset mail through the local inbox in %s", async mail => {
-    const inbox = createPreviewRecoveryInbox(origin);
+    const inbox = createPreviewMailInbox(origin);
     const flow = createP2AuthSessionFlow(base, "guest", "existing", undefined, "baseline", { mail },
       input => { inbox.accept(input); });
     const run = (endpoint: string, body: object) => {
@@ -94,7 +94,7 @@ it.each(["accepted", "rejected", "unavailable", "uncertain", "disabled"] as cons
       return;
     }
     const initial = inbox.list()[0]!;
-    expect(initial).toEqual({ id: expect.any(String), recipient: member.identity.email });
+    expect(initial).toEqual({ id: expect.any(String), recipient: member.identity.email, purpose: "password-reset" });
     await run("request-password-reset", { email: member.identity.email, redirectTo: "/en" });
     const latest = inbox.list()[0]!;
     expect(latest.id).not.toBe(initial.id);

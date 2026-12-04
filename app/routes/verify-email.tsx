@@ -1,6 +1,6 @@
 import { browserAddress } from "../browser-address";
 import { useEffect, useRef, useState } from "react";
-import { data, useLoaderData } from "react-router";
+import { data, Link, useLoaderData, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import { credentialPagePath, verificationPagePath, verificationReturnPath } from "../auth/credential-path";
 import { verificationClientActions, type VerificationResult } from "../auth/auth-client";
@@ -17,6 +17,13 @@ export function loader({ request, params }: { request: Request; params: { locale
 
 type State = "loading" | "ready" | "confirming" | "confirmed" | Exclude<VerificationResult, "ok">;
 export default function VerifyEmailPage() {
+  // Opening another mail link is a new document-style verification attempt,
+  // including a same-route navigation. Revalidation and address scrubbing
+  // retain the existing attempt because they do not change the location key.
+  return <VerificationAttempt key={useLocation().key} />;
+}
+
+function VerificationAttempt() {
   const { locale, returnTo } = useLoaderData<typeof loader>();
   const { t } = useTranslation("common");
   const token = useRef<string | null | undefined>(undefined);
@@ -75,8 +82,8 @@ export default function VerifyEmailPage() {
       <p className="credential-hint">{t("authVerificationSessionNote")}</p>
     </> : null}
     {state !== "loading" && state !== "confirming" ? <div className="credential-alternatives">
-      {state !== "confirmed" ? <a href={browserAddress().href(verificationPagePath(locale, "resend-verification", returnTo))}>{t("authVerificationResend")}</a> : null}
-      <a href={browserAddress().href(credentialPagePath(locale, "sign-in", returnTo))}>{t("authVerificationSignIn")}</a>
+      {state !== "confirmed" ? <Link to={verificationPagePath(locale, "resend-verification", returnTo)}>{t("authVerificationResend")}</Link> : null}
+      <Link to={credentialPagePath(locale, "sign-in", returnTo)}>{t("authVerificationSignIn")}</Link>
     </div> : null}
   </main>;
 }
