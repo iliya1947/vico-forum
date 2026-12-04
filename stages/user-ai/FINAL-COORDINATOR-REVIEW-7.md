@@ -2,10 +2,10 @@
 
 04.12.2026, Business-Мира. Task №2 / draft #403 `feature/user-ai-u1`.
 
-**Status: IN PROGRESS — affected source/contract/blast-radius review complete except mandatory Business-Лёва qualification of one same-class FC-I01 observation.**
+**Status: HOLD — confirmed post-CAS residual of FC-I01; bounded correction assigned to Business-Лёва.**
 
 Reviewed exact #403 head: **`71880f6bf693e6c99519ad8512e63b79570cf267`**.  
-Current main during review: **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**.  
+Current main at qualification closure: **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**. The drift from the reviewed baseline is one added line in `AGENT_LOGIC_ERRORS.md`; User AI product/runtime/contracts are unchanged.  
 #403: 105 commits / 139 cumulative paths.
 
 ## Correction lineage
@@ -68,25 +68,38 @@ The implemented correction closes the originally reproduced `reserve-before-midn
 5. Fresh current-day child reservations, including one under a still-live prior-day parent turn, remain admitted under current counters.
 6. Query/document/generation/translation share the same CAS; existing translation reserve/call/concurrency accounting is not changed.
 
-### Mandatory qualification pending — possible post-CAS rollover
+### Post-CAS rollover qualification — CONFIRMED current defect
 
-Per the direct owner rule, Business-Мира does not classify the following observation as a defect.
+Under the direct owner rule, Business-Мира did not classify this observation independently. Business-Лёва completed the qualification on the same frozen implementation head. Full report: [FINAL-FCI01-POST-CAS-QUALIFICATION.md](FINAL-FCI01-POST-CAS-QUALIFICATION.md).
 
-Production `WorkersAiProvider.call()` does not physically invoke the binding immediately after `startDispatch` succeeds. It then awaits the final egress/source-authority fence and settlement-registration path; only afterwards does `dispatchPermitted=true` allow the queued `binding.run()`.
+**Verdict: current User AI v1 defect (A), residual of the existing FC-I01 family.** It is not a fifth independent finding family and not Stage-6/future-readiness.
 
-Therefore a possible boundary remains:
+Confirmed seam:
 
-`reserve/current-day charge → startDispatch at 23:59:59.x → final egress fence crosses 00:00 → physical binding.run starts in the next UTC day`.
+`current-day reserve → startDispatch/CAS before 00:00 → mandatory final source/authority fence crosses 00:00 → physical binding.run begins after 00:00`.
 
-The new PG midnight regression covers rollover before `startDispatch`, not this `startDispatch → final egress fence → physical binding.run` interval.
+Business-Лёва reproduced the actual provider/store path with real PostgreSQL 17.6 for query and document: **2 counterexamples / 6 controls**. The original before-CAS rollover is fixed; the post-CAS physical-start seam remains.
 
-This observation was sent to Business-Лёва in #400 comment **7406953182** for mandatory **defect / non-defect** qualification against the existing PLAN §5 hard daily-budget semantics. Until that verdict it is not a defect and no correction package exists.
+The current hard daily-budget contract does not define durable `startDispatch` as the accounting day of a later physical call. A bounded residual correction is therefore required.
 
+Correction contract: [FINAL-FCI01-POST-CAS-CORRECTION.md](FINAL-FCI01-POST-CAS-CORRECTION.md).
+
+Required outcome, without broadening scope:
+
+1. preserve the current before-CAS prior-day rejection;
+2. conservatively cover already armed/unsettled prior-window exposure in current-day headroom before another current-day admission can reuse that capacity;
+3. preserve daily/purpose/user/call/translation-reserve/concurrency bounds;
+4. preserve unknown-outcome, owner/dedupe, no-refund and settlement semantics;
+5. preserve FINAL-F01-R1 final source/authority fence and do not hold a DB lock across provider I/O;
+6. regression must exercise the real adapter path through actual `binding.run` for the post-CAS rollover.
+
+FC-I02, FC-I03 and FC-I04 remain source-clean and are not reopened by this residual.
 ## Current gate
 
-- #403 remains exact `71880f6bf693e6c99519ad8512e63b79570cf267`.
-- main remains `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
-- No coordinator CI/acceptance is launched while the FC-I01 same-class qualification is unresolved.
-- If Business-Лёва qualifies the observation non-defect and implementation/main remain unchanged, review 7 can close SOURCE-CLEAN.
-- If Business-Лёва qualifies it as a current defect, one bounded residual correction is required before coordinator runtime.
+- #403 remains frozen exact `71880f6bf693e6c99519ad8512e63b79570cf267`, 105 commits / 139 paths.
+- Current main is `973f808146b25559d1f1f04fb8b51bf538dbebe8`; drift from the coordinator baseline is log-only.
+- Review 7 decision: **HOLD** solely on the confirmed post-CAS residual of FC-I01.
+- One bounded residual correction/self-check cycle is assigned to **Business-Лёва**. No partial handoff.
+- Coordinator CI/acceptance remains prohibited until a new stable #403 head is source-reviewed and reaches SOURCE-CLEAN.
+- After SOURCE-CLEAN: coordinator runtime on that exact head; only coordinator PASS permits repeat independent whole-feature review by Марк.
 - Stage 6 inactive; Task #1/#3 separate; owner merge remains blocked.
