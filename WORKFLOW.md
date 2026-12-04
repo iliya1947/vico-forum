@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 10 / AUTHOR COMPLETE, coordinator review pending.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`: all R5-01–R5-04 corrected; aggregate author source/contract/blast-radius self-check complete (18 changed paths). During self-check restored auth linkContext and native History cursor limit agreement. [Aggregate author result](stages/FINAL-CORRECTION-10.md#aggregate-author-result--author-complete). No full project typecheck/runtime verification by author. No PLAN revision / no Stage 6. #399 remains HOLD until coordinator and independent reviews.
+**ChatGPT-control #399 — Final correction 10 / COORDINATOR SOURCE-CLEAN.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`: fresh complete affected source/contract/blast-radius review closed R5-01–R5-04 plus the correction-time History fixes with no remaining confirmed current-task finding; future-only = 0. [Coordinator review](stages/FINAL-CORRECTION-10.md#coordinator-sourcecontractblast-radius-review--source-clean). No coordinator runtime has run on this head yet. Next separate gate is one `run:ci`; acceptance only after CI SUCCESS and exact-head recheck. No PLAN revision / no Stage 6.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Fresh complete affected source/contract/blast-radius review stable #399 `84cb8ced7ee243cbb102b7bbe64c06ed18329985`; CI only after SOURCE-CLEAN; acceptance only after CI SUCCESS; then independent review by non-author on same head. [Final correction 10 author result](stages/FINAL-CORRECTION-10.md#aggregate-author-result--author-complete). Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control): coordinator CI.** Recheck frozen #399 exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`, then issue exactly one `run:ci`. Complete the whole CI failure census if any job fails; do not infer a product defect from a red test before diagnosis. Acceptance remains blocked until CI SUCCESS. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
