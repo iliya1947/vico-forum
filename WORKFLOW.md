@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 10 IN PROGRESS.** Independent review 5 package R5-01–R5-04 independently verified as 4/4 current-task, 0 future-only, no fifth finding. One aggregate correction cycle is assigned to Lena on frozen base `db4abecdb5a3bf0fe111a040219bea859ae10982`. No PLAN revision / no Stage 6. Intermediate R5-01/R5-02/R5-03 implemented at `fe87387be967935ab2c0f36beacc26449d141595`; next R5-04, then aggregate self-check. No partial handoff. Coordinator CI/acceptance remain blocked until a new stable author head passes fresh source/blast-radius review.
+**ChatGPT-control #399 — Final correction 10 IN PROGRESS.** Independent review 5 package R5-01–R5-04 independently verified as 4/4 current-task, 0 future-only, no fifth finding. One aggregate correction cycle is assigned to Lena on frozen base `db4abecdb5a3bf0fe111a040219bea859ae10982`. No PLAN revision / no Stage 6. Intermediate R5-01–R5-04 implemented at `9cea36e9162aaceaec0b8c83218c6f25266171e2`; aggregate author self-check pending. No partial handoff. Coordinator CI/acceptance remain blocked until a new stable author head passes fresh source/blast-radius review.
 
 ## Назначение
 
