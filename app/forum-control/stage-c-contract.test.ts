@@ -168,7 +168,29 @@ describe("Final preparation projection and pagination regressions", () => {
     });
     const reads = {
       authorization: { forUser: () => ({ has: async () => true }) },
-      forum: { readTopicFlagPreparation: async (topicId: string) => flags(topicId) },
+      forum: {
+        readTopicFlagPreparation: async (topicId: string) => flags(topicId),
+        readSourceLocalePreparation: async (topicId: string, postId: string | null) => ({
+          ...flags(topicId), postId, revisionId: "revision-" + (postId ?? topicId),
+          sourceLocale: "en", postVisibilityVersion: postId === null ? null : 0,
+        }),
+        readHelpModerationPreparation: async (topicId: string) => ({
+          ...flags(topicId), isSolved: true, bestAnswerPostId: "answer",
+          answerPostId: "answer", answerRevisionId: "revision-answer", answerVisibilityVersion: 0,
+          moderationStatus: null, moderationReason: null, moderationReasonKind: null,
+          moderationPosition: "0", affectedSignalIds: "[]",
+        }),
+      },
+      hidden: { prepareVisibility: async (_actor: string, target: { kind: "topic" | "post"; topicId: string; postId?: string }) => {
+        const postId = target.postId ?? null;
+        const revisionId = "revision-" + (postId ?? target.topicId);
+        return {
+          item: { kind: target.kind, id: postId ?? target.topicId, visibilityVersion: 0,
+            currentRevisionId: revisionId, isHidden: false, topicHidden: false },
+          state: { ...flags(target.topicId), postId, topicHidden: false, targetHidden: false,
+            targetRevisionId: revisionId, targetVisibilityVersion: 0 },
+        };
+      } },
       complaintPreparation: async (_actor: string, _op: string, args: Record<string, unknown>) => ({
         ...emptyComplaintPreparation, caseId: args.caseId, caseVersion: 1, caseState: "open",
         targetId: "complaint-target", recipientCount: 1, reasons: '["spam"]',
@@ -204,6 +226,44 @@ describe("Final preparation projection and pagination regressions", () => {
       setUnavailable: (value: boolean) => { sourceUnavailable = value; },
       changeSignal: (value: string) => { signalReason = value; } };
   }
+
+  it("canonicalizes all seven native forum parameter families before inspection, confirmation and duplicate admission", async () => {
+    const { invoke, plan, grant, get } = fixture();
+    const topic = { topicId: "topic" }, post = { ...topic, postId: "post" };
+    const cases: { op: string; base: Record<string, unknown>; key: string; raw: string; canonical: string; different: string }[] = [
+      { op: "correct_topic_title_locale", base: topic, key: "sourceLocale", raw: "EN-us", canonical: "en-US", different: "he" },
+      { op: "correct_post_locale", base: post, key: "sourceLocale", raw: "EN-us", canonical: "en-US", different: "he" },
+      { op: "hide_topic", base: topic, key: "reason", raw: "  reason  ", canonical: "reason", different: "other" },
+      { op: "restore_topic", base: topic, key: "reason", raw: "  reason  ", canonical: "reason", different: "other" },
+      { op: "hide_post", base: post, key: "reason", raw: "  reason  ", canonical: "reason", different: "other" },
+      { op: "restore_post", base: post, key: "reason", raw: "  reason  ", canonical: "reason", different: "other" },
+      { op: "set_help_solution_moderation", base: { ...topic, status: "outdated" }, key: "outdatedReason",
+        raw: "  Ｏld   answer  ", canonical: "Old answer", different: "Different answer" },
+    ];
+    for (const { op, base, key, raw, canonical, different } of cases) {
+      const tool = "inspect_" + op;
+      const args = { ...base, [key]: raw };
+      const expected = { ...base, [key]: canonical };
+      const first = await invoke(tool, args);
+      const equivalent = await invoke(tool, expected);
+      const distinct = await invoke(tool, { ...base, [key]: different });
+      if (first.status !== "read-ok" || !first.artifact || equivalent.status !== "read-ok" || !equivalent.artifact ||
+          distinct.status !== "read-ok" || !distinct.artifact) throw new Error("Expected canonical inspections");
+      expect(first.result.args).toEqual(expected);
+      expect(first.artifact.data.args).toEqual(expected);
+      expect(equivalent.result.args).toEqual(expected);
+      expect(distinct.result.args).toEqual({ ...base, [key]: different });
+      expect(await plan.revalidateProjection(tool, args, first.result, grant, get)).toBeNull();
+      const prepared = await invoke("prepare_task", { mode: "single", targets: [{ steps: [first.artifact.id] }] });
+      if (prepared.status !== "read-ok" || !prepared.artifact) throw new Error("Expected canonical preparation");
+      expect(prepared.result.targets).toMatchObject([{ steps: [{ op, args: expected }] }]);
+      const page = await invoke("read_task_status", { taskId: prepared.result.taskId });
+      expect(page).toMatchObject({ status: "read-ok", result: prepared.result });
+      expect(await invoke("prepare_task", { mode: "compound",
+        targets: [{ steps: [first.artifact.id, equivalent.artifact.id] }] }))
+        .toEqual({ status: "conflict", code: "duplicate-task-step" });
+    }
+  });
 
   it("rejects an oversized later target before creating a usable preparation, while normal pages preserve all coordinates", async () => {
     const { invoke, inspect, plan, get, grant } = fixture();
