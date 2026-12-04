@@ -116,6 +116,12 @@ const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",g
   'replay_of as "replayOf",expires_at<=clock_timestamp() as expired,' +
   "expires_at+interval '30 days'<=clock_timestamp() as \"receiptExpired\"";
 
+/** A task-progress observation refers only to existing command receipts.
+ * It is registered for UUID/digest correlation, but is never a delivery. */
+export function isTaskProgressObservation(row: OverviewRequestRow): boolean {
+  return row.tool === "read_task_status" && !row.commandId && row.code === "task-progress-observation";
+}
+
 export class RequestIdConflict extends Error {
   constructor() { super("Forum control request ID conflict"); this.name = "RequestIdConflict"; }
 }
@@ -1089,10 +1095,15 @@ export class PostgresOverviewRequests {
     return this.transaction(async () => {
       const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId);
       await this.prune();
-      await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input) " +
-        "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb from (select clock_timestamp() t) time " +
-        "on conflict(id) do nothing",
-        [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId, grant.sessionId, digest, request.tool, JSON.stringify(request.arguments)]);
+      // Freeze the observation kind under the same live grant lock as
+      // command registration. Replays keep the original kind and digest.
+      await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,outcome_code) " +
+        "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb," +
+        "case when $8='read_task_status' and exists(select 1 from forum_control_request where task_id=$10::uuid " +
+        "and command_id is not null and replay_of is null) then 'task-progress-observation' else null end " +
+        "from (select clock_timestamp() t) time on conflict(id) do nothing",
+        [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId, grant.sessionId, digest, request.tool,
+          JSON.stringify(request.arguments), request.tool === "read_task_status" ? request.arguments.taskId : null]);
       const row = await this.row(request.requestId, true);
       if (!row || !sameGrant(row, grant)) throw new ForumControlDenied();
       if (row.commandId || row.replayOf || row.digest !== digest) throw new RequestIdConflict();
@@ -1198,7 +1209,7 @@ export class PostgresOverviewRequests {
     if (delivery.envelope.version !== 1 || delivery.envelope.kind !== "request" ||
         !isTransportUuid(delivery.envelope.ref) || !validCommentId(delivery.commentId)) return Promise.resolve(null);
     return this.withRequest(delivery.envelope.requestId, undefined, async row => {
-      if (row.requestRef !== delivery.envelope.ref || row.expired) return null;
+      if (isTaskProgressObservation(row) || row.requestRef !== delivery.envelope.ref || row.expired) return null;
       if (!row.acceptedAt) {
         await this.db.query("update forum_control_request set accepted_at=clock_timestamp(),request_comment_id=$2 " +
           "where id=$1 and accepted_at is null and expires_at>clock_timestamp()", [row.id, delivery.commentId]);
@@ -1213,7 +1224,7 @@ export class PostgresOverviewRequests {
   async reserveRecovery(id: string, expected: ForumControlGrant, commentId: string, dailyLimit: number): Promise<boolean> {
     if (!validCommentId(commentId)) return false;
     return await this.withRequest(id, expected, async row => {
-      if (row.expired || row.startedAt || row.finishedAt) return false;
+      if (isTaskProgressObservation(row) || row.expired || row.startedAt || row.finishedAt) return false;
       // Use the same authoritative clock as created_at/TTL and the budget
       // window, after acquiring the request lock. Worker clock skew is irrelevant.
       const reserved = (await this.db.query<{ recovery_reserved_at: Date | null; grace_elapsed: boolean }>(
@@ -1231,7 +1242,7 @@ export class PostgresOverviewRequests {
         !isTransportUuid(delivery.envelope.ref) || !validCommentId(delivery.commentId)) return null;
     return this.withRequest(delivery.envelope.requestId, undefined, async row => {
       const reservation = (await this.db.query("select recovery_reserved_at,recovery_comment_id from forum_control_request where id=$1", [row.id])).rows[0];
-      if (!reservation?.recovery_reserved_at || reservation.recovery_comment_id !== delivery.commentId || row.expired ||
+      if (isTaskProgressObservation(row) || !reservation?.recovery_reserved_at || reservation.recovery_comment_id !== delivery.commentId || row.expired ||
           row.startedAt || row.finishedAt || row.requestRef !== delivery.envelope.ref) return null;
       if (!row.acceptedAt) await this.db.query("update forum_control_request set accepted_at=clock_timestamp(),request_comment_id=$2 where id=$1", [row.id, delivery.commentId]);
       return this.row(row.id);
@@ -1242,7 +1253,7 @@ export class PostgresOverviewRequests {
    * Repeated webhook deliveries may observe, but cannot claim it a second time. */
   claim(id: string): Promise<OverviewRequestRow | null> {
     return this.withRequest(id, undefined, async row => {
-      if (row.expired || !row.acceptedAt || row.startedAt || row.finishedAt) return null;
+      if (isTaskProgressObservation(row) || row.expired || !row.acceptedAt || row.startedAt || row.finishedAt) return null;
       const result = await this.db.query<OverviewRequestRow>(
         "update forum_control_request set started_at=clock_timestamp() where id=$1 and accepted_at is not null " +
         "and started_at is null and finished_at is null and expires_at>clock_timestamp() returning " + projection, [id]);
@@ -1256,6 +1267,17 @@ export class PostgresOverviewRequests {
       arguments: input ?? (row.tool === "read_admin_overview" ? {} : null) };
     if (!isReadTransportRequest(request)) throw new Error("Invalid saved forum control request");
     return request;
+  }
+
+  /** Retrieve only the immutable observation input with fresh live admission.
+   * No reader/dispatcher is invoked, and no private task payload is stored. */
+  readTaskObservation(id: string, expected: ForumControlGrant): Promise<ReadTransportRequest | null> {
+    return this.withRequest(id, expected, async row => {
+      if (!isTaskProgressObservation(row) || row.expired || row.acceptedAt || row.startedAt || row.finishedAt) return null;
+      const request = await this.requestInput(row);
+      if (row.digest !== await readRequestDigest(request)) return null;
+      return request;
+    });
   }
 
   /** Canonical reads may acquire their own native locks. Release account,
