@@ -1,8 +1,9 @@
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
+import { DATA_COUNT_GROUPS, DATA_LOCALIZATION_COUNTS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS } from "../../db/owner-data-catalog";
 import { readResultByteLimit } from "./read-result-limits";
 
 type Scalar = "text" | "number" | "boolean" | "scalar";
-type Shape = Scalar | RecordShape | readonly [Shape];
+type Shape = Scalar | RecordShape | readonly [Shape] | readonly ["scalar", RecordShape];
 interface RecordShape { readonly [key: string]: Shape }
 const record = (text = "", number = "", boolean = "", nested: RecordShape = {}): RecordShape => ({
   ...Object.fromEntries(text.split(" ").filter(Boolean).map(key => [key, "text"])),
@@ -19,8 +20,71 @@ const evidence = record("id fileName detectedType path", "byteSize");
 const revision = record("id revisionId originalContent sourceLocale createdAt");
 const user = record("id name");
 const role = record("id slug displayName", "", "isSystem", { grants: ["text"] });
-const ownerEvent = record("id origin occurredAt recordedAt kind source quality", "", "", { monitorKeys: ["text"] });
-const adminEvent = record("eventId at action targetType targetId actorLabel targetLabel");
+// Closed semantic fields from the existing Owner History sources and their
+// bounded monitor producers. Never derive permitted keys from a stored payload.
+const indexed = (size: number, names: (index: number) => string[]) =>
+  Array.from({ length: size }, (_, index) => names(index)).flat();
+const dataFields = (source: string, check: string, fields: readonly string[]) =>
+  ["status", "code", ...fields].map(field => source + ":" + check + ":" + field);
+const ownerHistoryFields = [
+  // Original System, authentication, account, Admin and attachment facts.
+  "state component version code count latencyMs build method context actorUserId targetUserId entityType entityId operationId retainAtLeastUntil targetType targetId uploadId uploadedByUserId detectedType reason declaredByteSize",
+  "beforeGoogleEnabled afterGoogleEnabled beforeEmailEnabled afterEmailEnabled beforeVersion afterVersion beforeExists beforeName afterName beforeSortPosition afterSortPosition beforeCategoryId afterCategoryId beforeCategoryName afterCategoryName beforeSectionId afterSectionId beforeSectionName afterSectionName neighborId neighborBeforePosition neighborAfterPosition beforeStructureVersion afterStructureVersion",
+  // Coalesced attempt groups and native source events.
+  "recordingEpochStart networkIp networkQuality operation outcome httpStatus directCode firstOccurredAt lastOccurredAt saturated slot topicId postId revisionId sourceLocale caseId complaintId decisionId noteId appealId priority signalId signalKind originalTopicId relationshipId measureId actorSource notificationKind",
+  // Operational facts and fixed storage sample fields.
+  "schemaVersion sourceTransitionAt taskId runId taskKind generation attemptCount maxAttempts attemptStarted selected enqueued enqueueFailures pending expiredProcessing calls succeeded failed durationMs failureCode failureDisposition byteSize attachmentId referenceCreatedAt addedCount removedCount perFileDetailsComplete prunedRefs assetClaimed assetDeleted assetFailed journalClaimed journalDeleteAcknowledged journalDeletedRows journalRetiredRegistered journalFailed markerClaimed markerDeleteAcknowledged markerFailed partialCounts stoppedPhase mailPurpose mailTransport mailOutcome resultClass category phase callReturnedAt sampleScope",
+  // Account/Security and native forum monitoring.
+  "total created24h activeUsers deactivatedUsers retentionPendingUsers passwordUsers googleUsers bothUsers active expiredRetained googleEnabled emailEnabled updatedAt attributedAttempts rateLimitedAttempts retainedPatterns unknownAttempts overflowAttempts gapAttempts lastSeenAt currentHourAuthenticatedUsed currentHourAnonymousUsed hourlyCapacityPerPool evidence24h lastEventAt",
+  "categories sections topics posts tags tagLinks openTopics closedTopics pins helpSolved helpBestAnswers activeDuplicates currentTitles currentBodies titleRevisions bodyRevisions titleRevisions24h bodyRevisions24h missingCurrentTitles missingCurrentBodies visible staleRetained excludedRetained roles roleGrants assignments allowOverrides denyOverrides catalogPermissions effective expired lifted appealsPending appealsAccepted appealsRejected appealsMoot mootTimeUnproven signals accepted rejected withdrawn superseded actionableSignals pendingDuplicateAppeals retainedDuplicateAppeals cases open resolved reports pendingAppeals liveReviewers expiredReviewers settingsVersion priority1 priority2 priority3 unread read oldestUnreadAt oldestUnreadAgeSeconds validTargets missingTargets",
+  // Task, file, localization and integration monitoring.
+  "processing stale completed pendingUnattempted pendingRetryReleased oldestPendingAgeMs processingLive processingExpired oldestClaimAgeMs oldestExpiredLeaseAgeMs withAttemptsRemaining atAttemptBudget failedTerminal failedRetryExhausted failureGroupCount allowanceLeasing allowanceAdmitted allowanceDeferred deferredWaiting deferredReady oldestDeferredAgeMs earliestRetryInMs allowanceReasonGroupCount reconciliationAttempted agedPending60s reconciliationAttemptedAt hooksImplemented runtimeWired runtimeEnabled bestEffort failureGroupsShown failureGroupsTruncated reasonGroupsShown reasonGroupsTruncated unrecognizedCodesGrouped",
+  "assets assetBytes activeAssets deletingAssets publishedAssets draftAssets evidenceAssets unreferencedAssets uploadJournal uploadPreparing uploadReady uploadClaimed oldestUploadAgeMs draftOperationsActive draftOperationsStale draftRefsActive draftRefsStale retainedDraftContexts publicationReferences evidenceReferences cleanupClaims cleanupClaimsLive cleanupClaimsExpired eligibleUnreferenced deletingReferenced oldestCleanupClaimAgeMs eligibleUploadJournal sweepCursorPresent sweepClaimed sweepClaimLive sweepClaimExpired sweepClaimAgeMs codeAvailable schedulerWired schedulerEnabled recordingBestEffort",
+  "configuredLocales activeLocales registryHealthy defaultEnglishValid sourceStructuralValid shippedKeys namespaces targetLocales expectedUnits localManual persistentManual machine retainedMachine missingUnits staleRows invalidRows approvedRows bundlesExpected bundlesRetained bundlesCurrent bundlesStale bundlesInvalid bundlesMissing bundlesDifferFromRows servedMissingUnits machinePolicyConfigured eligiblePairs sameLocale sourceUnresolved noTranslatableContent currentManual currentMachine missingPairs invalidResults staleRetainedResults providerCapabilityMeasured budgetCounters usedUnits activeUsedUnits expiredUsedUnits globalCounters requesterCounters scopeGroups windowGroups windowsShown windowsTruncated limitsConfigured sourceObservedAt sourceConnection",
+  "webBindingPresent localizationBindingPresent webRoutingRole localizationRoutingRole requiredLocalizationOutcome requiredLocalizationObservedAt requiredLocalizationQuality googleParametersPresent googleCallbackCoverageMeasured genericSessionProviderKnown mailModeRequested mailProviderParametersPresent bucketBound fixedSampleSlots allCallsMeasured generationEnabled generationAdmissionWired providerWired enqueuerWired consumerWired",
+  "checks successful incompatible unavailable",
+].flatMap(group => group.split(" ")).concat(
+  indexed(12, i => ["restriction" + i]),
+  indexed(4, i => ["signalKind" + i, "notificationKind" + i]),
+  indexed(8, i => ["weight" + i]),
+  indexed(3, i => ["kind" + i, "currentTasks" + i, "staleRevisionTasks" + i, "missingSpecifications" + i, "headsWithoutTask" + i]),
+  indexed(20, i => ["failure" + i + "Code", "failure" + i + "Disposition", "failure" + i + "Count", "reason" + i + "Code", "reason" + i + "Count"]),
+  indexed(14, i => ["type" + i + "activeCount", "type" + i + "activeBytes", "type" + i + "deletingCount", "type" + i + "deletingBytes"]),
+  // Data monitoring stores fixed source/check/field combinations, not
+  // arbitrary prefixed payload keys. Reuse its code-owned relation catalog.
+  Object.entries(DATA_COUNT_GROUPS).flatMap(([group, fields]) => dataFields("web-database", "counts." + group, fields)),
+  dataFields("localization-database", "counts.localization", DATA_LOCALIZATION_COUNTS),
+  ...(["web-database", "localization-database"] as const).map(source => dataFields(source, "server", ["serverVersion", "requiredMajor", "supportedMajor"])),
+  Object.keys(DATA_COMPATIBILITY_COLUMNS).flatMap(check => dataFields("web-database", check, ["columnsChecked", "mismatchedColumns"])),
+  Object.keys(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).flatMap(check => dataFields("localization-database", check, ["columnsChecked", "mismatchedColumns"])),
+  dataFields("web-database", "relationships", ["topicCurrentTitle", "postCurrentBody", "postTopic", "notificationPost", "notificationDecision", "notificationAppeal", "notificationKind", "attachmentPublication", "attachmentDraft", "attachmentEvidence"]),
+  "ownerEvents observations administration attachmentEvidenceSource attemptPatterns attemptState titleRevisions postRevisions complaintEvents helpSignals measureAppeals notifications".split(" ").flatMap(check => dataFields("web-database", check, ["rows", "first", "last", "unprovenTime"])),
+  dataFields("web-database", "terminalCoverage", ["helpTerminalTime", "mootTerminalTime", "notificationReadTime", "complaintTerminalTime", "helpHumanAttribution", "measureHumanAttribution", "complaintHumanAttribution"]),
+  dataFields("web-database", "sampleSchemas", ["distinctVersions", "versions", "versionsComplete"]),
+  dataFields("web-database", "factSchemas", ["versionedFactRows", "unversionedFactRows", "unrecognizedFactRows", "factDistinctVersions", "factVersions", "factVersionsComplete"]),
+  dataFields("web-database", "lifecycle", ["deactivated", "minimumBoundaryFuture", "minimumBoundaryReached", "invalidTuple"]),
+);
+const ownerValues: RecordShape = Object.fromEntries(ownerHistoryFields.map(key => [key, "scalar" as const]));
+const ownerEvent = record("id origin occurredAt recordedAt kind source quality", "", "", {
+  monitorKeys: ["text"], values: ownerValues,
+});
+// AdminHistoryChange is a closed native union. Its before/after fields can
+// be scalar changes or typed state snapshots. Internal fingerprints and
+// arbitrary context properties are not part of this model projection.
+const adminHistoryState = record("id slug name sortPosition categoryId categoryName sectionId sectionName expiresAt",
+  "version", "googleRegistrationEnabled emailRegistrationEnabled lifted", { restrictions: ["text"] });
+const adminHistoryStateOrScalar = ["scalar", adminHistoryState] as const;
+const adminHistoryEffect = record("action", "", "", {
+  context: record("postId relationshipId originalTopicId", "", "", { before: "scalar", after: "scalar" }),
+});
+const adminEvent = record("eventId at action targetType targetId actorLabel targetLabel", "", "", {
+  context: record("slug permission topicId postId observedRevisionId previousRevisionId revisionId signalId kind resolution relationshipId originalTopicId viaSignalId appealId outcome remedy targetUserId neighborId neighborBeforePosition neighborAfterPosition",
+    "", "", {
+      before: adminHistoryStateOrScalar, after: adminHistoryStateOrScalar,
+      previousVersion: "scalar", version: "scalar", added: ["text"], removed: ["text"],
+      resolvedAppeal: record("id outcome"), effect: adminHistoryEffect,
+    }),
+});
 const measure = record("id createdAt expiresAt liftedAt status initialReason latestChangeReason", "version usedAppeals", "pendingAppeal", { restrictions: ["text"] });
 const measureAppeal = record("id body status createdAt resolvedAt explanation remedy", "ordinal");
 const measureState = record("expiresAt", "version", "lifted", { restrictions: ["text"] });
@@ -130,7 +194,9 @@ export const readProjections = {
 function fieldSchema(shape: Shape): object {
   if (shape === "scalar") return { type: ["string", "number", "boolean", "null"] };
   if (typeof shape === "string") return { type: [shape === "text" ? "string" : shape, "null"] };
-  if (shape instanceof Array) return { type: ["array", "null"], maxItems: 200, items: fieldSchema(shape[0]) };
+  if (shape instanceof Array) return shape.length === 2
+    ? { anyOf: [fieldSchema(shape[0]), fieldSchema(shape[1])] }
+    : { type: ["array", "null"], maxItems: 200, items: fieldSchema(shape[0]) };
   return { anyOf: [projectionSchema(shape as RecordShape), { type: "null" }] };
 }
 
@@ -175,6 +241,7 @@ export function projectRead(shape: RecordShape, input: unknown, maxBytes = readR
   function field(value: unknown, rule: Shape): unknown {
     if (value === null) return null;
     if (rule instanceof Array) {
+      if (rule.length === 2) return field(value, typeof value === "object" ? rule[1] : rule[0]);
       if (!Array.isArray(value)) return undefined;
       if (value.length > 200) throw new ProjectionTooLargeError();
       return value.map(item => field(item, rule[0]) ?? null);
