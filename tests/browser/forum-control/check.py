@@ -2314,12 +2314,13 @@ def run():
         hide_attachment = prepare_group("single", [[("hide_post", {"topicId": attachment_topic,
             "postId": attachment_topic + "-3", "reason": "FC-F01 continuation privacy"})]])
         assert call_write("hide_post", coords(hide_attachment, 0, 0))["status"] == "committed"
-        assert_read_replay(first_split, first_split_args, "denied", code="resource-unavailable")
+        # The original ordinary post page remains readable, but its projection changed.
+        assert_read_replay(first_split, first_split_args, "stale", code="projection-changed")
         reset_introspection_budget()
         denied = mcp(both["access_token"], "tools/call", {"name": "read_topic", "arguments":
             {"topicId": attachment_topic, "cursor": first_split_cursor}}).json()["result"]["structuredContent"]
         denied = await_terminal(both["access_token"], denied)
-        assert denied["status"] == "denied" and "result" not in denied
+        assert denied["status"] == "denied" and denied["code"] == "resource-unavailable" and "result" not in denied
         attachment_validator.validate(denied)
         reset_introspection_budget()
         restore_attachment = prepare_group("single", [[("restore_post", {"topicId": attachment_topic,
@@ -2330,7 +2331,8 @@ def run():
         denied = mcp(both["access_token"], "tools/call", {"name": "read_topic", "arguments":
             {"topicId": attachment_topic, "cursor": first_split_cursor}}).json()["result"]["structuredContent"]
         denied = await_terminal(both["access_token"], denied)
-        assert denied["status"] == "denied" and "result" not in denied
+        assert denied["status"] == "denied" and denied["code"] == "resource-unavailable" and "result" not in denied
+        attachment_validator.validate(denied)
         assert all("fc-f01-private-object-" not in item["body"] for item in comments)
         print("FORUM_CONTROL_BROWSER fc-f01-native-attachment-continuation-and-privacy", flush=True)
 
