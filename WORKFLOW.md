@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Independent HOLD.** Марк завершил пятую независимую проверку A–I на замороженном коммите `db4abecdb5a3bf0fe111a040219bea859ae10982`. Четыре замечания переданы Мире для квалификации. [Результат Марка](stages/FINAL-INDEPENDENT-REVIEW-5.md).
+**ChatGPT-control #399 — Independent HOLD / R5 package VERIFIED.** Марк завершил review 5 на frozen `db4abecdb5a3bf0fe111a040219bea859ae10982`; Мира независимо квалифицировала R5-01–R5-04: **4/4 current-task defects, 0 future-only, no fifth finding**. No PLAN revision / no Stage 6. [Verification](stages/FINAL-INDEPENDENT-REVIEW-5-VERIFY.md). Implementation frozen.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Независимо квалифицировать R5-01–R5-04 по [отчёту Марка](stages/FINAL-INDEPENDENT-REVIEW-5.md) до назначения исправлений. Stage 6 закрыт.
+**Следующая — Мира (ChatGPT-control).** Отдельным следующим шагом сформировать один aggregate correction package R5-01–R5-04 и назначить одного implementer. До этого implementation не менять, CI/acceptance не запускать.
 
 
 ## Независимая финальная проверка
@@ -209,3 +209,6 @@ Product discovery завершён до полной концепции-пред
 - Local unit3649 / PG2185 / focused90 / U5/U6 / final types/schema/build и lint PASS. Native actual-adapter regressions: 27/27; baseline17FAIL/10PASS. U6 unchanged corpus66. [Full author proof/inventory/census/limits](stages/user-ai/FINAL-AUTHOR-RESULT.md). U2/U4 не выдаются за новое browser acceptance.
 - Следующая — **Business-Мира**: fresh complete affected source/contract/blast-radius review exact head → только SOURCE-CLEAN coordinator CI/applicable acceptance → только coordinator PASS repeat independent whole-feature **Марк** того же head.
 - No self-acceptance; owner merge blocked. Stage 6/Task №1/№3 не расширены; concurrent service updates сохранены.
+
+
+70. Independent review 5 coordinator verification COMPLETE on frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`, main `973f808146b25559d1f1f04fb8b51bf538dbebe8`: **R5-01–R5-04 = 4/4 CONFIRMED current-task; 0 future-only; no fifth finding**. R5-01 loses permitted semantic History values/context in model projections; R5-02 mixes one-based MCP Complaint pages with zero-based native pages across top-level and nested readers; R5-03 connected.additional skips pre-transport input validation and mislabels known pre-registration HTTP 400 as outcome-unknown; R5-04 structure ID admission uses code points while prepared selector/attempted-target validation uses UTF-16 length, rejecting valid persisted/native non-BMP IDs after preparation. Same-class census completed; no PLAN revision or Stage6 action. No implementation change or CI. Next separate step: one aggregate correction package + one implementer handoff.
