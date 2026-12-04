@@ -1,7 +1,7 @@
 import { readFile, readdir } from "node:fs/promises";
 import { Client, Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { PostgresOverviewRequests, type OverviewRequestRow } from "../../app/forum-control/request-store.server";
+import { PostgresOverviewRequests, RequestIdConflict, isTaskProgressObservation, type OverviewRequestRow } from "../../app/forum-control/request-store.server";
 import type { ForumControlOAuthConfig } from "../../app/forum-control/oauth-provider.server";
 import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
 import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
@@ -130,6 +130,50 @@ function planning(planningGrant = grant) {
 }
 
 describe("Stage G canonical commands and transactional request receipts", () => {
+  it("binds task status UUID and observation kind before and after the first command without creating a delivery", async () => {
+    const manifest = await task([["create_measure", { userId: target, reason: "R4 observation",
+      restrictions: ["replies.create"], expiresAt: null }]]);
+    const before = { version: 1 as const, tool: "read_task_status", requestId: crypto.randomUUID(),
+      arguments: { taskId: manifest.taskId } };
+    const prepared = await store.register(before, grant);
+    expect(isTaskProgressObservation(prepared)).toBe(false);
+    expect(await store.readTaskObservation(prepared.id, grant)).toBeNull();
+    expect(await store.inspectTaskProgress(manifest.taskId, grant)).toBeNull();
+    await expect(store.register({ ...before, arguments: { taskId: crypto.randomUUID() } }, grant)).rejects.toBeInstanceOf(RequestIdConflict);
+
+    const receipt = await dispatch(manifest);
+    expect(receipt).toMatchObject({ status: "committed", changed: true });
+    const replayBefore = await store.register(before, grant);
+    expect(replayBefore).toMatchObject({ id: prepared.id, requestRef: prepared.requestRef, digest: prepared.digest });
+    expect(isTaskProgressObservation(replayBefore)).toBe(false);
+
+    const request = { ...before, requestId: crypto.randomUUID() };
+    const row = await store.register(request, grant);
+    expect(isTaskProgressObservation(row)).toBe(true);
+    expect(row).toMatchObject({ commandId: null, acceptedAt: null, startedAt: null, finishedAt: null, outcome: null });
+    expect(await store.readTaskObservation(row.id, grant)).toEqual(request);
+    expect(await store.register(request, grant)).toEqual(row);
+    expect(await store.inspect(row.id, grant, true)).toEqual(row);
+    await expect(store.register({ ...request, arguments: { taskId: crypto.randomUUID() } }, grant)).rejects.toBeInstanceOf(RequestIdConflict);
+    await expect(store.register({ ...request, arguments: { ...request.arguments, cursor: "another-cursor" } }, grant)).rejects.toBeInstanceOf(RequestIdConflict);
+    expect(await store.readTaskObservation(row.id, { ...grant, id: crypto.randomUUID() })).toBeNull();
+    await db.query("update forum_control_request set created_at=clock_timestamp()-interval '3 seconds' where id=$1", [row.id]);
+    const delivery = { deliveryId: crypto.randomUUID(), commentId: "42",
+      envelope: { version: 1 as const, kind: "request" as const, requestId: row.id, ref: row.requestRef } };
+    expect(await store.accept(delivery)).toBeNull();
+    expect(await store.reserveRecovery(row.id, grant, "42", 1)).toBe(false);
+    expect(await store.acceptRecovery(delivery)).toBeNull();
+    expect(await store.claim(row.id)).toBeNull();
+    const progress = await store.inspectTaskProgress(manifest.taskId, grant);
+    expect(progress?.steps).toHaveLength(1);
+    expect(progress?.steps[0].row).toMatchObject({ commandId: receipt.commandId, id: receipt.requestId, outcome: "committed" });
+
+    await db.query("update forum_control_request set expires_at=clock_timestamp()-interval '1 second' where id=$1", [row.id]);
+    expect(await store.readTaskObservation(row.id, grant)).toBeNull();
+    expect((await store.register(request, grant))).toMatchObject({ id: row.id, expired: true, code: row.code });
+    await expect(store.register({ ...request, arguments: { taskId: crypto.randomUUID() } }, grant)).rejects.toBeInstanceOf(RequestIdConflict);
+  });
+
   it("reports implicit default role scope and targeted raw authorization without loading unrelated roles", async () => {
     const scopedUrl = new URL(url!);
     scopedUrl.searchParams.set("options", "-c search_path=" + schema);
