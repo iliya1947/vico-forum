@@ -12,7 +12,7 @@ import { isReadToolName } from "./read-tool-contract";
 import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, isTaskProgressObservation, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress } from "./request-store.server";
 import { ensureReceiptComment, verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTransportUuid,
-  inspectionOperation, isReadTransportRequest, readBoundedBody, type InboxEnvelope } from "./transport-wire.server";
+  inspectionOperation, isReadTransportRequest, readBoundedBody, forumControlRequestByteLimit, type InboxEnvelope } from "./transport-wire.server";
 import { forumControlScopes } from "./write-tool-contract";
 import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
 import { taskProgressPage } from "./task-progress.server";
@@ -378,7 +378,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     try {
       let grant: ForumControlGrant;
       if (url.pathname === root + "request") {
-        const input = decodeTransportJson(await readBoundedBody(request, 65536));
+        const input = decodeTransportJson(await readBoundedBody(request, forumControlRequestByteLimit));
         if (isTopicFlagWriteRequest(input)) requestedWrite = input;
         else if (!isReadTransportRequest(input)) throw new InvalidTransportInput();
         if (requestedWrite) grant = await admit(request, forumControlScopes.write);
