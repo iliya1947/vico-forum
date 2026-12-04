@@ -172,3 +172,12 @@ Product discovery завершён до полной концепции-пред
 
 
 66. Final correction 8 coordinator runtime gate on #399 exact `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`: **HOLD / Final correction 9 required**. CI `47299664012` completed FAILURE; acceptance not triggered. Checks job `144927747268`: lint had only an unrelated warning, then typecheck deterministically failed in new R4-04 `stage-c-contract.test.ts` terminalCoverage union (FC9-01); downstream checks after typecheck are therefore unverified. Database job `144927746664`: 127/128 files and 2125/2128 tests PASS; exactly 3 failures in `tests/database/forum-admin-history.test.ts`, all stale manual persisted-manifest fixtures rejected by the intended R4-01 canonicality gate (FC9-02). Production inspection/preflight normalization remains the intended source of canonical persisted args; no production-domain regression proven. Full available failure census completed before handoff. Labels auto-cleared; no rerun on unchanged head. Aggregate package assigned to Лена. [Package](stages/FINAL-CORRECTION-9.md).
+
+
+## User AI — review 7 / FC-I01 qualification pending
+
+- #403 stable exact **`71880f6bf693e6c99519ad8512e63b79570cf267`**, 105 commits / 139 paths; current main `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
+- Business-Мира completed the affected source/contract/blast-radius review of the four independent corrections. FC-I02/FC-I03/FC-I04 are source-clean in the reviewed scope; original FC-I01 reserve-before-midnight/startDispatch-after-midnight path is closed.
+- One **potential** same-class FC-I01 boundary remains unclassified: `startDispatch` can succeed before midnight, then final egress fence can cross 00:00 before physical `binding.run`. Per owner rule this is **not a defect unless Business-Лёва qualifies it**.
+- Qualification request: #400 comment **7406953182**. [Review 7](stages/user-ai/FINAL-COORDINATOR-REVIEW-7.md).
+- Until qualification resolves: no correction package and **no coordinator CI/acceptance**. Merge remains blocked; Stage 6 inactive.
