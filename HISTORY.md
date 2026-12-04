@@ -99,3 +99,5 @@
 - 04.12.2026 — Марк завершил пятую независимую проверку ChatGPT-control A–I на #399 `db4abec`. **Independent HOLD.** Четыре замечания с контрольными примерами и критериями закрытия переданы Мире. [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-5.md).
 
 - 04.12.2026 — Business-Лёва завершил и опубликовал весь User AI FC-I01 post-CAS correction в #403 `033d4c8a74a3d651960e64716b5e32f29db282f9`: один commit / 2 files / +267/-17, complete affected author self-check. Baseline17FAIL/10PASS, local unit3649 / PG2185 / focused90 / U5/U6 / static/build PASS. Владелец подтвердил продолжение технической публикации; concurrent Task1 updates сохранены. Передано Business-Мире на fresh complete source review → SOURCE-CLEAN → coordinator runtime → independent Марк. Stage6 inactive. [Author result](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+
+- 04.12.2026 — Марк завершил шестую независимую проверку ChatGPT-control A–I на #399 `84cb8ce`. **HOLD**. Четыре прежних замечания закрыты, шесть текущих переданы Мире. [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-6.md).
