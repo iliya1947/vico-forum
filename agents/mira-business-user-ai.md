@@ -407,3 +407,19 @@ Exact #403 head: `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`.
 3. Complete two-label census: 27 SUCCESS / 25 expected SKIPPED / 0 FAILURE / 0 active.
 4. Coordinator decision: **PASS**.
 5. Next gate: independent whole-feature review by a non-author. Business-Лёва is ineligible. Owner merge remains blocked until that gate passes.
+
+
+## Retrospective finding-family audit — accepted
+
+Business-Лёва completed the owner-requested retrospective audit of all User AI finding families actually routed to him. Source: `stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md`.
+
+1. Established denominator: **16 independent families**, with residual suffixes collapsed into their parent family.
+2. Classification: **A9 current product/runtime + B4 current test/workflow = 13 current defects; C1 scope/process; D1 future-readiness/hardening; E1 non-defect/overreach**.
+3. The three non-current-defect items are:
+   - **U6-F01 = C**: unrelated AUTH-04 scope cleanup. Not a User AI product defect, but removing it from bounded U6 was a valid required scope correction.
+   - **U6-F02 = D**: future translation bridge hardening. No active production caller/consumer existed and the accepted PLAN did not require that logical-task retry protocol for current v1. Treating it as a current blocking defect was a classification error.
+   - **moreHref = E**: non-defect. It was qualification-only and caused no implementation change.
+4. Therefore, of the non-current-defect items, **2 reached Business-Лёва as code-correction work, but only 1 was unnecessary current-v1 work: U6-F02**. U6-F01 was still necessary bounded-scope cleanup; moreHref caused no code change.
+5. The six additional U5 families audited beyond the owner's mandatory ten were all current A/B defects; they do not increase the false/non-current count.
+6. Historical inflated counts that treated residual suffixes as separate defects are invalid. Use independent-family counts only.
+7. Direct owner rule remains: Business-Мира does not independently classify new findings as defects; Business-Лёва must first return defect/non-defect + why against current contract/scope.
