@@ -1,31 +1,25 @@
-# WORKFLOW.md — coordinator PASS / independent review next
+# WORKFLOW.md — independent whole-feature R4 ready
 
 Implementation #373 open/draft, stable exact:
 **`806f5454206055158ac0d3aed9d9b00121d22223`**
 
-## Coordinator result
-
-**PASS.**
-
-Completed on this exact head:
-- corrected-head source/blast review — PASS;
-- fresh CI execution verification — PASS;
+Coordinator cycle on this exact head:
+- whole-feature/source-blast review — PASS;
+- fresh CI — PASS;
 - full `pnpm test` — PASS;
-- database/build/UI-preview/Chromium artifact/schema checks — PASS;
-- fresh normal acceptance — **21/21 applicable workflows SUCCESS**.
+- fresh acceptance — 21/21 applicable workflows SUCCESS.
 
-R3-G01 and R3-G02 are closed.
-R3-F05 remains excluded as future/optional compatibility hardening.
+**Coordinator PASS.**
 
-Evidence:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-COORDINATOR.md`;
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-VERIFICATION.md`;
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-ACCEPTANCE-GATE.md`.
+## Next assignment
 
-## Next separate phase
+**Mark — READY, pending developer activation.**
 
-Prepare a neutral independent whole-feature review assignment for the same stable exact head `806f5454206055158ac0d3aed9d9b00121d22223`.
+Fresh neutral independent whole-feature review of complete P0–P5 on the same exact head:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R4-TASK.md`
 
-No implementation change, merge, deploy or P6 before that independent review.
+The independent reviewer must derive PASS/HOLD from current source/contracts independently and complete the entire review before handoff.
 
-Lena STOP. Mark STOP. Leva STOP. Ada STOP. Mira coordinator PASS. Service #369 never merges.
+Lena STOP. Leva STOP. Ada STOP. Mira waits for Mark's complete R4 handoff after developer activation.
+
+No implementation change, merge, deploy or P6 before independent PASS. Service #369 never merges.
