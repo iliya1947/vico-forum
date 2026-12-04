@@ -3,13 +3,25 @@
 Implementation #373 corrected exact:
 `91cf4b0387b03549e346e2d745614a3e1cbf32d5`
 
-Current state: **R3 correction source/blast review PASS; fresh coordinator execution gates next.**
+Current state: **fresh execution gate HOLD**.
 
-R3-F01–R3-F04 are closed at source level on the new exact head. R3-F05 remains excluded as non-blocking future/optional compatibility.
+Source/blast review of R3-F01–R3-F04: PASS.
 
-Coordinator review:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION-COORDINATOR.md`.
+Fresh acceptance: PASS/no fresh failure, canonical UI preview browser acceptance SUCCESS.
 
-No fresh execution evidence exists yet for this head. Lena's local environment could not run typecheck/lint/tests/build/browser checks; old parent-head results do not count.
+Fresh CI:
+- database SUCCESS;
+- checks FAILURE at full unit suite;
+- 299/300 files PASS;
+- 3875/3877 tests PASS.
 
-Next separate step: fresh coordinator CI + acceptance on this exact head. Independent whole-feature review remains after complete coordinator PASS.
+Open current-task gate blockers:
+- R3-G01 — registration settings real-form interaction; same failure reproduced in two CI runs on corrected head;
+- R3-G02 — Owner global History clear-filter navigation in fresh full-suite run.
+
+Parent `3f3d739…` had clean CI SUCCESS. A blind rerun is not accepted as closure.
+
+Canonical execution evidence:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md`.
+
+Next separate step: unified correction/diagnostic assignment for both R3-G01 and R3-G02. No independent review until a corrected stable exact head passes fresh coordinator gates.
