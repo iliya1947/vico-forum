@@ -212,3 +212,12 @@ Product discovery завершён до полной концепции-пред
 
 
 70. Independent review 5 coordinator verification COMPLETE on frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`, main `973f808146b25559d1f1f04fb8b51bf538dbebe8`: **R5-01–R5-04 = 4/4 CONFIRMED current-task; 0 future-only; no fifth finding**. R5-01 loses permitted semantic History values/context in model projections; R5-02 mixes one-based MCP Complaint pages with zero-based native pages across top-level and nested readers; R5-03 connected.additional skips pre-transport input validation and mislabels known pre-registration HTTP 400 as outcome-unknown; R5-04 structure ID admission uses code points while prepared selector/attempted-target validation uses UTF-16 length, rejecting valid persisted/native non-BMP IDs after preparation. Same-class census completed; no PLAN revision or Stage6 action. No implementation change or CI. Next separate step: one aggregate correction package + one implementer handoff.
+
+
+## User AI — review 8 SOURCE-CLEAN
+
+- Frozen #403 exact **`033d4c8a74a3d651960e64716b5e32f29db282f9`**, 106 commits / 139 paths; current main **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
+- Business-Мира completed the fresh affected source/contract/blast-radius review of the residual FC-I01 correction. The two-file delta closes the post-CAS midnight seam with conservative current-day carry under the existing account lock; before-CAS reject, final source/authority fence, translation reserve, per-user/call/concurrency, unknown outcome, owner/dedupe and no-refund semantics remain intact.
+- FC-I02/I03/I04 and prior FINAL-F01–F07 mechanisms are unchanged by the correction. No additional potential finding remains in affected scope. [Review 8](stages/user-ai/FINAL-COORDINATOR-REVIEW-8.md).
+- Decision: **SOURCE-CLEAN**.
+- Next gate: coordinator CI + applicable acceptance on this exact unchanged head via one-shot `run:ci` / `run:acceptance`. Only runtime PASS permits repeat independent whole-feature review by Марк. Merge blocked; Stage 6 inactive.
