@@ -9,12 +9,14 @@
 ## Текущий статус
 
 - Service PR #369, не merge. Канонический technical plan — PLAN.md.
-- P0–P5 собраны в [#373](https://github.com/iliya1947/vico-forum/pull/373), target main; intermediate PRs superseded.
-- Stable exact `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`: Лёва завершил unified R2-F01–R2-F04 correction/self-check.
-- Мира завершила полный corrected-head source/blast review: **PASS**, open current-task source findings 0.
-- Следующий отдельный gate — fresh coordinator CI + acceptance на этом exact head.
-- Текущее назначение и дальнейший маршрут — [WORKFLOW.md](WORKFLOW.md).
+- P0–P5 собраны в [#373](https://github.com/iliya1947/vico-forum/pull/373), target main.
+- Stable exact `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60` прошёл unified R2 correction/self-check, полный corrected-head review Миры и fresh coordinator CI + acceptance.
+- Fresh CI #10171: checks/database PASS; unit **300 файлов / 3875 тестов PASS**; production/preview builds, provenance, canonical Chromium, migration/schema checks PASS.
+- Fresh acceptance: **22/22 applicable non-skipped workflows PASS**; canonical UI preview #21 — **9/9**, без page errors/unexpected network.
+- Следующий отдельный gate — новая neutral independent whole-feature проверка на том же exact head.
+- Лёва реализовывал correction и не может быть независимым reviewer этого head.
+- Актуальный маршрут — [WORKFLOW.md](WORKFLOW.md).
 
 ## Критерий завершения
 
-После fresh coordinator PASS требуется новая independent whole-feature проверка на том же stable exact head. Только independent PASS разрешает owner merge #373; после merge выполняется P6 published Pages/source-SHA smoke и отдельный documentation closeout.
+После independent whole-feature PASS на том же stable exact head владелец выполняет merge #373. Затем P6 проверяет фактически опубликованный Pages/source SHA и выполняется отдельный documentation closeout. Independent HOLD возвращает полный подтверждённый blocker package координатору до любых исправлений.
