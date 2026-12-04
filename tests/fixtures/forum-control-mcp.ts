@@ -6,7 +6,7 @@ import {
 } from "../../app/forum-control/read-tool-contract";
 
 import { isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
-import { decodeTransportJson, readBoundedBody } from "../../app/forum-control/transport-wire.server";
+import { decodeTransportJson, isValidReadRequestArguments, readBoundedBody } from "../../app/forum-control/transport-wire.server";
 
 interface ConnectedDescriptor {
   readonly name: string;
@@ -143,6 +143,7 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
     }
     if (connected?.additional?.some(tool => tool.name === name) && typeof name === "string") {
       if (!scopes.has(forumControlScopes.read)) return toolError("Insufficient scope");
+      if (!isValidReadRequestArguments(name, args)) return error(-32602, "Invalid tool arguments");
       try { return toolResult(await connected.call(request, name, args)); }
       catch { return toolError("Read or preparation transport unavailable"); }
     }
