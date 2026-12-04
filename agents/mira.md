@@ -1,29 +1,28 @@
 # Мира — UI progress preview
 
 Implementation #373 stable exact:
-`5ff6fb3b5307d14dd1f30703a900c57e557fa507`
+`837f8b15e998cf0306b95d9dd378929450a423c2`
 
-Current coordinator state: **fresh gates HOLD**.
+Current coordinator state: **R5 source/blast-radius PASS; fresh gates pending**.
 
 Evidence:
-`stages/FINAL-CORRECTION-GATES-R4-COORDINATOR-R2.md`.
+`stages/FINAL-CORRECTION-GATES-R5-COORDINATOR.md`.
 
-Verified on this exact head:
-- R4 source/blast-radius: PASS;
-- FC-GATE-F03 typecheck: execution-level closed;
-- fresh acceptance: 22/22 SUCCESS;
-- canonical UI preview browser #17: SUCCESS;
-- CI database: SUCCESS;
-- CI lint/typecheck/P0/P1 proofs: PASS.
+R5 correction:
+- one commit;
+- only `route-component.test.tsx` and `route-inventory.test.ts`;
+- no runtime/product/PLAN/schema/dependency/config changes.
 
-Primary CI #10166 failed in the full unit suite:
-- 296/298 files PASS;
-- 3850/3852 tests PASS.
+My review:
+- FC-GATE-F04 closed at source level;
+- FC-GATE-F05 closed at source level;
+- P2 state isolation verified;
+- coverage retained/strengthened;
+- open current-task source findings: **0**.
 
-Exactly two current-task findings remain:
-- FC-GATE-F04: same-route ErrorBoundary loaderData expectation contradicts pinned React Router 8.3.1 action-error semantics;
-- FC-GATE-F05: P3 resource dispatcher is incorrectly expected to execute the topic clientAction redirect.
+Leva author checks:
+- 107/107 affected tests PASS;
+- 298 files / 3853 full unit tests PASS;
+- full typecheck, targeted lint and diff check PASS.
 
-Later CI checks were skipped after unit failure and must be rerun from the start after correction.
-
-Next separate step: one consolidated correction handoff FC-GATE-F04 + FC-GATE-F05 to Leva. No independent review/merge/P6 yet.
+Next separate step: full fresh coordinator `run:ci` + `run:acceptance` on exact `837f8b15e998cf0306b95d9dd378929450a423c2`. Parent-head gates do not count. Mark remains inactive until complete coordinator PASS.
