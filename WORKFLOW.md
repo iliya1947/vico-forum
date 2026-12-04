@@ -1,9 +1,22 @@
-# WORKFLOW.md — результат независимой проверки R3
+# WORKFLOW.md — R3 coordinator triage complete
 
-**Independent HOLD. Следующая — Мира. Марк STOP.**
+Implementation #373 open/draft, stable exact:
+**`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`**
 
-Implementation #373, open/draft, проверенный head `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`.
+Independent R3: **HOLD**.
 
-Марк завершил независимое ревью всего P0–P5. Мире передан [единый отчёт R3 с пятью findings и критериями проверки](stages/INDEPENDENT-WHOLE-FEATURE-R3.md). Следующий шаг Миры — проверить и классифицировать пакет перед назначением исправлений.
+Mira completed independent triage of all five findings:
+- **R3-F01 — confirmed current-task defect**;
+- **R3-F02 — confirmed current-task defect**;
+- **R3-F03 — confirmed current-task defect**;
+- **R3-F04 — confirmed current-task defect**;
+- **R3-F05 — rejected as current-task blocker; optional/future `/index.html` compatibility only**.
 
-Лёва, Лена и Ада — STOP. Merge и P6 ожидают успешного цикла проверки. Служебный #369 не сливается.
+Evidence and classification:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-TRIAGE.md`.
+
+## Next separate step
+
+Prepare one consolidated correction assignment for **R3-F01–R3-F04 only**. Do not include R3-F05.
+
+No CI/acceptance, merge, deploy or P6 yet. Mark STOP. Leva STOP. Lena STOP. Ada STOP. #373 remains open/draft. Service #369 never merges.
