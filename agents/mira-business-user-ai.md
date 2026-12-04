@@ -458,3 +458,14 @@ Exact #403 head: `033d4c8a74a3d651960e64716b5e32f29db282f9`; current main: `973f
 4. FC-I02/I03/I04 and prior FINAL-F01–F07 mechanisms are unchanged.
 5. No additional potential finding remained; no Business-Лёва qualification is pending.
 6. Decision: **SOURCE-CLEAN**. Next: coordinator runtime on the same exact head; after PASS, Марк repeats independent whole-feature review.
+
+
+## Review 8 — COORDINATOR PASS / repeat independent Mark
+
+Exact #403: `033d4c8a74a3d651960e64716b5e32f29db282f9`.
+
+1. Review 8 SOURCE-CLEAN.
+2. Coordinator runtime on the unchanged head: CI `47360831091` SUCCESS; U2 `47360838649`, U4 `47360838626`, U5 `47360838799`, U6 `47360838511` SUCCESS.
+3. Full two-label census: 27 SUCCESS / 25 expected SKIPPED / 0 FAILURE / 0 active.
+4. Coordinator decision: **PASS**.
+5. Next gate: repeat independent whole-feature review by Марк on the same exact head. Owner merge remains blocked until that PASS.
