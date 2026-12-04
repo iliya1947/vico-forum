@@ -1,3 +1,4 @@
+import { COMPLAINT_MAX_PAGE_INDEX } from "../../db/complaints-domain";
 import { forumControlScopes } from "./write-tool-contract";
 
 /**
@@ -27,7 +28,7 @@ const id = { type: "string", minLength: 1, maxLength: 2048 } as const;
 const uuid = { type: "string", minLength: 36, maxLength: 36, pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" } as const;
 const search = { type: "string", maxLength: 200 } as const;
 const cursor = { type: "string", minLength: 1, maxLength: 8192 } as const;
-const page = { type: "integer", minimum: 1, maximum: Number.MAX_SAFE_INTEGER } as const;
+const page = { type: "integer", minimum: 1, maximum: COMPLAINT_MAX_PAGE_INDEX + 1 } as const;
 const empty = object({});
 const browse = object({ search, cursor });
 const paginated = object({ page });
