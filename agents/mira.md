@@ -122,3 +122,6 @@
 
 
 63. Independent review 4 verification on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **R4-01–R4-04 4/4 CONFIRMED current-task**. Same-class census complete, no fifth finding. R4-01 scope covers exactly 7 forum ops with execution normalizers not reflected in planning identity; old pre-deploy artifact compatibility excluded as future rollout concern. R4-02 is the sole pre-registration read fast path. R4-03 is a shared local MCP wait-budget acceptance defect, not deployed-Site evidence. R4-04 loses exactly the two explicit OwnerOverview availability/coverage flags while recording/terminalCoverage remain represented. No PLAN revision/Stage6. Next separate step: aggregate correction package + implementer handoff.
+
+
+64. Final correction 8 package formed after complete R4 verification: R4-01–R4-04 assigned as one indivisible correction cycle to Lena on #399 base `293c6f6075c6db0266fb5e55f6d070b514e532ce`. No PLAN revision/Stage6. Explicit exclusions: old pre-deploy inspection-artifact compatibility and live Site timing. Next after Lena one-head author handoff: fresh full source/blast-radius review before any coordinator CI.
