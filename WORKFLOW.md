@@ -146,3 +146,14 @@ Product discovery завершён до полной концепции-пред
 - Марк завершил independent whole-feature review U1–U6: **HOLD**, но передал **4 воспроизведённых наблюдения**, а не автоматически подтверждённые defects. [Independent review](stages/user-ai/FINAL-INDEPENDENT-REVIEW.md).
 - По owner request **7403613287** Business-Лёва завершил [четыре отдельных qualification verdict](stages/user-ai/FINAL-INDEPENDENT-QUALIFICATION.md): **4/4 current defects, 0 non-defects/future-readiness**. Native PG rollover и controlled action/store cases воспроизведены. Open it verdict ограничен одной однозначной topic-card и существующим selected-value continuation, не general anaphora. Implementation не менялся.
 - Следующая — Business-Мира: один bounded correction package и назначение исполнителя по всем четырём verdict. До нового назначения — no implementation change/CI rerun/Stage 6. Independent HOLD remains unresolved, owner merge blocked.
+
+
+## User AI — independent HOLD / correction assigned
+
+- Frozen base #403: **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.
+- Марк independent review: HOLD with 4 reproduced observations.
+- Business-Лёва mandatory qualification: **4/4 current v1 defects; 0 non-defects; 0 future-readiness**. [Qualification](stages/user-ai/FINAL-INDEPENDENT-QUALIFICATION.md).
+- One aggregate bounded correction package assigned to **Business-Лёва**: [FINAL-INDEPENDENT-CORRECTION.md](stages/user-ai/FINAL-INDEPENDENT-CORRECTION.md).
+- Scope only: midnight budget rollover; ordinary visible reply in topic summary; unique-result `Open it` identity; explicit response-language summary override.
+- No partial handoff, no Stage-6 activation, no Task #1/#3, no unrelated hardening.
+- After one stable corrected #403 head: Business-Мира source/contract/blast-radius review → coordinator runtime if SOURCE-CLEAN → repeat independent whole-feature review by Марк. Owner merge blocked until independent PASS.
