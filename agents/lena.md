@@ -20,6 +20,6 @@ Implementation PR #399 correction base: **`293c6f6075c6db0266fb5e55f6d070b514e53
 
 ## Intermediate author progress
 
-- R4-01 implemented; seven canonical argument operations and regressions added. Intermediate exact #399 head `2289ae4cb01d7e736fa05d09f976c8b3e3f6396d`. Regressions not executed; aggregate self-check pending.
-- R4-02–R4-04 outstanding. Next: R4-02 durable task-progress observation correlation. See [author progress](../stages/FINAL-CORRECTION-8.md#author-progress--r4-01-implemented--aggregate-correction-remains-active).
+- R4-01 and R4-02 implemented; exact intermediate #399 head `34aba5cb89c2ff1acf842e3de4995976107ce3fe`. Regressions added, not executed; aggregate self-check pending.
+- R4-03 and R4-04 outstanding. Next: R4-03 one shared MCP deadline across all initial delivery, poll, recovery and same-ID re-delivery awaits, with safe correlation. See [author progress](../stages/FINAL-CORRECTION-8.md).
 - Лена remains ACTIVE; no handoff, no CI/acceptance, no coordinator gate.
