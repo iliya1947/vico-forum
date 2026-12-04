@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 8 / active author implementation.** R4-01 and R4-02 implemented at intermediate exact head `34aba5cb89c2ff1acf842e3de4995976107ce3fe`; R4-03–R4-04 outstanding. All four remain one aggregate package under **Лена**: [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). No partial handoff or coordinator gate; #399 remains HOLD.
+**ChatGPT-control #399 — Final correction 8 / active author implementation.** R4-01–R4-03 implemented at intermediate exact head `82dbc8507c162e33c944a57dd426d9c8ce0ff9ab`; R4-04 outstanding. All four remain one aggregate package under **Лена**: [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). No partial handoff or coordinator gate; #399 remains HOLD.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** R4-03 common MCP deadline; then R4-04 and full aggregate author self-check per [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). One stable exact #399 head to Mira only after all four corrections. CI/acceptance не запускать; Stage 6 inactive.
+**Следующая — Лена.** R4-04 Overview coverage; then full aggregate author self-check per [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). One stable exact #399 head to Mira only after all four corrections. CI/acceptance не запускать; Stage 6 inactive.
 
 
 ## Независимая финальная проверка
