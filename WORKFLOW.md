@@ -1,27 +1,5 @@
-# WORKFLOW.md — independent whole-feature review active
+# WORKFLOW.md — передача Мире
 
-Implementation #373 open/draft, stable exact:
-**`837f8b15e998cf0306b95d9dd378929450a423c2`**
+**Мира проверяет и классифицирует четыре замечания после независимого HOLD Марка.** Проверен весь P0–P5 в [#373](https://github.com/iliya1947/vico-forum/pull/373) на `837f8b15e998cf0306b95d9dd378929450a423c2`. [Результат проверки и критерии исправления](stages/INDEPENDENT-WHOLE-FEATURE-R2.md).
 
-## Active: Марк — independent whole-feature review
-
-Assignment:
-`stages/INDEPENDENT-WHOLE-FEATURE-R2-TASK.md`.
-
-Review the complete assembled P0–P5 implementation independently against the current repository, project contracts and canonical PLAN.
-
-The initial review context is intentionally neutral: prior agent findings/corrections/coordinator conclusions are not review premises. Mark establishes PASS/HOLD from the current exact source and behavior.
-
-Required handoff:
-- one completed whole-feature review of the full assigned scope;
-- all confirmed current-task findings consolidated, not returned piecemeal;
-- external current-Stage and future-only observations separated from current-task blockers;
-- no implementation changes;
-- report in `stages/INDEPENDENT-WHOLE-FEATURE-R2.md`;
-- exact reviewed head remains `837f8b15e998cf0306b95d9dd378929450a423c2`.
-
-After Mark handoff:
-- PASS → Mira verifies handoff integrity and prepares owner merge step;
-- HOLD → Mira verifies/classifies the complete package before any correction assignment.
-
-Leva STOP. Lena STOP. Mira waits for Mark result. No merge/deploy/P6 now. Service #369 never merges.
+Марк STOP. Лёва и Лена ожидают назначения. Мира сначала проверяет полный пакет, затем определяет исправления и исполнителя. После исправлений следуют самопроверка автора, новый coordinator cycle и независимая проверка нового стабильного SHA. Для merge владельцем требуется independent PASS. Фактический Pages проверяется в P6. Служебный #369 остаётся каналом передачи.
