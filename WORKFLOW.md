@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 9 / COORDINATOR PASS.** Stable exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`; source/blast-radius review clean, CI `47319514203` final SUCCESS, 21/21 applicable acceptance SUCCESS, Forum-control `47321608395` SUCCESS, SA08 `47321608305` SUCCESS, labels cleared. Initial checks attempt had one unrelated unchanged visibility-pending timeout; one targeted same-head failed-job rerun passed, with no source/head change. [Correction/runtime evidence](stages/FINAL-CORRECTION-9.md#coordinator-runtime--coordinator-pass). Stage 6 inactive.
+**ChatGPT-control #399 — independent whole-feature review 5 assigned.** Frozen exact head `db4abecdb5a3bf0fe111a040219bea859ae10982`; coordinator cycle complete. Марк назначен на fresh independent review всего A–I без переиспользования прежних findings как verdict. [Review task](stages/FINAL-INDEPENDENT-REVIEW-5.md). Implementation frozen; Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Оформить нейтральный repeat independent whole-feature review для Марка на том же frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`. Implementation до independent verdict не менять. Stage 6 inactive.
+**Следующая — Марк (ChatGPT-control).** Выполнить [independent whole-feature review 5](stages/FINAL-INDEPENDENT-REVIEW-5.md) на frozen #399 `db4abecdb5a3bf0fe111a040219bea859ae10982` и вернуть один aggregate Independent PASS/HOLD. Implementation/CI/acceptance не менять и не запускать.
 
 
 ## Независимая финальная проверка
@@ -197,3 +197,6 @@ Product discovery завершён до полной концепции-пред
 
 
 68. Final correction 9 coordinator runtime gate on #399 exact `db4abecdb5a3bf0fe111a040219bea859ae10982`: **COORDINATOR PASS**. CI `47319514203` final SUCCESS. Database SUCCESS closes FC9-02; pinned TypeScript 5.9.3 typecheck SUCCESS closes FC9-01. Initial checks job had one unrelated timeout in unchanged `app/admin/visibility-pending.test.tsx`; test + both visibility forms are byte-identical to current main and prior green `293c6f...`, where the same file passed 5/5. One targeted same-head rerun of the failed checks job succeeded; no code/head change and no second rerun. Acceptance then ran once: 21/21 applicable SUCCESS + Manual PR controls SUCCESS, expected opposite-label CI SKIPPED, 0 failures/active. Forum-control `47321608395` and SA08 `47321608305` SUCCESS. Labels empty, head unchanged. Next separate gate: neutral repeat independent whole-feature review by Mark on the same exact head.
+
+
+69. Independent whole-feature review 5 assigned to Марк on frozen #399 exact `db4abecdb5a3bf0fe111a040219bea859ae10982`, current main `973f808146b25559d1f1f04fb8b51bf538dbebe8`. Assignment is deliberately neutral and requires a fresh whole-feature A–I review against current contracts/source; prior findings/corrections/coordinator conclusions are not supplied as the expected answer. Mark is non-author of the implementation/corrections on this head. Implementation frozen; no CI/acceptance/Stage6 action by reviewer. Next after Mark's complete aggregate verdict: Mira verification/routing.
