@@ -542,17 +542,17 @@ describe("Stage C read and preparation contracts", () => {
     const at = "2026-12-03T00:00:00.000Z";
     let recording: "available" | "unavailable" = "available";
     let crowded = false;
-    const base = () => ({ schemaVersion: 1 as const, source: "database" as const,
-      quality: "measured" as const, observedAt: at, values: { count: "7" }, recording,
-      coverageFrom: null, lastObservedAt: null });
+    const measured = () => ({ source: "database" as const, quality: "measured" as const,
+      values: { count: "7" }, coverageFrom: null, lastObservedAt: null });
+    const base = () => ({ ...measured(), schemaVersion: 1 as const, observedAt: at, recording });
     const originalSystemFactory = ownerSystem.createHyperdriveOwnerSystem;
-    const system = vi.spyOn(ownerSystem, "createHyperdriveOwnerSystem").mockImplementation((...args) => ({
+    const system = vi.spyOn(ownerSystem, "createHyperdriveOwnerSystem").mockImplementation((...args): ReturnType<typeof originalSystemFactory> => ({
       ...originalSystemFactory(...args),
       readSa02Current: async () => ({ observedAt: at, recording, monitors: [
-        { ...base(), key: "accounts.users" }, { ...base(), key: "security.auth" },
+        { ...measured(), key: "accounts.users" }, { ...measured(), key: "security.auth" },
       ] }),
       readNativeCurrent: async area => ({ observedAt: at, recording: "available", monitors: [
-        { ...base(), key: NATIVE_MONITORS[area][0], capability: "available", enabled: true },
+        { ...measured(), schemaVersion: 1, key: NATIVE_MONITORS[area][0], capability: "available", enabled: true, recording },
       ] }),
       readTaskCurrent: async () => ({ ...base(), monitorKey: "background.translation" }),
     }));
@@ -600,19 +600,23 @@ describe("Stage C read and preparation contracts", () => {
           generationEnabled: false, generationAdmissionWired: false, providerWired: false, enqueuerWired: false, consumerWired: false,
         } });
       const cases = [
-        ["accounts", "accounts"], ["security", "security"],
-        ["forum", "forum.monitors.0"], ["administration", "administration.monitors.0"],
-        ["moderation", "moderation.monitors.0"], ["notifications", "notifications.monitors.0"],
-        ["background", "background"], ["localization", "localization.monitors.0"],
-        ["files", "files.monitors.0"], ["data", "data.monitors.2"], ["integrations", "integrations.database"],
+        ["accounts", "accounts", "accounts.monitors.0"], ["security", "security", "security.monitors.0"],
+        ["forum", "forum.monitors.0", "forum.monitors.0"], ["administration", "administration.monitors.0", "administration.monitors.0"],
+        ["moderation", "moderation.monitors.0", "moderation.monitors.0"], ["notifications", "notifications.monitors.0", "notifications.monitors.0"],
+        ["background", "background", "background"], ["localization", "localization.monitors.0", "localization.monitors.0"],
+        ["files", "files.monitors.0", "files.monitors.0"], ["data", "data.monitors.2", "data.monitors.2"],
+        ["integrations", "integrations.database", "integrations.database"],
       ] as const;
       for (const state of ["available", "unavailable"] as const) {
         recording = state;
-        for (const [area, path] of cases) {
+        for (const [area, recordingPath, valuesPath] of cases) {
           const result = await reader.read(`read_monitor_${area}`, {}, grant);
           expect(result).toMatchObject({ status: "read-ok", result: {
             coverage: state === "available" ? "complete" : "partial",
-            projection: { area, measures: expect.arrayContaining([{ path: path + ".recording", value: state }]) },
+            projection: { area, measures: expect.arrayContaining([
+              { path: recordingPath + ".recording", value: state },
+              { path: valuesPath + ".values.count", value: "7" },
+            ]) },
           } });
         }
       }
