@@ -81,3 +81,16 @@ Stable #399 exact **`db4abecdb5a3bf0fe111a040219bea859ae10982`**; base `f72d072f
 
 **Handoff:** Мира — fresh whole-feature source/blast-radius review stable #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`; then applicable CI only after SOURCE-CLEAN, acceptance only after CI SUCCESS, independent review after coordinator PASS.
 
+
+
+## Coordinator source/blast-radius review — SOURCE-CLEAN
+
+Reviewed stable #399 exact **`db4abecdb5a3bf0fe111a040219bea859ae10982`** against current main **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**. Main moved from the correction base only by the already-recorded `AGENT_LOGIC_ERRORS.md` entry; project/code contracts are unchanged.
+
+1. **FC9-01 PASS.** The only R4-04 correction is a contextual `OwnerOverview["terminalCoverage"][]` variable. It matches the native discriminated union exactly: measured/limited keeps string-valued coverage with non-null observedAt; unavailable keeps `observedAt:null` and `Record<string, never>`. No cast, `any`, production type change or assertion weakening was introduced. The current project still pins TypeScript 5.9.3.
+2. **FC9-02 PASS.** The two manual Stage-D persisted-manifest constructors now canonicalize their forum-specific arguments before digest/persistence, matching production inspection semantics and the immutable decoder check. Raw padded visibility/Help inputs still reach the independent native web path; parity, no-op/version, History, notification and replay assertions remain intact.
+3. **Reverse-consumer census complete.** All current #399 test/fixture source consumers were re-scanned by artifact/manifest/type patterns, not filename assumptions. Stage E positive forum manifests are already canonical and its raw forms are intentional decoder-negative tests; Stage G direct manifest builder is account-only; Stage H uses real preflight; Stage I derives steps from real native inspection; structureTask already applies the structure normalizer; Move helper uses canonical visibility literals and has no affected raw field. No second current-task mismatch was confirmed.
+4. Exact correction delta from `f72d072f...` is only the two intended test files. R4-01–R4-04 production implementation, FC5–FC7, auth/grant/replay/privacy/deadline paths are byte-identical to the predecessor.
+5. No migrations, dependencies, public contracts, production bindings, secrets or Stage-6 state changed.
+
+**Verdict: SOURCE-CLEAN.** No coordinator CI/acceptance was run in this review step. Next separate gate: one coordinator `run:ci` on the unchanged exact head; `run:acceptance` only after CI SUCCESS and exact-head recheck.
