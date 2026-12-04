@@ -136,3 +136,15 @@ Implementation #399 stable exact `50d787685748c40a881979b7ced53b3330f1306e` (one
 - #399 head повторно проверен неизменным.
 
 Итог: **SOURCE-CLEAN**, открытых current-task source findings нет. GitHub CI/browser/connected acceptance на этом corrected head ещё не запускались. Следующий отдельный gate — coordinator runtime на том же exact head. Если Forum-control снова проявит registered→unaccepted failure, не выполнять дополнительный blind rerun; сначала собрать bounded secret-safe per-hop transport evidence. Stage 6 inactive.
+
+
+## Coordinator runtime — HOLD / FC7-01
+
+Exact head `50d787685748c40a881979b7ced53b3330f1306e`.
+
+- Main CI `47237811619`: SUCCESS.
+- Primary 21 applicable acceptance: 20 SUCCESS, Forum-control `47237829431` FAILURE.
+- Delayed label events produced a redundant duplicate wave; Forum-control `47238043463` independently failed at the same later assertion.
+- FC6 protocol correction is no longer the current failure point: both attempts pass R3/R2 markers and complete the observed GitHub request→webhook 202→receipt→verify cycles through the failing region.
+- New deterministic blocker is FC7-01, documented in [FINAL-CORRECTION-7](FINAL-CORRECTION-7.md): FC4 changed an ordinary page replay expectation from stale to denied even though only its emitted attachment continuation becomes denied after Hide.
+- Production/domain defect not confirmed. No additional test trigger/rerun initiated after blocker confirmation. Stage 6 inactive.
