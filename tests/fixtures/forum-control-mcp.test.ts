@@ -5,8 +5,7 @@ import { callConnectedForumControl, type FixtureTransport } from "./forum-contro
 import { adminOverviewDescriptor } from "../../app/forum-control/overview-tool-contract";
 import { connectedReadDescriptors, requestStatusDescriptor } from "../../app/forum-control/task-tool-contract";
 import { isReadTransportRequest, isValidReadRequestArguments } from "../../app/forum-control/transport-wire.server";
-import { writeToolDescriptor } from "../../app/forum-control/write-tool-contract";
-import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
+import { forumControlScopes, writeToolDescriptor } from "../../app/forum-control/write-tool-contract";
 import {
   isValidReadToolInput, readToolNames, isReadToolName, isValidPrepareTaskInput,
 } from "../../app/forum-control/read-tool-contract";
