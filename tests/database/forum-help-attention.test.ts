@@ -259,4 +259,82 @@ describe("Help moderator attention queue", () => {
     const mixed = await forum.readHelpAttentionCases("mixed", all);
     expect(mixed.cases.filter(({ topicId }) => topicId === "unanswered")).toHaveLength(53);
   });
+
+  it("pages both Needs review sources in one bounded database result even on late pages", async () => {
+    const base = Date.parse("2026-10-10T00:00:00.000Z");
+    const createSolved = async (id: string, review: boolean) => {
+      await forum.createTopicWithInitialPost({
+        id, sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID, authorId: "author",
+        titleRevision: { id: id + "-title", originalContent: id, sourceLocale: "en" },
+        initialPost: { id: id + "-question", topicId: id, authorId: "author",
+          bodyRevision: { id: id + "-question-body", originalContent: "Question", sourceLocale: "en" } },
+      });
+      await forum.createPost({ id: id + "-answer", topicId: id, authorId: "manager",
+        bodyRevision: { id: id + "-answer-body", originalContent: "Answer", sourceLocale: "en" } });
+      await forum.selectBestAnswer(id, id + "-answer", "author");
+      await forum.markTopicSolved(id, "author");
+      if (review) await forum.setHelpSolutionModeration(id, "needs-review", null, "manager", id + "-answer");
+    };
+    await createSolved("bounded-signals", false);
+    await createSolved("bounded-review-early", true);
+    await createSolved("bounded-review-late", true);
+    await createSolved("bounded-hidden-review", true);
+    const statuses = [
+      { id: "review-answer", time: 0 },
+      { id: "bounded-review-early-answer", time: 49 },
+      { id: "bounded-review-late-answer", time: 1000 },
+    ];
+    for (const { id, time } of statuses) {
+      await client.query("update forum_posts set created_at=$1 where id=$2", [new Date(base + time), id]);
+    }
+    await client.query(`update forum_posts set is_hidden=true,visibility_version=1,visibility_changed_at=now()
+      where id='bounded-hidden-review-answer'`);
+    await client.query(`
+      insert into "user" (id, name, email, email_verified, created_at, updated_at)
+      select 'review-batch-person-' || n, 'Review person ' || n, 'review-batch-person-' || n || '@example.test', true, now(), now()
+      from generate_series(0,1050) n
+    `);
+    await client.query(`
+      insert into forum_help_signals (id,kind,topic_id,target_post_id,submitted_by_user_id,explanation,created_at)
+      select 'review-batch-signal-' || n,'needs-review','bounded-signals','bounded-signals-answer',
+        'review-batch-person-' || n,'Please review', $1::timestamptz + n * interval '1 millisecond'
+      from generate_series(0,1050) n
+    `, [new Date(base)]);
+    // Hidden selected-answer rows must not enter either source.
+    await client.query(`insert into forum_help_signals
+      (id,kind,topic_id,target_post_id,submitted_by_user_id,explanation,created_at)
+      values ('bounded-hidden-signal','needs-review','bounded-hidden-review','bounded-hidden-review-answer','reporter','Hidden',$1)`,
+      [new Date(base)]);
+    const expected = [
+      ...statuses.map(({id,time}) => ({ id, type: "review-status", time })),
+      ...Array.from({ length: 1051 }, (_, i) => ({ id: "review-batch-signal-" + i, type: "signal", time: i })),
+    ].sort((a,b) => a.time - b.time || (a.type + ":" + a.id).localeCompare(b.type + ":" + b.id, "en"));
+    const queries: { query: string; params: unknown[] }[] = [];
+    const loggedForum = new DrizzleForumRepository(drizzle(client, {
+      logger: { logQuery(query, params) { queries.push({ query, params }); } },
+    }), { cooldownMs: 5000, now: () => new Date(clock += 5001) }, historicalForumMeasureAdmission);
+    for (const page of [0, 1, 19, 20, 21, 22, 10000]) {
+      queries.length = 0;
+      const result = await loggedForum.readHelpAttentionCases("needs-review", all, page);
+      expect(result.page).toBe(page);
+      expect(result.hasMore).toBe(expected.length > (page + 1) * 50);
+      expect(result.cases.map(({ id, type, createdAt }) => ({ id, type, time: createdAt.getTime() - base })))
+        .toEqual(expected.slice(page * 50, (page + 1) * 50));
+      expect(queries).toHaveLength(1);
+      expect(queries[0].query).toMatch(/union all/i);
+      expect(queries[0].query).toMatch(/limit\s+\$\d+\s+offset\s+\$\d+/i);
+      expect(queries[0].params.slice(-2)).toEqual([51, page * 50]);
+      for (const item of result.cases) {
+        expect(item.createdAt).toBeInstanceOf(Date);
+        if (item.type === "signal") {
+          expect(item.submittedByName).toMatch(/^Review person /);
+          expect(item.targetPostId).toBe("bounded-signals-answer");
+        } else {
+          expect(item).toMatchObject({ kind: "review-status", submittedByUserId: null, submittedByName: null,
+            explanation: null, targetPostId: item.id, original: null });
+        }
+      }
+    }
+    expect((await loggedForum.readHelpAttentionCases("needs-review", { signalKinds: ["duplicate"], appeals: true }, 20)).cases).toEqual([]);
+  });
 });

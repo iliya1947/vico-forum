@@ -8,6 +8,8 @@ import { scopedReadCursor } from "./read-cursor.server";
 import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
 import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, createCanonicalReads } from "./canonical-reads.server";
 import * as ownerOverview from "../../db/hyperdrive-owner-overview";
+import * as ownerSystem from "../../db/hyperdrive-owner-system";
+import * as attachmentStore from "../../db/hyperdrive-forum-attachments";
 import type { OwnerOverview } from "../../db/owner-overview-catalog";
 import { createPreflight } from "./preflight.server";
 import { emptyComplaintPreparation } from "../../db/complaint-command";
@@ -111,8 +113,8 @@ describe("Stage C read and preparation contracts", () => {
     }));
     const history = vi.spyOn(reader.queue, "readHistoryTimeline").mockImplementation(async (_actor, caseId, page) => ({
       ...meta(page, 600003), caseId, resolvedAt: at, outcome: "confirmed",
-      events: [{ id: "event-" + page, kind: "submitted", createdAt: at, moderatorName: null,
-        reason: "spam", explanation: null, noteBody: null, decisionOutcome: null, reasoning: null,
+      events: [{ id: "event-" + page, kind: page === 2 ? "decided" : "submitted", createdAt: at, moderatorName: null,
+        reason: "spam", explanation: null, noteBody: null, decisionOutcome: page === 2 ? "confirmed" : null, reasoning: null,
         priorityOverride: null, appealArgument: null, appealSide: null, appealOrdinal: null,
         appealOutcome: null, appealReasoning: null, reporterName: null, reporterId: null,
         appellantName: null, appellantId: null }],
@@ -184,6 +186,13 @@ describe("Stage C read and preparation contracts", () => {
           expect(await reader.read(name, bad, grant)).toMatchObject({ status: "conflict" });
         }
         expect(native).toHaveBeenCalledTimes(4);
+      }
+
+      for (const page of [1, 2, 3, max]) {
+        const result = await readPage("read_complaint_history", { caseId: "case", page });
+        expect(result.projection).toMatchObject({ caseId: "case", outcome: "confirmed", resolvedAt: timestamp,
+          page, events: [{ decisionOutcome: page === 3 ? "confirmed" : null }] });
+        expect((await readPage("read_complaint_history", { caseId: "case", page })).projection).toEqual(result.projection);
       }
 
       const sections = ["reports", "notes", "evidence", "context"] as const;
@@ -365,6 +374,15 @@ describe("Stage C read and preparation contracts", () => {
           { path: "overview.recording", value: "unavailable" },
         ]),
       } } });
+      readCurrent.mockResolvedValueOnce({ ...native, recording: "unavailable" });
+      expect(await reader.read("read_super_admin_overview", {}, grant)).toMatchObject({
+        status: "read-ok", result: { coverage: "partial", projection: {
+          recentUnavailable: false, sampleCoverageUnavailable: false, measures: expect.arrayContaining([
+            { path: "overview.recording", value: "unavailable" },
+            { path: "overview.figures.0.figures.0.value", value: "0" },
+          ]),
+        } },
+      });
       const terminalCoverageCases: OwnerOverview["terminalCoverage"][] = [
         { status: "limited", observedAt: at, values: { missing: "1" } },
         { status: "unavailable", observedAt: null, values: {} },
@@ -383,11 +401,131 @@ describe("Stage C read and preparation contracts", () => {
       expect(await reader.read("read_super_admin_overview", {}, grant)).toMatchObject({
         status: "read-ok", result: { coverage: "partial", projection: { recentUnavailable: false, sampleCoverageUnavailable: false } },
       });
-      expect(readCurrent).toHaveBeenCalledTimes(8);
+      expect(readCurrent).toHaveBeenCalledTimes(9);
       expect(await reader.read("read_super_admin_overview", {}, { ...grant, userId: "other" })).toMatchObject({ status: "denied" });
-      expect(readCurrent).toHaveBeenCalledTimes(8);
+      expect(readCurrent).toHaveBeenCalledTimes(9);
       expect(projectRead(readProjections.read_monitor_system, { area: "system", recentUnavailable: true, sampleCoverageUnavailable: true }).projection)
         .toEqual({ area: "system" });
+    } finally { adapter.mockRestore(); }
+  });
+
+  it("preserves permitted Forum and Help semantics without copying private identity or hidden content", () => {
+    const topic = projectRead(readProjections.read_topic, {
+      id: "topic", authorName: "Deleted user", authorIdentityKind: "deleted", authorId: "private",
+      duplicateOf: { id: "", title: "", unavailable: true, hiddenOriginalId: "private" },
+      posts: [
+        { id: "post", authorName: "Deleted user", authorIdentityKind: "deleted", authorId: "private",
+          solutionModerationStatus: "outdated", solutionOutdatedReason: null, solutionOutdatedReasonKind: "best-answer-replaced" },
+        { id: "hidden", kind: "hidden", parentPostId: "post" },
+      ],
+    });
+    expect(topic.projection).toEqual({
+      id: "topic", authorName: "Deleted user", authorIdentityKind: "deleted",
+      duplicateOf: { id: "", title: "", unavailable: true },
+      posts: [
+        { id: "post", authorName: "Deleted user", authorIdentityKind: "deleted", solutionModerationStatus: "outdated",
+          solutionOutdatedReason: null, solutionOutdatedReasonKind: "best-answer-replaced" },
+        { id: "hidden", kind: "hidden", parentPostId: "post" },
+      ],
+    });
+    const visible = { id: "original", title: "long".repeat(3000) };
+    const minimum = projectRead(readProjections.read_topic, { duplicateOf: { ...visible, title: "" } }).projection;
+    expect(projectRead(readProjections.read_topic, { duplicateOf: visible }, jsonByteLength(minimum)))
+      .toEqual({ projection: minimum, partial: true });
+    expect(projectRead(readProjections.search_topics, { items: [
+      { id: "active", authorName: "Deleted user" },
+      { id: "inactive", authorName: "Deleted user", authorIdentityKind: "deleted", authorId: "private" },
+    ] }).projection).toEqual({ items: [
+      { id: "active", authorName: "Deleted user" },
+      { id: "inactive", authorName: "Deleted user", authorIdentityKind: "deleted" },
+    ] });
+    expect(projectRead(readProjections.read_attention_signals, { cases: [
+      { id: "signal", type: "signal", submittedByName: "Reporter", submittedByUserId: "private" },
+      { id: "appeal", type: "appeal", submittedByName: "Appellant", submittedByUserId: "private" },
+      { id: "status", type: "review-status", submittedByName: null, submittedByUserId: null },
+    ] }).projection).toEqual({ cases: [
+      { id: "signal", type: "signal", submittedByName: "Reporter" },
+      { id: "appeal", type: "appeal", submittedByName: "Appellant" },
+      { id: "status", type: "review-status", submittedByName: null },
+    ] });
+  });
+
+  it("does not advertise numeric queue continuations past native limits", async () => {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const secret = "capped-queues-test";
+    const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
+      ownerUserId: grant.userId, cursorSecret: secret });
+    const permission = vi.spyOn(reader.authorization, "forUser").mockReturnValue({
+      has: async () => true, resolve: async () => { throw Error("unexpected authorization snapshot"); },
+    });
+    let hasMore = true;
+    const signals = vi.spyOn(reader.forum, "readHelpAttentionCases").mockImplementation(async (_group, _visibility, page = 0) =>
+      ({ page, cases: [], hasMore }));
+    const measures = vi.spyOn(reader.measures, "adminPendingAppeals").mockImplementation(async (_actor, page = 0) =>
+      ({ appeals: [], nextPage: hasMore ? page + 1 : null }));
+    const securityRead = vi.fn(async (page: number) => ({ page, events: [], hasMore }));
+    const originalAttachmentFactory = attachmentStore.createHyperdriveForumAttachmentStore;
+    const security = vi.spyOn(attachmentStore, "createHyperdriveForumAttachmentStore").mockImplementation((...args) =>
+      ({ ...originalAttachmentFactory(...args), readSecurityAttachmentEvents: securityRead }));
+    try {
+      for (const [name, max] of [["read_attention_signals", 10000], ["read_attention_security", 10000],
+        ["list_measures", 1000]] as const) {
+        hasMore = true;
+        const codec = await scopedReadCursor(secret, [name, grant.id, {}]);
+        const cursor = await codec.encode(max - 1);
+        const previous = await reader.read(name, { cursor }, grant);
+        if (previous.status !== "read-ok") throw Error("Expected adjacent queue page");
+        expect(previous.result).toMatchObject({ coverage: "complete", projection: {
+          pageLimitReached: false, ...(name === "list_measures" ? { nextPage: max } : { page: max - 1, hasMore: true }),
+        } });
+        expect(await codec.decode(previous.result.nextCursor)).toBe(max);
+        const finalArgs = { cursor: previous.result.nextCursor };
+        const endProjection = name === "list_measures" ? { nextPage: null } : { page: max, hasMore: false };
+        expect(await reader.read(name, finalArgs, grant)).toMatchObject({ status: "read-ok", result: {
+          coverage: "partial", nextCursor: null, projection: { ...endProjection, pageLimitReached: true },
+        } });
+        hasMore = false;
+        expect(await reader.read(name, finalArgs, grant)).toMatchObject({ status: "read-ok", result: {
+          coverage: "complete", nextCursor: null, projection: { ...endProjection, pageLimitReached: false },
+        } });
+        expect(await reader.read(name, { cursor: await codec.encode(max + 1) }, grant)).toMatchObject({ status: "conflict" });
+      }
+      expect(signals.mock.calls.map(call => call[2])).toEqual([9999, 10000, 10000]);
+      expect(securityRead.mock.calls.map(call => call[0])).toEqual([9999, 10000, 10000]);
+      expect(measures.mock.calls.map(call => call[1])).toEqual([999, 1000, 1000]);
+    } finally {
+      permission.mockRestore(); signals.mockRestore(); measures.mockRestore(); security.mockRestore();
+    }
+  });
+
+  it("preserves successful System measurements while reporting failed recording as partial", async () => {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const originalFactory = ownerSystem.createHyperdriveOwnerSystem;
+    const at = "2026-12-03T00:00:00.000Z";
+    const readSystem = vi.fn<ReturnType<typeof originalFactory>["readSystem"]>();
+    const adapter = vi.spyOn(ownerSystem, "createHyperdriveOwnerSystem").mockImplementation((...args) =>
+      ({ ...originalFactory(...args), readSystem }));
+    try {
+      const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
+        ownerUserId: grant.userId, cursorSecret: "monitor-recording-test" });
+      for (const recording of ["available", "unavailable"] as const) {
+        readSystem.mockResolvedValueOnce({ recording, observedAt: at, monitors: [{
+          key: "system.dependencies", source: "database", quality: "measured", values: { databaseVersion: "17" },
+          coverageFrom: null, lastObservedAt: null,
+        }] });
+        expect(await reader.read("read_monitor_system", {}, grant)).toMatchObject({ status: "read-ok", result: {
+          coverage: recording === "available" ? "complete" : "partial", nextCursor: null,
+          projection: { area: "system", measures: expect.arrayContaining([
+            { path: "system.recording", value: recording },
+            { path: "system.monitors.0.values.databaseVersion", value: "17" },
+            { path: "system.monitors.0.coverageFrom", value: null },
+          ]) },
+        } });
+      }
     } finally { adapter.mockRestore(); }
   });
 

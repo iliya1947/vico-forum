@@ -10,11 +10,13 @@ const pagedComplaints = new Set<ReadToolName>([
   "list_complaint_cases", "list_resolved_complaints", "read_complaint_history", "list_pending_complaint_appeals",
   "read_complaint_review", "read_complaint_appeal",
 ]);
+const cappedCursorQueues = new Set<ReadToolName>(["read_attention_signals", "read_attention_security", "list_measures"]);
 const adminReads = (Object.keys(readProjections) as Exclude<ReadToolName, "read_admin_overview">[]).map(name =>
   readToolDescriptor(name, name === "read_topic" ?
     "Read the forum topic projection. Follow nextCursor until null. A post repeated at the start of a continuation page contains the next slice of its attachments, not another post; combine by post ID and append those attachment identities. If a continuation is rejected because the post changed or became hidden, restart the topic read." :
     "Read the forum " + name.replace(/^(read|list|inspect)_/, "").replaceAll("_", " ") + " projection." +
-      (pagedComplaints.has(name) ? " Complaint page numbers (including reports, notes, evidence and context) are one-based, default 1. Use the returned page number for the same page and page + 1 when hasMore is true. pageLimitReached means further records exist beyond the native page limit; totals remain independent. Concurrent changes may move records between pages." : ""),
+      (pagedComplaints.has(name) ? " Complaint page numbers (including reports, notes, evidence and context) are one-based, default 1. Use the returned page number for the same page and page + 1 when hasMore is true. pageLimitReached means further records exist beyond the native page limit; totals remain independent. Concurrent changes may move records between pages." : "") +
+      (cappedCursorQueues.has(name) ? " Follow nextCursor until null. pageLimitReached means further records exist beyond the native page limit; coverage is partial and no further cursor is issued." : ""),
     projectionSchema(readProjections[name])));
 const inspections = inspectionToolNames.map(name => inspectionToolDescriptor(name.slice(8) as WriteToolName));
 

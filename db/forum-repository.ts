@@ -3955,9 +3955,8 @@ export class DrizzleForumRepository {
         ))
         .groupBy(forumHelpSignals.topicId)
         .having(gt(count(), 1));
-    const readSignals = async (selected: HelpSignalKind[], limit?: number, skip = 0, topicIds?: string[], mixedOnly = false) => {
-      if (!selected.length || (topicIds && !topicIds.length)) return [] as ForumAttentionQueueCase[];
-      const query = this.database.select({
+    const signalQuery = (selected: HelpSignalKind[], topicIds?: string[], mixedOnly = false) =>
+      this.database.select({
         id: forumHelpSignals.id, kind: forumHelpSignals.kind,
         topicId: forumHelpSignals.topicId,
         topicTitle: forumTopicTitleRevisions.originalContent,
@@ -3984,18 +3983,29 @@ export class DrizzleForumRepository {
           or(isNull(forumHelpSignals.targetPostId), eq(signalTarget.isHidden, false)),
           mixedOnly ? inArray(forumHelpSignals.topicId, mixedTopics()) :
             topicIds ? inArray(forumHelpSignals.topicId, topicIds) : undefined,
-        )).orderBy(asc(forumHelpSignals.createdAt), asc(forumHelpSignals.id))
-        .$dynamic();
+        ));
+    type AttentionRow = {
+      id: string; kind: string; topicId: string; topicTitle: string;
+      targetPostId: string | null; originalId: string | null; originalTitle: string | null;
+      submittedByUserId: string | null; submittedByName: string | null;
+      explanation: string | null; createdAt: Date | string;
+    };
+    const mapCase = (row: AttentionRow): ForumAttentionQueueCase => ({
+      type: row.kind === "review-status" ? "review-status" : "signal",
+      id: row.id, kind: row.kind as HelpSignalKind | "review-status",
+      topicId: row.topicId, topicTitle: row.topicTitle,
+      submittedByUserId: row.submittedByUserId, submittedByName: row.submittedByName,
+      explanation: row.explanation, createdAt: row.createdAt instanceof Date ? row.createdAt : new Date(row.createdAt),
+      targetPostId: row.targetPostId,
+      original: row.originalId && row.originalTitle
+        ? { id: row.originalId, title: row.originalTitle } : null,
+    });
+    const readSignals = async (selected: HelpSignalKind[], limit?: number, skip = 0, topicIds?: string[], mixedOnly = false) => {
+      if (!selected.length || (topicIds && !topicIds.length)) return [] as ForumAttentionQueueCase[];
+      const query = signalQuery(selected, topicIds, mixedOnly)
+        .orderBy(asc(forumHelpSignals.createdAt), asc(forumHelpSignals.id)).$dynamic();
       const rows = await (limit === undefined ? query : query.limit(limit).offset(skip));
-      return rows.map((row): ForumAttentionQueueCase => ({
-        type: "signal", id: row.id, kind: row.kind as HelpSignalKind,
-        topicId: row.topicId, topicTitle: row.topicTitle,
-        submittedByUserId: row.submittedByUserId, submittedByName: row.submittedByName,
-        explanation: row.explanation, createdAt: row.createdAt,
-        targetPostId: row.targetPostId,
-        original: row.originalId && row.originalTitle
-          ? { id: row.originalId, title: row.originalTitle } : null,
-      }));
+      return rows.map(mapCase);
     };
 
     if (group === "mixed") {
@@ -4067,40 +4077,45 @@ export class DrizzleForumRepository {
       return { cases: rows.slice(0, pageSize), hasMore: rows.length > pageSize, page };
     }
 
-    // A moderator-assigned status is not a user signal. Both work sources
-    // remain distinct despite sharing the Needs review navigation group.
-    const countThroughPage = offset + pageSize + 1;
-    const [signals, reviewRows] = await Promise.all([
-      readSignals(["needs-review"], countThroughPage),
-      this.database.select({
-        id: forumPosts.id, topicId: forumTopics.id,
-        topicTitle: forumTopicTitleRevisions.originalContent,
-        createdAt: forumPosts.createdAt,
-      }).from(forumTopics)
-        .innerJoin(forumPosts, eq(forumPosts.id, forumTopics.bestAnswerPostId))
-        .innerJoin(forumTopicTitleRevisions, eq(forumTopicTitleRevisions.id, forumTopics.currentTitleRevisionId))
-        .where(and(
-          eq(forumTopics.sectionId, HELP_SOLUTIONS_SERVICE_SECTION_ID),
-          eq(forumTopics.isHidden, false),
-          eq(forumPosts.isHidden, false),
-          eq(forumTopics.isSolved, true),
-          eq(forumPosts.solutionModerationStatus, "needs-review"),
-        )).orderBy(asc(forumPosts.createdAt), asc(forumPosts.id))
-        .limit(countThroughPage),
-    ]);
-    const cases: ForumAttentionQueueCase[] = [
-      ...signals,
-      ...reviewRows.map((row): ForumAttentionQueueCase => ({
-        type: "review-status", id: row.id, kind: "review-status",
-        topicId: row.topicId, topicTitle: row.topicTitle,
-        submittedByUserId: null, submittedByName: null,
-        explanation: null, createdAt: row.createdAt,
-        targetPostId: row.id, original: null,
-      })),
-    ];
-    cases.sort(compare);
-    return { cases: cases.slice(offset, offset + pageSize),
-      hasMore: cases.length > offset + pageSize, page };
+    // A moderator-assigned status is not a user signal. Page the combined
+    // ordered set in one PostgreSQL snapshot before transferring any rows.
+    // The old merge compared JS Date milliseconds, then case type and ID.
+    // Native post/signal IDs are server-generated lowercase UUIDs; byte order
+    // preserves their tie order without requiring an ICU database collation.
+    const reviewQuery = this.database.select({
+      id: forumPosts.id, kind: sql<string>`'review-status'::text`,
+      topicId: forumTopics.id, topicTitle: forumTopicTitleRevisions.originalContent,
+      targetPostId: forumPosts.id, originalId: sql<string | null>`null::text`,
+      originalTitle: sql<string | null>`null::text`, submittedByUserId: sql<string | null>`null::text`,
+      submittedByName: sql<string | null>`null::text`, explanation: sql<string | null>`null::text`,
+      createdAt: forumPosts.createdAt,
+    }).from(forumTopics)
+      .innerJoin(forumPosts, eq(forumPosts.id, forumTopics.bestAnswerPostId))
+      .innerJoin(forumTopicTitleRevisions, eq(forumTopicTitleRevisions.id, forumTopics.currentTitleRevisionId))
+      .where(and(
+        eq(forumTopics.sectionId, HELP_SOLUTIONS_SERVICE_SECTION_ID),
+        eq(forumTopics.isHidden, false),
+        eq(forumPosts.isHidden, false),
+        eq(forumTopics.isSolved, true),
+        eq(forumPosts.solutionModerationStatus, "needs-review"),
+      ));
+    const rows = await this.database.execute<AttentionRow & Record<string, unknown>>(sql`
+      with cases(id,kind,topic_id,topic_title,target_post_id,original_id,original_title,
+        submitted_by_user_id,submitted_by_name,explanation,created_at) as (
+        ${signalQuery(["needs-review"])}
+        union all
+        ${reviewQuery}
+      )
+      select id,kind,topic_id as "topicId",topic_title as "topicTitle",target_post_id as "targetPostId",
+        original_id as "originalId",original_title as "originalTitle",
+        submitted_by_user_id as "submittedByUserId",submitted_by_name as "submittedByName",
+        explanation,to_char(created_at at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "createdAt"
+      from cases
+      order by date_trunc('milliseconds',created_at), case when kind='review-status' then 0 else 1 end,
+        id collate "C"
+      limit ${pageSize + 1} offset ${offset}
+    `);
+    return { cases: rows.rows.slice(0, pageSize).map(mapCase), hasMore: rows.rows.length > pageSize, page };
   }
 
   async readHelpSolutionsSolved(filters: ForumHelpSolutionsFilters = {}): Promise<ForumHelpSolutionsPage | undefined> {

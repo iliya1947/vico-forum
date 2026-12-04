@@ -150,11 +150,26 @@ const resultPage = (value: unknown, next?: Page["next"]): Page => ({ value, next
 export function hasKnownHistoryGap(coverage: readonly OwnerSourceCoverage[] | undefined): boolean {
   return coverage?.some(item => BigInt(item.count) > 0n) ?? false;
 }
-const numberPage = (value: unknown): number => {
+const ATTENTION_MAX_PAGE_INDEX = 10000;
+const MEASURES_MAX_PAGE_INDEX = 1000;
+const numberPage = (value: unknown, max = ATTENTION_MAX_PAGE_INDEX): number => {
   if (value === undefined || value === null) return 0;
-  if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 10000) throw invalidCursor();
+  if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > max) throw invalidCursor();
   return Number(value);
 };
+/** Preserve native zero-based page metadata without advertising a continuation
+ * outside the reader's own accepted range. */
+function attentionPage<T extends { page: number; hasMore: boolean }>(native: T): Page {
+  const pageLimitReached = native.page === ATTENTION_MAX_PAGE_INDEX && native.hasMore;
+  const hasMore = native.hasMore && !pageLimitReached;
+  return { value: { ...native, hasMore, pageLimitReached },
+    next: hasMore ? native.page + 1 : null, partial: pageLimitReached };
+}
+function pendingMeasuresPage<T extends { nextPage: number | null }>(native: T): Page {
+  const pageLimitReached = native.nextPage !== null && native.nextPage > MEASURES_MAX_PAGE_INDEX;
+  const nextPage = pageLimitReached ? null : native.nextPage;
+  return { value: { ...native, nextPage, pageLimitReached }, next: nextPage, partial: pageLimitReached };
+}
 /** Complaints expose one-based pages, independent of the native zero-based
  * service. An omitted page is the first page; never coerce arbitrary input. */
 function complaintPageIndex(value: unknown): number {
@@ -221,8 +236,9 @@ function flattenMonitors(area: string, value: unknown): Page {
   function visit(node: unknown, path: string, depth: number) {
     if (depth > 8 || measures.length >= 200) { partial = true; return; }
     if (typeof node === "string" || typeof node === "number" || typeof node === "boolean" || node === null) {
-      if (["quality", "status"].some(key => path.endsWith("." + key)) &&
-          ["unavailable", "partial", "incompatible", "limited", "degraded"].includes(String(node))) partial = true;
+      if ((["quality", "status"].some(key => path.endsWith("." + key)) &&
+          ["unavailable", "partial", "incompatible", "limited", "degraded"].includes(String(node))) ||
+          (path.endsWith(".recording") && node === "unavailable")) partial = true;
       measures.push({ path, value: node });
     } else if (Array.isArray(node)) {
       node.forEach((item, index) => visit(item, path + "." + index, depth + 1));
@@ -347,14 +363,14 @@ export function createCanonicalReads(config: ControlReadConfig) {
         ...(needs ? ["needs-details" as const] : []),
         ...(solution ? ["needs-review" as const, "solution-outdated" as const] : []),
         ...(duplicate ? ["duplicate" as const] : [])], appeals: duplicate }, numberPage(position), "signals");
-      return resultPage({ ...page, cases: page.cases.map(item => ({
+      return attentionPage({ ...page, cases: page.cases.map(item => ({
         ...item, topicUnavailable: item.topicUnavailable === true,
-      })) }, page.hasMore ? page.page + 1 : null);
+      })) });
     },
     read_attention_security: async (actor, _args, position) => {
       await requirePermission(actor, "forum.attachmentSecurity.read");
       const page = await createHyperdriveForumAttachmentStore(db).readSecurityAttachmentEvents(numberPage(position));
-      return resultPage(page, page.hasMore ? numberPage(position) + 1 : null);
+      return attentionPage(page);
     },
     list_users: async (actor, args, position) => {
       await requirePermission(actor, "admin.users.read");
@@ -374,8 +390,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage(target, next && { ...next });
     },
     list_measures: async (actor, _args, position) => {
-      const page = await measures.adminPendingAppeals(actor, numberPage(position));
-      return resultPage(page, page.nextPage);
+      const page = await measures.adminPendingAppeals(actor, numberPage(position, MEASURES_MAX_PAGE_INDEX));
+      return pendingMeasuresPage(page);
     },
     read_measure: async (actor, args) => {
       const { detail, partial } = await measures.adminDetailExcerpt(actor, String(args.measureId));

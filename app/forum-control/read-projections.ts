@@ -121,17 +121,17 @@ export const readProjections = {
   read_category: record("structureVersion", "", "", { category, sections: page(section) }),
   read_section: { ...section, structureVersion: "text" },
   list_section_topics: record("structureVersion", "", "", { section, topics: page(topicSummary) }),
-  search_topics: record("", "", "", { items: [record("id title sourceLocale authorName activityAt", "postCount", "", {
+  search_topics: record("", "", "", { items: [record("id title sourceLocale authorName authorIdentityKind activityAt", "postCount", "", {
     section: name, category: name, tags: [record("key name")],
   })] }),
   list_structure_destinations: record("structureVersion", "total", "", { items: [record("id name", "", "", { category: name })] }),
   read_topic_move_context: record("topicId locationVersion structureVersion", "", "isHidden", {
     currentSection: record("id name", "", "", { category: name }),
   }),
-  read_topic: record("id authorName sectionId bestAnswerPostId createdAt duplicateRelationshipId locationVersion structureVersion",
+  read_topic: record("id authorName authorIdentityKind sectionId bestAnswerPostId createdAt duplicateRelationshipId locationVersion structureVersion",
     "visibilityVersion closureVersion", "isSolved isClosed needsDetails duplicateDisputed isPinned", {
-      title: revision, section, duplicateOf: record("id title"), tags: [record("key name")],
-      posts: [record("id kind parentPostId authorName createdAt editedAt solutionModerationStatus solutionOutdatedReason",
+      title: revision, section, duplicateOf: record("id title", "", "unavailable"), tags: [record("key name")],
+      posts: [record("id kind parentPostId authorName authorIdentityKind createdAt editedAt solutionModerationStatus solutionOutdatedReason solutionOutdatedReasonKind",
         "visibilityVersion number", "", { body: revision, attachments: [evidence] })],
     }),
   read_post_revisions: record("", "", "", { items: [revision] }),
@@ -141,16 +141,16 @@ export const readProjections = {
   inspect_hidden_post: hidden,
   read_hidden_post_revisions: record("", "", "", { items: [revision] }),
   read_hidden_attachment: evidence,
-  read_attention_signals: record("", "page", "hasMore", { cases: [record("id type topicId kind createdAt authorName topicTitle title targetPostId", "", "topicUnavailable", {
+  read_attention_signals: record("", "page", "hasMore pageLimitReached", { cases: [record("id type topicId kind createdAt submittedByName topicTitle title targetPostId", "", "topicUnavailable", {
     original: record("id title"), explanation: "text",
   })] }),
-  read_attention_security: record("", "page", "hasMore", { events: [attachmentSecurity] }),
+  read_attention_security: record("", "page", "hasMore pageLimitReached", { events: [attachmentSecurity] }),
   list_users: record("", "total", "", { items: [record("id name joinedAt identityKind")] }),
   read_user_profile: record("id name bio joinedAt identityKind", "messageCount bestAnswerCount", "", { role }),
   read_user_authorization: record("userId", "", "explicitAssignment", { user, role, grants: ["text"], effectivePermissions: ["text"],
     overrides: [record("permission permissionKey effect")] }),
   read_user_measures: record("id name", "", "", { measures: [measure] }),
-  list_measures: record("", "nextPage", "", { appeals: [record("id measureId submittedAt targetUserId targetName", "ordinal")] }),
+  list_measures: record("", "nextPage", "pageLimitReached", { appeals: [record("id measureId submittedAt targetUserId targetName", "ordinal")] }),
   read_measure: { ...measure, targetUserId: "text", targetName: "text", canMutate: "boolean", appeals: [measureAppeal], timeline: [record("action occurredAt reason outcome remedy", "", "", { before: measureState, after: measureState })] },
   read_role: role,
   read_owner_user_private_profile: record("targetUserId email createdAt updatedAt observedAt", "", "emailVerified hasPassword", {
@@ -165,7 +165,7 @@ export const readProjections = {
   read_complaint_context: contextPost,
   read_complaint_evidence: evidence,
   list_resolved_complaints: record("", "total page", "hasMore pageLimitReached", { cases: [record("id caseId topicId postId targetId kind state outcome decidedAt resolvedAt lastReportedAt topicTitle sourceLocale text", "version reportCount independentReporterCount")] }),
-  read_complaint_history: record("", "total page", "hasMore pageLimitReached", { events: [record("id kind type occurredAt createdAt moderatorName reason explanation noteBody decisionOutcome reasoning appealArgument appealSide appealOutcome appealReasoning reporterName reporterId appellantName appellantId", "priorityOverride appealOrdinal")] }),
+  read_complaint_history: record("caseId outcome resolvedAt", "total page", "hasMore pageLimitReached", { events: [record("id kind type occurredAt createdAt moderatorName reason explanation noteBody decisionOutcome reasoning appealArgument appealSide appealOutcome appealReasoning reporterName reporterId appellantName appellantId", "priorityOverride appealOrdinal")] }),
   list_pending_complaint_appeals: record("", "total page", "hasMore pageLimitReached", { appeals: [appeal] }),
   read_complaint_appeal: record("", "", "", { appeal, caseReview: review, appeals: [appeal] }),
   read_complaint_appeal_context: contextPost,
@@ -213,7 +213,7 @@ export function projectionSchema(shape: RecordShape) {
 const displayText = new Set([
   "originalContent", "body", "excerpt", "explanation", "reasoning", "noteBody", "appealArgument",
   "appealReasoning", "argument", "initialReason", "latestChangeReason", "solutionOutdatedReason", "bio",
-  "text", "topicTitle", "title", "name", "authorName", "reviewerName", "actorLabel", "targetLabel",
+  "text", "topicTitle", "title", "name", "authorName", "submittedByName", "reviewerName", "actorLabel", "targetLabel",
   "targetName", "reporterName", "appellantName", "moderatorName", "displayName", "deviceLabel", "fileName",
 ]);
 
