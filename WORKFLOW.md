@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 10 IN PROGRESS.** Independent review 5 package R5-01–R5-04 independently verified as 4/4 current-task, 0 future-only, no fifth finding. One aggregate correction cycle is assigned to Lena on frozen base `db4abecdb5a3bf0fe111a040219bea859ae10982`. No PLAN revision / no Stage 6. Intermediate R5-01–R5-04 implemented at `9cea36e9162aaceaec0b8c83218c6f25266171e2`; aggregate author self-check pending. No partial handoff. Coordinator CI/acceptance remain blocked until a new stable author head passes fresh source/blast-radius review.
+**ChatGPT-control #399 — Final correction 10 / AUTHOR COMPLETE, coordinator review pending.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`: all R5-01–R5-04 corrected; aggregate author source/contract/blast-radius self-check complete (18 changed paths). During self-check restored auth linkContext and native History cursor limit agreement. [Aggregate author result](stages/FINAL-CORRECTION-10.md#aggregate-author-result--author-complete). No full project typecheck/runtime verification by author. No PLAN revision / no Stage 6. #399 remains HOLD until coordinator and independent reviews.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена (ChatGPT-control).** Выполнить весь `stages/FINAL-CORRECTION-10.md` одним correction cycle на #399, завершить author self-check/same-class census и передать один stable exact head. CI/acceptance не запускать и не анализировать. После handoff — Мира: fresh affected source/contract/blast-radius review; только SOURCE-CLEAN допускает coordinator runtime.
+**Следующая — Мира (ChatGPT-control).** Fresh complete affected source/contract/blast-radius review stable #399 `84cb8ced7ee243cbb102b7bbe64c06ed18329985`; CI only after SOURCE-CLEAN; acceptance only after CI SUCCESS; then independent review by non-author on same head. [Final correction 10 author result](stages/FINAL-CORRECTION-10.md#aggregate-author-result--author-complete). Stage 6 inactive.
 
 ## Независимая финальная проверка
 
