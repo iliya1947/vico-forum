@@ -7,14 +7,24 @@ import type { WriteStepInput } from "./write-tool-contract";
 
 const fields = ["structureVersion", "resourceId", "beforeName", "beforePosition", "parentCategoryId", "targetCategoryId",
   "neighborId", "neighborPosition", "appendPosition", "plannedChanged"] as const;
-const id = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length <= 2048 &&
-  !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(v);
-const ordinaryId = (v: unknown): v is string => id(v) && v !== HELP_SOLUTIONS_CATEGORY_ID && v !== HELP_SOLUTIONS_SERVICE_SECTION_ID;
+// Match the published inspection/receipt maxLength (Unicode code points),
+// not UTF-16 units. Native structure identity has no narrower byte limit.
+export const isStructureControlId = (v: unknown): v is string => typeof v === "string" && v.length > 0 &&
+  Array.from(v).length <= 2048 && !/[\p{Cc}\p{Cs}\p{Zl}\p{Zp}]/u.test(v);
+const ordinaryId = (v: unknown): v is string => isStructureControlId(v) && v !== HELP_SOLUTIONS_CATEGORY_ID && v !== HELP_SOLUTIONS_SERVICE_SECTION_ID;
 const counter = (v: unknown): v is string => {
   try { return parseStructureCounter(v).toString() === v; } catch { return false; }
 };
 const nullableCounter = (v: unknown): v is string | null => v === null || counter(v);
 const nullableId = (v: unknown): v is string | null => v === null || ordinaryId(v);
+
+/** Check native-discovered IDs before publishing a ready inspection, too:
+ * a parent or adjacent sibling may not have been in the model input. */
+export function hasStructureControlIdentities(state: Pick<StructurePreparation,
+  "resourceId" | "parentCategoryId" | "targetCategoryId" | "neighborId">): boolean {
+  return ordinaryId(state.resourceId) && nullableId(state.parentCategoryId) &&
+    nullableId(state.targetCategoryId) && nullableId(state.neighborId);
+}
 
 export function selectPreparedStructure(manifest: PreparedManifest, step: WriteStepInput, op: StructureOperation): StructurePreparation | null {
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
