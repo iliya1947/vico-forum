@@ -36,11 +36,15 @@ export function validateVisibilityCommand(input: VisibilityCommandInput & { post
     || !Number.isInteger(input.expectedVisibilityVersion)
     || input.expectedVisibilityVersion < 0 || input.expectedVisibilityVersion > 2_147_483_647)
     throw new InvalidForumContentError("invalid visibility state/version");
-  if (typeof input.reason !== "string" || input.reason.includes("\0")
-    || Array.from(input.reason).length > 2000)
+  return normalizeVisibilityReason(input.reason);
+}
+
+/** Shared reason validation for preparation and native visibility execution. */
+export function normalizeVisibilityReason(reason: string): string {
+  if (typeof reason !== "string" || reason.includes("\0") || Array.from(reason).length > 2000)
     throw new InvalidForumContentError("invalid visibility reason");
   // An exact-state no-op may omit a reason; state changes must provide one.
-  return input.reason.trim();
+  return reason.trim();
 }
 
 export class ForumService {
