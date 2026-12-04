@@ -3,20 +3,20 @@
 Implementation #373 stable exact:
 `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`
 
-Current state: **R2 corrected-head source/blast PASS; fresh gates pending**.
+Current state: **FULL COORDINATOR PASS after R2 correction**.
 
 Evidence:
-`stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md`.
+- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-COORDINATOR.md`;
+- `stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-EXECUTION.md`.
 
-Reviewed the complete R2 correction and direct P0–P5 blast radius:
-- F01 PASS;
-- F02 PASS;
-- F03 PASS;
-- F04 PASS;
-- open current-task source findings: 0.
+Verified on the same exact head:
+- R2 corrected-head source/blast: PASS;
+- fresh CI #10171: PASS;
+- checks + database: PASS;
+- full unit suite: 300/300 files, 3875/3875 tests PASS;
+- production/preview builds, provenance, canonical Chromium, migration/schema checks: PASS;
+- fresh acceptance: 22/22 applicable non-skipped workflows PASS;
+- canonical UI preview #21: 9/9 cases, page_errors=[], unexpected_network=[];
+- open current-task findings: 0.
 
-Main advanced only by a journal-only `AGENT_LOGIC_ERRORS.md` commit; no relevant source
-or contract drift.
-
-Next separate step: full fresh coordinator `run:ci` + `run:acceptance` on the exact
-head above. No labels launched during source review.
+Next separate step: prepare a neutral independent whole-feature review on the same stable exact head. Leva cannot independently review his own correction.
