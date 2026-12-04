@@ -6,7 +6,7 @@ import {
 } from "../../app/forum-control/read-tool-contract";
 
 import { isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
-import { decodeTransportJson, isValidReadRequestArguments, readBoundedBody } from "../../app/forum-control/transport-wire.server";
+import { decodeTransportJson, isValidReadRequestArguments, readBoundedBody, forumControlRequestByteLimit } from "../../app/forum-control/transport-wire.server";
 
 interface ConnectedDescriptor {
   readonly name: string;
@@ -144,6 +144,12 @@ export function createLocalForumControlMcpFixture(endpoint: URL, admit: FixtureA
     if (connected?.additional?.some(tool => tool.name === name) && typeof name === "string") {
       if (!scopes.has(forumControlScopes.read)) return toolError("Insufficient scope");
       if (!isValidReadRequestArguments(name, args)) return error(-32602, "Invalid tool arguments");
+      // The MCP wrapper and the private request envelope have different byte
+      // costs. Every generated transport UUID has this fixed serialized size.
+      const wire = JSON.stringify({ version: 1, tool: name,
+        requestId: "00000000-0000-0000-0000-000000000000", arguments: args });
+      if (new TextEncoder().encode(wire).byteLength > forumControlRequestByteLimit)
+        return error(-32602, "Invalid tool arguments");
       try { return toolResult(await connected.call(request, name, args)); }
       catch { return toolError("Read or preparation transport unavailable"); }
     }
