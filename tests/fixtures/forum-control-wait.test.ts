@@ -101,6 +101,24 @@ describe("R4-03 local MCP synchronous wait budget", () => {
     expect(transport.recover).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the last proven state if a rejection is observed at the deadline before its timer callback", async () => {
+    const transport = fixture();
+    transport.request.mockImplementation(async input => ({ ...pending(input.requestId, "accepted"), op: "read_category" }));
+    transport.status.mockImplementation(async () => {
+      // Simulate an overdue transport rejection reaching the promise race
+      // before the event loop delivers the deadline callback.
+      vi.setSystemTime(mcpWaitMs);
+      throw new Error("Late poll rejection");
+    });
+    const call = callConnectedForumControl(transport, "read_category", { categoryId: "category" });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await call).toEqual({ ...pending(transport.request.mock.calls[0][0].requestId, "accepted"), op: "read_category" });
+    expect(transport.status).toHaveBeenCalledTimes(1);
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(transport.recover).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it("bounds same-ID redelivery and consumes a late failure without another attempt", async () => {
     const transport = fixture();
     transport.request.mockImplementationOnce(async input => pending(input.requestId, "request-delivery-unconfirmed"))
