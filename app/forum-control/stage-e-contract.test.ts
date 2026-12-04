@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { hasIncompatibleOwnTaskEffects } from "./causal-preparation.server";
 import { sha256Text } from "../localization/fingerprint";
+import { isValidInspectionInput } from "./inspection-tool-contract";
 import { canonicalJson } from "./transport-wire.server";
 import { readPreparedTask, forumStructureReadDependency, taskDependenciesConflict, type PreparedTarget, type PreparedStep, type PreparedManifest } from "./prepared-task.server";
 import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTool } from "./pin-command.server";
-import { selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
+import { isStructureControlId, hasStructureControlIdentities, selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
 import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
 import { taskProgressPage, taskProgressPageSize } from "./task-progress.server";
 import type { TaskProgress } from "./request-store.server";
@@ -362,6 +363,65 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     expect(selectPreparedStructure(changed({target:{kind:"category",id:"other"}}),coordinate,"reorder_category")).toBeNull();
     expect(selectPreparedStructure(changed({dependencies:["topic:one"]}),coordinate,"reorder_category")).toBeNull();
     expect(selectPreparedStructure(changed({preconditions:initial.preconditions.map(c=>c.name==="neighborPosition"?{...c,value:"4"}:c)}),coordinate,"reorder_category")).toBeNull();
+  });
+
+  it("keeps the same code-point identity boundary for all seven structure selectors and receipts", async () => {
+    const coordinate = { taskId, targetIndex: 0, stepIndex: 0 };
+    for (const resourceId of ["a".repeat(2047), "a".repeat(2048), "😀".repeat(1025), "😀".repeat(2048)]) {
+      const parent = "p" + resourceId.slice(1 + (resourceId.startsWith("😀") ? 1 : 0));
+      const neighbor = "n" + resourceId.slice(1 + (resourceId.startsWith("😀") ? 1 : 0));
+      const destination = "d" + resourceId.slice(1 + (resourceId.startsWith("😀") ? 1 : 0));
+      for (const op of ["create_category", "rename_category", "reorder_category", "create_section",
+        "rename_section", "reorder_section", "reparent_section"] as const) {
+        const create = op.startsWith("create_"), section = op.endsWith("section"), reorder = op.startsWith("reorder_");
+        const id = op === "create_category" ? "ordinary-categories" : resourceId;
+        const args = op === "create_category" ? { name: "New" } : op === "create_section" ? { categoryId: id, name: "New" }
+          : op === "reparent_section" ? { sectionId: id, targetCategoryId: destination }
+          : { [section ? "sectionId" : "categoryId"]: id, ...(reorder ? { direction: "up" } : { name: "New" }) };
+        const facts = { structureVersion: "7", resourceId: id, beforeName: create ? null : "Old",
+          beforePosition: create ? null : "2", parentCategoryId: section && !create ? parent : null,
+          targetCategoryId: op === "create_section" ? id : op === "reparent_section" ? destination : null,
+          neighborId: reorder ? neighbor : null, neighborPosition: reorder ? "1" : null,
+          appendPosition: create || op === "reparent_section" ? "3" : null, plannedChanged: true };
+        const target = { kind: section ? "section" : "category", id };
+        const prepared: PreparedStep = { ...step(op, id, 0), args, target, dependencies: ["forum-structure"],
+          preconditions: Object.entries(facts).map(([name, value]) => ({ name, value })) };
+        expect(isValidInspectionInput(op, args)).toBe(true);
+        expect(hasStructureControlIdentities(facts)).toBe(true);
+        const parsed = await readPreparedTask(await manifest("single", [{ targetIndex: 0, steps: [prepared] }]), grantId, taskId);
+        if (!parsed) throw Error("Expected valid structure manifest");
+        const baseline = selectPreparedStructure(parsed, coordinate, op);
+        expect(baseline).toEqual(facts);
+        if (!baseline) throw Error("Expected valid structure baseline");
+        const effect = structureReceipt(op, { target: { ...target, id: create ? ids[1] : id }, changed: true,
+          eventId: ids[0], version: "8", sortPosition: facts.neighborPosition ?? facts.appendPosition ?? facts.beforePosition,
+          parentCategoryId: facts.targetCategoryId ?? facts.parentCategoryId, neighborId: facts.neighborId,
+          neighborPosition: reorder ? facts.beforePosition : null });
+        if (!effect) throw Error("Expected valid structure receipt");
+        expect(verifyStructureReceipt(op, baseline, effect)).toBe(true);
+        expect(effect.target.id).toBe(create ? ids[1] : id);
+      }
+    }
+    for (const invalid of ["", "a".repeat(2049), "😀".repeat(2049), "bad\nID", "\ud800", "help-solutions"]) {
+      const baseline = { resourceId: "ordinary", parentCategoryId: null, targetCategoryId: null, neighborId: null };
+      for (const key of ["resourceId", "parentCategoryId", "targetCategoryId", "neighborId"] as const)
+        expect(hasStructureControlIdentities({ ...baseline, [key]: invalid })).toBe(false);
+    }
+    for (const id of ["a".repeat(2049), "😀".repeat(2049)]) {
+      expect(isStructureControlId(id)).toBe(false);
+      expect(isValidInspectionInput("rename_category", { categoryId: id, name: "New" })).toBe(false);
+      expect(structureReceipt("rename_category", { target: { kind: "category", id }, changed: false,
+        version: "7", sortPosition: "1", parentCategoryId: null, neighborId: null, neighborPosition: null })).toBeNull();
+    }
+    // Topic Move keeps its independent UTF-8 byte boundary.
+    for (const [id, accepted] of [["a".repeat(2048), true], ["😀".repeat(512), true], ["😀".repeat(513), false]] as const) {
+      const initial: PreparedStep = { ...step("move_topic", id, 0),
+        args: { topicId: id, targetSectionId: "destination" }, dependencies: ["topic:" + id, forumStructureReadDependency],
+        preconditions: Object.entries({ topicId: id, oldSectionId: "source", targetSectionId: "destination",
+          oldCategoryId: "a", targetCategoryId: "b", structureVersion: "7", locationVersion: "2",
+          visibilityVersion: 0, isHidden: false }).map(([name, value]) => ({ name, value })) };
+      expect(selectPreparedMove(await manifest("single", [{ targetIndex: 0, steps: [initial] }]), coordinate) !== null).toBe(accepted);
+    }
   });
 
   it("binds source-free Move facts and exact independent versions", async () => {
