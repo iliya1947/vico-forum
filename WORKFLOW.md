@@ -51,7 +51,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — повторная независимая проверка #403 на `033d4c8` завершена с **HOLD**. Бизнес-Мира квалифицирует три замечания. [Отчёт Марка](stages/user-ai/FINAL-INDEPENDENT-REVIEW-2.md).
+1. **User AI / Vico Consultant** — repeat independent review 2 #403 `033d4c8` = **HOLD**; FC-I01–FC-I04 закрыты. Business-Лёва qualified R2-01–R2-03: **3/3 current-v1 defects, 0 non-defects, 0 future-only**. Один bounded aggregate correction package назначен **Аде**: `stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md`. Следующая по User AI — Ада: один correction cycle + full author self-check → один stable exact head Business-Мире; coordinator CI/acceptance до SOURCE-CLEAN не запускать.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
