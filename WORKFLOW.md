@@ -93,7 +93,7 @@ Product discovery завершён до полной концепции-пред
 
 ## User AI — review 6 in progress
 
-- User AI: review 6 идёт на stable #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`; FINAL-F02-R3 source-correct по выполненному correction/blast-radius pass. Один новый потенциальный эффект `moreHref` передан Business-Лёве на обязательную квалификацию и пока не является defect. Coordinator runtime не запускать до закрытия квалификации и SOURCE-CLEAN. Task #1/#3 remain separate.
+- User AI: review 6 на stable #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`; FINAL-F02-R3 source-correct по coordinator correction/blast-radius pass. Business-Лёва завершил [квалификацию moreHref](stages/user-ai/FINAL-MORE-HREF-QUALIFICATION.md): **не дефект** указанного healthy no-hit replacement; D-31 current Help/create сохранён, обязательной same-term Search ссылки для каждого no-hit нет. Код не менялся. Следующая — Business-Мира: exact-head/current-main re-read и closure review 6; только её SOURCE-CLEAN допускает runtime. Task #1/#3 remain separate.
 - Current work file: [FINAL-COORDINATOR-REVIEW-6.md](stages/user-ai/FINAL-COORDINATOR-REVIEW-6.md).
 
 

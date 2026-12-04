@@ -2,7 +2,11 @@
 
 # Лёва
 
-## User AI — correction 5 / author handoff завершён
+## User AI — moreHref qualification передана Мире
+
+По запросу comment7397457689 квалифицировал потерю optional `moreHref` в healthy no-hit late-`1→0` replacement: **не дефект текущего scope**. D-31/PLAN требует current no-match + creation path (он есть); обычный Search остаётся поверхностью длинной/широкой выдачи, same-term Search-link не обязателен в каждом no-hit final result. Сам optional DTO не был единственным основанием. [Contract/source/proof/границы](../stages/user-ai/FINAL-MORE-HREF-QUALIFICATION.md). Три controlled endpoint cases и три existing full-Search controls PASS; full suites не повторял, код frozen `0002986`, GitHub CI/acceptance не запускал/не анализировал. Следующая — Business-Мира: exact-head/main re-read и review-6 closure; её SOURCE-CLEAN перед runtime. Новый finding/package/code commit не создавал, корректную hypothesis не логировал как ошибку.
+
+## User AI — correction 5 / сохраняемый author handoff
 
 Draft #403 `feature/user-ai-u1`, stable **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**, current main **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**, 104 commits / 137 paths. Весь FINAL-F02-R3 из [review 5](../stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md) исправлен одним commit / 5 files. Internal final callback передаёт current no-hit placement replacement, action применяет его только после прежних gates. Не добавлены native reads/inference/retrieval retries, новый DTO/schema/fence. Contextual Home и source-dependent boolean false/fallback сохранены. [Final author report / evidence / census / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
