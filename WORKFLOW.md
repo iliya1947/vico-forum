@@ -1,37 +1,38 @@
-# WORKFLOW.md — independent R2 HOLD classified
+# WORKFLOW.md — R2 unified correction active
 
-Implementation #373 open/draft, reviewed stable exact:
+Implementation #373 open/draft.
+
+Correction base:
 **`837f8b15e998cf0306b95d9dd378929450a423c2`**
 
-Mark completed the independent whole-feature P0–P5 review:
-`stages/INDEPENDENT-WHOLE-FEATURE-R2.md`.
+## Active: Лёва — unified correction R2-F01–R2-F04
 
-Mira completed independent verification/classification:
-`stages/INDEPENDENT-WHOLE-FEATURE-R2-COORDINATOR.md`.
+Assignment:
+`stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md`.
 
-## Current result: HOLD
+Confirmed current-task blockers:
+- R2-F01 — redirect-only internal application links can escape the GitHub Pages project base;
+- R2-F02 — overlapping browser POP can discard the latest Back/Forward selection;
+- R2-F03 — direct middleware HTTP error Response can become ordinary route data;
+- R2-F04 — preview MetaFunction matches semantics are incomplete versus React Router 8.3.1.
 
-All four Mark findings are confirmed **current-task defects**:
+All four must be completed as **one correction package**. No piecemeal handoff.
 
-- **R2-F01** — current redirect-only internal routes can escape the GitHub Pages project base and 404.
-- **R2-F02** — overlapping browser POP events can discard the latest Back/Forward choice.
-- **R2-F03** — middleware-short-circuit HTTP error Response is classified as loader data on the direct server path.
-- **R2-F04** — preview document meta adapter omits React Router 8.3.1 `MetaMatch.meta` semantics.
+Scope stays inside the accepted P0–P5 architecture. If correction genuinely requires PLAN/architecture revision, Leva stops and returns the concrete technical conflict before implementing a workaround.
 
-Classification:
-- current-task blockers: **4**;
-- external current-Stage blockers: **0**;
-- future-only blockers: **0**.
+Required author handoff:
+- one stable exact corrected #373 head;
+- targeted regression evidence for all four;
+- full repository unit suite;
+- normal full typecheck/lint;
+- production + UI preview builds;
+- applicable local browser/preview checks;
+- direct blast-radius review;
+- exact commands/results.
 
-R2-F02/F03/F04 were reproduced with isolated generic-contract cases, but they are not future-only: each violates an explicit current PLAN contract for history, middleware response semantics or Framework meta adaptation.
+No GitHub `run:ci` / `run:acceptance`: coordinator gates remain Mira-only.
 
-## Next separate step
+After Leva handoff:
+Mira full corrected-head source/blast review → fresh coordinator CI + acceptance → independent whole-feature review on the same stable exact head.
 
-Mira prepares **one unified correction package R2-F01–R2-F04**. Do not hand findings out individually.
-
-Correction must stay within the accepted P0–P5 architecture. If a PLAN change proves necessary, stop and escalate the technical conflict rather than adding compensating layers.
-
-After correction:
-author self-check → Mira full corrected-head source/blast review → fresh coordinator CI + acceptance → independent whole-feature review on the new stable exact head.
-
-Mark STOP. No CI/acceptance rerun, merge/deploy/P6 now. Service #369 never merges.
+Mark STOP. Lena STOP. Mira waits for unified author handoff. No merge/deploy/P6. Service #369 never merges.
