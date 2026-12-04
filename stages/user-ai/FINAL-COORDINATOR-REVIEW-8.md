@@ -2,7 +2,7 @@
 
 04.12.2026, Business-Мира. Task №2 / draft #403 `feature/user-ai-u1`.
 
-**Status: SOURCE-CLEAN.**
+**Status: COORDINATOR PASS.**
 
 Reviewed exact #403 head: **`033d4c8a74a3d651960e64716b5e32f29db282f9`**.  
 Current main at closure: **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.  
@@ -120,3 +120,51 @@ The next separate gate is coordinator CI + applicable acceptance on this same fr
 Only coordinator runtime PASS permits repeat independent whole-feature review by **Марк** on the same exact head.
 
 Stage 6 remains inactive. Task #1/#3 remain separate. Owner merge remains blocked until independent PASS.
+
+
+## Coordinator runtime gate — PASS
+
+Coordinator runtime was launched only after SOURCE-CLEAN, using the established one-shot `run:ci` and `run:acceptance` labels on #403. The implementation head and main remained unchanged throughout; labels auto-cleared.
+
+Exact implementation head: **`033d4c8a74a3d651960e64716b5e32f29db282f9`**.  
+Current main: **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
+
+### Main CI
+
+- CI **#10175 / `47360831091` — SUCCESS**.
+- `checks` job `145137573942` — SUCCESS.
+- `database` job `145137573412` — SUCCESS.
+- Opposite-label CI #10176 / `47360838621` — SKIPPED by workflow condition and is not evidence.
+
+### User AI dedicated acceptance
+
+All four dedicated connected workflows executed on the same exact head and succeeded:
+
+1. U2 Consultant connected acceptance #42 / **`47360838649` — SUCCESS**.
+2. U4 retrieval connected acceptance #18 / **`47360838626` — SUCCESS**.
+3. U5 provider connected acceptance #10 / **`47360838799` — SUCCESS**.
+4. U6 whole-feature connected acceptance #6 / **`47360838511` — SUCCESS**.
+
+The preceding opposite-label U2/U4/U5/U6 runs were SKIPPED and are not counted as evidence.
+
+### Complete two-label census
+
+After all triggered workflows reached terminal state:
+
+- **27 SUCCESS**;
+- **25 SKIPPED** (opposite-label / condition duplicates);
+- **0 FAILURE**;
+- **0 active**.
+
+The SUCCESS set includes Main CI, all path-matched executed acceptance surfaces and Manual PR controls. No failed or pending job remains.
+
+### Runtime decision
+
+**COORDINATOR PASS** on exact #403 head  
+`033d4c8a74a3d651960e64716b5e32f29db282f9`.
+
+Source review and coordinator runtime are both closed on the same stable implementation head. No runtime defect was established.
+
+The next gate is a **repeat independent whole-feature review by Марк**, who remains a non-author of User AI implementation. He must review the entire assembled U1–U6 result on this exact frozen head, including the four prior independent findings and residual FC-I01 closure, without substituting author/coordinator/CI evidence for his own review.
+
+Owner merge remains blocked until independent PASS. Stage 6 remains inactive.
