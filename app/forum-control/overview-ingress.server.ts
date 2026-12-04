@@ -187,7 +187,10 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
 
   async function taskProgress(request: Request, progress: TaskProgress, grant: ForumControlGrant,
     cursor: unknown, observationId: string, statusOnly: boolean): Promise<Response> {
-    const page = await taskProgressPage(config.webhookSecret, grant.id, progress, cursor);
+    const page = await taskProgressPage(config.webhookSecret, grant.id, progress, cursor).catch(error => {
+      if (error instanceof InvalidTransportInput) throw new TopicFlagWriteRejected("conflict", "invalid-task-cursor");
+      throw error;
+    });
     const targets: { targetIndex: number; steps: Record<string, unknown>[] }[] = [];
     let transport: "published" | "pending" | "unavailable" | "outcome-unknown" = "published";
     for (const step of page.steps) {
