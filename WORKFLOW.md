@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 7 / correction assigned.** Runtime HOLD on exact `50d787685748c40a881979b7ced53b3330f1306e`: Main CI SUCCESS; primary acceptance 20/21 SUCCESS; Forum-control failed deterministically twice at one FC-F01 fixture assertion after FC6 transport correction had already passed the former stall class. FC7-01 is a current-task acceptance-fixture regression introduced by Final correction 4: ordinary first-split page replay was changed from `stale/projection-changed` to `denied/resource-unavailable`, while only the actual attachment continuation should be denied after Hide. Production/domain defect not confirmed. Package: [FINAL-CORRECTION-7](stages/FINAL-CORRECTION-7.md). Implementer — Лена. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 7 / author handoff to Мира.** Stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`. FC7-01 source-closed: ordinary saved page stale/projection-changed restored; actual attachment continuation after Hide/ABA requires exact denied/resource-unavailable and schema validation. All 12 replay call sites reviewed. Only check.py (+5/-3); production/FC5/FC6 unchanged. Runtime unverified. [Correction and author result](stages/FINAL-CORRECTION-7.md). Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** Закрыть FC7-01 одним bounded acceptance-fixture correction cycle по [FINAL-CORRECTION-7](stages/FINAL-CORRECTION-7.md), выполнить полный author source/blast-radius + same-class replay-status self-check и вернуть один stable exact #399 head. CI/acceptance автор не запускает. После handoff — Мира, fresh source review; Stage 6 inactive.
+**Следующая — Мира.** Fresh whole-feature source/blast-radius review exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`, then applicable coordinator CI/acceptance only after SOURCE-CLEAN; independent whole-feature reviewer after coordinator PASS. Author CI/acceptance not run. Stage 6 inactive.
 
 
 ## Независимая финальная проверка
