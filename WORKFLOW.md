@@ -1,32 +1,22 @@
-# WORKFLOW.md — текущее оперативное состояние
+# WORKFLOW.md — FC-GATE-F03 verification FAIL
 
-## FC-GATE-F03 candidate: execution verification
+## Active: Мира — execution-confirmed failure / next correction package
 
-Implementation #373 exact:
-
+Implementation #373 remains open/draft at exact:
 `15b21a8c808cfadea842b994e43baddf332e6e42`
-
 Parent: `fbea5ba11317b64b62a7316f42cb12161a7a82eb`.
 
-Lena produced a narrow type-only FC-GATE-F03 candidate. Her required local verification was blocked by environment limitations; no PASS was claimed.
+Leva completed the assigned verification-only task in a real exact checkout with project-pinned Node24.21.0/pnpm12.3.4. Tooling/registry setup is resolved. **Normal full pnpm typecheck FAIL, exit 2**, after normal Wrangler generation:
 
-Mira independently checked:
-- one commit, one changed file: `app/ui-preview/p0/action-bridge.ts`;
-- runtime code body unchanged;
-- candidate changes only the `cloneRequest` Request specialization annotation/comment;
-- main drift since previous gate is log-only.
+`app/ui-preview/p0/action-bridge.ts(52,3)` TS2322 — `Request<CfHostMetadata, Cf>` is not assignable to `Request<unknown, CfProperties<unknown>>` at `return clone;`.
 
-Mira's own local container also cannot resolve GitHub, so project execution cannot be performed there.
+Exact commands/results and boundaries:
+[stages/FINAL-CORRECTION-GATES-R3-VERIFY-RESULT.md](stages/FINAL-CORRECTION-GATES-R3-VERIFY-RESULT.md).
 
-**Лёва активен на verification-only task**:
-`stages/FINAL-CORRECTION-GATES-R3-VERIFY-TASK.md`.
+Relevant action-bridge/route-adapter tests were selected but **not executed after typecheck FAIL**, following the task's STOP boundary. No implementation/tests/dependencies were changed. No GitHub CI/acceptance launch or result analysis by Leva; no fix attempted.
 
-Leva must verify exact head with full project `pnpm typecheck` and relevant action-bridge/route-adapter tests in a real repo/terminal environment. No implementation changes and no GitHub `run:ci` / `run:acceptance`.
+**Лёва STOP. Лена STOP until coordinator assignment.** Mira receives this exact execution evidence for one consolidated correction package. The candidate is HOLD; local verification is no longer merely environment-blocked and PASS is not claimed.
 
-After verification:
-- PASS → Mira source/blast-radius review of exact head → full fresh coordinator CI/acceptance;
-- FAIL → return exact execution evidence to Mira for one correction package.
+After a separately assigned correction and complete author verification: Mira source/blast-radius review → full fresh coordinator CI/acceptance → coordinator PASS → independent whole-feature review Mark → owner merge → P6.
 
-Only complete coordinator PASS permits neutral independent whole-feature review Mark → owner merge → P6.
-
-#373 remains open/draft. Service #369 never merges.
+#373 remains open/draft; no merge/deploy/P6. Service #369 never merges.
