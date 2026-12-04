@@ -21,6 +21,76 @@ function fixtures() {
 }
 
 describe("P0 generated Data Router adaptation", () => {
+  it.each(["action", "loader"] as const)("preserves the native %s request across client consumption and server delegation", async (kind) => {
+    const origin = "https://preview.example";
+    const controller = new AbortController();
+    const url = origin + "/en/topics/item?q=1";
+    const request = new Request(url, {
+      method: kind === "action" ? "POST" : "GET",
+      headers: { Origin: origin, "Content-Type": "text/plain", "X-Request": "original" },
+      ...(kind === "action" ? { body: "independent client and server body" } : {}),
+      signal: controller.signal, redirect: "manual", credentials: "include",
+      cache: "no-store", mode: "same-origin", referrer: origin + "/from",
+      referrerPolicy: "same-origin", keepalive: true,
+    });
+    const context = new RouterContextProvider();
+    let delegatedRequest: Request | undefined;
+    const server = vi.fn(async (args: LoaderFunctionArgs) => {
+      delegatedRequest = args.request;
+      expect(args.request).toBeInstanceOf(Request);
+      expect(args.request).not.toBe(request);
+      expect(args.request.headers).not.toBe(request.headers);
+      expect(args.request.url).toBe(url);
+      expect(args.request.method).toBe(request.method);
+      expect(args.request.headers.get("Origin")).toBe(origin);
+      expect(args.request.headers.get("Content-Type")).toBe("text/plain");
+      expect(args.request.headers.get("X-Request")).toBe("original");
+      for (const key of ["redirect", "credentials", "cache", "mode", "referrer", "referrerPolicy", "keepalive"] as const) {
+        expect(args.request[key]).toBe(request[key]);
+      }
+      expect(args.request.signal.aborted).toBe(false);
+      expect(args.context).toBe(context);
+      expect(args.params).toMatchObject({ locale: "en", topicId: "item" });
+      expect(args.pattern).toBe("/:locale/topics/:topicId");
+      expect(args.url.href).toBe(url + "#post-42");
+      expect(await args.request.text()).toBe(kind === "action" ? "independent client and server body" : "");
+      return data({ accepted: kind }, { status: 202 });
+    });
+    const runClient = async (args: LoaderFunctionArgs, delegate: () => Promise<unknown>) => {
+      expect(args.request).toBe(request);
+      // Reading the client body and changing its headers must leave the
+      // already-cloned server request independent, including keepalive POSTs.
+      expect(await args.request.text()).toBe(kind === "action" ? "independent client and server body" : "");
+      args.request.headers.set("X-Request", "client changed");
+      const result = await delegate();
+      expect(await delegate()).toBe(result);
+      return result;
+    };
+    const descriptor = { id: "root", file: "root.tsx", path: "/", children: [
+      { id: "routes/topic", file: "routes/topic.tsx", path: ":locale/topics/:topicId" },
+    ] };
+    const module = kind === "action" ? {
+      default: dummy, action: server,
+      clientAction: (args: ClientActionFunctionArgs) => runClient(args, args.serverAction),
+    } : {
+      default: dummy, loader: server,
+      clientLoader: (args: ClientLoaderFunctionArgs) => runClient(args, args.serverLoader),
+    };
+    const { routes: adapted } = createPreviewScreenAdapter(descriptor, new Map<string, Record<string, unknown>>([
+      ["root", { default: dummy }], ["routes/topic", module],
+    ]), true, () => origin);
+    const handler = adapted[0]!.children?.[0]?.[kind];
+    if (typeof handler !== "function") throw new Error("Missing adapted " + kind);
+    const result = await handler({ request, context, params: { locale: "en", topicId: "item" },
+      pattern: "/:locale/topics/:topicId", url: new URL(url + "#post-42") });
+    expect(result).toEqual(kind === "action" ? data({ accepted: kind }, { status: 202 }) : { accepted: kind });
+    expect(server).toHaveBeenCalledTimes(1);
+    const reason = new DOMException("caller aborted", "AbortError");
+    controller.abort(reason);
+    expect(delegatedRequest?.signal.aborted).toBe(true);
+    expect(delegatedRequest?.signal.reason).toBe(reason);
+  });
+
   it("retains Framework route IDs, paths, real handlers and ancestor middleware", () => {
     const root = createPreviewScreenAdapter(manifest, fixtures(), false).routes[0]!;
     expect(root.id).toBe("root");

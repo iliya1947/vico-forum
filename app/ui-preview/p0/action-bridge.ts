@@ -45,9 +45,12 @@ export function normalizePreviewEntryArgs<T extends { request: Request; url: URL
   return { ...args, request, url };
 }
 
-// Preserve the router's Request specialization through the native clone().
+// Workerd's merged clone signature leaks Cf generics into this browser entry.
+// Validate the native result at the same-realm Fetch boundary before handing
+// it back to React Router; do not cast or reconstruct/consume either body.
 function cloneRequest(request: ActionFunctionArgs["request"]): ActionFunctionArgs["request"] {
-  const clone = request.clone();
+  const clone: unknown = request.clone();
+  if (!(clone instanceof Request)) throw new TypeError("Preview delegate requires a native Request clone");
   Object.defineProperty(clone, "headers", { value: new Headers(request.headers) });
   return clone;
 }
