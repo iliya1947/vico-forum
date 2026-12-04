@@ -440,26 +440,38 @@ def run():
             assert name in ("read_request_status", "read_task_status")
             transient_codes = ("receipt-unavailable", "receipt-unverified", "receipt-state-changed")
             def publication_pending(value):
+                if value.get("code") == "status-unavailable" and "receipt" not in value:
+                    return True
                 if value.get("status") == "pending" and value.get("code") in transient_codes:
                     return True
+                page = value.get("taskProgress", value)
                 return any(step["status"] == "pending" and step["code"] in transient_codes
-                    for group in value.get("targets", []) for step in group["steps"])
+                    for group in page.get("targets", []) for step in group["steps"])
 
+            observation_tool, observation_args = name, arguments
             deadline = monotonic() + 20
             while True:
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     diagnostic("receipt-observation-timeout")
                     raise AssertionError("Receipt observation deadline exceeded")
-                value = mcp(token, "tools/call", {"name": name, "arguments": arguments},
+                value = mcp(token, "tools/call", {"name": observation_tool, "arguments": observation_args},
                     timeout=max(1, int(remaining * 1000)), category_outage=category_outage,
                     retained_outage=retained_outage).json()["result"]["structuredContent"]
+                if name == "read_task_status" and observation_tool == "read_request_status":
+                    value = value.get("taskProgress", value.get("receipt", value))
                 remaining = deadline - monotonic()
                 if remaining <= 0:
                     diagnostic("receipt-observation-timeout")
                     raise AssertionError("Receipt observation deadline exceeded")
-                if not publication_pending(value):
+                initial_unknown = name == "read_task_status" and observation_tool == name and value.get("status") == "outcome-unknown"
+                if not publication_pending(value) and not initial_unknown:
                     return value
+                if name == "read_task_status" and observation_tool == name:
+                    # Continue the already registered observation, not a new
+                    # read request (and never another domain command).
+                    observation_tool = "read_request_status"
+                    observation_args = {"requestId": value["requestId"]}
                 sleep(min(1.0, remaining))
 
         # Validate the complete actual catalog for both scope sets against
@@ -769,6 +781,9 @@ def run():
         assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is False
         stale_pin = prepare_pin("pin_topic")
         pin = prepare_pin("pin_topic")
+        pin_page_args = {"taskId": pin["taskId"]}
+        pin_page_before = completed_tool("read_task_status", pin_page_args)
+        assert pin_page_before["task"]["taskId"] == pin["taskId"]
         assert mcp(read_token, "tools/call", {"name": "pin_topic", "arguments": pin}).json()["result"]["isError"]
         def direct_write(bearer, op, fields):
             return client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + bearer},
@@ -790,7 +805,11 @@ def run():
         deliver(original_write)
         duplicate = call_write("pin_topic", pin)
         assert duplicate == receipt
-        task_state = observe_publication(token, "read_task_status", {"taskId": pin["taskId"]})
+        # A preparation observation remains that observation after dispatch:
+        # its old native snapshot is stale, not a silently substituted page.
+        assert_read_replay(pin_page_before, pin_page_args, "stale", tool="read_task_status", code="inspection-changed")
+        task_state = observe_publication(token, "read_task_status", pin_page_args)
+        assert task_state["requestId"] != pin_page_before["requestId"]
         assert task_state["transport"] == "published"
         assert task_state["targets"] == [{"targetIndex": 0, "steps": [{"stepIndex": 0, "op": "pin_topic",
             "commandId": receipt["commandId"], "requestId": receipt["requestId"], "status": "committed", "code": receipt["code"], "changed": True}]}]
