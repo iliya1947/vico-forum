@@ -1,0 +1,88 @@
+Этот файл фиксирует единый correction package после independent whole-feature review 5 и coordinator verification.
+
+# Final correction 10
+
+## Основание
+
+Implementation PR #399 frozen exact **`db4abecdb5a3bf0fe111a040219bea859ae10982`**.  
+Current main **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.  
+Independent review 5 и coordinator verification завершены: **R5-01–R5-04 = 4/4 CONFIRMED current-task defects; future-only = 0; дополнительных findings после same-class census = 0**.
+
+Полная квалификация: [FINAL-INDEPENDENT-REVIEW-5-VERIFY.md](FINAL-INDEPENDENT-REVIEW-5-VERIFY.md).
+
+Исполнитель всего пакета — **Лена**. Пакет неделимый: один correction cycle, один stable author handoff.
+
+## Требуемый результат
+
+Закрыть R5-01–R5-04 без расширения v1 scope, без изменения принятого PLAN и без Stage-6 работы.
+
+### R5-01 — model-facing History сохраняет разрешённый смысл события
+
+Current MCP projection теряет разрешённые semantic values/context в Owner History/private-profile History и ordinary Admin History.
+
+Готово, когда:
+- разрешённые текущим native contracts значения Owner History доступны модели через **явный closed allowlist**, достаточный для различения фактических наблюдений вроде `count=3` и `count=8`;
+- ordinary Admin History сохраняет разрешённый типизированный смысл изменения регистрации, включая различение Google/email и before/after;
+- raw History payload, secrets и лишний private context не начинают передаваться;
+- действующие privacy, byte/schema и protected-read boundaries сохраняются;
+- проверены все current consumers общих `ownerEvent` / `adminEvent` projections.
+
+### R5-02 — единая опубликованная пагинация Complaints
+
+MCP принимает one-based `page`, но публикует native zero-based index и имеет несовпадающую верхнюю границу.
+
+Готово, когда:
+- номер страницы из MCP-ответа при повторном запросе воспроизводит ту же страницу;
+- при `hasMore` следующий номер возвращает следующую страницу без повтора;
+- одна система нумерации действует для open Cases, resolved Cases, Case timeline/history, pending Appeals и nested `reports/notes/evidence/context` в Case и Appeal review;
+- input schema и adapter/native boundary согласованы по нижней и верхней границе;
+- native Complaints contract не переписывается ради transport convenience.
+
+### R5-03 — заведомо невалидный MCP input не становится outcome-unknown
+
+Repository/local MCP branch `connected.additional` пропускает invalid args до ingress, после чего pre-registration HTTP 400 ошибочно превращается в UUID + `outcome-unknown/transport-unavailable`.
+
+Готово, когда:
+- read/inspection/`prepare_task`/`read_task_status` tools в этом path дают однозначную invalid-arguments ошибку **до transport**;
+- класс закрыт для всех tools, использующих `connected.additional`, а не только четырёх воспроизводящих примеров;
+- genuine response loss после возможной durable registration по-прежнему возвращает исходную correlation identity и честный `outcome-unknown` без повторного исполнения;
+- существующие уже корректные validation paths не ухудшаются.
+
+### R5-04 — structure identity не меняет допустимость между prepare и registration
+
+Inspection/preparation считает model-facing ID limit в code points, а structure selector и retained attempted-target identity — в JavaScript UTF-16 units. Допустимая persisted/native non-BMP цель может пройти prepare и затем получить `prepared-step-mismatch`.
+
+Готово, когда:
+- inspection, preparation, prepared-step selection, registration и receipt/attempted-target identity используют согласованную с текущей native structure identity границу;
+- допустимый target сохраняет точный исходный ID до квитанции;
+- если существует обязательный более узкий current limit, он применяется **до** выдачи готовой задачи;
+- контроли покрывают ASCII, non-BMP и значения по обе стороны фактической границы;
+- отдельный UTF-8 byte boundary Topic Move сохраняется и не унифицируется без текущей необходимости.
+
+## Preserve
+
+- exact Owner/session/grant/resource/AP-10/current-permission boundaries;
+- closed tool registry и отсутствие generic SQL/shell/fetch executor;
+- immutable inspect → prepare → confirm → execute identity, replay/stale/outcome-unknown semantics и canonical writers/History;
+- protected-data minimization, no-store и byte/schema limits;
+- Complaints native domain semantics и независимые pagination totals;
+- current structure/Move domain contracts;
+- все ранее закрытые corrections R1–R4/FC и current #399 behavior вне blast radius;
+- никаких migrations/dependencies/public architecture changes без установленной необходимости;
+- никаких production bindings, secrets, deploy или иных Stage-6 действий;
+- никаких unrelated refactors/future groundwork.
+
+## Author self-check перед handoff
+
+Лена до handoff:
+
+1. исправляет **весь R5-01–R5-04 одним пакетом** и не останавливается на первом закрытом finding;
+2. делает fresh same-class/blast-radius census затронутых projections, Complaint page consumers, MCP validation paths и structure identity consumers;
+3. проверяет, что исправления не создают новый mismatch в соседних current-v1 paths;
+4. выполняет доступную локальную самопроверку затронутого scope;
+5. **не запускает и не анализирует coordinator GitHub CI/acceptance**;
+6. передаёт один stable exact #399 head и aggregate author result в #400.
+
+После author handoff Мира проводит fresh full affected source/contract/blast-radius review нового exact head. Только **SOURCE-CLEAN** разрешает coordinator CI; acceptance — только после CI SUCCESS. Independent whole-feature review выполняет reviewer-неавтор на том же stable head.
+
+Stage 6 inactive.
