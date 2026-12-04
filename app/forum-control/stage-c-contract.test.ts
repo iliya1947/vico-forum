@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { connectedReadDescriptors, taskStatusDescriptor } from "./task-tool-contract";
 import { readToolNames, isValidReadToolInput } from "./read-tool-contract";
 import { inspectionToolNames } from "./inspection-tool-contract";
@@ -6,7 +6,9 @@ import { writeToolNames, writeToolDescriptor } from "./write-tool-contract";
 import { isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
-import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, type createCanonicalReads } from "./canonical-reads.server";
+import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, createCanonicalReads } from "./canonical-reads.server";
+import * as ownerOverview from "../../db/hyperdrive-owner-overview";
+import type { OwnerOverview } from "../../db/owner-overview-catalog";
 import { createPreflight } from "./preflight.server";
 import { emptyComplaintPreparation } from "../../db/complaint-command";
 import type { ForumControlGrant } from "./delegation-admission.server";
@@ -104,6 +106,85 @@ describe("Stage C read and preparation contracts", () => {
     expect(await revalidateReadResult("read_admin_overview", overview, async () => ({ status: "read-ok",
       result: { ...overview, coverage: "partial", projection: { ...overview.projection, recent: null } } })))
       .toEqual({ status: "unavailable", code: "canonical-reader-unavailable" });
+  });
+
+  it("preserves independent native Overview coverage failures without exposing retained content", async () => {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const at = "2026-12-03T00:00:00.000Z";
+    const native: OwnerOverview = {
+      areas: [
+        { area: "forum", status: "measured", figures: [{ monitorKey: "forum.structure", field: "topics", value: "0" }],
+          sources: [{ id: "forum", connection: "web-database", status: "measured", observedAt: at, code: "none" }] },
+        { area: "infrastructure", status: "placeholder", figures: [], sources: [] },
+      ],
+      recent: { entries: [], next: null }, recentUnavailable: false,
+      samples: [], sampleCoverageUnavailable: false, recording: "available",
+      terminalCoverage: { status: "measured", observedAt: at, values: { missing: "0" } },
+      readStatements: 20,
+    };
+    const readCurrent = vi.fn<() => Promise<OwnerOverview>>().mockResolvedValue(native);
+    const adapter = vi.spyOn(ownerOverview, "createHyperdriveOwnerOverview").mockReturnValue({ readCurrent });
+    try {
+      const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused", localizationConnectionString: "postgres://localhost/unused",
+        ownerUserId: grant.userId, cursorSecret: "overview-coverage-test", integrationFacts: {
+          webBindingPresent: true, localizationBindingPresent: true, googleParametersPresent: false, bucketBound: false,
+          generationEnabled: false, generationAdmissionWired: false, providerWired: false, enqueuerWired: false, consumerWired: false,
+        } });
+      for (const [recentUnavailable, sampleCoverageUnavailable] of [[false, false], [true, false], [false, true], [true, true]] as const) {
+        readCurrent.mockResolvedValueOnce({ ...native, recent: recentUnavailable ? null : native.recent,
+          recentUnavailable, sampleCoverageUnavailable });
+        const result = await reader.read("read_super_admin_overview", {}, grant);
+        if (result.status !== "read-ok") throw new Error("Expected native Overview observation");
+        expect(result.result).toMatchObject({ source: "combined", nextCursor: null,
+          coverage: recentUnavailable || sampleCoverageUnavailable ? "partial" : "complete",
+          projection: { area: "overview", recentUnavailable, sampleCoverageUnavailable,
+            areas: native.areas.map(({ area, status, sources }) => ({ area, status, sources })),
+          } });
+        const projection = result.result.projection as Record<string, unknown>;
+        expect(projection.measures).toEqual(expect.arrayContaining([
+          { path: "overview.recording", value: "available" },
+          { path: "overview.terminalCoverage.status", value: "measured" },
+          { path: "overview.terminalCoverage.observedAt", value: at },
+          { path: "overview.terminalCoverage.values.missing", value: "0" },
+          { path: "overview.figures.0.figures.0.value", value: "0" },
+        ]));
+        expect(projection).not.toHaveProperty("recent");
+        expect(projection).not.toHaveProperty("samples");
+      }
+      // A nonempty retained sample array does not establish complete coverage.
+      readCurrent.mockResolvedValueOnce({ ...native, sampleCoverageUnavailable: true,
+        samples: [{ key: "forum.structure", first: at, last: at }], recording: "unavailable" });
+      const retained = await reader.read("read_super_admin_overview", {}, grant);
+      expect(retained).toMatchObject({ status: "read-ok", result: { coverage: "partial", projection: {
+        recentUnavailable: false, sampleCoverageUnavailable: true, measures: expect.arrayContaining([
+          { path: "overview.recording", value: "unavailable" },
+        ]),
+      } } });
+      for (const terminalCoverage of [
+        { status: "limited", observedAt: at, values: { missing: "1" } },
+        { status: "unavailable", observedAt: null, values: {} },
+      ] satisfies OwnerOverview["terminalCoverage"][]) {
+        readCurrent.mockResolvedValueOnce({ ...native, terminalCoverage });
+        expect(await reader.read("read_super_admin_overview", {}, grant)).toMatchObject({
+          status: "read-ok", result: { coverage: "partial", projection: {
+            recentUnavailable: false, sampleCoverageUnavailable: false, measures: expect.arrayContaining([
+              { path: "overview.terminalCoverage.status", value: terminalCoverage.status },
+            ]),
+          } },
+        });
+      }
+      readCurrent.mockResolvedValueOnce({ ...native, areas: [{ ...native.areas[0], status: "partial" }] });
+      expect(await reader.read("read_super_admin_overview", {}, grant)).toMatchObject({
+        status: "read-ok", result: { coverage: "partial", projection: { recentUnavailable: false, sampleCoverageUnavailable: false } },
+      });
+      expect(readCurrent).toHaveBeenCalledTimes(8);
+      expect(await reader.read("read_super_admin_overview", {}, { ...grant, userId: "other" })).toMatchObject({ status: "denied" });
+      expect(readCurrent).toHaveBeenCalledTimes(8);
+      expect(projectRead(readProjections.read_monitor_system, { area: "system", recentUnavailable: true, sampleCoverageUnavailable: true }).projection)
+        .toEqual({ area: "system" });
+    } finally { adapter.mockRestore(); }
   });
 
   it("reserves post/revision identities and locale under both descriptive and serialized byte budgets", () => {
