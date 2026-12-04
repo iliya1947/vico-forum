@@ -126,3 +126,19 @@ Same-class census: all 12 assert_read_replay call sites checked (including loops
 
 Author source/blast-radius review complete; production/domain source unchanged. CI/compiler/tests/browser/connected acceptance not executed by author. Actual runtime remains unverified on this head. Next: Мира fresh coordinator source review then applicable runtime only after SOURCE-CLEAN. Stage 6 inactive.
 
+
+
+## Coordinator review — SOURCE-CLEAN
+
+Мира independently reviewed stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`.
+
+- Compare from FC6 head `50d787685748c40a881979b7ced53b3330f1306e`: one commit, one modified path, +5/-3.
+- Exact patch changes only the intended FC-F01 assertion block.
+- Ordinary `first_split_args` replay after Hide now requires `stale/projection-changed`.
+- Both `first_split_cursor` attachment-continuation checks require exact `denied/resource-unavailable`, omit `result`, and validate against the existing `read_topic` output schema.
+- `assert_read_replay` helper itself is unchanged.
+- All 12 current call sites were enumerated; outside the intended FC-F01 call, their source is unchanged from the already-reviewed FC6 head. No second replay-status mismatch established.
+- Compare confirms no production/domain, cursor, timeout, transport, fault-injection or recovery source changed. FC5 and FC6 corrections are untouched.
+- Current main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`; #399 head rechecked unchanged.
+
+Verdict: **SOURCE-CLEAN**. Actual runtime on this head is still unverified. Next gate is Mira coordinator `run:ci` + `run:acceptance` on this exact head. Stage 6 inactive.
