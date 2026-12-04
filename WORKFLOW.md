@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 10 / COORDINATOR CI PASS.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Coordinator CI run `47380195665` is final SUCCESS after one targeted same-head rerun of the failed `database` job. Attempt 1: `checks` SUCCESS; `database` had 128/128 test files and 2130/2130 tests pass but Vitest reported one unhandled rejection from unchanged `tests/database/personal-filters-concurrency.test.ts` after the expected Mute/Hide rejection path. The test file and `db/forum-repository.ts` blobs were identical to prior green head `db4abec...`; prior green database run passed that same 28-test file. No product regression was established. Attempt 2 reran only `database` on the same exact head and completed SUCCESS through full PostgreSQL 17, schema/privilege and Worker smoke steps. Acceptance has not been run on this head yet. No PLAN revision / no Stage 6.
+**ChatGPT-control #399 — Final correction 10 / COORDINATOR PASS.** Stable exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`: source/contract/blast-radius SOURCE-CLEAN, Main CI `47380195665` final SUCCESS, coordinator acceptance **21/21 applicable workflows SUCCESS** with failures 0. Implementation stayed frozen throughout runtime gates. No PLAN revision / no Stage 6. Next gate is independent whole-feature review by non-author Mark on this same exact head. [Independent review 6 assignment](stages/FINAL-INDEPENDENT-REVIEW-6.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control): coordinator acceptance.** Recheck frozen #399 exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`, then issue exactly one `run:acceptance`. Census every applicable acceptance workflow to terminal state; diagnose any failure before classifying it. After acceptance PASS, next separate gate is independent whole-feature review by a non-author on the same exact head. Stage 6 inactive.
+**Следующий — Марк (ChatGPT-control): independent whole-feature review 6.** Проверить весь assembled A–I с нуля на frozen #399 `84cb8ced7ee243cbb102b7bbe64c06ed18329985`; coordinator evidence не принимать вместо собственной проверки. Результат — один aggregate PASS/HOLD в `stages/FINAL-INDEPENDENT-REVIEW-6.md`. Implementation/CI/acceptance не менять и не запускать. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
