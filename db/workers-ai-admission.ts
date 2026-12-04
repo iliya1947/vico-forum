@@ -7,6 +7,7 @@ type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
 const key = (s: unknown): s is string => typeof s === "string" && /^[a-f0-9]{64}$/u.test(s);
 const owner = (s: unknown): s is string => typeof s === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(s);
 const ADMISSION_LEASE_MS = 60_000;
+const LEDGER_MAX_MICRONEURONS = 10_000_000_000;
 const replayExpiry = (now: Date) => new Date(now.getTime() + 86_400_000);
 const leaseCutoff = (now: Date) => new Date(now.getTime() - ADMISSION_LEASE_MS);
 
@@ -25,7 +26,9 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
       await tx.execute(sql`SET LOCAL statement_timeout = '1500ms'`);
       await tx.execute(sql`INSERT INTO workers_ai_budget (account_key, identity_key_proof, window_start)
         VALUES (${account}, ${identityKeyProof}, date_trunc('day', clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC') ON CONFLICT DO NOTHING`);
-      const pinned = (await tx.execute<{ identity_key_proof: string }>(sql`SELECT identity_key_proof FROM workers_ai_budget WHERE account_key=${account} FOR UPDATE`)).rows[0];
+      const pinned = (await tx.execute<{ identity_key_proof: string; window_ms: string }>(sql`SELECT identity_key_proof,
+        floor(extract(epoch FROM window_start)*1000)::text AS window_ms
+        FROM workers_ai_budget WHERE account_key=${account} FOR UPDATE`)).rows[0];
       // A replacement pseudonymization key must never create a second quota,
       // replay or dedupe namespace. Only an explicit reconciled transition can
       // change this durable pin; ordinary credential rotation never touches it.
@@ -34,9 +37,30 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
         SELECT floor(extract(epoch FROM now)*1000)::text AS now_ms,
           floor(extract(epoch FROM (date_trunc('day', now AT TIME ZONE 'UTC') AT TIME ZONE 'UTC'))*1000)::text AS day_ms FROM clock`)).rows[0];
       const now = new Date(Number(clock.now_ms)), day = new Date(Number(clock.day_ms));
-      if (!Number.isFinite(now.getTime()) || !Number.isFinite(day.getTime()) || day.getTime() > now.getTime()) throw new Error("Invalid admission clock");
-      await tx.execute(sql`UPDATE workers_ai_budget SET window_start=${day}, reserved=0, interactive=0, backfill=0, calls=0, ai_calls=0, turns=0
-        WHERE account_key=${account} AND window_start < ${day}`);
+      const previousWindow = Number(pinned.window_ms);
+      if (!Number.isFinite(now.getTime()) || !Number.isFinite(day.getTime()) || !Number.isFinite(previousWindow) || day.getTime() > now.getTime()) throw new Error("Invalid admission clock");
+      if (previousWindow < day.getTime()) {
+        // The final source proof awaits AFTER the durable arm. An old armed
+        // call can still start or remain unresolved today. Serialize its carry
+        // with both new admissions and late completions; settlement never
+        // refunds the carried charge. Unarmed old calls cannot dispatch.
+        await tx.execute(sql`WITH pending AS (
+          SELECT coalesce(sum(micro_neurons),0) AS reserved,
+            coalesce(sum(micro_neurons) FILTER (WHERE purpose IN ('query','generation')),0) AS interactive,
+            coalesce(sum(micro_neurons) FILTER (WHERE purpose='document'),0) AS backfill,
+            count(*)::int AS calls, (count(*) FILTER (WHERE purpose<>'translation'))::int AS ai_calls
+          FROM workers_ai_attempts WHERE account_key=${account} AND purpose<>'turn'
+            AND created_at<${day} AND dispatch_started_at IS NOT NULL AND completed_at IS NULL
+        ) UPDATE workers_ai_budget SET window_start=${day},
+          reserved=least(pending.reserved,${LEDGER_MAX_MICRONEURONS}),
+          interactive=least(pending.interactive,${LEDGER_MAX_MICRONEURONS}),
+          backfill=least(pending.backfill,${LEDGER_MAX_MICRONEURONS}-least(pending.interactive,${LEDGER_MAX_MICRONEURONS})),
+          calls=pending.calls, ai_calls=pending.ai_calls, turns=0
+        FROM pending WHERE account_key=${account} AND window_start<${day}`);
+        // Historical unknowns admitted by the old reset can exceed the schema
+        // ceiling in aggregate. Saturation denies every positive reservation
+        // under any valid policy, while still permitting owned settlement.
+      }
       return operation(tx, now, day);
     });
   }
@@ -205,7 +229,9 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
       if (r.purpose !== "translation" && active >= this.policy.concurrency - 1) return false;
       if (r.subjectKey) {
         const used = (await tx.execute<{ count: number }>(sql`SELECT count(*)::int AS count FROM workers_ai_attempts
-          WHERE account_key=${r.accountKey} AND subject_key=${r.subjectKey} AND purpose<>'turn' AND created_at>=${day}`)).rows[0].count;
+          WHERE account_key=${r.accountKey} AND subject_key=${r.subjectKey} AND purpose<>'turn'
+            AND (created_at>=${day} OR (dispatch_started_at IS NOT NULL
+              AND (completed_at IS NULL OR completed_at>=${day})))`)).rows[0].count;
         if (used >= this.policy.perUserDailyCalls) return false;
       }
       const inserted = await tx.execute(sql`INSERT INTO workers_ai_attempts
