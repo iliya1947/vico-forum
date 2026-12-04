@@ -23,7 +23,8 @@ import {PostgresOverviewRequests,RequestIdConflict,TopicFlagWriteRejected} from 
 import {forumControlScopes} from "../../app/forum-control/write-tool-contract";
 import {normalizeForumInspectionArguments} from "../../app/forum-control/forum-inspection-arguments.server";
 import {createCanonicalReads} from "../../app/forum-control/canonical-reads.server";
-import {canonicalJson,type ReadTransportRequest} from "../../app/forum-control/transport-wire.server";
+import {createPreflight} from "../../app/forum-control/preflight.server";
+import {canonicalJson,isReadTransportRequest,type ReadTransportRequest} from "../../app/forum-control/transport-wire.server";
 import {sha256Text} from "../../app/localization/fingerprint";
 import type {ForumControlOAuthConfig} from "../../app/forum-control/oauth-provider.server";
 import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
@@ -2024,4 +2025,63 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect(await repository.readTopicPinState(id)).toBe(serverCommitted);
   expect(await history(id)).toHaveLength(serverCommitted?1:0);
  });
+ it("preserves long native structure identities from real preflight through positive and negative published receipts",async()=>{
+  const actor=await grant(),scoped=new URL(url);
+  scoped.searchParams.set("options","-c search_path="+schema);
+  const reads=createCanonicalReads({connectionString:scoped.href,ownerUserId:actor.userId,cursorSecret:"r5-structure-identities"});
+  const plan=createPreflight(reads,"r5-structure-identities");
+  const planRequest=async(tool:string,args:Record<string,unknown>)=>{
+   const request:ReadTransportRequest={version:1,tool,requestId:crypto.randomUUID(),arguments:args};
+   const row=await store.register(request,actor);
+   expect(await store.accept(delivery(row))).not.toBeNull();expect(await store.claim(row.id)).not.toBeNull();
+   const context=await store.readClaimed(row.id);if(!context)throw Error("Missing claimed planning request");
+   const outcome=await plan(context.request,context.grant,store.readArtifact.bind(store));
+   expect((await store.completeOverview(row.id,async()=>outcome))?.outcome).toBe(outcome.status);
+   expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
+   return outcome;
+  };
+  const prepare=async(op:StructureOperation,args:Record<string,string>)=>{
+   const inspection=await planRequest("inspect_"+op,args);
+   if(inspection.status!=="read-ok"||!inspection.artifact)throw Error("Expected valid native inspection");
+   const prepared=await planRequest("prepare_task",{mode:"single",targets:[{steps:[inspection.artifact.id]}]});
+   if(prepared.status!=="read-ok"||!prepared.artifact)throw Error("Expected valid native preparation");
+   const request:TopicFlagWriteRequest={version:1,tool:op,requestId:crypto.randomUUID(),
+    arguments:{taskId:prepared.artifact.id,targetIndex:0,stepIndex:0}};
+   return {inspection,prepared,request};
+  };
+  // Repeated scalars deliberately keep legacy text IDs compressible in the
+  // existing PostgreSQL btree indexes; no schema or native writer change.
+  const ids=["a".repeat(2048),"😀".repeat(1025),"🚀".repeat(2048)];
+  const longParent="p".repeat(2049),shortSection="r5-long-parent-child";
+  for(const id of [...ids,longParent])await client.query(
+   "insert into forum_categories(id,name,sort_position) select $1,$2,coalesce(max(sort_position),-1)+1 from forum_categories where id<>$3",
+   [id,"Legacy structure",HELP_SOLUTIONS_CATEGORY_ID]);
+  await client.query("insert into forum_sections(id,category_id,name,sort_position) values($1,$2,$3,0)",[shortSection,longParent,"Child"]);
+  for(const id of ids){
+   const initial=await prepare("rename_category",{categoryId:id,name:"Renamed legacy structure"});
+   expect(initial.inspection.result).toMatchObject({target:{kind:"category",id},args:{categoryId:id}});
+   expect(initial.prepared.result).toMatchObject({targets:[{steps:[{target:{kind:"category",id},args:{categoryId:id}}]}]});
+   const write=await admitStep(actor,initial.request);
+   expect((await state(write.row.id)).input).toMatchObject({attemptedTarget:{kind:"category",id}});
+   expect(await finishStructure(actor,write)).toMatchObject({target:{kind:"category",id},changed:true});
+   expect(await store.registerWrite({...initial.request,requestId:crypto.randomUUID()},actor)).toMatchObject({id:write.row.id,outcome:"committed"});
+   const stale=await prepare("rename_category",{categoryId:id,name:"Never committed"});
+   const admitted=await admitStep(actor,stale.request);
+   await structureWriter.renameCategory("manager",id,{name:"Native change",expectedStructureVersion:await structureVersion()});
+   expect(await store.completeTopicFlag(admitted.claim,client)).toMatchObject({outcome:"stale",code:"structure-stale"});
+   expect(await store.recordReceiptPublication(admitted.row.id,actor,admitted.row.receiptRef,"44")).not.toBeNull();
+   expect(await store.readPublishedWrite(admitted.row.id,actor,admitted.row.receiptRef,"44")).toMatchObject({
+    status:"stale",attemptedTarget:{kind:"category",id}});
+   expect((await client.query("select name from forum_categories where id=$1",[id])).rows[0].name).toBe("Native change");
+  }
+  // Valid section ID with a native parent outside the model boundary must
+  // fail before issuing a ready inspection/preparation, not at registration.
+  expect((await readStructurePreparation(client,actor.userId,"rename_section",{sectionId:shortSection,name:"New child"})).parentCategoryId).toBe(longParent);
+  const rejected=await planRequest("inspect_rename_section",{sectionId:shortSection,name:"New child"});
+  expect(rejected).toMatchObject({status:"conflict",code:"structure-identity-out-of-range"});
+  expect(rejected).not.toHaveProperty("artifact");
+  for(const id of [longParent,"😀".repeat(2049)])expect(isReadTransportRequest({
+   version:1,tool:"inspect_rename_category",requestId:crypto.randomUUID(),arguments:{categoryId:id,name:"New"}})).toBe(false);
+ });
+
 });
