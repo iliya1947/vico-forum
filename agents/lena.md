@@ -1,18 +1,5 @@
-# Лена — R3 execution-gate correction
+# Лена — R3 execution correction candidate
 
-**READY — pending developer activation.**
+R3-G01/G02 together on #373 exact `806f5454206055158ac0d3aed9d9b00121d22223`. [Diagnosis, corrections, verification limits](../stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md).
 
-Implementation #373 current exact:
-`91cf4b0387b03549e346e2d745614a3e1cbf32d5`
-
-Assigned unified package:
-- **R3-G01** — repeated registration settings real-interaction failure;
-- **R3-G02** — Owner History clear-filter navigation failure.
-
-Canonical task:
-[INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-TASK.md](../stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-TASK.md)
-
-Execution evidence:
-[INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md](../stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md)
-
-Diagnose both root causes before choosing fixes. Close both in one package and complete author self-check before handoff to Mira. Do not launch coordinator CI/acceptance.
+Confirmed source synchronization gaps addressed; actual execution failure causality/closure unverified. Local environment blocker transferred to Mira; Lena STOP until new assignment. No coordinator gates launched.

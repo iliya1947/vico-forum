@@ -1,28 +1,13 @@
-# WORKFLOW.md — R3 execution-gate correction ready
+# WORKFLOW.md — R3 execution correction candidate / verification HOLD
 
 Implementation #373 open/draft, current exact:
-**`91cf4b0387b03549e346e2d745614a3e1cbf32d5`**
+**`806f5454206055158ac0d3aed9d9b00121d22223`**
+Parent: `91cf4b0387b03549e346e2d745614a3e1cbf32d5`.
 
-Coordinator source/blast review of R3-F01–R3-F04: **PASS**.
+Lena supplied both R3-G01/G02 test synchronization corrections together: [diagnosis, correction and limits](stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md).
 
-Fresh acceptance: **PASS/no fresh failure**.
+**Mira — resolve verification blocker.** Source gaps corrected, but the actual reported failures have not been reproduced and the mandatory causal/targeted execution verification remains incomplete. Lena has no project execution environment. Arrange the required verification with an authorized agent/environment and resolve residual defects before accepting closure. No new coordinator gates launched by Lena.
 
-Fresh CI: **HOLD** at full unit suite:
-- R3-G01 — repeated registration settings interaction failure;
-- R3-G02 — Owner History clear-filter navigation failure.
+After confirmed correction/author verification: full corrected-head review → full fresh CI/acceptance → neutral independent whole-feature review → owner merge → P6 → docs.
 
-Canonical evidence:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-GATE.md`.
-
-## Next assignment
-
-**Lena — READY, pending developer activation.**
-
-Unified task:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION-TASK.md`
-
-Lena must diagnose both causes first, then close R3-G01 and R3-G02 together. No partial handoff and no coordinator CI/acceptance labels.
-
-Mark STOP. Leva STOP. Ada STOP. Mira waits for the complete Lena author handoff after developer activation.
-
-No independent review, merge, deploy or P6 yet. Service #369 never merges.
+Lena STOP. #373 HOLD. Service #369 never merges.
