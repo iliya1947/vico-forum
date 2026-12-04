@@ -1,19 +1,15 @@
 # Мира — UI progress preview
 
-Implementation #373 stable exact:
-`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`
+Implementation #373 corrected exact:
+`91cf4b0387b03549e346e2d745614a3e1cbf32d5`
 
-Current state: **R3 coordinator triage complete; correction required.**
+Current state: **R3 correction source/blast review PASS; fresh coordinator execution gates next.**
 
-Independent R3 reported five findings. I rechecked all five against current main, task/PLAN and exact-head source:
+R3-F01–R3-F04 are closed at source level on the new exact head. R3-F05 remains excluded as non-blocking future/optional compatibility.
 
-- R3-F01 — confirmed current-task defect;
-- R3-F02 — confirmed current-task defect;
-- R3-F03 — confirmed current-task defect;
-- R3-F04 — confirmed current-task defect;
-- R3-F05 — rejected as current-task blocker; direct `/index.html` alias is not required by the current preview contract.
+Coordinator review:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION-COORDINATOR.md`.
 
-Canonical triage:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-TRIAGE.md`.
+No fresh execution evidence exists yet for this head. Lena's local environment could not run typecheck/lint/tests/build/browser checks; old parent-head results do not count.
 
-Next separate step: prepare one correction package containing F01–F04 only. No CI/acceptance until a corrected exact head completes fresh coordinator source/blast review.
+Next separate step: fresh coordinator CI + acceptance on this exact head. Independent whole-feature review remains after complete coordinator PASS.
