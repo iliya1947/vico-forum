@@ -1,29 +1,38 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Corrected final head
+## Corrected final gate HOLD
 
 Final implementation #373 stable exact:
 
 `fbea5ba11317b64b62a7316f42cb12161a7a82eb`
 
-Parent: `f2b8443b0d3e5f547d9899d96c49fd1d56b8214d`.
+1. Lena FC-GATE-F01/F02 correction — complete.
+2. Mira correction source/blast-radius — **PASS**.
+   - `stages/FINAL-CORRECTION-GATES-COORDINATOR-R1.md`
+3. Full fresh gates — **HOLD**.
+   - `stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md`
 
-Lena correction FC-GATE-F01/F02: complete.
-Mira correction source/blast-radius review: **SOURCE PASS**.
+Fresh primary acceptance: **22/22 SUCCESS**.
+- canonical UI preview browser PASS;
+- all connected acceptance PASS.
 
-Evidence:
-`stages/FINAL-CORRECTION-GATES-COORDINATOR-R1.md`.
+Fresh primary CI #10155:
+- database: **SUCCESS**;
+- checks: **FAIL** at typecheck after lint PASS.
 
-Open current-task source findings: **0**.
+## Open current-task defect
 
-Previous implementation source review Part 1/2 remains applicable: this correction changed only browser acceptance harness + publication test assertions, not implementation/product/runtime files.
+**FC-GATE-F03:** `app/ui-preview/p0/action-bridge.ts` has a React Router/Cloudflare Request type-contract mismatch at both server delegate call sites after `wrangler types`.
 
-Previous Part 3 execution HOLD belongs to parent head and is not reused as PASS.
+No other current-task execution defect is confirmed by the completed primary gate set.
 
-## Следующий отдельный gate
+Duplicate Manual PR test-control failures are repeated-label 404 artifacts and not #369 implementation defects.
 
-**Mira — full fresh `run:ci` + `run:acceptance` on exact `fbea5ba…`.**
+## Next separate step
 
-Run the complete applicable workflow set, not only the two previously failed paths. Only after all applicable corrected-head gates PASS → coordinator PASS → independent whole-feature review Mark on the same exact head → owner merge → P6.
+Hand Lena **FC-GATE-F03** as one correction package on exact `fbea5ba…`.
+
+After new stable head:
+Mira source/blast-radius recheck → full fresh `run:ci` + `run:acceptance` → only full PASS permits neutral independent whole-feature review Mark → owner merge → P6.
 
 #373 remains open/draft. Service #369 never merges.
