@@ -113,3 +113,6 @@
 
 
 60. Final correction 7 coordinator source/blast-radius review #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce` — **SOURCE-CLEAN**. One-commit/one-file delta. FC7-01 PASS: ordinary first-split replay restored to stale/projection-changed; actual attachment continuation after Hide and ABA remains strict denied/resource-unavailable with no result and schema validation. Replay helper unchanged; all 12 call sites enumerated and no second changed/mismatched case found. Production/domain source and FC5/FC6 unchanged. Main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`; head stable. Runtime not run yet. Next separate gate: coordinator CI + applicable acceptance on same exact head; Stage 6 inactive.
+
+
+61. Final correction 7 coordinator runtime gate #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce` — **COORDINATOR PASS**. Main CI #10162 SUCCESS. One acceptance wave after CI: 21/21 applicable acceptance SUCCESS + control SUCCESS, expected opposite CI SKIPPED, zero failures/active, label cleared. Forum-control #72 SUCCESS and crosses FC-F01 plus all final markers through original-session-termination. FC7 and FC6 runtime-closed. Next independent whole-feature reviewer: Ada (non-author for #399); neutral task in `stages/FINAL-INDEPENDENT-REVIEW-4.md`. Stage 6 inactive.
