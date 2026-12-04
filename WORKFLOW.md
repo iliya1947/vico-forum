@@ -9,7 +9,7 @@ Independent R3 triage is complete:
 
 ## Active assignment
 
-**Leva — ACTIVE.**
+**Lena — ACTIVE.**
 
 Close R3-F01–R3-F04 together as one correction package on #373.
 
@@ -20,6 +20,6 @@ No partial handoff after an individual finding. If the accepted PLAN itself requ
 
 ## Other agents
 
-Mark STOP. Lena STOP. Ada STOP. Mira waits for Leva's completed unified author handoff.
+Leva STOP. Mark STOP. Ada STOP. Mira waits for Lena's completed unified author handoff.
 
 No coordinator CI/acceptance, merge, deploy or P6 yet. #373 remains open/draft. Service #369 never merges.
