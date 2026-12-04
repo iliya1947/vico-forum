@@ -2,7 +2,7 @@
 
 04.12.2026, Business-Мира. Task №2 / draft #403 `feature/user-ai-u1`.
 
-**Status: SOURCE-CLEAN.**
+**Status: COORDINATOR PASS.**
 
 Reviewed exact #403 head: **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.  
 Current main at closure: **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**.  
@@ -80,3 +80,53 @@ The next separate gate is **coordinator CI + applicable acceptance on this uncha
 Only coordinator runtime PASS permits independent whole-feature review by a non-author. Business-Лёва remains ineligible as independent reviewer.
 
 Stage 6 remains inactive. Task #1/#3 remain separate.
+
+
+## Coordinator runtime gate — PASS
+
+Runtime was launched only after SOURCE-CLEAN, using the repository's established one-shot `run:ci` and `run:acceptance` labels on draft #403. The implementation head remained unchanged throughout.
+
+Exact implementation head: **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.  
+Current main after runtime: **`6804f7c279e54f82b4c310e04e9e7f6ec2883212`**.  
+Labels auto-cleared after the gate.
+
+### Main CI
+
+- CI run **#10163 / `47244781965` — SUCCESS**.
+- `checks` job `144745135879` — SUCCESS.
+- `database` job `144745135631` — SUCCESS.
+- Opposite-label duplicate CI #10164 / `47244785243` — SKIPPED by design and is not evidence.
+
+The SUCCESS jobs include the repository's normal lint/typecheck/test/build/schema/migration/database/privilege gate. PostgreSQL logs contain expected negative-probe constraint/permission/timeout errors, but the owning test/probe jobs completed SUCCESS; those log lines are not failures.
+
+### User AI connected acceptance
+
+All four dedicated User AI acceptance workflows executed and succeeded on the same PR head:
+
+1. U2 Consultant connected acceptance #40 / **`47244785465` — SUCCESS**; connected groups completed successfully, including guest/auth/session/native-window/permission-downgrade/RTL coverage.
+2. U4 retrieval connected acceptance #16 / **`47244785579` — SUCCESS** with marker `PASS: U4 connected retrieval surfaces`.
+3. U5 provider connected acceptance #8 / **`47244784943` — SUCCESS** with marker `PASS: U5 connected production-composition, privacy, currentness, admission and replay`.
+4. U6 whole-feature connected acceptance #4 / **`47244785622` — SUCCESS** with marker `PASS: U6 whole-feature corpus, locale, privacy, budget capture and downgrade`; RU/HE/EN reported recall@3 / canonical-route / exact accuracy = 1.0 on the controlled corpus.
+
+The preceding opposite-label U2/U4/U5/U6 runs were SKIPPED and are not counted as evidence.
+
+### Complete label-wave census
+
+After both one-shot label waves reached terminal state:
+
+- **27 SUCCESS**;
+- **25 SKIPPED** (opposite-label duplicates by workflow conditions, including CI #10164);
+- **0 FAILURE**;
+- **0 active**.
+
+The SUCCESS set contains Main CI, all 24 path-matched connected/browser acceptance workflows, and the Manual PR controls; the Manual controls also executed once in the opposite label wave and succeeded. No failed acceptance or pending job remains.
+
+### Runtime decision
+
+**COORDINATOR PASS** on exact #403 head `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`.
+
+Source review and coordinator runtime are both closed on the same stable implementation head. No new defect was established by runtime.
+
+The next gate is an **independent whole-feature review by a non-author of the final assembled implementation**. Business-Лёва is ineligible. The independent reviewer must use this exact frozen head and must not substitute prior coordinator/author evidence for their own review.
+
+External Stage 6 remains inactive. Owner merge is not yet allowed until the independent gate passes. Task #1/#3 and permanent documentation remain separate.
