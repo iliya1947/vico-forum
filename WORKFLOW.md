@@ -101,3 +101,10 @@ Product discovery завершён до полной концепции-пред
 
 
 60. Final correction 7 coordinator source/blast-radius review on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **SOURCE-CLEAN**. Delta is one commit / one path `tests/browser/forum-control/check.py` (+5/-3). Exact patch restores the FC-F01 ordinary saved-page replay after Hide to `stale/projection-changed`; the two actual attachment-continuation checks are strengthened to require `denied/resource-unavailable`, no protected result and schema validation, including Hide→Restore ABA. The replay helper is unchanged. All 12 current assert_read_replay call sites were enumerated; only the intended FC-F01 call changed versus the already-reviewed FC6 head, so category outage/recovery, retained payload, Attention, protected inspection/prepare/status and user-list replay semantics remain unchanged. Compare confirms no production/domain file changed; FC5 worker fixture and FC6 Connection:close remain intact. Head/main rechecked stable. No CI/acceptance run in this source-review step. Next separate gate: coordinator runtime on the same exact head; Stage 6 inactive.
+
+
+## User AI — final review 6 SOURCE-CLEAN
+
+- Exact #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`; [review 6](stages/user-ai/FINAL-COORDINATOR-REVIEW-6.md).
+- FINAL-F02-R3 source-closed; `moreHref` qualified non-defect by Business-Лёва.
+- Next: coordinator runtime on the same exact head; Stage 6 inactive.
