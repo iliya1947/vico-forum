@@ -6,14 +6,15 @@ import { createApplication } from "../../../workers/app";
 import { createHyperdriveAuthRuntime, type BetterAuthEnvironment } from "../../../app/auth/auth.server";
 import { resolveRuntimeDatabaseConnectionStrings } from "../../../workers/database-bindings";
 import { createOAuthForumControlMcpFixture } from "../../fixtures/forum-control-oauth";
+import { callConnectedForumControl, observeConnectedStatus, FixtureBudgetRefused } from "../../fixtures/forum-control-wait";
 import { config, databaseName, origin, recoveryBinding } from "./config";
 import { createGitHubInboxClient, type GitHubInboxBinding } from "../../../app/forum-control/github-transport.server";
 import { createOverviewIngress, isForumControlIngress } from "../../../app/forum-control/overview-ingress.server";
 import { adminOverviewDescriptor } from "../../../app/forum-control/overview-tool-contract";
 import { connectedReadDescriptors, requestStatusDescriptor } from "../../../app/forum-control/task-tool-contract";
-import { topicFlagWriteTools, isTopicFlagWriteTool } from "../../../app/forum-control/pin-command.server";
+import { topicFlagWriteTools } from "../../../app/forum-control/pin-command.server";
 import { writeToolDescriptor } from "../../../app/forum-control/write-tool-contract";
-import { decodeTransportJson, inspectionOperation, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
+import { decodeTransportJson, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
 
 // Aggregate-only local cost probe. Never retain SQL text, parameters or DTOs.
 const cost = { sql: 0, ingress: 0, github: 0, jwks: 0, fixture_sql: 0, fixture_ingress: 0 };
@@ -68,7 +69,7 @@ type FixtureEnv = Env & BetterAuthEnvironment & { FORUM_CONTROL_FIXTURE_CLIENT_S
 const headers = { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" };
 const webApplication = createApplication();
 let localRequestLimit = 10000;
-class FixtureBudgetRefused extends Error {}
+
 let localActionsKeys: Promise<CryptoKeyPair> | undefined;
 function actionsKeys() {
   return localActionsKeys ??= crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256", modulusLength: 2048,
@@ -206,94 +207,23 @@ export default {
       return createOAuthForumControlMcpFixture(config, runtime, secret, {
         descriptor: adminOverviewDescriptor,
         statusDescriptor: requestStatusDescriptor,
-        async status(source, requestId) {
-          try { return await status(source, requestId); }
-          catch (error) {
-            if (!(error instanceof FixtureBudgetRefused)) throw error;
-            // This only denies the observation, not the existing command.
-            return { requestId, transport: "unavailable", status: "unavailable", code: "status-budget-exhausted" };
-          }
-        },
+        status: (source, requestId) => observeConnectedStatus({ status: id => status(source, id) }, requestId),
         writes: topicFlagWriteTools.map(writeToolDescriptor),
         additional: connectedReadDescriptors.filter(tool => tool.name !== adminOverviewDescriptor.name && tool.name !== requestStatusDescriptor.name),
-        async call(source, tool = "read_admin_overview", args = {}) {
-          const requestId = crypto.randomUUID();
-          const input = { version: 1, tool, requestId, arguments: args };
-          const deadline = Date.now() + 8000;
-          let retriedDelivery = false;
-          let recoveryAttempted = false;
-          const started = Date.now();
-          let outcome: Record<string, unknown>;
-          try {
-            outcome = await transport(source, "request", input);
-            // Local fault injection after the first response is lost; no
-            // second request or status poll is made inside this call.
-            if (source.headers.get("X-Fixture-Initial-Response-Loss") === secret) throw new Error("Fixture initial response loss");
-          }
-          catch (error) {
-            const refused = error instanceof FixtureBudgetRefused;
-            const status = refused ? "unavailable" : "outcome-unknown";
-            const code = refused ? "request-budget-exhausted" : "transport-unavailable";
-            // Even if the first response disappeared, the request and task
-            // IDs are known. The canonical command ID may not be known yet.
-            // Return correlation, never manufacture a fresh dispatch.
-            if (isTopicFlagWriteTool(tool)) {
-              if (!isRecord(args) || typeof args.taskId !== "string") throw new Error("Missing write task identity", { cause: error });
-              return { requestId, taskId: args.taskId, op: tool,
-                status, code };
-            }
-            // A refusal proves this attempt did not register. Otherwise
-            // registration is unknown; retain the original correlation.
-            return { requestId,
-              ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
-              status, code };
-          }
-          // Bounded synchronous tool wait; the separate status tool continues
-          // the SAME ID if GitHub delivery does not finish in this window.
-          for (let attempt = 0; outcome.status === "pending" && attempt < 24 && Date.now() < deadline; attempt++) {
-            await new Promise(resolve => setTimeout(resolve, 200));
-            const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
-            let state: Record<string, unknown>;
-            try {
-              // Local fault injection only, after the original request has
-              // returned pending. Never enters ingress or the public tool schema.
+        call(source, tool, args) {
+          return callConnectedForumControl({
+            request: input => transport(source, "request", input),
+            status: requestId => status(source, requestId),
+            recover: requestId => ingress(new Request(origin + "/api/forum-control/recover", { method: "POST",
+              headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
+              body: JSON.stringify({ requestId }) })),
+            afterInitial() {
+              if (source.headers.get("X-Fixture-Initial-Response-Loss") === secret) throw new Error("Fixture initial response loss");
+            },
+            beforePoll() {
               if (source.headers.get("X-Fixture-Poll-Failure") === secret) throw new Error("Fixture poll failure");
-              state = await status(source, canonicalId);
-              if (!recoveryAttempted && Date.now() - started >= 2200 && state.status === "pending" &&
-                  (state.code === "registered" || state.code === "accepted")) {
-                recoveryAttempted = true;
-                // Explicit bounded transport recovery inside this original
-                // tool request. read_request_status never dispatches anything.
-                await ingress(new Request(origin + "/api/forum-control/recover", { method: "POST",
-                  headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
-                  body: JSON.stringify({ requestId: canonicalId }) }));
-              }
-              if (!retriedDelivery && canonicalId === requestId && outcome.code === "request-delivery-unconfirmed" &&
-                  state.status === "pending" && state.code === "registered" && Date.now() < deadline) {
-                // Status only observes the row. Let the existing request path
-                // reconcile delivery once, with the same ID and arguments.
-                retriedDelivery = true;
-                outcome = await transport(source, "request", input);
-                continue;
-              }
-            } catch {
-              if (isTopicFlagWriteTool(tool)) return outcome;
-              // The registration already returned pending. Preserve its
-              // canonical correlation, not a private payload or a claim of
-              // terminal failure. The separate status tool re-admits access.
-              return { requestId: canonicalId,
-                ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
-                status: "pending", code: "status-unavailable" };
-            }
-            outcome = isRecord(state.receipt) ? state.receipt : {
-              requestId: canonicalId,
-              ...(tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool }),
-              ...(isTopicFlagWriteTool(tool) && isRecord(args) ? { taskId: args.taskId,
-                ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
-              status: state.status, code: state.code,
-            };
-          }
-          return outcome;
+            },
+          }, tool, args);
         },
       })(request);
     }
