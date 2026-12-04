@@ -2,58 +2,9 @@
 
 **HOLD** на `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. R5-01–R5-04 закрыты. Шесть текущих замечаний с примерами и критериями закрытия переданы Мире. [Отчёт Марка](../stages/FINAL-INDEPENDENT-REVIEW-6.md).
 
-# Марк — repeat independent User AI whole-feature review
+# Марк — повторная независимая проверка User AI завершена
 
-Текущее прямое назначение: **повторная независимая финальная проверка User AI / Vico Consultant** после correction independent findings.
-
-Frozen implementation: draft PR #403 `feature/user-ai-u1`.  
-Exact head: **`033d4c8a74a3d651960e64716b5e32f29db282f9`**.  
-Cumulative result: 106 commits / 139 paths.  
-Current main at coordinator gate: **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
-
-Предшествующий gate:
-- Business-Мира final coordinator review 8 — SOURCE-CLEAN;
-- Main CI #10175 / `47360831091` — SUCCESS (`checks` + `database`);
-- U2 `47360838649`, U4 `47360838626`, U5 `47360838799`, U6 `47360838511` — SUCCESS;
-- полный census: 27 SUCCESS / 25 expected SKIPPED / 0 FAILURE / 0 active.
-
-Эти результаты — evidence, а не готовый вывод для independent review.
-
-## Обязательный scope
-
-Проверить **весь assembled U1–U6 с нуля на текущем exact head**, а не только последний residual и не только прежние четыре finding.
-
-Минимум:
-1. все accepted D-25–D-32 / PLAN / product boundaries;
-2. authenticated-only/session/account/current authority/AP-10;
-3. navigation/placement/no-hit/Search/Help/currentness/final snapshot;
-4. retrieval/index/ranking/visibility/revisions/taxonomy;
-5. topic summary evidence/currentness/citations;
-6. Editor privacy/selected public tags/no raw draft egress;
-7. provider admission/dedupe/unknown settlement/budget/translation reserve/lifetime;
-8. tab-local session-only context, including unique-result `Open it`;
-9. explicit response-language override vs UI/citation locale;
-10. exact-head workflows/schema/migrations/runtime privileges/Worker composition;
-11. all prior FINAL-F01–F07 families;
-12. four prior independent findings:
-   - midnight budget rollover, включая **post-CAS physical-start seam**;
-   - ordinary visible reply summary;
-   - unique-result `Open it`;
-   - explicit response language;
-13. same-class effects and reverse consumers; не останавливаться после первого finding.
-
-Правила:
-- implementation не менять;
-- CI/acceptance не подменяют source/contract review;
-- прежние verdicts Марка/Миры/Лёвы не считать доказанным итогом;
-- при finding завершить весь review и выдать один aggregate package;
-- новый потенциальный finding не считать автоматически подтверждённым product defect только из-за старой family;
-- при отсутствии findings зафиксировать **independent PASS exact head**;
-- Stage 6 не активировать.
-
-Результат записать в `stages/user-ai/FINAL-INDEPENDENT-REVIEW-2.md` и коротко передать через service PR #400.
-
-Следующая после результата Марка — Business-Мира/владелец: PASS → owner merge gate #403; HOLD → qualification/routing полного aggregate package.
+**HOLD** по U1–U6 на #403 `033d4c8a74a3d651960e64716b5e32f29db282f9`. FC-I01–FC-I04 закрыты. Три замечания R2-01–R2-03 с примерами и критериями закрытия переданы Бизнес-Мире для квалификации. [Отчёт Марка](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2.md).
 
 # Марк — ChatGPT-control #399 independent whole-feature review 5
 
