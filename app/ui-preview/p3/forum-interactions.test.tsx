@@ -322,6 +322,41 @@ async function clickSubmit(form:HTMLFormElement,selector="button[type=submit]"){
   const button=await waitFor(()=>{const button=element<HTMLButtonElement>(selector,form);expect(button).toBeInTheDocument();expect(button).toBeVisible();expect(button).toBeEnabled();return button;},{timeout:10_000});
   fireEvent.click(button);
 }
+/** Await the actual router transition inside React act, then let React
+ * commit its DOM. RouterProvider can render a later snapshot than the
+ * external router state (including keyed form replacement).
+ * Observe the navigation rather than replacing its implementation. */
+async function clickAndCommitNavigation(router:ReturnType<typeof createMemoryRouter>,selector:string){
+  expect(router.state.navigation.state).toBe("idle");
+  expect(router.state.revalidation).toBe("idle");
+  const previousKey=router.state.location.key;
+  let started=false;
+  const stop=router.subscribe(state=>{
+    if(state.navigation.state!=="idle")started=true;
+  });
+  try{
+    await act(async()=>{
+      const target=element<HTMLElement>(selector);
+      expect(target).toBeInTheDocument();
+      expect(target).toBeVisible();
+      expect(target).toBeEnabled();
+      fireEvent.click(target);
+      // Wait only for the observed router state, not for a DOM commit
+      // inside act. The usual bounded assertion also fails if no click
+      // reached the router, without leaving an unresolved act promise.
+      await waitFor(()=>{
+        expect(started).toBe(true);
+        expect(router.state.navigation.state).toBe("idle");
+        expect(router.state.location.key).not.toBe(previousKey);
+      },{timeout:10_000});
+    });
+    expect(started).toBe(true);
+    expect(router.state.location.key).not.toBe(previousKey);
+    expect(router.state.navigation.state).toBe("idle");
+    expect(router.state.revalidation).toBe("idle");
+    expect(router.state.errors).toBeNull();
+  }finally{stop();}
+}
 async function openTools(selector:string){
   const details=await waitFor(()=>{
     const node=element<HTMLDetailsElement>(selector);
@@ -1907,25 +1942,45 @@ describe("P3 real Owner interactions",()=>{
       await link(root,".super-admin-panel .admin-panel-nav");
       await visible("[data-owner-overview]");
       await link(events+"?area=forum",'[data-overview-area="forum"]');
-      const filters=await visible<HTMLFormElement>("form.super-admin-history-filters");
-      expect(selectElement('select[name="area"]',filters).value).toBe("forum");
+      const filters=await f.committed(()=>{
+        expect(f.router.state.location.search).toBe("?area=forum");
+        const form=element<HTMLFormElement>("form.super-admin-history-filters");
+        expect(form).toBeVisible();
+        expect(selectElement('select[name="area"]',form).value).toBe("forum");
+        return form;
+      });
       fireEvent.change(element('select[name="monitor"]',filters),{target:{value:"forum.content"}});
-      await clickSubmit(filters);
-      await waitFor(()=>{
+      expect(selectElement('select[name="monitor"]',filters).value).toBe("forum.content");
+      await clickAndCommitNavigation(f.router,"form.super-admin-history-filters button[type=submit]");
+      const applied=await f.committed(()=>{
         const data=f.router.state.loaderData["routes/super-admin-events"] as EventData;
+        expect(f.router.state.location.search).toBe("?area=forum&monitor=forum.content");
         expect(data.filters).toMatchObject({area:"forum",monitorKey:"forum.content"});
         expect(data.page.entries.every(row=>row.monitorKeys.includes("forum.content"))).toBe(true);
         expectRenderedHistory(".super-admin-timeline > li",data.page.entries.map(row=>row.id));
-        expect(element(".super-admin-history-filters")).toBeVisible();
-      },{timeout:10_000});
-      await link(events,".super-admin-history-filters");
-      await waitFor(()=>{
+        const current=element<HTMLFormElement>(".super-admin-history-filters");
+        expect(current).toBeVisible();
+        // HistoryFilters is keyed by applied filters; the previous form
+        // (even with the same controls/values) is not the committed result.
+        expect(current).not.toBe(filters);
+        expect(filters).not.toBeInTheDocument();
+        expect(selectElement('select[name="area"]',current).value).toBe("forum");
+        expect(selectElement('select[name="monitor"]',current).value).toBe("forum.content");
+        return current;
+      });
+      await clickAndCommitNavigation(f.router,'.super-admin-history-filters a[href='+JSON.stringify(events)+']');
+      await f.committed(()=>{
         expect(f.router.state.location.search).toBe("");
         const data=f.router.state.loaderData["routes/super-admin-events"] as EventData;
         expect(data.filters.area).toBeUndefined();
-        expect(selectElement('select[name="area"]',element(".super-admin-history-filters")).value).toBe("");
+        expect(data.filters.monitorKey).toBeUndefined();
+        const current=element<HTMLFormElement>(".super-admin-history-filters");
+        expect(current).not.toBe(applied);
+        expect(applied).not.toBeInTheDocument();
+        expect(selectElement('select[name="area"]',current).value).toBe("");
+        expect(selectElement('select[name="monitor"]',current).value).toBe("");
         expectRenderedHistory(".super-admin-timeline > li",data.page.entries.map(row=>row.id));
-      },{timeout:10_000});
+      });
       await act(async()=>{await f.router.navigate(monitoring+"/system/forum.content/history");});
       await visible('.system-state[data-status="404"]');
     }finally{f.close();}
@@ -2415,14 +2470,42 @@ describe("P3 canonical Auth and mail interactions",()=>{
   it("honors both closed signup flags on real screens without disabling existing sign-in",async()=>{
     const f=await authMount("/en/settings/forum","owner");
     try{
-      const form=await visible<HTMLFormElement>(".settings-registration-form");
-      for(const name of ["googleRegistrationEnabled","emailRegistrationEnabled"]){
+      const flags=["googleRegistrationEnabled","emailRegistrationEnabled"] as const;
+      const form=await f.committed(()=>{
+        expect(f.router.state.location.pathname).toBe("/en/settings/forum");
+        expect(f.router.state.loaderData["routes/settings-forum"]).toMatchObject({registration:{
+          googleRegistrationEnabled:true,emailRegistrationEnabled:true}});
+        const current=element<HTMLFormElement>(".settings-registration-form");
+        expect(current).toBeVisible();
+        for(const name of flags){
+          const checkbox=element<HTMLInputElement>('input[name='+JSON.stringify(name)+']',current);
+          expect(checkbox).toBeEnabled();
+          expect(checkbox).toBeChecked();
+        }
+        return current;
+      });
+      const version=Number(element<HTMLInputElement>('input[name="expectedVersion"]',form).value);
+      expect(version).toBeGreaterThan(0);
+      for(const name of flags){
         const checkbox=element<HTMLInputElement>('input[name='+JSON.stringify(name)+']',form);
-        if(checkbox.checked)fireEvent.click(checkbox);
+        fireEvent.click(checkbox);
+        expect(checkbox).not.toBeChecked();
       }
-      await clickSubmit(form);
-      await waitFor(()=>expect(f.router.state.loaderData["routes/settings-forum"]).toMatchObject({registration:{
-        googleRegistrationEnabled:false,emailRegistrationEnabled:false}}));
+      // Check the actual successful controls before the one real submission.
+      const payload=new FormData(form);
+      expect([...payload.entries()]).toEqual([["expectedVersion",String(version)]]);
+      await clickAndCommitNavigation(f.router,".settings-registration-form button[type=submit]");
+      await f.committed(()=>{
+        expect(f.router.state.actionData?.["routes/settings-forum"]).toMatchObject({ok:true});
+        expect(f.router.state.loaderData["routes/settings-forum"]).toMatchObject({registration:{
+          googleRegistrationEnabled:false,emailRegistrationEnabled:false,version:version+1}});
+        const saved=element<HTMLFormElement>(".settings-registration-form");
+        expect(saved).not.toBe(form);
+        expect(form).not.toBeInTheDocument();
+        expect(element<HTMLInputElement>('input[name="expectedVersion"]',saved).value).toBe(String(version+1));
+        for(const name of flags)expect(element<HTMLInputElement>('input[name='+JSON.stringify(name)+']',saved)).not.toBeChecked();
+        expect(element(".settings-registration > [role=status]")).toBeVisible();
+      });
       await signOut(f);
       await f.go("/en/sign-up");
       await visible("#credential-heading");
