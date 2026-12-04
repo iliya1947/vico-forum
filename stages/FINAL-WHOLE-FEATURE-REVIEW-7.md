@@ -1,0 +1,75 @@
+Этот файл хранит новый coordinator whole-feature review ChatGPT-control после Final correction 11. Review выполняется по крупным законченным блокам; correction handoff запрещён до завершения всех блоков.
+
+# Whole-feature review 7 — IN PROGRESS
+
+Implementation PR #399 stable exact: **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**.  
+Correction base: `84cb8ced7ee243cbb102b7bbe64c06ed18329985`.  
+Current main during Block 1: **`92aa83fb61bf6714d837458850f88ac6aa0b4783`**; drift after the correction qualification baseline is agent-logic journal only, with no product/code/SOT change.
+
+Because repeated prior final reviews missed later current-task defects, this coordinator review is not limited to the six-file Final correction 11 diff. It is a fresh whole-feature A–I pass split into four complete review blocks:
+
+1. reads / projections / pagination;
+2. write / preflight / receipt;
+3. auth / transport / replay;
+4. tests / fixtures + final cross-stage census.
+
+No coordinator CI or acceptance runs until all four blocks are complete and no open current-task finding remains.
+
+## Block 1 — reads / projections / pagination — COMPLETE / HOLD
+
+Reviewed the closed read registry, projection/schema layer, canonical read adapters, current native Forum/Admin/Users/Authorization/Measures/Complaints/History/Monitoring readers and the Final correction 11 read/pagination changes. The review did not stop at the first issue.
+
+### WF7-B1-01 — CONFIRMED current-task — Forum author identity is still truncated
+
+The current closed projection loses already-authoritative Vico identity needed to identify an exact user from Forum content and protected revision history.
+
+1. `read_topic` receives a native `ForumTopicPage` whose topic has `authorId`, and each visible `ForumVisibleThreadPost` inherits the canonical post `authorId`. Current public/Admin UI uses visible `post.authorId` to build the canonical Vico profile link. The model-facing `read_topic` projection keeps only author name/deleted marker and drops the exact author ID from both topic and visible posts.
+2. This is not equivalent to hiding an external/avatar URL. The ID is an internal canonical Vico resource identity already disclosed by the normal public projection. Two users may have the same display name; without the ID the model cannot reliably bind an observed post to a later exact-user administrative read/action.
+3. `read_post_revisions` is separately protected by `forum.post.history.read`. Its native `readPostHistoryPage` returns `authorId`, projected public `authorName` and optional `authorIdentityKind:"deleted"` for every revision. The existing web action under the same permission returns those same fields. The ChatGPT projection reuses the generic content-only `revision` shape, dropping all three author fields.
+4. The accepted PLAN explicitly includes Forum available messages and protected revisions, while the conversational workflow requires exact targets to be established before confirmation. Losing canonical author identity therefore removes current-v1 administrative information; it is not future groundwork.
+
+Correction boundary for this finding: preserve the already-safe canonical author identity in visible topic/post and protected visible-post revision outputs; keep hidden tombstones/source privacy unchanged. Presentation-only author images do not need to be added by this finding.
+
+### WF7-B1-02 — CONFIRMED current-task — targeted authorization drops Owner authority source
+
+`read_user_authorization` calls the current authoritative `resolveUser(userId)`. For the bound Owner that result includes `authoritySource:"owner"`, alongside raw role, grants, overrides and the catalog-wide effective permissions supplied by the server-bound Owner projection.
+
+The model-facing closed shape drops `authoritySource`.
+
+This is current semantic state, not Stage-6 rollout metadata:
+
+- current `docs/auth/AUTHORIZATION.md` requires raw role/grants/overrides to remain distinct from actual effective permissions and explicitly states that targeted/bulk authorization reads use the Owner projection;
+- the current authorization UI explains the Owner authority source;
+- an Owner can have empty/raw-denied configuration while effective permissions remain catalog-wide. Without the source marker, the ChatGPT read exposes the effects but withholds the authoritative reason.
+
+Correction boundary: expose only the existing closed trusted authority-source enum/marker needed to distinguish the server-bound Owner projection; do not expose `VICO_OWNER_USER_ID`, provider/email identity or any binding secret. Real Google/binding deployment acceptance remains Stage 6.
+
+### Final correction 11 checks within Block 1
+
+- R6-01 named fixes (deleted marker, duplicate unavailable, solution reason kind, Attention submitter name) are present, but its required same-class/cross-consumer census was incomplete because WF7-B1-01 remained.
+- R6-02 Complaint timeline header projection is source-consistent on this head.
+- R6-03 three capped numeric-page families no longer advertise an invalid next page at their hard cap; hard-cap remainder is partial.
+- R6-04 no longer materializes the growing source prefix in Worker memory. The replacement uses one UNION page with `LIMIT 51/OFFSET`; under the accepted current native numeric-page contract this does not establish a separate current-task defect. Requiring a project-wide keyset/O(1)-offset redesign would exceed the verified R6-04 boundary.
+- R6-05 shared monitor flattening reserves current native recording qualifiers and propagates unavailable recording into outer partial coverage across the current monitor class.
+- R6-06 remains excluded: no new evidence changes the prior qualification.
+
+### Same-class non-findings
+
+- `read_user_profile`/Users list omit external image/GitHub/website presentation URLs. The accepted transport plan restricts reader links to canonical Vico resources; these omissions do not establish a current correctness blocker.
+- `list_users` still preserves exact user ID/name/deleted marker needed for unambiguous discovery.
+- Complaint reviewer capability hints and source-direction presentation fields are not required for canonical domain-state correctness; write applicability remains separately preflighted.
+- No additional pagination/coverage defect was confirmed in the checked read families.
+
+## Current aggregate state
+
+Block 1 findings: **2 current-task defects**:
+- WF7-B1-01;
+- WF7-B1-02.
+
+Future/Stage-6 findings: **0**.
+
+This is an intermediate whole-feature review result. **Do not create a correction package yet.** Blocks 2–4 must complete first so all current-task defects from the pass can be handed to the implementer once, not drip-fed.
+
+## Next separate block
+
+Block 2 — write / preflight / receipt. Implementation and coordinator runtime remain frozen.
