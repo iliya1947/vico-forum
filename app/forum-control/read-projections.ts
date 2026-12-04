@@ -107,7 +107,7 @@ export const readProjections = {
   read_complaint_appeal_evidence: evidence,
   read_complaint_priority_settings: record("", "version", "", { weights: weight }),
   read_admin_history: record("", "", "", { events: [adminEvent] }),
-  read_super_admin_overview: monitors,
+  read_super_admin_overview: { ...monitors, recentUnavailable: "boolean", sampleCoverageUnavailable: "boolean" },
   read_monitor_system: monitors,
   read_monitor_accounts: monitors,
   read_monitor_security: monitors,
