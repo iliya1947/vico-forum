@@ -421,6 +421,10 @@ def run():
                 if monotonic() >= deadline:
                     diagnostic("terminal-status-timeout")
                     raise AssertionError("Terminal status deadline exceeded")
+                # This is failure to observe, not the original command's
+                # terminal result. Continue only the same-ID status lookup.
+                if status.get("code") == "status-unavailable" and "receipt" not in status:
+                    continue
                 if not write:
                     output = status.get("receipt", status)
                 elif "receipt" in status:
