@@ -42,7 +42,7 @@ describe("Stage C read and preparation contracts", () => {
     const variants = taskStatusDescriptor.outputSchema.anyOf;
     expect(variants).toHaveLength(2);
     expect(variants[0].required).toEqual(["requestId", "status", "code"]);
-    expect(variants[1].required).toEqual(["taskId", "mode", "transport", "targets", "nextCursor"]);
+    expect(variants[1].required).toEqual(["requestId", "taskId", "mode", "transport", "targets", "nextCursor"]);
     expect(variants.every(schema => schema.type === "object" && schema.additionalProperties === false)).toBe(true);
   });
 
