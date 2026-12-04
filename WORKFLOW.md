@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 6 / correction assigned.** Exact HOLD head `1341954ddbdc86672bc4de9388a7b863aaef2080`. Final correction 5 source fixes are closed at runtime (CI lint/typecheck PASS; R3 outage/recovery marker reached), but mandatory Forum-control acceptance failed twice in the same registered→unaccepted local transport lifecycle class. Main CI SUCCESS; 20/21 applicable acceptance SUCCESS. FC6-01 is a current repository/local acceptance-fixture defect; exact lower-level loopback stall cause remains unverified. Correction package: [FINAL-CORRECTION-6](stages/FINAL-CORRECTION-6.md). Implementer — Лена. Current main remains `f40bc6e76cad778b2cf768e22d03c7d269beae61`. Stage 6 inactive.
+**ChatGPT-control #399 — Final correction 6 / author handoff to Мира.** Stable exact candidate `50d787685748c40a881979b7ced53b3330f1306e`. Confirmed local HTTP/1.0 / pinned KJ connection-reuse protocol mismatch corrected by explicit Connection: close in common Python reply. Source/blast-radius self-check and focused local socket primitive complete; historical failure causality and full pinned runtime remain unverified. Only check.py (+3/-0). [Correction and evidence](stages/FINAL-CORRECTION-6.md). Stage 6 inactive.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** Исправить весь FC6-01 одним bounded correction cycle по [FINAL-CORRECTION-6](stages/FINAL-CORRECTION-6.md), выполнить полный author source/blast-radius + same-class lifecycle self-check и вернуть один stable exact #399 head. CI/acceptance автор не запускает. После handoff — Мира, fresh source review нового head; Stage 6 inactive.
+**Следующая — Мира.** Fresh whole-feature source/blast-radius review exact `50d787685748c40a881979b7ced53b3330f1306e`, then applicable coordinator runtime only after SOURCE-CLEAN. If the same-class failure persists, obtain bounded secret-safe per-hop evidence rather than blind reruns or speculative workarounds. No author CI/browser/connected acceptance; Stage 6 inactive.
 
 
 ## Независимая финальная проверка
