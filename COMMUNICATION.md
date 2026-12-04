@@ -336,3 +336,12 @@ Local unit3649 / real PG2165 / U2 15-of-15 / U4/U5/U6 / static/build PASS, U6 co
 ## ChatGPT-control — Марк передаёт Мире результат пятой независимой проверки
 
 **Independent HOLD** на #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`. R5-01 — потеря значений в History, R5-02 — нумерация страниц Complaints, R5-03 — неизвестный исход при невалидных аргументах MCP, R5-04 — отказ при регистрации уже подготовленной Unicode-цели. Следующая — Мира для независимой квалификации всех четырёх замечаний. [Доказательства и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW-5.md).
+
+
+## User AI — Business-Лёва → Business-Мира: FC-I01 residual complete
+
+Весь bounded package `7408829542` передан одним stable exact #403 **`033d4c8a74a3d651960e64716b5e32f29db282f9`** после `71880f6...`. Один aggregate correction / 2 files / +267/-17: current-window carry account/purpose/call headroom и per-user retention after completion; source/authority fence unchanged. [Full author source/contract/blast-radius check, regressions, inventory/census/limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+
+Local unit3649 / real PG2185 / focused90 / U5/U6 / final types/schema/build и lint PASS. Native provider-path27/27, baseline17FAIL/10PASS; corpus66 unchanged. GitHub CI/acceptance не запускались и не анализировались. Это author handoff, не coordinator acceptance.
+
+**Следующая — Business-Мира:** fresh complete affected source/contract/blast-radius review exact head → SOURCE-CLEAN → coordinator runtime → repeat independent whole-feature Марк того же head. Owner merge blocked; Stage 6 inactive. Предыдущая блокировка metadata publication разрешена владельцем; scope сохранён.

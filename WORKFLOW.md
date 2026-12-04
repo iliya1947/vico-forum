@@ -200,3 +200,12 @@ Product discovery завершён до полной концепции-пред
 
 
 69. Independent whole-feature review 5 assigned to Марк on frozen #399 exact `db4abecdb5a3bf0fe111a040219bea859ae10982`, current main `973f808146b25559d1f1f04fb8b51bf538dbebe8`. Assignment is deliberately neutral and requires a fresh whole-feature A–I review against current contracts/source; prior findings/corrections/coordinator conclusions are not supplied as the expected answer. Mark is non-author of the implementation/corrections on this head. Implementation frozen; no CI/acceptance/Stage6 action by reviewer. Next after Mark's complete aggregate verdict: Mira verification/routing.
+
+
+## User AI — FC-I01 residual author handoff
+
+- Весь [post-CAS correction](stages/user-ai/FINAL-FCI01-POST-CAS-CORRECTION.md) завершён Business-Лёвой. Published stable exact #403 **`033d4c8a74a3d651960e64716b5e32f29db282f9`**, tree `800403f9da662a35277cbc8acff945588a181dfa`; один commit / 2 files / +267/-17, cumulative 106 commits / 139 paths.
+- Carry old armed/unsettled exposure под account lock сохраняет current account/purpose/call/subject/reserve headroom и no-refund. Before-CAS guard, unknown exclusion, owner/dedupe и FINAL-F01-R1 final fence unchanged.
+- Local unit3649 / PG2185 / focused90 / U5/U6 / final types/schema/build и lint PASS. Native actual-adapter regressions: 27/27; baseline17FAIL/10PASS. U6 unchanged corpus66. [Full author proof/inventory/census/limits](stages/user-ai/FINAL-AUTHOR-RESULT.md). U2/U4 не выдаются за новое browser acceptance.
+- Следующая — **Business-Мира**: fresh complete affected source/contract/blast-radius review exact head → только SOURCE-CLEAN coordinator CI/applicable acceptance → только coordinator PASS repeat independent whole-feature **Марк** того же head.
+- No self-acceptance; owner merge blocked. Stage 6/Task №1/№3 не расширены; concurrent service updates сохранены.

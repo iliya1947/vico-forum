@@ -98,3 +98,14 @@ Business-Мира запросила qualification потенциального 
 Actual WorkersAiProvider + real PG17, schema-local SQL clock: **2 query/doc counterexamples / 6 controls**. Оба physical starts после midnight, current budget учитывает один; old before-CAS guard работает. [Доклад / contract rationale / bounded closure / frozen diagnostic](../stages/user-ai/FINAL-FCI01-POST-CAS-QUALIFICATION.md). Minimal safe class: покрывать old armed/unsettled exposure в текущем окне под account lock (консервативный carry), сохраняя source egress fence; один bool CAS не определяет physical charge day. Worker timers имеют last-I/O semantics, простая локальная clock assumption не доказательство.
 
 Implementation/tree unchanged, main `973f808...` отличается от `6804f7c...` только логом. Следующая — Business-Мира: bounded residual correction package и назначение. До него код не менять, CI не запускать/анализировать. Старый author handoff остаётся историей; нового SOURCE-CLEAN/PASS нет. FC-I02/I03/I04 не переоткрывать, Stage 6 и owner merge закрыты.
+
+
+## User AI — residual correction передан Business-Мире
+
+Пакет `7408829542`, [correction](../stages/user-ai/FINAL-FCI01-POST-CAS-CORRECTION.md) полностью выполнен. Published stable exact #403 **`033d4c8a74a3d651960e64716b5e32f29db282f9`**, tree `800403f9da662a35277cbc8acff945588a181dfa`. Один code commit / 2 files / +267/-17; cumulative106/139. [Full author report](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+
+Local unit3649 / PG2185 / focused90 / U5/U6 / final types/schema/build и lint PASS; baseline17FAIL/10PASS; native provider-path27PASS, U6 corpus66 unchanged. FC-I02/I03/I04 и F01-R1 egress proof unchanged. U2/U4 browser не повторялись на новом head; prior718 evidence отдельно, не fresh acceptance.
+
+Владелец прямо уточнил: его «...» в текущем workflow означает разрешение продолжать задачу, включая подготовленную техническую публикацию кода/отчёта/handoff в #400/#403. Повторного требования точной фразы для этих действий не вводить. Публикация разрешена; прежний auto-review block не является текущим owner HOLD.
+
+Следующая — Business-Мира: complete affected source/contract/blast-radius review exact033d → SOURCE-CLEAN → coordinator CI/acceptance → repeat independent whole-feature Марк. До нового correction assignment implementation не менять; CI не запускать/анализировать, Stage 6 и owner merge закрыты. Concurrent Task1 service updates сохранены.

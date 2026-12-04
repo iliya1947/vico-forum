@@ -1,101 +1,99 @@
-# User AI — авторская самопроверка independent correction FC-I01–I04
+# User AI — author self-check: FC-I01 post-CAS residual
 
-04.12.2026. Business-Лёва, Task №2 / draft #403 `feature/user-ai-u1`.
+04.12.2026, Business-Лёва. Task №2, [bounded residual package](FINAL-FCI01-POST-CAS-CORRECTION.md).
 
-**Stable exact head: `71880f6bf693e6c99519ad8512e63b79570cf267`. Current main: `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.** 105 cumulative commits / 139 cumulative paths. Один aggregate commit после frozen `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`: **9 files, +337/-16**; шесть production files и три regression files. Проверяемое source tree: **`a4321af34515cd8e09fa721f5ca901c485e261e3`**.
+**Stable exact head #403: `033d4c8a74a3d651960e64716b5e32f29db282f9`, tree `800403f9da662a35277cbc8acff945588a181dfa`.** Один опубликованный aggregate implementation commit после `71880f6bf693e6c99519ad8512e63b79570cf267`: **2 files, +267/-17**. Cumulative 106 commits / 139 paths; current main `973f808146b25559d1f1f04fb8b51bf538dbebe8`.
 
-Все четыре пункта [пакета Миры](FINAL-INDEPENDENT-CORRECTION.md) исправлены по author self-check. [Independent review Марка](FINAL-INDEPENDENT-REVIEW.md) и [квалификация Лёвы](FINAL-INDEPENDENT-QUALIFICATION.md) остаются историческими входами; они не переписаны. Новый coordinator SOURCE-CLEAN/PASS и repeat independent PASS этому head ещё не присвоены.
+Полный назначенный residual исправлен по author self-check и передан Business-Мире одним stable head; это не SOURCE-CLEAN/coordinator/independent PASS. Владелец подтвердил продолжение технической публикации; implementation tree после проверок не менялось.
 
-## Изменение конечного поведения
+## Конечное поведение
 
-| Пункт | Исправление и сохранённая граница |
+1. Под прежним account row lock UTC reset учитывает prior-window **armed + unresolved** child attempts вместо обнуления их потенциальной нагрузки. Переносятся total, interactive, backfill, calls и AI calls. Первое new-day admission и первый late completion используют один и тот же serialized path, поэтому ни порядок callbacks, ни ожидание final source proof не дают заново полный headroom.
+2. Per-user physical-call guard учитывает old armed attempts, которые ещё pending либо завершились в текущем дне. После известного settlement их уже потреблённый дневной allowance не возвращается; terminal marker хранится прежним completion/expiry механизмом.
+3. Before-CAS old-unarmed reject, owner/dedupe, request/turn finish, known settlement, unknown concurrency и translation reserve остаются прежними. Календарь сам по себе не завершает attempt и не открывает retry. Old request с armed child остаётся unfinished даже после expiry; known callback может закрыть его после request finish.
+4. Известный settlement до полуночи не переносится в новый день. Fresh child у ещё живого prior-day parent допустим, если он зарезервирован в текущем окне и проходит прежние caps.
+5. При сумме old pending rows выше существующего schema ceiling используется насыщение counter ceiling: любой valid policy отвергает новый положительный reserve, а owned settlement продолжает работать. Individual ledger rows и их charges не меняются. Это структурный boundary control aggregation на существующих колонках, не обещание стоимости реальной модели или новый future consumer.
+6. Normal-day path читает window из уже locked account row и не выполняет carry aggregation. Schema, migrations, dependency/public DTO/provider API не менялись. `WorkersAiProvider.call`, `startDispatch` и final source/session/authority egress fence не менялись; SQL waits после final proof и locks через inference не добавлены. Worker wall-clock assumptions не используются.
+
+Conservative carry может оставить потраченное headroom даже при последующем доказанном no-send denial: в момент rollover armed exposure ещё могло начаться/оставаться unknown. Это сохранение no-refund, а не permission/settlement proof.
+
+## Differential proof и новые regressions
+
+На **неизменённой implementation `71880f6...`**, с окончательными regression assertions: **17 FAIL / 10 PASS**, всего 27 midnight tests. После correction тот же файл **27/27 PASS** внутри focused и полного PG suites.
+
+Primary adapter matrix — query/document × 5 cases:
+
+| Case | Проверенный конечный результат |
 | --- | --- |
-| FC-I01 | `startDispatch` под прежним account row lock требует `child.created_at >= current UTC day`. Старый unarmed reserve отклоняется после rollover; нового rebooking/refund нет. Неоконченный armed physical call не становится settled/retryable из-за часов. Свежий current-day child у ещё живого parent прошлого дня разрешён и учитывается в текущем бюджете. Query/document/generation/translation используют один CAS; translation reserve и прочие caps не менялись. |
-| FC-I02 | В canonical bounded projection приоритет получают непустые question/best-answer, свободные места занимают ordinary replies. Не более двух post excerpts плюс title: прежние `e0..e2`, 140/180 UTF-8 bytes, один generation call и server-built citations. Reply-only и explicit selected reply работают; empty/непригодный/недоступный источник остаётся fallback. Source signature/digest/solved/best-answer и final native snapshot proof сохранены. |
-| FC-I03 | Store извлекает bounded ID из единственной canonical found-topic card (и её последующего topic card), включая canonical Unicode/legacy ID и post fragment. Несколько cards не выбираются автоматически. На существующий `Open it` server повторно читает native public topic, возвращает current title/destination и повторно проверяет их в final snapshot. Hint не предоставляет authority; скрытая/недоступная/поздно скрытая тема не подтверждается. Native Watch/current-topic follow-up сохранён. |
-| FC-I04 | На прежнем topic-summary intent допускается один explicit language suffix. Только generation получает response locale; UI/route/citations сохраняют request locale. Healthy request `LocaleRegistry` определяет supported active languages по точному tag/alias/native/display name; EN/RU/HE грамматические формы дополняют имена, без потолка в три языка. Unsupported/ambiguous/degraded/unavailable qualifier не запускает generation. Plain summary сохраняет UI locale. Нет UI switch, второй model call или background translation. |
+| CAS-before-midnight → final proof crosses → binding | Первый actual call проходит в новом дне; второй current-day reserve отклоняется, charge/calls сохранены. Query exposure 10 164 при daily cap 12 164; document 10 318 при cap 12 318. |
+| Actual binding ещё pending при следующем admission | Следующий запрос отвергается до второго binding; old child не закрыт. Request-side finish допустим, но parent query turn остаётся unfinished до actual settlement. |
+| Same-day | Первый actual call проходит, второй отвергается прежним purpose cap. |
+| Rollover до CAS | Old unarmed не получает dispatch; fresh current-day call проходит. |
+| Post-CAS final proof=false | Первый binding не вызывается; owned proven-no-send settlement закрывает marker без refund. Нового физического call/retry нет. |
 
-## Дифференциальные доказательства
+Использованы настоящий `WorkersAiProvider`, Drizzle и PostgreSQL 17.6 `WorkersAiAdmissionStore`; synthetic binding возвращает фиксированный vector. Admission wrapper только наблюдает/делегирует. Clock/statement_timestamp подменены schema-local SQL functions на fixture instant; business SQL/locks/counters не подменяются. Переход `23:59:59.950Z → 00:00:00.050Z` не требует превышать 1500 ms SLA. Actual binding проверяет `FOR UPDATE NOWAIT` через независимый PG connection, пока admission connection остаётся checked out: lock через provider I/O не удерживается.
 
-Те же окончательные regression files запущены в отдельном detached worktree с **неизменённым production source `00029865...`**:
+Остальная matrix проверяет все четыре purposes при carry; per-user query/generation после completion; translation cost и call reserve; смешанные pending purposes; owner/replay; повторный rollover unknown; известный old-day settlement; current-day child у prior-day parent; completion при большой сумме individually-valid native ledger rows без нарушения storage bounds. Последний structural test не является измерением/моделированием actual provider pricing.
 
-- action/store unit files: **16 FAIL / 137 PASS**, всего 153. Контрпримеры покрывают ordinary replies, paired plain/explicit EN/RU/HE, active German по имени/tag/native name, потерю unique-topic identity и canonical Unicode/legacy extraction. Plain language control использует question+reply, поэтому языковой дефект проверяется отдельно от reply-only.
-- real PostgreSQL midnight file: **4 FAIL / 3 PASS**. До исправления старые unarmed query/document/generation/translation получают grant после midnight; armed-unknown и свежий child от live old parent — отдельные controls.
-- После исправления те же два unit files и новый PG file входят в полные зелёные suites ниже.
+Полный causal before/after находится в test file. Existing 63 admission/shared-account tests и новые 27 составляют focused **90/90 PASS**. Raw baseline `/tmp/user-ai-r7-midnight-red.log`; focused `/tmp/user-ai-r7-pg-focused.log`.
 
-Midnight fixture — реальный PostgreSQL 17.6 и неизменённый store/SQL business logic/transactions/locks. Только schema-local `clock_timestamp()` читает fixture instant; `pg_catalog` явно стоит после изолированной schema. Время `23:59:59Z → 00:00:01Z` не зависит от wall clock/таймера. Схема удаляется после теста. Проверены no-refund, owner mismatch, one dispatch, replay, same-window cap denial, translation protected capacity и unknown exclusion. Production clock API/schema не менялись.
-
-Dialogue regressions используют настоящий action → dependencies → bounded retrieval → `WorkersAiProvider`/generation parsing → final proof, а continuation дополнительно проходит реальный store prepare/append. Подменены inference binding/admission и request/native fixture data; это deterministic source proof, не внешний model-quality или whole-endpoint real-PG auth-race acceptance.
-
-## Локальные проверки frozen source
+## Проверки frozen candidate
 
 | Проверка | Результат |
 | --- | --- |
-| Full unit, `pnpm test --maxWorkers=2` | **263 files / 3649 tests PASS**, 265.94s |
-| Full real PostgreSQL 17.6, `pnpm db:test --maxWorkers=2` | **128 files / 2165 tests PASS**, 284.15s |
-| U2 built production Worker + native browser | **15/15 groups PASS**, page errors 0, external requests 0; clean повтор wrapper exit 0 |
-| U4 connected | **PASS**: Search/Help/Consultant/Editor, native placement/tag/privacy boundaries |
-| U5 connected | **PASS**: production composition, source currentness, admission/replay/privacy; дополнительный actual-panel FC-I04: response payload `ru`, UI и server citations `en` |
-| U6 connected | **66/66 PASS**, EN/RU/HE по 22; по каждой локали recall@3 / canonical route / exact accuracy **1.0**; 22 cross-language/code cases |
+| Full unit, `pnpm test --maxWorkers=2` | **263 files / 3649 tests PASS**, 249.82s |
+| Full PostgreSQL 17.6, `pnpm db:test --maxWorkers=2` | **128 files / 2185 tests PASS**, 324.07s |
+| Focused admission / midnight / shared account | **3 files / 90 tests PASS**, 10.85s |
+| Differential native midnight assertions on base 71880f6 | **17 FAIL / 10 PASS**, expected pre-correction behavior |
+| U5 built Worker + actual panel | **PASS**: production composition, privacy/currentness, admission/replay; FC-I04 response ru / UI-citations en supplement PASS |
+| U6 built Worker | **66/66 PASS**, EN/RU/HE22 each; per-locale recall@3 / canonical route / exact accuracy **1.0**, 22 cross-language/code cases |
 | Final production-config typecheck | **PASS** |
-| Lint | **PASS**, один прежний warning `app/forum/ui.test.tsx:174` |
+| Lint | **PASS**, прежний unused-disable warning `app/forum/ui.test.tsx:174` |
 | Final schema check | **PASS** |
-| Final production-config build | **PASS** |
-| Source freeze / whitespace / config restoration | **PASS**: source tree `a4321af...` неизменно, tracked worktree clean после каждого завершённого wrapper и финального build |
+| Final production build | **PASS** |
+| Freeze/config restoration/whitespace | **PASS**, candidate tree `800403f...` неизменно, product worktree clean |
 
-U6 corpus SHA-256: **`b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`**, unchanged. Результаты относятся к repository orchestration с controlled synthetic inference, не к live-model quality.
+U6 corpus SHA-256 **`b8749cb8188260c8d1123bfae798bf3cf1d71277d3bbbd7e3f9628dd1901e7aa`**, unchanged. Метрики относятся к orchestration с controlled synthetic inference, не к live-model quality. Сохраняются прежние pg concurrent-query deprecation warnings; новых необъяснённых локальных failures не осталось.
 
-Локальные evidence: `/tmp/user-ai-r6-unit-final.log`, `/tmp/user-ai-r6-pg-full.log`, `/tmp/user-ai-r6-final-baseline-unit.log`, `/tmp/user-ai-r6-final-baseline-pg.log`, `/tmp/user-ai-r6-u2-evidence/results.json`, `/tmp/user-ai-r6-u6-metrics/metrics.json`, U4/U5/U6 и final types/schema/build logs с prefix `/tmp/user-ai-r6-`. Frozen browser wrapper SHA-256 `24a899d2ad51cceeba93305c4814db67f39d9e9685b010cedf0093382bd27851`; дополнительный local U5 runner только добавляет FC-I04 assertion к неизменённому repository check, SHA-256 `ec66608870fcc869bd1fac4c0a28c18ace976c64056ef590539f8429076d8754`. Эти файлы находятся в текущем execution workspace; воспроизводимые регрессии и основной browser harness входят в #403.
+Local evidence: `/tmp/user-ai-r7-midnight-red.log`, `/tmp/user-ai-r7-pg-focused.log`, `/tmp/user-ai-r7-unit-full.log`, `/tmp/user-ai-r7-pg-full.log`, `/tmp/user-ai-r7-u5.log`, `/tmp/user-ai-r7-u6.log`, `/tmp/user-ai-r7-u6-metrics/metrics.json` и final types/schema/build logs с prefix `/tmp/user-ai-r7-`. Frozen wrapper SHA-256 **`e311c49bc2c4f079c6e25283f61caf6a48abf62c63329e536e3857f2a2da986d`**, U5 supplement **`ec66608870fcc869bd1fac4c0a28c18ace976c64056ef590539f8429076d8754`**. Product regressions сохранены в implementation commit; ephemeral logs находятся в текущем execution workspace.
 
-Проверки выполнялись локально, без запуска/анализа GitHub CI или coordinator acceptance. Browser wrappers временно переключали только локальный fixture entrypoint и disposable `.dev.vars`, с восстановлением по EXIT. Использован системный Chromium через прежний local launch adapter; repository assertions не обходились. Unit и полный PG выполнялись последовательно, browser stages — последовательно; TypeScript/lint/schema — без активной подмены browser config.
+Unit и полный PG запускались последовательно; browser U5/U6 — последовательно на собственных disposable DB. Frozen wrapper подготовлен и проверен до запуска; во время runs не редактировался. Локальная подмена entrypoint/.dev.vars восстановлена по EXIT. Пинованные Node24.21.0 / pnpm12.3.4, native PG17.6, Chromium local adapter и repository assertions сохранены. GitHub CI/acceptance не запускались и не анализировались.
 
-На стадии настройки real-provider regression helper неверная сигнатура authorize callback дала локальные test failures и TypeScript errors; helper исправлен до freeze, production correction из-за этого не менялась. Первоначальный полный unit проходил 3649/3649; затем language control изолирован от ordinary-reply дефекта и полный suite повторён на окончательном tree. Первый U2 выполнил все 15 groups, но wrapper завершился exit 2: я изменил файл исполняемой bash-обёртки во время ожидания browser subprocess. Синтаксически исправный новый текст нарушил позицию чтения уже запущенного shell. Этот wrapper outcome не принят как PASS; выполнен полный повтор с заранее проверенной замороженной копией. Ошибка и правило не изменять активный runner записаны в обоих служебных журналах; implementation tree не менялся. Известное lint warning в `app/forum/ui.test.tsx:174` и прежние pg client.query deprecation warnings не менялись. Иных локальных failures, остающихся без объяснения, нет.
+U2/U4 browser повторно не запускались: их provider-disabled orchestration/UI source не затронуты; prior exact `71880f6` evidence — в [предыдущем author snapshot](https://github.com/iliya1947/vico-forum/blob/0d48910bba2ff1391a3b3527c3c8139251e6efba/stages/user-ai/FINAL-AUTHOR-RESULT.md). Это не U2/U4 acceptance нового head. UI/store/decoder/locale source покрыты текущим полным unit suite, а deployed acceptance остаётся назначением Миры.
 
-## Повторная assembled source / contract / blast-radius проверка
+## Source / contract / blast-radius self-check
 
-Полный correction diff (включая новые files) прочитан. Direct/reverse consumers четырёх механизмов повторно проверены; assembled U1–U6 сопоставлен с исходной задачей, current PLAN/product contract, native routes, previous correction mechanisms и текущим source inventory. Census 139 paths ниже — полный cumulative scope, а не заявление о новом построчном чтении всех unchanged generated snapshots.
+Полный diff от `71880f6...` прочитан, direct/reverse consumers прослежены:
 
-| Область | Результат author pass |
+| Mechanism | Результат author pass |
 | --- | --- |
-| Admission / same class | `account` UTC reset → reserve counters → startDispatch owner/lease/CAS → completion/recovery/turn state. Day gate применяется к child, не к parent; unknown marker не закрывается clock rollover. Query/document/generation/translation identities, protected slots/calls/budget и factory-only consumers сохранены. Нет locks через inference. |
-| Summary / same class | Canonical public projection максимум шесть posts; hidden root/reply membership, question/best/reply selection, empty evidence, explicit post, UTF-8 bounds, model `e0..e2`/token/output validation, server paths и repeated currentness proofs сохранены. Новых scans/ranking/provider phases нет. |
-| Continuation / same class | Client decoder → in-tab store → bounded request parser → permitted Search follow-up → native reader → coherent final view. URL не передаётся как authority; IDs валидируются. Exactly-one/multiple, other current page, Unicode/fragment, hidden/unavailable/late hidden, native Watch и identity reset/cancellation проверены. General pronoun resolution/persistence/redirect не добавлены. |
-| Response language / same class | Старый anchored summary vocabulary сохранён; suffix bounded, matching exact, supported active registry authoritative. Paired UI/response cases и unknown/ambiguous/inactive/unavailable/degraded cases проверены; дополнительная active German исключает искусственный EN/RU/HE ceiling. Provider locale и citation locale разделены до inference; финальный source proof не менялся. |
-| FINAL-F01-R1 | Post-startDispatch coherent authority/session/restrictions/source egress fence в production factory сохраняется. Новая registry resolution выполняется до provider/source boundary; final reply snapshot не получает посторонний registry wait. |
-| FINAL-F02 / R2 / R3 | No-hit placement по-прежнему строит current replacement внутри native snapshot; current usable category/Help/create, deny/AP-10, explicit empty browse и contextual Home сохраняются. Новый topic-follow-up callback остаётся boolean, не превращает stale source в no-hit replacement. |
-| FINAL-F03 | Exact-head workflow checkout/dispatch fallback неизменны; workflow consumer guard входит в unit suite. Runtime/CI results не читались. |
-| FINAL-F04 | Watch/Save active state и final applicability остаются native; topic identity branch узко ограничена Search+follow-up и не меняет precedence existing actions. |
-| FINAL-F05 / F06 | Current visible best-answer boolean и solved metadata, category/section read-side names/ranking/current source matching сохраняются. Они не превращены в vector identity и не требуют reindex. |
-| FINAL-F07-R1 / Editor | Native public tags before serialization, bounded selected tags, completeness/unknown, exact public validation, AP-10 and final selected-tag/source checks неизменны. Raw draft/attachment/private content не добавлено ни в request, ни в provider context. |
-| Integration / scope | Wire DTO/catalog version, schema/migrations, dependencies, grants, production config/bindings/cron/traffic неизменны. U1–U6 lifecycle/index/CAS/backfill/cleanup/private-no-store/fallback/UI boundaries подтверждены общими suites и локальными browser stages. Task №1/№3 и permanent docs не менялись. |
+| Account / UTC rollover | Locked row + DB clock; aggregation до operation, прежде чем first new admission или known completion меняет markers. Same-day counters не переинициализируются; config/key rotation не открывает новый namespace. |
+| Reserve / daily / purpose / call / subject | Перенос участвует в прежних account/purpose/AI/translation/call guards; subject включает old pending и current-day settlement, исключает known old-day settlement и недопустимый old unarmed. |
+| Dispatch / source currentness | Before-CAS day/lease/owner CAS unchanged. FINAL-F01-R1 post-admission coherent source/session/authority proof unchanged; last physical microtask и inference count unchanged. |
+| Completion / request finish / cleanup | Account lock сохраняет carry перед известным settlement; no refund. Turn закрывается только после всех детей. Неподтверждённые armed markers/parent не удаляются timeout/cleanup. Refresh expiry защищает current-day subject usage. |
+| Shared-account / translation | Cost/calls/concurrency reserve, account identity proof, exact owner, stable attempt/scope dedupe и mandatory lifetime before translation dispatch сохраняются. Production consumer activation и future task protocol не добавлены. |
+| FC-I02 / I03 / I04 | Grounded selection/citations/currentness, canonical unique-topic store/server follow-up и healthy active response-language registry byte-for-byte unchanged. Their unit cases and U5 language supplement остаются зелёными. |
+| Previous FINAL F01–F07 | Egress snapshot/placement replacement/checkout/Watch-Save/current best-answer/structure ranking/Editor selected tags не менялись. Source-dependent checks не превращены в current-placement replacement, private/raw-editor egress не добавлен. |
+| Integration / scope | Только два назначенных files. Schema/dependencies/provider binding/secrets/cron/traffic/Task №1/№3/permanent docs unchanged. No Stage-6 activation. |
 
-Новых blocking observations после correction/anti-confirmation pass не осталось по авторской проверке. Это не independent review собственной реализации. Ошибки пропуска четырёх defects уже отражены при квалификации в обоих журналах; дубли не добавлены.
+Новых blocking observations после полного affected/same-class pass не осталось по author self-check. Это не независимый review собственной реализации. Предыдущая ошибка CAS-day sufficiency уже записана при qualification в обоих служебных журналах; duplicate entries не добавляются.
 
-## Current-main и границы передачи
+Current main после coordinator baseline изменил только общий logic journal. Conflict-free synthetic merge tree: **`e6161f9e2431e1193c7638e338bfa4536b64216d`**; main AGENTS/logic journal/PROJECT/PROJECT_STATE сохраняются byte-for-byte. Actual merge/main push не выполнялись.
 
-Current main не изменился относительно independent qualification: `6804f7c...`. Conflict-free synthetic merge tree: **`51777ab5b679408db5826866436496853f48bc4d`**. Main `AGENTS.md`, `AGENT_LOGIC_ERRORS.md`, `PROJECT.md`, `PROJECT_STATE.md` сохранены byte-for-byte; actual merge/main push не выполнялись.
+## Передача и limits
 
-**Информация не проверена:** live Cloudflare/Neon plans/quotas/retention/logging, actual model language quality/tokenization/cost, deployed Worker/Queue/Hyperdrive capacity, production vector/grants, физическая mobile keyboard/device behavior. Это отдельные Stage-6 gates; synthetic metrics их не подтверждают. [Operations](U6-OPERATIONS.md). Stage 6 и реальный provider/production consumer остаются inactive. Unrelated AUTH-04 не возвращалась ради green. Permanent docs/PROJECT_STATE/common-journal reconciliation — отдельный final docs PR после acceptance.
+Implementation head `033d4c8...` опубликован в `feature/user-ai-u1`; этот service author package передаёт один stable exact head. **Следующая — Business-Мира:** fresh complete affected source/contract/blast-radius review exact head → только SOURCE-CLEAN coordinator CI + applicable acceptance → только coordinator PASS repeat independent whole-feature Марк того же head. Owner merge закрыт до independent PASS.
 
-**Следующая — Business-Мира:** новый complete affected-source/contract/blast-radius review всего assembled U1–U6 на exact **`71880f6bf693e6c99519ad8512e63b79570cf267`**, включая FC-I01–I04 и прежние closed mechanisms. Только SOURCE-CLEAN допускает coordinator CI + applicable acceptance; только coordinator PASS — повторную independent whole-feature проверку **Марка** на том же head. Owner merge остаётся закрыт до independent PASS.
+**Информация не проверена:** live Cloudflare/Neon plans/quotas/retention/logging, actual model quality/tokenization/cost, deployed Worker/Hyperdrive/Queue capacity и production grants/traffic. Эти owner-gated Stage-6 вопросы не подтверждаются local synthetic checks. [Operations](U6-OPERATIONS.md). Unrelated AUTH-04 не включалась ради green. Permanent docs/common main-log reconciliation — отдельный final docs PR после acceptance.
 
-## Correction inventory
+## Exact correction inventory
 
 ```text
-app/consultant/consultant.test.ts          +137 -5
-app/consultant/dependencies.server.ts      +6   -1
-app/consultant/grounded.server.ts          +20  -5
-app/consultant/navigation.server.ts        +11  -2
-app/consultant/response-language.server.ts +23  -0
-app/consultant/session-store.test.ts       +16  -0
-app/consultant/session-store.ts            +13  -1
-db/workers-ai-admission.ts                +5   -2
-tests/database/workers-ai-midnight.test.ts +106 -0
+db/workers-ai-admission.ts                 +31  -5
+tests/database/workers-ai-midnight.test.ts  +236 -12
 ```
 
 ## Cumulative 139-path census
-
-`git diff --name-only origin/main...71880f6bf693e6c99519ad8512e63b79570cf267`:
 
 ```text
 001 .github/production-schema-manifest.json
