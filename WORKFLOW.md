@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 8 / author complete, coordinator review pending.** Stable exact head `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`: all R4-01–R4-04 implemented and aggregate author source/blast-radius self-check completed. [Final author result](stages/FINAL-CORRECTION-8.md#final-aggregate-author-result--ready-for-coordinator-source-review). #399 remains HOLD pending coordinator and independent reviews.
+**ChatGPT-control #399 — Final correction 8 / coordinator SOURCE-CLEAN.** Stable exact head `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`; Mira completed the full correction source/blast-radius review of R4-01–R4-04 and all changed/cross-consumer paths. No remaining confirmed current-task defect found. Current main `6804f7c279e54f82b4c310e04e9e7f6ec2883212` unchanged. Next separate gate: coordinator runtime (CI → applicable acceptance) on this exact head only; Stage 6 inactive.
 
 ## Назначение
 
@@ -157,3 +157,6 @@ Product discovery завершён до полной концепции-пред
 - Scope only: midnight budget rollover; ordinary visible reply in topic summary; unique-result `Open it` identity; explicit response-language summary override.
 - No partial handoff, no Stage-6 activation, no Task #1/#3, no unrelated hardening.
 - After one stable corrected #403 head: Business-Мира source/contract/blast-radius review → coordinator runtime if SOURCE-CLEAN → repeat independent whole-feature review by Марк. Owner merge blocked until independent PASS.
+
+
+65. Final correction 8 coordinator source/blast-radius review: **SOURCE-CLEAN** on #399 exact `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`, current main `6804f7c279e54f82b4c310e04e9e7f6ec2883212`. All 17 correction paths plus relevant unchanged consumers were reviewed. R4-01: seven canonical planning argument families converge with native execution and persisted manifests reject noncanonical forms; account/complaint/structure paths preserved. R4-02: task-progress observations are durably UUID/digest-bound yet non-deliverable/non-claimable, status recomputes only freshly admitted receipt progress, cursor and permission boundaries remain bound, and no second pre-registration read bypass remains. R4-03: one absolute 8s adapter transport budget covers initial request, sleeps, status, recovery and same-ID redelivery while preserving last proven correlation/state; no late adapter operation is newly started. R4-04: only the two explicit safe native coverage booleans are exposed and force partial coverage; raw retained History/sample content remains excluded. Cross-consumer schema/cursor/fixture census found no additional current-task mismatch. No migrations/dependencies/production config/Stage6 changes. **No coordinator CI/acceptance was run in this source-review step.**
