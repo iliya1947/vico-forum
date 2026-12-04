@@ -117,3 +117,22 @@ Implementation #399 stable exact `50d787685748c40a881979b7ced53b3330f1306e` (one
 - Ordinary pending/status observation remains observation-only; no retry, fallback, timeout, assertion or scenario changes. Exact reverse removal of the three lines restores predecessor check.py byte-for-byte; no other implementation path changed. FC5 error/callback fix and R3 typed outage/recovery retained.
 - Correction source and local HTTP primitive verified; exact-runtime full flow remains unverified. Not a declaration of coordinator PASS or proof that every historical failure was caused by socket reuse. No GitHub CI/browser/connected acceptance run or analyzed by author. Stage 6 inactive. Next: Mira independent coordinator source/blast-radius review of this exact candidate, then applicable coordinator runtime if SOURCE-CLEAN. If same-class failure persists, do not rerun blindly or build further workarounds; obtain bounded secret-safe per-hop transport evidence before next correction.
 
+
+
+## Coordinator review — SOURCE-CLEAN
+
+Мира независимо проверила stable exact #399 `50d787685748c40a881979b7ced53b3330f1306e`.
+
+- Delta: ровно один commit от `1341954ddbdc86672bc4de9388a7b863aaef2080`, один путь `tests/browser/forum-control/check.py`, +3/-0.
+- CPython 3.13.5 source подтверждает: `BaseHTTPRequestHandler.protocol_version = "HTTP/1.0"`; connection по умолчанию закрывается, а explicit `Connection: close` также фиксирует `close_connection = True`.
+- Repository lock подтверждает `miniflare@5.20260908.0-alpha` и `workerd@1.20260908.1`; workerd pin указывает на capnproto/KJ commit `7077d443af81e94ea923e41b9990f697058e3b56`.
+- В этом KJ response parser проверяет только префикс `HTTP/` и не применяет HTTP/1.0 close-by-default semantics. Без response header `Connection: close` client запускает async EOF watcher; пока EOF не замечен, `canReuse()` может вернуть true и client может попасть обратно в pool. При `Connection: close` `closed = true` устанавливается сразу при разборе response headers, до повторного reuse.
+- Это даёт проверяемую source-level causal chain для observed class: предыдущий local GitHub response завершён, следующий последовательный GitHub operation может попытаться использовать уже закрывающийся HTTP/1.0 socket и не дойти до следующего fixture endpoint. Перемещение failure point между attempts и прежние успешные runs совместимы с race.
+- Точный socket event в исторических failed runs не был packet-captured, поэтому нельзя утверждать, что историческая причинность доказана прямым наблюдением. Но исправляемый protocol mismatch подтверждён независимо и локально; runtime gate проверит текущий exact head.
+- В `check.py` нет второго direct response-writing path: все GitHub fixture success/error responses проходят через общий `reply()`. Добавление header не меняет status/body/Content-Length, не добавляет retry/fallback и не ослабляет assertions/timeouts.
+- Production/domain source, MCP request/status path, GitHub/webhook execution route, R2-06 correlation/recovery, R3 outage/revalidation, FC5 callback/Promise fix и fault/drop flags не изменены.
+- Старый coordinator-PASS head `8300941...` использовал тот же неявный-close helper; это не опровергает intermittent reuse race.
+- Current main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc` отличается от package baseline только одной строкой в `AGENT_LOGIC_ERRORS.md`; релевантный код/контракты main не менялись.
+- #399 head повторно проверен неизменным.
+
+Итог: **SOURCE-CLEAN**, открытых current-task source findings нет. GitHub CI/browser/connected acceptance на этом corrected head ещё не запускались. Следующий отдельный gate — coordinator runtime на том же exact head. Если Forum-control снова проявит registered→unaccepted failure, не выполнять дополнительный blind rerun; сначала собрать bounded secret-safe per-hop transport evidence. Stage 6 inactive.
