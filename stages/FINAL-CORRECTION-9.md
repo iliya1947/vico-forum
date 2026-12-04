@@ -67,3 +67,17 @@ Production diagnosis: current inspection/preflight path уже canonicalizes э�
 Coordinator после handoff заново проводит source/blast-radius review нового exact head. Только SOURCE-CLEAN разрешает новый `run:ci`; acceptance — только после CI SUCCESS.
 
 Stage 6 inactive.
+
+## Aggregate author result — AUTHOR COMPLETE
+
+Stable #399 exact **`db4abecdb5a3bf0fe111a040219bea859ae10982`**; base `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`. Two test files, +6/-4 lines; no production changes. Current main `973f808146b25559d1f1f04fb8b51bf538dbebe8` differs from frozen main only by the required agent-logic-error journal entry.
+
+1. FC9-01: `stage-c-contract.test.ts` now declares a contextual `OwnerOverview["terminalCoverage"][]` variable before iteration instead of retaining an inferred heterogeneous array through `satisfies`. This supplies the exact native discriminated union at mockResolvedValueOnce, including the unavailable `Record<string, never>` branch; no cast, loosened type or reduced assertion. Native DTO and projection implementation re-read. Isolated strict TypeScript compile of the exact union and replacement assignment succeeded with local TypeScript 5.8.3; project pins 5.9.3. This is not full project typecheck.
+2. FC9-02: `tests/database/forum-admin-history.test.ts` single `preparation` and compound `multi` manual constructors now apply `normalizeForumInspectionArguments` before computing/persisting manifest digest, matching the production inspection contract. The original raw padded visibility reason and Help outdated reason still enter the connected fixture and separate native web route; parity, exact no-op/version, History, notification and replay assertions are unchanged. Normalizer default returns unaffected forum args unchanged. The decoder still rejects forged noncanonical artifacts.
+3. Same-class census: exact main tree has no forum-control files; full paginated #399 changed-path list (124 predecessor paths) identified 30 test/fixture source files, including inherited forum-admin-history outside forum-control naming. Scanned all 30 for artifact builders, prepared-manifest readers/writers and Overview typed regressions. Stage E positive manifests already canonical, intentional negative artifacts stay raw; Stage G direct account-only builder and Stage H complaint selectors unaffected; Stage I uses actual native preflight; browser calls use real preflight; structureTask already uses canonical structure normalizer; Move fixture supplies canonical literal Hide/Restore reasons and no other affected raw fields, so left unchanged rather than future-proofing unrelated inputs. No other confirmed mismatch in current correction scope.
+4. Exact delta verified against frozen base; only the two intended test paths changed. All FC5–FC7, R4-01–04 production behavior, grant, replay/privacy and deadline paths remain byte-identical to predecessor. Self-check failure in correction 8 recorded in both required journals.
+
+**Verification boundary:** full project typecheck and database runtime not executed: local compiler is 5.8.3 rather than pinned 5.9.3, no local dependency tree or PostgreSQL executable; user restricts tests to coordinator. Information not verified for actual pinned build and DB/runtime. No GitHub CI/acceptance launched or analyzed by author. No Stage 6 work.
+
+**Handoff:** Мира — fresh whole-feature source/blast-radius review stable #399 `db4abecdb5a3bf0fe111a040219bea859ae10982`; then applicable CI only after SOURCE-CLEAN, acceptance only after CI SUCCESS, independent review after coordinator PASS.
+
