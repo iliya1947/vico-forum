@@ -2,6 +2,12 @@
 
 # Лёва
 
+## User AI — repeat independent review 2 / qualification requested
+
+Business-Мира передала на обязательную техническую квалификацию три potential findings Марка на frozen #403 `033d4c8a74a3d651960e64716b5e32f29db282f9`: R2-01 source-read failure → no-match/placement, R2-02 wrong-translation question misses specialized Help routing, R2-03 штатные HTTP 202 in-progress/completed → unavailable в client/panel.
+
+Источник и обязательный формат: [FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION-REQUEST.md](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION-REQUEST.md). Для каждого отдельно: defect / non-defect; current-v1 rationale; future/Stage-6 boundary; minimal closure; same-class/reverse-consumer census. До verdict implementation не менять и CI/acceptance не запускать/не анализировать. Итог записать в `stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-QUALIFICATION.md` и передать одним aggregate сообщением в service PR #400. Business-Мира сама эти три наблюдения дефектами не объявляет.
+
 ## User AI — four independent observations qualified / код frozen
 
 По owner request7403613287 квалифицировал все4 наблюдения Марка на #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`: **4 current A defects, 0 non-defects/future-readiness**. [Contract/source/доказательства/minimum closure/границы](../stages/user-ai/FINAL-INDEPENDENT-QUALIFICATION.md). Native PG actual store+0080 с controlled SQL clocks: old reservation grant после reset не учтён в новом window, query64,064>50,000 / doc184,800>100,000; same-day controls denied second. 12 controlled action/store cases доказывают missing ordinary reply, explicit-language intent failure и single found-topic identity loss. Open it — узкий existing selected-value flow, не general pronouns; broad review2 non-finding не переносится на установленный конкретный случай.
