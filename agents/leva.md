@@ -1,19 +1,31 @@
-# Лёва — R5 author handoff / STOP
+# Лёва — R2 unified correction ACTIVE
 
-Implementation #373 stable exact **`837f8b15e998cf0306b95d9dd378929450a423c2`**.
-Parent: `5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
+Implementation #373 correction base:
+`837f8b15e998cf0306b95d9dd378929450a423c2`
 
-Unified FC-GATE-F04 + FC-GATE-F05 correction complete. Both baseline failures reproduced independently. Only two tests changed (+84 −19); source runtime, product, PLAN, schema, dependencies and config unchanged.
+Assignment:
+`../stages/INDEPENDENT-WHOLE-FEATURE-R2-CORRECTION-TASK.md`.
 
-The ErrorBoundary tests now distinguish cleared throwing-route loaderData from preserved ancestor loaderData, retaining error/status/params and adding payload/error identity checks. The visibility test verifies server-only 200 payload without redirect, then exercises the real screen/clientAction redirect in a separate P2 flow; private 200/exact byte length and public 404 remain checked on the mutated screen flow.
+Fix all four confirmed current-task blockers in one package:
 
-[Exact commands, causes, results and direct blast radius](../stages/FINAL-CORRECTION-GATES-R5.md).
+- R2-F01 — Pages-safe handling of current internal redirect-only navigation routes;
+- R2-F02 — overlapping browser POP/history race;
+- R2-F03 — middleware short-circuit HTTP error classification parity;
+- R2-F04 — React Router 8.3.1 MetaFunction matches/meta semantics.
 
-Pinned Node24.21.0/pnpm12.3.4 author checks:
-- both affected files **107/107 PASS**;
-- full repository unit suite **298 files / 3853 tests PASS**;
-- full normal typecheck, targeted lint, diff/source check **PASS**.
+Do not hand back findings/fixes piecemeal. Complete all four and their direct blast radius first.
 
-No GitHub coordinator CI/acceptance launched or analyzed. No independent self-review, merge, deployment or P6.
+Stay within the accepted P0–P5 PLAN. If the correction genuinely requires a PLAN/architecture change, STOP before implementing that change and return the concrete conflict/evidence to Mira.
 
-**Лёва STOP; stable implementation head frozen** until findings/new assignment. Next: Mira source/blast-radius review and full fresh coordinator gates, then neutral Mark independent whole-feature review only after complete coordinator PASS.
+Before handoff provide:
+- targeted regressions for all four;
+- full repository unit suite;
+- normal full typecheck and applicable lint;
+- production + UI preview builds;
+- applicable local preview/browser acceptance;
+- direct diff/blast review;
+- exact final #373 head and exact commands/results.
+
+Do not launch GitHub CI/acceptance labels.
+
+After stable author handoff: STOP for Mira corrected-head review.
