@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — независимая проверка 6 завершена с HOLD.** Марк проверил A–I на `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Прежние четыре замечания закрыты. Шесть текущих замечаний переданы Мире. [Отчёт и критерии закрытия](stages/FINAL-INDEPENDENT-REVIEW-6.md).
+**ChatGPT-control #399 — independent review 6 qualified / HOLD.** Frozen exact head `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Мира independently qualified Mark R6-01–R6-06: **R6-01–R6-05 = CONFIRMED current-task**, **R6-06 = NOT CONFIRMED as a current-task defect**; confirmed future/Stage-6 findings = 0, additional same-class current findings = 0. No PLAN revision / no Stage 6. [Coordinator verification](stages/FINAL-INDEPENDENT-REVIEW-6-VERIFY.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Квалифицировать R6-01–R6-06 для ChatGPT-control #399 и определить состав следующего исправления. Stage 6 ожидает отдельного допуска владельца. [Результат независимой проверки](stages/FINAL-INDEPENDENT-REVIEW-6.md).
+**Следующая — Мира (отдельный шаг):** оформить один aggregate correction package **R6-01–R6-05** и один stable implementer handoff. R6-06 не включать. До author handoff coordinator CI/acceptance blocked; Stage 6 inactive.
 
 ## Независимая финальная проверка
 
