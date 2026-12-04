@@ -192,6 +192,9 @@ class GitHubFixture(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json")
         self.send_header("Content-Length", str(len(raw)))
+        # BaseHTTPRequestHandler closes its HTTP/1.0 connection after reply.
+        # Explicitly tell workerd's pooled HTTP client not to reuse it.
+        self.send_header("Connection", "close")
         self.end_headers()
         self.wfile.write(raw)
 
