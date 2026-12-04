@@ -1,37 +1,34 @@
-# WORKFLOW.md — R5 source review PASS
+# WORKFLOW.md — coordinator PASS; independent review next
 
 Implementation #373 open/draft, stable exact:
 **`837f8b15e998cf0306b95d9dd378929450a423c2`**
 
-Parent:
-`5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
-
-Leva unified FC-GATE-F04 + FC-GATE-F05 correction and author verification: **PASS**.
+R5 author correction + verification: **PASS**.
 
 Mira R5 source/blast-radius review: **PASS**.
 
+Fresh coordinator execution on the same exact head: **PASS**.
+
 Evidence:
-- `stages/FINAL-CORRECTION-GATES-R5.md` — Leva author correction/evidence;
-- `stages/FINAL-CORRECTION-GATES-R5-COORDINATOR.md` — Mira source/blast-radius review.
+- `stages/FINAL-CORRECTION-GATES-R5.md` — Leva author evidence;
+- `stages/FINAL-CORRECTION-GATES-R5-COORDINATOR.md` — Mira source/blast review;
+- `stages/FINAL-CORRECTION-GATES-R5-EXECUTION.md` — fresh coordinator gates.
 
-R5 is one commit, two test files only (+84/-19). No runtime/product/PLAN/schema/dependency/config changes.
+Fresh results:
+- CI #10168 / run `47284337125`: **SUCCESS**;
+- CI checks + database: **SUCCESS**;
+- full unit suite: **298 files / 3853 tests PASS**;
+- production build, preview build, provenance, canonical Chromium, migration metadata and schema parity: **PASS**;
+- acceptance label-event: **22/22 applicable non-skipped SUCCESS**;
+- canonical UI preview #19 / run `47284415969`: **SUCCESS**, 8/8 P4 cases, zero page errors/unexpected network;
+- open current-task findings: **0**.
 
-Verified:
-- F04 now follows React Router 8.3.1: throwing-route loaderData clears; applicable ancestor loaderData remains;
-- F05 separates server-only 200 resource semantics from real screen/clientAction REPLACE redirect and preserves private 200/public 404 attachment checks;
-- P2 flows are controller-isolated;
-- no assertion was weakened beyond removing the invalid boundary expectation;
-- open current-task source findings: **0**.
+## Next separate step
 
-Leva author checks:
-- affected tests 107/107 PASS;
-- full unit suite 298 files / 3853 tests PASS;
-- full typecheck, targeted lint and diff check PASS.
+Mira prepares a **neutral independent whole-feature review assignment for Mark** on this same stable exact head.
 
-## Next separate gate
+Do not include Mira's conclusions/findings in Mark's initial task; state only result/scope/done criteria and point him to current repository/service source-of-truth.
 
-Mira: full fresh `run:ci` + `run:acceptance` on exact `837f8b15e998cf0306b95d9dd378929450a423c2`.
+Mark is not active until that separate handoff is written and the developer activates him.
 
-Do not reuse parent-head gate results. Only complete fresh coordinator execution PASS permits neutral Mark independent whole-feature review.
-
-Leva STOP. Lena STOP. Mark not active. #373 remains open/draft. No merge/deploy/P6. Service #369 never merges.
+No merge/deploy/P6 yet. Leva STOP. Lena STOP. #373 remains open/draft. Service #369 never merges.
