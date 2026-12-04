@@ -12,6 +12,7 @@ const record = (text = "", number = "", boolean = "", nested: RecordShape = {}):
   ...nested,
 });
 const page = (item: Shape) => record("", "total page", "hasMore", { items: [item] });
+const complaintReviewPage = (item: Shape) => record("", "total page", "hasMore pageLimitReached", { items: [item] });
 const name = record("id name");
 const category = record("id name", "sectionCount topicCount postCount", "reserved");
 const section = record("id name", "topicCount postCount", "service", { category: name });
@@ -97,9 +98,9 @@ const contextPost = record("id topicId createdAt excerpt sourceLocale", "number"
 const review = record("id previousCaseId state kind targetId topicId postId", "version automaticPriority priorityOverride priority independentReporterCount",
   "activeElsewhere targetPresent", {
     reported: revision, current: revision, currentTopicTitle: revision, decision,
-    reports: page(record("id reason explanation createdAt", "", "", { reporter: user })),
-    notes: page(record("id body createdAt", "", "", { author: user })),
-    evidence: page(evidence), context: page(contextPost),
+    reports: complaintReviewPage(record("id reason explanation createdAt", "", "", { reporter: user })),
+    notes: complaintReviewPage(record("id body createdAt", "", "", { author: user })),
+    evidence: complaintReviewPage(evidence), context: complaintReviewPage(contextPost),
     topic: record("id authorId sectionId bestAnswerPostId duplicateRelationshipId", "", "isPinned isSolved", {
       title: revision, duplicateOf: record("id"), pendingHelpDuplicateAppeal: record("id"),
       bestAnswer: record("id solutionModerationStatus solutionOutdatedReason"),
@@ -158,14 +159,14 @@ export const readProjections = {
     sessions: [record("id createdAt expiresAt status deviceLabel recordedIp", "", "current")],
     history: ownerHistory, nextHistoryCursor: "text",
   }),
-  list_complaint_cases: record("", "total page", "hasMore", { cases: [queueCase] }),
+  list_complaint_cases: record("", "total page", "hasMore pageLimitReached", { cases: [queueCase] }),
   read_complaint_triage: queueCase,
   read_complaint_review: review,
   read_complaint_context: contextPost,
   read_complaint_evidence: evidence,
-  list_resolved_complaints: record("", "total page", "hasMore", { cases: [record("id caseId topicId postId targetId kind state outcome decidedAt resolvedAt lastReportedAt topicTitle sourceLocale text", "version reportCount independentReporterCount")] }),
-  read_complaint_history: record("", "total page", "hasMore", { events: [record("id kind type occurredAt createdAt moderatorName reason explanation noteBody decisionOutcome reasoning appealArgument appealSide appealOutcome appealReasoning reporterName reporterId appellantName appellantId", "priorityOverride appealOrdinal")] }),
-  list_pending_complaint_appeals: record("", "total page", "hasMore", { appeals: [appeal] }),
+  list_resolved_complaints: record("", "total page", "hasMore pageLimitReached", { cases: [record("id caseId topicId postId targetId kind state outcome decidedAt resolvedAt lastReportedAt topicTitle sourceLocale text", "version reportCount independentReporterCount")] }),
+  read_complaint_history: record("", "total page", "hasMore pageLimitReached", { events: [record("id kind type occurredAt createdAt moderatorName reason explanation noteBody decisionOutcome reasoning appealArgument appealSide appealOutcome appealReasoning reporterName reporterId appellantName appellantId", "priorityOverride appealOrdinal")] }),
+  list_pending_complaint_appeals: record("", "total page", "hasMore pageLimitReached", { appeals: [appeal] }),
   read_complaint_appeal: record("", "", "", { appeal, caseReview: review, appeals: [appeal] }),
   read_complaint_appeal_context: contextPost,
   read_complaint_appeal_evidence: evidence,
