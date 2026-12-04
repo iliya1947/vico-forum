@@ -86,3 +86,9 @@ Inspection/preparation считает model-facing ID limit в code points, а s
 После author handoff Мира проводит fresh full affected source/contract/blast-radius review нового exact head. Только **SOURCE-CLEAN** разрешает coordinator CI; acceptance — только после CI SUCCESS. Independent whole-feature review выполняет reviewer-неавтор на том же stable head.
 
 Stage 6 inactive.
+
+## Author progress — R5-01 implemented, package still open
+
+Intermediate #399 head: `79b8fd44378a67a7fa153b004c6a716f8183dc74`. Four files changed from frozen base, exclusively R5-01. Owner History, Event log and private-profile History now share a fixed scalar field allowlist derived from existing native producers, including bounded indexed fields and catalog-derived Data fields. Ordinary Admin History projects typed before/after and other permitted context through a closed schema; arbitrary payload, raw reasons and internal fingerprint/operation metadata remain excluded. Native History itself is unchanged; scoped/global page size reduced to five to accommodate retained semantic values, preserving cursor progression and the existing byte ceiling/rejection.
+
+Source review traced the three consumers of ownerEvent and the single consumer of adminEvent; regressions cover semantic distinctions, unknown keys, nested non-scalar values, byte boundary, registration changes, role/measure/Help/structure context, and connected registration/Owner-profile/structure/system observation paths. Isolated recursive Shape/type fragment compiled with available TS 5.8.3; pinned project TS 5.9.3, full build and runtime tests not verified. No CI/acceptance launched or analyzed. No handoff yet. Remaining: R5-02, R5-03, R5-04 and aggregate self-check.
