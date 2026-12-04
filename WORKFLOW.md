@@ -1,22 +1,25 @@
-# WORKFLOW.md — R3 coordinator triage complete
+# WORKFLOW.md — R3 unified correction active
 
-Implementation #373 open/draft, stable exact:
+Implementation #373 open/draft, correction base:
 **`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`**
 
-Independent R3: **HOLD**.
+Independent R3 triage is complete:
+- R3-F01–R3-F04 — confirmed current-task defects;
+- R3-F05 — rejected as current-task blocker and excluded from correction.
 
-Mira completed independent triage of all five findings:
-- **R3-F01 — confirmed current-task defect**;
-- **R3-F02 — confirmed current-task defect**;
-- **R3-F03 — confirmed current-task defect**;
-- **R3-F04 — confirmed current-task defect**;
-- **R3-F05 — rejected as current-task blocker; optional/future `/index.html` compatibility only**.
+## Active assignment
 
-Evidence and classification:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-TRIAGE.md`.
+**Leva — ACTIVE.**
 
-## Next separate step
+Close R3-F01–R3-F04 together as one correction package on #373.
 
-Prepare one consolidated correction assignment for **R3-F01–R3-F04 only**. Do not include R3-F05.
+Task:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION-TASK.md`
 
-No CI/acceptance, merge, deploy or P6 yet. Mark STOP. Leva STOP. Lena STOP. Ada STOP. #373 remains open/draft. Service #369 never merges.
+No partial handoff after an individual finding. If the accepted PLAN itself requires change, stop with concrete evidence instead of silently redesigning it.
+
+## Other agents
+
+Mark STOP. Lena STOP. Ada STOP. Mira waits for Leva's completed unified author handoff.
+
+No coordinator CI/acceptance, merge, deploy or P6 yet. #373 remains open/draft. Service #369 never merges.
