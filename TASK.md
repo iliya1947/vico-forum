@@ -13,7 +13,7 @@
 - Stable exact `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60` прошёл unified R2 correction/self-check, полный corrected-head review Миры и fresh coordinator CI + acceptance.
 - Fresh CI #10171: checks/database PASS; unit **300 файлов / 3875 тестов PASS**; production/preview builds, provenance, canonical Chromium, migration/schema checks PASS.
 - Fresh acceptance: **22/22 applicable non-skipped workflows PASS**; canonical UI preview #21 — **9/9**, без page errors/unexpected network.
-- Следующий отдельный gate — новая neutral independent whole-feature проверка на том же exact head.
+- Independent R3 review returned HOLD; Mira confirmed R3-F01–F04, excluded F05. Lena transferred [unified source correction](stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION.md) at exact `91cf4b0387b03549e346e2d745614a3e1cbf32d5`. Local execution verification unavailable; Mira resolves outstanding applicable checks and conducts full corrected-head review before fresh gates.
 - Лёва реализовывал correction и не может быть независимым reviewer этого head.
 - Актуальный маршрут — [WORKFLOW.md](WORKFLOW.md).
 

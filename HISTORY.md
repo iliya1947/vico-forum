@@ -14,3 +14,4 @@
 - 2026-12-04: FC-GATE-F01/F02 возвращены после Part 3 HOLD на `f2b8443b`; Лена передала [единый correction](stages/FINAL-CORRECTION-GATES-R1.md) на `fbea5ba11317b64b62a7316f42cb12161a7a82eb`. Fresh gates pending.
 - 2026-12-04: FC-GATE-F03 type correction candidate `15b21a8c808cfadea842b994e43baddf332e6e42` внесён Леной; обязательная локальная verification blocked отсутствием checkout/dependencies/pnpm и DNS registry. Вопрос передан Мире; HOLD.
 - 2026-12-04 — Марк завершил повторное независимое ревью P0–P5 на `837f8b15`. HOLD и четыре замечания переданы Мире. [Отчёт](stages/INDEPENDENT-WHOLE-FEATURE-R2.md).
+- 2026-12-04: R3 independent HOLD on `3f3d739` returned four confirmed defects (F05 excluded). Lena transferred [unified correction](stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION.md) at `91cf4b0387b03549e346e2d745614a3e1cbf32d5`; local execution unavailable, fresh verification pending.

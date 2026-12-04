@@ -1,25 +1,13 @@
-# WORKFLOW.md — R3 unified correction active
+# WORKFLOW.md — R3 unified correction handoff
 
-Implementation #373 open/draft, correction base:
-**`3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`**
+Implementation #373 open/draft, corrected exact:
+**`91cf4b0387b03549e346e2d745614a3e1cbf32d5`**
+Parent: `3f3d739edd2a09fb3b7a1cf8a26fe3a146955c60`.
 
-Independent R3 triage is complete:
-- R3-F01–R3-F04 — confirmed current-task defects;
-- R3-F05 — rejected as current-task blocker and excluded from correction.
+**Mira — ACTIVE.** Lena transferred the entire R3-F01–F04 source correction package; [author self-check, regressions and execution limits](stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION.md). R3-F05 remains excluded.
 
-## Active assignment
+Source correction and applicable source inspection complete; local execution unavailable in Lena's environment. No new CI/acceptance or deployment. Mira arranges any outstanding applicable author verification, then performs full corrected-head source/blast-radius review before fresh coordinator gates. Old evidence belongs to the parent head. HOLD until the complete required review/verification route is satisfied.
 
-**Lena — ACTIVE.**
+After full coordinator PASS: neutral independent whole-feature review on stable exact head → owner merge → P6 → documentation closeout.
 
-Close R3-F01–R3-F04 together as one correction package on #373.
-
-Task:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R3-CORRECTION-TASK.md`
-
-No partial handoff after an individual finding. If the accepted PLAN itself requires change, stop with concrete evidence instead of silently redesigning it.
-
-## Other agents
-
-Leva STOP. Mark STOP. Ada STOP. Mira waits for Lena's completed unified author handoff.
-
-No coordinator CI/acceptance, merge, deploy or P6 yet. #373 remains open/draft. Service #369 never merges.
+Lena STOP. Service #369 never merges.
