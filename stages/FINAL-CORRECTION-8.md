@@ -89,3 +89,14 @@ Stage 6 inactive.
 6. передать один stable exact #399 head и краткий author result через #400.
 
 После handoff Мира заново проводит source/blast-radius review нового exact head; CI/acceptance разрешены только после SOURCE-CLEAN.
+
+## Author progress — R4-01 implemented / aggregate correction remains ACTIVE
+
+Лена, intermediate exact #399 `2289ae4cb01d7e736fa05d09f976c8b3e3f6396d`, base `293c6f6075c6db0266fb5e55f6d070b514e532ce`, 7 changed paths. **Not a handoff, no coordinator gate.** R4-02–R4-04 are outstanding.
+
+R4-01: normalize the seven forum inspection argument families using the actual native functions: source locale (2), visibility reason (4) and Help moderation reason (1). The same helper is used by preflight before the inspection artifact/public args are constructed, on replay/revalidation, at prepare_task canonicality/duplicate checks, and in readPreparedTask before execution. The native visibility validator now delegates to an extracted shared reason function; reverse comparison confirms the rest of db/forum-service.ts is byte-identical. Native writer reuses these same normalizers; no CAS/permission/History change. Typed normalization errors are classified as conflicts with original safe codes, causes retained. Locale alias expansion must fit the existing closed inspection schema. Account/complaint/structure normalization remains unchanged. No old deployed-artifact compatibility layer.
+
+Regressions added in stage-c-contract.test.ts (all 7: raw/canonical/different values, public and stored arguments, same raw-args revalidation, canonical single task, status page, equivalent compound duplicate-task-step) and stage-e-contract.test.ts (all 7: canonical manifest accepted; raw noncanonical args rejected even with recomputed digest). Source traced through preflight, readPreparedTask, native writer and causal receipt comparison; checked affected validation and test fixture shape. Runtime/compiler/tests not executed by author. Final cross-package self-check still pending.
+
+Next bounded implementation part: R4-02 durable correlation for task progress. Preserve read-only existing receipt observation (no new execution) and page GitHub cost bound; check pre-registration branches, same-ID/different digest, expiry, admission, all consumers/schemas including request_status and before/after first command. Then R4-03 and R4-04, followed by aggregate self-check and single handoff to Mira. Stage 6 inactive.
+
