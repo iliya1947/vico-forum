@@ -140,3 +140,20 @@ Aggregate changed-path census and affected source/contract review completed. The
 **Verification boundary:** source/contract/diff and same-class review only. Coordinator CI, database/runtime and browser/connected acceptance have **not** been run on this head in this review step.
 
 **Next separate gate:** one coordinator `run:ci` on unchanged exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`; acceptance only after CI SUCCESS and an exact-head recheck. Stage 6 remains inactive.
+
+
+## Coordinator CI — PASS
+
+Stable #399 exact head: **`84cb8ced7ee243cbb102b7bbe64c06ed18329985`**. Main CI run: **`47380195665`**.
+
+**Final verdict: CI PASS.** No implementation change occurred during the gate.
+
+1. **Attempt 1:** `checks` completed SUCCESS. `database` completed FAILURE only because Vitest reported one **unhandled rejection** from `tests/database/personal-filters-concurrency.test.ts`, associated with the existing test `serializes committed Mute ON and Hide in both PostgreSQL lock orders`. The database suite itself reported **128/128 test files passed and 2130/2130 tests passed**; no assertion/test case failed.
+2. The rejected path is an expected product outcome (`ForumEntityNotFoundError: topic does not exist`) after Hide wins the lock order. The test and `db/forum-repository.ts` blobs are unchanged between the prior green #399 head `db4abecdb5a3bf0fe111a040219bea859ae10982` and current `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. The prior green database job `144999665757` passed this same `personal-filters-concurrency.test.ts` file with all **28** tests.
+3. Therefore attempt 1 did **not** establish a current-task product regression. It was qualified as a nondeterministic test-harness rejection-timing failure on unchanged code. No code/test change was made.
+4. **Attempt 2:** one targeted same-head rerun of the failed `database` job only. The previously failing full PostgreSQL test step completed SUCCESS, followed by production-schema parity, runtime privilege probes, split-authority provisioning, credential diagnostics/recovery/bootstrap, Workers build/smoke, Complaints HTTP smoke, SA04-J12 and SA05-2 smoke — all SUCCESS. The workflow run finished SUCCESS.
+5. `run:ci` was consumed and removed; #399 remained exact `84cb8ced7ee243cbb102b7bbe64c06ed18329985`.
+
+**Verification boundary:** browser/connected acceptance has not yet been triggered for this head.
+
+**Next separate gate:** recheck exact head, then one coordinator `run:acceptance`; after acceptance PASS, independent whole-feature review by a non-author on the same stable head. Stage 6 remains inactive.
