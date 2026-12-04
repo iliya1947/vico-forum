@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Independent HOLD / R5 package VERIFIED.** Марк завершил review 5 на frozen `db4abecdb5a3bf0fe111a040219bea859ae10982`; Мира независимо квалифицировала R5-01–R5-04: **4/4 current-task defects, 0 future-only, no fifth finding**. No PLAN revision / no Stage 6. [Verification](stages/FINAL-INDEPENDENT-REVIEW-5-VERIFY.md). Implementation frozen.
+**ChatGPT-control #399 — Final correction 10 ASSIGNED.** Independent review 5 package R5-01–R5-04 independently verified as 4/4 current-task, 0 future-only, no fifth finding. One aggregate correction cycle is assigned to Lena on frozen base `db4abecdb5a3bf0fe111a040219bea859ae10982`. No PLAN revision / no Stage 6. Coordinator CI/acceptance remain blocked until a new stable author head passes fresh source/blast-radius review.
 
 ## Назначение
 
@@ -43,8 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control).** Отдельным следующим шагом сформировать один aggregate correction package R5-01–R5-04 и назначить одного implementer. До этого implementation не менять, CI/acceptance не запускать.
-
+**Следующая — Лена (ChatGPT-control).** Выполнить весь `stages/FINAL-CORRECTION-10.md` одним correction cycle на #399, завершить author self-check/same-class census и передать один stable exact head. CI/acceptance не запускать и не анализировать. После handoff — Мира: fresh affected source/contract/blast-radius review; только SOURCE-CLEAN допускает coordinator runtime.
 
 ## Независимая финальная проверка
 
