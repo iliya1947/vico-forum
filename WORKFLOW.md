@@ -1,42 +1,37 @@
-# WORKFLOW.md — R4 corrected-head fresh gates HOLD
+# WORKFLOW.md — R5 unified correction active
 
-Implementation #373 remains open/draft at stable exact:
+Implementation #373 current stable exact:
 **`5ff6fb3b5307d14dd1f30703a900c57e557fa507`**
 
-Leva R4 correction + author verification: **PASS**.
-Mira R4 source/blast-radius review: **PASS**.
-
-Fresh coordinator gates:
+Fresh corrected-head gates on this exact:
 - acceptance: **22/22 SUCCESS**;
-- canonical UI preview browser acceptance #17: **SUCCESS**;
+- canonical UI preview browser #17: **SUCCESS**;
 - CI database: **SUCCESS**;
-- CI checks: **FAIL** in full unit suite after lint/typecheck/P0/P1 proofs all passed.
+- CI lint/typecheck/P0/P1 proofs: **PASS**;
+- full unit suite: **3850/3852 PASS**, two current-task test/harness findings.
 
 Evidence:
 `stages/FINAL-CORRECTION-GATES-R4-COORDINATOR-R2.md`.
 
-Unit result:
-- 296/298 test files PASS;
-- 3850/3852 tests PASS;
-- exactly two current-task blockers remain.
+## Active: Лёва — one unified correction package
 
-## Open correction package
+Task:
+`stages/FINAL-CORRECTION-GATES-R5-TASK.md`.
 
-**FC-GATE-F04**
-`app/ui-preview/p0/route-component.test.tsx` expects same-route loaderData to survive a thrown action error, contrary to the pinned React Router 8.3.1 action-error loader-data contract.
+Findings:
+- **FC-GATE-F04** — same-route ErrorBoundary loaderData expectation contradicts React Router 8.3.1 action-error semantics.
+- **FC-GATE-F05** — resource-only dispatcher is incorrectly expected to execute the topic clientAction redirect.
 
-**FC-GATE-F05**
-`app/ui-preview/p3/route-inventory.test.ts` invokes the resource-only dispatcher but expects the route's clientAction redirect. The resource/server boundary correctly returned 200; the redirect assertion must exercise the screen/clientAction path without weakening resource separation.
+Both were rechecked against the current #369 PLAN and are current-task test/harness defects, not future-only work.
 
-No acceptance defect is open. FC-GATE-F03 is execution-level closed.
+Correction boundary:
+- fix current test/harness contract only;
+- no runtime/product/PLAN/schema/dependency expansion unless concrete evidence proves a local correction impossible;
+- if such evidence appears, STOP and return to Mira instead of adding compensating layers.
 
-Later CI steps after the unit suite were skipped by fail-fast, so the corrected head must run the **full** fresh CI again.
+Author verification must include the directly affected tests and the full repository unit suite. GitHub `run:ci` / `run:acceptance` remain Mira-only.
 
-## Next separate step
+After Leva handoff:
+Mira source/blast-radius review → full fresh coordinator CI + acceptance → only complete PASS permits neutral Mark independent whole-feature review → owner merge → P6.
 
-Prepare one unified **FC-GATE-F04 + FC-GATE-F05** correction handoff to Leva. No piecemeal correction.
-
-After new stable head:
-Mira source/blast-radius review → full fresh `run:ci` + `run:acceptance` → only complete coordinator PASS permits neutral Mark independent whole-feature review → owner merge → P6.
-
-Leva STOP until that assignment is activated. Lena STOP. Mark not active. Service #369 never merges.
+Lena STOP. Mark not active. #373 remains open/draft. Service #369 never merges.
