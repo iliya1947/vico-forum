@@ -142,3 +142,20 @@ Author source/blast-radius review complete; production/domain source unchanged. 
 - Current main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`; #399 head rechecked unchanged.
 
 Verdict: **SOURCE-CLEAN**. Actual runtime on this head is still unverified. Next gate is Mira coordinator `run:ci` + `run:acceptance` on this exact head. Stage 6 inactive.
+
+
+## Coordinator runtime — PASS
+
+Frozen exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`.
+
+- Main CI `47244432985` / #10162: **SUCCESS**.
+- Acceptance launched once after CI completion; no duplicate label wave.
+- Manual PR test controls `47245143302`: SUCCESS; label auto-cleared.
+- 21/21 applicable acceptance workflows: **SUCCESS**.
+- Opposite CI `47245143497`: expected SKIPPED.
+- Failures: 0. Active: 0.
+- Forum-control `47245143301` / #72, job `144746405021`: **SUCCESS**.
+- Forum-control log passes `fc-f01-native-attachment-continuation-and-privacy` and continues through final reader/account/session markers to `original-session-termination`.
+- FC7-01 is runtime-closed on this exact head. The successful full run also passes the former FC6 transport-stall regions.
+
+Coordinator verdict: **PASS**. Next gate is independent whole-feature review on the same frozen exact head; no more CI/acceptance unless implementation changes. Stage 6 inactive.
