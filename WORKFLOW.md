@@ -221,3 +221,14 @@ Product discovery завершён до полной концепции-пред
 - FC-I02/I03/I04 and prior FINAL-F01–F07 mechanisms are unchanged by the correction. No additional potential finding remains in affected scope. [Review 8](stages/user-ai/FINAL-COORDINATOR-REVIEW-8.md).
 - Decision: **SOURCE-CLEAN**.
 - Next gate: coordinator CI + applicable acceptance on this exact unchanged head via one-shot `run:ci` / `run:acceptance`. Only runtime PASS permits repeat independent whole-feature review by Марк. Merge blocked; Stage 6 inactive.
+
+
+## User AI — coordinator PASS / repeat independent Mark
+
+- Frozen #403 exact **`033d4c8a74a3d651960e64716b5e32f29db282f9`**, 106 commits / 139 paths; current main **`973f808146b25559d1f1f04fb8b51bf538dbebe8`**.
+- Final coordinator review 8: **SOURCE-CLEAN**; coordinator runtime on the same exact head: **PASS**.
+- Main CI #10175 / `47360831091` SUCCESS (`checks` + `database`).
+- User AI U2 `47360838649`, U4 `47360838626`, U5 `47360838799`, U6 `47360838511` — all SUCCESS.
+- Complete two-label census: **27 SUCCESS / 25 expected SKIPPED / 0 FAILURE / 0 active**; labels auto-cleared.
+- Next gate: **repeat independent whole-feature review by Марк** on this same frozen head. He reviews the entire assembled U1–U6 result, not only the latest FC-I01 residual, and independently rechecks the four prior independent finding closures plus all accepted contracts.
+- Business-Лёва and Ада remain ineligible as implementation authors. Owner merge remains blocked until independent PASS. Stage 6 inactive; Task #1/#3 separate.
