@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 11 ASSIGNED.** Frozen base `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Verified package: **R6-01–R6-05 = 5 current-task defects**; R6-06 excluded as not established current-task defect; confirmed future/Stage-6 findings = 0; no PLAN revision. Entire package assigned to **Лена** as one correction cycle. [Assignment](stages/FINAL-CORRECTION-11.md).
+**ChatGPT-control #399 — Final correction 11 AUTHOR HANDOFF.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, frozen base `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Entire R6-01–R6-05 correction implemented; available affected source/contract/blast-radius self-check completed, 34 standalone extracted-helper checks passed. Actual repository compiler/dependencies, PostgreSQL and runtime regressions unavailable locally; no CI/acceptance run or analyzed by author. [Aggregate author result and limits](stages/FINAL-CORRECTION-11.md#aggregate-author-result).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена (ChatGPT-control):** выполнить весь [Final correction 11](stages/FINAL-CORRECTION-11.md) одним correction cycle на #399, завершить aggregate author self-check/same-class census и передать один stable exact head. **R6-06 не реализовывать.** Coordinator CI/acceptance не запускать и не анализировать. После handoff — Мира: fresh affected source/contract/blast-radius review; только SOURCE-CLEAN допускает coordinator runtime.
+**Следующая — Мира (ChatGPT-control):** fresh affected source/contract/blast-radius review stable #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against the complete [Final correction 11](stages/FINAL-CORRECTION-11.md). Only SOURCE-CLEAN permits coordinator CI, then applicable acceptance only after CI SUCCESS. After coordinator PASS, repeat independent whole-feature review on the same exact head by the assigned nonauthor. Owner merge blocked; Stage 6 inactive. R6-06 excluded. Лена не меняет implementation до нового назначения.
 
 ## Независимая финальная проверка
 
