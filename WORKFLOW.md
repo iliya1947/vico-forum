@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — independent HOLD / coordinator verification complete.** Марк завершил A–I review frozen exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`; Мира independently verified the complete package: **R4-01–R4-04 = 4/4 CONFIRMED current-task defects**, fifth same-class finding not established. No PLAN revision or Stage-6 work. R4-01 old pre-deploy artifact compatibility is excluded from current closure. [Verification](stages/FINAL-INDEPENDENT-REVIEW-4-VERIFY.md). Next separate step: one aggregate correction package and implementer handoff.
+**ChatGPT-control #399 — Final correction 8 assigned.** R4-01–R4-04 independently found by Mark and verified by Mira: **4/4 CONFIRMED current-task defects**, no fifth same-class finding, no PLAN revision/Stage6. One aggregate package assigned to **Лена** on correction base `293c6f6075c6db0266fb5e55f6d070b514e532ce`: [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). #399 implementation remains HOLD until author handoff → fresh Mira source/blast-radius review → coordinator runtime → independent review.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира.** Проверить четыре замечания Марка по ChatGPT-control и назначить исправления по результату. [Пакет R4-01–R4-04](stages/FINAL-INDEPENDENT-REVIEW-4.md).
+**Следующая — Лена.** Исправить единым пакетом R4-01–R4-04 по [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md), выполнить полный author self-check и передать один stable exact #399 head Мире. CI/acceptance не запускать; Stage 6 inactive.
 
 
 ## Независимая финальная проверка
@@ -133,3 +133,6 @@ Product discovery завершён до полной концепции-пред
 
 
 63. Final independent review 4 coordinator verification complete on #399 exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`: **4/4 CONFIRMED** (R4-01 canonical planning args, R4-02 task-status observation correlation, R4-03 global MCP wait budget, R4-04 Super-admin Overview coverage flags). Same-class census found no fifth current-task defect. All four belong to current repository/local v1; none is future/Stage6. No PLAN revision required. Narrowing: compatibility with inspection artifacts created by a pre-correction deployed version is future rollout compatibility and not a mandatory current closure while Stage 6 is inactive. Next separate step is one aggregate correction package; no implementation assignment in this verification subtask.
+
+
+64. Final correction 8: after full coordinator verification of independent R4 package, **R4-01–R4-04 assigned to Lena as one aggregate correction cycle**. Base exact #399 `293c6f6075c6db0266fb5e55f6d070b514e532ce`; no PLAN revision, no Stage6/future scope. R4-01 excludes compatibility with hypothetical old deployed inspection artifacts. R4-03 is repository/local MCP wait-boundary correction, not live Site acceptance. Lena must complete all four + same-class author blast-radius self-check before one handoff; coordinator CI/acceptance remain blocked until Mira SOURCE-CLEAN on the new exact head.
