@@ -1743,7 +1743,42 @@ def run():
             result = call_write(op, coords(prepared, target, step))
             assert "objectKey" not in result and "reporterId" not in result and "reasoning" not in result
             return result
-        queue = h_read("list_complaint_cases", {})["cases"]
+        # R5-02: actual protected read paths publish the same one-based
+        # page number that can be submitted again. Totals are independent
+        # of page contents (including an empty next page).
+        def h_paged_read(name, fields, collection):
+            first = h_read(name, fields)
+            assert first["page"] == 1 and first["pageLimitReached"] is False
+            repeated = h_read(name, {**fields, "page": first["page"]})
+            following = h_read(name, {**fields, "page": first["page"] + 1})
+            assert repeated["page"] == 1 and following["page"] == 2
+            assert repeated["total"] == following["total"] == first["total"]
+            ids = [item["id"] for item in first[collection]]
+            assert [item["id"] for item in repeated[collection]] == ids
+            assert not set(ids).intersection(item["id"] for item in following[collection])
+            assert bool(following[collection]) == first["hasMore"]
+            return first
+
+        def h_review_pages(name, fields):
+            def case(value):
+                return value["caseReview"] if name == "read_complaint_appeal" else value
+            keys = ("reports", "notes", "evidence", "context")
+            first = h_read(name, fields)
+            pages = case(first)
+            assert all(pages[key]["page"] == 1 and pages[key]["pageLimitReached"] is False for key in keys)
+            repeated = case(h_read(name, {**fields, **{key: pages[key]["page"] for key in keys}}))
+            following = case(h_read(name, {**fields, **{key: pages[key]["page"] + 1 for key in keys}}))
+            for key in keys:
+                p, same, next_page = pages[key], repeated[key], following[key]
+                assert same["page"] == 1 and next_page["page"] == 2
+                assert same["total"] == next_page["total"] == p["total"]
+                ids = [item["id"] for item in p["items"]]
+                assert [item["id"] for item in same["items"]] == ids
+                assert not set(ids).intersection(item["id"] for item in next_page["items"])
+                assert bool(next_page["items"]) == p["hasMore"]
+            return first
+
+        queue = h_paged_read("list_complaint_cases", {}, "cases")["cases"]
         h_cases = {c["topicId"]: c["id"] for c in queue}
         ha, hb, hw = (h_cases[k] for k in ["stage-h-case-a", "stage-h-case-b", "stage-h-web"])
         settings = h_read("read_complaint_priority_settings", {})
@@ -1765,7 +1800,7 @@ def run():
                 assert isinstance(result["eventId"], str)
             h_results.append(result)
             assert h_call(op, prepared, step=index) == result
-        review = h_read("read_complaint_review", {"caseId": ha})
+        review = h_review_pages("read_complaint_review", {"caseId": ha})
         assert review["state"] == "resolved" and review["decision"]["id"] == h_results[3]["decisionId"]
         assert [n["body"] for n in review["notes"]["items"]] == ["stage-h-private-note", "stage-h-private-resolved-note"]
         initial_decision = review["decision"]
@@ -1773,12 +1808,14 @@ def run():
         assert full_context["id"] == "stage-h-case-a-post" and full_context["topicId"] == "stage-h-case-a"
         assert full_context["source"]["revisionId"] == "stage-h-case-a-revision"
         assert full_context["source"]["originalContent"] == "stage-h-case-a-private-evidence"
-        resolved_cases = h_read("list_resolved_complaints", {})
+        resolved_cases = h_paged_read("list_resolved_complaints", {}, "cases")
         assert any(c["id"] == ha and c["outcome"] == "confirmed" and c["sourceLocale"] == "en" for c in resolved_cases["cases"])
         response = web_post("/en/complaints/" + ha + "/result", {"intent": "appeal", "decisionId": initial_decision["id"],
             "operationId": str(uuid.uuid4()), "argument": "stage-h-private-appeal"}, other)
         assert response.status == 200
-        appeal = next(a for a in h_read("list_pending_complaint_appeals", {})["appeals"] if a["caseId"] == ha)
+        appeal = next(a for a in h_paged_read("list_pending_complaint_appeals", {}, "appeals")["appeals"] if a["caseId"] == ha)
+        appeal_review = h_review_pages("read_complaint_appeal", {"caseId": ha, "appealId": appeal["id"]})
+        assert appeal_review["appeal"]["id"] == appeal["id"]
         appeal_context = h_read("read_complaint_appeal_context", {"caseId": ha, "appealId": appeal["id"], "postId": "stage-h-case-a-post"})
         assert appeal_context == full_context
         appeal_evidence = h_read("read_complaint_appeal_evidence", {"caseId": ha, "appealId": appeal["id"], "attachmentId": "stage-h-evidence-a"})
@@ -1792,7 +1829,7 @@ def run():
         assert resolved["version"] == str(review["version"]) and resolved["notificationCount"] == 2
         assert h_call("resolve_complaint_appeal", appeal_task) == resolved
         assert h_read("read_complaint_review", {"caseId": ha})["decision"] == initial_decision
-        complaint_history = h_read("read_complaint_history", {"caseId": ha})
+        complaint_history = h_paged_read("read_complaint_history", {"caseId": ha}, "events")
         assert any(e["kind"] == "noted" and e["noteBody"] == "stage-h-private-note" for e in complaint_history["events"])
         assert any(e["kind"] == "decided" and e["decisionOutcome"] == "confirmed" for e in complaint_history["events"])
         assert any(e["kind"] == "appeal-resolved" and e["appealOutcome"] == "overturned" for e in complaint_history["events"])
