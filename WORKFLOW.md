@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 11 AUTHOR HANDOFF.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, frozen base `84cb8ced7ee243cbb102b7bbe64c06ed18329985`. Entire R6-01–R6-05 correction implemented; available affected source/contract/blast-radius self-check completed, 34 standalone extracted-helper checks passed. Actual repository compiler/dependencies, PostgreSQL and runtime regressions unavailable locally; no CI/acceptance run or analyzed by author. [Aggregate author result and limits](stages/FINAL-CORRECTION-11.md#aggregate-author-result).
+**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Block 1 COMPLETE-HOLD.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. После Final correction 11 Мира начала новый fresh A–I review, не ограниченный correction diff. Block 1 (reads/projections/pagination) завершён полностью: **WF7-B1-01 и WF7-B1-02 = 2 CONFIRMED current-task defects**, future/Stage-6 = 0. Correction handoff запрещён до завершения Blocks 2–4. [Block 1 report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation и coordinator runtime frozen.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control):** fresh affected source/contract/blast-radius review stable #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against the complete [Final correction 11](stages/FINAL-CORRECTION-11.md). Only SOURCE-CLEAN permits coordinator CI, then applicable acceptance only after CI SUCCESS. After coordinator PASS, repeat independent whole-feature review on the same exact head by the assigned nonauthor. Owner merge blocked; Stage 6 inactive. R6-06 excluded. Лена не меняет implementation до нового назначения.
+**Следующая — Мира (ChatGPT-control), отдельный review-блок 2:** write / preflight / receipt на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Завершить весь блок и same-class census, затем остановиться. Не назначать correction и не запускать CI/acceptance до завершения всех четырёх whole-feature blocks. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
