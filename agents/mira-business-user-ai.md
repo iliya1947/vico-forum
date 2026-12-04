@@ -423,3 +423,13 @@ Business-Лёва completed the owner-requested retrospective audit of all User 
 5. The six additional U5 families audited beyond the owner's mandatory ten were all current A/B defects; they do not increase the false/non-current count.
 6. Historical inflated counts that treated residual suffixes as separate defects are invalid. Use independent-family counts only.
 7. Direct owner rule remains: Business-Мира does not independently classify new findings as defects; Business-Лёва must first return defect/non-defect + why against current contract/scope.
+
+
+## Independent review Mark — four observations pending Leva qualification
+
+Frozen #403: `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`.
+
+1. Марк completed the independent U1–U6 review and returned HOLD with four reproduced observations: midnight budget rollover, topic summary missing ordinary visible reply, follow-up `Open it` after one unique result, and explicit response-language summary cancellation.
+2. Under the direct owner rule, Business-Мира does not classify any of them independently.
+3. All four were sent together to Business-Лёва in #400 comment `7403613287` for separate current-v1 defect/non-defect verdicts and minimal closure only if confirmed.
+4. Until that qualification: no correction assignment, no code change, no new runtime gate. Merge remains blocked by unresolved independent HOLD.
