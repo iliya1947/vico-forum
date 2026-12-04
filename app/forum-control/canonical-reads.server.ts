@@ -508,11 +508,11 @@ export function createCanonicalReads(config: ControlReadConfig) {
       if (args[key] !== undefined) url.searchParams.set(key, String(args[key]));
     if (position !== undefined) url.searchParams.set("before", textCursor(position)!);
     let filters;
-    try { filters = parseOwnerHistoryQuery(url.href); }
+    try { filters = parseOwnerHistoryQuery(url.href, { limit: 5 }); }
     catch { throw invalidCursor(); }
     // Native observations can carry several kilobytes of semantic values.
     // Keep the page bounded without dropping fields or advancing past rows.
-    const page = await system.readSa02History({ ...filters, limit: 5 });
+    const page = await system.readSa02History(filters);
     return { ...resultPage(page, page.next), partial: hasKnownHistoryGap(page.coverage) };
   }
   function reviewPages(args: Args) {
