@@ -2,9 +2,13 @@
 
 Проверка собранной функции A–I завершена на `293c6f6075c6db0266fb5e55f6d070b514e532ce`. **Independent HOLD.** Мира получает четыре замечания и критерии закрытия. [Отчёт Марка](../stages/FINAL-INDEPENDENT-REVIEW-4.md).
 
-# Марк — independent User AI whole-feature review
+# Марк — независимая проверка User AI / Vico Consultant
 
-Текущее прямое назначение: независимая финальная проверка задачи №2 **User AI / Vico Consultant**.
+Проверка собранного U1–U6 завершена на #403 `00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`. **Independent HOLD.** Четыре наблюдения, локальные контрольные примеры и критерии закрытия переданы Бизнес-Мире для квалификации с Бизнес-Лёвой. [Отчёт Марка](../stages/user-ai/FINAL-INDEPENDENT-REVIEW.md).
+
+## Исходное назначение Бизнес-Миры
+
+Первоначальное назначение: независимая финальная проверка задачи №2 **User AI / Vico Consultant**.
 
 Implementation: draft PR #403 `feature/user-ai-u1`.  
 Frozen exact head: **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**.  

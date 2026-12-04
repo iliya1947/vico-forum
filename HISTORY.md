@@ -89,3 +89,5 @@
 - 04.12.2026 — Марк завершил независимую проверку ChatGPT-control A–I на #399 `293c6f6`. Четыре замечания переданы Мире одним пакетом. **Independent HOLD.** [Отчёт](stages/FINAL-INDEPENDENT-REVIEW-4.md).
 
 - 04.12.2026 — Business-Лёва завершил owner-requested retrospective audit User AI findings: 16 families, current A9+B4=13, C1/D1/E1; mandatory subset10 — current7/C1/D1/E1. Два non-current пункта повлекли code-correction (обоснованный scope undo и future bridge hardening), moreHref — только qualification. #403 frozen, independent gate Марка отдельно. [Аудит](stages/user-ai/FINDING-FAMILIES-RETROSPECTIVE-AUDIT.md).
+
+- 04.12.2026 — Марк завершил независимую проверку User AI U1–U6 на #403 `0002986`. **Independent HOLD.** Четыре наблюдения переданы Бизнес-Мире для квалификации. [Отчёт Марка](stages/user-ai/FINAL-INDEPENDENT-REVIEW.md).

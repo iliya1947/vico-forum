@@ -122,10 +122,7 @@ Product discovery завершён до полной концепции-пред
 - Final assembled implementation PR: #403 `feature/user-ai-u1`, frozen exact **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**, 104 commits / 137 paths.
 - Business-Мира final review 6: **SOURCE-CLEAN**; coordinator runtime on same exact head: **PASS**. Main CI #10163 / `47244781965` SUCCESS; U2 `47244785465`, U4 `47244785579`, U5 `47244784943`, U6 `47244785622` SUCCESS; complete label-wave census 27 SUCCESS / 25 expected SKIPPED / 0 FAILURE / 0 active.
 - Business-Лёва is ineligible for independent review because he authored U5/U6 and final corrections. Ада is also ineligible because she authored earlier assembled stages/corrections.
-- **Independent reviewer — Марк**. Service history contains no User AI/#403 implementation participation by Марк; his prior review assignment was the separate ChatGPT-control #399.
-- Марк reviews the **entire assembled U1–U6 feature on this exact frozen head**, independently of author/coordinator conclusions: accepted D-25–D-32/PLAN/product boundaries, all 137 cumulative paths by relevant source/contract/blast-radius, native authority/session/AP-10/privacy/currentness, retrieval/index/provider/admission/budget, UI/session-only memory/editor boundaries, workflows/exact-head gates, schema/migrations/privileges and final-fallback classes.
-- Green CI/acceptance is supporting evidence only, not a substitute for review. Do not change implementation while reviewing. Do not stop at the first finding; finish the full review and aggregate findings.
-- If PASS: record independent PASS on the same exact head and hand back to Business-Мира/owner for merge gate. If HOLD: record the complete aggregate finding package with evidence and affected current contract; implementation remains frozen pending coordinator routing.
+- Марк завершил независимую проверку U1–U6 на том же коммите. **Independent HOLD.** Четыре наблюдения переданы Бизнес-Мире. Следующий шаг — техническая квалификация с Бизнес-Лёвой по действующему правилу владельца. [Отчёт Марка](stages/user-ai/FINAL-INDEPENDENT-REVIEW.md).
 - Stage 6 remains inactive. Task #1/#3 and permanent docs remain separate.
 
 
