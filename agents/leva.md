@@ -1,30 +1,19 @@
-# Лёва — R5 unified correction FC-GATE-F04 + FC-GATE-F05
+# Лёва — R5 author handoff / STOP
 
-## Active assignment
+Implementation #373 stable exact **`837f8b15e998cf0306b95d9dd378929450a423c2`**.
+Parent: `5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
 
-Correct #373 from stable exact:
+Unified FC-GATE-F04 + FC-GATE-F05 correction complete. Both baseline failures reproduced independently. Only two tests changed (+84 −19); source runtime, product, PLAN, schema, dependencies and config unchanged.
 
-`5ff6fb3b5307d14dd1f30703a900c57e557fa507`
+The ErrorBoundary tests now distinguish cleared throwing-route loaderData from preserved ancestor loaderData, retaining error/status/params and adding payload/error identity checks. The visibility test verifies server-only 200 payload without redirect, then exercises the real screen/clientAction redirect in a separate P2 flow; private 200/exact byte length and public 404 remain checked on the mutated screen flow.
 
-Task:
-`../stages/FINAL-CORRECTION-GATES-R5-TASK.md`.
+[Exact commands, causes, results and direct blast radius](../stages/FINAL-CORRECTION-GATES-R5.md).
 
-Coordinator evidence:
-`../stages/FINAL-CORRECTION-GATES-R4-COORDINATOR-R2.md`.
+Pinned Node24.21.0/pnpm12.3.4 author checks:
+- both affected files **107/107 PASS**;
+- full repository unit suite **298 files / 3853 tests PASS**;
+- full normal typecheck, targeted lint, diff/source check **PASS**.
 
-Scope:
-- FC-GATE-F04: correct the invalid same-route ErrorBoundary loaderData test contract against pinned React Router 8.3.1;
-- FC-GATE-F05: test the topic hide redirect through the actual screen/clientAction boundary while keeping resource dispatch server-only.
+No GitHub coordinator CI/acceptance launched or analyzed. No independent self-review, merge, deployment or P6.
 
-This is a test/harness correction package. Do not expand runtime/product/PLAN/schema/dependencies unless concrete evidence proves the local correction impossible; in that case STOP with evidence.
-
-Before handoff:
-- run both affected test files;
-- run the full unit suite;
-- run applicable lint/typecheck for changed code;
-- review direct blast radius;
-- record exact commands/results and stable exact head.
-
-Do not launch GitHub coordinator CI/acceptance.
-
-After handoff Leva STOP; Mira owns source review and fresh gates.
+**Лёва STOP; stable implementation head frozen** until findings/new assignment. Next: Mira source/blast-radius review and full fresh coordinator gates, then neutral Mark independent whole-feature review only after complete coordinator PASS.

@@ -24,7 +24,7 @@
 
 Владелец прямо уточнил GitHub-only/browser-only и общий product UI main; сохранение необязательно, simulated success разрешён. D-06–D-08 в DECISIONS.md имеют приоритет над прежними предположениями о необходимости write/SQL parity.
 
-**Концепция принята; P0–P3 прошли coordinator checkpoints.** Активен P4: Лёва передал Draft #418 exact `cc1e577d867cbd17b30eeb04cb082a0b9a5e5190` Мире на bounded coordinator source review и применимые CI/acceptance. P4 author checks и назначенные CI exact-head / P4-F01 corrections завершены; coordinator PASS ещё не заявлен. Контекст — [stages/P4-ACCEPTANCE.md](stages/P4-ACCEPTANCE.md), назначения и последующий P5 — WORKFLOW.md. Временная недоступность Cloud устранена; P5 не начат. Исходные симптомы и исследование ниже объясняют происхождение задачи, а не её текущий статус.
+**Концепция принята; P0–P5 собраны в #373.** Лёва передал единый FC-GATE-F04/F05 test/harness correction на stable exact `837f8b15e998cf0306b95d9dd378929450a423c2`: affected files 107/107, полный unit-набор 3853/3853, normal typecheck и targeted lint PASS. Изменены только два теста; runtime/product/PLAN/schema/dependencies не менялись. [Причины и exact author evidence](stages/FINAL-CORRECTION-GATES-R5.md). Активна Мира: source/blast-radius review и full fresh coordinator gates; только complete PASS разрешает независимую whole-feature проверку Марка. Назначения — WORKFLOW.md. Исходные симптомы и исследование ниже объясняют происхождение задачи, а не её текущий статус.
 
 
 ## Конкретные симптомы текущей архитектуры #322

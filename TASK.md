@@ -8,14 +8,12 @@
 
 ## Текущий статус
 
-- Service PR #369, не merge. Technical plan — PLAN.md.
-- P0–P5 stacked implementation assembled into final first implementation [#373](https://github.com/iliya1947/vico-forum/pull/373), target main; intermediate PRs superseded.
-- Initial independent Mark review returned HOLD; correction chain subsequently addressed its findings and coordinator source reviews passed.
-- Lena corrected FC-GATE-F01/F02 on exact `fbea5ba11317b64b62a7316f42cb12161a7a82eb`; Mira source/blast-radius review PASS.
-- Full fresh primary acceptance on that head is **22/22 SUCCESS** and CI database is SUCCESS. CI checks fails at typecheck on one remaining current-task defect **FC-GATE-F03** in the preview action/loader server-delegate Request type contract after Wrangler type generation.
-- FC-GATE-F01 (BFCache Blob observer) and FC-GATE-F02 (publication-test lint) are execution-level closed.
-- Лена внесла [FC-GATE-F03 candidate](stages/FINAL-CORRECTION-GATES-R3.md) на exact `15b21a8c808cfadea842b994e43baddf332e6e42`. Source correction готова, но обязательная local execution verification заблокирована окружением; FC-GATE-F03 остаётся HOLD. Мира организует разрешение blocker.
-- Current assignments/route: [WORKFLOW.md](WORKFLOW.md). Exact gate evidence: [stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md](stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md).
+- Service PR #369, не merge. Канонический technical plan — PLAN.md.
+- P0–P5 собраны в [#373](https://github.com/iliya1947/vico-forum/pull/373), target main; intermediate PRs superseded.
+- Stable exact `837f8b15e998cf0306b95d9dd378929450a423c2`: Лёва завершил единый test/harness correction FC-GATE-F04/F05. Runtime/product/PLAN/schema/dependencies не менялись.
+- Local author checks: affected files 107/107, полный unit-набор 298 файлов / 3853 теста, normal full typecheck и targeted lint — PASS.
+- Текущее назначение — Мира: source/blast-radius review и full fresh coordinator gates. Author PASS не заменяет coordinator/independent whole-feature review.
+- Актуальные назначения: [WORKFLOW.md](WORKFLOW.md). Причины, diff и exact commands/results: [stages/FINAL-CORRECTION-GATES-R5.md](stages/FINAL-CORRECTION-GATES-R5.md).
 
 ## Критерий завершения
 
