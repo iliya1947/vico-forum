@@ -2,6 +2,12 @@
 
 # Лена — Final correction 7 / handed off
 
-Implementation #399 stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`. FC7-01 source-closed: ordinary saved page replay expects stale/projection-changed, while both actual attachment continuation checks require denied/resource-unavailable, no result and schema validation. One fixture path, +5/-3; all 12 replay call sites checked. Production, FC5, FC6, timeouts unchanged.
-[Author result](../stages/FINAL-CORRECTION-7.md).
-Следующая — Мира: fresh whole-feature source/blast-radius review, затем coordinator runtime только после SOURCE-CLEAN. Автор CI/acceptance не запускал; runtime unverified. Stage 6 inactive.
+Implementation #399 stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`.
+
+FC7-01 author correction завершён и independently accepted by Mira source/blast-radius review:
+- ordinary first-split page replay after Hide = `stale/projection-changed`;
+- actual attachment continuation after Hide and Hide→Restore ABA = exact `denied/resource-unavailable`, no protected result, schema-valid;
+- only `tests/browser/forum-control/check.py` changed; production/domain source unchanged;
+- all 12 replay call sites covered by author census; coordinator found no second current-task mismatch.
+
+Coordinator verdict: **SOURCE-CLEAN**. Лена сейчас не активна. Следующая — Мира: runtime gate on the same exact head. Stage 6 inactive.
