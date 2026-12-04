@@ -3,6 +3,9 @@ import { Client, Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { PostgresOwnerSa02History, parseOwnerHistoryCursor } from "../../db/owner-sa02-history";
 import { PostgresAuthFactWriter } from "../../db/owner-auth-facts";
+import { createCanonicalReads } from "../../app/forum-control/canonical-reads.server";
+import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
+import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
 
 const url=process.env.DATABASE_URL!;
 if(!url || !["127.0.0.1","localhost"].includes(new URL(url).hostname) ||
@@ -89,6 +92,36 @@ afterAll(async()=>{
 });
 
 describe("SA02 native source-aware Owner History projection",()=>{
+  it("preserves method-link context and continues filtered native History through the control adapter", async()=>{
+    const writer=new PostgresAuthFactWriter(pool);
+    const contexts=["registration","explicit-link","unknown"] as const;
+    for(let i=0;i<7;i++) {
+      await writer.append({kind:"auth.methodLinked",userId:"r5-user",accountId:"r5-link-"+i,
+        method:"google",linkContext:contexts[i%contexts.length],actorUserId:null},
+        new Date(Date.parse(BASE)+i*1000));
+    }
+    const native=await reader.readTimeline({monitorKey:"accounts.methods",origin:"auth-event",kind:"auth.methodLinked"});
+    expect(native.entries).toHaveLength(7);
+    expect(native.next).toBeNull();
+    const scoped=new URL(url);
+    scoped.searchParams.set("options","-c search_path="+schema);
+    const grant:ForumControlGrant={id:crypto.randomUUID(),userId:"r5-owner",sessionId:"r5-session",
+      clientId:"r5-client",issuer:"https://issuer.invalid",resource:"https://resource.invalid",
+      repositoryId:"r5-repository",scopes:[forumControlScopes.read],revokedAt:null};
+    const control=createCanonicalReads({connectionString:scoped.href,ownerUserId:grant.userId,cursorSecret:"r5-history-cursor"});
+    const args={monitor:"accounts.methods",origin:"auth-event",kind:"auth.methodLinked"};
+    for(const name of ["read_owner_history","read_owner_event_log"] as const) {
+      const first=await control.read(name,args,grant);
+      if(first.status!=="read-ok")throw new Error("First History page failed: "+first.code);
+      expect(first.result.projection).toMatchObject({entries:native.entries.slice(0,5)});
+      expect(typeof first.result.nextCursor).toBe("string");
+      const second=await control.read(name,{...args,cursor:first.result.nextCursor},grant);
+      if(second.status!=="read-ok")throw new Error("History continuation failed: "+second.code);
+      expect(second.result.projection).toMatchObject({entries:native.entries.slice(5)});
+      expect(second.result.nextCursor).toBeNull();
+    }
+  });
+
   it("projects authentic source identities globally once and maps shared facts to both monitors",async()=>{
     await seedBasic();
     const global=await reader.readTimeline({limit:50});
