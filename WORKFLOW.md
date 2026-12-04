@@ -1,38 +1,41 @@
 # WORKFLOW.md — текущее оперативное состояние
 
-## Corrected final gate HOLD
+## Active correction
 
-Final implementation #373 stable exact:
+Final implementation #373 source exact:
 
 `fbea5ba11317b64b62a7316f42cb12161a7a82eb`
 
-1. Lena FC-GATE-F01/F02 correction — complete.
-2. Mira correction source/blast-radius — **PASS**.
-   - `stages/FINAL-CORRECTION-GATES-COORDINATOR-R1.md`
-3. Full fresh gates — **HOLD**.
-   - `stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md`
+**Лена активна на FC-GATE-F03.**
 
-Fresh primary acceptance: **22/22 SUCCESS**.
+Detailed task:
+`stages/FINAL-CORRECTION-GATES-R2-TASK.md`.
+
+Fresh source-head evidence:
+- primary acceptance **22/22 SUCCESS**;
 - canonical UI preview browser PASS;
-- all connected acceptance PASS.
+- CI database SUCCESS;
+- lint PASS;
+- CI checks HOLD at typecheck.
 
-Fresh primary CI #10155:
-- database: **SUCCESS**;
-- checks: **FAIL** at typecheck after lint PASS.
+Open current-task defect:
+**FC-GATE-F03** — React Router/Cloudflare Request type-contract mismatch in `app/ui-preview/p0/action-bridge.ts` at both server delegate call sites after `wrangler types`.
 
-## Open current-task defect
+FC-GATE-F01 and FC-GATE-F02 are closed and are not reopened by this assignment.
 
-**FC-GATE-F03:** `app/ui-preview/p0/action-bridge.ts` has a React Router/Cloudflare Request type-contract mismatch at both server delegate call sites after `wrangler types`.
+Duplicate Manual PR test-control 404s are repeated-label process artifacts and not #369 implementation defects.
 
-No other current-task execution defect is confirmed by the completed primary gate set.
+## Lena handoff contract
 
-Duplicate Manual PR test-control failures are repeated-label 404 artifacts and not #369 implementation defects.
+- Correct FC-GATE-F03 on #373.
+- Preserve accepted runtime behavior and keep action/loader paths aligned.
+- Complete author self-check, including full local typecheck and relevant changed-boundary tests.
+- Do not launch coordinator GitHub CI/acceptance labels.
+- Return one new stable exact head and concise evidence.
+- No unrelated/future-only fixes or PLAN expansion.
 
-## Next separate step
+## After correction
 
-Hand Lena **FC-GATE-F03** as one correction package on exact `fbea5ba…`.
-
-After new stable head:
-Mira source/blast-radius recheck → full fresh `run:ci` + `run:acceptance` → only full PASS permits neutral independent whole-feature review Mark → owner merge → P6.
+Mira source/blast-radius recheck → full fresh `run:ci` + `run:acceptance` → only complete PASS permits neutral independent whole-feature review Mark → owner merge → P6.
 
 #373 remains open/draft. Service #369 never merges.
