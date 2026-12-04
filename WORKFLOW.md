@@ -1,25 +1,37 @@
-# WORKFLOW.md — R5 corrected-head handoff
-
-## Active: Мира — source/blast-radius review
+# WORKFLOW.md — R5 source review PASS
 
 Implementation #373 open/draft, stable exact:
 **`837f8b15e998cf0306b95d9dd378929450a423c2`**
 
-Parent: `5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
+Parent:
+`5ff6fb3b5307d14dd1f30703a900c57e557fa507`.
 
-Лёва completed the unified FC-GATE-F04 + FC-GATE-F05 test/harness correction and local author verification. Same-route action errors clear their loaderData; applicable ancestor data is tested separately. The topic hide redirect now runs through the real screen/clientAction path, while resource dispatch remains server-only.
+Leva unified FC-GATE-F04 + FC-GATE-F05 correction and author verification: **PASS**.
 
-Evidence: [stages/FINAL-CORRECTION-GATES-R5.md](stages/FINAL-CORRECTION-GATES-R5.md).
-Assignment: [stages/FINAL-CORRECTION-GATES-R5-TASK.md](stages/FINAL-CORRECTION-GATES-R5-TASK.md).
+Mira R5 source/blast-radius review: **PASS**.
 
-Author results on project-pinned Node24.21.0/pnpm12.3.4:
-- affected files: **107/107 PASS**;
-- full repository unit suite: **298 files / 3853 tests PASS**;
-- normal full typecheck, targeted lint, diff check: **PASS**.
+Evidence:
+- `stages/FINAL-CORRECTION-GATES-R5.md` — Leva author correction/evidence;
+- `stages/FINAL-CORRECTION-GATES-R5-COORDINATOR.md` — Mira source/blast-radius review.
 
-One commit, two test files, +84 −19. No runtime/product/PLAN/schema/dependency/config changes. Baseline failures independently reproduced; status/error/params and private/public attachment coverage retained.
+R5 is one commit, two test files only (+84/-19). No runtime/product/PLAN/schema/dependency/config changes.
 
-**Лёва STOP; implementation head frozen. Лена STOP. Марк not active.**
-No GitHub CI/acceptance launched or analyzed by Leva. Author checks do not constitute coordinator or independent whole-feature PASS.
+Verified:
+- F04 now follows React Router 8.3.1: throwing-route loaderData clears; applicable ancestor loaderData remains;
+- F05 separates server-only 200 resource semantics from real screen/clientAction REPLACE redirect and preserves private 200/public 404 attachment checks;
+- P2 flows are controller-isolated;
+- no assertion was weakened beyond removing the invalid boundary expectation;
+- open current-task source findings: **0**.
 
-Next: Mira source/blast-radius review → full fresh coordinator CI + acceptance → only complete PASS permits neutral Mark independent whole-feature review → owner merge → P6. No merge/deploy/P6 now. Service #369 never merges.
+Leva author checks:
+- affected tests 107/107 PASS;
+- full unit suite 298 files / 3853 tests PASS;
+- full typecheck, targeted lint and diff check PASS.
+
+## Next separate gate
+
+Mira: full fresh `run:ci` + `run:acceptance` on exact `837f8b15e998cf0306b95d9dd378929450a423c2`.
+
+Do not reuse parent-head gate results. Only complete fresh coordinator execution PASS permits neutral Mark independent whole-feature review.
+
+Leva STOP. Lena STOP. Mark not active. #373 remains open/draft. No merge/deploy/P6. Service #369 never merges.
