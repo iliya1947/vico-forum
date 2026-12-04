@@ -232,8 +232,30 @@ function searchCursor(value: unknown) {
 function flattenMonitors(area: string, value: unknown): Page {
   const measures: Array<{ path: string; value: string | number | boolean | null }> = [];
   let partial = false;
+  // Reserve recording qualifiers from the fixed current native DTO shapes.
+  // Otherwise a large earlier monitor (e.g. Data application checks) can
+  // consume the entire scalar budget before a later recording failure.
+  const reserved = new Set<string>();
+  function reserve(path: string, node: string) {
+    if (measures.length >= 200) { partial = true; return; }
+    measures.push({ path, value: node });
+    reserved.add(path);
+  }
+  function reserveRecording(node: unknown, path: string, withKey = false) {
+    if (!isRecord(node) || (node.recording !== "available" && node.recording !== "unavailable")) return;
+    if (node.recording === "unavailable") partial = true;
+    reserve(path + ".recording", node.recording);
+    if (withKey && typeof node.key === "string") reserve(path + ".key", node.key);
+  }
+  reserveRecording(value, area);
+  if (isRecord(value)) {
+    if (Array.isArray(value.monitors))
+      value.monitors.forEach((monitor, index) => reserveRecording(monitor, area + ".monitors." + index, true));
+    reserveRecording(value.database, area + ".database");
+  }
   // Input comes only from server-owned, already bounded Super-admin DTOs.
   function visit(node: unknown, path: string, depth: number) {
+    if (reserved.has(path)) return;
     if (depth > 8 || measures.length >= 200) { partial = true; return; }
     if (typeof node === "string" || typeof node === "number" || typeof node === "boolean" || node === null) {
       if ((["quality", "status"].some(key => path.endsWith("." + key)) &&

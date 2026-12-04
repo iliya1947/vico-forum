@@ -9,6 +9,12 @@ import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections }
 import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, createCanonicalReads } from "./canonical-reads.server";
 import * as ownerOverview from "../../db/hyperdrive-owner-overview";
 import * as ownerSystem from "../../db/hyperdrive-owner-system";
+import * as ownerData from "../../db/hyperdrive-owner-data";
+import * as ownerLocalization from "../../db/hyperdrive-owner-localization";
+import * as ownerFiles from "../../db/hyperdrive-owner-files";
+import * as ownerIntegrations from "../../db/hyperdrive-owner-integrations";
+import { NATIVE_MONITORS } from "../../db/owner-monitor-catalog";
+import { DATA_COUNT_GROUPS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS } from "../../db/owner-data-catalog";
 import * as attachmentStore from "../../db/hyperdrive-forum-attachments";
 import type { OwnerOverview } from "../../db/owner-overview-catalog";
 import { createPreflight } from "./preflight.server";
@@ -527,6 +533,107 @@ describe("Stage C read and preparation contracts", () => {
         } });
       }
     } finally { adapter.mockRestore(); }
+  });
+
+  it("retains recording qualifiers for the shared current monitor DTOs, even after the measure cap", async () => {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const at = "2026-12-03T00:00:00.000Z";
+    let recording: "available" | "unavailable" = "available";
+    let crowded = false;
+    const base = () => ({ schemaVersion: 1 as const, source: "database" as const,
+      quality: "measured" as const, observedAt: at, values: { count: "7" }, recording,
+      coverageFrom: null, lastObservedAt: null });
+    const originalSystemFactory = ownerSystem.createHyperdriveOwnerSystem;
+    const system = vi.spyOn(ownerSystem, "createHyperdriveOwnerSystem").mockImplementation((...args) => ({
+      ...originalSystemFactory(...args),
+      readSa02Current: async () => ({ observedAt: at, recording, monitors: [
+        { ...base(), key: "accounts.users" }, { ...base(), key: "security.auth" },
+      ] }),
+      readNativeCurrent: async area => ({ observedAt: at, recording: "available", monitors: [
+        { ...base(), key: NATIVE_MONITORS[area][0], capability: "available", enabled: true },
+      ] }),
+      readTaskCurrent: async () => ({ ...base(), monitorKey: "background.translation" }),
+    }));
+    const localization = vi.spyOn(ownerLocalization, "createHyperdriveOwnerLocalization").mockReturnValue({
+      readCurrent: async () => ({ monitors: [{ ...base(), key: "localization.registry",
+        source: "localization-database" }], locales: [], bundles: [], budgetWindows: [] }),
+    });
+    const files = vi.spyOn(ownerFiles, "createHyperdriveOwnerFiles").mockReturnValue({
+      readCurrent: async () => ({ monitors: [{ ...base(), key: "files.assets" }], storageSamples: [], bucketBound: false }),
+      readCleanup: async () => { throw Error("unexpected cleanup reader"); },
+    });
+    // Native Data has multiple fixed check groups and repeats the check metadata
+    // in the monitor DTO. Build a crowded but code-catalog-shaped observation.
+    const applicationChecks = Object.entries(DATA_COUNT_GROUPS).map(([group, relations]) => ({
+      id: "counts." + group, source: "web-database" as const, observedAt: at, status: "measured" as const,
+      code: "none" as const, values: Object.fromEntries(relations.map(relation => [relation, "7"])),
+    }));
+    const compatibilityChecks = [
+      ...Object.entries(DATA_COMPATIBILITY_COLUMNS).map(([id, columns]) => ({ id, columns, source: "web-database" as const })),
+      ...Object.entries(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).map(([id, columns]) => ({ id, columns, source: "localization-database" as const })),
+    ].map(({id, columns, source}) => ({
+      id, source, observedAt: at, status: "compatible" as const, code: "none" as const,
+      values: { columnsChecked: columns.length, mismatchedColumns: "0" },
+    }));
+    const data = vi.spyOn(ownerData, "createHyperdriveOwnerData").mockReturnValue({
+      readCurrent: async () => ({ monitors: [
+        { ...base(), key: "data.application", recording: "available", checks: crowded ? applicationChecks : [] },
+        { ...base(), key: "data.compatibility", recording: "available", checks: crowded ? compatibilityChecks : [] },
+        { ...base(), key: "data.retention", checks: [] },
+      ], compiledExpectedMigration: "0072", deployedMigration: "unchecked" }),
+    });
+    const integrations = vi.spyOn(ownerIntegrations, "createHyperdriveOwnerIntegrations").mockReturnValue({
+      readCurrent: async () => ({ monitors: [{ ...base(), key: "integrations.database", source: "application",
+        recording: "available" }], database: { observedAt: at, source: "existing-system-dependency-reader",
+        quality: "measured", values: { count: "7" }, recording, retainedSample: null },
+      requiredLocalizationRead: null, authentication: { source: "database", observedAt: at,
+        values: {}, googleMethodLink: null, genericSession: null }, storageSamples: [],
+      translation: { taskOutcome: null, providerExecution: null } }),
+    });
+    try {
+      const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
+        localizationConnectionString: "postgres://localhost/unused", ownerUserId: grant.userId,
+        cursorSecret: "monitor-nested-recording-test", integrationFacts: {
+          webBindingPresent: true, localizationBindingPresent: true, googleParametersPresent: false, bucketBound: false,
+          generationEnabled: false, generationAdmissionWired: false, providerWired: false, enqueuerWired: false, consumerWired: false,
+        } });
+      const cases = [
+        ["accounts", "accounts"], ["security", "security"],
+        ["forum", "forum.monitors.0"], ["administration", "administration.monitors.0"],
+        ["moderation", "moderation.monitors.0"], ["notifications", "notifications.monitors.0"],
+        ["background", "background"], ["localization", "localization.monitors.0"],
+        ["files", "files.monitors.0"], ["data", "data.monitors.2"], ["integrations", "integrations.database"],
+      ] as const;
+      for (const state of ["available", "unavailable"] as const) {
+        recording = state;
+        for (const [area, path] of cases) {
+          const result = await reader.read(`read_monitor_${area}`, {}, grant);
+          expect(result).toMatchObject({ status: "read-ok", result: {
+            coverage: state === "available" ? "complete" : "partial",
+            projection: { area, measures: expect.arrayContaining([{ path: path + ".recording", value: state }]) },
+          } });
+        }
+      }
+      crowded = true;
+      for (const state of ["available", "unavailable"] as const) {
+        recording = state;
+        const result = await reader.read("read_monitor_data", {}, grant);
+        if (result.status !== "read-ok") throw Error("Expected crowded native Data observation");
+        expect(result.result.coverage).toBe("partial");
+        const measures = (result.result.projection as { measures: Array<{ path: string; value: unknown }> }).measures;
+        expect(measures).toHaveLength(200);
+        expect(new Set(measures.map(m => m.path)).size).toBe(measures.length);
+        expect(measures).toEqual(expect.arrayContaining([
+          { path: "data.monitors.2.recording", value: state },
+          { path: "data.monitors.2.key", value: "data.retention" },
+          { path: "data.monitors.0.values.count", value: "7" },
+        ]));
+      }
+    } finally {
+      system.mockRestore(); localization.mockRestore(); files.mockRestore(); data.mockRestore(); integrations.mockRestore();
+    }
   });
 
   it("reserves post/revision identities and locale under both descriptive and serialized byte budgets", () => {

@@ -279,6 +279,7 @@ describe("Help moderator attention queue", () => {
     await createSolved("bounded-review-early", true);
     await createSolved("bounded-review-late", true);
     await createSolved("bounded-hidden-review", true);
+    await createSolved("bounded-hidden-topic", true);
     const statuses = [
       { id: "review-answer", time: 0 },
       { id: "bounded-review-early-answer", time: 49 },
@@ -289,6 +290,8 @@ describe("Help moderator attention queue", () => {
     }
     await client.query(`update forum_posts set is_hidden=true,visibility_version=1,visibility_changed_at=now()
       where id='bounded-hidden-review-answer'`);
+    await client.query(`update forum_topics set is_hidden=true,visibility_version=1,visibility_changed_at=now()
+      where id='bounded-hidden-topic'`);
     await client.query(`
       insert into "user" (id, name, email, email_verified, created_at, updated_at)
       select 'review-batch-person-' || n, 'Review person ' || n, 'review-batch-person-' || n || '@example.test', true, now(), now()
@@ -303,11 +306,20 @@ describe("Help moderator attention queue", () => {
     // Hidden selected-answer rows must not enter either source.
     await client.query(`insert into forum_help_signals
       (id,kind,topic_id,target_post_id,submitted_by_user_id,explanation,created_at)
-      values ('bounded-hidden-signal','needs-review','bounded-hidden-review','bounded-hidden-review-answer','reporter','Hidden',$1)`,
+      values ('bounded-hidden-signal','needs-review','bounded-hidden-review','bounded-hidden-review-answer','reporter','Hidden',$1),
+        ('bounded-hidden-topic-signal','needs-review','bounded-hidden-topic','bounded-hidden-topic-answer','reporter','Hidden topic',$1)`,
       [new Date(base)]);
+    // Tie at a page boundary: native UUID IDs, distinct microseconds within
+    // one JS Date millisecond, and the existing case-type precedence.
+    const tiedSignalIds = ["00000000-0000-4000-8000-000000000001", "00000000-0000-4000-8000-000000000002"];
+    for (const [index, id] of tiedSignalIds.entries()) {
+      await client.query(`update forum_help_signals set id=$1,created_at=$2::timestamptz + $3 * interval '1 microsecond'
+        where id=$4`, [id, new Date(base + 48), index === 0 ? 900 : 100, "review-batch-signal-" + (48 + index)]);
+    }
     const expected = [
       ...statuses.map(({id,time}) => ({ id, type: "review-status", time })),
-      ...Array.from({ length: 1051 }, (_, i) => ({ id: "review-batch-signal-" + i, type: "signal", time: i })),
+      ...Array.from({ length: 1051 }, (_, i) => ({ id: i === 48 || i === 49 ? tiedSignalIds[i - 48] : "review-batch-signal-" + i,
+        type: "signal", time: i === 49 ? 48 : i })),
     ].sort((a,b) => a.time - b.time || (a.type + ":" + a.id).localeCompare(b.type + ":" + b.id, "en"));
     const queries: { query: string; params: unknown[] }[] = [];
     const loggedForum = new DrizzleForumRepository(drizzle(client, {
