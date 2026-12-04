@@ -137,6 +137,25 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     }
   });
 
+  it("rejects noncanonical stored forum arguments even with a recomputed manifest digest", async () => {
+    const cases: [TopicFlagWriteTool, Record<string, unknown>, string, string][] = [
+      ["correct_topic_title_locale", { topicId: "one", sourceLocale: "en-US" }, "sourceLocale", "EN-us"],
+      ["correct_post_locale", { topicId: "one", postId: "post", sourceLocale: "en-US" }, "sourceLocale", "EN-us"],
+      ["hide_topic", { topicId: "one", reason: "reason" }, "reason", "  reason  "],
+      ["restore_topic", { topicId: "one", reason: "reason" }, "reason", "  reason  "],
+      ["hide_post", { topicId: "one", postId: "post", reason: "reason" }, "reason", "  reason  "],
+      ["restore_post", { topicId: "one", postId: "post", reason: "reason" }, "reason", "  reason  "],
+      ["set_help_solution_moderation", { topicId: "one", status: "outdated", outdatedReason: "Old answer" },
+        "outdatedReason", "  Ｏld   answer  "],
+    ];
+    for (const [op, args, field, noncanonical] of cases) {
+      const valid = { ...step(op, "one", 0), args };
+      expect(await readPreparedTask(await manifest("single", [{ targetIndex: 0, steps: [valid] }]), grantId, taskId)).not.toBeNull();
+      const raw = { ...valid, args: { ...args, [field]: noncanonical } };
+      expect(await readPreparedTask(await manifest("single", [{ targetIndex: 0, steps: [raw] }]), grantId, taskId)).toBeNull();
+    }
+  });
+
   it("rejects wrong grant, changed digest, noncontiguous target indices and altered task shape", async () => {
     const value = await manifest("single", [{ targetIndex: 0, steps: [step("pin_topic", "one", 0)] }]);
     expect(await readPreparedTask(value, "other-grant", taskId)).toBeNull();
