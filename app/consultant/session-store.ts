@@ -2,9 +2,19 @@ import {
   CONSULTANT_MAX_BODY_BYTES, CONSULTANT_MAX_QUESTION_LENGTH,
   type ConsultantPage, type ConsultantRequest, type ConsultantResult,
 } from "./contract";
+import { isRetrievalTopicHref } from "../forum/retrieval-presentation";
 
 const MAX_TURNS = 12;
 const none = (): ConsultantPage => ({ kind: "none" });
+
+/** Extract only the bounded identity of one canonical topic card. The server
+ * still rehydrates this hint; no href or transcript is sent as authority. */
+function topicCardId(card: ConsultantResult["cards"][number]): string | undefined {
+  if (card.feature !== "search" || !["retrievalRelatedTopic", "topicLabel"].includes(card.labelKey)) return undefined;
+  const path = /^\/([^/?#]+)\/topics\/([^/?#]+)(?:#[^?]*)?$/u.exec(card.href);
+  if (!path || !isRetrievalTopicHref(path[1], card.href)) return undefined;
+  return decodeURIComponent(path[2]);
+}
 
 function cleanText(value: string, limit: number): string | undefined {
   if (value.length > limit || Array.from(value).some(char => {
@@ -157,11 +167,13 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     const question = cleanText(current.draft.trim(), CONSULTANT_MAX_QUESTION_LENGTH);
     if (!question) { update({ ...current, error: "invalid" }); return null; }
     const last = current.result?.cards.length === 1 ? current.result.cards[0] : undefined;
+    const selectedTopicId = last?.feature === "search" ? topicCardId(last)
+      : current.page.kind === "topic" ? current.page.topicId : undefined;
     const request: ConsultantRequest = {
       consultationId: current.id, turnId: randomId(), question, page: boundedConsultantPage(current.page),
       ...(last || current.result?.clarification ? { continuation: {
         ...(last ? { selectedFeature: last.feature } : {}),
-        ...(current.page.kind === "topic" ? { selectedTopicId: current.page.topicId } : {}),
+        ...(selectedTopicId ? { selectedTopicId } : {}),
         ...(current.result?.clarification ? { clarifyIntent: current.result.clarification } : {}) } } : {}),
     };
     if (new TextEncoder().encode(JSON.stringify(request)).byteLength > CONSULTANT_MAX_BODY_BYTES) {

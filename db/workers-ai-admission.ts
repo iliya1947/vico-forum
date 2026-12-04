@@ -224,11 +224,14 @@ export class WorkersAiAdmissionStore implements UserAiAdmission {
    * ambiguous dispatch grant; the provider reconciles it as never sent. */
   async startDispatch(accountKey: string, occurrenceKey: string, identityKeyProof: string, ownerToken: string): Promise<boolean> {
     if (!key(occurrenceKey) || !owner(ownerToken)) return false;
-    return this.account(accountKey, identityKeyProof, async (tx, now) => {
+    return this.account(accountKey, identityKeyProof, async (tx, now, day) => {
+      // A live unarmed lease can cross midnight, but its charge belongs to
+      // yesterday. Reject it under the same account lock as the daily reset.
+      // Armed unknown calls remain unresolved and excluded by the old fences.
       const result = await tx.execute(sql`UPDATE workers_ai_attempts child SET dispatch_started_at=${now}
         WHERE child.account_key=${accountKey} AND child.occurrence_key=${occurrenceKey} AND child.owner_token=${ownerToken}::uuid
           AND child.purpose<>'turn' AND child.completed_at IS NULL AND child.dispatch_started_at IS NULL
-          AND child.created_at>${leaseCutoff(now)}
+          AND child.created_at>${leaseCutoff(now)} AND child.created_at>=${day}
           AND (child.turn_key IS NULL OR EXISTS (SELECT 1 FROM workers_ai_attempts parent
             WHERE parent.account_key=child.account_key AND parent.occurrence_key=child.turn_key AND parent.purpose='turn'
               AND parent.completed_at IS NULL AND parent.finish_requested_at IS NULL AND parent.created_at>${leaseCutoff(now)}))

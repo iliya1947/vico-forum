@@ -6,6 +6,7 @@ import { settingsAccountPath, settingsAdministratorPath, settingsForumPath, sett
 import { forumBookmarksPath, forumCategoryPath, forumFiltersPath, forumIndexPath, forumNotificationsPath, forumPopularPath, forumProfilePath, forumSearchPath, forumSectionPath, forumTagsPath, forumTopicPath, forumUnansweredPath, forumUnreadPath } from "../forum/paths";
 import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
+import { boundedRetrievalLabel, isRetrievalRouteId } from "../forum/retrieval-presentation";
 import type { PermissionKey } from "../authorization/catalog";
 import type { UiKey } from "../localization/catalog";
 import { admitsLayer, type Disclosure, type DisclosureLayer } from "./disclosure.server";
@@ -108,6 +109,8 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
   const selected = continued ?? (discovery ? permitted.find(entry => entry.feature === "search") : undefined)
     ?? priority.map(feature => specific.find(entry => entry.feature === feature)).find(Boolean)
     ?? specific.at(-1) ?? matches.find(entry => entry.feature !== "search") ?? matches[0];
+  const selectedTopicFollowup = followup && selected?.feature === "search" &&
+    !!input.continuation?.selectedTopicId && isRetrievalRouteId(input.continuation.selectedTopicId);
   const fallback = () => permitted.filter(entry => entry.feature === "search" || entry.feature === "help").map(card);
   let cards: ConsultantCard[] = selected ? [card(selected)] : fallback();
   let kind: ConsultantResult["kind"] = selected && disclosure.complete ? "navigation" : "fallback";
@@ -166,7 +169,13 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
 
   if (selected && disclosure.complete) {
     try {
-      if (selected.feature === "report" && (await deps.restrictions(actor)).has("complaints.submit")) {
+      if (selectedTopicFollowup) {
+        const topicId = input.continuation!.selectedTopicId!;
+        const topic = await deps.reader().readTopicPage(topicId);
+        if (!topic || topic.id !== topicId) { cards = fallback(); kind = "fallback"; }
+        else cards = [{ feature: "search", labelKey: "topicLabel", instructionKey: "consultantOpenPage",
+          href: forumTopicPath(locale, topic.id), resourceLabel: boundedRetrievalLabel(topic.title.originalContent, 200) }];
+      } else if (selected.feature === "report" && (await deps.restrictions(actor)).has("complaints.submit")) {
         cards = fallback(); kind = "fallback";
       } else if ((["report", "watch", "best-answer", "select-best-answer", "save-topic"].includes(selected.feature) ||
         selected.feature === "filters" && /\b(?:mute|unmute)\b|заглуш|השת(?:י)?ק/iu.test(question)) &&
@@ -254,7 +263,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
   const result: ConsultantResult = { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
     turnId: input.turnId, kind, cards };
   if (kind === "navigation" && selected && (["report", "watch", "best-answer", "select-best-answer",
-    "save-topic", "filters", "sections", "help-ask"].includes(selected.feature))) {
+    "save-topic", "filters", "sections", "help-ask"].includes(selected.feature) || selectedTopicFollowup)) {
     // Recompute only local resource/applicability navigation in the final
     // shared snapshot. No retrieval/provider and no recursion into a new fence.
     onEvidence?.(async snapshot => JSON.stringify(await navigateConsultant(input, actor, disclosure, {

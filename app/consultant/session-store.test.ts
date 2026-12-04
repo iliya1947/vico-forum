@@ -15,6 +15,22 @@ function result(turn: PendingConsultantTurn): ConsultantResult {
 }
 
 describe("Consultant in-tab state boundary", () => {
+  it.each([
+    ["/ru/topics/%D1%82%D0%B5%D0%BC%D0%B0#post-reply", "тема"],
+    ["/he/topics/legacy:topic", "legacy:topic"],
+    ["/en/topics/known?next=/en/admin", undefined],
+    ["https://external.test/en/topics/known", undefined],
+    ["/en/topics/%2Fprivate", undefined],
+    ["/en/topics/%zz", undefined],
+  ])("retains only bounded canonical topic identity from %s", (href, selectedTopicId) => {
+    const store = fixture(); store.observeIdentity("actor", "session"); store.start("actor");
+    store.setDraft("actor", "Find a topic about EPIPE"); const turn = store.prepare("actor")!;
+    store.append(turn, { ...result(turn), cards: [{ feature: "search", labelKey: "retrievalRelatedTopic",
+      instructionKey: "helpSolutionsSimilarMatchTitle", href }] });
+    store.setDraft("actor", "Open it");
+    expect(store.prepare("actor")?.request.continuation?.selectedTopicId).toBe(selectedTopicId);
+  });
+
   it("never starts a guest consultation, keeps one instance and clears it on Finish", () => {
     const store = fixture();
     store.start("unobserved");

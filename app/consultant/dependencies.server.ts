@@ -12,7 +12,8 @@ import { forumReaderForRequest, forumRetrievalContext, forumRetrievalFreshAuthor
 import type { ForumReader } from "../../db/forum-repository";
 import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
 import { measureRestrictionsForPresentation } from "../measures/presentation.server";
-import { localeContext } from "../localization/request-context";
+import { localeContext, registryForRequest } from "../localization/request-context";
+import { supportedResponseLocale } from "./response-language.server";
 import { administrativeRoutingForRequest } from "../administrative-routing/request-context";
 import type { UserAiEgressFence } from "./workers-ai.server";
 import { sameDisclosure, projectDisclosure, type Disclosure } from "./disclosure.server";
@@ -30,6 +31,10 @@ export function createConsultantDependencies(context: RouterContextProvider,
       return read(session);
     },
     locale: () => context.get(localeContext).translationLocale,
+    async responseLocale(language: string) {
+      const loaded = await registryForRequest(context);
+      return loaded.health.status === "healthy" ? supportedResponseLocale(language, loaded.registry) : undefined;
+    },
     routing: () => administrativeRoutingForRequest(context),
     reader: (): Pick<ForumReader, "readTopicPage" | "readSection" | "readCategory" | "readHomepage" | "readTopicWatch" | "readTopicBookmark" | "readTags"> => forumReaderForRequest(context),
     retrieval: () => context.get(forumRetrievalContext),

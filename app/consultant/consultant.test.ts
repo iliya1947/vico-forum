@@ -11,8 +11,8 @@ import { canonicalEnglishCatalog } from "../localization/catalog";
 import { reviewedCommonFingerprints } from "../localization/manual-fingerprints";
 import { hebrewCommonValues, russianCommonValues } from "../localization/manual-values";
 import { sourceFingerprint } from "../localization/fingerprint";
-import { localeContext } from "../localization/request-context";
-import { localeRegistry } from "../localization/registry";
+import { localeContext, registryLoaderContext } from "../localization/request-context";
+import { InMemoryLocaleRegistry, localeRegistry, type LocaleRegistry } from "../localization/registry";
 import { resolveExplicitLocale } from "../localization/resolver";
 import { forumReaderContext, forumRetrievalContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext, forumOutputBoundaryContext } from "../forum/request-context";
 import { ForumRetrievalService } from "../../db/forum-retrieval";
@@ -31,11 +31,12 @@ import { CONSULTANT_FEATURES } from "./features.server";
 import { consultantSessionBinding } from "./identity.server";
 import { consultantDependenciesContext, createConsultantDependencies, readConsultantPublicTagKeys } from "./dependencies.server";
 import { consultantProviderContext } from "./provider-context.server";
-import { WorkersAiProvider } from "./workers-ai.server";
-import type { UserAiAdmission, UserAiPolicy } from "./provider-policy.server";
+import { WorkersAiProvider, type GroundedInput } from "./workers-ai.server";
+import { USER_AI_GENERATION_MODEL, type UserAiAdmission, type UserAiPolicy } from "./provider-policy.server";
 import { projectDisclosure } from "./disclosure.server";
 import { permittedNavigationCatalog } from "./navigation.server";
 import { isConsultantPath, protectFrameworkFailure, protectAuthenticatedFrameworkData } from "../../workers/private-failure-response";
+import { createConsultantStore } from "./session-store";
 
 const origin = "https://forum.test";
 const actor = "actor";
@@ -62,13 +63,16 @@ function setup(options: {
   locale?: string; user?: AuthSession | null; permissions?: readonly PermissionKey[];
   role?: string; ownerId?: string; owner?: boolean; enabled?: boolean;
   restrictions?: UserMeasureRestrictionId[];
+  registry?: LocaleRegistry;
 } = {}) {
   const context = new RouterContextProvider();
   const current = options.user === undefined ? session() : options.user;
   const locale = options.locale ?? "en";
-  const resolved = resolveExplicitLocale(new Request(origin + consultantPath(locale), { method: "POST" }), locale, localeRegistry);
+  const registry = options.registry ?? localeRegistry;
+  const resolved = resolveExplicitLocale(new Request(origin + consultantPath(locale), { method: "POST" }), locale, registry);
   if (resolved.type !== "resolved") throw Error("invalid fixture locale");
   context.set(localeContext, resolved.context);
+  context.set(registryLoaderContext, async () => ({ registry, semanticIdentity: "fixture", health: { status: "healthy" } }));
   context.set(authSessionContext, current);
   context.set(authorizationOwnerContext, options.ownerId);
   const resolve = vi.fn(async () => snapshot(options.permissions ?? INITIAL_ROLE_GRANTS.user, options.role, options.owner));
@@ -481,6 +485,134 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       categoryId: "category", categoryName: "Category", sectionName: "Section", sectionId: "section", isClosed: false, isSolved: false, bestAnswerPostId: null,
       tags: ["node"], posts: [] };
   }
+
+  function summaryProvider(env: ReturnType<typeof setup>, afterGenerate: () => void = () => {}) {
+    const policy: UserAiPolicy = {
+      account: "summary-fixture", freePlanVerified: true, accountWideCutoffVerified: true,
+      statelessDataPolicyVerified: true, tokenBoundVerified: true, dailyMicroNeurons: 1000000000,
+      translationReserveMicroNeurons: 400000000, interactiveMicroNeurons: 500000000,
+      backfillMicroNeurons: 100000000, dailyCalls: 100, translationReserveCalls: 10,
+      perUserDailyCalls: 40, concurrency: 4, framingTokens: 32,
+    };
+    const admission: UserAiAdmission = {
+      observeTurn: async () => "available", beginTurn: async () => "started",
+      reserve: async () => true, startDispatch: async () => true,
+      endTurn: async () => undefined, complete: async () => undefined,
+    };
+    const provider = new WorkersAiProvider({ run: async (model, payload) => {
+      expect(model).toBe(USER_AI_GENERATION_MODEL);
+      const messages = payload.messages as { role: string; content: string }[];
+      const input = JSON.parse(messages[1].content) as GroundedInput;
+      afterGenerate();
+      return { response: JSON.stringify({ text: "A bounded grounded answer.", evidenceIds: input.evidence.map(e => e.id) }) };
+    } }, policy, "synthetic-summary-fixture-key-at-least-32-bytes", admission, actor, async () => true);
+    const generate = vi.spyOn(provider, "generate");
+    env.context.set(consultantProviderContext, provider);
+    return generate;
+  }
+  const questionPost: PublicRetrievalSource["posts"][number] = {
+    id: "question", revisionId: "q-revision", sourceLocale: "en", kind: "question", excerpt: "Which clock source should I use?",
+  };
+  const replyPost: PublicRetrievalSource["posts"][number] = {
+    id: "reply", revisionId: "r-revision", sourceLocale: "en", kind: "reply", excerpt: "Set the clock source to UTC.",
+  };
+
+  it.each(["question+reply", "reply-only", "selected-reply", "late-hidden", "best-answer"])(
+    "summarizes bounded current visible post evidence (%s)", async mode => {
+      const env = setup();
+      const best = { ...replyPost, id: "best", kind: "best-answer" as const, excerpt: "Use the accepted clock setting." };
+      const sources = [{ ...source("clock"), posts: mode === "reply-only" ? [replyPost]
+        : mode === "best-answer" ? [replyPost, best, questionPost] : [questionPost, replyPost],
+        ...(mode === "best-answer" ? { isSolved: true, bestAnswerPostId: best.id } : {}) }];
+      withRetrieval(env, sources);
+      const generate = summaryProvider(env, () => { if (mode === "late-hidden") sources.length = 0; });
+      const result = await ask(env, "What are the key points?", { kind: "topic", topicId: "clock",
+        ...(mode === "selected-reply" ? { postId: "reply" } : {}) });
+      expect(generate).toHaveBeenCalledTimes(1);
+      const evidence = generate.mock.calls[0][0].evidence;
+      expect(evidence.length).toBeLessThanOrEqual(3);
+      expect(evidence.map(e => e.text)).toContain(mode === "best-answer" ? best.excerpt : replyPost.excerpt);
+      if (mode === "best-answer") expect(evidence.map(e => e.text)).not.toContain(replyPost.excerpt);
+      if (mode === "selected-reply") expect(evidence.map(e => e.text)).not.toContain(questionPost.excerpt);
+      if (mode === "late-hidden") expect(result.answer).toBeUndefined();
+      else expect(result.answer?.sources).toContainEqual({ href: "/en/topics/clock#post-" + (mode === "best-answer" ? "best" : "reply"), label: "EPIPE" });
+    });
+
+  it.each([
+    ["en", "Summarize this topic", "Summarize this topic in Russian", "ru"],
+    ["ru", "Кратко объясни эту тему", "Кратко объясни эту тему на английском", "en"],
+    ["he", "סכם את הנושא", "סכם את הנושא באנגלית", "en"],
+  ])("separates response language from %s UI and citation language", async (locale, plain, explicit, responseLocale) => {
+    for (const [text, expected] of [[plain, locale], [explicit, responseLocale]]) {
+      const env = setup({ locale }); withRetrieval(env, [{ ...source("clock"), posts: [questionPost, replyPost] }]);
+      const generate = summaryProvider(env);
+      const result = await ask(env, text, { kind: "topic", topicId: "clock" });
+      expect(generate).toHaveBeenCalledTimes(1);
+      expect(generate.mock.calls[0][0].locale).toBe(expected);
+      expect(result.answer?.sources[0].href).toBe(`/${locale}/topics/clock`);
+    }
+  });
+
+  it.each(["Summarize this topic in Klingon", "Summarize this topic in English or Russian", "Summarize this topic in ka"])(
+    "does not generate for an unsupported or ambiguous qualifier: %s", async text => {
+      const env = setup(); withRetrieval(env, [{ ...source("clock"), posts: [replyPost] }]);
+      const generate = summaryProvider(env);
+      expect((await ask(env, text, { kind: "topic", topicId: "clock" })).answer).toBeUndefined();
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+  it.each(["German", "de", "Deutsch"])("uses an active registry language beyond EN/RU/HE (%s)", async language => {
+    const registry = new InMemoryLocaleRegistry([{ tag: "de", nativeName: "Deutsch", direction: "ltr",
+      translationStatus: "draft", publicationStatus: "active", fallbackChain: ["en"] }]);
+    const env = setup({ registry }); withRetrieval(env, [{ ...source("clock"), posts: [replyPost] }]);
+    const generate = summaryProvider(env);
+    expect((await ask(env, "Summarize this topic in " + language, { kind: "topic", topicId: "clock" })).answer).toBeDefined();
+    expect(generate.mock.calls[0][0].locale).toBe("de");
+  });
+
+  it.each(["degraded", "unavailable", "ambiguous"])("fails closed for %s response-language authority", async mode => {
+    const env = setup(); withRetrieval(env, [{ ...source("clock"), posts: [replyPost] }]);
+    const generate = summaryProvider(env);
+    env.context.set(registryLoaderContext, async () => {
+      if (mode === "unavailable") throw Error("fixture registry unavailable");
+      const registry = new InMemoryLocaleRegistry(["de", "fr"].map(tag => ({ tag, nativeName: "Shared language name",
+        direction: "ltr", translationStatus: "draft", publicationStatus: "active", fallbackChain: ["en"] })));
+      return { registry, semanticIdentity: "fixture", health: mode === "degraded"
+        ? { status: "degraded", reason: "unavailable" } : { status: "healthy" } };
+    });
+    expect((await ask(env, "Summarize this topic in " + (mode === "ambiguous" ? "Shared language name" : "English"),
+      { kind: "topic", topicId: "clock" })).answer).toBeUndefined();
+    expect(generate).not.toHaveBeenCalled();
+  });
+
+  it.each(["current", "hidden", "unavailable", "late-hidden", "multiple", "other-page", "native-watch"])(
+    "carries only a unique topic hint through the actual in-tab follow-up (%s)", async mode => {
+      const env = setup(); withRetrieval(env, [source("found"), ...(mode === "multiple" ? [source("other")] : [])]);
+      const foundTopic = { ...topic(), id: "found" };
+      env.readTopicPage.mockResolvedValue(foundTopic);
+      const send = async (input: ConsultantRequest) => {
+        const response = await action({ request: request(input), context: env.context });
+        expect(response.status).toBe(200);
+        return await response.json() as ConsultantResult;
+      };
+      const store = createConsultantStore(); store.observeIdentity(actor, "session");
+      store.start(actor, mode === "native-watch" ? { kind: "topic", topicId: "found" }
+        : mode === "other-page" ? { kind: "topic", topicId: "unrelated" } : { kind: "none" });
+      store.setDraft(actor, mode === "native-watch" ? "Watch this topic" : "Find a topic about EPIPE");
+      const first = store.prepare(actor)!;
+      const initial = await send(first.request);
+      expect(initial.cards.length).toBe(mode === "multiple" ? 2 : 1);
+      expect(store.append(first, initial)).toBe(true);
+      if (mode === "hidden") env.readTopicPage.mockResolvedValue(undefined);
+      if (mode === "unavailable") env.readTopicPage.mockRejectedValue(new ForumStorageUnavailableError());
+      if (mode === "late-hidden") env.readTopicPage.mockReset().mockResolvedValueOnce(foundTopic).mockResolvedValue(undefined);
+      store.setDraft(actor, "Open it");
+      const next = store.prepare(actor)!;
+      expect(next.request.continuation?.selectedTopicId).toBe(mode === "multiple" ? undefined : "found");
+      const result = await send(next.request);
+      if (["current", "other-page", "native-watch"].includes(mode)) expect(result.cards[0].href).toBe("/en/topics/found");
+      else expect(result.cards.some(card => card.href === "/en/topics/found")).toBe(false);
+    });
 
   it.each([
     ["en", "Is there already a topic about EPIPE?"],
