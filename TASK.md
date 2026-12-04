@@ -10,11 +10,12 @@
 
 - Service PR #369, не merge. Канонический technical plan — PLAN.md.
 - P0–P5 собраны в [#373](https://github.com/iliya1947/vico-forum/pull/373), target main; intermediate PRs superseded.
-- Stable exact `837f8b15e998cf0306b95d9dd378929450a423c2`: Лёва завершил единый test/harness correction FC-GATE-F04/F05. Runtime/product/PLAN/schema/dependencies не менялись.
-- Local author checks: affected files 107/107, полный unit-набор 298 файлов / 3853 теста, normal full typecheck и targeted lint — PASS.
-- Текущее назначение — Мира: source/blast-radius review и full fresh coordinator gates. Author PASS не заменяет coordinator/independent whole-feature review.
-- Актуальные назначения: [WORKFLOW.md](WORKFLOW.md). Причины, diff и exact commands/results: [stages/FINAL-CORRECTION-GATES-R5.md](stages/FINAL-CORRECTION-GATES-R5.md).
+- Stable exact `837f8b15e998cf0306b95d9dd378929450a423c2` прошёл author correction verification, Mira source/blast-radius review и полный fresh coordinator gate cycle.
+- Fresh CI #10168: checks/database PASS; unit 298 файлов / 3853 теста PASS; production/preview builds, provenance, canonical Chromium, migration/schema checks PASS.
+- Fresh acceptance: 22/22 applicable non-skipped workflows PASS; canonical UI preview #19 — 8/8 P4 cases, без page errors/unexpected network.
+- Текущее продолжение — отдельная подготовка нейтральной independent whole-feature проверки Марка на том же stable exact head.
+- Актуальные назначения: [WORKFLOW.md](WORKFLOW.md). Coordinator evidence: [stages/FINAL-CORRECTION-GATES-R5-EXECUTION.md](stages/FINAL-CORRECTION-GATES-R5-EXECUTION.md).
 
 ## Критерий завершения
 
-Критерии всей feature — PLAN §14–18. После corrected full gates PASS нужен independent whole-feature PASS Марка на том же stable exact head. Затем owner merge, P6 deployed Pages/source-SHA smoke и отдельный documentation closeout. Ни self-check, ни prior bounded/coordinator PASS не заменяют эти gates.
+Критерии всей feature — PLAN §14–18. После coordinator PASS нужен independent whole-feature PASS Марка на том же stable exact head. Затем owner merge, P6 deployed Pages/source-SHA smoke и отдельный documentation closeout. Ни self-check, ни coordinator PASS сами по себе не заменяют independent review, owner merge и P6.
