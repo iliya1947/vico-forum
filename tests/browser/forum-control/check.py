@@ -782,8 +782,10 @@ def run():
         stale_pin = prepare_pin("pin_topic")
         pin = prepare_pin("pin_topic")
         pin_page_args = {"taskId": pin["taskId"]}
+        reset_introspection_budget()
         pin_page_before = completed_tool("read_task_status", pin_page_args)
         assert pin_page_before["task"]["taskId"] == pin["taskId"]
+        reset_introspection_budget()
         assert mcp(read_token, "tools/call", {"name": "pin_topic", "arguments": pin}).json()["result"]["isError"]
         def direct_write(bearer, op, fields):
             return client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + bearer},
