@@ -2166,6 +2166,13 @@ def run():
         assert current == {"googleRegistrationEnabled": not before["googleRegistrationEnabled"],
             "emailRegistrationEnabled": not before["emailRegistrationEnabled"], "version": before["version"] + 2}
         reset_introspection_budget()
+        registration_history = completed_tool("read_admin_history", {})
+        Draft202012Validator(all_by_name["read_admin_history"]["outputSchema"]).validate(registration_history)
+        registration_events = {e["eventId"]: e for e in registration_history["result"]["projection"]["events"]}
+        intermediate = {**before, "googleRegistrationEnabled": current["googleRegistrationEnabled"], "version": before["version"] + 1}
+        assert registration_events[first["eventId"]]["context"] == {"before": before, "after": intermediate}
+        assert registration_events[second["eventId"]]["context"] == {"before": intermediate, "after": current}
+        reset_introspection_budget()
         frozen = g_prepare("set_google_registration", {"enabled": current["googleRegistrationEnabled"]})
         def web_registration(settings):
             fields = {"expectedVersion": str(settings["version"])}
@@ -2519,7 +2526,14 @@ def run():
         deactivated, saved = g_write("deactivate_account", {"userId": g_target})
         assert deactivated["changed"] and deactivated["target"] == {"kind": "user", "id": g_target}
         assert call_write("deactivate_account", coords(saved, 0, 0)) == deactivated
-        private = completed_tool("read_owner_user_private_profile", {"userId": g_target})["result"]["projection"]
+        private_receipt = completed_tool("read_owner_user_private_profile", {"userId": g_target})
+        Draft202012Validator(all_by_name["read_owner_user_private_profile"]["outputSchema"]).validate(private_receipt)
+        private = private_receipt["result"]["projection"]
+        account_event = next(e for e in private["history"]["entries"]
+            if e["origin"] == "account-event" and e["id"] == deactivated["eventId"])
+        assert account_event["values"]["targetUserId"] == g_target
+        assert account_event["values"]["state"] == "deactivated"
+        assert account_event["values"]["retainAtLeastUntil"] == deactivated["retainAtLeastUntil"]
         assert private["lifecycle"]["status"] == "deactivated"
         assert private["lifecycle"]["deactivatedAt"] == deactivated["deactivatedAt"]
         assert private["lifecycle"]["retainAtLeastUntil"] == deactivated["retainAtLeastUntil"]
@@ -2630,7 +2644,17 @@ def run():
                 and "forum.structure" in e["monitorKeys"] for e in scoped_history["entries"])
             event_log = reader_projection("read_owner_event_log", filters)
             assert event_log["entries"]
-            assert {e["id"] for e in scoped_history["entries"]} == {e["id"] for e in event_log["entries"]}
+            assert {e["id"]: e["values"] for e in scoped_history["entries"]} == {e["id"]: e["values"] for e in event_log["entries"]}
+            for receipt in (category_a, category_b):
+                creation = next(e for e in scoped_history["entries"] if e["id"] == receipt["eventId"])
+                assert creation["values"]["beforeExists"] is False
+                assert creation["values"]["afterName"]
+                assert creation["values"]["afterSortPosition"]
+            reset_introspection_budget()
+            sample_receipt = completed_tool("read_owner_history", {"monitor": "system.requests", "origin": "system-observation"})
+            Draft202012Validator(all_by_name["read_owner_history"]["outputSchema"]).validate(sample_receipt)
+            samples = sample_receipt["result"]["projection"]["entries"]
+            assert samples and all("count" in e["values"] for e in samples)
         finally:
             both = saved_both
         assert positive_readers == canonical_reader_names, "Missing positive canonical reads: " + ", ".join(sorted(canonical_reader_names - positive_readers))
