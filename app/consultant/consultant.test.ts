@@ -585,11 +585,64 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       expect(env.readHomepage).toHaveBeenCalledTimes(2);
       expect(result.cards.some(card => card.href === "/en/categories/only-category")).toBe(remaining > 0);
       if (!remaining) {
-        expect(result.kind).toBe("fallback");
-        expect(result.cards.every(card => ["/en", "/en/search", "/en/categories/help-solutions"].includes(card.href))).toBe(true);
-        expect(result.notice).toBeUndefined();
+        if (mode === "no-hit") {
+          expect(result.kind).toBe("navigation");
+          expect(result.cards[0]).toMatchObject({ href: "/en/categories/help-solutions",
+            instructionKey: create ? "consultantPlacement" : "helpSolutionsIntro" });
+          expect(result.notice).toBe(create ? "no-match" : "no-match-read");
+        } else {
+          expect(result.kind).toBe("fallback");
+          expect(result.cards).toHaveLength(1);
+          expect(result.cards[0]).toMatchObject({ href: "/en", instructionKey: "consultantSections" });
+          expect(result.notice).toBeUndefined();
+        }
       }
     });
+  it.each([
+    ...["en", "ru", "he"].map(locale => ({ locale, mode: "allow" })),
+    ...["deny", "restricted", "late-restriction", "revoked", "unavailable"].map(mode => ({ locale: "en", mode })),
+  ])("rebuilds no-hit placement only from the final native view ($locale, $mode)", async ({ locale, mode }) => {
+    const env = setup({ locale, permissions: mode === "deny" ? [] : ["forum.topic.create"],
+      restrictions: mode === "restricted" ? ["topics.create"] : [] });
+    withRetrieval(env, []);
+    const retrieval = vi.spyOn(env.context.get(forumRetrievalContext)!, "hybridSearch");
+    let final = false;
+    env.readHomepage.mockImplementation(async () => {
+      if (final) throw Error("placement escaped the final native snapshot");
+      return [placementCategory(1)];
+    });
+    const currentHomepage = vi.fn(async () => {
+      if (mode === "unavailable") throw new ForumStorageUnavailableError();
+      return [placementCategory(0)];
+    });
+    const boundary = env.context.get(forumOutputBoundaryContext)!;
+    env.context.set(forumOutputBoundaryContext, (admitted, read) => boundary(admitted, current => {
+      final = true;
+      return read({ ...current,
+        authorization: mode === "revoked" ? snapshot([]) : current.authorization,
+        restrictions: new Set(mode === "restricted" || mode === "late-restriction" ? ["topics.create" as const] : []),
+        reader: { ...current.reader, readHomepage: currentHomepage },
+      });
+    }));
+    const result = await ask(env, "Find a topic about Database Workloads");
+    expect(env.readHomepage).toHaveBeenCalledTimes(1);
+    expect(retrieval).toHaveBeenCalledTimes(1);
+    expect(env.resolve).toHaveBeenCalledTimes(1);
+    expect(env.freshAuthorization).toHaveBeenCalledTimes(1);
+    expect(result.cards.some(card => card.href.includes("only-category"))).toBe(false);
+    if (mode === "revoked" || mode === "unavailable") {
+      expect(result.kind).toBe("fallback");
+      expect(result.cards[0]).toMatchObject({ href: `/${locale}/search`, instructionKey: "searchIntro" });
+      expect(result.notice).toBeUndefined();
+      expect(currentHomepage).toHaveBeenCalledTimes(mode === "revoked" ? 0 : 1);
+    } else {
+      expect(currentHomepage).toHaveBeenCalledTimes(1);
+      expect(result.kind).toBe("navigation");
+      expect(result.cards[0]).toMatchObject({ href: `/${locale}/categories/help-solutions`,
+        instructionKey: mode === "allow" ? "consultantPlacement" : "helpSolutionsIntro" });
+      expect(result.notice).toBe(mode === "allow" ? "no-match" : "no-match-read");
+    }
+  });
   it.each(["How do I ask a question?", "New topic"].flatMap(question => [true, false].flatMap(create => ["contextual", "named"].map(mode => ({ question, create, mode })))))(
     "keeps native create navigation out of empty categories (question=$question, create=$create, mode=$mode)", async ({ question, create, mode }) => {
       const env = setup({ permissions: create ? ["forum.topic.create"] : [] }); withRetrieval(env, []);

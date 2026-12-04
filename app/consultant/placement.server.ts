@@ -85,7 +85,14 @@ export async function consultantPlacement(input: ConsultantRequest, subject: str
     kind: "navigation", cards: [card],
     ...(clarify ? { notice: "clarify" as const, clarification: noMatch ? "discovery" as const : "placement" as const }
       : noMatch ? { notice: canCreate && destination?.kind !== "category" ? "no-match" as const : "no-match-read" as const } : {}) };
-  onEvidence?.(async snapshot => JSON.stringify(await consultantPlacement(input, subject, actor, disclosure,
-    { ...deps, reader: () => snapshot.reader, restrictions: async () => snapshot.restrictions }, noMatch)) === JSON.stringify(result));
+  onEvidence?.(async snapshot => {
+    const current = await consultantPlacement(input, subject, actor, disclosure,
+      { ...deps, reader: () => snapshot.reader, restrictions: async () => snapshot.restrictions }, noMatch);
+    if (JSON.stringify(current) === JSON.stringify(result)) return true;
+    // A healthy no-hit still needs an available next step after its old
+    // destination changes. Reuse this current result, not the stale card or a
+    // new retrieval/provider call. Contextual navigation keeps its fallback.
+    return noMatch ? { replacement: current } : false;
+  });
   return result;
 }

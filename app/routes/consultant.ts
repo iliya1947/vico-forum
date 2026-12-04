@@ -95,7 +95,11 @@ export async function action({ request, context }: { request: Request; context: 
         const editorSuggestion = input.page.kind === "editor" && result.cards.some(card => card.labelKey.startsWith("retrievalSuggested"));
         if (!outputAllowed || !unchanged || editorSuggestion && snapshot.restrictions.has("topics.create")) return fallback();
         if (navigationEvidence) {
-          try { if (!await navigationEvidence(snapshot)) result = await fallback(); }
+          try {
+            const checked = await navigationEvidence(snapshot);
+            if (checked === false) result = await fallback();
+            else if (checked !== true) result = checked.replacement;
+          }
           catch { result = await fallback(); }
         }
         if (explanation) {

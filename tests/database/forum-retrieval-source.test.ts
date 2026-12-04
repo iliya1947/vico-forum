@@ -168,7 +168,7 @@ it("bounds the native public tag directory without admitting hidden-only or unus
 });
 
 
-it("rechecks category placement after canonical last-section moves without changing category identity", async () => {
+it("rebuilds no-hit placement after canonical last-section moves without changing category identity", async () => {
   const { actorId } = await seed();
   await client.query("insert into authz_user_permission_overrides(user_id,permission_key,effect) values($1,'forum.structure.manage','allow')", [actorId]);
   const authorization = createAuthorizationCapability(new PostgresAuthorizationRepository(pool));
@@ -185,7 +185,7 @@ it("rechecks category placement after canonical last-section moves without chang
   const result = await consultantPlacement(input, "Placement Proof", actorId, disclosure, deps, true, check => { proof = check; });
   expect(result.cards[0].href).toBe("/en/categories/" + categoryId);
   // The real native readers supply the candidate/final views; no provider or
-  // account-fence behavior is replaced by this focused destination predicate test.
+  // account-fence behavior is replaced by this focused placement proof.
   const snapshot: ForumOutputSnapshot = { authorization: resolved, restrictions: new Set(), reader: repository,
     publicSources: ids => readPublicRetrievalSources(database, ids) };
   expect(await proof(snapshot)).toBe(true);
@@ -195,9 +195,15 @@ it("rechecks category placement after canonical last-section moves without chang
     const category = await repository.readCategory(categoryId);
     expect(category).toMatchObject({ id: categoryId, name: "Placement Proof" });
     expect(category!.sections).toHaveLength(1 - index);
-    expect(await proof(snapshot)).toBe(index === 0);
+    const checked = await proof(snapshot);
+    if (index === 0) expect(checked).toBe(true);
+    else expect(checked).toMatchObject({ replacement: { kind: "navigation", notice: "no-match",
+      cards: [{ href: "/en/categories/help-solutions", instructionKey: "consultantPlacement" }] } });
   }
   const current = await consultantPlacement(input, "Placement Proof", actorId, disclosure, deps, true);
   expect(current.cards[0]).toMatchObject({ href: "/en/categories/help-solutions", instructionKey: "consultantPlacement" });
   expect(current.notice).toBe("no-match");
+  expect(await proof({ ...snapshot, restrictions: new Set(["topics.create"]) })).toMatchObject({
+    replacement: { notice: "no-match-read", cards: [{ href: "/en/categories/help-solutions", instructionKey: "helpSolutionsIntro" }] },
+  });
 });

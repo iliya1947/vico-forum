@@ -7,7 +7,7 @@ import type { ForumOutputSnapshot } from "../../db/forum-output-snapshot";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath } from "../forum/paths";
 import { boundedRetrievalLabel, isRetrievalRouteId, isRetrievalTagKey, publicRetrievalCards } from "../forum/retrieval-presentation";
-import type { ConsultantCard, ConsultantRequest } from "./contract";
+import type { ConsultantCard, ConsultantRequest, ConsultantResult } from "./contract";
 import type { ConsultantDependencies } from "./dependencies.server";
 import type { Disclosure } from "./disclosure.server";
 
@@ -64,7 +64,9 @@ function requestFor(input: ConsultantRequest, term: string): ForumRetrievalReque
 // The selected evidence must survive any later request-side admission close.
 // Compare the exact bounded canonical projection, including revision identity,
 // visibility membership, tags and current solved/location metadata.
-export type NavigationEvidenceCheck = (snapshot: ForumOutputSnapshot) => Promise<boolean>;
+// Local no-hit placement can instead return a replacement rebuilt entirely
+// from this final native view. Source-dependent checks still discard on false.
+export type NavigationEvidenceCheck = (snapshot: ForumOutputSnapshot) => Promise<boolean | { replacement: ConsultantResult }>;
 async function currentSources(retrieval: Pick<ForumOutputSnapshot, "publicSources">, expected: readonly PublicRetrievalSource[]) {
   if (!expected.length) return true;
   const current = await retrieval.publicSources(expected.map(source => source.id));
