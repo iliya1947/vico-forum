@@ -975,6 +975,16 @@ def run():
         assert next_page["nextCursor"] is None
         reject_observation_conflict(next_lost["requestId"], first_args)
         reset_introspection_budget()
+        invalid_args = {**first_args, "cursor": "invalid-cursor"}
+        invalid = mcp(token, "tools/call", {"name": "read_task_status", "arguments": invalid_args}).json()["result"]["structuredContent"]
+        assert invalid["status"] == "conflict" and invalid["code"] == "invalid-task-cursor"
+        Draft202012Validator(all_by_name["read_task_status"]["outputSchema"]).validate(invalid)
+        reset_introspection_budget()
+        invalid_status = mcp(token, "tools/call", {"name": "read_request_status",
+            "arguments": {"requestId": invalid["requestId"]}}).json()["result"]["structuredContent"]
+        assert invalid_status == {**invalid, "transport": "unavailable"}
+        Draft202012Validator(all_by_name["read_request_status"]["outputSchema"]).validate(invalid_status)
+        reset_introspection_budget()
         assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + token},
             data={"requestId": lost["requestId"]}).status == 409
         with fixture_lock:
