@@ -836,12 +836,20 @@ def run():
             args = {"taskId": task["taskId"]}
             combined = None
             seen = set()
+            observations = set()
             priority = {"published": 0, "unavailable": 1, "pending": 2, "outcome-unknown": 3}
             for _ in range(100):
                 value = observe_publication(bearer or token, "read_task_status", args)
                 assert value["taskId"] == task["taskId"]
+                Draft202012Validator(all_by_name["read_task_status"]["outputSchema"]).validate(value)
+                observation_id = value["requestId"]
+                assert observation_id not in observations
+                observations.add(observation_id)
                 if combined is None:
-                    combined = {**value, "targets": []}
+                    # Each page is a separate observation. Compare the
+                    # assembled task state without those per-page UUIDs.
+                    combined = {k: v for k, v in value.items() if k != "requestId"}
+                    combined["targets"] = []
                 assert value["mode"] == combined["mode"] and value.get("coverage") == combined.get("coverage")
                 if priority[value["transport"]] > priority[combined["transport"]]:
                     combined["transport"] = value["transport"]
@@ -918,6 +926,63 @@ def run():
         assert progress(bulk) == summary
         with fixture_lock:
             assert len(deliveries) == deliveries_before_status
+
+        # R4-02: lose the initial task-progress response, recover that exact
+        # observation (not a command or a newly issued read), and verify the
+        # immutable task/cursor identity before and after pagination.
+        reset_introspection_budget()
+        first_args = {"taskId": bulk["taskId"]}
+        lost = mcp(token, "tools/call", {"name": "read_task_status", "arguments": first_args},
+            lose_initial=True).json()["result"]["structuredContent"]
+        assert lost["status"] == "outcome-unknown" and lost["code"] == "transport-unavailable"
+        Draft202012Validator(all_by_name["read_task_status"]["outputSchema"]).validate(lost)
+        def recover_progress(observation_id, args):
+            reset_introspection_budget()
+            state = mcp(token, "tools/call", {"name": "read_request_status",
+                "arguments": {"requestId": observation_id}}).json()["result"]["structuredContent"]
+            Draft202012Validator(all_by_name["read_request_status"]["outputSchema"]).validate(state)
+            assert state["requestId"] == observation_id and state["status"] == "read-ok"
+            assert state["code"] == "task-progress" and "receipt" not in state
+            value = state["taskProgress"]
+            assert value["requestId"] == observation_id and value["taskId"] == args["taskId"]
+            assert value["transport"] == state["transport"] == "published"
+            Draft202012Validator(all_by_name["read_task_status"]["outputSchema"]).validate(value)
+            reset_introspection_budget()
+            replay = client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + token},
+                data={"version": 1, "tool": "read_task_status", "requestId": observation_id, "arguments": args})
+            assert replay.status == 200 and replay.json() == value
+            return value
+
+        def reject_observation_conflict(observation_id, args):
+            reset_introspection_budget()
+            response = client.post(origin + "/api/forum-control/request", headers={"Authorization": "Bearer " + token},
+                data={"version": 1, "tool": "read_task_status", "requestId": observation_id, "arguments": args})
+            assert response.status == 200
+            value = response.json()
+            assert value == {"requestId": observation_id, "status": "conflict", "code": "request-id-conflict"}
+            Draft202012Validator(all_by_name["read_task_status"]["outputSchema"]).validate(value)
+
+        recovered_page = recover_progress(lost["requestId"], first_args)
+        assert recovered_page["nextCursor"] is not None
+        reject_observation_conflict(lost["requestId"], {"taskId": compound["taskId"]})
+        next_args = {**first_args, "cursor": recovered_page["nextCursor"]}
+        reject_observation_conflict(lost["requestId"], next_args)
+        reset_introspection_budget()
+        next_lost = mcp(token, "tools/call", {"name": "read_task_status", "arguments": next_args},
+            lose_initial=True).json()["result"]["structuredContent"]
+        assert next_lost["status"] == "outcome-unknown" and next_lost["requestId"] != lost["requestId"]
+        next_page = recover_progress(next_lost["requestId"], next_args)
+        assert next_page["nextCursor"] is None
+        reject_observation_conflict(next_lost["requestId"], first_args)
+        reset_introspection_budget()
+        assert client.post(origin + "/api/forum-control/recover", headers={"Authorization": "Bearer " + token},
+            data={"requestId": lost["requestId"]}).status == 409
+        with fixture_lock:
+            assert len(deliveries) == deliveries_before_status
+            assert all(json.loads(item["body"])["requestId"] not in (lost["requestId"], next_lost["requestId"])
+                for item in comments)
+        print("FORUM_CONTROL_BROWSER r4-task-progress-observation-correlation", flush=True)
+        reset_introspection_budget()
         assert is_pinned(a) and is_pinned(b) and is_pinned(c)
         assert [e["eventId"] for e in events_for(a)] == [kept["eventId"], second["eventId"], first["eventId"]]
         assert [e["eventId"] for e in events_for(b)] == [external_write["eventId"]]
