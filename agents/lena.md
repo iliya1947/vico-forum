@@ -18,3 +18,8 @@ Implementation PR #399 correction base: **`293c6f6075c6db0266fb5e55f6d070b514e53
 - FC5/FC6/FC7;
 - no future old-artifact compatibility, live Site/production work, generic executor or unrelated refactor.
 
+## Intermediate author progress
+
+- R4-01 implemented; seven canonical argument operations and regressions added. Intermediate exact #399 head `2289ae4cb01d7e736fa05d09f976c8b3e3f6396d`. Regressions not executed; aggregate self-check pending.
+- R4-02–R4-04 outstanding. Next: R4-02 durable task-progress observation correlation. See [author progress](../stages/FINAL-CORRECTION-8.md#author-progress--r4-01-implemented--aggregate-correction-remains-active).
+- Лена remains ACTIVE; no handoff, no CI/acceptance, no coordinator gate.
