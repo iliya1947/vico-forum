@@ -5,12 +5,12 @@
 Implementation PR: #399 `feature/chatgpt-forum-control`.
 Frozen exact head: **`293c6f6075c6db0266fb5e55f6d070b514e532ce`**.
 Current main at handoff: `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
-Independent reviewer: **Ада**.
+Independent reviewer: **Марк**.
 Stage 6 inactive.
 
-## Why Ada
+## Why Mark
 
-Ада не участвовала в реализации ChatGPT-control #399/#402; её implementation work в этом service PR относится к отдельному User AI #403, где #399/#402 были explicitly out of scope. Лёва и Лена участвовали в #399 implementation/corrections и не eligible. Марк сейчас выполняет independent review отдельного #403, поэтому его назначение не переключается.
+Марк не участвовал в реализации текущих финальных corrections FC4–FC7 и не является автором исправлений exact head `293c6f6075c6db0266fb5e55f6d070b514e532ce`. По прямому решению владельца именно Марк выполняет этот independent whole-feature gate. Его прежние findings по более старым head не принимаются как факт: текущий review должен быть заново выполнен на frozen exact head и учитывать все последующие corrections.
 
 ## Prior gate — evidence only
 
@@ -62,4 +62,4 @@ Coordinator runtime on the same exact head:
 
 Coordinator source review начался при main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`; к independent handoff main = `6804f7c279e54f82b4c310e04e9e7f6ec2883212`.
 
-Direct compare: ровно 1 commit / 1 changed file — `AGENT_LOGIC_ERRORS.md` (+1 line). Implementation source, task/product contracts and `AGENTS.md` не изменились. Coordinator PASS therefore remains applicable to frozen #399 exact head; Ada nevertheless reviews against current main as required.
+Direct compare: ровно 1 commit / 1 changed file — `AGENT_LOGIC_ERRORS.md` (+1 line). Implementation source, task/product contracts and `AGENTS.md` не изменились. Coordinator PASS therefore remains applicable to frozen #399 exact head; Mark nevertheless reviews against current main as required.
