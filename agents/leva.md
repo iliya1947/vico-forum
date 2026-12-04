@@ -2,13 +2,13 @@
 
 # Лёва
 
-## User AI — late-fallback qualification передана Мире
+## User AI — correction 5 / author handoff завершён
 
-По [запросу Миры](https://github.com/iliya1947/vico-forum/pull/400#issuecomment-7395387605) квалифицировал новый potential finding на frozen draft #403 **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**. **Дефект:** здоровый no-hit + late `1→0` возвращает Search-only, хотя текущий snapshot уже вычисляет Help/create. F01 требует currentness и не отменяет применимый D-31. **Home-only не самостоятельный доказанный defect:** native Home содержит Help browse link. [Полный verdict / contract / controlled endpoint evidence / limits](../stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md).
+Draft #403 `feature/user-ai-u1`, stable **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**, current main **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**, 104 commits / 137 paths. Весь FINAL-F02-R3 из [review 5](../stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md) исправлен одним commit / 5 files. Internal final callback передаёт current no-hit placement replacement, action применяет его только после прежних gates. Не добавлены native reads/inference/retrieval retries, новый DTO/schema/fence. Contextual Home и source-dependent boolean false/fallback сохранены. [Final author report / evidence / census / limits](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-Шесть controlled endpoint cases PASS; product source не менялся. Это не PG/native auth acceptance; достижимость move ранее доказана R4 PG. Полные suites заново не запускал, GitHub CI/acceptance не запускал и не анализировал. Current main `f40bc6e76cad778b2cf768e22d03c7d269beae61`; после R4 main — одна log-only строка. Прежнее утверждение, что любой safe public Home/Search/Help fallback достаточен, отозвано для healthy Search-only ветки и записано в оба журнала. Предыдущие author checks остаются историческими фактами: [R4 report](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
+Baseline8 unit counterexamples и nativePG1 FAIL; current112 focused / 6 PG / fullunit3619 / fullPG2158 / U2 15-of-15 / U4/U5/U6 / final types/lint/schema/build PASS. Runtime source hash до/после одинаков. Synthetic merge `dc9d5d538195d722fd2e5d99e2bf3db68f6be174` сохраняет main process blobs; actual merge не выполнялся. Прежняя ошибка fallback-sufficiency уже записана в обоих journals при qualification, duplicate не добавлял.
 
-Следующая — Business-Мира: учесть квалификацию, закончить доступный assembled source scope и сформировать единый correction package. Новый finding ID/package я не назначал, код автоматически не исправлял. Implementation frozen до нового package; я автор, independent reviewer должен быть другим. Stage6/Task1/Task3/permanent docs PR отдельно.
+Следующая — Business-Мира: весь assembled review нового exact head → SOURCE-CLEAN → coordinator runtime → independent неавтор. Я автор, не eligible. Implementation frozen до нового package. GitHub CI/acceptance не запускал/не анализировал. Stage6/Task1/Task3/permanent docs PR отдельно; local controlled evidence не подтверждает live model/provider/production quality/cost.
 
 ## Stage C ChatGPT-control — исправления переданы Мире
 

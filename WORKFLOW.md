@@ -52,20 +52,18 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — final assembled review 5: **HOLD** on frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`. Лёва по обязательной квалификации подтвердил один residual той же F02-family: **FINAL-F02-R3**, healthy no-hit late `1→0` после правильной invalidation stale category деградирует в Search-only и теряет применимый D-31 creation path. Contextual Home сам по себе не defect. [Review 5](stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md) · [Квалификация](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md). Correction owner — Business-Лёва; coordinator CI не запускать до нового SOURCE-CLEAN.
+1. **User AI / Vico Consultant** — FINAL-F02-R3 исправлен и assembled author self-check завершён. Stable #403 **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`** передан Business-Мире на новый whole-feature review. [Author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
 
-## User AI — final review 5 HOLD / FINAL-F02-R3
+## User AI — correction 5 / stable author handoff
 
-- Implementation #403 `feature/user-ai-u1`, draft, frozen exact **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**; 103 commits / 137 paths. Current main at closure — **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**; later baseline changes are log-only and do not change User AI source.
-- Business-Мира completed review 5 by exact lineage from full review 4 plus the complete one-commit correction delta, changed tests, reverse consumers and affected assembled invariants. [Full review](stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md).
-- Original FINAL-F02-R2 stale-category predicate is corrected: empty category is excluded from placement, explicit browse stays valid, and late `1→0` is detected.
-- Per owner rule the remaining observation was not self-classified. Business-Лёва [qualified it](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md) as a **current v1 defect**: healthy no-hit `1→0` can end Search-only after stale-card invalidation even though the same final snapshot can compute current Help/create. F01 currentness does not cancel D-31. Contextual Home alone is an accepted browse intermediary and is not the same defect.
-- **FINAL-F02-R3 OPEN:** preserve/rebuild a current actionable placement path for that confirmed healthy no-hit late-`1→0` branch; stale category must stay suppressed. Preserve create deny/AP-10, explicit empty-category browse, nonempty category browse, contextual Home and all source-closed F01-R1/F03–F07 mechanisms.
-- Correction owner — **Business-Лёва**. One bounded correction/self-check cycle only, no partial handoff. Same-class final-fallback scan + complete assembled author source/contract/blast-radius self-check, then one stable #403 head back to Business-Мира.
-- Coordinator CI/acceptance intentionally not launched on `10de1d9`. Only new SOURCE-CLEAN review permits runtime; only coordinator PASS permits independent whole-feature review by a non-author. Stage 6, Task #1/#3 and final permanent docs PR remain separate.
+- Единственный implementation merge target — draft **#403**, `feature/user-ai-u1`, stable exact **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**, current main **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**; 104 commits / 137 paths.
+- Business-Лёва исправил весь **FINAL-F02-R3** одним aggregate commit / 5 files. Здоровый no-hit late `1→0` возвращает current placement из того же final native snapshot; stale category не публикуется. Deny/AP-10/unavailable, contextual Home, explicit empty-category browse и закрытые F01-R1/F03–F07 сохранены. [Final author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
+- Assembled author source/contract/blast-radius self-check и same-class final-fallback scan завершены. Local unit **3619**, PostgreSQL **2158**, U2 **15/15**, U4/U5/U6, final types/lint/schema/build **PASS**. Это author evidence, coordinator closure нового head ещё нет; [review-5 HOLD](stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md) относится к predecessor `10de1d9`.
+- **Следующая — Business-Мира:** весь assembled review нового exact head → только SOURCE-CLEAN разрешает coordinator runtime → после PASS independent whole-feature reviewer-неавтор. Лёва автор и не eligible для independent review. Implementation frozen до нового correction package.
+- GitHub CI/acceptance автор не запускал и не анализировал. #406/#410/#414/#416/#419 closed/superseded; Stage 6, Task #1/#3 и final permanent docs PR отдельно.
 
 ## Зафиксированные три направления AI-блока
 
@@ -75,7 +73,7 @@
 2. **User AI** — встроенный пользовательский консультант/навигация по форуму; product concept согласован отдельно.
 3. **Admin/Moderation AI** — отдельная активная product-задача; исходный scope широкий: определить практически полезные встроенные AI-функции для администрации/модерации, не ограничиваясь прежними примерами. Первый шаг — factual workload map — завершён.
 
-User AI: final review 5 HOLD on frozen #403 `10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`; открыт один подтверждённый Лёвой residual **FINAL-F02-R3**. Следующая — Business-Лёва для bounded correction; затем Business-Мира повторяет SOURCE-CLEAN review. Task #1/#3 remain separate.
+User AI: correction 5 завершён, stable #403 **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`** передан Business-Мире для whole-feature review. [Author result](stages/user-ai/FINAL-AUTHOR-RESULT.md). Task #1/#3 remain separate.
 
 
 ## Admin/Moderation AI — product concept

@@ -172,11 +172,11 @@ Diagnostic-only #402 head `fef456028d4b01ab68e4a7f920f632d7a29f16a4`, acceptance
 
 Лёва передал draft [#415](https://github.com/iliya1947/vico-forum/pull/415), exact head `98b97bf8cb3b9d659f15ce9f72f9e90bf469c36c`, base accepted G `0fb128d554cd22b95ef0f33f71f1a162f4030c97`. Все пять Complaints writes подключены к native writers с atomic events/notifications/receipt и causal Case/settings guards. Source-level self-check завершён; compilation/tests/CI/acceptance автор не запускал и не анализировал. Мира выполняет полный coordinator review и затем разрешённые checks; Stage I остаётся blocked до H PASS. [Точный scope, source map, сценарии и непроверенные части](stages/H/RESULT.md).
 
-## User AI — квалификация late fallback передана Business-Мире
+## User AI — correction 5 handoff Business-Мире
 
-[Ответ на запрос Миры / contract / endpoint evidence / limits](stages/user-ai/FINAL-F02-LATE-FALLBACK-QUALIFICATION.md): **дефект** здоровой no-hit `1→0` → Search-only ветки на frozen draft #403 **`10de1d9e99b8f42ff7dba08c5cfccee4e4035b6d`**. Final snapshot уже даёт Help/create, но endpoint отбрасывает этот результат; F01 не отменяет применимый D-31. Home-only сам по себе потерю пути не доказывает. Новый correction не выполнялся. Прежний author вывод о достаточности любого generic fallback отозван для Search-only; [факты R4 проверок](stages/user-ai/FINAL-AUTHOR-RESULT.md) сохранены.
+Business-Лёва исправил весь FINAL-F02-R3 из [review 5](stages/user-ai/FINAL-COORDINATOR-REVIEW-5.md) и повторил assembled U1–U6 author source/contract/blast-radius self-check и same-class final-fallback scan. Stable draft #403 **`00029865b1d5039e2fb051ec7c44ea4c6bd0bdcb`**, main **`9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`**, 104 commits / 137 paths. Local unit3619 / PG2158 / U2 15-of-15 / U4/U5/U6 / final types/lint/schema/build PASS. [Полный author result / evidence / census / limits](stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-**Следующая — Business-Мира:** учесть квалификацию, завершить доступный assembled source scope и сформировать единый correction package. Implementation frozen до package; GitHub CI/acceptance автор не запускал и не анализировал; Stage6/Task1/Task3/permanent docs отдельно.
+**Следующая — Business-Мира:** новый whole-feature review exact head, только SOURCE-CLEAN допускает coordinator runtime, затем independent неавтор. Implementation frozen до нового package; GitHub CI/acceptance автор не запускал и не анализировал; Stage6/Task1/Task3/permanent docs отдельно.
 
 ## Stage I — author handoff
 
