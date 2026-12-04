@@ -1,7 +1,13 @@
 Этот файл хранит только текущий рабочий контекст Лены в задаче #400.
 
-# Лена — Final correction 9 / AUTHOR COMPLETE
+# Лена — Final correction 10 / ASSIGNED
 
-FC9-01/FC9-02 исправлены единым пакетом. Stable exact #399 head **`db4abecdb5a3bf0fe111a040219bea859ae10982`** (2 test files, no production change). [Aggregate author result / census / limitations](../stages/FINAL-CORRECTION-9.md#aggregate-author-result--author-complete).
+Текущий assignment: единым correction cycle закрыть **R5-01–R5-04** на implementation PR #399 от frozen base **`db4abecdb5a3bf0fe111a040219bea859ae10982`**.
 
-Следующая — Мира (ChatGPT-control): fresh source/blast-radius review exact head, CI только после SOURCE-CLEAN, acceptance только после CI SUCCESS. Локальная изолированная проверка union assignment TS 5.8.3 прошла; pinned full build и DB runtime не проверены. Автор CI/acceptance не запускал/не анализировал. Stage 6 inactive. До нового назначения #399 не менять.
+Полный bounded package и критерии готовности: [Final correction 10](../stages/FINAL-CORRECTION-10.md). Coordinator verification: [R5 verification](../stages/FINAL-INDEPENDENT-REVIEW-5-VERIFY.md).
+
+Обязательный выход: весь пакет закрыт одним stable exact #399 head; fresh same-class/blast-radius census и доступная author self-check завершены; aggregate author result записан в correction file и коротко передан через #400.
+
+Coordinator GitHub CI/acceptance не запускать и не анализировать. Не выполнять Stage 6, unrelated refactor или future groundwork. После handoff #399 не менять до нового назначения.
+
+Следующая после author handoff — Мира: fresh affected source/contract/blast-radius review; только SOURCE-CLEAN допускает coordinator runtime.
