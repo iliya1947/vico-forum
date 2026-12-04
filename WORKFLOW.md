@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Final correction 8 / aggregate author self-check pending.** R4-01–R4-04 implemented at intermediate exact head `b5a2bd7daba8ffb48a190af8ec53912f28186a47`. All four remain one aggregate package under **Лена**: [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md). No partial handoff or coordinator gate; #399 remains HOLD.
+**ChatGPT-control #399 — Final correction 8 / author complete, coordinator review pending.** Stable exact head `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927`: all R4-01–R4-04 implemented and aggregate author source/blast-radius self-check completed. [Final author result](stages/FINAL-CORRECTION-8.md#final-aggregate-author-result--ready-for-coordinator-source-review). #399 remains HOLD pending coordinator and independent reviews.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Лена.** Full aggregate author source/blast-radius self-check for R4-01–R4-04 per [FINAL-CORRECTION-8](stages/FINAL-CORRECTION-8.md); fix remaining confirmed defects if any, then hand off one stable exact #399 head to Mira. CI/acceptance не запускать; Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control).** Whole-feature coordinator source/blast-radius review stable #399 `f72d072fe65fc5429a0e7c9b2ef9d653b1ee9927` against current main and accepted scope; CI/acceptance only after SOURCE-CLEAN. Then independent reviewer on same stable head. [Correction 8 author result and limits](stages/FINAL-CORRECTION-8.md#final-aggregate-author-result--ready-for-coordinator-source-review). Stage 6 inactive.
 
 
 ## Независимая финальная проверка
