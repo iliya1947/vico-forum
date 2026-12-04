@@ -113,3 +113,16 @@ Per-hop census после последнего marker в duplicate #70:
 GitHub CI/browser/connected acceptance автор не запускает. Новый exact head сначала проходит coordinator source/blast-radius review Миры, затем только SOURCE-CLEAN разрешает следующий runtime gate.
 
 Если source analysis опровергнет установленную классификацию или потребует production semantic change, остановиться и эскалировать, а не расширять correction автоматически.
+
+## Author result — FC7-01 source-closed
+
+Лена, #399 stable exact `293c6f6075c6db0266fb5e55f6d070b514e532ce`; one commit from `50d787685748c40a881979b7ced53b3330f1306e`, only `tests/browser/forum-control/check.py` (+5/-3). Main `9a7921d18c3ab2c36f99a8c32e48888e14dc9acc`.
+
+Independent source diagnosis: expected attachment pages are [(0,0),(1,1)], [(2,200)], [(3,200)], [(3,200)], [(3,1),(4,0)]. Native `readTopicWithPosts` defers the entire later post when attachment lookahead crosses its boundary, so page 1 emits a plain timed post key for post 2. Page 2 consumes that key as first_split_args and emits a distinct attachmentAfter/revisionId/visibilityVersion continuation for post 3 as first_split_cursor. Ordinary cursor SQL uses strictly greater post key and returns the hidden tombstone after Hide; resume SQL uses >= and checks hidden/revision/visibility. `read_topic` maps missing native resume to denied/resource-unavailable, while revalidateReadResult compares valid fresh projection and nextCursor to immutable stored result and yields stale/projection-changed. Ingress result/reply preserves status, code, correlation and withholds old projection/receipt. Prior exact `8300941` fixture expected stale; FC4 changed the wrong expectation.
+
+Correction restores stale/projection-changed for ordinary first_split_args replay and strengthens BOTH actual continuation assertions (after Hide and after Restore/ABA) to require exact denied/resource-unavailable, no result and validation against the existing read_topic output schema. No additional calls, no relaxed assertion, no production or cursor change.
+
+Same-class census: all 12 assert_read_replay call sites checked (including loops): four category outage/recovery cases; retained projection missing/recovery; Attention unchanged/hidden target removal; protected inspect/prepare/status unchanged/target disappearance; first-split unchanged/changed; list_users unchanged/deactivation. The helper checks both same-ID ordinary replay and status, identity, exact outcome/code, schema, unavailable transport and protected-payload withholding; unchanged read-ok requires exact immutable receipt. Canonical read revalidation uses fresh typed failures or projection comparison, preflight requires current native target/step (resolve_help_signal disappearance throws target-unavailable); list and Attention mutations remain valid changed projections. No second current-task mismatch established. FC5 worker-entry and FC6 explicit Connection: close untouched; no changes outside the attachment assertion block.
+
+Author source/blast-radius review complete; production/domain source unchanged. CI/compiler/tests/browser/connected acceptance not executed by author. Actual runtime remains unverified on this head. Next: Мира fresh coordinator source review then applicable runtime only after SOURCE-CLEAN. Stage 6 inactive.
+
