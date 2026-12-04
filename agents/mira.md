@@ -1,23 +1,25 @@
 # Мира — UI progress preview
 
-## Current coordinator state
+## Current state
 
 Final #373 exact:
 `fbea5ba11317b64b62a7316f42cb12161a7a82eb`
 
-Unified gate correction FC-GATE-F01/F02 source/blast-radius review: **PASS**.
+Correction source review: PASS.
+
+Fresh primary gates:
+- acceptance 22/22 SUCCESS;
+- CI database SUCCESS;
+- CI checks HOLD.
+
+Open current-task defect:
+**FC-GATE-F03** — React Router delegate args / Cloudflare ambient Request generic mismatch in `app/ui-preview/p0/action-bridge.ts`, reproduced by two fresh CI checks runs after Wrangler type generation.
+
+FC-GATE-F01 and FC-GATE-F02 are execution-level closed.
+
+Duplicate Manual PR test-control 404s are repeated one-shot label consumption, not #369 implementation defects.
 
 Evidence:
-`stages/FINAL-CORRECTION-GATES-COORDINATOR-R1.md`.
+`stages/FINAL-CORRECTION-GATES-COORDINATOR-R2.md`.
 
-Confirmed:
-- BFCache observer exempts only browser-local same-origin GET Blob resources; real HTTP/API/provider/WebSocket escapes remain detectable.
-- Playwright Python 1.62.0 supports the used Page websocket event/WebSocket.url API.
-- publication regex changes are exact whitespace quantifiers and preserve the existing deployment guards.
-- only the two expected test/harness files changed; implementation/product/runtime unchanged.
-
-Open source findings: 0.
-
-Fresh execution evidence on corrected head is still absent.
-
-Next separate step: full fresh run:ci + run:acceptance on this exact head. If all applicable gates PASS, issue coordinator PASS and prepare neutral Mark independent-review handoff.
+Next separate step: hand one FC-GATE-F03 correction package to Lena. No Mark/merge/P6 until corrected full fresh gates PASS.
