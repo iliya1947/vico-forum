@@ -1,282 +1,509 @@
-Этот файл определяет новый полный план независимой проверки implementation PR #399 с нуля.
+Этот файл задаёт новый полный review-план реализации ChatGPT-control #399 с нуля.
 
-# Полный whole-PR review #399 — план с нуля
+# #399 — полный whole-PR review с нуля
 
-## 1. Цель и жёсткая граница
+Дата перезапуска: 2026-12-05.
 
-1. Проверить implementation PR **#399 целиком**, а не отдельные corrections, stages или ранее найденные классы дефектов.
-2. Проверяемый exact head: **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**.
-3. PR base: **`c49897181388b4a78f8e8248dc6508551df576c4`**.
-4. Current `main` при создании плана: **`a990bff7d1f41933733c8d6cbcee2d66f7286b6d`**.
-5. Actual PR diff: **128 changed paths, +104347/-3529**.
-6. Проверка начинается **с нуля**. Ни один прежний coordinator/independent review, PASS/CLEAN/COMPLETE, correction report или finding не является входным доказательством.
-7. Старые review/correction материалы **не используются как checklist, подсказка или направление поиска** до полного завершения новой независимой проверки.
-8. Implementation #399 во время review не изменяется. CI/acceptance, correction handoff и независимый reviewer заблокированы до завершения source review по этому плану.
+## 0. Цель проверки
 
-## 2. Что считается полной проверкой
+Доказать на одном stable exact head, что вся реализация #399 соответствует актуальной задаче ChatGPT-control, продуктовому scope v1, принятому техническому плану, текущим source-of-truth проекта и действующим границам Stage — либо собрать полный подтверждённый набор дефектов текущей задачи.
 
-Полная проверка завершена только при одновременном закрытии всех пяти измерений покрытия:
+Это не повтор прежних финальных review. Ни один прежний PASS/CLEAN, finding, correction, coverage claim или вывод не является доказательством и не используется как checklist/ориентир до завершения нового независимого прохода.
 
-1. **Path coverage:** все **128/128 changed paths** имеют свежую проверку и статус `CLOSED`; ни один путь не закрывается только потому, что «механизм уже смотрели».
-2. **Requirement coverage:** каждое применимое требование из `TASK.md`, root `PLAN.md`, `research/product-scope-v1.md`, `research/user-journey-v1.md` и профильных current source-of-truth сопоставлено с реализацией, отрицательными границами и проверкой.
-3. **Semantic-chain coverage:** каждая существенная цепочка проверена end-to-end от входа до наблюдаемого результата/ошибки, а не по отдельным функциям.
-4. **Dependency coverage:** для каждого изменённого production contract найдены и проверены существенные **unchanged reverse consumers/dependencies**. Их количество заранее не ограничивается 128 путями.
-5. **Evidence coverage:** tests, fixtures, browser harness, workflows, migrations, schema manifests и privilege probes проверены как самостоятельные объекты и не принимаются за истину без сверки с production contract.
+## 1. Зафиксированный исходный baseline
 
-Любой `UNREVIEWED`, `OPEN`, `BLOCKED` или `UNPROVEN` в одном из пяти измерений запрещает формулировку «полная проверка завершена».
+На момент создания плана:
 
-## 3. Допустимые входы новой проверки
+- implementation PR: #399;
+- head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`;
+- branch: `feature/chatgpt-forum-control`;
+- PR metadata: 568 commits, 128 changed paths;
+- recorded PR base SHA: `c49897181388b4a78f8e8248dc6508551df576c4`;
+- наблюдаемый current `main`: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
 
-Во время активного review используются только:
+Это только исходная запись. Перед фактическим review P0 обязан заново проверить head, current main, changed-path inventory и merge/base relation. Если head изменился до начала P0, baseline пересобирается; старый head не проверяется.
 
-1. актуальный `main`: `AGENTS.md`, `PROJECT.md`, `PROJECT_STATE.md`, `ROADMAP.md` и относящиеся профильные source-of-truth;
-2. текущие `TASK.md`, root `PLAN.md`, действующие `DECISIONS.md`, `research/product-scope-v1.md`, `research/user-journey-v1.md`;
-3. exact diff/base/head #399;
-4. полный текущий source каждого changed path;
-5. найденные из текущего source imports/callers/readers/writers/schema consumers/workflows/tests/fixtures;
-6. актуальная первичная документация внешних API/библиотек только там, где correctness зависит от изменяемого внешнего контракта.
+Текущий changed-path inventory:
 
-До финального исторического reconciliation запрещено использовать старые `FINAL-*`, correction/review reports и прежние findings как технические посылки.
+- 38 — `app/forum-control/*`;
+- 7 — прочие `app/*`;
+- 32 — `db/*`;
+- 15 — migrations/Drizzle metadata;
+- 7 — browser forum-control;
+- 13 — database tests;
+- 6 — fixtures;
+- 5 — GitHub workflows/scripts/schema manifest;
+- 4 — package/lock/tsconfig;
+- 1 — `workers/app.ts`;
+- итого 128.
 
-## 4. Обязательные рабочие реестры
+Полный пофайловый inventory хранится в `stages/FULL-WHOLE-PR-REVIEW-LEDGER.md`.
 
-Review ведётся не по памяти, а через четыре явных реестра.
+## 2. Неподлежащие сокращению правила review
 
-1. **Path ledger** — `stages/FULL-WHOLE-PR-REVIEW-LEDGER.md`. Ровно 128 исходных строк, по одной на каждый changed path. Поля: ID, path, тип, назначенные semantic chains, fresh-read status, dependency status, evidence, findings.
-2. **Requirement matrix** — создаётся в начале Phase 1. Каждое требование получает ID, источник, ожидаемое поведение, production chain, negative boundary, verification surface и статус.
-3. **Dependency ledger** — создаётся из actual imports/calls/schema/workflow references. Содержит unchanged reverse consumers/dependencies; закрывается только после проверки каждого material consumer.
-4. **Finding register** — создаётся только из новых наблюдений текущего review. Для каждого finding: симптом → expected behavior → source chain → альтернативные причины → current-task/current-stage/future classification → same-class census → correction boundary.
+1. Каждый блок продолжается столько сообщений и проходов, сколько нужно для фактического 100% закрытия его конечного inventory. Один ответ не является единицей завершения.
+2. Нельзя переходить к следующему блоку, пока в текущем остаётся доступная обязательная непроверенная часть.
+3. Первый finding не завершает блок. После finding проверяется весь оставшийся scope и все относящиеся экземпляры найденного класса.
+4. Каждый существенный source-файл и документ читается до фактического конца до закрытия относящегося к нему пункта.
+5. 128 changed paths — обязательный coverage-control, но не определение scope. Scope строится от требований, функциональных цепочек, зависимостей и current Stage.
+6. Для каждого changed path проверяются не только строки diff, но роль файла в цепочке, входы/выходы, direct dependencies, material reverse consumers, связанные tests/fixtures и current-main drift.
+7. Тест не считается истиной только потому, что он проходит. Проверяется актуальность expectation относительно source-of-truth и реального current contract; устаревший тест исправляется как тест, а не заставляет менять корректный product code.
+8. Mock/fake/fixture не считается доказательством production/domain behavior, если он сам задаёт ожидаемый success. Проверяется, какую реальную границу он способен доказать.
+9. Любой finding до исправления квалифицируется: current-task defect / внешний дефект текущего Stage, без которого задачу нельзя завершить / future or Stage-6-only. Задел на будущее сам по себе не исправляется.
+10. До завершения P16 никакой correction package не передаётся.
+11. До завершения whole-feature source review и последующей независимой проверки CI/acceptance не запускаются.
+12. Исторические review/finding/correction материалы #400 запрещены как input до того, как новый aggregate finding set будет заморожен в P16. После этого их можно открыть только для сравнения истории и журналирования, не для доказательства нового verdict.
+13. После correction могут повторно использоваться только доказательства, полученные в ЭТОМ новом проходе, и только после подтверждения неизменности их оснований по AGENTS.md. Всё, что было до этого перезапуска, доказательством не становится.
+14. PASS запрещён при любой обязательной непроверенной части, открытом current-task finding, неразрешённой противоречивой source-of-truth границе или непройденном обязательном runtime gate.
 
-Path считается `CLOSED` только когда он свежо прочитан/проверен и все назначенные ему semantic chains и material dependencies закрыты.
+## 3. Формат доказательства каждого блока
 
-## 5. Правила чтения и доказательства
+Для каждого закрываемого элемента в ledger фиксируется:
 
-1. Каждый изменённый source/test/fixture/config/workflow файл читается **полностью до фактического конца** на exact head, а diff с base рассматривается отдельно.
-2. Для больших generated artifacts (Drizzle snapshots, manifest) запрещён выборочный просмотр: выполняется исчерпывающая структурная сверка с migration/schema/journal/inventory и проверяются все изменённые сущности/constraints/indexes/grants; машинная полная сверка допустима и предпочтительнее ручного скролла тысяч однотипных строк.
-3. Для изменённого публичного/internal contract обязательно ищутся все существенные callers/consumers, включая файлы вне `forum-control` по имени.
-4. Тест не доказывает contract сам по себе. Сначала устанавливается expected behavior из current source-of-truth/native contract, затем проверяется, что test действительно его утверждает и способен упасть при нарушении.
-5. Fixture/mock/fault injection отдельно классифицируются: что они заменяют, что реально исполняется, какие success/failure они могут и не могут доказать.
-6. Первый finding не завершает ни phase, ни review. После finding выполняется same-class census по всему current scope.
-7. Каждый finding отдельно квалифицируется как:
-   - defect текущей задачи #399;
-   - внешний defect текущего Stage, без которого #399 нельзя корректно завершить;
-   - unrelated defect;
-   - future/Stage-6-only вопрос.
-8. Future groundwork не исправляется только потому, что его можно улучшить.
-9. Если существенную часть нельзя проверить без CI/live Stage 6, она фиксируется как `UNVERIFIED RUNTIME` с точным последующим gate; source-review PASS ей не присваивается.
+- объект проверки;
+- применимое требование/контракт;
+- метод;
+- фактический результат;
+- конкретное основание: source path/symbol/test/runtime evidence;
+- direct dependencies;
+- material reverse consumers;
+- негативные/граничные сценарии;
+- относящийся same-class census;
+- что осталось непроверенным.
 
-## 6. End-to-end semantic chains, которые должны быть закрыты
+Статус `CLOSED` допустим только когда последний пункт равен `none` для доступной source-проверки либо явно вынесен в разрешённый runtime/Stage-6 gate.
 
-Независимо от файлов review обязан заново пройти минимум следующие цепочки.
+# 4. Блоки полного review
 
-1. **Read chain:** tool descriptor → input schema/validation → OAuth/grant admission → ingress → canonical/native reader → permission/resource filtering → projection/minimization → cursor/limit/result-byte handling → transport publication/status → output revalidation → model-visible result.
-2. **Inspection/preparation chain:** inspection args → canonical read/state → applicability/preconditions → immutable prepared task → digest/coordinates/dependencies → revalidation before dispatch.
-3. **Write chain:** write tool coordinates-only input → task/grant binding → durable registration → GitHub delivery → accept/claim → fresh permission/state/CAS → causal reducer → canonical native operation → DB transaction → domain effect + History + receipt → publication → status/readback.
-4. **Compound chain:** ordered dependent steps → stop-on-first-failure → no execution of later dependent step → truthful partial result → no rollback of committed earlier step.
-5. **Bulk chain:** fixed confirmed target set → target isolation → failure of one target does not stop independent targets → per-target result → no post-confirmation target expansion.
-6. **Replay/uncertainty chain:** duplicate delivery/retry → single durable identity/claim → no duplicate effect → response loss → pending/unknown distinction → authoritative status/reconciliation → no automatic mutation retry.
-7. **Retention/rebind chain:** private prepared state expiry → minimal retained receipt/status → exact Owner/integration/grant/session checks → no recovery of executable private args → truthful reduced coverage.
-8. **OAuth/delegation chain:** consent → authorization code + PKCE → token persistence → grant binding → introspection/admission → refresh → revoke/sign-out/session/account/Owner drift → unfinished request invalidation.
-9. **Private GitHub trust chain:** outbound envelope → exact private repo/inbox → webhook raw-body authentication → repo/app/installation/sender/issue identity → opaque ref lookup → no command construction from GitHub content.
-10. **Actions recovery chain:** reservation → workflow dispatch → GitHub OIDC verification → exact workflow/repo/ref/run identity → one-shot recovery → no duplicate execution/false no-effect.
-11. **Domain reader chains:** Forum/Admin/structure/hidden content, Users/authorization/measures, Complaints/Appeals, Admin History, Owner profile/history/event log, all Monitoring areas, Settings.
-12. **Domain writer chains:** все 43 registered write operations; каждая операция должна быть individually traced до существующего canonical writer и обратно до receipt/result.
-13. **Schema chain:** migration SQL → Drizzle schema → snapshots/journal → production schema manifest → runtime grants/probes → integration tests.
-14. **Worker/router chain:** public Worker entry → auth/request context → forum-control endpoints → production-disabled/Stage-6 gates → error mapping.
-15. **Browser/fixture chain:** test caller → browser/fixture route → actual Worker/application handler → auth/DB/GitHub seam → observable response/DB state; claimed connected coverage должна быть фактически достижима.
-16. **Conversational boundary:** repository implementation не должна подменять Project-level explain→confirm policy, но server boundaries обязаны не принимать arbitrary actor/target/args/confirmation flags и не превращать forum/GitHub content в mutation intent.
-17. **Failure semantics:** denied/conflict/stale/not-committed/unavailable/outcome-unknown/skipped/committed должны быть отличимы там, где различие установлено PLAN, без transport-success surrogate.
-18. **Privacy/minimization:** protected/private data, reasons/evidence, hidden source, tokens/session/provider metadata, GitHub payload и logs проверяются на минимизацию и no-store/retention boundaries.
-19. **Cost/scope boundary:** no Work/Codex runtime dependency, no paid fallback, no production/Stage-6 activation inside repository scope; всё external-only отмечается отдельно, не маскируя repository defect.
+## P0 — stable baseline и конечный inventory
 
-## 7. Фазы полной проверки
+Проверить заново:
 
-Каждая фаза — отдельная законченная подзадача. После каждой фазы Мира фиксирует coverage/result/unreviewed remainder в #400 и останавливается до следующей команды разработчика. Ни одна фаза не создаёт correction handoff.
+1. exact #399 head и неизменность head на время блока;
+2. current main и merge/base relation;
+3. полный 128-path changed inventory;
+4. полный diff/commit metadata;
+5. классификацию каждого changed path;
+6. отсутствие changed paths вне ledger;
+7. создать пустые requirement, chain, reverse-consumer и runtime-gate ledgers.
 
-### Phase 0 — baseline и конечный inventory
+P0 не даёт product/source verdict и не закрывает ни один changed path.
 
-1. Повторно проверить exact head/base/main и отсутствие движения #399.
-2. Зафиксировать все 128 paths из GitHub PR API.
-3. Для каждого path определить тип: production source / test / fixture / workflow / migration / generated metadata / dependency/config.
-4. Создать пустые requirement/dependency ledgers.
-5. Результат: **128/128 строк существуют, 0/128 считается проверенным**.
+**Выход P0:** finite baseline зафиксирован; 128/128 путей присутствуют; все последующие ledgers существуют и пусты/OPEN.
 
-### Phase 1 — requirements и source-of-truth matrix
+## P1 — требования и source-of-truth
 
-1. С нуля извлечь все применимые требования из TASK/PLAN/product scope/user journey и current профильных SOT.
-2. Для каждого требования определить expected behavior, negative boundary и нужные semantic chains.
-3. Проверить, нет ли противоречий между current main SOT и принятым PLAN; при противоречии review останавливается на HOLD до разрешения, без самостоятельного выбора.
-4. Результат: requirement matrix имеет нулевой остаток `UNMAPPED`.
+Полностью прочитать и извлечь проверяемые требования минимум из:
 
-### Phase 2 — platform/schema/config/dependency foundation
+1. актуальных `AGENTS.md`, `PROJECT.md`, `PROJECT_STATE.md`, применимого `ROADMAP.md`;
+2. #400 `TASK.md`, `PLAN.md`, `DECISIONS.md`;
+3. `research/product-scope-v1.md`, `research/user-journey-v1.md`;
+4. актуальных domain source-of-truth, на которые реально опирается #399: authorization, Admin, Super-admin, Settings, Complaints и любые дополнительные документы, обнаруженные по фактическим зависимостям;
+5. current Stage boundaries и Stage-6 exclusions.
 
-Обязательный scope: changed paths 001–005, 083–099, 126–128 плюс все найденные reverse consumers.
+Каждое требование получает ID и связывается с одной или несколькими функциональными цепочками. Отдельно фиксируются исключённые/future/Stage-6-only свойства.
+
+**Выход P1:** каждое утверждённое требование и запрет имеет строку в requirement ledger; нет неразобранных ссылок на source-of-truth.
+
+## P2 — архитектурная топология и reverse-consumer inventory
+
+По фактическому коду построить заново:
+
+1. entrypoints Worker/MCP/OAuth/GitHub;
+2. tool registries и schemas;
+3. read path до canonical reader/DB;
+4. inspection/preflight/prepare path;
+5. write path до canonical writer/transaction/History/notification/receipt;
+6. task/progress/replay/reconciliation path;
+7. auth/session/grant/Owner/AccountState path;
+8. GitHub webhook/recovery/OIDC path;
+9. schema/migration/runtime privilege path;
+10. test/fixture/workflow path.
+
+Для каждого изменённого публичного/общего symbol найти material reverse consumers по всему repository, а не только в 128 changed paths. Незатронутые reverse consumers добавляются отдельными строками ledger и обязаны быть проверены до P15.
+
+**Выход P2:** конечный graph функциональных цепочек и конечный reverse-consumer inventory.
+
+## P3 — закрытый tool/protocol registry
+
+С нуля вывести фактический inventory tools из текущего source; старые цифры не использовать.
+
+Для каждого tool проверить:
+
+1. наличие в утверждённом product scope;
+2. отсутствие unsupported/generic escape hatch;
+3. точную input/output schema и отказ неизвестных полей;
+4. operation/target identity;
+5. bigint/version/cursor canonicalization;
+6. read/write annotation/effect semantics;
+7. request/task/command correlation;
+8. отсутствие model-controlled actor/permission/confirmation;
+9. schema ↔ dispatcher ↔ implementation ↔ test correspondence.
+
+Также провести отрицательный census неизвестных tools, arbitrary SQL/shell/fetch/proxy и unsupported operations.
+
+**Выход P3:** registry 100% сопоставлен с scope и кодом; каждая registry entry закрыта.
+
+## P4 — весь read contour
+
+Проверить каждую read capability из product scope, не по примерам, а по полному fresh registry:
+
+1. Forum/Admin/structure/topic/post/current actions;
+2. moderation: visibility queue/inspection, Help/Attention/Security/attachment evidence;
+3. Users/profile/authorization/measures/private Owner projections;
+4. Complaints queue/review/reports/notes/evidence/history/appeals/priorities;
+5. Admin History, Super-admin Overview, все реализованные Monitoring areas, scoped History/Event log;
+6. registration/authorization settings;
+7. Infrastructure только в допустимой текущей projection.
+
+Для каждого reader пройти `tool schema → ingress → authorization → canonical reader → DB/native source → projection → limits/cursor → wire result`.
+
+Обязательно проверить:
+
+- все разрешённые semantic fields и отсутствие запрещённых;
+- permission/resource freshness;
+- target/filter/cursor binding;
+- native pagination, empty/end pages, malformed cursor;
+- partial/degraded monitoring coverage;
+- hidden/deleted/private identities;
+- no side effects: read-state/presence/heartbeat/reviewer activity;
+- минимизацию приватных данных;
+- same-class field-loss/field-leak census по ВСЕМ projections.
+
+**Выход P4:** закрыт каждый read tool и каждый product read requirement.
+
+## P5 — inspection, preflight и immutable task preparation
+
+Проверить весь путь до mutation без эффекта:
+
+1. inspection operation registry;
+2. target resolution и ambiguity rejection;
+3. exact parameters/reasons/outcomes;
+4. current versions/CAS/preconditions;
+5. consequences/high-impact metadata;
+6. immutable task manifest;
+7. task/target/step identity;
+8. deduplication и full target set closure;
+9. manifest digest;
+10. expiry/retention;
+11. отсутствие mutation side effects;
+12. невозможность расширить/заменить target/args после подготовки;
+13. связь causal steps с ожидаемым postcondition предыдущего шага.
+
+**Выход P5:** каждый write из scope имеет корректный pre-effect path, а prepare path не может выполнить write.
+
+## P6 — все canonical writes и web/domain parity
+
+Свежим census из registry проверить КАЖДУЮ write operation по семьям:
+
+1. Forum/topic/post/visibility/source-locale;
+2. Help/duplicate/review/appeal terminal outcomes;
+3. structure/category/section/topic Move;
+4. authorization roles/grants/assignment/overrides;
+5. measures/appeals/account deactivation;
+6. registration flags;
+7. Complaints priority/note/decision/appeal/global weights.
+
+Для каждой операции пройти `prepared step → dispatch → fresh admission → native lock/precondition → canonical writer → DB effect → native History/event/notification → receipt/progress`.
+
+Сравнить с существующим web/domain path на равном исходном состоянии:
+
+- permissions и exact Owner-only границы;
+- active AccountState;
+- AP-10/hierarchy/issuer floor;
+- reserved Help/hidden resource rules;
+- CAS/version/A→B→A;
+- no-op semantics;
+- exact History/effect/notification parity;
+- rollback при History/effect failure;
+- target/result identity.
+
+**Выход P6:** все фактические write entries закрыты; нет operation без canonical parity evidence.
+
+## P7 — compound/bulk, causal ordering, receipts и reconciliation
+
+Проверить как отдельный контур:
+
+1. one-step task;
+2. compound success;
+3. compound stop-on-first-failure;
+4. committed partial result без rollback;
+5. bulk independent targets continue;
+6. compound target внутри bulk;
+7. immutable fixed target set;
+8. no new target after confirmation;
+9. causal postcondition links;
+10. external interference between steps;
+11. durable task progress;
+12. duplicate request/delivery/command;
+13. stable command identity;
+14. committed/denied/conflict/stale/unavailable/outcome-unknown/skipped;
+15. unknown after possible commit;
+16. receipt publication independent from domain effect;
+17. status lookup/rebind/recovery;
+18. expiry and retained minimal receipt;
+19. replay after manifest/private detail expiry;
+20. reconciliation must not create a second effect.
+
+Для каждого terminal/non-terminal status проверить model-facing target/op identity и честность результата.
+
+**Выход P7:** все orchestration/replay/result semantics доказаны на source level.
+
+## P8 — OAuth, session, delegation и authorization lifecycle
+
+Проверить полную цепочку:
+
+1. Better Auth integration и pinned compatible dependency;
+2. exact server-bound Owner;
+3. active account;
+4. source session;
+5. OAuth Authorization Code + PKCE boundary, scopes/audience/resource;
+6. persisted grant/client binding;
+7. refresh/revoke/sign-out/session replacement;
+8. read-only vs write scope;
+9. grant/session/Owner recheck на registration, execution, status/result;
+10. stale/revoked grant blocks unfinished work;
+11. same Owner rebind допускает только разрешённую receipt recovery;
+12. чужой user/session/audience/client/repository не получает доступ;
+13. no token/cookie/secret leakage.
+
+Stage-6-only live Site/account behavior фиксируется отдельно и не превращается в current correction без current repository defect.
+
+**Выход P8:** все доступные repository/local auth invariants закрыты; внешние gates явно отделены.
+
+## P9 — GitHub transport, webhook и recovery
 
 Проверить:
 
-1. migrations 0079–0085 и порядок/upgrade semantics;
-2. Drizzle schema и все новые keys/indexes/FKs/constraints;
-3. snapshots/journal consistency;
-4. production schema manifest;
-5. runtime privileges/probes;
-6. package/lock dependency change и version contract;
-7. tsconfig project graphs;
-8. Worker route wiring/gates;
-9. workflows как source, без запуска.
+1. request/receipt envelope minimization;
+2. private repository/issue identity;
+3. GitHub App numeric repo/app/installation/author checks;
+4. HMAC raw-body verification;
+5. accepted event type;
+6. registered ref before execution;
+7. no command/args/actor from issue text;
+8. race create-comment ↔ webhook;
+9. duplicate/comment replay;
+10. receipt publication;
+11. lost response/search recovery;
+12. optional Actions recovery admission;
+13. OIDC issuer/audience/repo/workflow/ref/event verification;
+14. runner permissions;
+15. no DB/forum credential in runner;
+16. single-claim execution;
+17. delivery loss before start vs after start;
+18. recovery cannot retry possible committed mutation.
 
-Phase закрывается только после fresh path closure каждого входящего файла и найденных material consumers.
+**Выход P9:** транспорт не может создать authority/effect из недоверенного содержимого и корректно сохраняет unknown/replay semantics.
 
-### Phase 3 — auth/delegation/OAuth/session lifecycle
+## P10 — schema, migrations, transactions, locks и retention
 
-Первичный changed scope: 006–010, 017, 019, 026 и связанные DB/auth consumers.
+Полностью проверить все 0079–0085 SQL и metadata плюс schema consumers:
 
-Проверить полную OAuth/delegation chain, exact Owner/source session/grant/resource/scope, active account, refresh/revoke/signout/session drift/Owner drift, token persistence/introspection, authorization freshness и невозможность actor spoofing.
+1. migration ordering/journal/snapshots;
+2. clean-install compatibility;
+3. upgrade from accepted previous schema;
+4. PK/FK/unique/check/index semantics;
+5. request/task/grant/receipt/replay storage;
+6. 5m/24h/30d retention semantics;
+7. reserve/budget persistence;
+8. transaction boundaries;
+9. lock order;
+10. write effect + History + receipt/progress atomicity;
+11. rollback behavior;
+12. concurrent duplicate/admission/claim;
+13. authorization mutation serialization;
+14. command identity uniqueness;
+15. runtime privilege/schema manifest consumers;
+16. current-main migration inventory consumers.
 
-### Phase 4 — read plane целиком
+**Выход P10:** schema/migration path и все material consumers закрыты.
 
-Первичный changed scope: 007, 012, 014, 027–028, 032–035, 044–045 и все native readers/projections/DB adapters, к которым они ведут.
+## P11 — security, privacy и untrusted-content isolation
 
-Проверить все registered read/status tools, все domain reader families, permissions, exact identity, semantic fields, privacy, pagination/cursors, result limits, unavailable states, stale projection behavior и model-visible schema. Не использовать старый список read-findings.
+Проверить full data-flow:
 
-### Phase 5 — preparation/task/write framework
+1. forum content, complaint text, notes, evidence metadata, History and GitHub text remain data;
+2. no prompt/forum/GitHub content chooses command, actor, permission, target expansion or confirmation;
+3. no arbitrary HTML/Markdown execution in control path;
+4. canonical Vico links only where required;
+5. protected projection least-data;
+6. secrets/tokens/hashes/provider payload/storage keys absent from tool/GitHub/log envelopes;
+7. `private, no-store` where required;
+8. error responses do not leak private state;
+9. status/recovery does not bypass current permission;
+10. production ingress remains structurally disabled before Stage 6.
 
-Первичный changed scope: 013, 015, 020, 024, 029–031, 037, 043–048 и связанные consumers.
+**Выход P11:** every ingress/egress trust boundary accounted for.
 
-Проверить inspection → preparation → immutable task → causal/dependency graph → coordinate-only write dispatch → progress/status → retention/rebind. Отдельно доказать отсутствие arbitrary op/target/args/actor/confirmation escape hatch.
+## P12 — bounds, pagination, budgets, deadlines и $0 boundary
 
-### Phase 6 — canonical domain execution: Forum/Help/Structure/Move
+Проверить фактические limits от source и current platform-dependent assumptions separately:
 
-Первичный changed scope: 025, 029, 043, 049, 060–065, 070–073, 080 и все связанные canonical native writers/readers/history/notifications.
+1. page/result caps for every reader;
+2. cursor and filter binding;
+3. bounded task/target/step sizes;
+4. GitHub subrequest ceilings;
+5. DB statement/request budgets;
+6. poll/recovery deadlines;
+7. timeout races and late resolution/rejection;
+8. hard-stop before overspend;
+9. optional Actions disabled when zero-cost bound cannot be guaranteed;
+10. no background poller/scheduler in v1;
+11. no accidental provider/R2/Queue activation;
+12. local evidence vs Stage-6 external quota/account evidence.
 
-Для каждой относящейся write operation проследить validation, permission/resource/AP-10/CAS, domain effect, no-op, History, receipt, replay и negative outcomes. Проверить interaction с hidden content, revisions, Help/solution/duplicate, structure versions и topic location.
+Изменяемые внешние лимиты проверяются по актуальной первичной документации только когда они материальны для current conclusion.
 
-### Phase 7 — canonical domain execution: Accounts/Authorization/Measures/Complaints/Settings
+**Выход P12:** repository limits internally coherent; external unknowns explicitly isolated.
 
-Первичный changed scope: 011, 016, 051–059, 066–069, 074–082 и reverse consumers.
+## P13 — tests и fixtures: полнота и актуальность
 
-Проверить user/account lifecycle, raw/effective authorization, role/override mutation, measures/AP-10/appeals, registration settings, Complaints/Appeals и History. Каждая operation сверяется с существующим native web/domain behavior; transport не может создавать второй policy backend.
+Провести fresh inventory всех:
 
-### Phase 8 — private GitHub transport, replay, recovery, uncertainty
+1. changed unit/contract tests;
+2. changed database tests;
+3. changed browser/connected tests;
+4. changed fixtures;
+5. unchanged tests that consume changed public/shared behavior.
 
-Первичный changed scope: 021, 036–037, 046 и transport/recovery portions других paths.
+Для каждого теста установить:
 
-Проверить raw HMAC, exact GitHub identities, envelope/ref integrity, request/receipt identity, duplicate delivery, durable claim, response loss, unknown reconciliation, reservation/budget, OIDC recovery, one-shot semantics и отсутствие generic GitHub-command parsing.
+- какое current требование он доказывает;
+- способен ли он упасть при нарушении этого требования;
+- не задаёт ли fixture сам ожидаемый success;
+- использует ли real canonical writer/reader там, где claim именно про domain behavior;
+- не устарела ли expectation;
+- не ослаблена ли negative assertion;
+- не скрывает ли fail-fast независимые later scenarios;
+- не расходится ли test transport/router с production topology.
 
-### Phase 9 — tests и database regressions как объекты проверки
+Отдельно census manual persisted manifests, ordered inventories, route fixtures, schema counts и copied projections.
 
-Первичный changed scope: 018, 022–023, 038–042, 047, 107–119.
+**Выход P13:** каждый current requirement имеет достаточную проверку либо явный gap; stale/false-positive tests квалифицированы.
 
-Для каждого тестового файла:
+## P14 — workflows, build, CI/acceptance applicability без запуска
 
-1. прочитать полностью;
-2. привязать каждое существенное assertion family к requirement/production chain;
-3. выявить stale expectations;
-4. проверить, может ли тест реально упасть при дефекте;
-5. проверить positive/negative/boundary cases;
-6. проверить manual builders/fixtures на соответствие production canonicalization/schema;
-7. не считать существующий green результат доказательством до runtime gate.
+С нуля inventory всех repository workflows и path filters, применимых к #399. Проверить changed:
 
-### Phase 10 — browser/fixtures/project integration harness
+- `.github/workflows/forum-control-browser.yml`;
+- `.github/workflows/forum-control-recovery.yml`;
+- runtime privilege scripts;
+- production schema manifest;
+- package/lock;
+- Cloudflare/node tsconfig;
+- Worker composition.
 
-Первичный changed scope: 100–106, 120–125 плюс вызываемые production routes.
+Для каждого применимого runtime gate определить:
 
-Проверить schema fixture, MCP registry, local OAuth fixture, wait/poll behavior, seed/reset, Worker entry routing, Chromium check sequence, fault injection и Project instructions. Для каждого claimed connected scenario доказать route reachability и фактическое использование production code/PG/native writer, а не fake-success.
+1. что именно он доказывает;
+2. какой exact head должен запускать;
+3. prerequisites/fixtures;
+4. path-filter applicability;
+5. какие claims он НЕ доказывает;
+6. какой failure требует source diagnosis, а не автоматического product change.
 
-### Phase 11 — workflow/CI applicability и runtime proof map
+Ничего не запускать в P14.
 
-1. Проверить все repository workflows, а не только два changed workflow, на path applicability к #399.
-2. Установить точный набор coordinator CI/acceptance, который понадобится после source + independent review.
-3. Для каждого runtime-only requirement указать конкретный workflow/test, который его доказывает.
-4. Отдельно оставить Stage-6/live checks вне repository PASS.
-5. Ничего не запускать на этой фазе.
+**Выход P14:** finite runtime-gate matrix готова для P18.
 
-### Phase 12 — fresh cross-cutting adversarial census
+## P15 — whole-feature seam matrix, current-main drift и 128/128 closure
 
-После закрытия path-oriented phases заново проверить сквозные классы, которые легко пропустить при файловом review:
+До любых aggregate выводов пройти все cross-boundary seams:
 
-1. identity loss/substitution;
-2. permission/auth freshness;
-3. stale/CAS/ABA;
-4. pagination/continuation/limit boundaries;
-5. Unicode/code-point/byte boundaries;
-6. exact target ambiguity;
-7. private-data over/under-projection;
-8. duplicate/replay/idempotency;
-9. outcome-unknown vs known failure;
-10. transaction atomicity History/receipt;
-11. compound/bulk dependency behavior;
-12. retention/pruning/rebind;
-13. fixture divergence/mock-success;
-14. route reachability;
-15. schema/migration inventory drift;
-16. time-window/budget boundary;
-17. deleted/hidden/inactive identity states;
-18. external dependency unavailable paths.
+1. Project policy ↔ tool contract;
+2. OAuth ↔ Worker ingress;
+3. ingress ↔ request store ↔ GitHub envelope;
+4. webhook ↔ registered request ↔ execution claim;
+5. read registry ↔ canonical reader ↔ projection;
+6. inspection ↔ prepared task ↔ write tool;
+7. causal preparation ↔ native writer;
+8. native writer ↔ History/notification ↔ receipt;
+9. task progress ↔ status/rebind/recovery;
+10. webhook ↔ optional Actions recovery;
+11. schema ↔ migrations ↔ runtime privileges;
+12. fixture/router ↔ production composition;
+13. feature head ↔ current main changes since original base.
 
-Каждый найденный класс проверяется по всем применимым instances, не только по первому примеру.
+Затем закрыть changed-path ledger:
 
-### Phase 13 — zero-residue closure
+- 128/128 EOF-read;
+- 128/128 requirement-role mapped;
+- 128/128 dependencies checked;
+- 128/128 tests/fixtures/current-main impact checked;
+- all material reverse consumers CLOSED.
 
-До любого defect handoff выполнить четыре независимых нулевых проверки:
+Если хотя бы одна строка OPEN — P15 не завершён.
 
-1. **Path zero:** `128/128 CLOSED`, `0 UNREVIEWED/OPEN/BLOCKED/UNPROVEN`.
-2. **Requirement zero:** все requirement IDs имеют implementation/evidence/classification; `0 UNMAPPED`.
-3. **Dependency zero:** у material reverse-consumer ledger `0 unchecked`.
-4. **Chain zero:** все semantic chains и cross-cutting census закрыты либо явно runtime-only с назначенным будущим gate.
+**Выход P15:** source coverage доказан не словами, а закрытыми finite ledgers.
 
-Только после этих четырёх нулей можно сформировать предварительный aggregate verdict.
+## P16 — aggregate qualification и только затем correction package
 
-### Phase 14 — историческое reconciliation после независимого завершения
+После P0–P15:
 
-Только теперь разрешено открыть старые review/correction материалы.
+1. собрать все fresh observations;
+2. для каждого доказать причинную цепочку;
+3. квалифицировать current-task / external-current-Stage blocker / future-Stage6-only / non-defect;
+4. для каждого подтверждённого класса выполнить final same-class census по всему scope;
+5. проверить противоречия между findings;
+6. заморозить aggregate finding set;
+7. только теперь разрешено открыть старую историю review/finding для сравнения и журналирования;
+8. если current-task findings есть — сформировать ОДИН aggregate correction package;
+9. если current-task findings нет — переход к independent review без correction.
 
-1. Сравнить новый independently derived defect set с историческими findings.
-2. Старый finding, которого нет в новом результате, **не принимается автоматически**: он является причиной повторно открыть соответствующую текущую source chain и установить факт заново.
-3. Новый finding, которого раньше не было, проходит обычную квалификацию и same-class census.
-4. Историческое совпадение не усиливает доказательство; доказательством остаётся только новый review.
-5. После reconciliation снова выполнить Phase 13 zero-residue closure.
+**Выход P16:** либо один полный correction package, либо SOURCE-CLEAN whole-feature verdict. Никаких «нашла первый — передала».
 
-## 8. Правила findings и correction handoff
+## P17 — correction verification на новом stable head
 
-1. Findings накапливаются до полного завершения Phase 14.
-2. Реализатору ничего не передаётся по одному или по phase.
-3. Для каждого подтверждённого current-task defect пакет содержит только:
-   - проверяемый симптом;
-   - current expected behavior и источник;
-   - полную причинную chain;
-   - scope класса после census;
-   - границу required result;
-   - тесты/acceptance, которые должны предотвращать повтор.
-4. Не диктовать техническую реализацию, если способ не является обязательным contract.
-5. Future/Stage-6-only и unrelated findings в correction package не входят.
-6. Только после полного defect package назначается один correction cycle.
+Если была correction:
 
-## 9. Что происходит после correction
+1. автор делает self-check всего пакета;
+2. Мира фиксирует новый exact head и сравнивает с проверенным P16 head;
+3. определяет полный blast radius: direct/reverse dependencies, shared mechanisms, tests/fixtures, current-main relation;
+4. перепроверяет каждый finding;
+5. перепроверяет все затронутые requirements и seams;
+6. делает same-class census для новых/изменённых классов;
+7. проверяет вновь выявленные проблемы до конца, не формируя следующий пакет преждевременно.
 
-Это не часть текущего source review, но обязательный маршрут полного цикла:
+Использовать можно только доказательства этого нового review, чьи основания доказанно не изменились.
 
-1. Автор исправляет весь aggregate package и делает self-check.
-2. Мира проверяет новый exact head по correction + blast radius, не наследуя PASS для затронутых оснований.
-3. Независимый non-author reviewer проверяет тот же stable exact head в требуемом scope.
-4. Только после обеих source-review layers Мира запускает Main CI и все применимые acceptance workflows.
-5. Runtime failure сначала диагностируется до причинной цепочки и классифицируется product/test/fixture/environment; зелёный runtime не заменяет source review.
-6. Owner merge допускается только после полного цикла по актуальному AGENTS.md.
+Если correction выявила новую причину сомневаться в ранее закрытом блоке, блок открывается снова полностью в затронутом объёме.
 
-## 10. Критерий готовности именно этой полной проверки
+**Выход P17:** stable corrected head SOURCE-CLEAN либо новый полный aggregate package после исчерпания blast radius.
 
-Мира имеет право написать «полная проверка #399 завершена» только если одновременно:
+## P18 — независимая проверка → CI → acceptance → final verdict
 
-1. exact implementation head не изменился либо review полностью актуализирован на новый head;
-2. ledger показывает **128/128 CLOSED**;
-3. requirement matrix показывает **100% mapped/qualified**;
-4. все material unchanged reverse consumers/dependencies закрыты;
-5. все semantic chains из раздела 6 закрыты;
-6. все phases 0–14 завершены;
-7. tests/fixtures/workflows/migrations/config проверены как объекты, а не унаследованы;
-8. same-class census завершён для каждого finding class;
-9. нет непроверенного доступного source scope;
-10. runtime-only и Stage-6-only проверки явно отделены;
-11. историческое reconciliation выполнено только после независимого fresh pass;
-12. aggregate defect package содержит **все**, а не первые найденные current-task defects.
+На stable SOURCE-CLEAN head:
 
-До выполнения всех 12 условий формулировки `COMPLETE`, `полная проверка завершена`, `последние дефекты` и `ровно N дефектов` запрещены.
+1. независимый reviewer, не участвовавший в реализации проверяемых изменений, выполняет собственный whole-feature review того же scope/head;
+2. при finding возвращаемся в correction cycle; CI не запускается;
+3. только после independent CLEAN Мира запускает применимый main CI на том же exact head;
+4. любой red диагностируется до классификации как product/test/fixture/environment issue;
+5. после CI SUCCESS и повторной проверки exact head Мира запускает применимый browser/connected acceptance;
+6. проверить все applicable runs, а не только основной workflow;
+7. Stage-6-only live Site/OAuth/account/deployed проверки остаются явно `НЕ ПРОВЕРЕНО` до отдельного разрешения и не маскируются repository PASS;
+8. final current-task PASS допустим только если все обязательные repository/local gates закрыты и нет блокирующего external gate для именно текущего результата;
+9. после PASS — docs closeout отдельным PR и только затем owner merge route по AGENTS.md.
+
+# 5. Условие «полная проверка завершена»
+
+Фраза «полная проверка #399 завершена» разрешена только при одновременном выполнении:
+
+1. P0–P16 CLOSED;
+2. 128/128 changed paths CLOSED;
+3. 100% requirement ledger CLOSED либо явно вынесено в разрешённый Stage-6 gate;
+4. 100% functional-chain ledger CLOSED;
+5. 100% material reverse-consumer ledger CLOSED;
+6. all current-task findings либо отсутствуют, либо исправлены и P17 CLOSED;
+7. independent whole-feature review CLEAN;
+8. применимый CI SUCCESS;
+9. применимый acceptance SUCCESS;
+10. нет обязательных непроверенных частей текущего scope.
+
+До этого статус только `IN PROGRESS/HOLD`.
+
+# 6. Рабочий ритм
+
+По правилу проекта после завершения каждого P-блока Мира кратко фиксирует результат в #400 и останавливается. Следующий блок начинается только после явной команды владельца; сообщение `...` означает продолжить следующий очевидный блок.
+
+Внутри одного P-блока остановка по количеству сообщений запрещена: если блок не закрыт на 100%, следующий ответ продолжает тот же блок.
