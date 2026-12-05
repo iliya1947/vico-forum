@@ -126,7 +126,7 @@ Shared model-facing monitor flattening может сохранить `recording:
 6. **не запускает и не анализирует coordinator GitHub CI/acceptance**;
 7. передаёт через #400 один stable exact #399 head и один aggregate author result.
 
-После author handoff Мира проводит fresh affected source/contract/blast-radius review нового exact head. Только **SOURCE-CLEAN** разрешает coordinator CI; acceptance — только после CI SUCCESS. После coordinator PASS нужен новый independent whole-feature review reviewer-неавтора на том же exact head.
+После author handoff Мира проводит fresh affected source/contract/blast-radius review нового exact head. При отсутствии open findings затем обязательна независимая проверка reviewer-неавтора того же stable exact head. Только после завершения обеих самостоятельных проверок без findings Мира запускает применимые coordinator CI/checks и acceptance.
 
 Stage 6 inactive.
 
