@@ -2,11 +2,11 @@
 
 # Business-Мира — User AI
 
-## Active — repeat independent review 2 correction assigned
+## Active — R2 aggregate correction author handoff / Business-Мира review
 
-Repeat independent review 2 Марка on #403 `033d4c8a74a3d651960e64716b5e32f29db282f9` = HOLD. Business-Лёва completed mandatory qualification: **R2-01–R2-03 = 3/3 current-v1 defects; 0 non-defects; 0 future-only**. No PLAN revision / no Stage 6.
+Ада завершила единый R2-01–R2-03 correction package и передала stable draft #403 exact **`5f4e93397137d3b892f757422d57e3c49a52df59`**: one commit / 15 paths; author source/self-check complete within available environment, project runtime checks unverified. [Author result](../stages/user-ai/FINAL-AUTHOR-RESULT.md) · [Package](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md).
 
-One bounded aggregate correction package is assigned to **Ада**: [FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md). Business-Лёва is not the implementer for this package because qualification established no technical-plan revision/escalation. #403 remains frozen until Ada publishes one stable corrected head. No coordinator CI/acceptance before Business-Мира SOURCE-CLEAN on that new exact head. Mark remains the independent reviewer after coordinator PASS.
+Current AGENTS.md full-cycle order applies: **Business-Мира fresh affected source/contract/blast-radius review → repeat independent whole-feature review on the same unchanged head by eligible non-author → applicable CI/acceptance launched/analyzed only by Мира → owner merge if all gates PASS**. Do not launch CI/acceptance before both available review layers complete without open current-task findings. Stage 6 inactive; Task #1/#3 separate.
 
 Назначение владельца: координатор **задачи №2** из трёх направлений #300 — User AI.
 
