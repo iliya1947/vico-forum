@@ -18,21 +18,15 @@ Completed:
 - B2 URL/navigation/Pages codec/history — HOLD with 1 confirmed current-task finding.
 - B3 local HTTP/Static Handler/XHR — SOURCE PASS.
 - B4 runtime lifecycle/isolation — SOURCE PASS.
-- **B5 fixture model/identities/typed capabilities — SOURCE PASS; new current-task findings 0.**
+- B5 fixture model/identities/typed capabilities — SOURCE PASS.
+- **B6 Auth/session/Account/Settings chains — SOURCE PASS; new current-task findings 0.**
 
 Current finding set:
 - **B2-F01** — authored same-origin URL matching the real wildcard forum 404 route bypasses the Pages address boundary and can leave the preview entry instead of rendering the canonical forum 404.
 
-B5 confirmed:
-- stable actor/Owner/raw RBAC facts;
-- no actor-driven ownership rewrite;
-- full current Worker/Auth context inventory with zero missing production contexts;
-- typed fail-closed capabilities;
-- public/private identity projection;
-- transient state isolation/cross-reader consistency;
-- actual 25+2 Admin Users pagination.
+B6 confirmed the full current auth/settings chain, including all five canonical mail purposes, accepted/non-accepted delivery scenarios, proof privacy/scrub, signup/signin/out, Google existing/new/link/unlink, password reset/create/change, two-phase email change, sessions, locale/privacy and Owner registration settings.
 
-The B5 core is unchanged since executed R4 exact `806f5454...`; only mail-observer wiring changed in session-context and does not alter B5 semantics.
+The auth/settings core remains unchanged from executed R4 exact `806f5454...`. The later generalized mail bridge/current verify-email correction is source-reviewed only; its expanded Chromium scenario has not been executed on current head.
 
 Canonical records:
 - `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
@@ -41,10 +35,11 @@ Canonical records:
 - `stages/WHOLE-FEATURE-COORDINATOR-B3.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B5.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B6.md`
 
 No correction is assigned yet. Mira continues through all available blocks and will produce one complete correction package only after B13.
 
-Next review block: **B6 — Auth, session and Account/Settings chains.**
+Next review block: **B7 — public forum, personal state, editor and Help/Solutions.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
