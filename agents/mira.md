@@ -57,3 +57,13 @@ Reports:
 Fresh current-head runtime execution remains blocked by review order.
 
 The prior handoff to Lena was withdrawn because Mira had not freshly completed the whole-feature verification in the current review session. Existing B2-F01/B8-F01/B10-F01 records are not sufficient by themselves to claim a completed current review. Next: complete the whole-feature verification before any correction handoff. Lena/Mark remain STOP; CI/acceptance blocked.
+
+
+## New full-review plan
+
+Canonical plan for the next Mira review:
+`stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`.
+
+It replaces reliance on the previous B1–B13 completion claim. The next review starts at R0 baseline/census and must complete R0–R18 before any correction handoff. Prior B/R reports are historical evidence only. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; compare reports 462 commits ahead / 15 behind and 295 changed files by PR metadata.
+
+Lena/Mark/Leva/Ada STOP. CI/acceptance blocked until the full review order in AGENTS.md is satisfied.
