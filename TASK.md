@@ -18,8 +18,9 @@
 - R3 source/blast review accepted F01–F04; coordinator execution gate returned R3-G01/G02. Lena supplied [unified correction candidate](stages/INDEPENDENT-WHOLE-FEATURE-R3-EXECUTION-CORRECTION.md) at `806f5454206055158ac0d3aed9d9b00121d22223`. Causal reproduction and targeted execution verification still blocked; Mira arranges resolution before gate closure.
 - Independent R4 HOLD: four current-task defects confirmed. Lena supplied [unified R4 correction candidate](stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION.md) at `7ec3c5d212bc3e0686915bd819a9bc117d056bbf`; applicable execution verification and complete corrected-head review pending.
 - R4 corrected-head review confirmed source closure of F01–F04 and returned R4-C01 (all current accepted auth/account mail flows). Lena supplied [unified R4-C01 candidate](stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-R2.md) at `9206ffe586479c1149f4409e4222490507a78136`; applicable verification and full corrected-head review pending.
+- Предыдущие B/R-проходы не считаются нормальной полной whole-feature проверкой. Новая независимая полная проверка R0–R18 выполняется по `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`; её текущее состояние — в WORKFLOW.md.
 - Актуальный маршрут — [WORKFLOW.md](WORKFLOW.md).
 
 ## Критерий завершения
 
-После independent whole-feature PASS на том же stable exact head владелец выполняет merge #373. Затем P6 проверяет фактически опубликованный Pages/source SHA и выполняется отдельный documentation closeout. Independent HOLD возвращает полный подтверждённый blocker package координатору до любых исправлений.
+После полного whole-feature review Миры и independent whole-feature PASS на том же stable exact head Мира запускает и подтверждает применимые CI/checks и browser/connected acceptance по актуальному `AGENTS.md`. Только после их PASS владелец выполняет merge #373. Затем P6 проверяет фактически опубликованный Pages/source SHA и выполняется отдельный documentation closeout. Independent HOLD возвращает полный подтверждённый blocker package координатору до любых исправлений.
