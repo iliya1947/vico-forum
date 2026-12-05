@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL WHOLE-PR REVIEW RESTART FROM ZERO / IN PROGRESS / HOLD.** Frozen implementation head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. По прямому указанию владельца **ни один прежний review-проход #399 не считается доказательством**: прежние R1–R4, старые whole-feature reviews, coordinator verdicts и прежние findings не используются даже как ориентир до завершения нового независимого прохода; они не считаются подтверждённым фактом, PASS/CLEAN или закрытым scope. Даже ранее отмеченные WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04 должны быть заново независимо установлены в новом review. Новый whole-PR review начинается с нуля и должен заново покрыть все 128 changed paths, все существенные semantic chains, reverse consumers/dependencies, tests/fixtures/workflows и same-class census. Correction handoff, independent review и CI/acceptance заблокированы.
+**ChatGPT-control #399 — NEW FULL WHOLE-PR REVIEW PLAN READY / REVIEW NOT STARTED / HOLD.** Frozen implementation head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. По прямому указанию владельца прежние review/finding материалы не входят в доказательную базу и не используются как ориентиры нового прохода. Новый полный план зафиксирован в [FULL-WHOLE-PR-REVIEW-PLAN.md](stages/FULL-WHOLE-PR-REVIEW-PLAN.md). Обязательный конечный ledger создан: [FULL-WHOLE-PR-REVIEW-LEDGER.md](stages/FULL-WHOLE-PR-REVIEW-LEDGER.md) — **128/128 paths, 0 READ, 0 CLOSED, 128 OPEN**. Сам review ещё не начат. Correction handoff, independent review и CI/acceptance заблокированы.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control):** начать новый whole-PR review #399 **с нуля**, без зачёта любых прежних результатов. Сначала создать конечный ledger всех 128 changed paths и разнести их по полным semantic chains; затем заново читать/проверять каждый production/test/fixture/workflow/config/migration path и все существенные reverse consumers/dependencies. Каждый вывод должен иметь новое текущее доказательство на frozen head. Старые findings не открываются и не используются как подсказки во время нового прохода; сравнение со старой историей допускается только после полного независимого завершения текущего review. До нулевого остатка unchecked/unproven scope correction package запрещён. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** Phase 0 нового плана — baseline + finite inventory. Проверить frozen head/base/main, подтвердить 128-path inventory, классифицировать каждый path и создать пустые requirement/dependency ledgers. Phase 0 не включает product/source verdicts и не закрывает ни один path как проверенный. После завершения Phase 0 остановиться и сообщить результат. Ни старые findings, ни прежние review reports не использовать.
 
 ## Независимая финальная проверка
 
@@ -256,3 +256,5 @@ Product discovery завершён до полной концепции-пред
 89. По прямому указанию владельца прежние review results #399 полностью исключены из доказательной базы нового whole-PR review. R1–R4, старые coordinator/independent verdicts и прежние findings не наследуются как факты и не используются для направления текущего поиска; даже четыре последних read finding подлежат повторной независимой установке. Новый review начинается с нуля на frozen `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: 128/128 changed paths + semantic chains + material reverse consumers/dependencies + tests/fixtures/workflows, без зачёта старого покрытия.
 
 90. Уточнение owner directive: прежние findings #399 не используются даже как список/подсказка во время нового review, чтобы не создавать confirmation bias и не сужать поиск. Текущий проход строится только от актуальных TASK/PLAN/source/diff/contracts. Сопоставление со старой историей разрешено только после полного независимого завершения нового 128/128 review.
+
+91. Новый полный план review #399 создан с нуля: `stages/FULL-WHOLE-PR-REVIEW-PLAN.md`. План требует five-dimensional closure: 128/128 changed paths, 100% requirements, semantic chains, material reverse dependencies, evidence/test/fixture/workflow validity. Создан `stages/FULL-WHOLE-PR-REVIEW-LEDGER.md`: 128 строк, все UNREVIEWED/OPEN. Review не начат; старые findings/reviews исключены из активного input до post-review reconciliation Phase 14.
