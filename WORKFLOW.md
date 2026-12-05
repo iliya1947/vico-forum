@@ -20,28 +20,31 @@ Completed:
 - B4 runtime lifecycle/isolation — SOURCE PASS.
 - B5 fixture model/identities/typed capabilities — SOURCE PASS.
 - B6 Auth/session/Account/Settings chains — SOURCE PASS.
-- **B7 public forum/personal/editor/Help — SOURCE PASS; new current-task findings 0.**
+- B7 public forum/personal/editor/Help — SOURCE PASS.
+- **B8 attachments/native resources/Blob lifetime — HOLD with 1 new confirmed current-task finding.**
 
 Current finding set:
-- **B2-F01** — authored same-origin URL matching the real wildcard forum 404 route bypasses the Pages address boundary and can leave the preview entry instead of rendering the canonical forum 404.
+- **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
+- **B8-F01** — published attachment Blob URLs have no final-consumer lifetime; route unmount/edit removal/Hide leaves obsolete published object URLs alive until whole-runtime dispose.
 
-B7 confirmed the connected public forum, current product write actions, quote/edit/title flows, personal Watch/Bookmark/Mute/Block/read/notifications/presence state, Help/Solutions lifecycle, editor behavior and translation presentation/generation boundary.
+B8 also confirmed:
+- real attachment upload/download/validation path;
+- connected P2 bucket/journal/publication state;
+- XHR upload semantics;
+- R4 draft lease source closure;
+- safe MIME/text/inline/download presentation;
+- private hidden-attachment resource;
+- guarded complaint/appeal evidence resource;
+- reset/runtime dispose cleanup.
 
-Exact R4 `806f5454...` has successful executed B7-relevant checks. The B7 core is unchanged since that exact. Later forum changes are attachment URL/lifetime surfaces reserved for B8; current head itself has not been rerun.
+B8-F01 is the same lifetime class as R4-F04. The previous R4 correction/review narrowed the fix to draft refs and left published caching unchanged. Same-class census is now reference-kind × mode × lifecycle-transition, and the coordinator error is logged.
 
-Canonical records:
-- `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B1.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B2.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B3.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B5.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B6.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B7.md`
+Canonical records now include:
+- `stages/WHOLE-FEATURE-COORDINATOR-B8.md`.
 
-No correction is assigned yet. Mira continues through all available blocks and will produce one complete correction package only after B13.
+No correction is assigned yet. Mira continues all blocks and will hand one complete current-task correction package only after B13.
 
-Next review block: **B8 — attachments, native resources and Blob lifetime.**
+Next review block: **B9 — Admin/authz/measures/complaints/Owner and negative states.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
