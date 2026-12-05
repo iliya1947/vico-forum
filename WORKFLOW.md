@@ -15,8 +15,9 @@ Previous B1–B13 files are **not accepted as results of a valid complete review
 R0 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R0.md`.
 R1 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R1.md`.
 R2 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R2.md`.
+R3 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R3.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE / PASS (diff census + architecture boundary only). STOP before R3.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS (generated routes + Framework/Data Router source contract). STOP before R4.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -76,7 +77,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R2 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R2 reconciles all 295 changed files with 0 unclassified paths and confirms the architecture boundary only; production behavior correctness remains assigned to later blocks. Next block is **R3 — generated routes, route modules and Framework adaptation**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
+R0–R3 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R3 independently covers the full 87-route tree, all current route-module exports, generic Data Router/Static Handler adaptation, exact React Router 8.3.1 semantics, root/document mapping, browser-safe route import boundary and shared error identity. Coordinator CI/Chromium execution is not claimed and remains behind the later independent-review gate. Next block is **R4 — Pages URL/address/navigation/history semantics**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
