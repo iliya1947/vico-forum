@@ -373,3 +373,7 @@ Local unit3649 / real PG2185 / focused90 / U5/U6 / final types/schema/build и l
 ## ChatGPT-control #399 · owner directive · 05.12.2026
 
 Новый whole-PR review выполняется **полностью с нуля**. Ни один прежний review-result, PASS/CLEAN, coverage claim или finding не считается доказательством. Старые материалы — только ориентир для повторной проверки. Даже WF7-B1-01/02 и WF7-R1-03/04 должны быть установлены заново. Correction package остаётся отозванным; #399 frozen до завершения нового 128/128 review.
+
+## ChatGPT-control #399 · owner clarification · 05.12.2026
+
+Прежние findings не являются даже checklist/ориентиром для новой проверки. Мира не использует их до полного независимого завершения нового review. Coverage строится только от актуальных TASK/PLAN/source/diff/contracts; сравнение со старой историей — после 128/128 closure.
