@@ -21,6 +21,7 @@ Completed:
 - **B9 — SOURCE PASS.**
 - **B10 — HOLD, B10-F01.**
 - **B11 — SOURCE PASS; fresh exact-head runtime evidence pending.**
+- **B12 — SOURCE PASS; fresh exact-head CI/acceptance pending.**
 
 Current findings:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
@@ -37,6 +38,8 @@ B10 used the canonical route/action/control census: 87/87 generated route probes
 
 B11 reviewed the current P4 Chromium harness, static host/network isolation, controller browser flows and one-off anti-drift experiment. Nine browser cases structurally cover the PLAN P4 preview-specific gate; unexpected backend-like network fails the harness. The isolated anti-drift proof remains applicable because its route-generation/product mutation surfaces are unchanged on the current implementation head. No new B11 current-task finding was confirmed. Fresh exact-head browser execution remains pending. Intermediate/tablet belongs to the separate final UI/UX product acceptance rather than the PLAN P4 preview-specific gate.
 
+B12 independently rechecked the folded P5 cutover. There is one canonical public preview build/entry; old Preview product files are absent; P0/P1 are unpublished diagnostics. Shared browser-address/root/provider/attachment/download seams preserve native production defaults and production source has no reverse dependency on preview modules. Exact-head CI/acceptance resolution, clean-SHA/schema provenance, hashed build-key handling, main-only Pages publication and stale-main suppression are present. Current GitHub Actions docs were checked for `queue: max`; the workflow syntax is valid. No new B12 current-task finding was confirmed.
+
 Existing B2-F01/B8-F01/B10-F01 remain open and require appropriate regression evidence after correction.
 
 Reports:
@@ -44,9 +47,10 @@ Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B10.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B11.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B12.md`
 
 Fresh current-head runtime execution remains blocked by review order.
 
-Next: B12 P5 cutover, workflows and production-default blast radius.
+Next: B13 final reverse-consumer and cross-block pass.
 
 Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
