@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0078_auth_registration_challenge_observation",
+  "targetMigration": "0080_workers_ai_admission",
   "tables": {
     "account": {
       "columns": [
@@ -148,80 +148,6 @@
           "columns": [
             {
               "name": "user_id",
-              "order": "asc",
-              "nulls": "last"
-            }
-          ]
-        }
-      ]
-    },
-    "auth_lifecycle_budget": {
-      "columns": [
-        {
-          "name": "key",
-          "type": "text",
-          "nullable": false,
-          "defaultSha256": null
-        },
-        {
-          "name": "count",
-          "type": "integer",
-          "nullable": false,
-          "defaultSha256": null
-        },
-        {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "nullable": false,
-          "defaultSha256": null
-        }
-      ],
-      "primaryKeys": [
-        {
-          "name": "auth_lifecycle_budget_pkey",
-          "columns": [
-            "key"
-          ]
-        }
-      ],
-      "uniqueConstraints": [],
-      "foreignKeys": [],
-      "checks": [
-        {
-          "name": "auth_lifecycle_budget_count_check",
-          "columns": [
-            "count"
-          ],
-          "definitionSha256": "4dfacda1689baec36b69b29a3577f01382c22f7f226226c8abe143c26860ea21"
-        },
-        {
-          "name": "auth_lifecycle_budget_expiry_check",
-          "columns": [
-            "expires_at"
-          ],
-          "definitionSha256": "b8a80ac615c2d9c519b94dd43595fc01e2f145451265573cc9237a3022725bcb"
-        },
-        {
-          "name": "auth_lifecycle_budget_key_check",
-          "columns": [
-            "key"
-          ],
-          "definitionSha256": "c2bd5bdaee88b584a180290109519f9fe56298e759790755f1edfc7071089753"
-        }
-      ],
-      "indexes": [
-        {
-          "name": "auth_lifecycle_budget_cleanup_idx",
-          "unique": false,
-          "method": "btree",
-          "columns": [
-            {
-              "name": "expires_at",
-              "order": "asc",
-              "nulls": "last"
-            },
-            {
-              "name": "key",
               "order": "asc",
               "nulls": "last"
             }
@@ -448,6 +374,80 @@
             }
           ],
           "predicateSha256": null
+        }
+      ]
+    },
+    "auth_lifecycle_budget": {
+      "columns": [
+        {
+          "name": "key",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": null
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "auth_lifecycle_budget_pkey",
+          "columns": [
+            "key"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "checks": [
+        {
+          "name": "auth_lifecycle_budget_count_check",
+          "columns": [
+            "count"
+          ],
+          "definitionSha256": "4dfacda1689baec36b69b29a3577f01382c22f7f226226c8abe143c26860ea21"
+        },
+        {
+          "name": "auth_lifecycle_budget_expiry_check",
+          "columns": [
+            "expires_at"
+          ],
+          "definitionSha256": "b8a80ac615c2d9c519b94dd43595fc01e2f145451265573cc9237a3022725bcb"
+        },
+        {
+          "name": "auth_lifecycle_budget_key_check",
+          "columns": [
+            "key"
+          ],
+          "definitionSha256": "c2bd5bdaee88b584a180290109519f9fe56298e759790755f1edfc7071089753"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "auth_lifecycle_budget_cleanup_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "expires_at",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "key",
+              "order": "asc",
+              "nulls": "last"
+            }
+          ]
         }
       ]
     },
@@ -5348,6 +5348,51 @@
           ]
         },
         {
+          "name": "forum_posts_retrieval_order_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "topic_id",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "created_at",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "id",
+              "order": "asc",
+              "nulls": "last"
+            }
+          ]
+        },
+        {
+          "name": "forum_posts_retrieval_visible_order_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "topic_id",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "created_at",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "id",
+              "order": "asc",
+              "nulls": "last"
+            }
+          ],
+          "predicateSha256": "bde7cb394e1b79e74cacdc1c92c90603cdc4810a911de02cbf3c3f03ae8fcda1"
+        },
+        {
           "name": "forum_posts_topic_id_idx",
           "unique": false,
           "method": "btree",
@@ -5903,6 +5948,266 @@
         }
       ]
     },
+    "forum_retrieval_index": {
+      "columns": [
+        {
+          "name": "topic_id",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "source_generation",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": "c250ed824d51a85fb1eb3804dd2fab30fc4e280a92599330be475ccfd0c50f69"
+        },
+        {
+          "name": "attempts",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "next_eligible_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f"
+        },
+        {
+          "name": "lease_token",
+          "type": "uuid",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "lease_expires_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "work_model_id",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "work_projection_version",
+          "type": "integer",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "indexed_generation",
+          "type": "bigint",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "model_id",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "projection_version",
+          "type": "integer",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "source_signature",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "input_digest",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "embedding",
+          "type": "vector(256)",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_retrieval_index_pkey",
+          "columns": [
+            "topic_id"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "forum_retrieval_index_topic_id_forum_topics_id_fk",
+          "columns": [
+            "topic_id"
+          ],
+          "referencedTable": "forum_topics",
+          "referencedColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "forum_retrieval_index_attempts_check",
+          "columns": [
+            "attempts"
+          ],
+          "definitionSha256": "35b2ba258ce44a93a10cb3788c0254acd1657a4212ccd6df36c016b1ca3de00e"
+        },
+        {
+          "name": "forum_retrieval_index_embedding_identity_check",
+          "columns": [
+            "indexed_generation",
+            "input_digest",
+            "model_id",
+            "projection_version",
+            "source_generation",
+            "source_signature"
+          ],
+          "definitionSha256": "9079db5a792b28e466b949046d6090cbec83a4066e27d8345ef5d0dd5f2e5f4f"
+        },
+        {
+          "name": "forum_retrieval_index_embedding_metadata_check",
+          "columns": [
+            "embedding",
+            "indexed_generation",
+            "input_digest",
+            "model_id",
+            "projection_version",
+            "source_signature"
+          ],
+          "definitionSha256": "ced0ebb24e7d44bd2577b462b179026d0af5338fea15f8c5adeab091f4150052"
+        },
+        {
+          "name": "forum_retrieval_index_generation_check",
+          "columns": [
+            "source_generation"
+          ],
+          "definitionSha256": "3663e2e29229a22a8225ca628cac1ce5ff2a20c05972da25023d6ffeefa2e856"
+        },
+        {
+          "name": "forum_retrieval_index_lease_check",
+          "columns": [
+            "attempts",
+            "lease_expires_at",
+            "lease_token",
+            "next_eligible_at",
+            "status",
+            "work_model_id"
+          ],
+          "definitionSha256": "31e76d29895723ece7383af2333a32ef309377620959116f08891baf813d7ae8"
+        },
+        {
+          "name": "forum_retrieval_index_ready_check",
+          "columns": [
+            "embedding",
+            "indexed_generation",
+            "model_id",
+            "projection_version",
+            "source_generation",
+            "status",
+            "work_model_id",
+            "work_projection_version"
+          ],
+          "definitionSha256": "a1827bb6604c33e8a5535e9294dedf9dfee3240e14406a956a57dc1c514dd5fd"
+        },
+        {
+          "name": "forum_retrieval_index_status_check",
+          "columns": [
+            "status"
+          ],
+          "definitionSha256": "fcf26973150edab5eba428cdae1a3a34ba12964a4dd30102b37fd490c3ff4204"
+        },
+        {
+          "name": "forum_retrieval_index_terminal_check",
+          "columns": [
+            "embedding",
+            "status"
+          ],
+          "definitionSha256": "0efcf751c12f1f7ec85577641da33f639553145b50a1534b67708d73e5bfecc8"
+        },
+        {
+          "name": "forum_retrieval_index_work_identity_check",
+          "columns": [
+            "work_model_id",
+            "work_projection_version"
+          ],
+          "definitionSha256": "1de29b0ca0278c2950d43f94c33b7b942da3ddcaa180caf9dff4511d76e8b5be"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "forum_retrieval_index_cleanup_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "status",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "updated_at",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "topic_id",
+              "order": "asc",
+              "nulls": "last"
+            }
+          ]
+        },
+        {
+          "name": "forum_retrieval_index_due_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "status",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "next_eligible_at",
+              "order": "asc",
+              "nulls": "last"
+            },
+            {
+              "name": "topic_id",
+              "order": "asc",
+              "nulls": "last"
+            }
+          ]
+        }
+      ]
+    },
     "forum_sections": {
       "columns": [
         {
@@ -6015,6 +6320,49 @@
           "predicateSha256": null
         }
       ]
+    },
+    "forum_structure_state": {
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "version",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_structure_state_pkey",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "checks": [
+        {
+          "name": "forum_structure_state_singleton_check",
+          "columns": [
+            "id"
+          ],
+          "definitionSha256": "e011fee44ff333a0a1f38e404f1ed1d48857a1dbbadb763ee293518e128398f3"
+        },
+        {
+          "name": "forum_structure_state_version_check",
+          "columns": [
+            "version"
+          ],
+          "definitionSha256": "13dfe986143b3d433922f5bf0e149e3944ea5f5a5b9b0f428b4e969abdb1e192"
+        }
+      ],
+      "indexes": []
     },
     "forum_tags": {
       "columns": [
@@ -10034,26 +10382,295 @@
         }
       ]
     },
-    "forum_structure_state": {
+    "workers_ai_attempts": {
       "columns": [
         {
-          "name": "id",
-          "type": "integer",
+          "name": "account_key",
+          "type": "text",
           "nullable": false,
           "defaultSha256": null
         },
         {
-          "name": "version",
+          "name": "occurrence_key",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "owner_token",
+          "type": "uuid",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "subject_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "consultation_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "turn_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "document_key",
+          "type": "text",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "purpose",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "micro_neurons",
           "type": "bigint",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "finish_requested_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        },
+        {
+          "name": "dispatch_started_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "defaultSha256": null
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "workers_ai_attempts_account_key_occurrence_key_pk",
+          "columns": [
+            "account_key",
+            "occurrence_key"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "workers_ai_attempts_account_key_workers_ai_budget_account_key_f",
+          "columns": [
+            "account_key"
+          ],
+          "referencedTable": "workers_ai_budget",
+          "referencedColumns": [
+            "account_key"
+          ],
+          "onDelete": "NO ACTION",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "workers_ai_attempts_document_key_check",
+          "columns": [
+            "document_key"
+          ],
+          "definitionSha256": "59d7e080c8d4dd9a4ff567a9d9f746abfcca98e7712211ea13d5ad344a3a446e"
+        },
+        {
+          "name": "workers_ai_attempts_expiry_check",
+          "columns": [
+            "created_at",
+            "expires_at"
+          ],
+          "definitionSha256": "9d5bdd208670274caebe3861ad72fe6bf33ea8b579aec674c1f6a67b714be0f2"
+        },
+        {
+          "name": "workers_ai_attempts_keys_check",
+          "columns": [
+            "consultation_key",
+            "occurrence_key",
+            "subject_key",
+            "turn_key"
+          ],
+          "definitionSha256": "d232afc8f5d3b45409657533949923b1773b1c94c7bc2710dda2d44b07ebb961"
+        },
+        {
+          "name": "workers_ai_attempts_purpose_check",
+          "columns": [
+            "purpose"
+          ],
+          "definitionSha256": "f4bd4224bd01ba2792d14967f7b182f91177f438d3734167a33535a8ce182790"
+        },
+        {
+          "name": "workers_ai_attempts_units_check",
+          "columns": [
+            "micro_neurons",
+            "purpose"
+          ],
+          "definitionSha256": "a4e6f720d5104207fab061b8958345007340122e19609a05a9e08eebb9a92cd9"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "workers_ai_attempts_active_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "account_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "completed_at",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "expires_at",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
+        },
+        {
+          "name": "workers_ai_attempts_consultation_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "account_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "consultation_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "created_at",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
+        },
+        {
+          "name": "workers_ai_attempts_subject_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "account_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "subject_key",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "created_at",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
+        }
+      ]
+    },
+    "workers_ai_budget": {
+      "columns": [
+        {
+          "name": "account_key",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "identity_key_proof",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "window_start",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "reserved",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "interactive",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "backfill",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "calls",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "ai_calls",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "turns",
+          "type": "integer",
           "nullable": false,
           "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
         }
       ],
       "primaryKeys": [
         {
-          "name": "forum_structure_state_pkey",
+          "name": "workers_ai_budget_pkey",
           "columns": [
-            "id"
+            "account_key"
           ]
         }
       ],
@@ -10061,18 +10678,30 @@
       "foreignKeys": [],
       "checks": [
         {
-          "name": "forum_structure_state_singleton_check",
+          "name": "workers_ai_budget_identity_key_proof_check",
           "columns": [
-            "id"
+            "identity_key_proof"
           ],
-          "definitionSha256": "e011fee44ff333a0a1f38e404f1ed1d48857a1dbbadb763ee293518e128398f3"
+          "definitionSha256": "db9a70eff730631ce94323f5412dc9cbb031f21258fbb7ce2144dcd8935b69a7"
         },
         {
-          "name": "forum_structure_state_version_check",
+          "name": "workers_ai_budget_key_check",
           "columns": [
-            "version"
+            "account_key"
           ],
-          "definitionSha256": "13dfe986143b3d433922f5bf0e149e3944ea5f5a5b9b0f428b4e969abdb1e192"
+          "definitionSha256": "f89ed9aa52e64c66eaf2add482421f9c8b4f7c41664c77cf69ce4f6b4ec269d5"
+        },
+        {
+          "name": "workers_ai_budget_units_check",
+          "columns": [
+            "ai_calls",
+            "backfill",
+            "calls",
+            "interactive",
+            "reserved",
+            "turns"
+          ],
+          "definitionSha256": "1ddd792b4e162a67306345ac7fac983adf9efff793325636d5ad953ce9d9dbab"
         }
       ],
       "indexes": []
@@ -10102,6 +10731,10 @@
     {
       "name": "guard_complaint_case_identity",
       "definitionSha256": "c277b9476a48dd22d453a4d7b624d8b02459301e8be48ca9b4d0507f4a5c2b99"
+    },
+    {
+      "name": "invalidate_forum_retrieval_source",
+      "definitionSha256": "90f477694e580d5250747cbb1b21a695b41e91ea99dceaab6494f371817296e3"
     },
     {
       "name": "reject_complaint_evidence_change",
@@ -10230,11 +10863,32 @@
       "definitionSha256": "63416e5755a28638b5c0fa34ca797170f246e378e64033101cd7aa8c7276b7d0"
     },
     {
+      "table": "forum_posts",
+      "name": "forum_posts_retrieval_invalidate",
+      "function": "invalidate_forum_retrieval_source",
+      "enabled": "O",
+      "definitionSha256": "b3d458a7f428e31501afcf17d7514b5b8da939c72f5262f2a92f024403ddf0f0"
+    },
+    {
+      "table": "forum_topic_tags",
+      "name": "forum_topic_tags_retrieval_invalidate",
+      "function": "invalidate_forum_retrieval_source",
+      "enabled": "O",
+      "definitionSha256": "3da8c76b06c9e38d2af636ad5142787a4844cd74917a42253799de0c191d09a0"
+    },
+    {
       "table": "forum_topic_title_revisions",
       "name": "forum_topic_title_revisions_immutable",
       "function": "reject_forum_revision_update",
       "enabled": "O",
       "definitionSha256": "a96ebf0fc07ef7c401240c10ae352fd18809dddfd5cc5f4beb2c819a11d0f0e0"
+    },
+    {
+      "table": "forum_topics",
+      "name": "forum_topics_retrieval_invalidate",
+      "function": "invalidate_forum_retrieval_source",
+      "enabled": "O",
+      "definitionSha256": "398a92fd3910a7da7fa4bb55f7bfb813f36f24999c89f5bb106937d4a487ad4e"
     },
     {
       "table": "translation_tasks",

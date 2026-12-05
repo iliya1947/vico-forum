@@ -24,11 +24,17 @@ import { visibilityActionFailure, visibilityTopicAction } from "./visibility-act
 import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
 import { authSessionForRequest } from "../auth/request-context";
-import { forumReaderForRequest } from "./request-context";
+import { forumReaderForRequest, forumRetrievalForRequest, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumOutputBoundaryContext } from "./request-context";
+import { matchingPublicRetrievalSources } from "../../db/forum-retrieval-source";
+import { consultantProviderContext } from "../consultant/provider-context.server";
+import { consultantSessionBinding } from "../consultant/identity.server";
+import { publicRetrievalCards } from "./retrieval-presentation";
+import { HELP_SIMILAR_LIMIT, SEARCH_RELATED_LIMIT, HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, isHelpRetrievalRequestId } from "./retrieval-contract";
+import { measureRestrictionsForPresentation } from "../measures/presentation.server";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { UserMeasureRestrictedError } from "../../db/user-measure-policy";
-import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
+import { AccountInactiveError, AccountMissingError, AccountStateUnavailableError } from "../../db/account-state";
 import {
   ContentGenerationPlanningUnavailableError,
   type ContentGenerationActionResult,
@@ -93,14 +99,71 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
       return helpSimilarQuestionsResult("invalid", draft, [], 400);
     }
     try {
-      const results = await forumReaderForRequest(context).searchHelpSolutionsSimilar({
-        title: normalizedTitle,
-        body: draft.body,
-        tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
-      }, 5);
-      return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
+      const retrieval = forumRetrievalForRequest(context);
+      const searchRequest = {
+        scope: "help" as const,
+        query: {
+          title: normalizedTitle,
+          body: draft.body,
+          tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
+        },
+        limit: HELP_SIMILAR_LIMIT,
+      };
+      const session = authSessionForRequest(context);
+      const assertActive = context.get(forumRetrievalAdmissionContext);
+      const freshSession = context.get(forumRetrievalSessionFreshnessContext);
+      const requestId = formData.get(HELP_RETRIEVAL_REQUEST_FIELD);
+      const expectedBinding = formData.get(HELP_RETRIEVAL_BINDING_FIELD);
+      const binding = retrieval.semanticEnabled && session && assertActive && isHelpRetrievalRequestId(requestId)
+        ? await consultantSessionBinding(session) : null;
+      // Old/no-JS forms retain the native Help contract. A correlated hybrid
+      // request must match the actual admitted session, not merely the actor.
+      if (!retrieval.semanticEnabled || !session || !assertActive || !binding || !isHelpRetrievalRequestId(requestId)) {
+        const { items: results } = await retrieval.lexicalSearch(searchRequest);
+        return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
+      }
+      if (!freshSession) return mutationFailure("unavailable", 503);
+      if (expectedBinding !== binding) return mutationFailure("conflict", 409);
+      const expiresAt = session.session.expiresAt;
+      if (!(expiresAt instanceof Date) || !Number.isFinite(expiresAt.getTime()) || expiresAt.getTime() <= Date.now() || request.signal.aborted) return mutationFailure("unauthenticated", 401);
+      await assertActive(session.user.id);
+      if ((await measureRestrictionsForPresentation(context, session.user.id)).has("topics.create"))
+        return mutationFailure("forbidden", 403);
+      context.get(consultantProviderContext)?.requireTopicCreation();
+      const hybrid = await retrieval.hybridSearch(searchRequest, HELP_SIMILAR_LIMIT + SEARCH_RELATED_LIMIT, request.signal);
+      if (hybrid.lexical.scope !== "help") throw new Error("unexpected retrieval scope");
+      // Native body/tag lexical checking remains under its original guard;
+      // only the explicit bounded title crosses the fixture query boundary.
+      await assertActive(session.user.id);
+      if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
+      const forbiddenNow = await requireForumPermission(context, "forum.topic.create", true);
+      if (forbiddenNow) return forbiddenNow;
+      if ((await measureRestrictionsForPresentation(context, session.user.id)).has("topics.create"))
+        return mutationFailure("forbidden", 403);
+      if (!await freshSession(session) || request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
+      const boundary = context.get(forumOutputBoundaryContext);
+      if (!boundary) return mutationFailure("unavailable", 503);
+      const output = await boundary(session, async snapshot => {
+        if (!snapshot.authorization.effectivePermissions.includes("forum.topic.create") || snapshot.restrictions.has("topics.create"))
+          return mutationFailure("forbidden", 403);
+        // Refresh provider-delayed native results as well as semantic evidence
+        // in the same final session/authority/source snapshot. No inference.
+        const results = await snapshot.reader.searchHelpSolutionsSimilar(searchRequest.query, HELP_SIMILAR_LIMIT);
+        const lexicalIds = new Set(results.map(item => item.id));
+        const candidates = publicRetrievalCards(locale, hybrid.ranked.filter(item => !lexicalIds.has(item.source.id)),
+          Math.max(0, HELP_SIMILAR_LIMIT - results.length));
+        const selected = new Set(candidates.map(card => card.id));
+        const expected = hybrid.ranked.filter(item => selected.has(item.source.id)).map(item => item.source);
+        const valid = matchingPublicRetrievalSources(expected, await snapshot.publicSources([...selected], "help"));
+        const related = candidates.filter(card => valid.has(card.id));
+        return helpSimilarQuestionsResult(results.length || related.length ? "results" : "empty", draft, results, 200,
+          related.length ? { requestId, cards: related, actorId: session.user.id, binding, locale } : undefined);
+      });
+      if (request.signal.aborted || expiresAt.getTime() <= Date.now()) return mutationFailure("unauthenticated", 401);
+      return output;
     } catch (error) {
-      if (error instanceof ForumStorageUnavailableError) {
+      if (error instanceof AccountInactiveError || error instanceof AccountMissingError) return mutationFailure("unauthenticated", 401);
+      if (error instanceof ForumStorageUnavailableError || error instanceof AccountStateUnavailableError) {
         return helpSimilarQuestionsResult("unavailable", draft, [], 503);
       }
       if (error instanceof RangeError) {
@@ -150,10 +213,11 @@ function helpSimilarQuestionsResult(
   draft: HelpQuestionDraft,
   results: HelpSimilarQuestionsActionData["results"],
   status: number,
+  related?: HelpSimilarQuestionsActionData["related"],
 ) {
   return data<HelpSimilarQuestionsActionData>(
-    { operation: "helpSimilarQuestions", outcome, draft, results },
-    { status },
+    { operation: "helpSimilarQuestions", outcome, draft, results, ...(related?.cards.length ? { related } : {}) },
+    { status, ...(related?.cards.length ? { headers: { "Cache-Control": "private, no-store" } } : {}) },
   );
 }
 

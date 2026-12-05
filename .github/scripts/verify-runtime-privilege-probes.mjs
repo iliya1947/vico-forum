@@ -194,6 +194,23 @@ try {
   await positiveWebLockProbes();
 
   await expectInsufficientPrivilege(
+    localizationRole, "SELECT 1 FROM public.forum_retrieval_index LIMIT 0", "localization retrieval index read",
+  );
+  await expectInsufficientPrivilege(
+    webRole, "DELETE FROM public.forum_retrieval_index WHERE false", "web retrieval index delete",
+  );
+  await expectInsufficientPrivilege(localizationRole, "SELECT 1 FROM public.workers_ai_budget LIMIT 0", "localization AI budget read");
+  await expectInsufficientPrivilege(localizationRole, "SELECT 1 FROM public.workers_ai_attempts LIMIT 0", "localization AI attempts read");
+  await expectInsufficientPrivilege(webRole, "DELETE FROM public.workers_ai_budget WHERE false", "web AI account budget delete");
+  for (const role of [localizationRole, webRole]) {
+    const rights = await client.query(
+      "SELECT has_function_privilege($1, 'public.invalidate_forum_retrieval_source()', 'EXECUTE') AS allowed",
+      [role],
+    );
+    assert.equal(rights.rows[0]?.allowed, false, "Runtime must not directly execute the invalidation function");
+  }
+
+  await expectInsufficientPrivilege(
     localizationRole,
     'SELECT 1 FROM public."user" LIMIT 0',
     "localization cross-domain user read",

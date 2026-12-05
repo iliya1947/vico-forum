@@ -71,6 +71,9 @@ import {
 } from "./content-generation-controls";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
+import { ConsultantEntry, useConsultantEditorTags } from "../consultant/panel";
+import { RelatedTopicCards, SearchRelatedResults, useHelpRelatedFence } from "./retrieval-view";
+import { HELP_RETRIEVAL_REQUEST_FIELD, HELP_RETRIEVAL_BINDING_FIELD, type SearchRelatedAdmission } from "./retrieval-contract";
 import { attributedQuoteMarkdown } from "./quote-markdown";
 
 export function HomeView({
@@ -471,14 +474,17 @@ export function SearchView({
   query,
   results,
   queryTooLong = false,
+  hybridAdmission,
 }: {
   locale: string;
   query: string;
+  hybridAdmission?: SearchRelatedAdmission;
   results: readonly (ForumSearchResult & { titleDirection: "ltr" | "rtl" | "auto" })[];
   queryTooLong?: boolean;
 }) {
   const { t } = useTranslation("common");
   const location = useLocation();
+  const [editedLocation, setEditedLocation] = useState<string | null>(null);
 
   return (
     <ForumShell locale={locale} variant="search">
@@ -487,6 +493,7 @@ export function SearchView({
         <p className="eyebrow">{t("searchEyebrow")}</p>
         <h1>{t("searchHeading")}</h1>
         <p>{t("searchIntro")}</p>
+        <ConsultantEntry page={{ kind: "search", term: queryTooLong ? "" : query }} />
       </header>
 
       <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search">
@@ -498,6 +505,7 @@ export function SearchView({
             type="search"
             key={location.key}
             defaultValue={query}
+            onChange={() => setEditedLocation(location.key)}
             maxLength={200}
             autoComplete="off"
             dir="auto"
@@ -512,7 +520,7 @@ export function SearchView({
       ) : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>
       ) : results.length === 0 ? (
-        <div className="search-empty"><EmptyState>{t("searchNoResults", { query })}</EmptyState></div>
+        <div className="search-empty"><EmptyState>{hybridAdmission ? t("retrievalNoTextMatches") : t("searchNoResults", { query })}</EmptyState></div>
       ) : (
         <section className="search-results" aria-label={t("searchResultsHeading", { query })}>
           <header className="search-results-heading">
@@ -560,6 +568,8 @@ export function SearchView({
           </ul>
         </section>
       )}
+      {!queryTooLong && hybridAdmission ? <SearchRelatedResults locale={locale} query={query} admission={hybridAdmission}
+        edited={editedLocation === location.key} lexicalIds={results.map(item => item.id)} /> : null}
     </ForumShell>
   );
 }
@@ -1076,6 +1086,7 @@ export function HelpSolutionsView({
   referenceTime,
   isAuthenticated = false,
   canAskQuestion = false,
+  consultantTagKeys,
   canUploadAttachments = true,
   canViewSolutionModeration = false,
   canViewDuplicateDispute = false,
@@ -1088,6 +1099,7 @@ export function HelpSolutionsView({
   referenceTime: string;
   isAuthenticated?: boolean;
   canAskQuestion?: boolean;
+  consultantTagKeys?: readonly string[];
   canUploadAttachments?: boolean;
   canViewSolutionModeration?: boolean;
   canViewDuplicateDispute?: boolean;
@@ -1102,7 +1114,12 @@ export function HelpSolutionsView({
   const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
+  const consultantTags = useConsultantEditorTags(consultantTagKeys);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
+  const related = similarAction?.related;
+  const relatedFence = useHelpRelatedFence(locale, canAskQuestion && questionComposerOpen, related);
+  const retrievalRequestField = useRef<HTMLInputElement>(null);
+  const showRelated = relatedFence.show;
   const [retainedQuestionScope, setRetainedQuestionScope] = useState<string | null>(
     canAskQuestion && questionComposerOpen ? questionScope : null,
   );
@@ -1196,6 +1213,7 @@ export function HelpSolutionsView({
             <p className="eyebrow">{t("categoryLabel")}</p>
             <h1>{t("helpSolutionsHeading")}</h1>
             <p>{t("helpSolutionsIntro")}</p>
+            <ConsultantEntry page={{ kind: "category", categoryId: HELP_SOLUTIONS_CATEGORY_ID }} />
           </div>
           {canAskQuestion ? (
             <button
@@ -1317,17 +1335,30 @@ export function HelpSolutionsView({
           <Form
             id="help-question-create-form"
             method="post"
-            onSubmit={event => { if (!canAskQuestion) event.preventDefault(); }}
+            onInput={relatedFence.invalidate}
+            onChange={relatedFence.invalidate}
+            onSubmit={event => {
+              if (!canAskQuestion) { event.preventDefault(); return; }
+              const submitter = (event.nativeEvent as SubmitEvent).submitter;
+              const check = submitter instanceof HTMLButtonElement && submitter.name === "intent" &&
+                submitter.value === "checkSimilarHelpQuestions";
+              if (!check) relatedFence.invalidate();
+              if (retrievalRequestField.current) retrievalRequestField.current.value = check ? relatedFence.begin() : "";
+            }}
             className="forum-write-form help-question-create-form"
+            onReset={consultantTags.onReset}
             aria-labelledby="help-question-create-heading"
             aria-busy={isQuestionFormBusy}
           >
+            <input type="hidden" name={HELP_RETRIEVAL_REQUEST_FIELD} ref={retrievalRequestField} defaultValue="" />
+            <input type="hidden" name={HELP_RETRIEVAL_BINDING_FIELD} value={relatedFence.binding} />
             <header className="forum-write-header">
               <div>
                 <p className="eyebrow">{t("authoringLabel")}</p>
                 <h2 id="help-question-create-heading">{t("helpSolutionsAskHeading")}</h2>
               </div>
               <p>{t("helpSolutionsAskHelp")}</p>
+              <ConsultantEntry page={{ kind: "editor", destination: "help", tagIds: consultantTags.tagIds }} />
             </header>
 
             {mutationError ? (
@@ -1379,6 +1410,8 @@ export function HelpSolutionsView({
                 <label htmlFor="help-question-tags">{t("topicTagsInputLabel")}</label>
                 <input
                   id="help-question-tags"
+                  ref={consultantTags.ref}
+                  onChange={consultantTags.onChange}
                   name="tags"
                   defaultValue={similarAction?.draft.tags}
                   disabled={isQuestionFormBusy}
@@ -1388,7 +1421,7 @@ export function HelpSolutionsView({
               </div>
             </div>
 
-            {similarAction ? (
+            {similarAction && (similarAction.outcome !== "results" || similarAction.results.length > 0 || showRelated) ? (
               <section className="help-similar-results" aria-live="polite" aria-labelledby="help-similar-heading">
                 <h3 id="help-similar-heading">{t("helpSolutionsSimilarHeading")}</h3>
                 {similarAction.outcome === "results" ? (
@@ -1421,6 +1454,7 @@ export function HelpSolutionsView({
                         </li>
                       ))}
                     </ul>
+                    {showRelated && related ? <RelatedTopicCards cards={related.cards} /> : null}
                   </>
                 ) : (
                   <p>
@@ -1932,6 +1966,7 @@ export function SectionView({
   locale,
   section,
   canCreateTopic,
+  consultantTagKeys,
   canUploadAttachments = true,
   topicReadStates,
   actionData,
@@ -1939,6 +1974,7 @@ export function SectionView({
   locale: string;
   section: ForumSectionPage;
   canCreateTopic: boolean;
+  consultantTagKeys?: readonly string[];
   canUploadAttachments?: boolean;
   topicReadStates: Readonly<Record<string, ForumTopicReadKind>> | null;
   actionData?: ForumMutationError;
@@ -1946,6 +1982,7 @@ export function SectionView({
   const { t } = useTranslation("common");
   const navigation = useNavigation();
   const [topicReady, setTopicReady] = useState(false);
+  const consultantTags = useConsultantEditorTags(consultantTagKeys);
   const [composerOpen, setComposerOpen] = useState(true);
   const createScope = JSON.stringify([section.id, useHeaderAuthUser()?.id ?? null]);
   const [retainedCreateScope, setRetainedCreateScope] = useState<string | null>(
@@ -2057,6 +2094,7 @@ export function SectionView({
           id="create-topic"
           method="post"
           className="forum-write-form section-create-form"
+          onReset={consultantTags.onReset}
           aria-labelledby="create-topic-heading"
           aria-busy={isCreateTopicSubmitting}
         >
@@ -2068,6 +2106,7 @@ export function SectionView({
               <h2 id="create-topic-heading">{t("createTopicHeading")}</h2>
             </div>
             <p>{t("createTopicHelp")}</p>
+            <ConsultantEntry page={{ kind: "editor", destination: "section", sectionId: section.id, tagIds: consultantTags.tagIds }} />
           </header>
 
           {actionData?.error && (
@@ -2093,6 +2132,8 @@ export function SectionView({
               <label htmlFor="create-topic-tags">{t("topicTagsInputLabel")}</label>
               <input
                 id="create-topic-tags"
+                ref={consultantTags.ref}
+                onChange={consultantTags.onChange}
                 name="tags"
                 disabled={isCreateTopicSubmitting}
                 aria-describedby="create-topic-tags-help"
@@ -2697,6 +2738,7 @@ export function TopicView({
           ) : null}
         </div>
 
+        <ConsultantEntry page={{ kind: "topic", topicId: topic.id }} />
         {canSubmitComplaint && <ComplaintSubmissionForm locale={locale} topicId={topic.id} revisionId={topic.title.id} />}
         {correctionError && <p className="topic-page-alert" role="alert">{t(`sourceLocaleCorrectionError_${correctionError}`)}</p>}
         {forumWriteError && (forumWriteError !== "topicClosed" || closedReplyErrorActive) && <p className="topic-page-alert" role="alert">{t(forumWriteError === "conflict" && actionData && (

@@ -19,6 +19,8 @@ import {
 import { CanonicalEnglishSource, LocalTranslationSource } from "../localization/sources";
 import { authSessionForRequest } from "../auth/request-context";
 import { HeaderAuthProvider } from "../auth/auth-controls";
+import { ConsultantForumBoundary } from "../consultant/panel";
+import { consultantSessionBinding } from "../consultant/identity.server";
 import { AdministrativeRoutingProvider } from "../administrative-routing/provider";
 import { OnlinePresenceHeartbeat } from "../forum/online-presence-heartbeat";
 import { LocaleNavigationProvider } from "../localization/locale-navigation";
@@ -175,6 +177,7 @@ export async function loader(args: LocaleBoundaryArgs) {
   return {
     ...snapshot,
     activeLocales,
+    consultantIdentity: { binding: await consultantSessionBinding(session), observation: crypto.randomUUID() },
     authUser: session
       ? {
           id: session.user.id,
@@ -201,7 +204,9 @@ export default function LocaleBoundary() {
       <LocaleNavigationProvider locales={snapshot.activeLocales}>
         <HeaderAuthProvider initialUser={snapshot.authUser}>
           <OnlinePresenceHeartbeat />
-          <Outlet />
+          <ConsultantForumBoundary locale={snapshot.locale.translationLocale} direction={snapshot.locale.direction} loaderUser={snapshot.authUser} identity={snapshot.consultantIdentity}>
+            <Outlet />
+          </ConsultantForumBoundary>
         </HeaderAuthProvider>
       </LocaleNavigationProvider>
       </AdministrativeRoutingProvider>

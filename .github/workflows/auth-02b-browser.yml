@@ -30,7 +30,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17-trixie
         env:
           POSTGRES_DB: vico_auth02b_browser_test
           POSTGRES_USER: postgres

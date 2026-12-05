@@ -57,7 +57,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17-trixie
         env:
           POSTGRES_DB: vico_ap10_browser_test
           POSTGRES_PASSWORD: postgres
@@ -152,7 +152,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17-trixie
         env:
           POSTGRES_DB: vico_ap03_browser_test
           POSTGRES_PASSWORD: postgres
@@ -247,7 +247,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17-trixie
         env:
           POSTGRES_DB: vico_set02_browser_test
           POSTGRES_PASSWORD: postgres
@@ -358,7 +358,7 @@ jobs:
     timeout-minutes: 25
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:0.8.2-pg17-trixie
         env:
           POSTGRES_DB: vico_set04_browser_test
           POSTGRES_PASSWORD: postgres

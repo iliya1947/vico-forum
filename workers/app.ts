@@ -9,7 +9,7 @@ import {createHyperdriveOperationalRecording} from "../db/hyperdrive-operational
 import {createHyperdriveOwnerFiles} from "../db/hyperdrive-owner-files";
 import {ownerFilesMonitoringContext} from "../app/super-admin/request-context";
 import { RouterContextProvider, createRequestHandler } from "react-router";
-import { forumReaderContext, forumWriterContext } from "../app/forum/request-context";
+import { forumReaderContext, forumWriterContext, forumRetrievalContext, forumRetrievalAdmissionContext, forumRetrievalSessionFreshnessContext, forumRetrievalFreshAuthorizationContext, forumRetrievalPresentationEnabledContext } from "../app/forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../app/forum/attachment-request-context";
 import { privateAttachmentBucket } from "./attachment-storage";
 import { createHyperdriveForumAttachmentStore } from "../db/hyperdrive-forum-attachments";
@@ -22,7 +22,10 @@ import {
   uiTranslationStoreContext,
 } from "../app/localization/request-context";
 import { createHyperdriveRegistryLoader } from "../db/hyperdrive-registry";
-import { createHyperdriveForumReader, createHyperdriveForumWriter } from "../db/hyperdrive-forum";
+import { createHyperdriveForumReader, createHyperdriveForumWriter, createHyperdriveForumRetrieval } from "../db/hyperdrive-forum";
+import type { RetrievalQueryFixture } from "../db/forum-retrieval-index";
+import { createRequestUserAi, requestUserAiPresentationEnabled, type RequestUserAiFactory } from "./user-ai";
+import { consultantProviderContext } from "../app/consultant/provider-context.server";
 import { createHyperdriveUiTranslationStore } from "../db/hyperdrive-ui-translations";
 import { ContentTranslationPresentationService } from "../app/localization/content-translation-presentation";
 import { createHyperdriveContentTranslationBatchReader } from "../db/hyperdrive-content-translations";
@@ -65,7 +68,7 @@ import { createHyperdriveUserLocale } from "../db/hyperdrive-user-locale";
 import { userPrivacyContext } from "../app/settings/user-privacy-context";
 import { createHyperdriveUserPrivacy } from "../db/hyperdrive-user-privacy";
 import { validOwnerUserId } from "../app/authorization/owner";
-import { withForumAdministrativeRestrictions } from "../db/user-measure-admin-forum";
+import { withForumAdministrativeRestrictions, createFreshForumAuthorization } from "../db/user-measure-admin-forum";
 import { withOwnerUserMeasureAdmission } from "../db/user-measure-policy";
 import { createHyperdriveComplaintSubmission } from "../db/hyperdrive-complaints";
 import { complaintSubmissionContext } from "../app/complaints/request-context";
@@ -83,7 +86,11 @@ import {ownerLocalizationMonitoringContext} from "../app/super-admin/request-con
 import { ownerAccountLifecycleContext, ownerProfileContext } from "../app/profile/request-context";
 import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
-import { isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
+import { consultantDependenciesContext, createConsultantDependencies } from "../app/consultant/dependencies.server";
+import { createHyperdriveConsultantAdmission, createHyperdriveConsultantSessionFreshness } from "../db/hyperdrive-consultant-admission";
+import { createHyperdriveForumOutputBoundary } from "../db/forum-output-snapshot";
+import { forumOutputBoundaryContext } from "../app/forum/request-context";
+import { protectAuthenticatedFrameworkData, isConsultantPath, isSearchRelatedPath, isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -95,7 +102,8 @@ type RequestMailFactory = (env: Env & AuthMailEnvironment, context: RouterContex
 type RequestChallengeFactory = (env: Env) => RegistrationChallengeConfig | Promise<RegistrationChallengeConfig>;
 
 async function applicationFetch(request: Request, env: Env, executionContext: ExecutionContext | undefined,
-  createMailRuntime: RequestMailFactory, createChallengeRuntime?: RequestChallengeFactory): Promise<Response> {
+  createMailRuntime: RequestMailFactory, createChallengeRuntime?: RequestChallengeFactory,
+  retrievalFixture?: RetrievalQueryFixture, userAiFactory: RequestUserAiFactory = createRequestUserAi): Promise<Response> {
     const requestStarted = performance.now();
     const context = new RouterContextProvider();
     context.set(authMailRuntimeContext, createMailRuntime(
@@ -136,7 +144,11 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     }
     const ownerUserId = validOwnerUserId((env as Env & { VICO_OWNER_USER_ID?: string }).VICO_OWNER_USER_ID);
     const measureAdmission = withOwnerUserMeasureAdmission(ownerUserId);
-    context.set(forumReaderContext, createHyperdriveForumReader(webConnectionString));
+    const forumReader = createHyperdriveForumReader(webConnectionString);
+    context.set(forumReaderContext, forumReader);
+    const assertRetrievalAccountActive = createHyperdriveConsultantAdmission(webConnectionString);
+    context.set(forumRetrievalAdmissionContext, assertRetrievalAccountActive);
+    context.set(forumRetrievalSessionFreshnessContext, createHyperdriveConsultantSessionFreshness(webConnectionString));
     context.set(forumWriterContext, createHyperdriveForumWriter(webConnectionString, undefined, undefined, measureAdmission,operational.sink,ownerUserId));
     context.set(forumAttachmentStoreContext, createHyperdriveForumAttachmentStore(webConnectionString, undefined, measureAdmission,operational.sink));
     const attachmentBucket = (env as Env & { ATTACHMENT_R2?: R2Bucket }).ATTACHMENT_R2;
@@ -171,6 +183,8 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
       authorization, webConnectionString, undefined, ownerUserId,
     );
     context.set(authorizationContext, effectiveAuthorization);
+    context.set(forumRetrievalFreshAuthorizationContext, createFreshForumAuthorization(webConnectionString, undefined, ownerUserId));
+    context.set(forumOutputBoundaryContext, createHyperdriveForumOutputBoundary(webConnectionString, ownerUserId));
     context.set(forumStructureReaderContext,createHyperdriveForumStructureReader(webConnectionString,effectiveAuthorization,ownerUserId));
     context.set(forumStructureWriterContext,createHyperdriveForumStructureWriter(webConnectionString,effectiveAuthorization,ownerUserId));
     context.set(topicMoveWriterContext,createHyperdriveTopicMoveWriter(webConnectionString,effectiveAuthorization,ownerUserId));
@@ -189,8 +203,21 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     };
     context.set(ownerIntegrationsMonitoringContext,createHyperdriveOwnerIntegrations(webConnectionString,ownerUserId,()=>ownerMonitoring.readSystem(),integrationRuntimeFacts,requiredLocalization.current));
     context.set(ownerOverviewMonitoringContext,createHyperdriveOwnerOverview(webConnectionString,localizationConnectionString,ownerUserId,import.meta.env.MODE,integrationRuntimeFacts,requiredLocalization.current));
+    // This switch controls only the local, provider-free navigation endpoint.
+    // Unknown values fail closed. No external binding or allowance is enabled.
+    const consultantSetting = (env as Env & { VICO_CONSULTANT_ENABLED?: string }).VICO_CONSULTANT_ENABLED;
+    context.set(consultantDependenciesContext, createConsultantDependencies(context,
+      assertRetrievalAccountActive,
+      consultantSetting === undefined || consultantSetting === "true"));
+    context.set(forumRetrievalPresentationEnabledContext, requestUserAiPresentationEnabled(env, context));
+    const userAi = userAiFactory(request, env, context, webConnectionString,
+      executionContext ? task => executionContext.waitUntil(task) : undefined);
+    context.set(consultantProviderContext, userAi);
+    context.set(forumRetrievalContext, createHyperdriveForumRetrieval(webConnectionString, forumReader, retrievalFixture ?? userAi ?? undefined));
     const response = await requestHandler(request, context);
-    const finalResponse = protectFrameworkFailure(request, response);
+    const protectedResponse = protectFrameworkFailure(request, response);
+    const finalResponse = authSessionForRequest(context)
+      ? protectAuthenticatedFrameworkData(request, protectedResponse) : protectedResponse;
     // Record actual 5xx response outcomes only; never request URLs, bodies or credentials.
     // Passive telemetry is best-effort, not a veto for the regular response.
     if (response.status >= 500 && response.status <= 599 && executionContext?.waitUntil) {
@@ -213,12 +240,15 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
 /** The default entrypoint never supplies local mail fixtures. A separate CI-only
  * entrypoint can inject the existing request-local mail boundary. */
 export function createApplication(createMailRuntime: RequestMailFactory = createRequestAuthMailRuntime,
-  createChallengeRuntime?: RequestChallengeFactory) {
+  createChallengeRuntime?: RequestChallengeFactory, retrievalFixture?: RetrievalQueryFixture,
+  userAiFactory: RequestUserAiFactory = createRequestUserAi) {
   return {
     async fetch(request: Request, env: Env, executionContext?: ExecutionContext) {
       const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
         || isOwnerMonitoringPath(new URL(request.url).pathname)
-        || isPrivateForumReadPath(new URL(request.url).pathname);
+        || isPrivateForumReadPath(new URL(request.url).pathname)
+        || isConsultantPath(new URL(request.url).pathname)
+        || isSearchRelatedPath(new URL(request.url).pathname);
       const guestVerification = isGuestEmailVerificationRequest(request);
       const protect = (response: Response): Response => {
         if (!guestVerification) return privateBoundary ? protectFrameworkFailure(request, response) : response;
@@ -228,7 +258,7 @@ export function createApplication(createMailRuntime: RequestMailFactory = create
         return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
       };
       try {
-        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime));
+        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime, retrievalFixture, userAiFactory));
       } catch (error) {
         if (!privateBoundary && !guestVerification) throw error;
         if (error instanceof Response && error.status < 500) return protect(error);

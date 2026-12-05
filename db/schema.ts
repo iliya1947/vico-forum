@@ -16,10 +16,55 @@ import {
   unique,
   uniqueIndex,
   uuid,
+  vector,
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 export type UiTranslationPayload = string | Record<string, string>;
+
+// Integer micro-neurons, never prompts, queries, results or account credentials.
+export const workersAiBudget = pgTable("workers_ai_budget", {
+  accountKey: text("account_key").primaryKey(),
+  identityKeyProof: text("identity_key_proof").notNull(),
+  windowStart: timestamp("window_start", { withTimezone: true }).notNull(),
+  reserved: bigint("reserved", { mode: "number" }).notNull().default(0),
+  interactive: bigint("interactive", { mode: "number" }).notNull().default(0),
+  backfill: bigint("backfill", { mode: "number" }).notNull().default(0),
+  calls: integer("calls").notNull().default(0),
+  aiCalls: integer("ai_calls").notNull().default(0),
+  turns: integer("turns").notNull().default(0),
+}, t => [
+  check("workers_ai_budget_key_check", sql`${t.accountKey} ~ '^[a-f0-9]{64}$'`),
+  check("workers_ai_budget_identity_key_proof_check", sql`${t.identityKeyProof} ~ '^[a-f0-9]{64}$'`),
+  check("workers_ai_budget_units_check", sql`${t.reserved} >= 0 and ${t.reserved} <= 10000000000 and ${t.interactive} >= 0 and ${t.backfill} >= 0 and ${t.interactive} + ${t.backfill} <= ${t.reserved} and ${t.calls} >= 0 and ${t.aiCalls} >= 0 and ${t.aiCalls} <= ${t.calls} and ${t.turns} >= 0`),
+]);
+
+export const workersAiAttempts = pgTable("workers_ai_attempts", {
+  accountKey: text("account_key").notNull().references(() => workersAiBudget.accountKey),
+  occurrenceKey: text("occurrence_key").notNull(),
+  ownerToken: uuid("owner_token").notNull(),
+  subjectKey: text("subject_key"),
+  consultationKey: text("consultation_key"),
+  turnKey: text("turn_key"),
+  documentKey: text("document_key"),
+  purpose: text("purpose").notNull(),
+  microNeurons: bigint("micro_neurons", { mode: "number" }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
+  finishRequestedAt: timestamp("finish_requested_at", { withTimezone: true }),
+  dispatchStartedAt: timestamp("dispatch_started_at", { withTimezone: true }),
+}, t => [
+  primaryKey({ columns: [t.accountKey, t.occurrenceKey] }),
+  index("workers_ai_attempts_active_idx").on(t.accountKey, t.completedAt, t.expiresAt),
+  index("workers_ai_attempts_subject_idx").on(t.accountKey, t.subjectKey, t.createdAt),
+  index("workers_ai_attempts_consultation_idx").on(t.accountKey, t.consultationKey, t.createdAt),
+  check("workers_ai_attempts_keys_check", sql`${t.occurrenceKey} ~ '^[a-f0-9]{64}$' and (${t.subjectKey} is null or ${t.subjectKey} ~ '^[a-f0-9]{64}$') and (${t.consultationKey} is null or ${t.consultationKey} ~ '^[a-f0-9]{64}$') and (${t.turnKey} is null or ${t.turnKey} ~ '^[a-f0-9]{64}$')`),
+  check("workers_ai_attempts_document_key_check", sql`${t.documentKey} is null or ${t.documentKey} ~ '^[a-f0-9]{64}$'`),
+  check("workers_ai_attempts_purpose_check", sql`${t.purpose} in ('turn', 'query', 'document', 'generation', 'translation')`),
+  check("workers_ai_attempts_units_check", sql`${t.microNeurons} >= 0 and ${t.microNeurons} <= 10000000000 and (${t.purpose} = 'turn') = (${t.microNeurons} = 0)`),
+  check("workers_ai_attempts_expiry_check", sql`${t.expiresAt} > ${t.createdAt}`),
+]);
 
 export const locales = pgTable(
   "locales",
@@ -808,6 +853,42 @@ export const forumTopicTags = pgTable(
   ],
 );
 
+// Derived public retrieval work only: no copied source text or private query data.
+export const forumRetrievalIndex = pgTable(
+  "forum_retrieval_index",
+  {
+    topicId: text("topic_id").primaryKey().references(() => forumTopics.id, { onDelete: "cascade" }),
+    sourceGeneration: bigint("source_generation", { mode: "bigint" }).notNull().default(sql`1`),
+    status: text("status").notNull().default("dirty"),
+    attempts: integer("attempts").notNull().default(0),
+    nextEligibleAt: timestamp("next_eligible_at", { withTimezone: true }).notNull().defaultNow(),
+    leaseToken: uuid("lease_token"),
+    leaseExpiresAt: timestamp("lease_expires_at", { withTimezone: true }),
+    workModelId: text("work_model_id"),
+    workProjectionVersion: integer("work_projection_version"),
+    indexedGeneration: bigint("indexed_generation", { mode: "bigint" }),
+    modelId: text("model_id"),
+    projectionVersion: integer("projection_version"),
+    sourceSignature: text("source_signature"),
+    inputDigest: text("input_digest"),
+    embedding: vector("embedding", { dimensions: 256 }),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("forum_retrieval_index_due_idx").on(table.status, table.nextEligibleAt, table.topicId),
+    index("forum_retrieval_index_cleanup_idx").on(table.status, table.updatedAt, table.topicId),
+    check("forum_retrieval_index_generation_check", sql`(${table.sourceGeneration} > 0)`),
+    check("forum_retrieval_index_status_check", sql`((${table.status} = 'dirty') OR (${table.status} = 'ready') OR (${table.status} = 'terminal'))`),
+    check("forum_retrieval_index_attempts_check", sql`((${table.attempts} >= 0) AND (${table.attempts} <= 3))`),
+    check("forum_retrieval_index_work_identity_check", sql`(((${table.workModelId} IS NULL) AND (${table.workProjectionVersion} IS NULL)) OR ((${table.workModelId} IS NOT NULL) AND (length(${table.workModelId}) >= 1) AND (length(${table.workModelId}) <= 256) AND (${table.workProjectionVersion} IS NOT NULL) AND (${table.workProjectionVersion} > 0)))`),
+    check("forum_retrieval_index_lease_check", sql`(((${table.leaseToken} IS NULL) AND (${table.leaseExpiresAt} IS NULL)) OR ((${table.leaseToken} IS NOT NULL) AND (${table.leaseExpiresAt} IS NOT NULL) AND (${table.status} = 'dirty') AND (${table.workModelId} IS NOT NULL) AND (${table.attempts} > 0) AND (${table.nextEligibleAt} = ${table.leaseExpiresAt})))`),
+    check("forum_retrieval_index_embedding_metadata_check", sql`((num_nonnulls(${table.indexedGeneration}, ${table.modelId}, ${table.projectionVersion}, ${table.sourceSignature}, ${table.inputDigest}, ${table.embedding}) = 0) OR (num_nonnulls(${table.indexedGeneration}, ${table.modelId}, ${table.projectionVersion}, ${table.sourceSignature}, ${table.inputDigest}, ${table.embedding}) = 6))`),
+    check("forum_retrieval_index_embedding_identity_check", sql`((${table.indexedGeneration} IS NULL) OR ((${table.indexedGeneration} > 0) AND (${table.indexedGeneration} <= ${table.sourceGeneration}) AND (length(${table.modelId}) >= 1) AND (length(${table.modelId}) <= 256) AND (${table.projectionVersion} > 0) AND (length(${table.sourceSignature}) = 64) AND (length(${table.inputDigest}) = 64)))`),
+    check("forum_retrieval_index_ready_check", sql`((${table.status} <> 'ready') OR ((${table.embedding} IS NOT NULL) AND (${table.indexedGeneration} = ${table.sourceGeneration}) AND (${table.workModelId} IS NOT NULL) AND (${table.workProjectionVersion} IS NOT NULL) AND (${table.modelId} = ${table.workModelId}) AND (${table.projectionVersion} = ${table.workProjectionVersion})))`),
+    check("forum_retrieval_index_terminal_check", sql`((${table.status} <> 'terminal') OR (${table.embedding} IS NULL))`),
+  ],
+);
+
 export const forumTopicPins = pgTable(
   "forum_topic_pins",
   {
@@ -951,6 +1032,8 @@ export const forumPosts = pgTable(
   },
   (table) => [
     index("forum_posts_topic_id_idx").on(table.topicId),
+    index("forum_posts_retrieval_order_idx").on(table.topicId, table.createdAt, table.id),
+    index("forum_posts_retrieval_visible_order_idx").on(table.topicId, table.createdAt, table.id).where(sql`not ${table.isHidden}`),
     index("forum_posts_author_id_idx").on(table.authorId),
     index("forum_posts_parent_post_id_idx").on(table.parentPostId),
     index("forum_posts_hidden_queue_idx").on(table.visibilityChangedAt.desc().nullsLast(), table.id.desc().nullsLast())

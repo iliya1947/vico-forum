@@ -182,6 +182,23 @@ describe("locale boundary loader", () => {
     }
   });
 
+  it("projects a non-credential session binding and a fresh observation on each canonical load", async () => {
+    const context = localeLoaderContext(new AuthorizationUnavailableError());
+    const args = { request: new Request("https://vico.test/en/"), params: { locale: "en" }, context };
+    const first = await loader(args), second = await loader(args);
+    expect(first.consultantIdentity.binding).toMatch(/^[a-f0-9]{64}$/);
+    expect(second.consultantIdentity.binding).toBe(first.consultantIdentity.binding);
+    expect(second.consultantIdentity.observation).not.toBe(first.consultantIdentity.observation);
+    expect(JSON.stringify(first.consultantIdentity)).not.toContain("session-1");
+    expect(JSON.stringify(first.consultantIdentity)).not.toContain("token");
+    const session = context.get(authSessionContext)!;
+    context.set(authSessionContext, { ...session, session: { ...session.session, id: "session-2" } });
+    const relogged = await loader(args);
+    expect(relogged.consultantIdentity.binding).not.toBe(first.consultantIdentity.binding);
+    context.set(authSessionContext, null);
+    expect((await loader(args)).consultantIdentity.binding).toBeNull();
+  });
+
   it("keeps public pages available for a classified optional authorization outage", async () => {
     const context = localeLoaderContext(new AuthorizationUnavailableError());
     const snapshot = await loader({

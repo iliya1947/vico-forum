@@ -1,15 +1,17 @@
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { sql } from "drizzle-orm";
 import type { Pool } from "pg";
 import type { PermissionKey } from "../app/authorization/catalog";
 import type { AuthorizationManagementCapability } from "./authorization-service";
 import { AuthorizationUnavailableError } from "./authorization-service";
+import { createHyperdriveAuthorization } from "./hyperdrive-authorization";
 import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
 import {
   bestEffortDiscardClient, createWebPool, isPostgresConnectionTimeout, isPostgresQueryTimeout,
 } from "./postgres-deadlines";
 import { rawUserMeasureAuthorityLevel, rawUserMeasurePermissions } from "./user-measure-authority";
 import { isBoundOwner } from "../app/authorization/owner";
+import type { UserAuthorization } from "./authorization-repository";
 
 const FORUM_ADMIN_PERMISSIONS = new Set<PermissionKey>([
   "forum.topic.pin", "forum.topic.close", "forum.content.visibility.manage", "forum.structure.manage", "forum.topic.move", "forum.solution.manageAny",
@@ -36,6 +38,40 @@ function familyFor(permission: PermissionKey): RestrictedFamily | null {
 
 type PoolFactory = (connectionString: string) => Pool;
 
+/** Native effective-permission projection; also used by the final output
+ * snapshot so that it never creates a second RBAC or sanction policy. */
+export async function applyForumAdministrativeRestrictions(snapshot: UserAuthorization, actorId: string,
+  ownerUserId: string | undefined, restricted: (family: RestrictedFamily, rawLevel: number) => Promise<boolean>): Promise<UserAuthorization> {
+  if (isBoundOwner(actorId, ownerUserId)) return snapshot;
+  const rawLevel = rawUserMeasureAuthorityLevel(actorId, rawUserMeasurePermissions(snapshot), ownerUserId ?? "");
+  const families = [...new Set(snapshot.effectivePermissions.map(familyFor)
+    .filter((family): family is RestrictedFamily => family !== null))];
+  const denied = new Set((await Promise.all(families.map(async family =>
+    (await restricted(family, rawLevel)) ? family : null)))
+    .filter((family): family is RestrictedFamily => family !== null));
+  if (!denied.size) return snapshot;
+  return { ...snapshot, effectivePermissions: snapshot.effectivePermissions.filter(permission => {
+    const family = familyFor(permission);
+    return family === null || !denied.has(family);
+  }) };
+}
+
+export async function readForumAdministrativeRestriction(database: Pick<NodePgDatabase, "execute">,
+  actorId: string, family: RestrictedFamily, rawTargetLevel: number): Promise<boolean> {
+  const result = await database.execute<{ restricted: boolean }>(sql`
+    select exists (
+      select 1 from user_measures measure
+      join user_measure_restrictions child on child.measure_id=measure.id
+      where measure.target_user_id=${actorId}
+        and child.restriction_key=${family} and child.enabled=true
+        and measure.lifted_at is null
+        and (measure.expires_at is null or measure.expires_at>clock_timestamp())
+        and measure.issuer_authority_floor>${rawTargetLevel}
+    ) as restricted
+  `);
+  return result.rows[0]?.restricted === true;
+}
+
 /**
  * Request-local Forum/Complaints/Security/Users action view. Raw role grants, overrides and
  * management/authority methods are untouched. Each Worker request creates a
@@ -59,18 +95,7 @@ export function withForumAdministrativeRestrictions(
             // A saved administrative restriction cannot suppress permissions after the
             // target's newly granted raw authority reaches the issuer's recorded floor.
             // This check reads current RBAC independently of effective sanctions.
-            const result = await tx.execute<{ restricted: boolean }>(sql`
-              select exists (
-                select 1 from user_measures measure
-                join user_measure_restrictions child on child.measure_id=measure.id
-                where measure.target_user_id=${actorId}
-                  and child.restriction_key=${family} and child.enabled=true
-                  and measure.lifted_at is null
-                  and (measure.expires_at is null or measure.expires_at>clock_timestamp())
-                  and measure.issuer_authority_floor>${rawTargetLevel}
-              ) as restricted
-            `);
-            return result.rows[0]?.restricted === true;
+            return readForumAdministrativeRestriction(tx, actorId, family, rawTargetLevel);
           });
         } catch (error) {
           if (
@@ -106,25 +131,19 @@ export function withForumAdministrativeRestrictions(
         },
         async resolve() {
           const snapshot = await resolver.resolve();
-          const rawLevel = rawUserMeasureAuthorityLevel(
-            actorId, rawUserMeasurePermissions(snapshot), ownerUserId ?? "",
-          );
-          const families = [...new Set(snapshot.effectivePermissions
-            .map(familyFor).filter((family): family is RestrictedFamily => family !== null))];
-          if (!families.length) return snapshot;
-          const denied = new Set((await Promise.all(families.map(async family =>
-            (await isRestricted(actorId, family, rawLevel)) ? family : null)))
-            .filter((family): family is RestrictedFamily => family !== null));
-          if (!denied.size) return snapshot;
-          return {
-            ...snapshot,
-            effectivePermissions: snapshot.effectivePermissions.filter(p => {
-              const family = familyFor(p);
-              return family === null || !denied.has(family);
-            }),
-          };
+          return applyForumAdministrativeRestrictions(snapshot, actorId, ownerUserId,
+            (family, rawLevel) => isRestricted(actorId, family, rawLevel));
         },
       };
     },
   };
+}
+
+/** Separate late reads must not reuse either of the ordinary request-local
+ * RBAC or administrative-restriction caches. Preserve the same effective view. */
+export function createFreshForumAuthorization(connectionString: string, poolFactory: PoolFactory = createWebPool,
+  ownerUserId?: string) {
+  return (actorId: string) => withForumAdministrativeRestrictions(
+    createHyperdriveAuthorization(connectionString, poolFactory, ownerUserId),
+    connectionString, poolFactory, ownerUserId).forUser(actorId).resolve();
 }

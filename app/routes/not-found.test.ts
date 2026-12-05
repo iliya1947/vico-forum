@@ -24,6 +24,8 @@ describe("localized route shape", () => {
       expect.objectContaining({ path: "attention/complaints/:caseId/evidence/:attachmentId", file: "routes/complaint-review-evidence.ts" }),
       expect.objectContaining({ path: "posts/:postId/edit", file: "routes/post-edit.ts" }),
       expect.objectContaining({ path: "search", file: "routes/search.tsx" }),
+      expect.objectContaining({ path: "search/related", file: "routes/search-related.ts" }),
+      expect.objectContaining({ path: "consultant", file: "routes/consultant.ts" }),
       expect.objectContaining({ path: "popular", file: "routes/popular.tsx" }),
       expect.objectContaining({ path: "unanswered", file: "routes/unanswered.tsx" }),
       expect.objectContaining({ path: "unread", file: "routes/unread.tsx" }),

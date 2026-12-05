@@ -37,7 +37,9 @@ export function isOwnerAccountLifecyclePath(pathname: string): boolean {
 export function protectFrameworkFailure(request: Request, response: Response): Response {
   const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
     || isOwnerMonitoringPath(new URL(request.url).pathname)
-    || isPrivateForumReadPath(new URL(request.url).pathname);
+    || isPrivateForumReadPath(new URL(request.url).pathname)
+    || isConsultantPath(new URL(request.url).pathname)
+    || isSearchRelatedPath(new URL(request.url).pathname);
   if (!privateBoundary && (response.status < 500 || response.status > 599)) return response;
   const privateAttachmentRead = (request.method === "GET" || request.method === "HEAD")
     && isPrivateAttachmentPath(new URL(request.url).pathname);
@@ -50,6 +52,19 @@ export function protectFrameworkFailure(request: Request, response: Response): R
     headers: new Headers(response.headers),
   });
   protectedResponse.headers.set("Cache-Control", "private, no-store");
+  if (isConsultantPath(new URL(request.url).pathname) || isSearchRelatedPath(new URL(request.url).pathname)) {
+    protectedResponse.headers.set("Referrer-Policy", "no-referrer");
+    if (response.status >= 500) {
+      // Preserve the real failure status and private headers; never let a
+      // framework error document include query/context or raw exception details.
+      protectedResponse.headers.delete("Content-Length");
+      protectedResponse.headers.delete("Content-Encoding");
+      protectedResponse.headers.set("Content-Type", "application/json; charset=utf-8");
+      return new Response(request.method === "HEAD" ? null :
+        JSON.stringify({ error: response.status === 503 ? "unavailable" : "unexpected" }),
+        { status: response.status, headers: protectedResponse.headers });
+    }
+  }
   return protectedResponse;
 }
 
@@ -73,4 +88,38 @@ export function isPrivateForumReadPath(pathname:string):boolean {
     if(p.length===6)return ["categories","sections","topics"].includes(p[4])&&!!p[5];
     return p.length===7&&p[4]==="topics"&&!!p[5]&&["move","move.data","inspect","inspect.data"].includes(p[6]);
   }catch{return false;}
+}
+
+/** Consultant is a private resource, including accepted static/data aliases. */
+export function isConsultantPath(pathname: string): boolean {
+  const parts = pathname.split("/");
+  while (parts.at(-1) === "") parts.pop();
+  try {
+    return parts.length === 3 && !!parts[1] && ["consultant", "consultant.data"].includes(decodeURIComponent(parts[2]).toLowerCase());
+  } catch { return false; }
+}
+
+/** The progressive related-search resource is private even on errors and aliases. */
+export function isSearchRelatedPath(pathname: string): boolean {
+  const parts = pathname.split("/");
+  while (parts.at(-1) === "") parts.pop();
+  try {
+    return parts.length === 4 && !!parts[1] && decodeURIComponent(parts[2]).toLowerCase() === "search" &&
+      ["related", "related.data"].includes(decodeURIComponent(parts[3]).toLowerCase());
+  } catch { return false; }
+}
+
+/** Authenticated framework documents/data carry the session-bound locale
+ * observation. Keep them out of shared and browser HTTP caches, including
+ * action revalidation data. Native resources and anonymous policy are unchanged. */
+export function protectAuthenticatedFrameworkData(request: Request, response: Response): Response {
+  let routerData = false;
+  try {
+    routerData = decodeURIComponent(new URL(request.url).pathname).replace(/\/+$/u, "").toLowerCase().endsWith(".data");
+  } catch { /* Malformed paths cannot bypass the document content-type check. */ }
+  const contentType = response.headers.get("Content-Type")?.toLowerCase() ?? "";
+  if (!routerData && !contentType.includes("text/html")) return response;
+  const headers = new Headers(response.headers);
+  headers.set("Cache-Control", "private, no-store");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }

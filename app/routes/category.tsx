@@ -1,3 +1,4 @@
+import { readConsultantPublicTagKeys } from "../consultant/dependencies.server";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, redirect, useActionData, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -141,6 +142,7 @@ export const loader = forumReadLoader(async function loader({ request, params, c
       filters,
       isAuthenticated: Boolean(session),
       canAskQuestion,
+      consultantTagKeys: canAskQuestion ? await readConsultantPublicTagKeys(reader) : undefined,
       canUploadAttachments,
       canViewSolutionModeration,
       canViewDuplicateDispute,
@@ -206,6 +208,7 @@ export default function CategoryRoute() {
         referenceTime={data.referenceTime}
         isAuthenticated={data.isAuthenticated}
         canAskQuestion={data.canAskQuestion}
+        consultantTagKeys={data.consultantTagKeys}
         canUploadAttachments={data.canUploadAttachments}
         canViewSolutionModeration={data.canViewSolutionModeration}
         canViewDuplicateDispute={data.canViewDuplicateDispute}

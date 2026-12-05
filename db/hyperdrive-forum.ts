@@ -1,5 +1,5 @@
 import type {OwnerOperationalFactSink} from "../app/observability/operational-facts";
-import { drizzle } from "drizzle-orm/node-postgres";
+import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Client } from "pg";
 import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
 import {
@@ -22,6 +22,10 @@ import { DrizzleForumRepository } from "./forum-repository";
 import { ForumService, type SourceLocaleCorrectionScope } from "./forum-service";
 import { forumWritePolicy, type ForumWritePolicy } from "./forum-write-policy";
 import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
+import { readStructureRetrievalIds } from "./forum-retrieval-source";
+import { ForumRetrievalService, type FixtureSemanticLookup } from "./forum-retrieval";
+import { createForumFixtureSemanticLookup, readForumRetrievalSnapshot, type RetrievalQueryFixture } from "./forum-retrieval-index";
+import { isRetrievalModelId } from "./forum-retrieval-document";
 
 export interface ForumWriter {
   setTopicWatch(input: { topicId: string; actorId: string; watching: boolean }): Promise<boolean>;
@@ -108,7 +112,7 @@ export function createHyperdriveForumReader(
     readHomepage: () => read((repository) => repository.readHomepage()),
     readPopular: (referenceTime, limitPerPeriod) => read((repository) => repository.readPopular(referenceTime, limitPerPeriod)),
     readUnanswered: () => read((repository) => repository.readUnanswered()),
-    readTags: () => read((repository) => repository.readTags()),
+    readTags: limit => read((repository) => repository.readTags(limit)),
     readTag: (key) => read((repository) => repository.readTag(key)),
     search: (query, limit) => read((repository) => repository.search(query, limit)),
     readUnreadForUser: (userId) => read((repository) => repository.readUnreadForUser(userId)),
@@ -145,6 +149,37 @@ export function createHyperdriveForumReader(
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
   };
+}
+
+/** Request-local retrieval capability. A fixture is an explicit constructor
+ * dependency of a disposable test entrypoint, not an environment binding.
+ * Canonical-only reads remain independent of the derived index. */
+export function createHyperdriveForumRetrieval(
+  connectionString: string,
+  reader: Pick<ForumReader, "search" | "searchHelpSolutionsSimilar">,
+  queryFixture?: RetrievalQueryFixture,
+  clientFactory: ClientFactory = () => createWebClient(connectionString),
+): ForumRetrievalService {
+  async function withDatabase<T>(operation: (database: NodePgDatabase) => Promise<T>): Promise<T> {
+    const client = clientFactory();
+    try {
+      await client.connect();
+      return await operation(drizzle(client));
+    } catch (error) {
+      if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
+      throw error;
+    } finally { bestEffortDiscardClient(client); }
+  }
+  const fixture: FixtureSemanticLookup | undefined = queryFixture && isRetrievalModelId(queryFixture.modelId) ? {
+    modelId: queryFixture.modelId,
+    lookup: (scope, query, signal) =>
+      withDatabase(database => createForumFixtureSemanticLookup(database, queryFixture).lookup(scope, query, signal)),
+  } : undefined;
+  return new ForumRetrievalService(reader, {
+    readStructureMatches: (query, scope) => withDatabase(database => readStructureRetrievalIds(database, query, scope)),
+    readSnapshot: (ids, scope, modelId) => withDatabase(database => readForumRetrievalSnapshot(database, ids, scope, modelId)),
+    ...(fixture ? { fixture } : {}),
+  });
 }
 
 /** Creates the forum mutation capability exposed to one Worker request. */

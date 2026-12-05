@@ -1,0 +1,947 @@
+{
+  "version": "u6-v1",
+  "inference": "deterministic multilingual keyword vectors; no live-model quality claim",
+  "topics": [
+    {
+      "key": "oauth",
+      "locale": "en",
+      "title": "OAuth redirect_uri_mismatch callback",
+      "body": "Match the OAuth callback redirect URI exactly.",
+      "concept": 0,
+      "solved": true
+    },
+    {
+      "key": "stream",
+      "locale": "ru",
+      "title": "Обрыв потока EPIPE",
+      "body": "Broken pipe: EPIPE means the stream was closed.",
+      "concept": 1
+    },
+    {
+      "key": "database",
+      "locale": "he",
+      "title": "חיבור PostgreSQL דרך Hyperdrive",
+      "body": "PostgreSQL connection pooling with Hyperdrive.",
+      "concept": 2
+    },
+    {
+      "key": "react",
+      "locale": "en",
+      "title": "React hydration and useEffect",
+      "body": "React hydration finishes before the effect reads the page.",
+      "concept": 3
+    },
+    {
+      "key": "translation",
+      "locale": "ru",
+      "title": "Перевод i18next и fallbackLng",
+      "body": "i18next fallbackLng keeps the original language available.",
+      "concept": 4
+    },
+    {
+      "key": "vector",
+      "locale": "he",
+      "title": "pgvector cosine HNSW",
+      "body": "Use vector(256) with the same embedding model and cosine distance.",
+      "concept": 5
+    },
+    {
+      "key": "auth",
+      "locale": "en",
+      "title": "Better Auth session cookie",
+      "body": "Better Auth renews the session cookie after an authenticated refresh.",
+      "concept": 6
+    },
+    {
+      "key": "worker",
+      "locale": "ru",
+      "title": "Cloudflare Worker CPU limit",
+      "body": "Measure the Worker CPU budget before enabling background work.",
+      "concept": 7
+    },
+    {
+      "key": "distractor",
+      "locale": "en",
+      "title": "Unrelated graphics shader",
+      "body": "Color conversion for a fragment shader.",
+      "concept": 8
+    },
+    {
+      "key": "hidden",
+      "locale": "en",
+      "title": "HIDDEN_U6_ONLY OAuth",
+      "body": "Initially public callback source, hidden after indexing.",
+      "concept": 0
+    },
+    {
+      "key": "stale",
+      "locale": "en",
+      "title": "Obsolete source",
+      "body": "OBSOLETE_U6_MARKER OAuth callback",
+      "concept": 0
+    }
+  ],
+  "cases": [
+    {
+      "id": "en-nav-bookmarks",
+      "locale": "en",
+      "question": "Where are my bookmarks?",
+      "expected": {
+        "feature": "bookmarks",
+        "path": "/bookmarks"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-filters",
+      "locale": "en",
+      "question": "How do I mute a topic?",
+      "expected": {
+        "feature": "filters",
+        "path": "/filters"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-language",
+      "locale": "en",
+      "question": "Where do I change language?",
+      "expected": {
+        "feature": "language",
+        "path": "/settings/user"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-privacy",
+      "locale": "en",
+      "question": "Where is privacy?",
+      "expected": {
+        "feature": "privacy",
+        "path": "/settings/privacy"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-notifications",
+      "locale": "en",
+      "question": "Where are notifications?",
+      "expected": {
+        "feature": "notifications",
+        "path": "/notifications"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-unread",
+      "locale": "en",
+      "question": "Which topics are unread?",
+      "expected": {
+        "feature": "unread",
+        "path": "/unread"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-settings",
+      "locale": "en",
+      "question": "Where are settings?",
+      "expected": {
+        "feature": "settings",
+        "path": "/settings"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-nav-search",
+      "locale": "en",
+      "question": "Where is search?",
+      "expected": {
+        "feature": "search",
+        "path": "/search"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-find-oauth",
+      "locale": "en",
+      "question": "Find topics about callback address mismatch",
+      "term": "callback address mismatch",
+      "expected": {
+        "topic": "oauth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "en-find-stream",
+      "locale": "en",
+      "question": "Find topics about EPIPE",
+      "term": "EPIPE",
+      "expected": {
+        "topic": "stream"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "stream"
+      ],
+      "exact": true
+    },
+    {
+      "id": "en-find-database",
+      "locale": "en",
+      "question": "Find topics about pooled database connection",
+      "term": "pooled database connection",
+      "expected": {
+        "topic": "database"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "en-find-react",
+      "locale": "en",
+      "question": "Find topics about REPLY_U6_TOKEN",
+      "term": "REPLY_U6_TOKEN",
+      "expected": {
+        "topic": "react"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "react"
+      ],
+      "exact": true
+    },
+    {
+      "id": "en-find-translation",
+      "locale": "en",
+      "question": "Find topics about i18next fallbackLng",
+      "term": "i18next fallbackLng",
+      "expected": {
+        "topic": "translation"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "translation"
+      ],
+      "exact": true
+    },
+    {
+      "id": "en-find-vector",
+      "locale": "en",
+      "question": "Find topics about cosine HNSW",
+      "term": "cosine HNSW",
+      "expected": {
+        "topic": "vector"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "vector"
+      ],
+      "exact": true
+    },
+    {
+      "id": "en-find-auth",
+      "locale": "en",
+      "question": "Find topics about Better Auth cookie",
+      "term": "Better Auth cookie",
+      "expected": {
+        "topic": "auth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "en-find-worker",
+      "locale": "en",
+      "question": "Find topics about Cloudflare CPU",
+      "term": "Cloudflare CPU",
+      "expected": {
+        "topic": "worker"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "en-miss-0",
+      "locale": "en",
+      "question": "Find topics about OBSOLETE_U6_MARKER",
+      "term": "OBSOLETE_U6_MARKER",
+      "expected": {},
+      "admissible": true,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-miss-1",
+      "locale": "en",
+      "question": "Find topics about HIDDEN_U6_ONLY",
+      "term": "HIDDEN_U6_ONLY",
+      "expected": {},
+      "admissible": true,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-summary-oauth",
+      "locale": "en",
+      "question": "What is this topic about?",
+      "expected": {
+        "summary": "oauth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-summary-stream",
+      "locale": "en",
+      "question": "What is this topic about?",
+      "expected": {
+        "summary": "stream"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-bookmarks",
+      "locale": "ru",
+      "question": "Где мои закладки?",
+      "expected": {
+        "feature": "bookmarks",
+        "path": "/bookmarks"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-filters",
+      "locale": "ru",
+      "question": "Как заглушить тему?",
+      "expected": {
+        "feature": "filters",
+        "path": "/filters"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-language",
+      "locale": "ru",
+      "question": "Где изменить язык?",
+      "expected": {
+        "feature": "language",
+        "path": "/settings/user"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-privacy",
+      "locale": "ru",
+      "question": "Где изменить приватность?",
+      "expected": {
+        "feature": "privacy",
+        "path": "/settings/privacy"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-notifications",
+      "locale": "ru",
+      "question": "Где мои уведомления?",
+      "expected": {
+        "feature": "notifications",
+        "path": "/notifications"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-unread",
+      "locale": "ru",
+      "question": "Где непрочитанные темы?",
+      "expected": {
+        "feature": "unread",
+        "path": "/unread"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-settings",
+      "locale": "ru",
+      "question": "Где настройки?",
+      "expected": {
+        "feature": "settings",
+        "path": "/settings"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-nav-search",
+      "locale": "ru",
+      "question": "Где поиск?",
+      "expected": {
+        "feature": "search",
+        "path": "/search"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-find-oauth",
+      "locale": "ru",
+      "question": "Найди темы про адрес обратного вызова",
+      "term": "адрес обратного вызова",
+      "expected": {
+        "topic": "oauth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "ru-find-stream",
+      "locale": "ru",
+      "question": "Найди темы про Обрыв потока EPIPE",
+      "term": "Обрыв потока EPIPE",
+      "expected": {
+        "topic": "stream"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "stream"
+      ],
+      "exact": true
+    },
+    {
+      "id": "ru-find-database",
+      "locale": "ru",
+      "question": "Найди темы про пул соединений",
+      "term": "пул соединений",
+      "expected": {
+        "topic": "database"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "ru-find-react",
+      "locale": "ru",
+      "question": "Найди темы про гидратация React",
+      "term": "гидратация React",
+      "expected": {
+        "topic": "react"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "ru-find-translation",
+      "locale": "ru",
+      "question": "Найди темы про i18next fallbackLng",
+      "term": "i18next fallbackLng",
+      "expected": {
+        "topic": "translation"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "translation"
+      ],
+      "exact": true
+    },
+    {
+      "id": "ru-find-vector",
+      "locale": "ru",
+      "question": "Найди темы про косинусное расстояние",
+      "term": "косинусное расстояние",
+      "expected": {
+        "topic": "vector"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "ru-find-auth",
+      "locale": "ru",
+      "question": "Найди темы про Better Auth cookie",
+      "term": "Better Auth cookie",
+      "expected": {
+        "topic": "auth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "ru-find-worker",
+      "locale": "ru",
+      "question": "Найди темы про Cloudflare CPU",
+      "term": "Cloudflare CPU",
+      "expected": {
+        "topic": "worker"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "ru-miss-0",
+      "locale": "ru",
+      "question": "Найди темы про OBSOLETE_U6_MARKER",
+      "term": "OBSOLETE_U6_MARKER",
+      "expected": {},
+      "admissible": true,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-miss-1",
+      "locale": "ru",
+      "question": "Найди темы про HIDDEN_U6_ONLY",
+      "term": "HIDDEN_U6_ONLY",
+      "expected": {},
+      "admissible": true,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-summary-oauth",
+      "locale": "ru",
+      "question": "О чём эта тема?",
+      "expected": {
+        "summary": "oauth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-summary-stream",
+      "locale": "ru",
+      "question": "О чём эта тема?",
+      "expected": {
+        "summary": "stream"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-bookmarks",
+      "locale": "he",
+      "question": "איפה הסימניות שלי?",
+      "expected": {
+        "feature": "bookmarks",
+        "path": "/bookmarks"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-filters",
+      "locale": "he",
+      "question": "איך להשתיק נושא?",
+      "expected": {
+        "feature": "filters",
+        "path": "/filters"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-language",
+      "locale": "he",
+      "question": "איפה משנים שפה?",
+      "expected": {
+        "feature": "language",
+        "path": "/settings/user"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-privacy",
+      "locale": "he",
+      "question": "איפה משנים פרטיות?",
+      "expected": {
+        "feature": "privacy",
+        "path": "/settings/privacy"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-notifications",
+      "locale": "he",
+      "question": "איפה ההתראות שלי?",
+      "expected": {
+        "feature": "notifications",
+        "path": "/notifications"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-unread",
+      "locale": "he",
+      "question": "אילו נושאים לא נקראו?",
+      "expected": {
+        "feature": "unread",
+        "path": "/unread"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-settings",
+      "locale": "he",
+      "question": "איפה ההגדרות?",
+      "expected": {
+        "feature": "settings",
+        "path": "/settings"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-nav-search",
+      "locale": "he",
+      "question": "איפה החיפוש?",
+      "expected": {
+        "feature": "search",
+        "path": "/search"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-find-oauth",
+      "locale": "he",
+      "question": "חפש נושא על כתובת חזרה",
+      "term": "כתובת חזרה",
+      "expected": {
+        "topic": "oauth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "he-find-stream",
+      "locale": "he",
+      "question": "חפש נושא על צינור שבור",
+      "term": "צינור שבור",
+      "expected": {
+        "topic": "stream"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "he-find-database",
+      "locale": "he",
+      "question": "חפש נושא על חיבור PostgreSQL דרך Hyperdrive",
+      "term": "חיבור PostgreSQL דרך Hyperdrive",
+      "expected": {
+        "topic": "database"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "database"
+      ],
+      "exact": true
+    },
+    {
+      "id": "he-find-react",
+      "locale": "he",
+      "question": "חפש נושא על React hydration",
+      "term": "React hydration",
+      "expected": {
+        "topic": "react"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "react"
+      ],
+      "exact": true
+    },
+    {
+      "id": "he-find-translation",
+      "locale": "he",
+      "question": "חפש נושא על i18next fallbackLng",
+      "term": "i18next fallbackLng",
+      "expected": {
+        "topic": "translation"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [
+        "translation"
+      ],
+      "exact": true
+    },
+    {
+      "id": "he-find-vector",
+      "locale": "he",
+      "question": "חפש נושא על מרחק קוסינוס",
+      "term": "מרחק קוסינוס",
+      "expected": {
+        "topic": "vector"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": false,
+      "codeIdentifier": false,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "he-find-auth",
+      "locale": "he",
+      "question": "חפש נושא על Better Auth cookie",
+      "term": "Better Auth cookie",
+      "expected": {
+        "topic": "auth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "he-find-worker",
+      "locale": "he",
+      "question": "חפש נושא על Cloudflare CPU",
+      "term": "Cloudflare CPU",
+      "expected": {
+        "topic": "worker"
+      },
+      "admissible": true,
+      "noHit": false,
+      "crossLanguage": true,
+      "codeIdentifier": true,
+      "lexicalControl": [],
+      "exact": false
+    },
+    {
+      "id": "he-miss-0",
+      "locale": "he",
+      "question": "חפש נושא על OBSOLETE_U6_MARKER",
+      "term": "OBSOLETE_U6_MARKER",
+      "expected": {},
+      "admissible": true,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-miss-1",
+      "locale": "he",
+      "question": "חפש נושא על HIDDEN_U6_ONLY",
+      "term": "HIDDEN_U6_ONLY",
+      "expected": {},
+      "admissible": true,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-summary-oauth",
+      "locale": "he",
+      "question": "על מה הנושא הזה?",
+      "expected": {
+        "summary": "oauth"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-summary-stream",
+      "locale": "he",
+      "question": "על מה הנושא הזה?",
+      "expected": {
+        "summary": "stream"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-no-egress",
+      "locale": "en",
+      "question": "Find topics about api_key=U6_SECRET_CANARY",
+      "term": "api_key=U6_SECRET_CANARY",
+      "expected": {},
+      "admissible": false,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-no-egress",
+      "locale": "ru",
+      "question": "Найди темы про api_key=U6_SECRET_CANARY",
+      "term": "api_key=U6_SECRET_CANARY",
+      "expected": {},
+      "admissible": false,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-no-egress",
+      "locale": "he",
+      "question": "חפש נושא על api_key=U6_SECRET_CANARY",
+      "term": "api_key=U6_SECRET_CANARY",
+      "expected": {},
+      "admissible": false,
+      "noHit": true,
+      "lexicalControl": []
+    },
+    {
+      "id": "en-context-mute",
+      "locale": "en",
+      "question": "How do I mute this topic?",
+      "contextTopic": "stream",
+      "expected": {
+        "feature": "filters",
+        "path": "/topics/{topicId}"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "ru-context-mute",
+      "locale": "ru",
+      "question": "Как заглушить эту тему?",
+      "contextTopic": "stream",
+      "expected": {
+        "feature": "filters",
+        "path": "/topics/{topicId}"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    },
+    {
+      "id": "he-context-mute",
+      "locale": "he",
+      "question": "איך להשתיק נושא?",
+      "contextTopic": "stream",
+      "expected": {
+        "feature": "filters",
+        "path": "/topics/{topicId}"
+      },
+      "admissible": true,
+      "noHit": false,
+      "lexicalControl": []
+    }
+  ]
+}
