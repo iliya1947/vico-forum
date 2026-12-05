@@ -581,12 +581,16 @@ Current status: **IN PROGRESS / HOLD**. Next review method: first produce an exa
 By direct owner instruction, **no previous #399 review result may be reused as proof**. This supersedes the earlier status-correction language that allowed previously inspected paths/evidence to remain valid.
 
 For the new whole-PR review:
-- R1–R4 and every earlier coordinator/independent verdict are historical orientation only;
+- R1–R4 and every earlier coordinator/independent verdict are excluded from the active review input;
 - previous PASS/CLEAN/COMPLETE labels do not close any scope;
-- previous findings, including WF7-B1-01, WF7-B1-02, WF7-R1-03 and WF7-R1-04, are hypotheses/previous observations until freshly re-established;
+- previous findings, including WF7-B1-01, WF7-B1-02, WF7-R1-03 and WF7-R1-04, are not consulted during the fresh review; they may be compared only after the independent pass is fully complete;
 - every one of the 128 changed paths must receive fresh current-head review evidence;
 - every material semantic chain and reverse consumer/dependency must be freshly checked;
 - tests, fixtures, workflows, migrations/config and same-class census must be freshly reviewed as objects, not inherited from old conclusions;
 - no correction package may be created until unchecked/unproven scope is zero.
 
 Current review status: **RESTART FROM ZERO / IN PROGRESS / HOLD**.
+
+### Clarification — previous findings are not review inputs
+
+The fresh review must not use prior findings as a checklist, search target or hint. That would bias scope toward already-known defect classes and could reproduce the same incomplete review method. The active review derives its coverage only from the current task, accepted plan, exact diff, current source-of-truth, semantic chains and reverse dependencies. Prior review history is compared only after the fresh review has independently completed its full 128/128 coverage.
