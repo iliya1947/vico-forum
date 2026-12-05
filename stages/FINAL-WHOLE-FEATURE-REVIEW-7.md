@@ -299,3 +299,50 @@ Any later correction package must therefore change both the production projectio
 
 This is **not** a whole-#399 verdict. The next semantic contour is write planning/preflight/preparation/causal execution/receipt, reviewed from current contracts and source rather than inheriting the earlier Block-2 CLEAN claim. Correction handoff, independent review and coordinator runtime remain blocked until the entire #399 review is actually complete.
 
+## Full-review restart — Contour R2: complete write plane — COMPLETE / CLEAN
+
+Baseline: frozen #399 **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**, current main **`315452ac9dfa53d2b7a9f1bc154108f035f01d5c`**. Current `AGENTS.md`, service `RULES.md`/`STRUCTURE.md`, `PROJECT.md` and `PROJECT_STATE.md` were reread before this contour. The earlier Block-2 CLEAN verdict was not used as proof.
+
+### Scope actually covered
+
+1. Closed write catalog: **43/43 operations**. Family census = **25 Forum/Help/Structure/Move + 13 Account/Authorization/Measures/Registration/Lifecycle + 5 Complaints**.
+2. Full chain reviewed: individual inspection schemas → canonical argument normalization → native bounded preparation → immutable prepared manifest/digest → coordinate-only write registration → durable ordering/claim → family-specific causal reducer → fresh locked admission → canonical native writer → History/domain effects + receipt in one transaction → published minimal receipt → task/status/reconciliation.
+3. Public mutation input remains only `taskId/targetIndex/stepIndex`; there is no model-supplied actor, target, args, confirmation flag or generic executor.
+4. `readPreparedTask` independently revalidates task shape, grant-bound digest, canonical arguments, target/dependency identity, created-result references, duplicate steps, causal links and bulk independence. A recomputed digest does not legalize a malformed/noncanonical manifest.
+5. Created role/measure identities are resolved only from a verified committed predecessor receipt in the same task; a forged/missing/tampered predecessor cannot retarget a later command.
+6. Runtime admission rechecks the exact live Owner/session/grant/write scope, current permission, immutable task, causal evidence and native preparation under the canonical transaction/lock boundary before any effect.
+7. Compound is strictly **stop-on-first-failure for every earlier step in the same target**, independently of the narrower `after` causal-reducer graph. Bulk stops only the failed target group and permits later independent targets.
+8. Ambiguous COMMIT/connection loss is not converted into a negative result or retried as a new command. Same-ID delivery/recovery can wake the same durable row; a new domain effect is never dispatched from status.
+9. Positive domain effect, canonical History/event and durable committed receipt are transactional together. Receipt-write failure rolls the native effect/History back. Proven terminal negative receipts retain only the frozen attempted target.
+10. Started expired attempts reconcile only when no effect can be proven; otherwise unresolved/uncertain state remains unknown. Private task snapshot expiry degrades compound/bulk status explicitly to receipts-only rather than claiming full task coverage.
+11. Status/rebound access rechecks current admission. Same exact Owner/integration may recover finished minimal receipts; private arguments/manifests and unfinished work do not transfer to a replacement binding.
+
+### Test / reverse-consumer evidence
+
+- `app/forum-control/stage-e-contract.test.ts` was fully read: forged causal links, altered grant/digest/task shape, duplicate/dependent bulk, exact Forum/Help/Structure/Move baselines, created dependencies and task-status cursor binding are all negative-tested.
+- `tests/database/forum-admin-history.test.ts` and the full 2789-line connected browser acceptance had already been fully read on this unchanged frozen head during R1; their write sections cover all 25 Forum/Help/Structure/Move operations, native History parity, stale/ABA, rollback, unknown, causal compound/bulk and receipts.
+- `tests/database/forum-control-stage-g-parity.test.ts` was fully read and proves all **13/13 Account-family operations** against standalone canonical web/native writers from equal DB state, including History/lifecycle effects, no-op/replay and retained-target behavior.
+- `tests/database/forum-control-stage-g.test.ts` was fully read: created-ID chains, forged predecessor receipts, authorization/measure ABA, AP-10 changes/appeals, version exhaustion, revoked grant, transactional receipt rollback and independent bulk are covered.
+- `tests/database/forum-control-stage-h.test.ts` was fully read and proves all **5/5 Complaint operations** against native writers, including notification fanout, weights/read dependencies, irreversible pre-confirmation rejection, stale/ABA, rollback, replay and lost COMMIT acknowledgement.
+- Stage-I DB/contract coverage was reread for one-shot claim/recovery, artifact/result limits and durable ceilings; request-store status/reconciliation source was checked directly.
+- Local MCP/wait fixtures were classified as **non-authoritative test seams**. Synthetic writes explicitly return `unavailable / local-fixture-no-domain-effect`; they never claim a mock domain success. Actual effect evidence comes from PG/native parity and connected browser paths.
+
+### Same-class / boundary conclusions
+
+- No family-specific bypass of native writers, live permission recheck, resource/CAS baseline or canonical History semantics was found.
+- No operation can replace its prepared target/args through the write call.
+- No causal reducer accepts an unverified predecessor receipt or live-rebases the confirmed task.
+- No stale/unknown path automatically emits another domain command.
+- AP-10 retained-account measure administration remains a current canonical capability; deactivation invalidates stale pre-deactivation snapshots without incorrectly forbidding a fresh retained-target preparation.
+- Same-value/no-op behavior is family-specific and follows the native writer; tests do not impose a generic no-op rule.
+- Test-only manual manifest construction is used to attack selector/reducer invariants; it is not treated as end-to-end proof of canonical success.
+- No stale R2 test expectation contradicting the accepted current write contract was confirmed.
+- Confirmed future/Stage-6 correction findings in this contour: **0**.
+
+### Contour R2 verdict
+
+**Writes / inspection / preflight / immutable preparation / causal execution / receipts / task progress / reconciliation = COMPLETE / CLEAN.**
+
+New current-task findings: **0**. Existing whole-review HOLD remains the four R1 read findings: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04.
+
+This is not a whole-#399 verdict. The next fresh contour is R3: auth / OAuth delegation / private GitHub transport / replay / recovery / trust boundaries, reviewed from current source and evidence rather than inheriting the former Block-3 CLEAN claim. No correction handoff, independent review or coordinator CI/acceptance yet.
