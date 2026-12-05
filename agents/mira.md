@@ -20,6 +20,7 @@ Completed:
 - **B8 — HOLD, B8-F01.**
 - **B9 — SOURCE PASS.**
 - **B10 — HOLD, B10-F01.**
+- **B11 — SOURCE PASS; fresh exact-head runtime evidence pending.**
 
 Current findings:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
@@ -34,13 +35,18 @@ B9 checked the current Admin/authz/AP-10/Complaints/Attention/exact-Owner and Su
 
 B10 used the canonical route/action/control census: 87/87 generated route probes, 29 action entries and 99 command variants were reconciled to current source; visible non-action control families were separately checked. One new current-task test defect was confirmed: the Owner Overview Refresh click is followed only by an already-true idle assertion, so the test can pass without proving refresh. Same-class scan found no second current click/submit instance.
 
+B11 reviewed the current P4 Chromium harness, static host/network isolation, controller browser flows and one-off anti-drift experiment. Nine browser cases structurally cover the PLAN P4 preview-specific gate; unexpected backend-like network fails the harness. The isolated anti-drift proof remains applicable because its route-generation/product mutation surfaces are unchanged on the current implementation head. No new B11 current-task finding was confirmed. Fresh exact-head browser execution remains pending. Intermediate/tablet belongs to the separate final UI/UX product acceptance rather than the PLAN P4 preview-specific gate.
+
+Existing B2-F01/B8-F01/B10-F01 remain open and require appropriate regression evidence after correction.
+
 Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B10.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B11.md`
 
 Fresh current-head runtime execution remains blocked by review order.
 
-Next: B11 Browser acceptance and anti-drift source/harness review.
+Next: B12 P5 cutover, workflows and production-default blast radius.
 
 Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
