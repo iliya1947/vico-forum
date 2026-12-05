@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Blocks 1–2 COMPLETE.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Block 1 reads/projections/pagination = HOLD with **2 confirmed current-task defects** (WF7-B1-01/02), future/Stage-6 0. Block 2 write/preflight/receipt = **CLEAN, 0 new current-task findings**, future/Stage-6 0 after full 43-write/causal/receipt census. Overall review remains HOLD from Block 1. Correction handoff remains blocked until Blocks 3–4 complete. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation frozen; independent review and coordinator runtime remain later gates in current AGENTS order.
+**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Blocks 1–3 COMPLETE.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Block 1 reads/projections/pagination = HOLD with **2 confirmed current-task defects** (WF7-B1-01/02), future/Stage-6 0. Block 2 write/preflight/receipt = **CLEAN, 0 new current-task findings** after the full 43-write/causal/receipt census. Block 3 auth/transport/replay = **CLEAN, 0 new current-task findings** after exact Owner/session/grant, private-GitHub authority, replay/unknown/recovery and revoke census. Account-specific Site scope-upgrade behavior and real exposed-edge/budget behavior remain mandatory **Stage-6 external verification; информация не проверена**, not current correction findings. Overall review remains HOLD from Block 1. Correction handoff remains blocked until Block 4 completes. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation frozen; independent review and coordinator runtime remain later gates in current AGENTS order.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), review Block 3/4:** auth / transport / replay на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Завершить весь смысловой блок и same-class census, затем зафиксировать результат. Не назначать correction и не запускать CI/acceptance до завершения Block 4 и последующего correction/review cycle. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control), review Block 4/4:** tests / fixtures + final cross-stage census на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Проверить актуальность самих тестов/fixtures относительно текущих contracts, reverse consumers и финальные A–I стыки; первый finding не завершает pass. Только после полного Block 4 сформировать один aggregate correction package по всем подтверждённым current-task defects. CI/acceptance до correction + обеих source-review layers не запускать. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
@@ -230,3 +230,5 @@ Product discovery завершён до полной концепции-пред
 - R2-01: source-unavailable нельзя превращать в verified no-hit; native Search/Help lexical fallback сохраняется. R2-02: exact translation-help scenario и same-class report overlap теряются до specialized instruction. R2-03: штатные 202 markers теряются в client/store/panel; timeout→explicit next turn делает in-progress достижимым без двойного submit.
 - Implementation/source/tests/workflows не менялись. Current main **`9f8053057c8beb840c096c0c335e15e582813cfd`**: от `973f808...` только +3 journal rows, без contract/runtime drift.
 - **Следующая — Business-Мира:** назначить отдельный единый bounded correction package по всем трём семьям. До назначения implementation frozen; owner merge blocked, Stage 6 inactive; Task #1/#3 отдельно. Это qualification handoff, не исправление и не whole-feature acceptance.
+
+81. Whole-feature review 7 Block 3 (auth/transport/replay) COMPLETE-CLEAN on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Fresh census covered Better Auth OAuth exact-Owner/source-session/grant lifecycle, refresh/revoke/sign-out/replacement-session behavior, opaque private-GitHub webhook authority, durable registration/claim/replay, unknown reconciliation, status/revalidation, finished-receipt rebind and optional OIDC Actions recovery. New current-task defects 0; external/current-Stage blockers requiring repository correction 0. Tool-level Site scope-upgrade behavior and exposed-edge/pre-auth budget availability remain already-planned Stage-6 external verification (информация не проверена), not correction findings. Overall HOLD remains only WF7-B1-01/02. Next Block 4 tests/fixtures + final cross-stage census; no correction/CI/acceptance yet.
