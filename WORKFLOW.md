@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / HOLD.** Frozen exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Blocks 1–3 retain their recorded results; Block 4 tests/fixtures + final cross-stage census is **not complete**. The prior Block-4/aggregate COMPLETE claim was withdrawn because only a selected static audit had been performed, not the exhaustive test/fixture/reverse-consumer/final-seam census required by current `AGENTS.md`. Confirmed current-task findings remain WF7-B1-01/02; no correction package, independent review or coordinator runtime is allowed yet. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md).
+**ChatGPT-control #399 — FULL WHOLE-PR REVIEW IN PROGRESS / HOLD.** Frozen exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. The earlier four-block COMPLETE interpretation is not used as the whole-review verdict. Fresh semantic Contour R1 (entire read plane) is now **COMPLETE/HOLD** after source/native/projection/revalidation/test/browser census: confirmed current-task findings are **WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04**; future/Stage-6 correction findings 0. This is only the first completed contour of the full #399 review. No correction package, independent review or coordinator runtime is allowed yet. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), продолжить Block 4/4 на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`:** завершить полный changed-test/fixture/workflow census, reverse consumers вне имени `forum-control`, freshness каждого затронутого expectation относительно current contracts, fixture-authority classification, CI/acceptance applicability и финальный A–I seam matrix. Первый/имеющийся finding pass не завершает. Только после фактического покрытия всего Block 4 допускается aggregate correction package. CI/acceptance и Stage 6 остаются заблокированы.
+**Следующая — Мира (ChatGPT-control), full-review Contour R2 на том же frozen #399:** заново полностью проверить write planning / inspections / immutable preparation / all 43 dispatch paths / causal compound+bulk sequencing / native execution / receipts / task progress / expiry-reconciliation. Старый Block-2 CLEAN не принимать как proof; строить current requirement→runtime→test/reverse-consumer matrix и делать полный same-class census. Correction/independent review/CI/acceptance только после завершения всей #399 review. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
@@ -240,3 +240,5 @@ Product discovery завершён до полной концепции-пред
 - **Next — Business-Мира:** affected source/contract/blast-radius review. Current main AGENTS.md §94 mandates independent review before coordinator CI/acceptance for this assembled full-cycle #403; stale correction assignment order does not override it. No merge before all gates pass.
 
 82. Предыдущая запись о COMPLETE Block 4 / Whole-feature review 7 признана недействительной: был выполнен только частичный статический аудит выбранных tests/fixtures/CI surfaces, без полного census всего назначенного Block 4. Статус возвращён в IN PROGRESS/HOLD; WF7-B1-01/02 остаются подтверждёнными, но correction handoff запрещён до завершения полного Block-4 scope.
+
+83. Full whole-PR review restart, Contour R1 (complete read plane) finished on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: 57/57 read tools wired; source/native/projection/revalidation/cursor-limit and direct DB/unit + full 2789-line connected browser evidence checked. Four current-task read findings confirmed: prior WF7-B1-01/02 revalidated; WF7-R1-03 Attention drops native canonical `submittedByUserId`; WF7-R1-04 full Admin History drops native/UI `actorId` + persisted `reason`. Same-class census found no additional read defect; future/Stage6 correction findings 0. This is not a whole-PR verdict. Next fresh contour R2 writes/preflight/preparation/causal/receipt; no correction/runtime yet.
