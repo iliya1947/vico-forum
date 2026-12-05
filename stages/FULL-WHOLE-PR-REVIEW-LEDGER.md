@@ -36,7 +36,7 @@ P0 не содержит проверки корректности реализ�
 | Phase | Status | Evidence |
 | --- | --- | --- |
 | P0 Baseline/inventory | CLOSED | Exact head/base/main + 128-path triple inventory + classification verified; no source verdict |
-| P1 Requirements/SOT | CLOSED | 19 authoritative sources read to EOF; finite detailed requirement inventory recorded; implementation verdict not attempted |
+| P1 Requirements/SOT | CLOSED | 20 authoritative/process sources read to EOF; 337-row finite requirement inventory recorded; implementation verdict not attempted |
 | P2 Dependency topology | OPEN | — |
 | P3 Tool/protocol registry | OPEN | — |
 | P4 Reads | OPEN | — |
@@ -69,6 +69,7 @@ P1 closes **inventory only**. Every requirement below remains `UNVERIFIED` again
 | main | `PROJECT.md` | EOF | project/product baseline |
 | main | `PROJECT_STATE.md` | EOF | factual current state and external boundary |
 | main | `ROADMAP.md` | EOF | Stage/current-vs-Stage6 boundaries |
+| service | `RULES.md` | EOF | local service-PR rules and Stage-6 gate |
 | service | `TASK.md` | EOF | task goal/scope/completion |
 | service | `PLAN.md` | EOF | technical architecture/acceptance |
 | service | `DECISIONS.md` | EOF | active task decisions; D01-D20 apply to #399 |
@@ -90,6 +91,7 @@ External/version-mutable platform assertions referenced by PLAN (OpenAI Site/MCP
 Current AGENTS.md has process priority over stale procedural wording in older task documents. In particular, the independent reviewer must be a non-author for the checked implementation; an old named-reviewer sentence does not override current AGENTS.md.
 
 Source abbreviations:
+- RULES = #400 RULES.md
 - TASK = #400 TASK.md
 - PS = research/product-scope-v1.md
 - UJ = research/user-journey-v1.md
