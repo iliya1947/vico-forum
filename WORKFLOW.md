@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0 CLOSED / P1 NOT STARTED / HOLD.** Implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` подтверждён stable на P0. Current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; ветка #399 расходится с main на 37 main-коммитов при общем merge-base `c49897181388b4a78f8e8248dc6508551df576c4`. Три независимых changed-path inventories совпали: 128/128, без дублей/расхождений. В ledger все 128 paths только inventoried/classified, **0/128 reviewed**. Requirement/functional-chain/reverse-consumer/runtime ledgers после P0 намеренно пусты. Результатов прошлой проверки не существует. Correction handoff, independent review и CI/acceptance заблокированы.
+**ChatGPT-control #399 — FULL REVIEW P0–P1 CLOSED / P2 NOT STARTED / HOLD.** Implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` и current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` оставались stable на закрытии P1. P1 полностью прочитал 20 authoritative/process sources до EOF и сформировал конечный детальный requirement inventory: **337/337 строк inventoried, 337 UNVERIFIED** — это inventory, не verdict реализации. Requirement families покрывают product/UX, reads, writes, task/preflight, auth/delegation, transport, replay/results, domain semantics, DB/migrations, privacy/security, bounds/budgets, verification и Stage-6/excluded boundaries. Старый процессный reviewer-name в `PLAN.md` приведён в соответствие актуальному `AGENTS.md`; это service-doc alignment, не finding #399. Correction handoff, independent review и CI/acceptance заблокированы.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P1 — заново извлечь полный конечный requirement inventory из актуальных source-of-truth и current Stage boundaries. Не начинать P2, пока P1 не закрыт на 100%. Старые PASS/CLEAN/findings/corrections не использовать: результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P2 — построить с нуля конечную архитектурную topology фактической реализации и полный material reverse-consumer inventory по всему repository. Не начинать P3, пока P2 не закрыт на 100%. Результатов прошлой проверки не существует; старые PASS/CLEAN/findings/corrections не использовать.
 
 ## Независимая финальная проверка
 
