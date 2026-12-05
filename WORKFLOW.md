@@ -51,7 +51,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — Ада published aggregate R2-01–R2-03 correction on stable draft #403 `5f4e93397137d3b892f757422d57e3c49a52df59`; one commit / 15 paths. Available author checks complete, isolated 116/116, pinned project/runtime checks unverified. [Author result](stages/user-ai/FINAL-AUTHOR-RESULT.md). **Следующая — Business-Мира:** fresh affected source/contract/blast-radius review, then independent review on unchanged exact head, then coordinator CI/applicable acceptance under current main AGENTS.md. No author SOURCE-CLEAN/PASS; merge blocked.
+1. **User AI / Vico Consultant** — #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59` remains frozen. Ада aggregate R2-01–R2-03 correction = one commit / 15 paths. Business-Мира completed [coordinator review 9](stages/user-ai/FINAL-COORDINATOR-REVIEW-9.md): **SOURCE-CLEAN**, complete affected/same-class pass, 0 open potential findings; full pinned runtime remains unverified and no CI/acceptance was launched. **Следующий — Марк:** independent whole-feature review 3 of complete assembled U1–U6 on this same exact head; report `stages/user-ai/FINAL-INDEPENDENT-REVIEW-3.md`. Only independent clean verdict permits Business-Мира runtime gate under current AGENTS. Merge blocked; Stage 6 inactive.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
