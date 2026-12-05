@@ -197,4 +197,4 @@ All R0 plan items are covered:
 - no already-landed/conflicting product implementation in main-only delta;
 - stale service/branch assumptions identified and either corrected or explicitly bounded.
 
-Final stability recheck of #373 head and current main is required after this evidence file is committed; if either moved, R0 reopens.
+Final stability recheck after committing this evidence: PASS. #373 remains `9206ffe586479c1149f4409e4222490507a78136`; current main remains `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; merge base remains `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`; PR census and ahead/behind counts are unchanged. R0 is closed.
