@@ -23,10 +23,12 @@ Completed:
 - B7 public forum/personal/editor/Help — SOURCE PASS.
 - **B8 attachments/native resources/Blob lifetime — HOLD with 1 new confirmed current-task finding.**
 - **B9 Admin/authz/measures/complaints/Owner/negative states — SOURCE PASS.**
+- **B10 route/action/control census and test validity — HOLD with 1 new confirmed current-task finding.**
 
 Current finding set:
 - **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
 - **B8-F01** — published attachment Blob URLs have no final-consumer lifetime; route unmount/edit removal/Hide leaves obsolete published object URLs alive until whole-runtime dispose.
+- **B10-F01** — Owner Overview Refresh test clicks the visible control but proves only an already-idle router state; it does not prove a new route read or fresh observable snapshot.
 
 B8 also confirmed:
 - real attachment upload/download/validation path;
@@ -42,13 +44,16 @@ B8-F01 is the same lifetime class as R4-F04. The previous R4 correction/review n
 
 B9 source review confirmed the current Admin, authorization, AP-10 measures, Complaints/Attention, exact-Owner profile/deactivation and all delivered Super-admin Monitoring/History boundaries against the current product contracts. No new current-task finding was confirmed. Stage-6 external infrastructure/Google/Owner-binding/runtime work was explicitly excluded as future scope, and the investigated natural-expiry measure-appeal status difference matches production raw-status semantics.
 
+B10 followed the canonical finite review map, not the mistaken prior checkpoint label. The generated route census is 87/87; actual action exports reconcile to 29 inventory entries and 99 independently checked command variants. Visible non-action controls were separately reviewed. One test-validity defect was confirmed: the Owner Overview Refresh click can pass on the pre-existing idle state without proving navigation/revalidation or a fresh rendered snapshot. A same-class scan of direct clicks and submit helpers found no second current instance.
+
 Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`;
-- `stages/WHOLE-FEATURE-COORDINATOR-B9.md`.
+- `stages/WHOLE-FEATURE-COORDINATOR-B9.md`;
+- `stages/WHOLE-FEATURE-COORDINATOR-B10.md`.
 
 No correction is assigned yet. Mira continues all blocks and will hand one complete current-task correction package only after B13.
 
-Next review block: **B10 — localization/translation/storage-failure fidelity.**
+Next review block: **B11 — Browser acceptance and anti-drift source/harness review.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
