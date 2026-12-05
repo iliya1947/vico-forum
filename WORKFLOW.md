@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Block 1 COMPLETE-HOLD.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. После Final correction 11 Мира начала новый fresh A–I review, не ограниченный correction diff. Block 1 (reads/projections/pagination) завершён полностью: **WF7-B1-01 и WF7-B1-02 = 2 CONFIRMED current-task defects**, future/Stage-6 = 0. Correction handoff запрещён до завершения Blocks 2–4. [Block 1 report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation и coordinator runtime frozen.
+**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Block 1 COMPLETE-HOLD.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. После Final correction 11 Мира начала новый fresh A–I review, не ограниченный correction diff. Block 1 (reads/projections/pagination) завершён полностью: **WF7-B1-01 и WF7-B1-02 = 2 CONFIRMED current-task defects**, future/Stage-6 = 0. Correction handoff запрещён до завершения Blocks 2–4. [Block 1 report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation frozen. Coordinator CI/acceptance также blocked: после завершения whole-feature review и последующей correction сначала обязательна независимая проверка того же stable exact head; только затем Мира запускает применимые CI/checks.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), отдельный review-блок 2:** write / preflight / receipt на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Завершить весь блок и same-class census, затем остановиться. Не назначать correction и не запускать CI/acceptance до завершения всех четырёх whole-feature blocks. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control), review Block 2/4:** write / preflight / receipt на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Завершить весь смысловой блок и same-class census, затем зафиксировать результат. Blocks 1–4 — части одного whole-feature review, не отдельные acceptance gates/handoffs. После полного review все confirmed current-task defects передаются одним correction package; после correction Мира повторно проверяет новый head по blast radius, затем обязательна независимая проверка того же head, и только при отсутствии findings Мира запускает CI/acceptance. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
