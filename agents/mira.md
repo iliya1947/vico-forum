@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0 COMPLETE. R1 COMPLETE / PASS (requirements traceability only). R2 not started. No whole-feature verdict yet.**
+State: **R0 COMPLETE. R1 COMPLETE. R2 COMPLETE / PASS (diff census + architecture boundary only). R3 not started. No whole-feature verdict yet.**
 
 Previous B1–B13 material is retained only as historical notes from incomplete/unreliable passes. It is not accepted as complete-review evidence and carries no PASS/HOLD authority for the new review.
 
@@ -58,3 +58,5 @@ Lena/Mark/Leva/Ada STOP. CI/acceptance blocked until the full review order in AG
 R0 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R0.md`. R0 closed on #373 exact `9206ffe586479c1149f4409e4222490507a78136`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`, merge base `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. R1 has not started.
 
 R1 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R1.md`. It maps 163 unique TASK/PLAN/UI-UX preview requirement/boundary IDs to implementation/evidence surfaces and R2–R18 owners; no old B1–B13 verdict was used. Stability recheck retained #373 exact `9206ffe586479c1149f4409e4222490507a78136` and main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. R2 has not started.
+
+R2 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R2.md`. It reconciles 295/295 files (156 added, 136 modified, 3 deleted, +27,722/-3,479), 0 unclassified/duplicate paths; no second product/backend layer or undeclared schema/dependency/product expansion was confirmed. Shared/common production behavior changes are in-scope compatibility changes but remain unproven for production regression safety until R15. R3 has not started.
