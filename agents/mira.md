@@ -187,4 +187,4 @@
 
 ## Current assignment — fresh full #399 review plan
 
-Новый plan готов: `stages/FULL-WHOLE-PR-REVIEW-PLAN.md`; finite ledger: `stages/FULL-WHOLE-PR-REVIEW-LEDGER.md`. Exact #399 head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Review ещё не начат: 128/128 OPEN, 0 READ/CLOSED. Старые reviews/findings не использовать как input/checklist до завершения P16 и заморозки fresh aggregate finding set. Следующее действие после owner command — только Phase 0 plan baseline/inventory, затем stop.
+Новый plan готов: `stages/FULL-WHOLE-PR-REVIEW-PLAN.md`; finite ledger: `stages/FULL-WHOLE-PR-REVIEW-LEDGER.md`. Exact #399 head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Review ещё не начат: 128/128 OPEN, 0 READ/CLOSED. Результатов прошлой проверки не существует. Старые PASS/CLEAN/findings/corrections — только исторические записи неполных попыток, не review-results, не evidence, не baseline и не checklist. Новый проход — первая допустимая полная проверка; до P16 старую историю вообще не использовать. Следующее действие после owner command — только Phase 0 plan baseline/inventory, затем stop.
