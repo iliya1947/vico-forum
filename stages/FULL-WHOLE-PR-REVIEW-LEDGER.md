@@ -39,7 +39,7 @@ P0 не содержит проверки корректности реализ�
 | P1 Requirements/SOT | CLOSED | 20 authoritative/process sources read to EOF; 337-row finite requirement inventory recorded; implementation verdict not attempted |
 | P2 Dependency topology | CLOSED | 128/128 paths mapped; 48/48 modified paths disposed; 33 reverse-consumer seam groups; 57/43/43 registry topology |
 | P3 Tool/protocol registry | CLOSED | 146-tool closed registry audited; set parity clean; 2 systemic current-task schema-contract findings (P3-F01/F02) retained for aggregate P16 |
-| P4 Reads | OPEN | — |
+| P4 Reads | CLOSED | 57/57 read tools audited end-to-end; 2 systemic current-task findings (P4-F01 semantic projection loss; P4-F02 unrecoverable Data-monitor truncation) retained for aggregate P16 |
 | P5 Inspection/preparation | OPEN | — |
 | P6 Canonical writes | OPEN | — |
 | P7 Task/replay/receipts | OPEN | — |
@@ -794,6 +794,48 @@ P3 is a source review of the model-facing protocol on exact implementation head 
 3. Registry/dispatcher census found no second dispatcher, no unregistered executable operation and no registered operation lacking a dispatcher.
 4. P3 has no remaining mandatory unchecked registry/protocol surface. Semantic reader/writer/auth/transport behavior intentionally remains assigned to P4–P12.
 
+
+## 6B. P4 read-surface evidence
+
+P4 reviews the complete current read registry on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: schema/admission → canonical reader → native/DB source → projection → pagination/cursor/bounds → degraded/negative/privacy semantics. No P5/P6 conclusions are imported.
+
+### P4 finite 57/57 census
+
+| Group | Count | Exact tool names | P4 result |
+| --- | ---: | --- | --- |
+| Forum / structure / hidden / Attention | 17 | `list_categories`, `read_category`, `read_section`, `list_section_topics`, `search_topics`, `list_structure_destinations`, `read_topic_move_context`, `read_topic`, `read_post_revisions`, `list_hidden_topics`, `list_hidden_posts`, `inspect_hidden_topic`, `inspect_hidden_post`, `read_hidden_post_revisions`, `read_hidden_attachment`, `read_attention_signals`, `read_attention_security` | Source chain complete; no confirmed P4 defect |
+| Users / authorization / measures / Owner private profile | 8 | `list_users`, `read_user_profile`, `read_user_authorization`, `read_user_measures`, `list_measures`, `read_measure`, `read_role`, `read_owner_user_private_profile` | Source chain complete; **P4-F01** in `read_user_authorization` |
+| Complaints | 12 | `list_complaint_cases`, `read_complaint_triage`, `read_complaint_review`, `read_complaint_context`, `read_complaint_evidence`, `list_resolved_complaints`, `read_complaint_history`, `list_pending_complaint_appeals`, `read_complaint_appeal`, `read_complaint_appeal_context`, `read_complaint_appeal_evidence`, `read_complaint_priority_settings` | Source chain complete; no confirmed P4 defect |
+| Admin History / Super-admin / 13 monitor endpoints incl. Infrastructure / scoped History / Event log / Settings | 20 | `read_admin_overview`, `read_admin_history`, `read_super_admin_overview`, `read_monitor_system`, `read_monitor_accounts`, `read_monitor_security`, `read_monitor_forum`, `read_monitor_localization`, `read_monitor_notifications`, `read_monitor_files`, `read_monitor_administration`, `read_monitor_moderation`, `read_monitor_background`, `read_monitor_data`, `read_monitor_integrations`, `read_monitor_infrastructure`, `read_owner_history`, `read_owner_event_log`, `read_registration_settings`, `read_authorization_settings` | Source chain complete; **P4-F01** in `read_admin_history`, **P4-F02** in `read_monitor_data` |
+
+Registry comparison: **57 registry names / 57 covered / 0 missing / 0 extra / 0 duplicate**.
+
+### P4 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P4-E01 | Current read admission | Every canonical read is bound to the configured Owner at the control-reader boundary; per-resource Admin/visibility/History/authorization/measure/Complaint permissions are rechecked where the underlying canonical read requires them. |
+| P4-E02 | Mutable-result release | All mutable/resource reads except the explicit observation-reader set are freshly revalidated before a retained result is released. A concurrent mixed snapshot is therefore withheld as stale/unavailable rather than silently published. |
+| P4-E03 | Cursor/filter binding | Opaque cursors are MAC-bound to tool + current grant + non-cursor arguments. Native keysets/page numbers were traced for Forum, hidden queues, measures, Complaints, Admin History, Owner History and private sessions/history. |
+| P4-E04 | Native bounds | List readers use native bounded pages/lookahead. Topic continuation binds post identity, revision and visibility; oversized topic projection retries from the same native position with a smaller page. Complaint/Attention/measure native page ceilings report partial/page-limit state instead of fabricating completion. |
+| P4-E05 | Hidden/public separation | Ordinary topic/search/history paths suppress hidden resources; hidden inspection is a separate visibility-management reader and older hidden post text additionally rechecks post-history permission. Public hidden posts remain identity/order tombstones without body/author/revision/attachment leakage. |
+| P4-E06 | Complaints privacy | Reporter/appellant structured identity is released only under the separate identity-read capability. Evidence storage object keys stay inside the repository; tool projections expose bounded metadata/canonical protected paths only. |
+| P4-E07 | Owner private profile | Exact bound Owner is the only actor that can reach the account/session/history reader. Projection exposes email/method/session/history facts but not password hashes, bearer/session tokens, OAuth tokens or provider secrets. Session and History continuations are combined into one scope-bound outer cursor without re-emitting an exhausted stream. |
+| P4-E08 | Monitoring provenance | System/Accounts/Security/Forum/Localization/Notifications/Files/Administration/Moderation/Background/Data/Integrations sources were traced to fixed server-owned DTOs/native SQL. Monitoring reads do not invoke providers, schedulers, cleanup or domain writes; passive observation recording remains the existing monitoring-reader behavior. |
+| P4-E09 | Monitoring degraded semantics | Classified source failures become unavailable/partial/incompatible/degraded facts. Super-admin Overview keeps source statuses; Infrastructure is explicit `placeholder` + partial and does not become live Cloudflare/Neon/deploy control. |
+| P4-E10 | Closed projection/privacy census | `projectRead` is allowlist-based and rejects oversized addressable structure; descriptive text alone may be shortened. Same-class field-loss census found **P4-F01**; generic secret/object-key leakage was not found. |
+| P4-E11 | Monitor truncation census | All monitor endpoints were checked against the shared 200-scalar flattening limit. Core fixed monitor state fits before the cap except Data: its first real monitor alone requires more than the limit, producing **P4-F02**. |
+| P4-E12 | Data hard-cap proof | Real `data.application` has 10 fixed application checks and 69 check-value scalars. Its snapshot contributes 93 scalar fields and the parallel `checks` representation 119; with monitor metadata this is 218 visit scalars, while 6 key/recording slots are pre-reserved across the three Data monitors. The 200 limit is therefore reached inside the first monitor before compatibility/retention current values can be visited. There is no Data-monitor continuation input. |
+
+### P4 same-class census
+
+1. Canonical DTO → tool projection field preservation was checked across all 57 reads. Confirmed required semantic losses are limited to the instances in P4-F01; cosmetic/public fields not required for administrative state remain subject to intentional minimization.
+2. Pagination/cursor census covered every list/page/continuation path in the 57-tool registry; no second confirmed P4 pagination defect was found.
+3. Monitoring truncation was checked across every monitor endpoint. Data is the confirmed current defect because mandatory compatibility/retention state is behind the hard cap with no continuation; other monitor tools retain their core fixed monitor values before any optional/supplemental late material can hit the cap.
+4. Privacy census covered public-vs-hidden content, Complaint identity/evidence, exact-Owner account/session/history, Admin History, Owner History and monitoring DTOs. No additional P4 leak was confirmed.
+5. P4 has no remaining mandatory unchecked read tool. P11/P12 may independently revisit cross-cutting security/budget concerns, but they do not leave P4 source coverage open.
+
+
 ## 7. Findings
 
 ### P3-F01 — CURRENT-TASK DEFECT — published input schemas are broader than protocol admission
@@ -831,6 +873,41 @@ Confirmed same-class instances:
 **Current-stage qualification:** this is the repository's published tool contract; live external activation is irrelevant.
 
 Результатов прошлой проверки не существует; findings выше получены только текущим P3 проходом.
+
+
+### P4-F01 — CURRENT-TASK DEFECT — canonical read semantics are dropped from model-facing projections
+
+**Class:** current #399 repository defect; not future groundwork and not Stage 6.
+
+Confirmed same-class instances:
+
+1. **`read_user_authorization` drops bound-Owner authority source.** The canonical authorization repository returns `authoritySource: "owner"` for the server-bound Owner and the canonical profile UI explicitly renders the Owner-effective-authority note from that field. The forum-control projection omits `authoritySource`, while still returning raw role/grants/overrides plus Owner-expanded effective permissions. The model therefore cannot distinguish permissions derived from the server-bound Owner source from permissions derived from ordinary stored authorization configuration. This violates the required raw-vs-effective/Owner-authority semantics of READ-012.
+2. **`read_admin_history` drops canonical actor identity and stored reason.** `AdminHistoryEvent` contains `actorId` and optional `reason`; the canonical Admin History UI renders both. The control reader maps only `actorLabel` plus action/target/context and the projection has no `actorId` or `reason`. Labels are not stable unique actor identity, and reasons are material for visibility/measure History. The model-facing “ordinary Admin History” is therefore semantically incomplete.
+
+**Impact:** the read channel can return a structurally valid response that omits facts required to interpret canonical authorization/History correctly. This is not merely display reduction: it can make the same current state appear to have a different authority source or lose the recorded explanation for an administrative action.
+
+### P4-F02 — CURRENT-TASK DEFECT — Data Monitoring hard cap permanently hides required current state
+
+**Class:** current #399 repository defect; not future groundwork and not Stage 6.
+
+**Fact:** `read_monitor_data` feeds the complete `OwnerDataCurrent` object into the shared `flattenMonitors` 200-scalar cap and has no cursor/continuation.
+
+The real fixed `data.application` monitor already exceeds that cap before traversal can reach the current values of `data.compatibility` or `data.retention`:
+
+- 10 fixed application checks;
+- 69 check-specific source fields;
+- 93 scalar fields in the monitor's aggregated `values`;
+- 119 scalar fields in its parallel `checks` representation;
+- 218 visit scalars for that first monitor excluding its pre-reserved key/recording fields;
+- 6 key/recording fields are pre-reserved across all three Data monitors;
+- shared output limit = 200 measures.
+
+The traversal therefore becomes partial while still inside `data.application`. Later monitor identities/recording qualifiers are pre-reserved, but their actual compatibility/retention current values are not reachable; `compiledExpectedMigration` / `deployedMigration: "unchecked"` are also later in the DTO. Because the tool accepts no cursor, the omitted current state cannot be retrieved by continuing the same read.
+
+**Impact:** a tool explicitly required to expose Data Monitoring cannot actually provide the required compatibility/retention/unchecked state in a valid real source shape. Returning `coverage: "partial"` is truthful about truncation but does not make the missing required state obtainable. This violates READ-032 / the PLAN requirement to expose all realized Monitoring areas with honest current state.
+
+Результатов прошлой проверки не существует; P4 findings получены только текущим first proper P4 pass.
+
 
 ## 8. Closure rule
 
