@@ -429,3 +429,130 @@ Baseline: frozen #399 **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**, current ma
 New current-task findings: **0**. Existing whole-review HOLD remains the four R1 read findings: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04.
 
 This is still not a whole-#399 verdict. The next bounded contour is R4: complete changed-test / fixture / workflow / CI-surface census plus final cross-stage A–I seam matrix and test-freshness/reverse-consumer audit. No correction handoff, independent review or coordinator CI/acceptance before R4 closure.
+
+## Full-review restart — Contour R4: tests / fixtures / workflows / CI + final A–I seams — COMPLETE / HOLD
+
+Baseline remained frozen throughout this contour: #399 **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**, base **`c49897181388b4a78f8e8248dc6508551df576c4`**, current main **`315452ac9dfa53d2b7a9f1bc154108f035f01d5c`**. Current `AGENTS.md`, service route, `PROJECT.md`, `PROJECT_STATE.md`, accepted `PLAN.md` and product scope were reread before closure. No implementation or runtime action was performed.
+
+### Exact changed-surface census
+
+GitHub compare reports **568 commits / 128 changed paths** on the frozen PR slice.
+
+- **35 changed test/browser/fixture paths** were enumerated and classified.
+- **2 changed workflows**: `forum-control-browser.yml` and inert `forum-control-recovery.yml`.
+- **2 changed CI/runtime privilege scripts**, plus the changed production schema manifest.
+- **15 migration/meta paths** for 0079–0085 and Drizzle metadata/journal.
+- package/lock pin Better Auth + OAuth Provider to **1.7.7**.
+- The frozen repository tree is complete (`truncated=false`): **1340 blobs / 37 workflows / 489 test-ish paths**.
+
+Because the entire `app/forum-control/*` production surface is new relative to the PR base, any static test import of that new surface must itself be in the PR diff. The changed-test import census therefore covers all direct test reverse-consumers, including non-`forum-control` filenames such as `forum-admin-history.test.ts` and `sa02-owner-history.test.ts`. Production reverse-consumers outside that directory were also traced through `app/auth/auth.server.ts`, `app/auth/session-write-guard.ts` and `workers/app.ts`; their auth/ingress behavior was independently closed in R3.
+
+### Changed test and fixture families
+
+1. **Closed contracts / read projections**
+   - `delegation-admission.test.ts`, `github-transport.test.ts`, `inspection-tool-contract.test.ts`, `write-tool-contract.test.ts`;
+   - `stage-c-contract.test.ts`, `stage-e-contract.test.ts`, `stage-g-contract.test.ts`, `stage-h-contract.test.ts`, `stage-i-contract.test.ts`.
+2. **Native / PostgreSQL integration and parity**
+   - `forum-admin-history.test.ts`;
+   - OAuth, Stage G parity/full, Stage H and Stage I DB suites;
+   - Help Attention, post-history lifecycle, structure foundation, migrations, SA02 Owner History, SA07 Data monitoring and user-measure reader.
+3. **MCP / OAuth / wait fixtures**
+   - local MCP, OAuth wrapper, Project-instruction template and bounded synchronous wait adapter + tests.
+4. **Connected browser support**
+   - full 2789-line `check.py`, config, OAuth budget reset, seed, local Worker entry, pinned MCP ListTools schema and its upstream license.
+
+### Test-freshness result
+
+The four R1 defects are **not contradicted by authoritative native tests**. The opposite is true: native tests prove that the source data exist and the model-facing layer loses them.
+
+- **WF7-B1-01:** native post-history lifecycle explicitly requires revision `authorId`, `authorName` and deleted-author marker. Stage-C instead supplies Forum topic/post `authorId` and explicitly expects that identity to be removed from `read_topic`; its revision/model assertions do not require the protected revision author identity.
+- **WF7-B1-02:** the Stage-G targeted authorization integration test exercises an ordinary target's raw role/assignment but contains **no `authoritySource` assertion** and does not exercise the exact-Owner targeted authority marker.
+- **WF7-R1-03:** native Help Attention tests explicitly require `submittedByUserId` for real signal/appeal records. Stage-C supplies that field and explicitly expects it removed from the model-facing Attention projection.
+- **WF7-R1-04:** native Admin History tests explicitly exercise `actorId` and persisted semantic `reason`. Stage-C deliberately supplies `reason` and expects it removed; it has no model-facing `actorId` coverage for History.
+
+The connected Chromium suite positively invokes every discovered canonical reader, but it contains **no assertions for `authorId`, `authoritySource`, `submittedByUserId` or History `actorId`**. Therefore a green connected run cannot disprove any of these four findings.
+
+No second stale expectation class was confirmed:
+- R2 write/manifest/receipt tests still match the accepted write contracts and canonical native writers.
+- R3 OAuth/private-GitHub/replay/recovery tests match the accepted trust model.
+- pagination/result-limit/monitor tests that were revisited in R1 remain aligned with current bounded contracts.
+- direct schema/ACL tests reflect 0079–0085 rather than an obsolete deployment state.
+
+The correction for the four confirmed read defects must update both production projections/schemas and the stale/missing model-facing tests above; otherwise green evidence would continue protecting or ignoring the wrong behavior.
+
+### Fixture-authority census
+
+No test-only seam was found that can falsely prove a canonical domain success.
+
+- Disconnected MCP fixture writes always return **`unavailable / local-fixture-no-domain-effect`** and explicitly state that they never mutate forum data or GitHub.
+- The connected MCP path delegates to the actual local ingress.
+- `worker-entry.ts` is explicitly local-only and uses the real `createApplication`, real Better Auth runtime, real forum-control ingress and real native web routes against a disposable PostgreSQL database.
+- Direct SQL in browser/DB fixtures is used for seed, fault injection, counter reset, retained-state observation or deliberately impossible/native edge setup. Positive domain-effect evidence uses canonical writers/services.
+- Stage-E manual manifests attack immutable-selector/causal invariants; they are not treated as end-to-end proof of successful canonical preparation.
+- GitHub and Actions are locally reproduced external seams, but cryptographic/identity/admission verification is the real backend implementation; no forum credential or command argument is granted to the recovery workflow.
+- The pinned MCP schema validates transport descriptor shape only and is not used as product-semantic proof.
+
+### Workflow / CI applicability census
+
+All **37 workflows** on the frozen tree were classified.
+
+**Current PR test gates**
+- Main `CI`: no path filter; one-shot `run:ci` / explicit dispatch. It covers migration history/metadata, schema manifest, runtime privileges, lint/typecheck/unit, builds and PostgreSQL integration/Worker checks.
+- Exactly **21 path-applicable connected/browser workflows** match the #399 diff and use `pull_request: labeled` with `run:acceptance`: AP10, AUTH-02b, AUTH-05, Forum-control, Forum-structure, Personal-filters, SA01, SA03, SA04-J12/K5/L3/M2/N/S, SA05, SA06, SA07, SA08, Topic-bookmarks, Topic-title, Topic-watch.
+- `manual-pr-test-controls.yml` only manages the one-shot labels.
+
+**Not current PR acceptance**
+- `forum-control-recovery.yml` is the inert `workflow_dispatch` Stage-6 recovery template, not a `run:acceptance` job.
+- all production DB/credential/runtime/rollout workflows are manual `workflow_dispatch` and main/production gated;
+- UI preview is push/dispatch scoped to UI branches/main;
+- Codex service bridge is issue-comment scoped to its own service channel.
+
+The changed production schema manifest targets **0085** and contains all ten forum-control/OAuth relations: three `forum_control_*` plus seven `oauth_*`. Runtime privilege contracts/probes include the exact forum-control relations/locks, deny localization-role access and deny web-runtime registration/grant deletion or unused client-assertion access.
+
+No CI/acceptance was run here because open current-task defects make that gate premature.
+
+### Final A–I seam matrix
+
+| Stage | R4 aggregate review state | Evidence / remaining issue |
+| --- | --- | --- |
+| A — private connection/tools | CLEAN in repository scope | exact Owner/source-session OAuth, scopes/revoke, closed MCP schemas and Project policy; real published ChatGPT connection remains Stage 6 |
+| B — GitHub/Worker one protected read | CLEAN in repository scope | durable register → opaque App comment → verified webhook → one claim → verified receipt; default production ingress disabled |
+| C — all reads/preflight | **HOLD** | closed reader/preflight/pagination machinery is present, but four current read-projection defects remain: WF7-B1-01/02, WF7-R1-03/04 |
+| D — canonical single write/receipt | CLEAN in source/test review | native Pin/Unpin, transactional History+receipt, duplicate/stale/unknown boundaries |
+| E — compound/bulk | CLEAN in source/test review | immutable manifests, causal reducers, strict per-target sequencing, independent bulk continuation |
+| F — Forum/Help/structure/Move | write plane CLEAN; read seam affected by C | all 25 writes reviewed; Forum author identity and Attention identity findings cross this user-visible family |
+| G — Authorization/Settings/Account | write plane CLEAN; read seam affected by C | all 13 writes/parity/ABA reviewed; targeted Owner `authoritySource` remains missing |
+| H — Complaints | CLEAN in reviewed source/test scope | all 5 writes, native notifications/History/evidence/stale/ABA/replay; no R4 defect |
+| I — reserve/general closeout | CLEAN in repository source/test scope | budgets, one-shot OIDC recovery, dispatch-ACK loss, scope recheck, schema/ACL gates; live platform/deployment remains Stage 6 |
+
+### Verification that remains runtime-only
+
+These are **not pre-granted PASS** and were not executed in this review:
+
+1. After correction + independent non-author source review on one stable exact head: coordinator Main CI including pinned typecheck/unit/DB/schema/privilege/build/Worker checks.
+2. Only after CI success: the **21 applicable acceptance workflows** on that same exact head, especially Forum-control built-Worker/PostgreSQL17/Chromium.
+3. Conversational explain → explicit confirm → dispatch behavior in the actual ChatGPT Project/Site integration cannot be proven by repository tests alone.
+4. Stage 6 only, after separate Owner permission: real ChatGPT Site/plugin OAuth callback/client permissions and UI behavior, real Owner binding, GitHub App/private inbox/webhook/Actions credentials, deployed Worker/Hyperdrive/ACL, actual free-tier/budget behavior and production smoke. **Информация не проверена** until that external acceptance.
+
+### Contour R4 verdict
+
+**Changed tests / fixtures / workflows / CI surface / reverse consumers / final A–I seam census = COMPLETE / HOLD.**
+
+New current-task product defects found in R4: **0**. New future/Stage-6 correction findings: **0**.
+
+R4 confirms that the existing test suite has stale/missing expectations tied to the already confirmed four R1 findings; those are correction requirements for the same defects, not four additional defect families.
+
+## Whole-PR review 7 restart — aggregate verdict
+
+The fresh restart is now **COMPLETE / HOLD** on frozen #399 **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**.
+
+- R1 Reads: COMPLETE / HOLD — **4 current-task findings**.
+- R2 Writes: COMPLETE / CLEAN — 0 new findings.
+- R3 Auth/transport/replay/recovery: COMPLETE / CLEAN — 0 new findings.
+- R4 Tests/fixtures/workflows/CI + A–I seams: COMPLETE / HOLD — 0 new product findings; stale/missing test evidence mapped to the R1 findings.
+- **Aggregate current-task defects: 4**: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04.
+- Confirmed future/Stage-6 correction findings: **0**.
+- Stage-6 live checks remain external verification, not current correction findings.
+- Coordinator CI/acceptance remains blocked.
+
+The next step is a **separate aggregate correction package for exactly these four current-task defects and their stale/missing tests**. It is intentionally not created in this R4 subtask.
