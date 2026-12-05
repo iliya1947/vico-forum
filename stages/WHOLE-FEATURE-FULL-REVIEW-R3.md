@@ -330,4 +330,4 @@ Intentional fail-closed future change cases such as introducing a currently unsu
 
 R3 source scope is complete on exact #373 head `9206ffe586479c1149f4409e4222490507a78136`.
 
-Before marking the block closed in workflow, perform a post-record stability check of #373 and current main. Any implementation-head movement reopens R3.
+Post-record stability check: **PASS**. Evidence file re-read contains 87 route rows / 87 unique IDs with no duplicates. #373 remains `9206ffe586479c1149f4409e4222490507a78136`; current main remains `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. No implementation-head movement occurred. **R3 is closed.**
