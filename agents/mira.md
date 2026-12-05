@@ -8,15 +8,18 @@ Current main:
 
 State: **Mira whole-feature review ACTIVE.**
 
-Developer explicitly corrected the earlier premature independent-review handoff. The prior R4-C01 source/blast PASS covers only that correction and its blast radius; it is not a whole-feature coordinator PASS.
+Completed:
+- baseline / finite B1–B13 coverage map;
+- **B1 generated routes, imports and Framework adaptation — SOURCE PASS, current-task findings 0.**
 
-Block 1 completed:
-- authoritative baseline/source-of-truth read;
-- current-main drift classified as process-only;
-- complete PR census: 295 files, 250 commits, +27,722/-3,479;
-- route/action census: 87 route IDs, 29 action entries, 99 command variants;
-- finite B1–B13 review map recorded in `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`.
+B1 checked route generation/registry, route export fail-closed boundary, Framework component/ErrorBoundary props, current clientAction/server middleware call sites, client/server delegation, root/document/meta behavior and browser-safe import graph.
 
-Next: B1 generated routes, imports and framework adaptation.
+Historical exact `3f3d739e...` was independently verified to have successful full `checks`, including P0/P1/final preview builds. Only unchanged surfaces reuse that execution evidence; current B1 changes were source-reviewed and current-head execution is not claimed.
 
-Mark remains STOP until complete Mira whole-feature PASS. CI/acceptance remains blocked until later independent PASS per current AGENTS.md.
+Reports:
+- `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B1.md`
+
+Next: B2 URL/navigation/Pages codec/history.
+
+Mark remains STOP. CI/acceptance remains blocked until completed Mira review → independent PASS.
