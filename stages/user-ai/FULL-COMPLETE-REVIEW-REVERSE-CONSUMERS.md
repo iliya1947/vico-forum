@@ -414,9 +414,9 @@ These chains cover structural DTO flow in addition to named-import census. A str
 - inference reservation: `reserve(ProviderReservation)`;
 - physical-dispatch authority CAS: `startDispatch(...)`;
 - settlement/reconciliation: `complete(...)`;
-- bounded removal of completed expired attempt rows occurs in the account maintenance path while unresolved/armed rows remain fenced.
+- bounded removal of expired **completed** attempt rows: public `WorkersAiAdmissionStore.cleanup(limit)`; unresolved rows are excluded by its SQL predicate.
 
-The request-local production adapter `createHyperdriveUserAiAdmission(...)` opens the DB connection per operation and exposes exactly those methods to `WorkersAiProvider`. DDL/constraints/indexes are in `drizzle/0080_workers_ai_admission.sql`.
+The request-local production adapter `createHyperdriveUserAiAdmission(...)` opens the DB connection per operation and exposes `observeTurn/beginTurn/endTurn/reserve/startDispatch/complete` to `WorkersAiProvider`. It does **not** expose `cleanup(limit)`. Exact-head consumer census finds `WorkersAiAdmissionStore.cleanup` calls only in database tests; no production cleanup caller exists on this frozen head. This is a factual reverse-consumer result, not a defect/non-defect verdict. DDL/constraints/indexes are in `drizzle/0080_workers_ai_admission.sql`.
 
 ### Forum retrieval index table
 
