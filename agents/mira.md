@@ -15,16 +15,17 @@ Completed:
 - B3 — SOURCE PASS;
 - B4 — SOURCE PASS;
 - B5 — SOURCE PASS;
-- **B6 — SOURCE PASS, 0 new findings.**
+- B6 — SOURCE PASS;
+- **B7 — SOURCE PASS, 0 new findings.**
 
 Current finding:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
 
-B6 checked signup/signin/out, Google existing/new/link/unlink, verification/resend, reset/create/change password, session revocation, two-phase email change, all five mail purposes, accepted/non-accepted delivery, proof scrub/controller privacy, locale/privacy settings and Owner registration policy.
+B7 checked public discovery, topic/Help creation, reply/quote/edit/title, Watch/Bookmark/Mute/Block/read state, private personal lists, notifications/presence/profile, Help signals/duplicate/appeal/solved/best-answer, source locale, translation presentation and generation.
 
-PR-wide proof-helper census confirms browser P3/controller does not consume P2 proof helpers; only accepted validated mail becomes an opaque controller entry.
+A production-repository parity spot check covered hidden-post unread semantics, retained Bookmark/Mute rows and Help recommendation semantics.
 
-Unchanged auth/settings core reuses executed R4 evidence. Current generalized mail/verify correction is source-reviewed only and awaits later current-head runtime acceptance.
+B7 core is unchanged from executed R4 `806f5454...`, whose relevant checks succeeded. Later forum implementation changes are attachment URL/lifetime only and belong to B8. Fresh current-head runtime execution is still blocked by the review order.
 
 Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
@@ -34,7 +35,8 @@ Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B5.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B6.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B7.md`
 
-Next: B7 public forum/personal/editor/Help.
+Next: B8 attachments/native resources/Blob lifetime.
 
 Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
