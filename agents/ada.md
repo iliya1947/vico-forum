@@ -1183,3 +1183,6 @@ Business-Мира final checkpoint: **PASS** on #416 exact `d824b8fa85de9d9eeeb6
 2. U6 is now unblocked and belongs to Business-Лёва under the existing owner instruction.
 3. #416 remains intermediate stacked draft/no merge.
 
+## User AI R2 aggregate correction — author handoff 05.12.2026
+
+R2-01–R2-03 corrected together in draft #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`. 15 paths, one aggregate commit. 116/116 isolated checks, project/runtime checks unverified. No CI/acceptance launched. See stages/user-ai/FINAL-AUTHOR-RESULT.md and WORKFLOW.md. Next Business-Мира on exact head, then independent reviewer, then coordinator runtime per current AGENTS.md. Do not continue without reassignment.
