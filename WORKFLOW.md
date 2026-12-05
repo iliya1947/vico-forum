@@ -1,4 +1,4 @@
-# WORKFLOW.md — Mira whole-feature review requires revalidation
+# WORKFLOW.md — Mira full whole-feature review plan prepared
 
 Implementation #373 open/draft, stable exact:
 **`9206ffe586479c1149f4409e4222490507a78136`**
@@ -12,7 +12,7 @@ The previously recorded B1–B13 completion is not accepted as a fresh Mira veri
 
 ## Current checkpoint
 
-**Mira — whole-feature review REVALIDATION ACTIVE / no correction handoff.**
+**Mira — NEW FULL REVIEW PLAN PREPARED / execution not started.**
 
 Completed:
 - Block 1 baseline + finite B1–B13 coverage map — PASS.
@@ -70,7 +70,7 @@ Canonical records now include:
 
 The existing consolidated correction package is **not assigned**. Its findings remain provisional until Mira completes the required fresh whole-feature verification in the current review session.
 
-Next step: Mira performs the required complete whole-feature verification before any correction handoff. No implementer is READY.
+Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` from R0 through R18 on one stable exact head. Previous B1–B13 verdicts are historical evidence only and do not satisfy the new plan. No correction handoff before the full pass completes. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
