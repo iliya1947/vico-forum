@@ -11,32 +11,27 @@ State: **Mira whole-feature review ACTIVE.**
 Completed:
 - baseline / finite B1–B13 coverage;
 - B1 — SOURCE PASS;
-- B2 — HOLD, 1 confirmed current-task finding;
+- B2 — HOLD, B2-F01;
 - B3 — SOURCE PASS;
 - B4 — SOURCE PASS;
 - B5 — SOURCE PASS;
 - B6 — SOURCE PASS;
-- **B7 — SOURCE PASS, 0 new findings.**
+- B7 — SOURCE PASS;
+- **B8 — HOLD, B8-F01.**
 
-Current finding:
+Current findings:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
+- **B8-F01:** published attachment Blob URLs remain alive after route/presentation replacement, edit removal or Hide because only draft refs have consumer leases.
 
-B7 checked public discovery, topic/Help creation, reply/quote/edit/title, Watch/Bookmark/Mute/Block/read state, private personal lists, notifications/presence/profile, Help signals/duplicate/appeal/solved/best-answer, source locale, translation presentation and generation.
+B8 verified upload/cancel/publication, XHR, draft lifetime, MIME/modes, hidden attachment resource, protected complaint evidence, connected bucket/range state and reset/dispose.
 
-A production-repository parity spot check covered hidden-post unread semantics, retained Bookmark/Mute rows and Help recommendation semantics.
+B8-F01 repeats the R4-F04 lifetime class. It existed before R4; the correction added draft-only lifetime and the previous coordinator review accepted unchanged published caching without same-class census. This is logged in AGENT_ERRORS and the review method is expanded to every reference kind/mode/lifecycle transition.
 
-B7 core is unchanged from executed R4 `806f5454...`, whose relevant checks succeeded. Later forum implementation changes are attachment URL/lifetime only and belong to B8. Fresh current-head runtime execution is still blocked by the review order.
+Report:
+- `stages/WHOLE-FEATURE-COORDINATOR-B8.md`
 
-Reports:
-- `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B1.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B2.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B3.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B5.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B6.md`
-- `stages/WHOLE-FEATURE-COORDINATOR-B7.md`
+Fresh current-head runtime execution remains blocked by review order.
 
-Next: B8 attachments/native resources/Blob lifetime.
+Next: B9 Admin/authz/measures/complaints/Owner/negative states.
 
 Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
