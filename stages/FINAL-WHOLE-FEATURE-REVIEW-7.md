@@ -346,3 +346,86 @@ Baseline: frozen #399 **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**, current ma
 New current-task findings: **0**. Existing whole-review HOLD remains the four R1 read findings: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04.
 
 This is not a whole-#399 verdict. The next fresh contour is R3: auth / OAuth delegation / private GitHub transport / replay / recovery / trust boundaries, reviewed from current source and evidence rather than inheriting the former Block-3 CLEAN claim. No correction handoff, independent review or coordinator CI/acceptance yet.
+
+## Full-review restart — Contour R3: auth / OAuth / private transport / replay / recovery — COMPLETE / CLEAN
+
+Baseline: frozen #399 **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**, current main **`315452ac9dfa53d2b7a9f1bc154108f035f01d5c`**. Current `AGENTS.md`, service `RULES.md`/`STRUCTURE.md`/`TASK.md`/`WORKFLOW.md`, `PROJECT.md`, `PROJECT_STATE.md`, accepted `PLAN.md` and `docs/auth/AUTHORIZATION.md` were reread before this contour. The former Block-3 CLEAN claim was not used as proof.
+
+### Authority model checked
+
+1. Two independent gates remain mandatory:
+   - a live Better Auth / OAuth delegation belonging to the exact server-bound Owner, exact source session, exact client/resource/repository and required scope;
+   - a trusted private-GitHub request delivery that resolves only an already persisted opaque request reference.
+2. Neither GitHub body text, MCP arguments, ChatGPT/model identity, email, role label, comment author text nor a replacement login can become command authority.
+3. Conversation confirmation remains outside the server authority model exactly as accepted: the server proves delegated identity/scope and immutable command coordinates, not whether the model saw the phrase `да, подтверждаю`.
+
+### OAuth / delegation lifecycle
+
+- The repository is pinned to Better Auth / OAuth Provider **1.7.7** in both `package.json` and `pnpm-lock.yaml`.
+- Authorization code + PKCE S256, exact client/resource linkage, exact redirect, Owner consent, AccountState and source-session admission were traced through the actual Better Auth adapter persistence seam.
+- Forum-control authorization-code verification, consent persistence, token insertion and provider-token revocation are intercepted inside the same `AuthLifecycleTransaction`; they are not detached helpers.
+- Code exchange can create one persisted forum-control grant only for the live exact Owner session. Refresh cannot create or revive a grant and cannot exceed the persisted grant scope.
+- Native token introspection is followed by repository admission of the exact opaque access token to the persisted grant. Claims are checked for exact issuer, one exact audience/resource, client ID, Owner subject, original session ID, Bearer token type, expiry and requested scope.
+- Refresh rotation retains the original source-session identity. Grant revocation is one-way; source-session deletion/sign-out, AccountState deactivation, Owner binding drift, client/resource/repository drift or grant revocation fail closed.
+- A replacement Owner session cannot revive the old delegation or unfinished work.
+
+### Private GitHub trust boundary
+
+- GitHub request/receipt envelopes contain exactly `version/kind/ref/requestId`; serialization projects only those fields even when a runtime caller supplies extras.
+- Request webhook admission verifies HMAC over the exact raw body, exact `issue_comment/created`, private repository numeric ID + owner numeric ID, exact open non-PR inbox issue, exact installation ID, exact bot ID, exact GitHub App ID and exact issue URL.
+- An otherwise valid webhook cannot create a command row. `accept()` only resolves an already registered `requestId + requestRef`; op/args/actor/permission/target are reloaded from server persistence.
+- The GitHub App client is fixed to `api.github.com`, refuses redirects, bounds bodies/timeouts, requests one configured repository and only `issues:write` plus optional `actions:write` for recovery. Unexpected extra authority is rejected.
+- Request/receipt publication and lookup always re-verify the repository/issue identity and trusted App-authored opaque comment before a protected result is released.
+
+### Replay / claim / unknown / rebound
+
+- DB invariants include unique request ID, request ref, receipt ref, canonical command ID and `(task_id,target_index,step_index)`; a later transport UUID can only become an alias to the original canonical write coordinate.
+- A replay alias is never delivered or executed. Same request ID with a changed digest is a conflict.
+- `accepted_at` and `started_at` advance one durable record; competing claims converge to one claimant. Duplicate webhooks can wake the same row but cannot produce a second claim/effect.
+- Status/task-progress reads do not invoke a reader or dispatcher. Lost request/receipt/COMMIT acknowledgement preserves the original correlation; stale/unknown does not create a second command.
+- Started expired writes are closed as `not-committed` only while the same account/grant/request locking boundary proves no earlier transaction can still commit; otherwise the result remains unknown.
+- A new live delegation can rebound only to a **finished minimal write receipt** for the same exact Owner/integration (client, issuer, resource, repository). It cannot recover old read payloads, private manifests or unfinished commands. Current native permission is rechecked before receipt release.
+
+### Optional Actions recovery
+
+- Recovery is inert unless trusted composition explicitly supplies it; the checked-in workflow is a Stage-6 template.
+- Reservation is one-shot, request-bound, budgeted and allowed only for an unstarted/unfinished original request after the grace window. A lost dispatch ACK consumes the reservation; another recovery dispatch is refused.
+- Read-only delegated access may observe an unfinished write status but cannot recover/dispatch it: the recovery endpoint independently reacquires **write** scope for command rows.
+- The recovery workflow receives only the original App comment ID, has no forum credentials, no checkout and no command arguments. It fetches the opaque request comment, obtains GitHub OIDC and posts only `commentId + envelope`.
+- Backend Actions admission verifies fixed GitHub issuer/JWKS, signature, exact audience, repository and owner IDs, private visibility, protected ref, pinned run/workflow SHA, workflow ref, `workflow_dispatch`, hosted runner, first run attempt and bounded token times; it then independently verifies the exact App comment before `acceptRecovery`.
+
+### Tests / reverse consumers
+
+- `app/forum-control/delegation-admission.test.ts`: exact audience/Owner/session/client/scope claims plus revoked/foreign/stale/over-scoped negative controls.
+- `tests/database/forum-control-oauth.test.ts` was fully read: genuine Better Auth login/authorize/consent/code/token/introspection/refresh/revoke; PKCE/resource/non-Owner denial; read-vs-write scope; rotation; source-session deletion; canonical sign-out; replacement-session non-revival; Owner/audience/AccountState drift; Owner-only grant revoke; single registration/claim and foreign/revoked result denial.
+- `app/forum-control/github-transport.test.ts` was fully read: HMAC/raw-byte verification, every configured repository/issue/App/bot identity, authority-bearing/duplicate JSON rejection, four-field envelope, redirects, App token authority and receipt verification.
+- Stage-I contract/DB evidence already freshly read on the same frozen head during R2 covers actual RSA OIDC verification, wrong/duplicate keys, wrong claims, one-shot recovery reservation/competing claim, revocation/expiry and lost dispatch ACK.
+- The unchanged full connected browser suite was fully read during R1 and R3-specific paths were rechecked: exact Owner/consent, read-only vs combined scopes, private-GitHub request+receipt, same-Owner foreign-grant denial, held-delivery same-ID recovery, scope-down refresh, write-scope recovery denial, Actions dispatch once and original-session termination.
+- Local OAuth/MCP fixtures are loopback-only seams and are not counted as proof of production activation.
+
+### Current external documentation check (2026-12-05)
+
+- OpenAI's current plugin/MCP auth documentation supports OAuth 2.1 authorization-code + S256 PKCE, per-tool scopes, reauthorization for additional scopes, and a **provided/static OAuth client** using `client_secret_post` or `client_secret_basic`; therefore the accepted fixed-client design is not currently incompatible with ChatGPT merely because CIMD/DCR are now preferred alternatives.
+- Current GitHub documentation confirms the OIDC claim families used by the verifier (including repository/owner IDs, visibility, ref, run/run-attempt, runner environment, workflow ref/SHA and JWT ID) and API version `2026-03-10` documents the 200 workflow-dispatch response with run ID/API/UI URLs.
+- Better Auth's current provider documentation confirms S256 PKCE, resource indicators, introspection/revocation and rotating refresh tokens. Vico deliberately adds the stricter current requirement that the original source session remain live even where generic provider behavior may permit longer offline grants.
+
+### Same-class / boundary conclusions
+
+- No path was found where a model/body field can choose actor, grant, repo, operation, target or command arguments.
+- No provider refresh/replacement session can manufacture or revive a Vico grant outside the original persisted delegation.
+- No GitHub comment/webhook or Actions callback can create a new command from text; they only resolve an existing opaque server record.
+- No duplicate delivery/replay/status/recovery path can allocate a second canonical effect.
+- No current result path releases a private payload or finished write receipt without fresh admission and exact transport evidence.
+- Production Worker composition remains structurally inactive for forum-control: default `createApplication()` supplies no ingress and returns private `404` for the forum-control prefix.
+- The pre-auth durable budget is intentionally a hard cost ceiling. Real exposed-edge abuse resistance and account/platform quota behavior remain deployment-environment concerns for Stage 6, not a current repository correction finding.
+- Generic OpenAI support for additional-scope reauthorization is now documentation-verified; the exact behavior of the eventual published Vico Site/plugin, configured callback/client secret and real account/workspace UI is still **Информация не проверена** until Stage-6 live acceptance.
+- Confirmed current-task findings in this contour: **0**.
+- Confirmed future/Stage-6 correction findings in this contour: **0**.
+
+### Contour R3 verdict
+
+**Auth / OAuth delegation / exact Owner + source session / private GitHub authority / replay / single claim / unknown handling / rebound / optional Actions recovery = COMPLETE / CLEAN.**
+
+New current-task findings: **0**. Existing whole-review HOLD remains the four R1 read findings: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04.
+
+This is still not a whole-#399 verdict. The next bounded contour is R4: complete changed-test / fixture / workflow / CI-surface census plus final cross-stage A–I seam matrix and test-freshness/reverse-consumer audit. No correction handoff, independent review or coordinator CI/acceptance before R4 closure.
