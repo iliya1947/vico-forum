@@ -8,27 +8,27 @@ Current main checked:
 
 Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
-The recorded B1–B13 results remain preserved as results of the previous review, but they do **not** count as evidence for the new full R0–R18 review. Every R-block must be checked anew and receive new evidence on the stable exact head. Old B1–B13 may only be consulted as history of previously found defect classes. The correction handoff remains withdrawn until R0–R18 is completed and the final defect package is established.
+Previous B1–B13 files are **not accepted as results of a valid complete review**. They are artifacts of earlier incomplete/unreliable passes that repeatedly missed defects. They provide no PASS/HOLD authority and no evidence for the new R0–R18. Every R-block must be checked anew and receive new evidence on the stable exact head. Old B1–B13 may only be consulted as historical notes about previously inspected areas and discovered defect classes. The correction handoff remains withdrawn until R0–R18 is completed and the final defect package is established.
 
 ## Current checkpoint
 
 **Mira — NEW FULL R0–R18 REVIEW PLAN PREPARED / execution not started.**
 
-Completed:
-- Block 1 baseline + finite B1–B13 coverage map — PASS.
-- B1 generated routes/imports/Framework adaptation — SOURCE PASS.
-- B2 URL/navigation/Pages codec/history — HOLD with 1 confirmed current-task finding.
-- B3 local HTTP/Static Handler/XHR — SOURCE PASS.
-- B4 runtime lifecycle/isolation — SOURCE PASS.
-- B5 fixture model/identities/typed capabilities — SOURCE PASS.
-- B6 Auth/session/Account/Settings chains — SOURCE PASS.
-- B7 public forum/personal/editor/Help — SOURCE PASS.
-- **B8 attachments/native resources/Blob lifetime — HOLD with 1 new confirmed current-task finding.**
-- **B9 Admin/authz/measures/complaints/Owner/negative states — SOURCE PASS.**
-- **B10 route/action/control census and test validity — HOLD with 1 new confirmed current-task finding.**
-- **B11 browser acceptance and anti-drift source/harness review — SOURCE PASS; fresh exact-head runtime evidence pending.**
-- **B12 P5 cutover, workflows and production-default blast radius — SOURCE PASS; fresh exact-head CI/acceptance pending.**
-- **B13 final reverse-consumer and cross-block pass — COMPLETE; 0 new findings.**
+Historical incomplete-pass records (NOT accepted as completed full-review evidence):
+- Block 1 baseline + finite B1–B13 coverage map.
+- B1 generated routes/imports/Framework adaptation — prior note only.
+- B2 URL/navigation/Pages codec/history — prior note only; finding requires new R0–R18 revalidation.
+- B3 local HTTP/Static Handler/XHR — prior note only.
+- B4 runtime lifecycle/isolation — prior note only.
+- B5 fixture model/identities/typed capabilities — prior note only.
+- B6 Auth/session/Account/Settings chains — prior note only.
+- B7 public forum/personal/editor/Help — prior note only.
+- **B8 attachments/native resources/Blob lifetime — prior note only; finding requires new R0–R18 revalidation.**
+- **B9 Admin/authz/measures/complaints/Owner/negative states — prior note only.**
+- **B10 route/action/control census and test validity — prior note only; finding requires new R0–R18 revalidation.**
+- **B11 browser acceptance and anti-drift source/harness review — prior note only.**
+- **B12 P5 cutover, workflows and production-default blast radius — prior note only.**
+- **B13 final reverse-consumer and cross-block pass — prior note only.**
 
 Current finding set:
 - **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
@@ -68,7 +68,7 @@ Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B13.md`;
 - `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-The existing consolidated correction package is **not assigned**. B2-F01, B8-F01 and B10-F01 remain findings of the previous review and must be independently revalidated inside the new R0–R18 before they enter the new final correction package.
+The existing consolidated correction package is **not assigned and is not accepted as complete**. B2-F01, B8-F01 and B10-F01 are only previously reported candidate findings; they must be independently revalidated inside the new R0–R18, and additional defects may exist.
 
 Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` independently from **R0 through R18** on the same stable exact head. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
