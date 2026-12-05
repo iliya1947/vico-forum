@@ -19,14 +19,15 @@ Completed:
 - B3 local HTTP/Static Handler/XHR — SOURCE PASS.
 - B4 runtime lifecycle/isolation — SOURCE PASS.
 - B5 fixture model/identities/typed capabilities — SOURCE PASS.
-- **B6 Auth/session/Account/Settings chains — SOURCE PASS; new current-task findings 0.**
+- B6 Auth/session/Account/Settings chains — SOURCE PASS.
+- **B7 public forum/personal/editor/Help — SOURCE PASS; new current-task findings 0.**
 
 Current finding set:
 - **B2-F01** — authored same-origin URL matching the real wildcard forum 404 route bypasses the Pages address boundary and can leave the preview entry instead of rendering the canonical forum 404.
 
-B6 confirmed the full current auth/settings chain, including all five canonical mail purposes, accepted/non-accepted delivery scenarios, proof privacy/scrub, signup/signin/out, Google existing/new/link/unlink, password reset/create/change, two-phase email change, sessions, locale/privacy and Owner registration settings.
+B7 confirmed the connected public forum, current product write actions, quote/edit/title flows, personal Watch/Bookmark/Mute/Block/read/notifications/presence state, Help/Solutions lifecycle, editor behavior and translation presentation/generation boundary.
 
-The auth/settings core remains unchanged from executed R4 exact `806f5454...`. The later generalized mail bridge/current verify-email correction is source-reviewed only; its expanded Chromium scenario has not been executed on current head.
+Exact R4 `806f5454...` has successful executed B7-relevant checks. The B7 core is unchanged since that exact. Later forum changes are attachment URL/lifetime surfaces reserved for B8; current head itself has not been rerun.
 
 Canonical records:
 - `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
@@ -36,10 +37,11 @@ Canonical records:
 - `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B5.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B6.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B7.md`
 
 No correction is assigned yet. Mira continues through all available blocks and will produce one complete correction package only after B13.
 
-Next review block: **B7 — public forum, personal state, editor and Help/Solutions.**
+Next review block: **B8 — attachments, native resources and Blob lifetime.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
