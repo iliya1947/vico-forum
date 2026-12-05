@@ -6,7 +6,7 @@
 
 Ада завершила единый R2-01–R2-03 correction package и передала stable draft #403 exact **`5f4e93397137d3b892f757422d57e3c49a52df59`**: one commit / 15 paths; author source/self-check complete within available environment, project runtime checks unverified. [Author result](../stages/user-ai/FINAL-AUTHOR-RESULT.md) · [Package](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md).
 
-Current AGENTS.md full-cycle order applies: **Business-Мира fresh affected source/contract/blast-radius review → repeat independent whole-feature review on the same unchanged head by eligible non-author → applicable CI/acceptance launched/analyzed only by Мира → owner merge if all gates PASS**. Do not launch CI/acceptance before both available review layers complete without open current-task findings. Stage 6 inactive; Task #1/#3 separate.
+Current AGENTS.md full-cycle order applies: **Business-Мира fresh affected source/contract/blast-radius review → repeat independent whole-feature review on the same unchanged head by eligible non-author → applicable CI/acceptance launched/analyzed only by Мира → owner merge if all gates PASS**. Рабочий план полной проверки: [FINAL-COORDINATOR-REVIEW-9.md](../stages/user-ai/FINAL-COORDINATOR-REVIEW-9.md). Do not launch CI/acceptance before both available review layers complete without open current-task findings. Stage 6 inactive; Task #1/#3 separate.
 
 Назначение владельца: координатор **задачи №2** из трёх направлений #300 — User AI.
 
