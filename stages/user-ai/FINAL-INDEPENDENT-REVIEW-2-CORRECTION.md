@@ -100,4 +100,4 @@ Before handoff:
 6. Update the author result with exact inventory, evidence and limits.
 7. Handoff once to Business-Мира. No coordinator SOURCE-CLEAN/PASS claim by the author.
 
-After author handoff: Business-Мира fresh affected source/contract/blast-radius review → only SOURCE-CLEAN permits coordinator CI/applicable acceptance → only coordinator PASS permits repeat independent whole-feature review by Марк on the same exact head. Owner merge remains blocked until independent PASS.
+After author handoff: Business-Мира fresh affected source/contract/blast-radius review → repeat independent whole-feature review by an eligible non-author on the same unchanged exact head → only after both review layers complete without open current-task findings, Business-Мира launches applicable CI/acceptance → owner merge only after all gates PASS. Current AGENTS.md controls this order.
