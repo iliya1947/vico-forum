@@ -13,7 +13,7 @@ Because repeated prior final reviews missed later current-task defects, this coo
 3. auth / transport / replay;
 4. tests / fixtures + final cross-stage census.
 
-No coordinator CI or acceptance runs until all four blocks are complete and no open current-task finding remains.
+No coordinator CI or acceptance runs during this review. After all four blocks, confirmed current-task defects are corrected as one package; Mira then performs the required correction/blast-radius review, followed by an independent review of the same stable exact head. Only after both review layers have no open findings may Mira run applicable CI/checks and acceptance.
 
 ## Block 1 — reads / projections / pagination — COMPLETE / HOLD
 
@@ -72,4 +72,4 @@ This is an intermediate whole-feature review result. **Do not create a correctio
 
 ## Next separate block
 
-Block 2 — write / preflight / receipt. Implementation and coordinator runtime remain frozen.
+Block 2 — write / preflight / receipt. Blocks are coverage partitions of one whole-feature review, not separate acceptance gates. Implementation and coordinator runtime remain frozen.
