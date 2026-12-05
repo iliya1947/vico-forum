@@ -583,4 +583,6 @@ R2 required:
 - old preview consumers removed;
 - shared seams bounded and necessary at architecture level.
 
-The source/diff review above satisfies those R2 criteria on the recorded exact head. A final exact-head/current-main stability recheck is required after this file is committed; movement reopens R2.
+The source/diff review above satisfies those R2 criteria on the recorded exact head.
+
+Final post-commit self-check: **PASS**. The ledger contains 295 rows / 295 unique paths, 0 duplicates, 0 unclassified paths, status totals 156 added / 136 modified / 3 deleted, and arithmetic +27,722 / -3,479. Final stability recheck: #373 remains `9206ffe586479c1149f4409e4222490507a78136`; current main remains `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; merge base remains `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`; ahead/behind remains 462/15. **R2 is closed.**
