@@ -73,3 +73,61 @@ This is an intermediate whole-feature review result. **Do not create a correctio
 ## Next separate block
 
 Block 2 — write / preflight / receipt. Blocks are coverage partitions of one whole-feature review, not separate acceptance gates. Implementation and coordinator runtime remain frozen.
+
+
+## Block 2 — write / preflight / receipt — COMPLETE / CLEAN
+
+Reviewed the complete current write path on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: all **43** closed write operations, inspection/preflight, immutable task preparation, command registration, causal sequencing, native execution handoff, durable receipts, task progress and retained/rebound receipt observation.
+
+### Method and coverage
+
+1. **Closed registry / confirmation boundary.**
+   - Write tools accept only `taskId / targetIndex / stepIndex`; actor, target, args, confirmation text and generic executor fields are not model-supplied at dispatch.
+   - All target arguments and preconditions originate in prior canonical inspection artifacts and the immutable prepared manifest.
+   - `prepare_task` revalidates every included inspection before issuing a usable manifest, prevents duplicate steps, enforces created-resource predecessor references, freezes target count/order and digests the full manifest.
+   - Every target is size-validated before even the first prepared page is issued; paging does not expand the task after confirmation.
+
+2. **Single-write execution / native authority.**
+   - Forum/Help, Structure/Move, Authorization/Registration/AP-10/Account and Complaints all re-enter their canonical native writers with fresh grant/session/permission/account/domain checks under the writer's locks.
+   - The request row, command ID, task coordinate, manifest digest and family-specific preparation are rechecked before effect.
+   - Unknown/unexpected execution failure cannot manufacture a committed result; proven rollback is distinct from uncertain post-start state.
+
+3. **Causal compound sequencing.**
+   - `hasIncompatibleOwnTaskEffects` rejects deterministic predecessor→successor combinations that the receipt reducers cannot safely advance before confirmation.
+   - Runtime causal reducers independently verify every committed predecessor receipt before advancing only the facts that receipt proves; no fresh state is substituted to excuse an unrelated external race.
+   - Forum/Help/visibility/locale/solution/duplicate/signal, Move/Structure, Authorization/Registration/Measures/Account and Complaint families were checked as separate causal classes.
+   - Pin/closure/solution/visibility/location/structure/account/complaint counters and exact created-resource receipt identities remain tied to native receipts rather than model data.
+
+4. **Compound / bulk progression.**
+   - Within one goal, a stopped/unknown significant predecessor prevents later steps from auto-starting.
+   - In bulk mode, a stopped previous target does **not** stop the next independent target; an actually pending earlier target prevents premature out-of-order execution until its state is known.
+   - Bulk targets with overlapping declared dependencies are rejected during preparation; the fixed set cannot grow after preparation.
+   - This matches the accepted v1 requirement that one target may fail/unknown while independent targets continue, without concurrent execution of unresolved ordered goals.
+
+5. **Receipts / task status / expiry.**
+   - Committed receipts are parsed and reverified by operation family before publication; target/effect/version/event IDs and family-specific fields are not trusted merely because they are stored JSON.
+   - Negative terminal receipts retain the canonical attempted target derived from the frozen manifest and are written only after rollback/proven no-effect closure.
+   - A started expired attempt becomes `not-committed` only when the reconciliation locks prove the original transaction can no longer commit; otherwise it remains `outcome-unknown`.
+   - Task status reports `pending / committed / stopped / skipped / outcome-unknown` per step and rechecks admission after external receipt IO.
+   - After private manifest expiry, only finished minimal receipts may remain and coverage becomes explicit `receipts-only`; this is consistent with the accepted 24-hour snapshot / 30-day minimal-receipt retention contract. It does not resume execution or reconstruct missing private args.
+   - Rebinding can expose an old finished minimal receipt only to the same exact Owner/integration identity under fresh admission; unfinished work is not inherited.
+
+### Investigated non-findings
+
+- **AP-10 appeal selection:** public preflight derives the pending appeal from the prepared measure facts. The database enforces one pending appeal per measure with `user_measure_appeals_one_pending_idx`, so there is no hidden ambiguity from selecting the pending item.
+- **R6-04 SQL OFFSET:** not a write-path issue and not expanded here; Block 1 already qualified its current boundary.
+- **Task status after manifest expiry:** absence of undispatched private steps in `receipts-only` mode is intentional under the accepted retention contract; the response explicitly marks reduced coverage rather than claiming a complete manifest.
+- **Bulk ordering:** requiring prior target resolution before dispatching a later target is not a defect; it prevents parallel unresolved mutations while still continuing after a prior target reaches a stopped terminal/unknown state.
+- **External conversation confirmation proof:** the server intentionally cannot prove the user's chat turn; v1 confirmation remains Project policy/integration acceptance, while the server freezes and executes only the prepared operation. No contradictory server-side confirmation field was found.
+
+### Block 2 verdict
+
+- New confirmed current-task defects: **0**.
+- Future/Stage-6 findings: **0**.
+- Required runtime-only evidence: still pending the later coordinator CI/acceptance gate after both review layers; no runtime was launched in this block.
+
+The overall Whole-feature review 7 remains **HOLD** because Block 1 has WF7-B1-01 and WF7-B1-02.
+
+## Next separate block
+
+Block 3 — auth / transport / replay. Implementation and coordinator runtime remain frozen.
