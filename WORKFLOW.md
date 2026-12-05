@@ -17,8 +17,9 @@ R1 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R1.md`.
 R2 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R2.md`.
 R3 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R3.md`.
 R4 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R4.md`.
+R5 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R5.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01 (native same-origin address boundary; 2 confirmed instances). STOP before R5.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. STOP before R6.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -78,7 +79,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R4 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R4 completed the full Pages URL/address/history census and confirmed one current-task defect class, **R4-F01**, with two same-class instances: authored Markdown wildcard/not-found same-origin links and profile website same-origin links can bypass the Pages address boundary. No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed and remains behind the later independent-review gate. Next block is **R5 — local HTTP transport, Static Handler, fetch/XHR and HTTP semantics**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
+R0–R5 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R5 fresh census found 21 resource-only route modules and checked the full local HTTP/Static Handler/fetch/XHR surface. R5 confirmed two current-task defect classes: **R5-F01**, file-shaped virtual application paths can bypass generated wildcard/screen handling and reach native Pages fetch; and **R5-F02**, caller AbortSignal ownership ends when the wrapped fetch resolves to Response, so later response-body consumption is no longer abort-coupled. No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed and remains behind the later independent-review gate. Next block is **R6 — runtime lifecycle/isolation/controller**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
