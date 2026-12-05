@@ -6,25 +6,11 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **B1–B13 source review COMPLETE / HOLD.**
+State: **NO VALID COMPLETE WHOLE-FEATURE REVIEW YET. New independent R0–R18 required.**
 
-Completed:
-- baseline / finite B1–B13 coverage;
-- B1 — SOURCE PASS;
-- B2 — HOLD, B2-F01;
-- B3 — SOURCE PASS;
-- B4 — SOURCE PASS;
-- B5 — SOURCE PASS;
-- B6 — SOURCE PASS;
-- B7 — SOURCE PASS;
-- **B8 — HOLD, B8-F01.**
-- **B9 — SOURCE PASS.**
-- **B10 — HOLD, B10-F01.**
-- **B11 — SOURCE PASS; fresh exact-head runtime evidence pending.**
-- **B12 — SOURCE PASS; fresh exact-head CI/acceptance pending.**
-- **B13 — COMPLETE; 0 new findings.**
+Previous B1–B13 material is retained only as historical notes from incomplete/unreliable passes. It is not accepted as complete-review evidence and carries no PASS/HOLD authority for the new review.
 
-Current findings:
+Previously reported candidate findings:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
 - **B8-F01:** published attachment Blob URLs remain alive after route/presentation replacement, edit removal or Hide because only draft refs have consumer leases.
 - **B10-F01:** Owner Overview Refresh test accepts an already-idle router as success and does not prove a fresh route read/rendered snapshot.
@@ -64,6 +50,6 @@ The prior handoff to Lena was withdrawn because Mira had not freshly completed t
 Canonical plan for the next Mira review:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`.
 
-It is a new complete independent R0–R18 review. Previous B1–B13 remain preserved as prior review records but are not reusable as evidence for completing any R-block. They may only point to previously known defect classes that the new review must check again. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. The 462-ahead / 15-behind compare is relative to moving main and does not imply new code on the unchanged implementation head.
+It is the first review that is intended to qualify as a valid complete whole-feature review. Previous B1–B13 are only historical artifacts of incomplete/unreliable passes and are not treated as prior complete-review results. They may only point to places and defect classes that must be checked again. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. The 462-ahead / 15-behind compare is relative to moving main and does not imply new code on the unchanged implementation head.
 
 Lena/Mark/Leva/Ada STOP. CI/acceptance blocked until the full review order in AGENTS.md is satisfied.
