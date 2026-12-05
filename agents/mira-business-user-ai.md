@@ -2,11 +2,11 @@
 
 # Business-Мира — User AI
 
-## Active — strict full review from zero / point 6 active
+## Active — strict full review from zero / point 8 active
 
 By direct owner instruction all previous coordinator/independent review results, SOURCE-CLEAN/PASS claims and old finding lists are excluded from the evidence base of the new #403 review. They may not close a point or narrow the search.
 
-Frozen implementation target: #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`; current main at completion of points 1–5: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
+Frozen implementation target: #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`; current main after points 1–7: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
 
 Strict execution rule: point N is completed 100% before point N+1; partial work continues on the same point. Findings never terminate a point. Business-Мира does not classify new observations defect/non-defect; mandatory qualification remains Business-Лёва.
 
@@ -15,14 +15,18 @@ Completed new-review points:
 2. current process rules read to actual end;
 3. current product/source-of-truth restored from zero;
 4. PLAN/REVIEW read fully and frozen into 158 atomic requirements;
-5. every 139/139 changed path content-inspected and entered into exhaustive factual inventory.
+5. every 139/139 changed path content-inspected and entered into exhaustive factual inventory;
+6. all 55/55 production files read to actual end + every changed control-flow hunk audited;
+7. exhaustive reverse-consumer census: 196 new export surfaces, 27 existing/integration surfaces, cross-boundary DTO chains, 47 localization keys, 15 CSS classes, 39 schema fields, DB read/write/cleanup/invalidation chains and runtime composition; `UNMAPPED=0`.
 
-Active point: **6 — read every changed production file completely to actual end**. Do not start point 7 until this is 100% complete.
+Active point: **8 — C1 Consultant admission/API/disclosure/navigation full contour**. Do not start point 9 until every point-8 subcheck is closed.
 
 New review artifacts:
 - `stages/user-ai/FULL-COMPLETE-REVIEW-PLAN.md`
 - `stages/user-ai/FULL-COMPLETE-REVIEW-REQUIREMENTS.md`
 - `stages/user-ai/FULL-COMPLETE-REVIEW-PATH-INVENTORY.md`
+- `stages/user-ai/FULL-COMPLETE-REVIEW-PRODUCTION-READ.md`
+- `stages/user-ai/FULL-COMPLETE-REVIEW-REVERSE-CONSUMERS.md`
 
 Independent review, coordinator CI/acceptance and merge remain blocked until their later gates in the new plan. Stage 6 inactive; Task #1/#3 separate.
 
