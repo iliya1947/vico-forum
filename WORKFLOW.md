@@ -17,12 +17,22 @@ Completed:
 - B1 generated routes/imports/Framework adaptation — SOURCE PASS.
 - B2 URL/navigation/Pages codec/history — HOLD with 1 confirmed current-task finding.
 - B3 local HTTP/Static Handler/XHR — SOURCE PASS.
-- **B4 runtime lifecycle/isolation — SOURCE PASS; new current-task findings 0.**
+- B4 runtime lifecycle/isolation — SOURCE PASS.
+- **B5 fixture model/identities/typed capabilities — SOURCE PASS; new current-task findings 0.**
 
 Current finding set:
 - **B2-F01** — authored same-origin URL matching the real wildcard forum 404 route bypasses the Pages address boundary and can leave the preview entry instead of rendering the canonical forum 404.
 
-B4 confirmed reset creates a genuinely fresh iframe generation, old async work is fenced/aborted, global ports/listeners are restored by owner, postMessage is source/origin constrained, and current product timers/listeners used by preview have teardown.
+B5 confirmed:
+- stable actor/Owner/raw RBAC facts;
+- no actor-driven ownership rewrite;
+- full current Worker/Auth context inventory with zero missing production contexts;
+- typed fail-closed capabilities;
+- public/private identity projection;
+- transient state isolation/cross-reader consistency;
+- actual 25+2 Admin Users pagination.
+
+The B5 core is unchanged since executed R4 exact `806f5454...`; only mail-observer wiring changed in session-context and does not alter B5 semantics.
 
 Canonical records:
 - `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
@@ -30,10 +40,11 @@ Canonical records:
 - `stages/WHOLE-FEATURE-COORDINATOR-B2.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B3.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B5.md`
 
 No correction is assigned yet. Mira continues through all available blocks and will produce one complete correction package only after B13.
 
-Next review block: **B5 — fixture model, identities and typed capability coverage.**
+Next review block: **B6 — Auth, session and Account/Settings chains.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
