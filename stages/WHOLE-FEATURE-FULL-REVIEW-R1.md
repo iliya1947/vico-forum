@@ -302,19 +302,19 @@ Source coverage check:
 
 - TASK goal/platform/common-code/simulated-save/completion: T-01–T-06.
 - PLAN §2: T-01–T-05, A-01–A-07.
-- PLAN §3: A-08 plus RTE/IMP/DATA shared locators.
+- PLAN §3: A-08, A-15 plus RTE/IMP/DATA shared locators.
 - PLAN §4: A-09–A-12, SAVE-01–SAVE-05.
 - PLAN §5: A-13–A-14, RISK-01.
-- PLAN §6: RTE-01–RTE-10.
+- PLAN §6: RTE-01–RTE-12.
 - PLAN §7: IMP-01–IMP-05.
-- PLAN §8: HTTP-01–HTTP-11.
-- PLAN §9: URL-01–URL-14.
-- PLAN §10: DATA-01–DATA-13.
-- PLAN §11: SAVE-01–SAVE-05.
+- PLAN §8: HTTP-01–HTTP-13.
+- PLAN §9: URL-01–URL-15.
+- PLAN §10: DATA-01–DATA-14.
+- PLAN §11: SAVE-01–SAVE-06.
 - PLAN §12: CTL-01–CTL-06.
 - PLAN §13: BLD-01–BLD-08.
-- PLAN §14: FUNC-01–FUNC-09.
-- PLAN §15 P0–P6: STAGE-01–STAGE-08.
+- PLAN §14: FUNC-01–FUNC-10.
+- PLAN §15 P0–P6: STAGE-01–STAGE-12.
 - PLAN §16: EVID-01–EVID-08.
 - PLAN §17: RISK-01–RISK-09.
 - PLAN §18: DONE-01–DONE-07.
@@ -323,6 +323,29 @@ Source coverage check:
 **Unowned normative requirement count: 0.**
 **Requirement family with no concrete implementation/evidence locator: 0.**
 **Runtime-only requirements falsely marked source-complete: 0.**
+
+
+## V. Reverse gap-audit additions
+
+A reverse read from PLAN §§2–18 found several narrower clauses that were only implicit in the first matrix. They are now explicit owners; this section is part of R1, not an appendix that can be skipped.
+
+| ID | Source clause | Requirement | Implementation/evidence locator | Later owner | Runtime |
+|---|---|---|---|---|---|
+| A-15 | PLAN §3 | Preview uses plain Vite + Data Router for Pages while production remains Framework SSR/Worker; ssr:false is not treated as a server-action solution. | app/ui-preview/vite.config.ts, p3/runtime.ts; production build remains separate | R2, R3, R15 | source |
+| RTE-11 | PLAN §6.1 | Route generation is build-only through supported Node/Vite route config; @react-router/dev/routes and private Framework compiler manifest do not enter browser runtime. | build/route-manifest.ts, route-modules.ts, browser graph | R3, R16 | source/CI |
+| RTE-12 | PLAN §6.1 | Generated registry excludes tests and binds each descriptor to exactly one real route module; foreign/duplicated module selection fails. | route-modules.ts | route-modules.test | R3 | source |
+| HTTP-12 | PLAN §8.3 | XHR delegates to native XHR only for the explicitly allowed native-asset destination; application/external traffic cannot silently bypass local transport. | xhr-transport.ts + resource-transport nativeAsset/resolveAddress | xhr/resource transport tests + P4 network guard | R5, R17 | browser |
+| HTTP-13 | PLAN §8.2 | Preview must not treat Set-Cookie as a real HttpOnly-session guarantee; test AuthRuntime is authoritative for preview identity. | session-context/auth HTTP and resource normalization | auth/session tests | R5, R9, R18 | source |
+| URL-15 | PLAN §9.1 | Address compatibility is solved through public createHref/narrow browser-address port, not React Router internals or DOM MutationObserver patching. | browser-address.ts + pages-address/location | pages-address tests | R4, R15 | source |
+| DATA-14 | PLAN §10.1 | Fixture facts are synthetic; real production credentials or database exports are neither required nor allowed as fixture source. | raw-baseline/domain-facts synthetic constants | integrity review | R7, R18 | source |
+| SAVE-06 | PLAN §11 | Outer preview visibly discloses synthetic/possibly simulated data; no new product confirmation dialog is added merely because persistence is simulated. | controller.tsx synthetic-data copy; product forms remain shared | controller source/P4 controller | R2, R10, R17 | browser |
+| FUNC-10 | PLAN §14 | A control is not considered covered by presence or fixture success text: coverage requires actual click/submit through shared handler or real client-only interaction. | P3 forum-interactions + route/action inventory; P4 actual controls | R13, R14, R17 | browser |
+| STAGE-09 | PLAN §15 | P0→P1→P2→P3→P4→P5 is a dependency chain; before atomic cutover the old published entry remains, and #322 is not a mandatory implementation base. | historical delivery structure + final #373 fold | R2, R16 | source |
+| STAGE-10 | PLAN P0 | P0 observation set explicitly includes real topic/form/edit, simulated result/redirect target, real resource middleware, Form/fetcher, relative Link/open-new-tab under Pages base, image/download and zero provider/DB call; output is browser-run exact-head evidence. | P0 tests/browser CI steps retained in ci.yml and P0 modules | R3–R5, R11, R16 | CI/browser |
+| STAGE-11 | PLAN §17 | If review exposes a substantive technical-plan defect, #369 plan must be corrected before further implementation; architecture acceptance is not reopened merely because P0 executes it. | service workflow/process boundary | R18/process | source |
+| STAGE-12 | PLAN P6 | After deployed Pages verification, closeout is a separate documentation PR; #369 never merges and Stage 6 production rollout remains separate. | TASK/PLAN/WORKFLOW | P6/docs closeout | P6 |
+
+These additions close the clauses that were previously represented only indirectly.
 
 ## T. R1 findings / unavailable checks
 
