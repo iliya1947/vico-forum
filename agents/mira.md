@@ -56,4 +56,4 @@ Reports:
 
 Fresh current-head runtime execution remains blocked by review order.
 
-The one correction package is prepared and not yet assigned. Next: hand off exactly B2-F01/B8-F01/B10-F01 to the designated implementer, then perform corrected-head blast-radius review. Mark remains STOP until explicitly assigned. CI/acceptance blocked.
+The one correction package is assigned to Lena: exactly B2-F01/B8-F01/B10-F01, canonical in `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`. Next: await Lena's one stable exact #373 head after implementation + author self-check, then perform corrected-head blast-radius review. Mark remains STOP until explicitly assigned. CI/acceptance blocked.
