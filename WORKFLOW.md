@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — NEW FULL WHOLE-PR REVIEW PLAN READY / REVIEW NOT STARTED / HOLD.** Frozen implementation head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. По прямому указанию владельца прежние review/finding материалы не входят в доказательную базу и не используются как ориентиры нового прохода. Новый полный план зафиксирован в [FULL-WHOLE-PR-REVIEW-PLAN.md](stages/FULL-WHOLE-PR-REVIEW-PLAN.md). Обязательный конечный ledger создан: [FULL-WHOLE-PR-REVIEW-LEDGER.md](stages/FULL-WHOLE-PR-REVIEW-LEDGER.md) — **128/128 paths, 0 READ, 0 CLOSED, 128 OPEN**. Сам review ещё не начат. Correction handoff, independent review и CI/acceptance заблокированы.
+**ChatGPT-control #399 — NEW FULL WHOLE-PR REVIEW PLAN READY / REVIEW NOT STARTED / HOLD.** Frozen implementation head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. По прямому указанию владельца результатов прошлой проверки не существует: прежние PASS/CLEAN/findings/corrections были результатами неполных попыток и не считаются review-results, evidence, baseline, checklist или ориентиром. Новый проход является первой проверкой, которую разрешено считать полной. Новый полный план зафиксирован в [FULL-WHOLE-PR-REVIEW-PLAN.md](stages/FULL-WHOLE-PR-REVIEW-PLAN.md). Обязательный конечный ledger создан: [FULL-WHOLE-PR-REVIEW-LEDGER.md](stages/FULL-WHOLE-PR-REVIEW-LEDGER.md) — **128/128 paths, 0 READ, 0 CLOSED, 128 OPEN**. Сам review ещё не начат. Correction handoff, independent review и CI/acceptance заблокированы.
 
 ## Назначение
 
