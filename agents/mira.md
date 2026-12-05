@@ -12,21 +12,21 @@ Completed:
 - baseline / finite B1–B13 coverage;
 - B1 — SOURCE PASS;
 - B2 — HOLD, 1 confirmed current-task finding;
-- **B3 — SOURCE PASS, 0 new findings.**
+- B3 — SOURCE PASS;
+- **B4 — SOURCE PASS, 0 new findings.**
 
 Current finding:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
 
-B3 checked the complete generic local HTTP boundary: route dispatch, virtual/physical resolution, request normalization/Origin, Static Handler middleware, response/error/status/header/redirect semantics, abort/reset generations, XHR and all current direct HTTP consumer shapes.
-
-R4-F02/F03 were independently rechecked as source-closed by the generic `7ec3c5d2...` correction. Transport/XHR are unchanged after that correction. No exact-head execution of those fixes is available, so B3 records source PASS only.
+B4 checked boot ownership/import order, Reset/actor/scenario fresh generations, idempotent disposal, BFCache boundary, fetch/XHR generation fencing, browserAddress/provider single owners, controller↔iframe message trust, mail lifecycle and relevant product timer/listener cleanup.
 
 Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B1.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B2.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B3.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B4.md`
 
-Next: B4 runtime lifecycle and isolation.
+Next: B5 fixture model, identities and typed capability coverage.
 
 Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
