@@ -51,7 +51,7 @@
 
 ## Параллельные AI product-tracks
 
-1. **User AI / Vico Consultant** — repeat independent review 2 #403 `033d4c8` = **HOLD**; FC-I01–FC-I04 закрыты. Business-Лёва qualified R2-01–R2-03: **3/3 current-v1 defects, 0 non-defects, 0 future-only**. Один bounded aggregate correction package назначен **Аде**: `stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md`. Следующая по User AI — Ада: один correction cycle + full author self-check → один stable exact head Business-Мире; coordinator CI/acceptance до SOURCE-CLEAN не запускать.
+1. **User AI / Vico Consultant** — Ада published aggregate R2-01–R2-03 correction on stable draft #403 `5f4e93397137d3b892f757422d57e3c49a52df59`; one commit / 15 paths. Available author checks complete, isolated 116/116, pinned project/runtime checks unverified. [Author result](stages/user-ai/FINAL-AUTHOR-RESULT.md). **Следующая — Business-Мира:** fresh affected source/contract/blast-radius review, then independent review on unchanged exact head, then coordinator CI/applicable acceptance under current main AGENTS.md. No author SOURCE-CLEAN/PASS; merge blocked.
 2. **Admin/Moderation AI** — полная product concept proposal подготовлена в `research/admin-moderation-ai-product-concept.md`; ожидает решения владельца.
 3. Ни один из этих product-tracks не расширяет Stage A–I ChatGPT-control и его implementation PR.
 
@@ -232,3 +232,9 @@ Product discovery завершён до полной концепции-пред
 - **Следующая — Business-Мира:** назначить отдельный единый bounded correction package по всем трём семьям. До назначения implementation frozen; owner merge blocked, Stage 6 inactive; Task #1/#3 отдельно. Это qualification handoff, не исправление и не whole-feature acceptance.
 
 81. Whole-feature review 7 Block 3 (auth/transport/replay) COMPLETE-CLEAN on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Fresh census covered Better Auth OAuth exact-Owner/source-session/grant lifecycle, refresh/revoke/sign-out/replacement-session behavior, opaque private-GitHub webhook authority, durable registration/claim/replay, unknown reconciliation, status/revalidation, finished-receipt rebind and optional OIDC Actions recovery. New current-task defects 0; external/current-Stage blockers requiring repository correction 0. Tool-level Site scope-upgrade behavior and exposed-edge/pre-auth budget availability remain already-planned Stage-6 external verification (информация не проверена), not correction findings. Overall HOLD remains only WF7-B1-01/02. Next Block 4 tests/fixtures + final cross-stage census; no correction/CI/acceptance yet.
+
+## User AI — R2 aggregate correction author handoff (05.12.2026)
+
+- Stable draft #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`, one commit / 15 paths against assigned `033d4c8a74a3d651960e64716b5e32f29db282f9`. All three correction families implemented together; no unrelated task/provider/schema/Stage 6 changes.
+- [Final author result and limits](stages/user-ai/FINAL-AUTHOR-RESULT.md): verification-state propagation, specialized Help arbitration, typed replay status + localized UI; both scopes and negative/neighboring regression controls. Isolated method-body assertions 116/116; full pinned project and connected execution unverified. No author CI/acceptance.
+- **Next — Business-Мира:** affected source/contract/blast-radius review. Current main AGENTS.md §94 mandates independent review before coordinator CI/acceptance for this assembled full-cycle #403; stale correction assignment order does not override it. No merge before all gates pass.
