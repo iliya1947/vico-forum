@@ -1,3 +1,5 @@
+> **WITHDRAWN / INVALID HANDOFF.** This correction package was created from a prematurely declared whole-PR review closure. It must not be implemented. The four findings below remain confirmed evidence, but are not yet proven exhaustive. A new correction package may be issued only after the reopened whole-PR review completes an exact 128-path coverage ledger and all remaining scope.
+
 Этот файл фиксирует единый correction package после завершённого fresh whole-PR review 7 ChatGPT-control #399.
 
 # Whole-PR review 7 — aggregate correction package
