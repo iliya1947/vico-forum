@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **NO VALID COMPLETE WHOLE-FEATURE REVIEW YET. New independent R0–R18 required.**
+State: **R0 COMPLETE / PASS (baseline only). R1 not started. No valid complete whole-feature verdict yet.**
 
 Previous B1–B13 material is retained only as historical notes from incomplete/unreliable passes. It is not accepted as complete-review evidence and carries no PASS/HOLD authority for the new review.
 
@@ -53,3 +53,6 @@ Canonical plan for the next Mira review:
 It is the first review that is intended to qualify as a valid complete whole-feature review. Previous B1–B13 are only historical artifacts of incomplete/unreliable passes and are not treated as prior complete-review results. They may only point to places and defect classes that must be checked again. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. The 462-ahead / 15-behind compare is relative to moving main and does not imply new code on the unchanged implementation head.
 
 Lena/Mark/Leva/Ada STOP. CI/acceptance blocked until the full review order in AGENTS.md is satisfied.
+
+
+R0 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R0.md`. R0 closed on #373 exact `9206ffe586479c1149f4409e4222490507a78136`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`, merge base `34ba66a583c1920dec2483a3ac1f2a5cc62575e0`. R1 has not started.
