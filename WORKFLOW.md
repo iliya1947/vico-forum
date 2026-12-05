@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P4 CLOSED / P5 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` remained stable through P4. P4 audited **57/57 read tools end-to-end** across Forum/structure/hidden/Attention, Users/Auth/Measures/private profile, Complaints, Admin History/Super-admin/Monitoring/History/Settings. P4 found **2 systemic current-task defects** from this fresh pass: P4-F01 required canonical semantics are lost (`authoritySource` for bound Owner; `actorId` + stored `reason` in ordinary Admin History); P4-F02 `read_monitor_data` irrecoverably reaches the 200-scalar cap inside `data.application`, leaving required compatibility/retention/unchecked current state unavailable because the tool has no continuation. Same-class P4 census is complete. No correction handoff before P16; independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P5 CLOSED / P6 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` remained stable through P5. P5 audited **43/43 write operations** through inspection → native read-only preparation → immutable manifest → dependency/causal graph → coordinate-only selector → expiry/progress boundary. Fresh P5 findings: P5-F01 valid paged fixed sets can exceed the uncoupled 262144-byte whole-manifest artifact cap; P5-F02 three create inspections publish semantically false target kind/ID pairs. Same-class P5 census is complete. No correction handoff before P16; independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P5 — полный fresh review inspection/preflight/immutable preparation для всех 43 write operations: inspection registry/arguments → fresh canonical state/applicability → immutable artifact → dependency/causal links → `prepare_task` manifest/paging/revalidation, с same-class census. Не начинать P6, пока P5 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P6 — полный fresh review всех 43 canonical writes: prepared coordinate → fresh locked admission → canonical writer → DB effect → History/event/notification → result/receipt, включая no-op/CAS/rollback/identity и web/domain parity. Не начинать P7, пока P6 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
