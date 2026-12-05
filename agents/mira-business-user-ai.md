@@ -2,27 +2,19 @@
 
 # Business-Мира — User AI
 
-## Active — strict full review from zero / point 10 active
+## Active — strict full review from zero / point 11 active
 
-By direct owner instruction all previous coordinator/independent review results, SOURCE-CLEAN/PASS claims and old finding lists are excluded from the evidence base of the new #403 review.
+Previous review verdicts are excluded from this fresh #403 evidence base.
 
-Frozen implementation target: #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`; current main after point 9: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
+Frozen implementation: `5f4e93397137d3b892f757422d57e3c49a52df59`; current main after point 10: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
 
-Strict execution rule: point N is completed 100% before point N+1; partial work continues on the same point. Findings never terminate a point. Business-Мира does not classify new observations defect/non-defect; mandatory qualification remains Business-Лёва.
+Rule: point N must be 100% complete before point N+1. Business-Мира does not classify new observations defect/non-defect; qualification belongs to Business-Лёва.
 
-Completed new-review points:
-1–7: target/contracts/inventory/production read/reverse-consumer census;
-8. C1 admission/API/disclosure/navigation — 15/15 + 37/37 destinations;
-9. C2 client consultation state — 14/14 state-lifecycle checks, persistence/replay/identity/Search-Help isolation, no unresolved C2 observation.
+Completed strict points 1–10. Point 10 UI/UX/accessibility closed 19/19; evidence: `stages/user-ai/FULL-COMPLETE-REVIEW-UI-UX-A11Y.md`.
 
-Active point: **10 — UI/UX/accessibility full contour**. Do not start point 11 until all 19 point-10 concerns are closed.
+Active point: **11 — localization full contour**. Do not start point 12 until all point-11 checks are complete.
 
-Evidence:
-- `stages/user-ai/FULL-COMPLETE-REVIEW-C1.md`
-- `stages/user-ai/FULL-COMPLETE-REVIEW-C2.md`
-- plus earlier FULL-COMPLETE-REVIEW artifacts.
-
-Independent review, coordinator CI/acceptance and merge remain blocked until their later gates. Stage 6 inactive; Task #1/#3 separate.
+Independent review, CI/acceptance and merge remain blocked until their later gates. Stage 6 inactive; Task #1/#3 separate.
 
 ## Не входит
 
