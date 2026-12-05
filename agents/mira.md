@@ -64,6 +64,6 @@ The prior handoff to Lena was withdrawn because Mira had not freshly completed t
 Canonical plan for the next Mira review:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`.
 
-It replaces reliance on the previous B1–B13 completion claim. The next review starts at R0 baseline/census and must complete R0–R18 before any correction handoff. Prior B/R reports are historical evidence only. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; compare reports 462 commits ahead / 15 behind and 295 changed files by PR metadata.
+It audits the completeness of the previous B1–B13 results instead of discarding them. The next review starts at R0 baseline/applicability and uses prior B/R evidence wherever the same exact head and unchanged grounds make it valid; only identified gaps are repeated or extended. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. The 462-ahead / 15-behind compare is relative to moving main and does not imply new code on the unchanged implementation head.
 
 Lena/Mark/Leva/Ada STOP. CI/acceptance blocked until the full review order in AGENTS.md is satisfied.
