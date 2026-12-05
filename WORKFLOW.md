@@ -70,6 +70,8 @@ Canonical records now include:
 
 The existing consolidated correction package is **not assigned and is not accepted as complete**. B2-F01, B8-F01 and B10-F01 are only previously reported candidate findings; they must be independently revalidated inside the new R0–R18, and additional defects may exist.
 
+Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
+
 Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` independently from **R0 through R18** on the same stable exact head. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
