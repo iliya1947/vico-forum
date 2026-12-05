@@ -37,7 +37,7 @@ P0 не содержит проверки корректности реализ�
 | --- | --- | --- |
 | P0 Baseline/inventory | CLOSED | Exact head/base/main + 128-path triple inventory + classification verified; no source verdict |
 | P1 Requirements/SOT | CLOSED | 20 authoritative/process sources read to EOF; 337-row finite requirement inventory recorded; implementation verdict not attempted |
-| P2 Dependency topology | OPEN | architecture/registry chains mapped; reverse-consumer census in progress |
+| P2 Dependency topology | CLOSED | 128/128 paths mapped; 48/48 modified paths disposed; 33 reverse-consumer seam groups; 57/43/43 registry topology |
 | P3 Tool/protocol registry | OPEN | — |
 | P4 Reads | OPEN | — |
 | P5 Inspection/preparation | OPEN | — |
@@ -561,7 +561,72 @@ P2 method: for every materially modified shared export/factory/module, compare b
 | RC32 | Production schema manifest consumer boundary (`production-schema-manifest.json`) | `.github/scripts/production-schema-manifest.mjs`, `db/owner-data-monitoring.ts`, `tests/database/auth-account-uniqueness.test.ts` | MAPPED |
 | RC33 | Forum publication replay conflict surface (`ForumPublicationReplayConflictError`) | `app/forum/edit-recovery.test.tsx`, `tests/database/topic-move.test.ts`, `tests/database/user-measure-forum-enforcement.test.ts` | MAPPED |
 
-<!-- P2_RC_CONTINUE -->
+### P2 modified-shared-seam closure
+
+All **48 modified non-snapshot paths** have an explicit reverse/topology disposition. Added files are necessarily consumed only by changed #399 files unless an existing unchanged file is also modified to import them; those changed edges are captured by N01–N18.
+
+| Modified path | P2 disposition |
+| --- | --- |
+| `.github/production-schema-manifest.json` | RC32 |
+| `.github/scripts/runtime-privileges.mjs` | RC30 |
+| `.github/scripts/verify-runtime-privilege-probes.mjs` | RC31 |
+| `app/admin/access.server.ts` | RC02 |
+| `app/auth/auth.server.ts` | RC01 |
+| `app/auth/request-context.ts` | RC15 |
+| `app/auth/session-write-guard.ts` | RC16 |
+| `app/forum/actions.server.ts` | RC33 |
+| `app/routes/admin.tsx` | N06-entry-consumer |
+| `db/admin-history.ts` | RC05/RC17 |
+| `db/authorization-repository.ts` | RC04 |
+| `db/authorization-service.ts` | RC04 |
+| `db/complaints-domain.ts` | RC12/RC19 |
+| `db/complaints-repository.ts` | RC12/RC29 |
+| `db/complaints-service.ts` | RC19 |
+| `db/forum-history.ts` | RC06 |
+| `db/forum-notifications.ts` | RC29 |
+| `db/forum-repository.ts` | RC03/RC33 |
+| `db/forum-service.ts` | RC18 |
+| `db/forum-structure-reader.ts` | RC27 |
+| `db/forum-structure.ts` | RC07 |
+| `db/hyperdrive-admin-history.ts` | RC21 |
+| `db/hyperdrive-authorization.ts` | RC20 |
+| `db/hyperdrive-forum-structure-reader.ts` | RC22 |
+| `db/hyperdrive-forum.ts` | RC13 |
+| `db/hyperdrive-owner-profile.ts` | RC23 |
+| `db/hyperdrive-private-visibility-queue.ts` | RC24 |
+| `db/hyperdrive-user-measures.ts` | RC25 |
+| `db/owner-account-lifecycle.ts` | RC11 |
+| `db/owner-user-history.ts` | RC14 |
+| `db/registration-settings.ts` | RC10 |
+| `db/schema.ts` | RC32/new-schema |
+| `db/topic-move.ts` | RC08 |
+| `db/user-measure-read.ts` | RC26 |
+| `db/user-measures.ts` | RC09 |
+| `package.json` | N18-new-dependency |
+| `pnpm-lock.yaml` | N18-lock |
+| `tests/database/forum-admin-history.test.ts` | N17-test-consumer |
+| `tests/database/forum-help-attention.test.ts` | N17-test-consumer |
+| `tests/database/forum-post-history-lifecycle.test.ts` | N17-test-consumer |
+| `tests/database/forum-structure-foundation.test.ts` | N17-test-consumer |
+| `tests/database/migrations.test.ts` | N17/N13-test-consumer |
+| `tests/database/sa02-owner-history.test.ts` | N17-test-consumer |
+| `tests/database/sa07-data-monitoring.test.ts` | N17-test-consumer |
+| `tests/database/user-measure-reader.test.ts` | N17-test-consumer |
+| `tsconfig.cloudflare.json` | N18-compile-scope |
+| `tsconfig.node.json` | N18-compile-scope |
+| `workers/app.ts` | RC28/N01 |
+
+### P2 closure statement
+
+1. **128/128 changed paths** are mapped to one architecture node N01–N18.
+2. **48/48 modified non-snapshot paths** have explicit reverse-consumer/topology disposition; no modified shared seam is left unclassified.
+3. Reverse-consumer ledger contains **33 searched seam groups**. Code-search results were taken from current `main`, which is code-identical to the #399 merge-base, and every one of the 128 changed paths was subtracted so the ledger records unchanged external consumers rather than echoing the diff.
+4. Registry topology is finite and fresh: **57 read tools, 43 inspection tools, 43 write tools**.
+5. Current-main divergence from merge-base is **37 commits / 2 files, both process-only**: `AGENTS.md`, `AGENT_LOGIC_ERRORS.md`. There is no current code-file drift to hide a reverse consumer or implementation dependency at P2.
+6. New persistence topology is fully identified: OAuth/provider tables + `forum_control_grant`; durable `forum_control_request` extended through artifact/command/task identity; `forum_topics.solution_version`; `forum_control_budget` and recovery reservation.
+7. New external package dependency is pinned `@better-auth/oauth-provider@1.7.7`. Its exact-version behavioral correctness is a later implementation/dependency verification obligation; it is not a new project product source-of-truth, so P1 does not reopen.
+8. P2 makes **no correctness verdict** about any chain, consumer, test or migration. It only closes dependency/topology completeness for the next review phases.
+
 
 ## 5. Runtime-gate ledger
 
@@ -575,134 +640,134 @@ P2 method: for every materially modified shared export/factory/module, compare b
 
 | # | Path | Class | EOF | Req map | Deps/reverse | Tests/fixtures | Main drift | Status |
 | ---: | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `.github/production-schema-manifest.json` | GitHub/CI | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 2 | `.github/scripts/runtime-privileges.mjs` | GitHub/CI | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 3 | `.github/scripts/verify-runtime-privilege-probes.mjs` | GitHub/CI | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 4 | `.github/workflows/forum-control-browser.yml` | GitHub/CI | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 5 | `.github/workflows/forum-control-recovery.yml` | GitHub/CI | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 6 | `app/admin/access.server.ts` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 7 | `app/admin/overview.server.ts` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 8 | `app/auth/auth.server.ts` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 9 | `app/auth/request-context.ts` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 10 | `app/auth/session-write-guard.ts` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 11 | `app/forum-control/account-command.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 12 | `app/forum-control/admin-overview.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 13 | `app/forum-control/budget.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 14 | `app/forum-control/canonical-reads.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 15 | `app/forum-control/causal-preparation.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 16 | `app/forum-control/complaint-command.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 17 | `app/forum-control/delegation-admission.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 18 | `app/forum-control/delegation-admission.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 19 | `app/forum-control/delegation-store.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 20 | `app/forum-control/forum-inspection-arguments.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 21 | `app/forum-control/github-transport.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 22 | `app/forum-control/github-transport.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 23 | `app/forum-control/inspection-tool-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 24 | `app/forum-control/inspection-tool-contract.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 25 | `app/forum-control/move-command.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 26 | `app/forum-control/oauth-provider.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 27 | `app/forum-control/overview-ingress.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 28 | `app/forum-control/overview-tool-contract.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 29 | `app/forum-control/pin-command.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 30 | `app/forum-control/preflight.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 31 | `app/forum-control/prepared-task.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 32 | `app/forum-control/read-cursor.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 33 | `app/forum-control/read-projections.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 34 | `app/forum-control/read-result-limits.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 35 | `app/forum-control/read-tool-contract.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 36 | `app/forum-control/recovery.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 37 | `app/forum-control/request-store.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 38 | `app/forum-control/stage-c-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 39 | `app/forum-control/stage-e-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 40 | `app/forum-control/stage-g-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 41 | `app/forum-control/stage-h-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 42 | `app/forum-control/stage-i-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 43 | `app/forum-control/structure-command.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 44 | `app/forum-control/task-progress.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 45 | `app/forum-control/task-tool-contract.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 46 | `app/forum-control/transport-wire.server.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 47 | `app/forum-control/write-tool-contract.test.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 48 | `app/forum-control/write-tool-contract.ts` | forum-control | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 49 | `app/forum/actions.server.ts` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 50 | `app/routes/admin.tsx` | app dependency | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 51 | `db/account-command.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 52 | `db/admin-history.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 53 | `db/authorization-repository.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 54 | `db/authorization-service.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 55 | `db/command-transaction.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 56 | `db/complaint-command.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 57 | `db/complaints-domain.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 58 | `db/complaints-repository.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 59 | `db/complaints-service.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 60 | `db/forum-history.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 61 | `db/forum-notifications.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 62 | `db/forum-repository.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 63 | `db/forum-service.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 64 | `db/forum-structure-reader.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 65 | `db/forum-structure.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 66 | `db/hyperdrive-account-command.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 67 | `db/hyperdrive-admin-history.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 68 | `db/hyperdrive-authorization.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 69 | `db/hyperdrive-complaint-command.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 70 | `db/hyperdrive-forum-structure-reader.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 71 | `db/hyperdrive-forum.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 72 | `db/hyperdrive-owner-profile.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 73 | `db/hyperdrive-private-visibility-queue.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 74 | `db/hyperdrive-user-measures.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 75 | `db/owner-account-lifecycle.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 76 | `db/owner-user-history.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 77 | `db/read-page.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 78 | `db/registration-settings.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 79 | `db/schema.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 80 | `db/topic-move.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 81 | `db/user-measure-read.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 82 | `db/user-measures.ts` | DB/domain | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 83 | `drizzle/0079_forum_control_oauth.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 84 | `drizzle/0080_forum_control_request.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 85 | `drizzle/0081_forum_control_stage_c.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 86 | `drizzle/0082_forum_control_stage_d.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 87 | `drizzle/0083_forum_control_stage_e.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 88 | `drizzle/0084_forum_control_solution_version.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 89 | `drizzle/0085_forum_control_reserve_budget.sql` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 90 | `drizzle/meta/0079_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 91 | `drizzle/meta/0080_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 92 | `drizzle/meta/0081_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 93 | `drizzle/meta/0082_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 94 | `drizzle/meta/0083_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 95 | `drizzle/meta/0084_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 96 | `drizzle/meta/0085_snapshot.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 97 | `drizzle/meta/_journal.json` | migration/meta | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 98 | `package.json` | build/config | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 99 | `pnpm-lock.yaml` | build/config | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 100 | `tests/browser/forum-control/MCP-SCHEMA-LICENSE.txt` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 101 | `tests/browser/forum-control/check.py` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 102 | `tests/browser/forum-control/config.ts` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 103 | `tests/browser/forum-control/mcp-2025-11-25-list-tools.schema.json` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 104 | `tests/browser/forum-control/reset-introspection-budget.ts` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 105 | `tests/browser/forum-control/seed.ts` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 106 | `tests/browser/forum-control/worker-entry.ts` | browser | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 107 | `tests/database/forum-admin-history.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 108 | `tests/database/forum-control-oauth.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 109 | `tests/database/forum-control-stage-g-parity.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 110 | `tests/database/forum-control-stage-g.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 111 | `tests/database/forum-control-stage-h.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 112 | `tests/database/forum-control-stage-i.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 113 | `tests/database/forum-help-attention.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 114 | `tests/database/forum-post-history-lifecycle.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 115 | `tests/database/forum-structure-foundation.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 116 | `tests/database/migrations.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 117 | `tests/database/sa02-owner-history.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 118 | `tests/database/sa07-data-monitoring.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 119 | `tests/database/user-measure-reader.test.ts` | DB test | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 120 | `tests/fixtures/forum-control-mcp.test.ts` | fixture | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 121 | `tests/fixtures/forum-control-mcp.ts` | fixture | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 122 | `tests/fixtures/forum-control-oauth.ts` | fixture | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 123 | `tests/fixtures/forum-control-project-instructions.md` | fixture | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 124 | `tests/fixtures/forum-control-wait.test.ts` | fixture | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 125 | `tests/fixtures/forum-control-wait.ts` | fixture | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 126 | `tsconfig.cloudflare.json` | build/config | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 127 | `tsconfig.node.json` | build/config | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
-| 128 | `workers/app.ts` | Worker | OPEN | OPEN | OPEN | OPEN | OPEN | OPEN |
+| 1 | `.github/production-schema-manifest.json` | GitHub/CI | OPEN | OPEN | P2 N14 / RC32 | OPEN | P2 no code-file drift | OPEN |
+| 2 | `.github/scripts/runtime-privileges.mjs` | GitHub/CI | OPEN | OPEN | P2 N14 / RC30 | OPEN | P2 no code-file drift | OPEN |
+| 3 | `.github/scripts/verify-runtime-privilege-probes.mjs` | GitHub/CI | OPEN | OPEN | P2 N14 / RC31 | OPEN | P2 no code-file drift | OPEN |
+| 4 | `.github/workflows/forum-control-browser.yml` | GitHub/CI | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 5 | `.github/workflows/forum-control-recovery.yml` | GitHub/CI | OPEN | OPEN | P2 N11 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 6 | `app/admin/access.server.ts` | app dependency | OPEN | OPEN | P2 N06 / RC02 | OPEN | P2 no code-file drift | OPEN |
+| 7 | `app/admin/overview.server.ts` | app dependency | OPEN | OPEN | P2 N06 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 8 | `app/auth/auth.server.ts` | app dependency | OPEN | OPEN | P2 N02 / RC01 | OPEN | P2 no code-file drift | OPEN |
+| 9 | `app/auth/request-context.ts` | app dependency | OPEN | OPEN | P2 N02 / RC15 | OPEN | P2 no code-file drift | OPEN |
+| 10 | `app/auth/session-write-guard.ts` | app dependency | OPEN | OPEN | P2 N02 / RC16 | OPEN | P2 no code-file drift | OPEN |
+| 11 | `app/forum-control/account-command.server.ts` | forum-control | OPEN | OPEN | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 12 | `app/forum-control/admin-overview.server.ts` | forum-control | OPEN | OPEN | P2 N06 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 13 | `app/forum-control/budget.server.ts` | forum-control | OPEN | OPEN | P2 N11 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 14 | `app/forum-control/canonical-reads.server.ts` | forum-control | OPEN | OPEN | P2 N06 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 15 | `app/forum-control/causal-preparation.server.ts` | forum-control | OPEN | OPEN | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 16 | `app/forum-control/complaint-command.server.ts` | forum-control | OPEN | OPEN | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 17 | `app/forum-control/delegation-admission.server.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 18 | `app/forum-control/delegation-admission.test.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 19 | `app/forum-control/delegation-store.server.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 20 | `app/forum-control/forum-inspection-arguments.server.ts` | forum-control | OPEN | OPEN | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 21 | `app/forum-control/github-transport.server.ts` | forum-control | OPEN | OPEN | P2 N04 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 22 | `app/forum-control/github-transport.test.ts` | forum-control | OPEN | OPEN | P2 N04 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 23 | `app/forum-control/inspection-tool-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 24 | `app/forum-control/inspection-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 25 | `app/forum-control/move-command.server.ts` | forum-control | OPEN | OPEN | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 26 | `app/forum-control/oauth-provider.server.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 27 | `app/forum-control/overview-ingress.server.ts` | forum-control | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 28 | `app/forum-control/overview-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 29 | `app/forum-control/pin-command.server.ts` | forum-control | OPEN | OPEN | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 30 | `app/forum-control/preflight.server.ts` | forum-control | OPEN | OPEN | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 31 | `app/forum-control/prepared-task.server.ts` | forum-control | OPEN | OPEN | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 32 | `app/forum-control/read-cursor.server.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 33 | `app/forum-control/read-projections.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 34 | `app/forum-control/read-result-limits.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 35 | `app/forum-control/read-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 36 | `app/forum-control/recovery.server.ts` | forum-control | OPEN | OPEN | P2 N11 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 37 | `app/forum-control/request-store.server.ts` | forum-control | OPEN | OPEN | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 38 | `app/forum-control/stage-c-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 39 | `app/forum-control/stage-e-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 40 | `app/forum-control/stage-g-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 41 | `app/forum-control/stage-h-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 42 | `app/forum-control/stage-i-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 43 | `app/forum-control/structure-command.server.ts` | forum-control | OPEN | OPEN | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 44 | `app/forum-control/task-progress.server.ts` | forum-control | OPEN | OPEN | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 45 | `app/forum-control/task-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 46 | `app/forum-control/transport-wire.server.ts` | forum-control | OPEN | OPEN | P2 N04 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 47 | `app/forum-control/write-tool-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 48 | `app/forum-control/write-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 49 | `app/forum/actions.server.ts` | app dependency | OPEN | OPEN | P2 N12 / RC33 | OPEN | P2 no code-file drift | OPEN |
+| 50 | `app/routes/admin.tsx` | app dependency | OPEN | OPEN | P2 N06 / N06-entry-consumer | OPEN | P2 no code-file drift | OPEN |
+| 51 | `db/account-command.ts` | DB/domain | OPEN | OPEN | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 52 | `db/admin-history.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC05/RC17 | OPEN | P2 no code-file drift | OPEN |
+| 53 | `db/authorization-repository.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC04 | OPEN | P2 no code-file drift | OPEN |
+| 54 | `db/authorization-service.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC04 | OPEN | P2 no code-file drift | OPEN |
+| 55 | `db/command-transaction.ts` | DB/domain | OPEN | OPEN | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 56 | `db/complaint-command.ts` | DB/domain | OPEN | OPEN | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 57 | `db/complaints-domain.ts` | DB/domain | OPEN | OPEN | P2 N10 / RC12/RC19 | OPEN | P2 no code-file drift | OPEN |
+| 58 | `db/complaints-repository.ts` | DB/domain | OPEN | OPEN | P2 N10 / RC12/RC29 | OPEN | P2 no code-file drift | OPEN |
+| 59 | `db/complaints-service.ts` | DB/domain | OPEN | OPEN | P2 N10 / RC19 | OPEN | P2 no code-file drift | OPEN |
+| 60 | `db/forum-history.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC06 | OPEN | P2 no code-file drift | OPEN |
+| 61 | `db/forum-notifications.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC29 | OPEN | P2 no code-file drift | OPEN |
+| 62 | `db/forum-repository.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC03/RC33 | OPEN | P2 no code-file drift | OPEN |
+| 63 | `db/forum-service.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC18 | OPEN | P2 no code-file drift | OPEN |
+| 64 | `db/forum-structure-reader.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC27 | OPEN | P2 no code-file drift | OPEN |
+| 65 | `db/forum-structure.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC07 | OPEN | P2 no code-file drift | OPEN |
+| 66 | `db/hyperdrive-account-command.ts` | DB/domain | OPEN | OPEN | P2 N12 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 67 | `db/hyperdrive-admin-history.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC21 | OPEN | P2 no code-file drift | OPEN |
+| 68 | `db/hyperdrive-authorization.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC20 | OPEN | P2 no code-file drift | OPEN |
+| 69 | `db/hyperdrive-complaint-command.ts` | DB/domain | OPEN | OPEN | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 70 | `db/hyperdrive-forum-structure-reader.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC22 | OPEN | P2 no code-file drift | OPEN |
+| 71 | `db/hyperdrive-forum.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC13 | OPEN | P2 no code-file drift | OPEN |
+| 72 | `db/hyperdrive-owner-profile.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC23 | OPEN | P2 no code-file drift | OPEN |
+| 73 | `db/hyperdrive-private-visibility-queue.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC24 | OPEN | P2 no code-file drift | OPEN |
+| 74 | `db/hyperdrive-user-measures.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC25 | OPEN | P2 no code-file drift | OPEN |
+| 75 | `db/owner-account-lifecycle.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC11 | OPEN | P2 no code-file drift | OPEN |
+| 76 | `db/owner-user-history.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC14 | OPEN | P2 no code-file drift | OPEN |
+| 77 | `db/read-page.ts` | DB/domain | OPEN | OPEN | P2 N12 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 78 | `db/registration-settings.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC10 | OPEN | P2 no code-file drift | OPEN |
+| 79 | `db/schema.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC32/new-schema | OPEN | P2 no code-file drift | OPEN |
+| 80 | `db/topic-move.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC08 | OPEN | P2 no code-file drift | OPEN |
+| 81 | `db/user-measure-read.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC26 | OPEN | P2 no code-file drift | OPEN |
+| 82 | `db/user-measures.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC09 | OPEN | P2 no code-file drift | OPEN |
+| 83 | `drizzle/0079_forum_control_oauth.sql` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 84 | `drizzle/0080_forum_control_request.sql` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 85 | `drizzle/0081_forum_control_stage_c.sql` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 86 | `drizzle/0082_forum_control_stage_d.sql` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 87 | `drizzle/0083_forum_control_stage_e.sql` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 88 | `drizzle/0084_forum_control_solution_version.sql` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 89 | `drizzle/0085_forum_control_reserve_budget.sql` | migration/meta | OPEN | OPEN | P2 N11 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 90 | `drizzle/meta/0079_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 91 | `drizzle/meta/0080_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 92 | `drizzle/meta/0081_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 93 | `drizzle/meta/0082_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 94 | `drizzle/meta/0083_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 95 | `drizzle/meta/0084_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 96 | `drizzle/meta/0085_snapshot.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 97 | `drizzle/meta/_journal.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 98 | `package.json` | build/config | OPEN | OPEN | P2 N18 / N18-new-dependency | OPEN | P2 no code-file drift | OPEN |
+| 99 | `pnpm-lock.yaml` | build/config | OPEN | OPEN | P2 N18 / N18-lock | OPEN | P2 no code-file drift | OPEN |
+| 100 | `tests/browser/forum-control/MCP-SCHEMA-LICENSE.txt` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 101 | `tests/browser/forum-control/check.py` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 102 | `tests/browser/forum-control/config.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 103 | `tests/browser/forum-control/mcp-2025-11-25-list-tools.schema.json` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 104 | `tests/browser/forum-control/reset-introspection-budget.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 105 | `tests/browser/forum-control/seed.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 106 | `tests/browser/forum-control/worker-entry.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 107 | `tests/database/forum-admin-history.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 108 | `tests/database/forum-control-oauth.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 109 | `tests/database/forum-control-stage-g-parity.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 110 | `tests/database/forum-control-stage-g.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 111 | `tests/database/forum-control-stage-h.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 112 | `tests/database/forum-control-stage-i.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 113 | `tests/database/forum-help-attention.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 114 | `tests/database/forum-post-history-lifecycle.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 115 | `tests/database/forum-structure-foundation.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 116 | `tests/database/migrations.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17/N13-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 117 | `tests/database/sa02-owner-history.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 118 | `tests/database/sa07-data-monitoring.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 119 | `tests/database/user-measure-reader.test.ts` | DB test | OPEN | OPEN | P2 N09 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
+| 120 | `tests/fixtures/forum-control-mcp.test.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 121 | `tests/fixtures/forum-control-mcp.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 122 | `tests/fixtures/forum-control-oauth.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 123 | `tests/fixtures/forum-control-project-instructions.md` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 124 | `tests/fixtures/forum-control-wait.test.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 125 | `tests/fixtures/forum-control-wait.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 126 | `tsconfig.cloudflare.json` | build/config | OPEN | OPEN | P2 N18 / N18-compile-scope | OPEN | P2 no code-file drift | OPEN |
+| 127 | `tsconfig.node.json` | build/config | OPEN | OPEN | P2 N18 / N18-compile-scope | OPEN | P2 no code-file drift | OPEN |
+| 128 | `workers/app.ts` | Worker | OPEN | OPEN | P2 N01 / RC28/N01 | OPEN | P2 no code-file drift | OPEN |
 
 ## 7. Findings
 
