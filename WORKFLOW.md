@@ -1,4 +1,4 @@
-# WORKFLOW.md — Mira whole-feature review active
+# WORKFLOW.md — Lena whole-feature correction READY
 
 Implementation #373 open/draft, stable exact:
 **`9206ffe586479c1149f4409e4222490507a78136`**
@@ -8,11 +8,11 @@ Current main checked:
 
 Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
-Mira is performing the complete whole-feature review of folded P0–P5 before any correction handoff, independent review or CI/acceptance.
+Mira completed the complete whole-feature review of folded P0–P5. The unified correction package is now assigned to Lena; independent review and CI/acceptance remain blocked until the corrected stable exact head is reviewed.
 
 ## Current checkpoint
 
-**Mira — B1–B13 SOURCE REVIEW COMPLETE / HOLD.**
+**Mira — B1–B13 SOURCE REVIEW COMPLETE / HOLD. Lena — READY on unified correction package.**
 
 Completed:
 - Block 1 baseline + finite B1–B13 coverage map — PASS.
@@ -68,11 +68,11 @@ Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B13.md`;
 - `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-The consolidated correction package is prepared but **not assigned yet**. It contains exactly B2-F01, B8-F01 and B10-F01.
+The consolidated correction package is **assigned to Lena**. It contains exactly B2-F01, B8-F01 and B10-F01 and is canonical in `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-Next step: assign that one correction package to the designated implementer, then review the corrected stable exact head and its blast radius before any independent review or CI/acceptance.
+Next step: Lena implements all three findings as one correction package, completes author self-check and hands off one stable exact #373 head to Mira. Mira then performs corrected-head and blast-radius review before any independent review or CI/acceptance.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
 
-Lena STOP. Leva STOP. Ada STOP. Service #369 never merges.
+Lena READY. Leva STOP. Ada STOP. Service #369 never merges.
