@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P2 CLOSED / P3 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` и current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` оставались stable на закрытии P2. P2 построил конечную фактическую architecture/dependency topology: **128/128 changed paths mapped**, **48/48 modified non-snapshot paths** получили reverse/topology disposition, **33 reverse-consumer seam groups** enumerated, registry census **57 reads / 43 inspections / 43 writes**. Current main отличается от merge-base только `AGENTS.md` и `AGENT_LOGIC_ERRORS.md`, code-file drift отсутствует. Корректность реализации ещё не проверялась в P2. Correction handoff, independent review и CI/acceptance заблокированы.
+**ChatGPT-control #399 — FULL REVIEW P0–P3 CLOSED / P4 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` remained stable through P3. P3 audited the complete model-facing registry/protocol: **57 read + 43 inspection + 43 write = 146 tools**, read/write/inspection registry-dispatch parity is complete, no generic executor/hidden tool was found, and no actor/permission/confirmation/target replacement is accepted from wire input. P3 found **2 systemic current-task defects**: P3-F01 published input schemas are broader than protocol admission; P3-F02 output schemas under-specify canonical identity/state invariants. P3 same-class census is complete; findings are retained for P16 aggregate and are not handed off for correction yet. Correction handoff, independent review and CI/acceptance remain blocked.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P3 — полный fresh review закрытого tool/protocol registry: все 57 read, 43 inspection, 43 write tool descriptors/schemas, task/status descriptors, transport request/result schemas и запрет generic escape hatch. Не начинать P4, пока P3 не закрыт на 100%. Старые PASS/CLEAN/findings/corrections не использовать.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P4 — полный fresh review всех 57 read tools end-to-end: schema/ingress/admission → canonical reader → projection → pagination/cursor/bounds → privacy/negative/degraded semantics, с same-class census по всем reads. Не начинать P5, пока P4 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
