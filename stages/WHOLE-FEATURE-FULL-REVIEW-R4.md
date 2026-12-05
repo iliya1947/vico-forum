@@ -277,4 +277,4 @@ Block verdict: **HOLD on R4-F01**.
 
 R4 completion does **not** authorize a correction handoff. Per the canonical R0–R18 workflow, the finding remains recorded while Mira continues later blocks; only after R18 may the complete current-task finding set be sent as one correction package.
 
-Before closing the workflow checkpoint, recheck #373 and current main for movement.
+Post-record stability check: **PASS**. #373 remains `9206ffe586479c1149f4409e4222490507a78136`; current main remains `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Evidence was re-read and contains R4-F01 with both confirmed same-class instances. **R4 is closed / HOLD on R4-F01.**
