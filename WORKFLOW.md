@@ -8,7 +8,7 @@ Current main checked:
 
 Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
-The recorded B1–B13 results remain usable evidence from the same exact implementation head. The new review is nevertheless the complete R0–R18 plan; B1–B13 may satisfy individual checks where their grounds are sufficient, but they do not replace any R-block. The correction handoff remains withdrawn until R0–R18 is completed and the final defect package is established. Existing evidence must not be repeated without a concrete reason.
+The recorded B1–B13 results remain preserved as results of the previous review, but they do **not** count as evidence for the new full R0–R18 review. Every R-block must be checked anew and receive new evidence on the stable exact head. Old B1–B13 may only be consulted as history of previously found defect classes. The correction handoff remains withdrawn until R0–R18 is completed and the final defect package is established.
 
 ## Current checkpoint
 
@@ -68,9 +68,9 @@ Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B13.md`;
 - `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-The existing consolidated correction package is **not assigned yet**. B2-F01, B8-F01 and B10-F01 remain confirmed findings on the recorded exact head; the completeness audit determines whether this package is complete, not whether those findings cease to exist.
+The existing consolidated correction package is **not assigned**. B2-F01, B8-F01 and B10-F01 remain findings of the previous review and must be independently revalidated inside the new R0–R18 before they enter the new final correction package.
 
-Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` from **R0 through R18** on the same stable exact head. Existing B1–B13 evidence may be reused inside the relevant R-blocks when sufficient, so proven work is not repeated without reason. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
+Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` independently from **R0 through R18** on the same stable exact head. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
