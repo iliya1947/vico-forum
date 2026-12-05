@@ -25,6 +25,7 @@ Completed:
 - **B9 Admin/authz/measures/complaints/Owner/negative states — SOURCE PASS.**
 - **B10 route/action/control census and test validity — HOLD with 1 new confirmed current-task finding.**
 - **B11 browser acceptance and anti-drift source/harness review — SOURCE PASS; fresh exact-head runtime evidence pending.**
+- **B12 P5 cutover, workflows and production-default blast radius — SOURCE PASS; fresh exact-head CI/acceptance pending.**
 
 Current finding set:
 - **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
@@ -49,17 +50,20 @@ B10 followed the canonical finite review map, not the mistaken prior checkpoint 
 
 B11 reviewed the complete current Chromium artifact harness, strict static host/network boundary, controller scenarios and isolated anti-drift experiment. The nine browser cases structurally cover the PLAN P4 preview-specific desktop/mobile, locale/RTL, auth/private/Owner, editor/attachments, Complaints, navigation/BFCache, reset/abort/cleanup and controller boundaries. The isolated anti-drift experiment remains applicable to its generic claim because its route-generation/product mutation surfaces are unchanged on the current head; PLAN requires it as one-off evidence, not a permanent CI mutation. No new B11 current-task finding was confirmed. Fresh exact-head Chromium/CI execution remains pending under the current full-cycle order. The broader intermediate/tablet final UI/UX acceptance is a separate real-runtime product gate and is not promoted into a #373 defect.
 
-Existing B2-F01, B8-F01 and B10-F01 remain open. Their corrections must preserve or add appropriate browser regression evidence; B11 does not duplicate them under new IDs.
+B12 independently rechecked the final folded cutover rather than inheriting the bounded P5 verdict. The final tree has one canonical public preview entry/build and no old parallel Preview product layer; P0/P1 remain unpublished diagnostics. Shared production seams keep native defaults for browser address, root document locale, Better Auth provider navigation, attachment URLs and protected resource downloads, with no reverse production dependency on preview implementation. Package/dependency surface is unchanged apart from diagnostic scripts. CI/browser workflows pin an open PR's exact head before checkout. Preview artifact provenance requires exact clean SHA/schema and the current hashed-entry build key. Pages publication is main-only, rechecks live main before deploy and has no second deploy-pages workflow. GitHub's current official workflow syntax was rechecked for the deployment concurrency queue; `queue: max` is valid and is not a finding. No new B12 current-task defect was confirmed.
+
+Existing B2-F01, B8-F01 and B10-F01 remain open. Their corrections must preserve or add appropriate browser regression evidence; B11/B12 do not duplicate them under new IDs.
 
 Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`;
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`;
 - `stages/WHOLE-FEATURE-COORDINATOR-B10.md`;
-- `stages/WHOLE-FEATURE-COORDINATOR-B11.md`.
+- `stages/WHOLE-FEATURE-COORDINATOR-B11.md`;
+- `stages/WHOLE-FEATURE-COORDINATOR-B12.md`.
 
 No correction is assigned yet. Mira continues all blocks and will hand one complete current-task correction package only after B13.
 
-Next review block: **B12 — P5 cutover, workflows and production-default blast radius.**
+Next review block: **B13 — final reverse-consumer and cross-block pass.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
