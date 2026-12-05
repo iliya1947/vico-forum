@@ -575,3 +575,18 @@ What is no longer valid:
 - the correction handoff created from that verdict.
 
 Current status: **IN PROGRESS / HOLD**. Next review method: first produce an exact ledger for all 128 changed paths with semantic owner/status/evidence, then inspect every unchecked or insufficiently evidenced production path and material reverse consumer. No correction handoff until that ledger is complete and no available scope remains unchecked.
+
+## Owner directive — all previous #399 review evidence is non-authoritative for the new review
+
+By direct owner instruction, **no previous #399 review result may be reused as proof**. This supersedes the earlier status-correction language that allowed previously inspected paths/evidence to remain valid.
+
+For the new whole-PR review:
+- R1–R4 and every earlier coordinator/independent verdict are historical orientation only;
+- previous PASS/CLEAN/COMPLETE labels do not close any scope;
+- previous findings, including WF7-B1-01, WF7-B1-02, WF7-R1-03 and WF7-R1-04, are hypotheses/previous observations until freshly re-established;
+- every one of the 128 changed paths must receive fresh current-head review evidence;
+- every material semantic chain and reverse consumer/dependency must be freshly checked;
+- tests, fixtures, workflows, migrations/config and same-class census must be freshly reviewed as objects, not inherited from old conclusions;
+- no correction package may be created until unchecked/unproven scope is zero.
+
+Current review status: **RESTART FROM ZERO / IN PROGRESS / HOLD**.
