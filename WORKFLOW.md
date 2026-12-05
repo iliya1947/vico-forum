@@ -1,4 +1,4 @@
-# WORKFLOW.md — Mira full whole-feature review plan prepared
+# WORKFLOW.md — Mira new full whole-feature review R0–R18 prepared
 
 Implementation #373 open/draft, stable exact:
 **`9206ffe586479c1149f4409e4222490507a78136`**
@@ -8,11 +8,11 @@ Current main checked:
 
 Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
-The recorded B1–B13 results remain evidence from the same exact implementation head. The error was claiming that Mira had freshly performed them in the current chat, not the existence of those results. The correction handoff remains withdrawn only until the new completeness audit confirms that the recorded full pass has no uncovered gap. Existing evidence must not be repeated without a concrete reason.
+The recorded B1–B13 results remain usable evidence from the same exact implementation head. The new review is nevertheless the complete R0–R18 plan; B1–B13 may satisfy individual checks where their grounds are sufficient, but they do not replace any R-block. The correction handoff remains withdrawn until R0–R18 is completed and the final defect package is established. Existing evidence must not be repeated without a concrete reason.
 
 ## Current checkpoint
 
-**Mira — FULL REVIEW COMPLETENESS AUDIT PLAN PREPARED / existing B1–B13 preserved.**
+**Mira — NEW FULL R0–R18 REVIEW PLAN PREPARED / execution not started.**
 
 Completed:
 - Block 1 baseline + finite B1–B13 coverage map — PASS.
@@ -70,7 +70,7 @@ Canonical records now include:
 
 The existing consolidated correction package is **not assigned yet**. B2-F01, B8-F01 and B10-F01 remain confirmed findings on the recorded exact head; the completeness audit determines whether this package is complete, not whether those findings cease to exist.
 
-Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` as a completeness audit over the existing B1–B13 evidence on the same stable exact head. Reuse confirmed results where their grounds remain valid; fill or repeat only identified gaps. No correction handoff until the audit establishes that the defect package is complete. No implementer is READY.
+Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` from **R0 through R18** on the same stable exact head. Existing B1–B13 evidence may be reused inside the relevant R-blocks when sufficient, so proven work is not repeated without reason. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
