@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Block 1 COMPLETE-HOLD.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. После Final correction 11 Мира начала новый fresh A–I review, не ограниченный correction diff. Block 1 (reads/projections/pagination) завершён полностью: **WF7-B1-01 и WF7-B1-02 = 2 CONFIRMED current-task defects**, future/Stage-6 = 0. Correction handoff запрещён до завершения Blocks 2–4. [Block 1 report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation frozen. Coordinator CI/acceptance также blocked: после завершения whole-feature review и последующей correction сначала обязательна независимая проверка того же stable exact head; только затем Мира запускает применимые CI/checks.
+**ChatGPT-control #399 — Whole-feature review 7 IN PROGRESS / Blocks 1–2 COMPLETE.** Stable exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Block 1 reads/projections/pagination = HOLD with **2 confirmed current-task defects** (WF7-B1-01/02), future/Stage-6 0. Block 2 write/preflight/receipt = **CLEAN, 0 new current-task findings**, future/Stage-6 0 after full 43-write/causal/receipt census. Overall review remains HOLD from Block 1. Correction handoff remains blocked until Blocks 3–4 complete. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md). Implementation frozen; independent review and coordinator runtime remain later gates in current AGENTS order.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), review Block 2/4:** write / preflight / receipt на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Завершить весь смысловой блок и same-class census, затем зафиксировать результат. Blocks 1–4 — части одного whole-feature review, не отдельные acceptance gates/handoffs. После полного review все confirmed current-task defects передаются одним correction package; после correction Мира повторно проверяет новый head по blast radius, затем обязательна независимая проверка того же head, и только при отсутствии findings Мира запускает CI/acceptance. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control), review Block 3/4:** auth / transport / replay на том же frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. Завершить весь смысловой блок и same-class census, затем зафиксировать результат. Не назначать correction и не запускать CI/acceptance до завершения Block 4 и последующего correction/review cycle. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
