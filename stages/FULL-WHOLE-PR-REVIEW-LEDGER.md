@@ -37,7 +37,7 @@ P0 не содержит проверки корректности реализ�
 | --- | --- | --- |
 | P0 Baseline/inventory | CLOSED | Exact head/base/main + 128-path triple inventory + classification verified; no source verdict |
 | P1 Requirements/SOT | CLOSED | 20 authoritative/process sources read to EOF; 337-row finite requirement inventory recorded; implementation verdict not attempted |
-| P2 Dependency topology | OPEN | — |
+| P2 Dependency topology | OPEN | architecture/registry chains mapped; reverse-consumer census in progress |
 | P3 Tool/protocol registry | OPEN | — |
 | P4 Reads | OPEN | — |
 | P5 Inspection/preparation | OPEN | — |
@@ -462,11 +462,85 @@ Source abbreviations:
 
 ## 3. Functional-chain ledger
 
-**EMPTY BY DESIGN AFTER P0.** P2 строит конечный inventory фактических функциональных цепочек.
+### P2 architecture nodes
+
+P2 maps topology only; correctness remains UNVERIFIED until the assigned later review phase.
+
+| Node | Boundary | Changed implementation paths / role |
+| --- | --- | --- |
+| N01 | Worker ingress / activation | `workers/app.ts`; `/api/forum-control/*` is intercepted before Router, but default `createApplication()` injects no control runtime and returns private/no-store 404. |
+| N02 | Better Auth OAuth + delegated Owner grant | `app/auth/*`, `oauth-provider.server.ts`, `delegation-admission.server.ts`, `delegation-store.server.ts`; pinned `@better-auth/oauth-provider@1.7.7`. |
+| N03 | Closed tool/schema registry | read/write/inspection/task/overview contracts, read cursor/projection/size limits. Fresh census: **57 read + 43 inspection + 43 write tools**. |
+| N04 | Transport wire + private GitHub envelope | `transport-wire.server.ts`, `github-transport.server.ts`; JSON/body/digest/envelope/HMAC-delivery boundary. |
+| N05 | Durable request/task/receipt state | `request-store.server.ts`, `prepared-task.server.ts`, `task-progress.server.ts`; request/artifact/command/task identity and reconciliation. |
+| N06 | Canonical protected reads | `canonical-reads.server.ts`, control Admin overview adapter and extracted shared `app/admin/overview.server.ts`; existing Admin/Forum/Users/Complaints/Super-admin/Settings readers underneath. |
+| N07 | Inspection / preflight / immutable task preparation | `preflight.server.ts`, inspection argument normalization, `causal-preparation.server.ts`; produces retained inspection artifacts and prepared manifest. |
+| N08 | Forum / Help / structure write family | `pin-command.server.ts`, `move-command.server.ts`, `structure-command.server.ts` over canonical Forum repository/service, structure and Move seams. |
+| N09 | Authorization / measures / registration / account write family | control account adapter + `db/account-command.ts`, transaction injection, authorization repository/service, measures, registration settings, Owner lifecycle. |
+| N10 | Complaints write family | control complaint adapter + `db/complaint-command.ts`, Complaints repository/service/domain and notification/event effects. |
+| N11 | Recovery + zero-cost budget | `recovery.server.ts`, `budget.server.ts`, reserve workflow and budget schema; recovery can only wake/reconcile an existing registered request. |
+| N12 | Shared application/domain seams | modified Forum/Authz/History/Notifications/Hyperdrive/profile/measure readers used both by #399 and ordinary web application. |
+| N13 | Persistence evolution | `db/schema.ts`, migrations `0079`–`0085`, snapshots and journal: OAuth/grant, request/artifact/command/task, solution revision and reserve budget. |
+| N14 | Runtime privilege / schema-manifest CI contract | production schema manifest plus runtime-privilege/probe scripts; repository-only capability description, not external GRANT/deploy. |
+| N15 | Local MCP/OAuth fixtures | `tests/fixtures/forum-control-*`; model-facing fixture/tool schemas and local OAuth connection. |
+| N16 | Built-Worker connected/browser harness | browser worker entry/config/seed/check + `forum-control-browser.yml`; injects control runtime into otherwise-disabled application factory. |
+| N17 | Repository contract/parity tests | forum-control stage contract tests and changed DB tests; topology consumers, quality evaluated later in P13. |
+| N18 | Build/dependency boundary | `package.json`, lockfile and TS configs; adds pinned OAuth-provider package without changing production activation. |
+
+### P2 functional chains
+
+| Chain | Actual path |
+| --- | --- |
+| FC01 Default production-off | request → `workers/app.ts` → `isForumControlIngress` → no injected `OverviewIngress` in default export → 404 private/no-store. |
+| FC02 OAuth consent/token/grant | Better Auth request → `createHyperdriveAuthRuntime(...forumControlConfig?)` → OAuth provider + session-write guard → OAuth tables → `forum_control_grant` → live Owner/session/AccountState admission. |
+| FC03 Read request delivery | model tool → `/api/forum-control/request` → typed transport parse + read scope admission + budget → durable request → opaque GitHub request ref → verified webhook → canonical read → retained projection/receipt → status/result revalidation. |
+| FC04 Inspection | `inspect_<write>` → normalized operation args → canonical preparation reader → permission/resource/current-state checks → retained immutable inspection artifact. |
+| FC05 Prepare task | selected inspection IDs → artifact revalidation → dependency/conflict graph → fixed target/step ordering + expected state → manifest digest/taskId → paged prepared projection. |
+| FC06 Write registration | write tool sends only `taskId,targetIndex,stepIndex` → prepared-step lookup → stable command identity → durable registered request → opaque GitHub delivery. |
+| FC07 Webhook execution | verified GitHub App webhook/requestRef → durable accepted/started claim → grant/session/Owner re-admission → prepared/causal baseline → canonical domain writer → domain effect + native History/notifications + control receipt/task progress → receipt publication after transaction. |
+| FC08 Compound causal execution | earlier committed receipt → family-specific causal verifier/advancer → expected state for next dependent step; terminal failure blocks remaining dependent steps, committed prefix remains. |
+| FC09 Fixed-set bulk | one closed manifest with independent targets → per-target ordered steps → local target failure does not expand/retarget manifest; task-progress status is paged. |
+| FC10 Result/status/reconciliation | request/status → current grant + durable row + receipt comment verification → projection/result revalidation; stale/unknown never becomes a blind new mutation. |
+| FC11 Forum state writes | request store → Forum preparation → canonical pin/closure/solution/source-locale/visibility/Help writers in `db/forum-repository.ts` → native locks/CAS/History. |
+| FC12 Structure + Move | request store → structure/move preparation → `db/forum-structure.ts` / `db/topic-move.ts` → canonical structure/location versions + History. |
+| FC13 Authorization/settings/measures/account | request store → `db/account-command.ts` → canonical authorization, registration, AP-10 measures or Owner lifecycle writer using shared transaction/admission seam. |
+| FC14 Complaints | request store → `db/complaint-command.ts` → canonical Complaints repository/service → Case/Appeal/settings state + immutable event/notification semantics. |
+| FC15 Recovery | `/recover` or OIDC `/actions` → verify original GitHub request/comment and reserve slot → same durable request; no command arguments are reconstructed from GitHub text. |
+| FC16 Budget | request/recovery admission → `forum_control_budget` bounded counters → hard-stop before additional transport work. |
+| FC17 Persistence/privileges | schema + migrations 0079–0085 → Drizzle snapshots/journal → production schema manifest/runtime capability scripts; external application remains Stage 6. |
+| FC18 Local connected acceptance topology | browser workflow → disposable PG17 + seed → CI-only worker entry → injected OAuth/control runtime → built Worker → local MCP/OAuth/GitHub seams. |
+| FC19 Current-main integration baseline | merge-base `c498971...` → current main `a990bff...`: 37 commits alter only `AGENTS.md` and `AGENT_LOGIC_ERRORS.md`; **no code-file divergence** from #399 base. |
+
+### Registry coverage
+
+- Read registry: 57/57 tool names belong to N06 and use N03/N04/N05 transport/storage.
+- Inspection registry: 43/43 names are mechanically derived from the 43 write tools and belong to N07.
+- Write registry: 43/43 operations route through N08, N09 or N10 and then existing canonical domain seams.
+- Task/status tools compose N05/N07; no generic SQL/shell/fetch executor is an architectural node.
+
 
 ## 4. Reverse-consumer ledger
 
-**EMPTY BY DESIGN AFTER P0.** P2 строит конечный inventory material reverse consumers, включая неизменённые файлы вне diff.
+P2 method: for every materially modified shared export/factory/module, compare base vs #399 API shape, then run repository code search on current main (code-identical to #399 merge-base) and subtract all 128 changed paths. Rows therefore list **unchanged external reverse consumers**; changed consumers are already in the 128-path ledger. New-only #399 modules cannot have pre-existing unchanged importers and are covered by the functional-chain graph.
+
+| ID | Changed seam | Unchanged external reverse consumers discovered | P2 status |
+| --- | --- | --- | --- |
+| RC01 | Auth runtime / Better Auth forum-control extension (`createHyperdriveAuthRuntime`) | `tests/database/account-security.test.ts`, `tests/database/auth-runtime.test.ts`, `tests/database/forum-email-registration.test.ts`, `tests/database/sa02-auth-creations.test.ts`, `tests/database/sa02-auth-oauth-rollback.test.ts`, `tests/database/sa02-auth-observer.test.ts`, `tests/database/sa02-auth-password-change.test.ts`, `tests/database/sa02-auth-session-deletion.test.ts`, `tests/database/sa04-session-atomic.test.ts`, `workers/app.test.ts`, `workers/database-bindings.test.ts` | MAPPED |
+| RC02 | Ordinary Admin admission seam (`requireAdminAccess`) | `app/admin/forum.server.ts`, `app/admin/users.server.ts`, `app/routes/admin-forum-content.tsx`, `app/routes/admin-forum-hidden-attachment.ts`, `app/routes/admin-forum-inspect.ts`, `app/routes/admin-history.tsx`, `app/routes/locale-boundary.test.ts`, `app/routes/under-development.tsx`, `tests/database/admin-overview.test.ts` | MAPPED |
+| RC03 | Core Forum repository (`DrizzleForumRepository`) | `app/complaints/connected-lifecycle.dbtest.tsx`, `scripts/smoke-complaints-local.ts`, `scripts/smoke-forum-accountstate-local.ts`, `scripts/smoke-visibility-r2-local.ts`, `tests/browser/complaint-submission/check.py`, `tests/browser/complaints-queue/check.py`, `tests/browser/forum-structure-f5/pg.mjs`, `tests/browser/personal-filters/pg.mjs`, `tests/browser/sa04-complaints/check.py`, `tests/browser/sa04-completion/check.py`, `tests/browser/sa04-completion/generation-server.ts`, `tests/browser/sa05/pg.mjs`, `tests/browser/sa06/pg.mjs`, `tests/browser/sa07/pg.mjs`, `tests/browser/sa08/pg.mjs`, `tests/browser/topic-bookmarks/pg.mjs`, `tests/browser/topic-title/pg.mjs`, `tests/browser/topic-watch/pg.mjs`, `tests/database/admin-forum.test.ts`, `tests/database/admin-overview.test.ts`, `tests/database/complaints-foundation.test.ts`, `tests/database/content-topic-title-execution.test.ts`, `tests/database/forum-attachment-publication.test.ts`, `tests/database/forum-attachments.test.ts`, `tests/database/forum-markdown-publication.test.ts`, `tests/database/forum-notification-actor-lifecycle.test.ts`, `tests/database/forum-online-presence.test.ts`, `tests/database/forum-online-privacy.test.ts`, `tests/database/forum-profiles.test.ts`, `tests/database/forum-structure-commands.test.ts`, `tests/database/forum-structure-read.test.ts`, `tests/database/localization-l8-corrections.test.ts`, `tests/database/moderation-visibility-commands.test.ts`, `tests/database/personal-filters-concurrency.test.ts`, `tests/database/personal-filters.test.ts`, `tests/database/sa04-complaints-n1.test.ts`, `tests/database/sa04-complaints-n2.test.ts`, `tests/database/sa04-complaints-n3.test.ts`, `tests/database/sa04-content-generation-r.test.ts`, `tests/database/sa04-forum-duplicate-lifecycle.test.ts`, `tests/database/sa04-forum-edit-lifecycle.test.ts`, `tests/database/sa04-forum-help-moderation-lifecycle.test.ts`, `tests/database/sa04-forum-help-signal-lifecycle.test.ts`, `tests/database/sa04-forum-notification-lifecycle.test.ts`, `tests/database/sa04-forum-profile-lifecycle.test.ts`, `tests/database/sa04-forum-publication-lifecycle.test.ts`, `tests/database/sa04-forum-readstate-lifecycle.test.ts`, `tests/database/sa04-forum-revision-lifecycle.test.ts`, `tests/database/sa04-forum-solution-lifecycle.test.ts`, `tests/database/sa04-forum-topic-state-lifecycle.test.ts`, `tests/database/sa05-owner-account-lifecycle.test.ts`, `tests/database/sa05-owner-read-projections.test.ts`, `tests/database/sa05-writer-closure.test.ts`, `tests/database/sa06-native-monitoring.test.ts`, `tests/database/sa07-file-monitoring.test.ts`, `tests/database/sa07-localization-monitoring.test.ts`, `tests/database/sa07-task-monitoring.test.ts`, `tests/database/sa08-overview.test.ts`, `tests/database/source-locale-correction.test.ts`, `tests/database/stage4-core-e2e.test.ts`, `tests/database/topic-bookmarks.test.ts`, `tests/database/topic-closure-races.test.ts`, `tests/database/topic-closure.test.ts`, `tests/database/topic-move.test.ts`, `tests/database/topic-title-edit.test.ts`, `tests/database/topic-watch.test.ts`, `tests/database/user-measure-forum-enforcement.test.ts`, `tests/database/visibility-accepted-execution.test.ts` | MAPPED |
+| RC04 | Authorization repository/service (`PostgresAuthorizationRepository`) | `app/complaints/connected-lifecycle.dbtest.tsx`, `db/authorization-repository.test.ts`, `tests/browser/complaints-queue/check.py`, `tests/database/admin-history.test.ts`, `tests/database/admin-overview.test.ts`, `tests/database/admin-users-authorization.test.ts`, `tests/database/authorization-snapshot.test.ts`, `tests/database/complaints-foundation.test.ts`, `tests/database/forum-structure-commands.test.ts`, `tests/database/forum-structure-read.test.ts`, `tests/database/owner-authorization.test.ts`, `tests/database/sa04-authorization-l-admission.test.ts`, `tests/database/sa04-authorization-l-races.test.ts`, `tests/database/sa05-writer-closure.test.ts`, `tests/database/source-locale-correction.test.ts`, `tests/database/stage4-core-e2e.test.ts`, `tests/database/topic-move.test.ts`, `tests/database/translation-generation-authorization.test.ts`, `tests/database/user-measure-authority.test.ts`, `tests/database/user-measure-forum-enforcement.test.ts` | MAPPED |
+| RC05 | Admin/structure History seam (`appendStructureHistory`) | `tests/database/forum-structure-commands.test.ts` | MAPPED |
+| RC06 | Forum History append seam (`appendForumHistory`) | none | MAPPED |
+| RC07 | Structure writer (`PostgresStructureWriter`) | `db/hyperdrive-forum-structure-writer.ts`, `tests/database/forum-structure-commands.test.ts`, `tests/database/forum-structure-read.test.ts`, `tests/database/topic-move.test.ts` | MAPPED |
+| RC08 | Topic Move module (`topic-move`) | `.github/workflows/forum-structure-f5-browser.yml`, `app/admin/quick-actions.tsx`, `app/forum/topic-move-action.test.ts`, `app/forum/topic-move-control.test.tsx`, `app/forum/topic-move-control.tsx`, `app/forum/topic-move-direct.tsx`, `app/forum/topic-move.server.ts`, `app/routes.ts`, `app/routes/admin-structure.test.ts`, `app/routes/admin-topic-move.ts`, `app/routes/not-found.test.ts`, `app/routes/super-admin-history-view.test.tsx`, `app/routes/topic-move-editor-revalidation.test.tsx`, `app/styles.css`, `db/hyperdrive-topic-move.ts`, `tests/browser/forum-structure-f5/check.py`, `tests/browser/forum-structure-f6/check.py`, `tests/database/forum-structure-commands.test.ts`, `tests/database/forum-structure-read.test.ts`, `tests/database/topic-move.test.ts` | MAPPED |
+| RC09 | Administrative measures repository (`PostgresUserMeasuresRepository`) | `db/hyperdrive-user-measures.test.ts`, `db/user-measures.test.ts`, `tests/browser/sa06/pg.mjs`, `tests/database/sa04-authorization-l-races.test.ts`, `tests/database/sa04-user-measures-m1.test.ts`, `tests/database/sa05-writer-closure.test.ts`, `tests/database/sa06-native-monitoring.test.ts`, `tests/database/user-measure-authority.test.ts`, `tests/database/user-measure-forum-enforcement.test.ts`, `tests/database/user-measures-transitions.test.ts` | MAPPED |
+| RC10 | Registration settings repository (`PostgresRegistrationSettingsRepository`) | `db/hyperdrive-registration-settings.ts`, `db/sa04-settings-availability.test.ts`, `tests/database/registration-settings.test.ts`, `tests/database/sa04-settings-opq.test.ts`, `tests/database/sa05-writer-closure.test.ts` | MAPPED |
+| RC11 | Owner account lifecycle command (`PostgresOwnerAccountLifecycleCommand`) | `db/hyperdrive-owner-account-lifecycle.test.ts`, `db/hyperdrive-owner-account-lifecycle.ts`, `tests/database/auth-whole-lifecycle.test.ts`, `tests/database/sa05-owner-account-lifecycle.test.ts`, `tests/database/sa05-owner-read-projections.test.ts`, `tests/database/sa05-writer-closure.test.ts`, `tests/database/sa07-task-monitoring.test.ts` | MAPPED |
+| RC12 | Complaints repository (`DrizzleComplaintsRepository`) | `app/complaints/connected-lifecycle.dbtest.tsx`, `db/hyperdrive-complaint-appeal.ts`, `db/hyperdrive-complaint-queue.ts`, `db/hyperdrive-complaint-review.ts`, `db/hyperdrive-complaints.ts`, `tests/browser/complaints-queue/check.py`, `tests/browser/sa06/pg.mjs`, `tests/database/complaints-foundation.test.ts`, `tests/database/moderation-visibility-commands.test.ts`, `tests/database/sa04-complaints-n1.test.ts`, `tests/database/sa04-complaints-n2.test.ts`, `tests/database/sa04-complaints-n3.test.ts`, `tests/database/sa04-content-generation-r.test.ts`, `tests/database/sa04-forum-edit-lifecycle.test.ts`, `tests/database/sa05-writer-closure.test.ts`, `tests/database/sa06-native-monitoring.test.ts`, `tests/database/user-measure-forum-enforcement.test.ts` | MAPPED |
+| RC13 | Hyperdrive Forum factory (`createHyperdriveForumReader`) | `app/forum/write-actions.test.ts`, `db/hyperdrive-forum.test.ts`, `tests/database/forum-attachments.test.ts`, `workers/database-bindings.test.ts` | MAPPED |
+| RC14 | Owner target History projection (`PostgresOwnerUserHistory`) | `tests/database/owner-auth-facts.test.ts`, `tests/database/owner-user-history.test.ts`, `tests/database/sa05-owner-read-projections.test.ts`, `tests/database/sa06-history-plans.test.ts`, `tests/database/sa06-native-monitoring.test.ts`, `tests/database/sa07-file-monitoring.test.ts`, `tests/database/sa07-integration-monitoring.test.ts`, `tests/database/sa07-task-monitoring.test.ts`, `tests/database/topic-move.test.ts` | MAPPED |
+
+<!-- P2_RC_CONTINUE -->
 
 ## 5. Runtime-gate ledger
 
