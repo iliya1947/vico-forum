@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P4 — полный fresh review всех 57 read tools end-to-end: schema/ingress/admission → canonical reader → projection → pagination/cursor/bounds → privacy/negative/degraded semantics, с same-class census по всем reads. Не начинать P5, пока P4 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P5 — полный fresh review inspection/preflight/immutable preparation для всех 43 write operations: inspection registry/arguments → fresh canonical state/applicability → immutable artifact → dependency/causal links → `prepare_task` manifest/paging/revalidation, с same-class census. Не начинать P6, пока P5 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
