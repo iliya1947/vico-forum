@@ -2,11 +2,11 @@
 
 # Business-Мира — User AI
 
-## Active — R2 aggregate correction author handoff / Business-Мира review
+## Active — coordinator SOURCE-CLEAN / independent review 3 assigned
 
-Ада завершила единый R2-01–R2-03 correction package и передала stable draft #403 exact **`5f4e93397137d3b892f757422d57e3c49a52df59`**: one commit / 15 paths; author source/self-check complete within available environment, project runtime checks unverified. [Author result](../stages/user-ai/FINAL-AUTHOR-RESULT.md) · [Package](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md).
+Business-Мира завершила [FINAL-COORDINATOR-REVIEW-9](../stages/user-ai/FINAL-COORDINATOR-REVIEW-9.md) на exact #403 **`5f4e93397137d3b892f757422d57e3c49a52df59`**: **SOURCE-CLEAN**, все 10 блоков и same-class census завершены, open potential findings = 0. Full pinned lint/typecheck/Vitest/build/real PG/connected browser **не проверены** на этом head; coordinator CI/acceptance намеренно не запускались до independent layer по текущему AGENTS.
 
-Current AGENTS.md full-cycle order applies: **Business-Мира fresh affected source/contract/blast-radius review → repeat independent whole-feature review on the same unchanged head by eligible non-author → applicable CI/acceptance launched/analyzed only by Мира → owner merge if all gates PASS**. Рабочий план полной проверки: [FINAL-COORDINATOR-REVIEW-9.md](../stages/user-ai/FINAL-COORDINATOR-REVIEW-9.md). Do not launch CI/acceptance before both available review layers complete without open current-task findings. Stage 6 inactive; Task #1/#3 separate.
+Следующий gate назначен **Марку**: fresh independent whole-feature review 3 полного assembled U1–U6 на том же frozen exact head. [Assignment](../agents/mark.md). Он не наследует author/coordinator/old-CI verdicts как доказательство и не запускает CI. Если observation появится, Business-Мира сначала получает полный aggregate и только затем отправляет его Business-Лёве на обязательную owner-rule qualification. Если independent review чист — Business-Мира запускает applicable CI/acceptance. Stage 6 inactive; Task #1/#3 separate.
 
 Назначение владельца: координатор **задачи №2** из трёх направлений #300 — User AI.
 
