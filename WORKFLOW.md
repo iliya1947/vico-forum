@@ -24,6 +24,7 @@ Completed:
 - **B8 attachments/native resources/Blob lifetime — HOLD with 1 new confirmed current-task finding.**
 - **B9 Admin/authz/measures/complaints/Owner/negative states — SOURCE PASS.**
 - **B10 route/action/control census and test validity — HOLD with 1 new confirmed current-task finding.**
+- **B11 browser acceptance and anti-drift source/harness review — SOURCE PASS; fresh exact-head runtime evidence pending.**
 
 Current finding set:
 - **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
@@ -46,14 +47,19 @@ B9 source review confirmed the current Admin, authorization, AP-10 measures, Com
 
 B10 followed the canonical finite review map, not the mistaken prior checkpoint label. The generated route census is 87/87; actual action exports reconcile to 29 inventory entries and 99 independently checked command variants. Visible non-action controls were separately reviewed. One test-validity defect was confirmed: the Owner Overview Refresh click can pass on the pre-existing idle state without proving navigation/revalidation or a fresh rendered snapshot. A same-class scan of direct clicks and submit helpers found no second current instance.
 
+B11 reviewed the complete current Chromium artifact harness, strict static host/network boundary, controller scenarios and isolated anti-drift experiment. The nine browser cases structurally cover the PLAN P4 preview-specific desktop/mobile, locale/RTL, auth/private/Owner, editor/attachments, Complaints, navigation/BFCache, reset/abort/cleanup and controller boundaries. The isolated anti-drift experiment remains applicable to its generic claim because its route-generation/product mutation surfaces are unchanged on the current head; PLAN requires it as one-off evidence, not a permanent CI mutation. No new B11 current-task finding was confirmed. Fresh exact-head Chromium/CI execution remains pending under the current full-cycle order. The broader intermediate/tablet final UI/UX acceptance is a separate real-runtime product gate and is not promoted into a #373 defect.
+
+Existing B2-F01, B8-F01 and B10-F01 remain open. Their corrections must preserve or add appropriate browser regression evidence; B11 does not duplicate them under new IDs.
+
 Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`;
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`;
-- `stages/WHOLE-FEATURE-COORDINATOR-B10.md`.
+- `stages/WHOLE-FEATURE-COORDINATOR-B10.md`;
+- `stages/WHOLE-FEATURE-COORDINATOR-B11.md`.
 
 No correction is assigned yet. Mira continues all blocks and will hand one complete current-task correction package only after B13.
 
-Next review block: **B11 — Browser acceptance and anti-drift source/harness review.**
+Next review block: **B12 — P5 cutover, workflows and production-default blast radius.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
