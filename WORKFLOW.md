@@ -13,8 +13,9 @@ Previous B1–B13 files are **not accepted as results of a valid complete review
 ## Current checkpoint
 
 R0 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R0.md`.
+R1 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R1.md`.
 
-**Mira — R0 COMPLETE / PASS (baseline only). STOP before R1.**
+**Mira — R0 COMPLETE. R1 COMPLETE / PASS (traceability only). STOP before R2.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -74,7 +75,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0 is fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. Next block is **R1 — requirements traceability: TASK + PLAN P0–P5**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
+R0 and R1 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R1 maps 163 unique requirement/boundary IDs and leaves no unowned normative requirement. Next block is **R2 — complete diff census and architecture boundary**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
