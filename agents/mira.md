@@ -4,9 +4,9 @@ Implementation #373 whole-feature review exact:
 `9206ffe586479c1149f4409e4222490507a78136`
 
 Current main:
-`315452ac9dfa53d2b7a9f1bc154108f035f01d5c`
+`a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **Mira whole-feature review ACTIVE.**
+State: **B1–B13 source review COMPLETE / HOLD.**
 
 Completed:
 - baseline / finite B1–B13 coverage;
@@ -22,6 +22,7 @@ Completed:
 - **B10 — HOLD, B10-F01.**
 - **B11 — SOURCE PASS; fresh exact-head runtime evidence pending.**
 - **B12 — SOURCE PASS; fresh exact-head CI/acceptance pending.**
+- **B13 — COMPLETE; 0 new findings.**
 
 Current findings:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
@@ -42,15 +43,17 @@ B12 independently rechecked the folded P5 cutover. There is one canonical public
 
 Existing B2-F01/B8-F01/B10-F01 remain open and require appropriate regression evidence after correction.
 
+B13 completed the reverse-consumer census across all shared seams and rechecked the historical R1–R4 defect classes. No fourth current-task finding and no unrelated current-Stage blocker was confirmed. Final source verdict remains HOLD on exactly the three findings above. Main moved after B12 only by a log-only AGENT_LOGIC_ERRORS.md commit, so earlier technical grounds remain valid.
+
 Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B10.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B11.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B12.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B13.md`
+- `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`
 
 Fresh current-head runtime execution remains blocked by review order.
 
-Next: B13 final reverse-consumer and cross-block pass.
-
-Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
+The one correction package is prepared and not yet assigned. Next: hand off exactly B2-F01/B8-F01/B10-F01 to the designated implementer, then perform corrected-head blast-radius review. Mark remains STOP until explicitly assigned. CI/acceptance blocked.
