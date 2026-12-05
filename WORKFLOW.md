@@ -1,31 +1,32 @@
-# WORKFLOW.md — corrected-head source PASS / independent review READY
+# WORKFLOW.md — Mira whole-feature review active
 
 Implementation #373 open/draft, stable exact:
 **`9206ffe586479c1149f4409e4222490507a78136`**
 
-Parent correction head:
-`7ec3c5d212bc3e0686915bd819a9bc117d056bbf`.
+Current main checked:
+`315452ac9dfa53d2b7a9f1bc154108f035f01d5c`.
 
-Lena supplied the complete R4-C01 correction. Mira completed the current-AGENTS corrected-head source/blast review.
+The latest R4-C01 corrected-head source/blast check is not treated as the whole-feature coordinator review. By direct developer instruction, Mira is performing a complete whole-feature review of folded P0–P5 before independent review or CI/acceptance.
 
-Result: **SOURCE / BLAST-RADIUS PASS; open current-task source findings 0.**
+## Current checkpoint
 
-Canonical coordinator review:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-R2-COORDINATOR.md`
+**Mira — ACTIVE.**
 
-Local exact-head execution remains unavailable in Mira/Lena environments and is not marked PASS.
+Block 1 is complete: baseline and finite whole-feature coverage map are fixed.
 
-## Next step
+Canonical coverage:
+- `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
 
-**Mark — READY** for a neutral independent whole-feature review of complete P0–P5 on the same exact head.
+Baseline facts:
+- #373: 295 changed files, 250 commits, +27,722/-3,479;
+- 87 route IDs including root;
+- 29 action entries / 99 command variants;
+- current-main-only drift relative to #373 is process documentation only (`AGENTS.md`, `AGENT_LOGIC_ERRORS.md`), so no product/runtime rebase blocker was found at baseline.
 
-Canonical assignment:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R5-TASK.md`
+Next review block: **B1 — generated routes, imports and framework adaptation.**
 
-Current AGENTS.md gate order is authoritative:
+Mark is **STOP / not READY** until Mira completes B1–B13 with zero open current-task source findings. The previously prepared independent-review task is retained but must not be activated early.
 
-author self-check → Mira review → independent review → coordinator CI/acceptance → owner merge.
+No CI/acceptance, merge, deploy or P6.
 
-Therefore CI/acceptance is **not** launched before Mark's independent verdict. If Mark returns HOLD, Mira triages the completed finding set before any correction assignment. If Mark returns PASS on the same stable exact head, Mira launches applicable `run:ci` / `run:acceptance` and analyzes the results.
-
-Lena STOP. Leva STOP. Ada STOP. No merge, deploy or P6. Service #369 never merges.
+Lena STOP. Leva STOP. Ada STOP. Service #369 never merges.
