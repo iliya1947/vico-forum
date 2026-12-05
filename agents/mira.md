@@ -1,23 +1,27 @@
 # Мира — UI progress preview
 
 Implementation #373 reviewed exact:
-`7ec3c5d212bc3e0686915bd819a9bc117d056bbf`
+`9206ffe586479c1149f4409e4222490507a78136`
 
-Current state: **R4 corrected-head source/blast HOLD.**
+Current state: **corrected-head SOURCE / BLAST-RADIUS PASS.**
 
-Confirmed source closure:
-- R4-F01 password-reset path;
-- R4-F02 relative application HTTP;
-- R4-F03 Router-generated HTTP errors as HTTP results;
-- R4-F04 draft Blob URL lifetime.
+Open confirmed current-task source findings: **0**.
 
-Remaining current-task finding:
-- **R4-C01** — the synthetic accepted-mail browser bridge is still password-reset-only. Registration verification/resend, Google-only password creation and both own email-change confirmation phases still rely on internal test-runtime proof access rather than shipped browser actions.
+Reviewed:
+- complete R4-C01 correction commit and blast radius;
+- all five current AuthMailPurpose values from issuer through browser-accessible real product consumer;
+- accepted/non-accepted observer boundary, replacement, opaque IDs and reset/disposal;
+- proof scrub/controller/share behavior;
+- verify-email same-route replacement and Link/createHref semantics against pinned React Router 8.3.1;
+- retained R4-F01 and unchanged R4-F02–F04 source closures;
+- targeted unit/integration/browser regression changes.
 
-Review:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-COORDINATOR.md`.
+Canonical report:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-R2-COORDINATOR.md`.
 
-Correction assignment:
-- `stages/INDEPENDENT-WHOLE-FEATURE-R4-CORRECTION-R2-TASK.md`.
+Local exact-head execution remains unavailable due GitHub DNS failure and is not marked PASS.
 
-Next: Lena returns one stable corrected head covering the complete current accepted-mail flow set. Then I repeat the full corrected-head source/blast review before any coordinator CI/acceptance.
+Next per current AGENTS.md: independent whole-feature review on the same stable exact head **before** coordinator CI/acceptance.
+
+Mark assignment:
+- `stages/INDEPENDENT-WHOLE-FEATURE-R5-TASK.md`.
