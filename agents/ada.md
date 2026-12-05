@@ -1,18 +1,8 @@
-## User AI — repeat independent review 2 correction ACTIVE
+## User AI — R2 aggregate correction AUTHOR HANDOFF
 
-Business-Мира назначила один aggregate correction package по #403 frozen base `033d4c8a74a3d651960e64716b5e32f29db282f9` после mandatory qualification Business-Лёвы: **R2-01–R2-03 = 3 current-v1 defects / 0 non-defects / 0 future-only**.
+R2-01–R2-03 corrected together in draft #403 exact **`5f4e93397137d3b892f757422d57e3c49a52df59`** from assigned base `033d4c8a74a3d651960e64716b5e32f29db282f9`: one aggregate commit / 15 paths. Full assigned author source/contract/same-class pass completed within available environment; isolated checks **116/116**. Full pinned lint/typecheck/Vitest/build/real PG/connected browser remain unverified and were not run/analyzed as CI. [Author result](../stages/user-ai/FINAL-AUTHOR-RESULT.md).
 
-Пакет: [FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md](../stages/user-ai/FINAL-INDEPENDENT-REVIEW-2-CORRECTION.md).
-
-Обязательная граница:
-1. R2-01 — различить verified-empty и source-unavailable до no-hit/placement advice, сохранив Search/Help lexical fallback и current public evidence.
-2. R2-02 — уже распознанные специализированные Help/navigation intents (exact translation scenario + same-class report overlap) не должны проигрывать generic placement; explicit discovery и обычное размещение сохранить.
-3. R2-03 — штатные `202 in-progress/completed` провести как отдельные truthful client/store/panel outcomes, без persistent private replay, auto polling/retry и без изменений accounting/provider budgets.
-4. Один полный same-class/reverse-consumer author pass, без partial handoff. Первый исправленный пример не завершает проверку.
-5. Не менять product concept/PLAN, schema, provider models, budgets, FC-I01–FC-I04, prior FINAL-F01–F07, Task #1/#3 или Stage 6 без нового concrete contradiction/назначения.
-6. Автор не запускает и не анализирует coordinator CI/acceptance. Передать Business-Мире один stable exact #403 head с полным author result/evidence/limits.
-
-После handoff — Business-Мира fresh source/contract/blast-radius review; только SOURCE-CLEAN → coordinator runtime; только coordinator PASS → repeat independent whole-feature review Марка.
+Assignment complete. Do not change #403 without reassignment. Current AGENTS.md full-cycle order after handoff: Business-Мира review → independent review same exact head → coordinator CI/acceptance by Мира → owner merge if all gates PASS.
 
 # Текущее состояние — #399 independent review не назначен
 
