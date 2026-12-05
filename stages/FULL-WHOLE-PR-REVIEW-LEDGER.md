@@ -556,6 +556,11 @@ P2 method: for every materially modified shared export/factory/module, compare b
 | RC28 | Application factory / optional forum-control injection (`createApplication(`) | `tests/browser/auth-02b/worker-entry.ts`, `tests/browser/auth-05/worker-entry.ts` | MAPPED |
 | RC29 | Complaint decision notification writer (`insertComplaintDecisionNotifications`) | none | MAPPED |
 
+| RC30 | Runtime privilege capability contract (`runtime-privileges.mjs`) | `.github/scripts/bootstrap-production-web-credential.mjs`, `.github/scripts/provision-production-web-relations.mjs`, `.github/scripts/provision-production-web-relations.test.mjs`, `.github/scripts/runtime-privileges.test.mjs`, `.github/scripts/verify-production-runtime-privileges.mjs`, `.github/scripts/verify-web-relation-provisioning-probes.mjs`, `.github/workflows/production-runtime-privileges.yml`, `docs/database/HYPERDRIVE.md`, `tests/database/complaints-foundation.test.ts`, `tests/database/forum-structure-commands.test.ts`, `tests/database/forum-structure-read.test.ts`, `tests/database/topic-move.test.ts` | MAPPED |
+| RC31 | Runtime privilege probe script (`verify-runtime-privilege-probes.mjs`) | `.github/workflows/ci.yml`, `.github/workflows/sa07-browser.yml`, `.github/workflows/sa08-browser.yml`, `docs/database/HYPERDRIVE.md` | MAPPED |
+| RC32 | Production schema manifest consumer boundary (`production-schema-manifest.json`) | `.github/scripts/production-schema-manifest.mjs`, `db/owner-data-monitoring.ts`, `tests/database/auth-account-uniqueness.test.ts` | MAPPED |
+| RC33 | Forum publication replay conflict surface (`ForumPublicationReplayConflictError`) | `app/forum/edit-recovery.test.tsx`, `tests/database/topic-move.test.ts`, `tests/database/user-measure-forum-enforcement.test.ts` | MAPPED |
+
 <!-- P2_RC_CONTINUE -->
 
 ## 5. Runtime-gate ledger
