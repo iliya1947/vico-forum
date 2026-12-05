@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL WHOLE-PR REVIEW IN PROGRESS / HOLD.** Frozen exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. The earlier four-block COMPLETE interpretation is not used as the whole-review verdict. Fresh semantic Contour R1 (entire read plane) is now **COMPLETE/HOLD** after source/native/projection/revalidation/test/browser census: confirmed current-task findings are **WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04**; future/Stage-6 correction findings 0. This is only the first completed contour of the full #399 review. No correction package, independent review or coordinator runtime is allowed yet. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md).
+**ChatGPT-control #399 — FULL WHOLE-PR REVIEW IN PROGRESS / HOLD.** Frozen exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`; current main at Contour R2 closure `315452ac9dfa53d2b7a9f1bc154108f035f01d5c`. Fresh Contour R1 (Reads) = **COMPLETE/HOLD** with four current-task findings: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04. Fresh Contour R2 (all 43 writes / inspections / immutable preparation / causal execution / receipts / task progress / reconciliation) = **COMPLETE/CLEAN**, new current-task defects 0, future/Stage-6 correction findings 0. This is still not the whole-PR verdict. No correction package, independent review or coordinator runtime is allowed yet. [Review report](stages/FINAL-WHOLE-FEATURE-REVIEW-7.md).
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), full-review Contour R2 на том же frozen #399:** заново полностью проверить write planning / inspections / immutable preparation / all 43 dispatch paths / causal compound+bulk sequencing / native execution / receipts / task progress / expiry-reconciliation. Старый Block-2 CLEAN не принимать как proof; строить current requirement→runtime→test/reverse-consumer matrix и делать полный same-class census. Correction/independent review/CI/acceptance только после завершения всей #399 review. Stage 6 inactive.
+**Следующая — Мира (ChatGPT-control), full-review Contour R3 на том же frozen #399:** заново полностью проверить authentication/delegation/OAuth exact-Owner + source-session/grant lifecycle, private GitHub request/receipt authority, webhook trust boundary, replay/single-claim/unknown handling, status/rebind and optional Actions recovery. Старый Block-3 CLEAN не принимать как proof; строить current requirement→runtime→test/reverse-consumer matrix и делать полный same-class census. Correction/independent review/CI/acceptance только после завершения всей #399 review. Stage 6 inactive.
 
 ## Независимая финальная проверка
 
@@ -242,3 +242,5 @@ Product discovery завершён до полной концепции-пред
 82. Предыдущая запись о COMPLETE Block 4 / Whole-feature review 7 признана недействительной: был выполнен только частичный статический аудит выбранных tests/fixtures/CI surfaces, без полного census всего назначенного Block 4. Статус возвращён в IN PROGRESS/HOLD; WF7-B1-01/02 остаются подтверждёнными, но correction handoff запрещён до завершения полного Block-4 scope.
 
 83. Full whole-PR review restart, Contour R1 (complete read plane) finished on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: 57/57 read tools wired; source/native/projection/revalidation/cursor-limit and direct DB/unit + full 2789-line connected browser evidence checked. Four current-task read findings confirmed: prior WF7-B1-01/02 revalidated; WF7-R1-03 Attention drops native canonical `submittedByUserId`; WF7-R1-04 full Admin History drops native/UI `actorId` + persisted `reason`. Same-class census found no additional read defect; future/Stage6 correction findings 0. This is not a whole-PR verdict. Next fresh contour R2 writes/preflight/preparation/causal/receipt; no correction/runtime yet.
+
+84. Full #399 review restart — Contour R2 complete write plane finished on frozen `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, main `315452ac9dfa53d2b7a9f1bc154108f035f01d5c`: **COMPLETE/CLEAN**, new current-task findings 0, future/Stage6 correction findings 0. Census covered all 43 writes = 25 Forum/Help/Structure/Move + 13 Account + 5 Complaints; inspection→canonical prepare→grant-bound immutable manifest→coordinate-only registration→ordered claim→causal reducer→fresh native admission→canonical effect/History+receipt transaction→status/reconciliation. Compound stop-on-first-failure and bulk independent-target continuation verified. Stage-E, Stage-G parity/full DB, Stage-H DB, Stage-I lifecycle plus previously full-read forum-admin-history/browser evidence and fixture-authority classification checked; no stale R2 expectation or mock-success proof found. Whole review remains HOLD only from R1 findings; next fresh R3 auth/transport/replay.
