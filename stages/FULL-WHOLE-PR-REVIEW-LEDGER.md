@@ -36,7 +36,7 @@ P0 не содержит проверки корректности реализ�
 | Phase | Status | Evidence |
 | --- | --- | --- |
 | P0 Baseline/inventory | CLOSED | Exact head/base/main + 128-path triple inventory + classification verified; no source verdict |
-| P1 Requirements/SOT | OPEN | — |
+| P1 Requirements/SOT | CLOSED | 19 authoritative sources read to EOF; finite detailed requirement inventory recorded; implementation verdict not attempted |
 | P2 Dependency topology | OPEN | — |
 | P3 Tool/protocol registry | OPEN | — |
 | P4 Reads | OPEN | — |
@@ -57,7 +57,406 @@ P0 не содержит проверки корректности реализ�
 
 ## 2. Requirement ledger
 
-**EMPTY BY DESIGN AFTER P0.** P1 обязан заново извлечь полный конечный набор требований из актуальных source-of-truth. До завершения P1 здесь нет ни одной принятой requirement-строки.
+P1 completed on stable implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and unchanged current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
+
+P1 closes **inventory only**. Every requirement below remains `UNVERIFIED` against implementation until its assigned later phase.
+
+### P1 source inventory
+
+| Ref | Source | EOF | Role |
+| --- | --- | --- | --- |
+| main | `AGENTS.md` | EOF | process/full-review gates |
+| main | `PROJECT.md` | EOF | project/product baseline |
+| main | `PROJECT_STATE.md` | EOF | factual current state and external boundary |
+| main | `ROADMAP.md` | EOF | Stage/current-vs-Stage6 boundaries |
+| service | `TASK.md` | EOF | task goal/scope/completion |
+| service | `PLAN.md` | EOF | technical architecture/acceptance |
+| service | `DECISIONS.md` | EOF | active task decisions; D01-D20 apply to #399 |
+| service | `research/product-scope-v1.md` | EOF | approved v1 product scope |
+| service | `research/user-journey-v1.md` | EOF | approved conversational UX |
+| main | `docs/auth/AUTHORIZATION.md` | EOF | authorization/Owner/RBAC/AP10 semantics |
+| main | `docs/ADMIN_PANEL.md` | EOF | Admin canonical reads/writes/History/measures |
+| main | `docs/SUPER_ADMIN.md` | EOF | Owner Monitoring/History/Infrastructure boundary |
+| main | `docs/SETTINGS.md` | EOF | registration/auth settings canonical semantics |
+| main | `docs/moderation/COMPLAINTS.md` | EOF | Complaints canonical domain contract |
+| main | `TRANSLATION_ARCHITECTURE.md` | EOF | source-locale/translation architecture |
+| main | `docs/translation/CONTENT_TRANSLATION.md` | EOF | revision-bound source-locale contract |
+| main | `docs/translation/LOCALES.md` | EOF | canonical locale/Unicode/method-aware route contract |
+| main | `docs/database/MIGRATIONS.md` | EOF | forward migration/local-vs-external rollout |
+| main | `docs/database/HYPERDRIVE.md` | EOF | runtime capability/local-vs-Stage6 DB boundary |
+
+External/version-mutable platform assertions referenced by PLAN (OpenAI Site/MCP behavior, GitHub/Cloudflare quotas/behaviors, etc.) are **not accepted as verified facts by P1**. They are explicit verification obligations for P8/P9/P12/P18 or Stage 6 as applicable.
+
+Current AGENTS.md has process priority over stale procedural wording in older task documents. In particular, the independent reviewer must be a non-author for the checked implementation; an old named-reviewer sentence does not override current AGENTS.md.
+
+Source abbreviations:
+- TASK = #400 TASK.md
+- PS = research/product-scope-v1.md
+- UJ = research/user-journey-v1.md
+- PLAN = #400 PLAN.md
+- Dxx = #400 DECISIONS.md
+- AUTH = docs/auth/AUTHORIZATION.md
+- ADMIN = docs/ADMIN_PANEL.md
+- SA = docs/SUPER_ADMIN.md
+- SETTINGS = docs/SETTINGS.md
+- COMPLAINTS = docs/moderation/COMPLAINTS.md
+- CONTENT_TRANSLATION = docs/translation/CONTENT_TRANSLATION.md
+- LOCALES = docs/translation/LOCALES.md
+- MIGRATIONS = docs/database/MIGRATIONS.md
+- HYPERDRIVE = docs/database/HYPERDRIVE.md
+- AGENTS = current main AGENTS.md
+- PROJECT/ROADMAP/PROJECT_STATE = current main project/stage boundaries.
+
+### Finite requirement inventory — 337 rows
+
+| ID | Requirement / prohibition | Source | Verification phase | Class | Status |
+| --- | --- | --- | --- | --- | --- |
+| PRD-001 | Канал предназначен только для exact server-bound Owner Vico Forum. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-002 | Обычная эксплуатация происходит в обычном текстовом разговоре отдельного ChatGPT Project. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-003 | Read-only запросы выполняются без отдельного conversational confirmation. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-004 | Перед любым write ChatGPT сначала устанавливает точный target, текущее релевантное состояние, применимость, обязательные параметры и существенные последствия. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-005 | Если после самостоятельной проверки остаётся реальная неоднозначность, она устраняется до этапа подтверждения. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-006 | Перед любым write ChatGPT объясняет конкретное действие и существенные последствия, затем получает отдельное явное подтверждение Owner. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-007 | Для high-impact write объяснение явно раскрывает существенный широкий/необратимый эффект. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-008 | Изменение operation, target, параметров, состава targets, существенных последствий или релевантного состояния аннулирует прежнее подтверждение. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-009 | Подтверждение относится только к последнему объяснённому действию текущего разговора и не переносится между чатами. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-010 | Отдельный plugin UI, форма, browser extension или cryptographic confirmation layer не являются обязательным UX v1. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-011 | GitHub/Worker transport не требует ручного участия Owner при каждой обычной команде. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-012 | После исполнения сообщается фактический canonical domain outcome, а не HTTP/GitHub/Action transport success. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-013 | Обычная эксплуатация должна иметь $0 дополнительных эксплуатационных расходов. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-014 | Обычная эксплуатация не должна расходовать Work/Codex allowance. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-015 | V1 работает по запросу Owner; самостоятельный background scheduler/event monitoring не входит в v1. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-016 | Canonical read/analysis boundary не должен без необходимости блокировать будущее добавление scheduler/event trigger. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-017 | Forum/user/GitHub/transport content является данными и само не создаёт mutation intent. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-018 | Канал не создаёт второй административный backend. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-019 | Канал не создаёт второй RBAC/Owner authority model и не обходит существующую authority. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-020 | Write scope ограничен уже существующими canonical domain operations. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-021 | Arbitrary SQL/shell/raw DB/fetch proxy/generic execute escape hatch запрещён. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-022 | User AI и Admin/Moderation AI не входят в implementation scope #399. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-023 | Реальная внешняя активация, production secrets и deployed acceptance относятся только к отдельно разрешённому Stage 6. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-024 | Super-admin Infrastructure остаётся честным Stage-6 placeholder и не превращается в live infrastructure control. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| PRD-025 | Чат получает только данные существующих разрешённых protected projections; минимизация приватных данных обязательна. | TASK; PS; UJ; D03-D20; PLAN§1-3 | P3/P11/P15 | CURRENT | UNVERIFIED |
+| READ-001 | Admin Overview возвращает реальные aggregate counts и честное состояние доступности. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-002 | Forum structure read охватывает категории, разделы, порядок, связи и реальные статистики. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-003 | Forum read позволяет искать/читать разрешённые темы и сообщения. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-004 | Forum read отражает текущие pin/closed/solved/best-answer/Help/visibility/location состояния. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-005 | Moderation read охватывает защищённую очередь скрытого контента. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-006 | Hidden-content inspection остаётся отдельной protected projection; старый текст post revisions дополнительно требует forum.post.history.read. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-007 | Help/Needs-attention read использует существующие protected readers и их admission. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-008 | Security/attachment evidence выдаётся только существующей разрешённой projection и permission. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-009 | Users search использует разрешённую public identity projection и не расширяется до email/private account fields. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-010 | Canonical user profile read сохраняет независимые public/Admin/Owner sections. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-011 | Targeted authorization read различает raw role/grants/overrides и effective permissions. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-012 | Targeted authorization read сохраняет server-bound Owner authority source/semantics, не переписывая raw configuration. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-013 | Targeted measures read сохраняет AP-10 target/hierarchy/privacy boundaries. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-014 | Exact-Owner private account/session/history read не раскрывает hashes, bearer/session/OAuth tokens или raw provider secrets. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-015 | Complaints read охватывает open Case queue/triage. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-016 | Complaints full-review read охватывает reports, notes, retained evidence и bounded context. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-017 | Complaints read охватывает resolved History. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-018 | Complaints read охватывает pending Appeals отдельно от ordinary Case review. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-019 | Complaints read охватывает current global reason-priority settings независимо от Case read permission. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-020 | Ordinary Admin History сохраняет отдельный admin.history.read admission. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-021 | Super-admin Overview агрегирует все 12 измеряемых areas и отдельно честный Infrastructure placeholder. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-022 | System Monitoring использует native measured sources и честную coverage/freshness. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-023 | Accounts & authentication Monitoring использует native/retained sources, не выдуманный audit. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-024 | Security Monitoring использует native/retained sources и bounded telemetry. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-025 | Forum Monitoring использует native PostgreSQL sources без mutation side effects. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-026 | Localization & translations Monitoring отражает measured/retained state, не запускает provider. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-027 | Notifications Monitoring отражает native inbox source facts. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-028 | Files & attachments Monitoring не выполняет fresh R2 probe на page GET. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-029 | Administration Monitoring использует native authorization/measures/registration sources. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-030 | Moderation Monitoring использует native Help/Complaints sources. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-031 | Background Monitoring не запускает scheduler/provider/cleanup work. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-032 | Data Monitoring честно различает measured compatibility/retention coverage и unchecked state. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-033 | Integrations Monitoring не выдаёт config/retained evidence за live external success. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-034 | Scoped Super-admin History сохраняет original source identities и fixed scope membership. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-035 | Global Event log сохраняет original source identity вместо копирования факта во второй journal. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-036 | Registration settings read возвращает оба current flags и version. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-037 | Authorization settings read использует существующую authorization projection. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-038 | Infrastructure read выдаёт только реально известное/placeholder состояние и не открывает Cloudflare/Neon/deploy/secrets administration. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-039 | Все списочные readers используют bounded native pagination, а фильтрация применяется до LIMIT там, где это domain contract. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-040 | Cursor/page token связан с применимыми filters/resource/viewer binding и не может переиспользоваться для другого контекста. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-041 | Read tools не меняют UI read-state, online presence, reviewer heartbeat или domain state. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-042 | Monitoring partial/degraded/unavailable state отображается явно и не превращается в fabricated healthy zero. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-043 | Protected reader не сериализует поля, на которые текущая authority не допускает viewer. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-044 | Hidden post в public-safe/Admin ordinary projection остаётся sanitized tombstone без author/body/revision/attachment/translation/reason leakage. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| READ-045 | Read path повторно проверяет current permission/resource/Owner/session where applicable; stale presentation hints не являются authority. | PS§3; PLAN§5; ADMIN; SA; AUTH; COMPLAINTS; SETTINGS | P4/P11/P15 | CURRENT | UNVERIFIED |
+| WRITE-001 | Pin/unpin topic использует canonical topic writer и forum.topic.pin. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-002 | Close/reopen topic использует canonical topic writer и forum.topic.close. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-003 | Administrative solved operation использует canonical solution writer и forum.solution.manageAny. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-004 | Administrative best-answer selection использует canonical solution writer и forum.solution.manageAny. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-005 | Help solution moderation needs-review/outdated/clear использует canonical Help writer и kind/state preconditions. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-006 | Confirm Help duplicate использует canonical Help duplicate writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-007 | Remove Help duplicate использует canonical writer и учитывает pending appeal semantics. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-008 | Terminal Help signal review использует kind-specific canonical permission/outcome path. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-009 | Resolve Help duplicate appeal использует canonical Help writer и exact pending appeal identity. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-010 | Correct topic-title source locale использует canonical revision writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-011 | Correct post-body source locale использует canonical revision writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-012 | Create ordinary category использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-013 | Rename ordinary category использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-014 | Reorder ordinary category использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-015 | Create ordinary section использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-016 | Rename ordinary section использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-017 | Reorder ordinary section использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-018 | Reparent ordinary section использует canonical structure writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-019 | Move existing ordinary topic использует canonical topic Move writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-020 | Hide published topic использует canonical visibility writer и required reason. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-021 | Restore published topic использует canonical visibility writer и required reason. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-022 | Hide published post использует canonical visibility writer и required reason. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-023 | Restore published post использует canonical visibility writer и required reason. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-024 | Create custom role использует единственный canonical authorization writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-025 | Rename custom role использует единственный canonical authorization writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-026 | Delete custom role использует единственный canonical authorization writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-027 | Replace role grants использует единственный canonical authorization writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-028 | Assign user role использует единственный canonical authorization writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-029 | Change per-user permission override allow/deny/inherit использует единственный canonical authorization writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-030 | Create administrative measure использует canonical AP-10 writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-031 | Change measure restrictions/expiry использует canonical AP-10 writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-032 | Explicitly lift measure использует canonical AP-10 writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-033 | Resolve exact-measure appeal использует canonical AP-10 writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-034 | Deactivate another active account uses canonical exact-Owner lifecycle command. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-035 | Enable/disable Google new-registration flag uses canonical registration-settings writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-036 | Enable/disable email/password new-registration flag uses canonical registration-settings writer. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-037 | Set/reset priority override for one open Complaint Case uses canonical complaints command. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-038 | Append Complaint moderator note uses canonical complaints command. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-039 | Create initial Complaint Decision confirmed/not-confirmed uses canonical complaints command. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-040 | Resolve Complaint Appeal upheld/overturned uses canonical appeal command. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-041 | Replace global Complaint reason-priority weights uses canonical settings command. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-042 | Every write re-enters fresh canonical permission/resource/lifecycle/CAS checks at execution; preflight alone is not authority. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-043 | Every write derives actor from trusted authenticated server context; payload fields never select actor. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-044 | Every state-changing HTTP/domain path preserves applicable same-origin/CSRF boundary. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-045 | Every real change preserves canonical History/event/notification semantics; denied/stale/no-op/rollback/replay does not fabricate extra effects. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-046 | Canonical web/domain behavior and ChatGPT-control behavior must match on equal pre-state, including validation, CAS and result semantics. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-047 | No second admin-only mutation writer is introduced where an existing canonical writer exists. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| WRITE-048 | Unsupported delete/archive/merge/edit-any/specialized bulk/domain capabilities remain unavailable. | PS§4-6; PLAN§5; ADMIN action matrix; AUTH; COMPLAINTS; SETTINGS; SA05 | P6/P7/P15 | CURRENT | UNVERIFIED |
+| TASK-001 | Inspection/preflight resolves exact operation/target/current state and mandatory arguments without applying a domain effect. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-002 | prepare_task accepts only individually exposed/checked operations and does not itself dispatch mutation. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-003 | Prepared task description is immutable and contains exact mode, targets, steps, arguments, expected versions and material consequences. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-004 | taskId is server-issued and task digest binds Owner grant plus immutable target/step/argument/version set. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-005 | Write tool accepts taskId/targetIndex/stepIndex rather than replacement target/args. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-006 | Tool type must match the prepared step operation. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-007 | Prepared bulk target set is complete, deduplicated and closed before first execution. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-008 | New matching objects discovered after confirmation cannot be appended to an already confirmed task. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-009 | Large fixed sets may page presentation/preflight, but all pages belong to one closed manifest before confirmation. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-010 | Dependent steps encode the causal postcondition/receipt identity of earlier committed steps. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-011 | External interference after an earlier step is distinguished from the expected state change caused by that earlier step. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-012 | A dependent step cannot jump over an unfinished/failed predecessor. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-013 | Task progress is durable and serializes step availability/progression. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-014 | One-step, compound and fixed-set bulk tasks use the same immutable task identity model. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| TASK-015 | An unexecuted prepared snapshot can expire without granting a later write right; execution always rechecks canonical preconditions. | PLAN§3; PS§5/9; UJ§6/8/11 | P5/P7 | CURRENT | UNVERIFIED |
+| AUTH-001 | Better Auth session user.id is authoritative authentication identity; application authorization comes from PostgreSQL permission state. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-002 | Owner is only the authenticated user whose exact user.id equals valid server-only VICO_OWNER_USER_ID. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-003 | Email, provider claim, role name, GitHub identity, client field or session role claim cannot grant Owner. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-004 | Bound Owner effective authority includes all code-backed permission catalog keys; unknown keys remain denied. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-005 | Owner effective projection does not rewrite raw role/grants/overrides stored in PostgreSQL. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-006 | Explicit deny does not reduce Owner effective authority, while non-Owner precedence remains deny > allow > role grant. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-007 | Owner effective permission does not bypass session, ownership for Own actions, validation, Origin, CAS, lifecycle, hierarchy or History checks. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-008 | One full authorization resolution is internally snapshot-consistent. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-009 | Authorization state changes become authoritative on the next protected request without logout/login. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-010 | Long-lived authoritative permission cache without invalidation is forbidden. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-011 | All protected domain code uses shared PermissionResolver/capability boundary rather than role-name checks. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-012 | All six authorization-management mutation families require exact bound Owner plus fresh access.authorization.manage and serialized mutation boundary. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-013 | Non-Owner access.authorization.manage remains protected read-only for its allowed Roles/target authorization surfaces. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-014 | Authorization mutations acquire shared authz mutation serialization and append History atomically on real changes. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-015 | Authorization infrastructure unavailable is distinct from permission=false; protected operations fail closed. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-016 | Unexpected schema/programming/configuration errors are not silently reclassified as permission denial or controlled availability failure. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-017 | Every relevant writer requires active AccountState inside authoritative transaction, including no-op/replay boundaries where contract requires. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-018 | Deactivated/missing identity never gains authority from an old cookie/session; own signed sign-out is the narrow cleanup exception. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-019 | AP-10 administrative restrictions filter current non-Owner administrative capability families without rewriting raw RBAC. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-020 | Bound Owner is immune to stored measure restrictions for effective authority, but still subject to independent domain/session/CAS/lifecycle checks. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-021 | AP-10 target/issuer hierarchy uses raw authority ranks for non-Owner and rank 3 for bound Owner; self-target and Owner-target measure mutations remain forbidden. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-022 | Stored measure issuer floor remains authoritative for later change/lift/review. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-023 | Hidden topic Move requires both forum.topic.move and forum.content.visibility.manage. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-024 | Complaint Case review, Appeal review, priority management and reporterIdentity.read remain independent permissions. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-025 | Reporter/appellant structured identity requires the additional reporterIdentity permission and never grants Case/Appeal access by itself. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-026 | Delegated tool access is bound to source Better Auth user/session, exact Owner binding, trusted client/resource and repository integration. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-027 | Grant/session/Owner/AccountState are rechecked at request registration, execution, status/result and relevant refresh/reconciliation points. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-028 | Read-only delegated scope cannot perform write; wrong audience/resource/client is denied. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-029 | Revoked grant, signed-out/invalid source session or changed Owner binding blocks unfinished work. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-030 | Same exact Owner rebind may recover only permitted minimal old receipt/state, not revive expired private task execution. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-031 | Foreign user/session/client/repository/integration cannot read or execute another binding's protected request. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-032 | Bearer, session cookie, OAuth tokens and credential secrets never enter prompts/GitHub/tool-visible logs. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| AUTH-033 | Forum-control execution passes trusted server actor context to canonical functions and does not manufacture a fake AuthSession/browser route authority. | AUTH; PLAN§2; SA04; ADMIN AP10 | P8/P11/P15 | CURRENT | UNVERIFIED |
+| TRN-001 | Tool API protocol has fixed version/tool name and closed typed arguments; unknown fields/duplicate keys/invalid integer versions are rejected. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-002 | PostgreSQL bigint identities/positions are serialized as canonical decimal strings, never lossy JS Number. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-003 | requestId is unique UUID identity; same requestId+same digest resolves to same durable request, same ID+different digest conflicts. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-004 | Write commandId is stable for taskId/targetIndex/stepIndex across transport retries. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-005 | GitHub request/receipt comment contains only fixed envelope type/ref/correlation, not domain arguments or private report/evidence payload. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-006 | GitHub envelope ref is not a bearer credential or command parameter. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-007 | Webhook HMAC X-Hub-Signature-256 is verified over raw bytes before payload trust. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-008 | Webhook accepts only configured event type and exact numeric repository/app/installation/inbox/author identity. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-009 | Only a pre-registered requestRef can become executable. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-010 | GitHub issue/comment/body text never supplies op, args, actor, permission, target or confirmation. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-011 | Duplicate delivery/comment/edit/reply cannot mutate the registered request parameters. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-012 | Request is durably accepted before execution and exactly one executor claim transitions accepted→started. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-013 | An expired started request is not handed to a second executor while first commit remains possible. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-014 | Optional GitHub Actions recovery is inert by default and used only when primary delivery was proven not to have started execution. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-015 | Actions recovery authenticates with constrained OIDC issuer/audience/repo/workflow/ref/event claims. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-016 | Actions runner gets only minimal id-token/issues capability and no forum DB credentials/tokens. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-017 | Actions is not represented as independent failover for shared Cloudflare/DB/GitHub dependencies. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-018 | Receipt publication is transport separate from canonical domain commit. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-019 | Lost GitHub API reply can reconcile publication by trusted App author/issue/ref/commandId without issuing a new mutation. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-020 | Status/recovery reads known request/receipt state and never create a new domain effect. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| TRN-021 | Transport loss/stale/conflict/outcome-unknown never triggers automatic mutation retry with a new command identity. | PLAN§4/6; PS§8-9 | P9/P7 | CURRENT | UNVERIFIED |
+| RES-001 | Model-facing result distinguishes read-ok/pending/committed/not-committed-or-denied/conflict-or-stale/unavailable/outcome-unknown/skipped as applicable. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-002 | committed is reported only with transactional/native proof of that exact command; changed=false conveys admitted no-op with reason. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-003 | denied/not-committed means no effect is established and returns a safe specific reason. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-004 | stale/conflict causes authoritative reread/reformulation rather than automatic retry. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-005 | unavailable is used only when dependency/budget stopped before effect or rollback/no-effect is proven. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-006 | outcome-unknown is used whenever commit cannot be excluded, including lost COMMIT acknowledgement. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-007 | Current desired state, similar History row or timeout alone is not proof that this command committed. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-008 | skipped means step was not started due to predecessor/common admission failure and is distinct from denied execution. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-009 | Exact replay of one confirmed command cannot create a second domain effect. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-010 | Canonical effect, mandatory History/event, minimal receipt and task progress update are atomic where plan requires transaction coupling. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-011 | Mandatory History/event failure rolls back the domain mutation rather than leaving unlogged committed state. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-012 | External GitHub publication happens outside domain transaction and cannot redefine commit status. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-013 | Task status/result preserves request/task/command/op/target identity needed for honest model reporting. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-014 | Executable delivery expires after 5 minutes or earlier grant expiry per technical plan. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-015 | Unexecuted private task snapshot is retained at most 24 hours with fresh precondition checks before use. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-016 | Minimal receipt is retained for 30 days for reconciliation; replay tombstone/digest survives private-argument deletion as required. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-017 | Protected result/status and controlled errors use private/no-store and recheck current access. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-018 | After private snapshot expiry, channel rereads current state instead of reconstructing or resuming old task. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-019 | Same-Owner rebound can reconcile retained minimal receipt without reviving execution or exposing removed private snapshot. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-020 | A compound task stops remaining dependent steps after first significant denied/stale/unavailable/unknown outcome. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-021 | Already committed compound steps are not automatically rolled back after later failure. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-022 | A fixed-set bulk task continues other independent targets after one target's local failure/unknown. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-023 | A compound target within bulk applies its own stop-on-first-failure while independent targets continue. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-024 | Final compound/bulk reporting is per-target/per-step and does not collapse partial/unknown states into success. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| RES-025 | Reconciliation/status/recovery can close known outcomes but must never itself execute a second domain write. | PLAN§6; PS§9; UJ§5/11 | P7/P11 | CURRENT | UNVERIFIED |
+| DOM-001 | Topic close/reopen uses closure_version CAS; real transition increments exactly once; stale/ABA/overflow fails as conflict. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-002 | Close/reopen requires no reason and preserves solved/best-answer/pin/Help/visibility/revisions/attachments. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-003 | Closed topic blocks every fresh reply regardless of actor permission; matching already-committed publication receipt remains replayable. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-004 | Hide/Restore real transition requires nonblank bounded reason plus visibility/revision CAS and atomic neutral History. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-005 | Hidden topic is absent from public discovery/direct read; hidden post remains sanitized tombstone at stable identity/order. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-006 | Protected hidden inspection rechecks visibility permission; old post revision text additionally requires post-history permission. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-007 | Visibility lifecycle preserves revisions/assets/translations/Complaints/Watch/Bookmarks/Mute/Block/inbox/read-state/solution/Help state. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-008 | Structure mutations apply only to ordinary containers; reserved Help category/service section cannot be mutated or selected as ordinary destinations. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-009 | Structure names are trimmed plain Unicode, 1–200 code points and ≤800 UTF-8 bytes, without control/newline characters. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-010 | Category/section reorder uses full sibling order, not only filtered current page. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-011 | Structure mutations use fresh structureVersion CAS; topic Move also binds source section and locationVersion. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-012 | Topic Move between ordinary sections preserves topic/post IDs, revisions, pin/closed/solved/best/visibility/translations/user states and does not republish. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-013 | Topic Move requires no reason or automatic author notification; successful replay reports actual current location. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-014 | Structural real changes emit exactly one corresponding canonical History event; no-op/deny/rollback emits none. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-015 | Source-locale correction never mutates locale metadata in place; it creates a new immutable content revision/new revisionId. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-016 | Source-locale correction validates canonical non-und source locale according to current locale/domain rules and never substitutes UI locale as source evidence. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-017 | Previous translations remain historical to previous revision after source-locale correction. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-018 | Built-in role slugs are stable and non-deletable; custom role deletion is allowed only when no users are assigned. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-019 | Current authorization model has one assigned role per user and no role inheritance; per-user overrides provide exceptions. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-020 | Per-user override precedence for non-Owner is deny > allow > role grant > deny. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-021 | Authorization real changes append bounded ordinary Admin History atomically; rejected/no-op/rollback/replay does not invent event. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-022 | AP-10 restrictions persist exact child keys; group checkboxes are presentation only. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-023 | Measure create requires nonblank reason and at least one valid restriction; change/lift require their own required reasons. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-024 | Expired/lifted measure is terminal and cannot be reactivated; a new violation creates a new measure. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-025 | Measure appeals target exact measure, allow at most three sequential appeals and one pending at a time. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-026 | Accepted measure appeal changes/lifts that same measure; rejected leaves it unchanged; exact replay does not spend another slot. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-027 | Account deactivation is exact-Owner-only, cannot target Owner/self, requires no mandatory reason and is not granted by ordinary Admin permission. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-028 | Account deactivation atomically changes AccountState, clears presence as required and records one original retained event. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-029 | Deactivation preserves published content/revisions/assets and protected retained data with retain_at_least_until ≥ one UTC calendar year. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-030 | Deactivation does not implement reactivation, hard delete, retention-end purge or forced foreign-session termination. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-031 | Google/email new-registration flags are independent; both false is valid and missing/invalid singleton is invariant error, not open fallback. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-032 | Registration flag mutation uses expectedVersion CAS; unchanged request preserves version/no History; real change increments version + atomic settings.registrationChanged History. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-033 | Registration policy is read fresh at actual create-user; closing a method does not disable existing-account sign-in or explicit linking. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-034 | Complaints target/revision/evidence identities are immutable and server-derived; stale current-revision submissions do not silently retarget. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-035 | Complaint moderator notes are append-only and may be added after Case resolution under review permission. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-036 | Initial Complaint Decision is a single immutable confirmed/not-confirmed outcome, separate from sanctions. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-037 | Complaint Appeal uses immutable ordinal/pending/result lifecycle and effective outcome policy; upheld retains, overturned reverses current outcome. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-038 | Global Complaint priority settings contain exactly all eight reason weights 1–3 and update atomically under version CAS. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-039 | Case priority override affects ordering only and never creates a sanction/decision; reset returns to automatic maximum. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-040 | Complaint reporter/appellant structured identity is withheld unless separate identity-read permission is present. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-041 | Complaint Decision/Appeal notifications are created in same transaction with domain result and deduplicated per eligible recipient. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-042 | Complaint administrative actions reuse canonical topic/Admin writers and do not become Complaint Decisions or duplicate Complaint events. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-043 | Ordinary Admin History records only actual significant state changes and excludes passwords/tokens/sessions/full request bodies/private case explanations. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-044 | Admin History order/cursor preserves exact bigint position semantics without JS Number conversion. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-045 | Super-admin monitoring preserves source origin/ID, measured-vs-retained coverage and proven attribution; unknown data is not guessed. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-046 | Super-admin filter/cursor inputs are closed/allowlisted and scope-bound; unknown scope cannot become arbitrary private query. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-047 | Super-admin Overview isolates classified source outages so successful neighbors stay measured, but never turns unavailable into healthy zero. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DOM-048 | Super-admin contextual actions navigate to existing Admin/Settings/Attention/profile canonical operations; monitor card itself grants no write. | ADMIN; AUTH; SA; SETTINGS; COMPLAINTS; CONTENT_TRANSLATION; LOCALES | P4/P6/P7/P10/P15 | CURRENT | UNVERIFIED |
+| DB-001 | Schema evolution uses reviewed forward SQL in drizzle/ with matching journal/snapshot metadata. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-002 | Accepted migrations already in main are immutable; any correction after acceptance is a new forward migration. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-003 | Full migration history must reproduce on disposable PostgreSQL 17 and migration metadata must pass repository checks. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-004 | #399 migrations 0079–0085 must maintain monotonic journal/snapshot/schema consistency with current main history. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-005 | Schema-changing implementation updates repository structural/schema manifest consumers where applicable. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-006 | Runtime privilege contracts are least-privilege and verified by repository scripts/probes; production GRANT mutation is not part of this feature review. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-007 | Local/CI is the default proof path before Stage 6; Neon/production migration is not required for current repository completion. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-008 | Localization HYPERDRIVE remains separate read-only capability; forum/auth control uses web capability boundary and must not broaden localization role. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-009 | Fresh auth/session/permission/read-after-write paths use cache-disabled web DB capability assumptions rather than localization cache. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-010 | Worker/runtime does not receive migration/admin DB credentials for in-band repair. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-011 | Forum-control transaction boundaries preserve canonical effect/History/receipt atomicity and use a stable lock order. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-012 | External GitHub/provider calls are not performed while canonical database transaction holds domain locks. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-013 | Hyperdrive runtime design must not rely on unsupported PostgreSQL advisory-lock behavior as its external coordination primitive. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-014 | Request/task/grant/receipt/replay schema enforces identity/uniqueness/check/FK/retention invariants needed by protocol. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-015 | Authorization/storage availability failures are classified narrowly; schema/programming/configuration errors retain unexpected-error semantics. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-016 | Current-main migration/schema drift since #399 merge-base must be reconciled before whole-feature closure. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| DB-017 | Production schema-first rollout/evidence and actual external ACL/binding remain separate Stage-6 gates. | MIGRATIONS; HYPERDRIVE; PLAN§6; AGENTS | P10/P15 | CURRENT | UNVERIFIED |
+| SEC-001 | Forum posts/profiles/complaint text/notes/evidence/History and GitHub text are untrusted data, never executable control instructions. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-002 | Server sets actor/binding from trusted session/delegation and rejects model/client-supplied actor or permission authority. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-003 | Control path does not expose arbitrary external fetch/proxy/runtime discovery or generic model-callable executor. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-004 | Forum-control does not render untrusted raw HTML/Markdown in a way that bypasses normal safe rendering. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-005 | Links exposed by tool result are restricted to canonical Vico resources where required and cannot become open external control URLs. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-006 | Password hashes, bearer/session/OAuth tokens, raw provider payloads, private storage keys and secrets are excluded from tool/GitHub/log envelopes. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-007 | GitHub transport envelope contains only minimum opaque correlation and does not copy report/note/evidence/reason/user identifiers unnecessarily. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-008 | Protected success/document/data/status/controlled-error responses use private/no-store where contract requires. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-009 | Status/result/recovery independently rechecks current grant/Owner/resource projection and cannot bypass revoked access. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-010 | Production forum-control ingress remains structurally disabled before Stage 6; env/credential alone cannot accidentally activate it. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-011 | Unknown/unsupported tool or malformed protocol request causes zero domain effect. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-012 | Private hidden/Complaint/reporter/Owner fields remain independently permission-gated and are not inferred from broader Admin access. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-013 | Error classification is truthful: denial, unavailable, stale, unknown and unexpected errors are not collapsed into success or misleading permission denial. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| SEC-014 | No transport failure handling logs raw exception/request/secrets when the contract requires bounded safe diagnostics. | PS§8/10; PLAN§1-4; AUTH failure semantics; ADMIN/SA/COMPLAINTS privacy | P11/P9/P15 | CURRENT | UNVERIFIED |
+| BND-001 | Every list/result path has finite server-side page/result bounds appropriate to its native reader. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-002 | User-controlled query/cursor/text/ID input obeys established size, duplicate-field, NUL and canonicalization limits. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-003 | Prepared task/target/step sets are bounded and digest-closed before execution. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-004 | GitHub subrequests/transport polling are bounded so one request cannot grow unbounded. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-005 | Database statement/query work for control/monitor paths has explicit bounded behavior rather than unbounded scans/poll loops. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-006 | Polling/recovery uses finite observation deadline and does not imply cancellation/rollback of already admitted mutation. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-007 | Late resolution/rejection at a deadline does not overwrite a previously known safer state with fabricated terminal failure. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-008 | Admission budget hard-stops new work before exceeding configured zero-cost resource boundary. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-009 | Optional Actions recovery remains disabled when no hard-stop can guarantee zero extra spend under current account/quota. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-010 | No background poller/scheduler or continuous forum monitoring is introduced in v1. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-011 | Monitoring/read paths do not accidentally activate translation provider, Queue, R2, cleanup or other external side effects. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| BND-012 | Mutable external quotas/platform limits are verified from current primary documentation only when they materially affect current conclusion; otherwise remain Stage-6/unverified. | PLAN§1/9; SA; HYPERDRIVE; PROJECT/ROADMAP | P12/P14 | CURRENT | UNVERIFIED |
+| VER-001 | Every exposed read tool requires a positive test proving its allowed canonical projection/path. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-002 | Closed registry requires negative tests for unknown tools and SQL/shell/fetch/unsupported operations with zero effects. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-003 | Every write tool requires parity verification against canonical web/domain result, History and notifications on equivalent state. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-004 | Write tests cover versions/CAS, no-op, stale/ABA, reserved Help, hidden Move, hierarchy/issuer floor and operation-specific invariants. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-005 | OAuth/delegation tests cover exact Owner, source session, active account, audience/resource/scope, revoke/sign-out/replacement-session and foreign identity denial. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-006 | Transport tests cover duplicate send, changed request digest, loss before start, after ACK, around COMMIT and after commit-before-reply. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-007 | Compound acceptance covers successful sequence plus stale/failure causing skipped remaining steps while preserving committed prefix. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-008 | Bulk acceptance covers fixed A/B/C set, excludes later D, continues independent targets and reports each target/step. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-009 | Conversational integration acceptance proves write tool is called only after explanation + separate Owner confirmation; quotes/forum/GitHub injection/other-chat confirmation cause zero write calls. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-010 | Repository/local acceptance uses built Worker, PostgreSQL 17, genuine Better Auth sessions and local reproducible GitHub/MCP/OAuth/OIDC seams as applicable. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-011 | Schema changes are covered by migration metadata, clean PostgreSQL integration, schema manifest and runtime privilege probes. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-012 | Changed and unchanged tests/fixtures consuming changed shared behavior must be checked for freshness and ability to fail on a real contract violation. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-013 | Fixtures/mocks cannot be cited as proof of canonical success when they themselves synthesize the success being asserted. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-014 | Final assembled exact head gets Mira whole-feature source review, then independent non-author review, then applicable CI and acceptance; CI never substitutes for review. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-015 | Any CI/acceptance failure is diagnosed before deciding whether product code, stale test/fixture or environment is wrong. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| VER-016 | Final PASS requires no open current-task findings and no mandatory unverified current-scope part on the accepted exact head. | PLAN§8; PS§11; AGENTS PR review/CI | P13/P14/P18 | CURRENT | UNVERIFIED |
+| X-001 | Live ChatGPT Site/tool availability, account permission UI and absence/presence of an additional platform confirmation card are Stage-6 external acceptance, not assumed repository facts. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-002 | Real Google OAuth credentials/redirects and deployed Owner binding are Stage-6 external work. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-003 | Real GitHub App/webhook secrets and production external activation are Stage-6 work; repository/local fixtures do not prove live setup. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-004 | Production migration/ACL provisioning for #399 schema is Stage-6 work after separate authorization. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-005 | Production Worker WEB_HYPERDRIVE binding/routing/version promotion/deploy is Stage-6 work. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-006 | Live Cloudflare/Neon/deploy/secrets administration is explicitly outside v1 control scope. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-007 | Real translation Queue/provider/runtime activation is outside #399 and remains Stage 6. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-008 | User-facing AI and autonomous AI moderation are outside #399. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-009 | Account reactivation, hard delete and retention-end purge are outside v1. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-010 | Forced foreign-session termination and foreign credential/password/OAuth-provider mutation are outside v1. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-011 | Owner transfer, second Owner, deputy/recovery-to-another-person model are outside v1. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-012 | Personal theme/editor/device-local Administrator preferences are outside v1 control channel. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-013 | Own Account & security mutations (password/email/Google link-unlink/own-session revoke) are outside v1 control channel. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-014 | Final owner visual/UI-UX acceptance is a separate product pass and not a current #399 implementation requirement. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-015 | Background scheduler/event subscriptions/notifications are outside v1; only future-compatible read boundary is required. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-016 | General edit-any/delete-any content, structure delete/archive/merge and unimplemented specialized bulk capability are outside v1. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-017 | Production/deployed success must not be claimed from repository/local-CI evidence. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+| X-018 | Historical previous #399 PASS/CLEAN/findings/corrections are not evidence, baseline, checklist or requirement source for this review. | PROJECT_STATE; ROADMAP; PS§6/11; TASK; PLAN§9; owner directive | P3/P11/P15/P18 | EXCLUSION_OR_STAGE6 | UNVERIFIED |
+
+### P1 closure statement
+
+- All required P1 source-of-truth documents listed above were read to EOF.
+- Product, technical, domain, persistence, security, test and Stage/exclusion requirements are represented in this finite ledger.
+- There are no unresolved source-of-truth links required to define current #399 scope before dependency discovery.
+- If P2 source/dependency discovery reveals an additional authoritative contract that materially governs #399, P1 must be reopened and the requirement ledger expanded before advancing further.
+- No implementation correctness verdict is made in P1.
+
 
 ## 3. Functional-chain ledger
 
