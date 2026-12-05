@@ -40,7 +40,7 @@ P0 не содержит проверки корректности реализ�
 | P2 Dependency topology | CLOSED | 128/128 paths mapped; 48/48 modified paths disposed; 33 reverse-consumer seam groups; 57/43/43 registry topology |
 | P3 Tool/protocol registry | CLOSED | 146-tool closed registry audited; set parity clean; 2 systemic current-task schema-contract findings (P3-F01/F02) retained for aggregate P16 |
 | P4 Reads | CLOSED | 57/57 read tools audited end-to-end; 2 systemic current-task findings (P4-F01 semantic projection loss; P4-F02 unrecoverable Data-monitor truncation) retained for aggregate P16 |
-| P5 Inspection/preparation | OPEN | — |
+| P5 Inspection/preparation | CLOSED | 43/43 operations audited through inspection→native snapshot→immutable manifest→dependency/coordinate/expiry boundary; 2 current-task findings (P5-F01 whole-manifest cap defeats valid paged fixed sets; P5-F02 false create-target identity) retained for aggregate P16 |
 | P6 Canonical writes | OPEN | — |
 | P7 Task/replay/receipts | OPEN | — |
 | P8 Auth/OAuth/delegation | OPEN | — |
@@ -836,6 +836,49 @@ Registry comparison: **57 registry names / 57 covered / 0 missing / 0 extra / 0 
 5. P4 has no remaining mandatory unchecked read tool. P11/P12 may independently revisit cross-cutting security/budget concerns, but they do not leave P4 source coverage open.
 
 
+
+## 6C. P5 inspection / immutable-preparation evidence
+
+P5 reviews the complete current write-planning surface on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: dedicated inspection input → native read-only applicability/current-state snapshot → model-facing explanation → immutable `prepare_task` manifest → dependency/causal graph → coordinate-only executable selector → task expiry/progress boundary. P6 writer-effect correctness is not claimed here.
+
+### P5 finite 43/43 census
+
+| Group | Count | Operations | P5 result |
+| --- | ---: | --- | --- |
+| Forum / Help | 17 | `pin_topic`, `unpin_topic`, `close_topic`, `reopen_topic`, `set_topic_solved`, `set_best_answer`, `correct_topic_title_locale`, `correct_post_locale`, `hide_topic`, `restore_topic`, `hide_post`, `restore_post`, `set_help_solution_moderation`, `confirm_help_duplicate`, `remove_help_duplicate`, `resolve_help_signal`, `resolve_help_duplicate_appeal` | Complete; no additional defect beyond creation-target class not applicable here |
+| Structure / Move | 8 | `create_category`, `rename_category`, `reorder_category`, `create_section`, `rename_section`, `reorder_section`, `reparent_section`, `move_topic` | Complete; **P5-F02** affects the two create inspections |
+| Authorization / Measures / Account / Registration | 13 | `create_custom_role`, `rename_custom_role`, `delete_custom_role`, `replace_role_grants`, `assign_user_role`, `set_user_permission_override`, `create_measure`, `change_measure`, `lift_measure`, `resolve_measure_appeal`, `deactivate_account`, `set_google_registration`, `set_email_registration` | Complete; **P5-F02** affects `create_custom_role`; `create_measure` is the clean creation control |
+| Complaints | 5 | `set_complaint_priority_override`, `append_complaint_note`, `decide_complaint`, `resolve_complaint_appeal`, `set_complaint_priority_weights` | Complete; no operation-semantic defect, but long valid complaint arguments establish **P5-F01** |
+
+Registry/preflight comparison: **43 write operations / 43 dedicated inspections / 43 preflight branches or typed family dispatches / 0 missing operation**.
+
+### P5 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P5-E01 | Dedicated inspection admission | Every write operation has its own closed inspection schema. Cross-field constraints for Help moderation and measure-appeal resolution are additionally enforced by runtime validation before transport registration. |
+| P5-E02 | Native argument normalization | Source locale, visibility reason, Help moderation reason, structure names/IDs, authorization arguments and Complaint text are validated/normalized with the canonical domain validators before an inspection artifact is accepted. Stored prepared args must remain canonical. |
+| P5-E03 | No domain effect during inspection | Account and Complaint preparation execute in `repeatable read read only` transactions; structure preparation is a no-lock dry run inside a read-only snapshot; Forum/Help/visibility/Move preparation paths are SELECT-only protected metadata readers. Inspection/prepare create only private transport/artifact records, not forum-domain mutations. |
+| P5-E04 | Canonical current-state snapshots | Forum/Help snapshots carry topic/post revision, visibility/location/closure/solution/pin positions and affected-signal sets; Move carries structure/location/visibility/source/destination state; Structure uses the native dry-run snapshot; Account stores bounded canonical private facts + authorization/history position; Complaints stores Case/version/appeal/reason/settings facts. |
+| P5-E05 | Immutable task identity | `prepare_task` accepts inspection IDs only. It freshly re-inspects every step, canonicalizes args, rejects duplicate canonical `[op,args]`, assigns a server UUID taskId and hashes canonical `{version, grantId, mode, targets}`; the digest therefore covers full immutable targets/steps/args/preconditions/dependencies. |
+| P5-E06 | Closed set / created IDs | Total steps are bounded to 100; target indices are contiguous; inspection IDs are unique. New target/arg fields cannot be supplied to a write. Created-role/measure references can only name an earlier matching create inspection in the same target; the concrete ID is taken later only from that predecessor's verified committed receipt. |
+| P5-E07 | Dependency graph | Same-resource and read/write dependencies are explicit (`topic:*`, `forum-structure` / `forum-structure:read`, `authorization` / `authorization:read`, account/measure, Case/settings). Dependent bulk goals are rejected before confirmation; independent bulk targets retain fixed coordinates. |
+| P5-E08 | Causal pre-confirmation admission | `hasIncompatibleOwnTaskEffects` rejects guaranteed self-invalidating sequences and finite-version exhaustion while allowing reversible/independent transitions. Public `after` links are recomputed from dependencies plus created-ID references; stored forged links fail manifest validation. |
+| P5-E09 | Coordinate-only execution binding | Write calls contain only `taskId,targetIndex,stepIndex`. Forum, Move, Structure, Account and Complaint selectors verify exact operation, target identity, canonical args, dependency set and typed baseline before exposing the preparation to execution. A different tool at the same coordinate is rejected. |
+| P5-E10 | Predecessor/progress ordering | Durable command rows are keyed by task/target/step. Same-target predecessors cannot be skipped; a stopped previous bulk goal does not stop an independent later target. Current in-progress commands block competing task progression. Task-progress cursors preserve original coordinates and are bound to grant/task/digest/coverage. |
+| P5-E11 | Expiry | A successful private preparation artifact expires after 24h and is readable only for the same grant/Owner/session after its matching receipt publication. A missing/expired artifact cannot register a new step; execution additionally performs fresh canonical admission/state checks. |
+| P5-E12 | Whole-manifest capacity | **FAIL: P5-F01.** Page/individual-target bounds are separate from the 262144-byte whole-artifact cap. A fully valid fixed set can pass every individual/page bound yet be rejected before the immutable task can be retained. |
+| P5-E13 | Creation-target semantics | **FAIL: P5-F02.** Same-class census of all four create operations found three inspection/prepared-task targets whose `kind/id` pair describes a selector/container with the eventual-resource kind instead of the protocol's canonical intended-subject kind; `create_measure` is the clean control. |
+
+### P5 same-class census
+
+1. **All 43 operations** were traced from inspection schema through current native preparation and immutable manifest selection; no unregistered/missing planning branch remains.
+2. Whole-artifact capacity was compared against all bounded long-argument families. The defect is systemic for any valid fixed set whose cumulative canonical manifest exceeds 262144 bytes; current Complaint note/decision/appeal text limits provide a direct reachable instance while each operation remains individually within its allowed size.
+3. Creation-target identity was checked across **all four** create operations. `create_category`, `create_section` and `create_custom_role` are mismatched; `create_measure` correctly identifies the intended user subject.
+4. Created-ID causal references, ordinary same-resource causal links, bulk cross-target independence, mode/cardinality, expiry and coordinate-only dispatch were checked as classes. No additional P5 defect was confirmed.
+5. P5 has no remaining mandatory unchecked inspection/preparation surface. P6/P7 will independently review actual native writes and receipt-driven causal execution; those later phases do not keep P5 open.
+
+
 ## 7. Findings
 
 ### P3-F01 — CURRENT-TASK DEFECT — published input schemas are broader than protocol admission
@@ -907,6 +950,43 @@ The traversal therefore becomes partial while still inside `data.application`. L
 **Impact:** a tool explicitly required to expose Data Monitoring cannot actually provide the required compatibility/retention/unchecked state in a valid real source shape. Returning `coverage: "partial"` is truthful about truncation but does not make the missing required state obtainable. This violates READ-032 / the PLAN requirement to expose all realized Monitoring areas with honest current state.
 
 Результатов прошлой проверки не существует; P4 findings получены только текущим first proper P4 pass.
+
+
+### P5-F01 — CURRENT-TASK DEFECT — valid large fixed sets can pass page/operation bounds but cannot be retained as one immutable manifest
+
+**Class:** current #399 repository defect; not future groundwork and not Stage 6.
+
+**Fact:** the approved bulk contract says a large fixed set is shown in pages under one manifest, with size bounds applied to a page and an individual operation. The implementation does page the presentation and permits up to 100 total steps, but the completed `prepare_task` artifact is separately rejected when the **entire serialized manifest exceeds 262144 bytes**.
+
+A current-v1 reachable example is 27 independent `append_complaint_note` inspections for 27 distinct Cases with valid 10000-character ASCII bodies:
+
+1. every inspection body is within the canonical Complaint text limit;
+2. every target is independently below the 52 KiB per-target preparation bound;
+3. 27 distinct Cases are valid independent bulk targets and total steps remain below 100;
+4. the body strings alone occupy 270000 UTF-8 bytes in the immutable manifest, before JSON/target/precondition metadata;
+5. `completeOverview` therefore replaces the otherwise successful preparation with `conflict / artifact-too-large`, so no usable task artifact exists and paging cannot recover it.
+
+The same class is reachable through other long valid per-operation arguments; the defect is the uncoupled whole-manifest cap, not this one operation.
+
+**Impact:** an approved, finite, deduplicated current-v1 fixed set can satisfy every advertised individual/page bound yet cannot be prepared under the one-manifest model. This violates TASK-009 and PLAN §5's large-set paging contract.
+
+### P5-F02 — CURRENT-TASK DEFECT — three create inspections publish a semantically false target kind/ID pair
+
+**Class:** current #399 repository defect; not future groundwork and not Stage 6.
+
+The model-facing inspection/prepared-task `target` is supposed to identify the exact intended subject before approval. Same-class census of all four creation operations found:
+
+1. **`create_category`** publishes `{kind:"category", id:"ordinary-categories"}`. The ID is a collection sentinel, not a category ID. The write protocol itself correctly classifies the attempted subject as `category-collection`.
+2. **`create_section`** publishes `{kind:"section", id:<parent categoryId>}`. The ID belongs to the parent category, not to a section. The write protocol correctly classifies the attempted subject as `category`.
+3. **`create_custom_role`** publishes `{kind:"role", id:<slug>}`. The slug is not the not-yet-created role ID. The write protocol already distinguishes this intended subject as `role-slug`.
+4. **`create_measure`** is the clean control: its inspection target is the existing user subject and the write attempted target is also `user`.
+
+The incorrect target is retained in the immutable prepared step and shown to the model before confirmation; it is not merely a JSON-Schema looseness.
+
+**Impact:** before approval the task can label a parent/selector as though it were the resource ID of the thing being created. That violates TASK-001/TASK-003 exact-target semantics and makes the confirmation description structurally misleading.
+
+Результатов прошлой проверки не существует; P5 findings получены только текущим first proper P5 pass.
+
 
 
 ## 8. Closure rule
