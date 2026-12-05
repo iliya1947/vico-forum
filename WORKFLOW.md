@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — NEW FULL WHOLE-PR REVIEW PLAN READY / REVIEW NOT STARTED / HOLD.** Frozen implementation head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. По прямому указанию владельца результатов прошлой проверки не существует: прежние PASS/CLEAN/findings/corrections были результатами неполных попыток и не считаются review-results, evidence, baseline, checklist или ориентиром. Новый проход является первой проверкой, которую разрешено считать полной. Новый полный план зафиксирован в [FULL-WHOLE-PR-REVIEW-PLAN.md](stages/FULL-WHOLE-PR-REVIEW-PLAN.md). Обязательный конечный ledger создан: [FULL-WHOLE-PR-REVIEW-LEDGER.md](stages/FULL-WHOLE-PR-REVIEW-LEDGER.md) — **128/128 paths, 0 READ, 0 CLOSED, 128 OPEN**. Сам review ещё не начат. Correction handoff, independent review и CI/acceptance заблокированы.
+**ChatGPT-control #399 — FULL REVIEW P0 CLOSED / P1 NOT STARTED / HOLD.** Implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` подтверждён stable на P0. Current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; ветка #399 расходится с main на 37 main-коммитов при общем merge-base `c49897181388b4a78f8e8248dc6508551df576c4`. Три независимых changed-path inventories совпали: 128/128, без дублей/расхождений. В ledger все 128 paths только inventoried/classified, **0/128 reviewed**. Requirement/functional-chain/reverse-consumer/runtime ledgers после P0 намеренно пусты. Результатов прошлой проверки не существует. Correction handoff, independent review и CI/acceptance заблокированы.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** Phase 0 нового плана — baseline + finite inventory. Проверить frozen head/base/main, подтвердить 128-path inventory, классифицировать каждый path и создать пустые requirement/dependency ledgers. Phase 0 не включает product/source verdicts и не закрывает ни один path как проверенный. После завершения Phase 0 остановиться и сообщить результат. Ни старые findings, ни прежние review reports не использовать.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P1 — заново извлечь полный конечный requirement inventory из актуальных source-of-truth и current Stage boundaries. Не начинать P2, пока P1 не закрыт на 100%. Старые PASS/CLEAN/findings/corrections не использовать: результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
