@@ -235,3 +235,44 @@ it("preserves a known empty Editor selection and closes incomplete selection hin
   store.setDraft("actor", "Suggest tags for EPIPE");
   expect(store.prepare("actor")?.request.page).toEqual({ kind: "editor", destination: "help", tagIds: [] });
 });
+
+it.each(["in-progress", "completed"] as const)("settles %s without a cached answer or implicit continuation", status => {
+  const store = fixture();
+  store.observeIdentity("actor", "binding"); store.start("actor");
+  store.setDraft("actor", "First question"); const first = store.prepare("actor")!;
+  expect(store.append(first, result(first))).toBe(true);
+  store.setDraft("actor", "Second question"); const second = store.prepare("actor")!;
+  expect(store.settleReplay(second, status)).toBe(true);
+  expect(store.settleReplay(second, status)).toBe(false);
+  expect(store.get().consultation).toMatchObject({ pending: false, result: null, replayStatus: status, error: null });
+  expect(store.prepare("actor")).toBeNull();
+  store.setDraft("actor", "Explicit new question"); const third = store.prepare("actor")!;
+  expect(third.request.consultationId).toBe(second.request.consultationId);
+  expect(third.request.turnId).not.toBe(second.request.turnId);
+  expect(third.request.continuation).toBeUndefined();
+  expect(store.get().consultation?.replayStatus).toBeNull();
+  expect(store.settleReplay(second, status)).toBe(false);
+  expect(store.append(third, result(third))).toBe(true);
+});
+
+it.each(["in-progress", "completed"] as const)("discards late %s markers on identity and generation changes", status => {
+  for (const invalidate of [
+    (store: ReturnType<typeof fixture>) => store.observeIdentity("other", "other-session"),
+    (store: ReturnType<typeof fixture>) => store.observeIdentity("actor", "new-session"),
+    (store: ReturnType<typeof fixture>) => store.invalidateObservation(true),
+    (store: ReturnType<typeof fixture>) => store.suspend(),
+    (store: ReturnType<typeof fixture>) => store.end(),
+  ]) {
+    const store = fixture(); store.observeIdentity("actor", "binding"); store.start("actor");
+    store.setDraft("actor", "Question"); const turn = store.prepare("actor")!;
+    invalidate(store);
+    expect(turn.signal.aborted).toBe(true);
+    expect(store.settleReplay(turn, status)).toBe(false);
+    expect(store.get().consultation?.replayStatus ?? null).toBeNull();
+  }
+  const store = fixture(); store.observeIdentity("actor", "binding"); store.start("actor");
+  store.setDraft("actor", "Question"); const turn = store.prepare("actor")!;
+  expect(store.settleReplay(turn, status)).toBe(true);
+  store.invalidateObservation(false);
+  expect(store.get().consultation).toMatchObject({ replayStatus: null, error: "changed" });
+});

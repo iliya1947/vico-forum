@@ -2,7 +2,7 @@ import { forumSearchPath } from "../forum/paths";
 import { RETRIEVAL_PUBLIC_EVIDENCE_LIMIT, isRetrievalReasonKey, isRetrievalTopicHref } from "../forum/retrieval-presentation";
 import {
   CONSULTANT_CATALOG_VERSION, CONSULTANT_EXPECTED_ACTOR_HEADER, CONSULTANT_EXPECTED_SESSION_HEADER, consultantPath, type ConsultantCard,
-  type ConsultantRequest, type ConsultantResult,
+  type ConsultantRequest, type ConsultantResult, type ConsultantReplayStatus,
 } from "./contract";
 
 type UnknownRecord = Record<string, unknown>;
@@ -36,7 +36,7 @@ export function decodeConsultantResult(value: unknown, request: ConsultantReques
     (result.kind !== "navigation" && result.kind !== "fallback") ||
     !Array.isArray(result.cards) || result.cards.length < 1 || result.cards.length > 3 ||
     (result.moreHref !== undefined && !fullSearchHref(result.moreHref, locale))) return null;
-  if (result.notice !== undefined && (typeof result.notice !== "string" || !["no-match", "no-match-read", "clarify"].includes(result.notice)) ||
+  if (result.notice !== undefined && (typeof result.notice !== "string" || !["no-match", "no-match-read", "clarify", "search-unverified"].includes(result.notice)) ||
       result.clarification !== undefined && result.clarification !== "discovery" && result.clarification !== "placement" ||
       (result.notice === "clarify") !== (result.clarification !== undefined)) return null;
   const cards: ConsultantCard[] = [];
@@ -87,6 +87,7 @@ export function decodeConsultantResult(value: unknown, request: ConsultantReques
 
 export type ConsultantClientOutcome =
   | { kind: "result"; result: ConsultantResult }
+  | { kind: "replay"; status: ConsultantReplayStatus }
   | { kind: "revoked" | "invalid" | "unavailable" };
 
 export async function requestConsultant(locale: string, actor: string, binding: string, request: ConsultantRequest, signal: AbortSignal,
@@ -104,7 +105,13 @@ export async function requestConsultant(locale: string, actor: string, binding: 
     if (!response.ok || response.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
       return { kind: "unavailable" };
     }
-    const result = decodeConsultantResult(await response.json(), request, locale, hasMessage);
+    const value: unknown = await response.json();
+    if (response.status === 202) {
+      const marker = record(value, ["status"]);
+      return marker && (marker.status === "in-progress" || marker.status === "completed")
+        ? { kind: "replay", status: marker.status } : { kind: "unavailable" };
+    }
+    const result = decodeConsultantResult(value, request, locale, hasMessage);
     return result ? { kind: "result", result } : { kind: "unavailable" };
   } catch {
     return { kind: "unavailable" };

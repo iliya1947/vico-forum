@@ -53,10 +53,12 @@ export interface ConsultantResult {
   kind: "navigation" | "fallback";
   cards: readonly ConsultantCard[];
   moreHref?: string;
-  notice?: "no-match" | "no-match-read" | "clarify";
+  notice?: "no-match" | "no-match-read" | "clarify" | "search-unverified";
   clarification?: "discovery" | "placement";
   answer?: ConsultantAnswer;
 }
+export type ConsultantReplayStatus = "in-progress" | "completed";
+
 export interface ConsultantAnswer {
   text: string;
   sources: readonly { href: string; label: string }[];

@@ -1,6 +1,6 @@
 import {
   CONSULTANT_MAX_BODY_BYTES, CONSULTANT_MAX_QUESTION_LENGTH,
-  type ConsultantPage, type ConsultantRequest, type ConsultantResult,
+  type ConsultantPage, type ConsultantRequest, type ConsultantResult, type ConsultantReplayStatus,
 } from "./contract";
 import { isRetrievalTopicHref } from "../forum/retrieval-presentation";
 
@@ -70,6 +70,7 @@ interface Consultation {
   readonly turns: readonly ConsultantTurn[];
   readonly result: ConsultantResult | null;
   readonly pending: boolean;
+  readonly replayStatus: ConsultantReplayStatus | null;
   readonly error: "invalid" | "unavailable" | "changed" | null;
 }
 export interface ConsultantSession {
@@ -122,8 +123,8 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     cancel();
     const current = state.consultation;
     publish({ ...state, suspended: true, consultation: current ? {
-      ...current, result: null, pending: false,
-      error: current.pending || current.result ? "changed" : current.error,
+      ...current, result: null, pending: false, replayStatus: null,
+      error: current.pending || current.result || current.replayStatus ? "changed" : current.error,
     } : null });
   }
   function resume() {
@@ -136,14 +137,14 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
         const nextPage = boundedConsultantPage(page);
         if (JSON.stringify(nextPage) !== JSON.stringify(state.consultation.page)) {
           cancel();
-          update({ ...state.consultation, page: nextPage, pending: false, result: null,
-            error: state.consultation.pending || state.consultation.result ? "changed" : state.consultation.error });
+          update({ ...state.consultation, page: nextPage, pending: false, result: null, replayStatus: null,
+            error: state.consultation.pending || state.consultation.result || state.consultation.replayStatus ? "changed" : state.consultation.error });
         }
       }
       return;
     }
     update({ id: randomId(), draft: "", page: page ? boundedConsultantPage(page) : none(),
-      turns: [], result: null, pending: false, error: null });
+      turns: [], result: null, pending: false, replayStatus: null, error: null });
   }
   function invalidateObservation(pageChanged: boolean) {
     const current = state.consultation;
@@ -152,8 +153,8 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     // all cards (including public ones) when their authorization observation
     // becomes stale. Keep the consultation ID, questions and unsent draft.
     cancel();
-    update({ ...current, page: pageChanged ? none() : current.page, result: null, pending: false,
-      error: current.pending || current.result ? "changed" : current.error });
+    update({ ...current, page: pageChanged ? none() : current.page, result: null, pending: false, replayStatus: null,
+      error: current.pending || current.result || current.replayStatus ? "changed" : current.error });
   }
   function setDraft(actor: string, value: string) {
     const current = state.consultation;
@@ -165,7 +166,7 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     const current = state.consultation;
     if (state.actor !== actor || !state.binding || state.suspended || state.revoked || !current || pending) return null;
     const question = cleanText(current.draft.trim(), CONSULTANT_MAX_QUESTION_LENGTH);
-    if (!question) { update({ ...current, error: "invalid" }); return null; }
+    if (!question) { update({ ...current, replayStatus: null, error: "invalid" }); return null; }
     const last = current.result?.cards.length === 1 ? current.result.cards[0] : undefined;
     const selectedTopicId = last?.feature === "search" ? topicCardId(last)
       : current.page.kind === "topic" ? current.page.topicId : undefined;
@@ -177,12 +178,12 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
         ...(current.result?.clarification ? { clarifyIntent: current.result.clarification } : {}) } } : {}),
     };
     if (new TextEncoder().encode(JSON.stringify(request)).byteLength > CONSULTANT_MAX_BODY_BYTES) {
-      update({ ...current, error: "invalid" }); return null;
+      update({ ...current, replayStatus: null, error: "invalid" }); return null;
     }
     const controller = new AbortController();
     const turn: PendingConsultantTurn = { actor, binding: state.binding, generation, request, signal: controller.signal };
     pending = { turn, controller };
-    update({ ...current, draft: "", result: null, pending: true, error: null,
+    update({ ...current, draft: "", result: null, pending: true, replayStatus: null, error: null,
       turns: [...current.turns, { id: request.turnId, question }].slice(-MAX_TURNS) });
     return turn;
   }
@@ -194,13 +195,20 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
     if (!accepts(turn) || result.consultationId !== turn.request.consultationId ||
         result.turnId !== turn.request.turnId || !state.consultation) return false;
     pending = null;
-    update({ ...state.consultation, result, pending: false, error: null });
+    update({ ...state.consultation, result, pending: false, replayStatus: null, error: null });
     return true;
   }
   function fail(turn: PendingConsultantTurn, error: "invalid" | "unavailable"): boolean {
     if (!accepts(turn) || !state.consultation) return false;
     pending = null;
-    update({ ...state.consultation, result: null, pending: false, error });
+    update({ ...state.consultation, result: null, pending: false, replayStatus: null, error });
+    return true;
+  }
+  function settleReplay(turn: PendingConsultantTurn, status: ConsultantReplayStatus): boolean {
+    if (!accepts(turn) || !state.consultation) return false;
+    pending = null;
+    // The marker is not a recoverable answer and never starts another request.
+    update({ ...state.consultation, result: null, pending: false, replayStatus: status, error: null });
     return true;
   }
   function revoke(turn: PendingConsultantTurn): boolean {
@@ -212,7 +220,7 @@ export function createConsultantStore(randomId: () => string = () => crypto.rand
   return {
     get: () => state,
     subscribe(listener: () => void) { subscribers.add(listener); return () => { subscribers.delete(listener); }; },
-    start, setDraft, prepare, append, fail, revoke, end, reset, observeIdentity, suspend, resume, invalidateObservation,
+    start, setDraft, prepare, append, fail, settleReplay, revoke, end, reset, observeIdentity, suspend, resume, invalidateObservation,
   };
 }
 export type ConsultantStore = ReturnType<typeof createConsultantStore>;

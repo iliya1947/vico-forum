@@ -75,12 +75,14 @@ async function currentSources(retrieval: Pick<ForumOutputSnapshot, "publicSource
 
 export async function discoverConsultantTopics(input: ConsultantRequest, term: string, deps: ConsultantDependencies, signal?: AbortSignal) {
   const retrieval = deps.retrieval();
-  if (!retrieval) return null;
   const request = requestFor(input, term);
   const locale = deps.locale();
   // Cards keep their requested corpus. The explicit full-results link is the
   // ordinary forum Search for the same term, not an unfiltered Help landing page.
   const moreHref = forumSearchPath(locale) + "?" + new URLSearchParams({ q: term }).toString();
+  const unavailable = () => ({ cards: [] as ConsultantCard[], moreHref, verification: "unavailable" as const,
+    revalidate: async () => false });
+  if (!retrieval || signal?.aborted) return unavailable();
   try {
     const result = await retrieval.hybridSearch(request, (request.limit ?? 50) + 16, signal);
     const presented = publicRetrievalCards(locale, result.ranked, result.ranked.length)
@@ -91,10 +93,11 @@ export async function discoverConsultantTopics(input: ConsultantRequest, term: s
     }));
     const ids = new Set(presented.map(item => item.id));
     const evidence = result.ranked.filter(item => ids.has(item.source.id)).map(item => item.source);
-    return { cards, moreHref, revalidate: (snapshot: ForumOutputSnapshot) => currentSources(snapshot, evidence) };
+    return { cards, moreHref, verification: result.verification,
+      revalidate: (snapshot: ForumOutputSnapshot) => currentSources(snapshot, evidence) };
   } catch (error) {
     if (!(error instanceof ForumStorageUnavailableError)) throw error;
-    return { cards: [], moreHref, revalidate: async () => true };
+    return unavailable();
   }
 }
 

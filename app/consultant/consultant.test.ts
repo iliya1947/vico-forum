@@ -486,6 +486,95 @@ describe("U4 discovery through the existing admitted Consultant action", () => {
       tags: ["node"], posts: [] };
   }
 
+  it.each(["forum", "help"] as const)("reports only a verified bounded miss in %s", async scope => {
+    const page: ConsultantPage = scope === "help" ? { kind: "category", categoryId: HELP_SOLUTIONS_CATEGORY_ID } : { kind: "none" };
+    const item = { ...source("public"), sectionId: scope === "help" ? null : "section" };
+    for (const mode of ["empty", "valid", "hidden", "lexical-failure", "snapshot-failure", "missing-projection", "semantic-failure", "structure-failure"] as const) {
+      const env = setup();
+      const fixture = withRetrieval(env, mode === "empty" ? [] : [item]);
+      if (mode === "lexical-failure") {
+        fixture.search.mockRejectedValue(new ForumStorageUnavailableError());
+        fixture.helpSearch.mockRejectedValue(new ForumStorageUnavailableError());
+      }
+      if (mode === "snapshot-failure") fixture.readSnapshot.mockRejectedValue(new ForumStorageUnavailableError());
+      if (mode === "hidden") fixture.readSnapshot.mockResolvedValue({ sources: [], current: [] });
+      if (mode === "missing-projection" || mode === "semantic-failure" || mode === "structure-failure") {
+        env.context.set(forumRetrievalContext, new ForumRetrievalService({ search: fixture.search, searchHelpSolutionsSimilar: fixture.helpSearch },
+          mode === "missing-projection" ? undefined : {
+            readSnapshot: fixture.readSnapshot,
+            ...(mode === "semantic-failure" ? { fixture: { modelId: "fixture:u4", lookup: async () => { throw Error("optional lookup"); } } } : {}),
+            ...(mode === "structure-failure" ? { readStructureMatches: async () => { throw Error("optional structure"); } } : {}),
+          }));
+      }
+      const result = await ask(env, "Find a topic about EPIPE", page);
+      if (["lexical-failure", "snapshot-failure", "missing-projection"].includes(mode)) {
+        expect(result).toMatchObject({ kind: "fallback", notice: "search-unverified", moreHref: "/en/search?q=EPIPE" });
+        expect(result.cards.map(card => card.feature)).toEqual(["search", "help"]);
+        expect(result.cards.some(card => card.instructionKey === "consultantPlacement")).toBe(false);
+        expect(env.readHomepage).not.toHaveBeenCalled();
+      } else if (mode === "empty" || mode === "hidden") {
+        expect(result.notice).toBe("no-match");
+      } else {
+        expect(result.cards[0].href).toBe("/en/topics/public");
+        expect(result.notice).toBeUndefined();
+      }
+    }
+    const missing = setup();
+    expect(await ask(missing, "Find a topic about EPIPE", page)).toMatchObject({ kind: "fallback", notice: "search-unverified" });
+  });
+
+  it.each([
+    ["en", "Where can I post about an incorrect translation?"],
+    ["ru", "Куда писать, если перевод сообщения неправильный?"],
+    ["he", "איפה לפרסם על תרגום שגוי?"],
+  ] as const)("preserves specialized translation Help in %s", async (locale, question) => {
+    for (const page of [{ kind: "none" }, { kind: "section", sectionId: "unrelated" }] as const) {
+      const env = setup({ locale });
+      withRetrieval(env, []);
+      const result = await ask(env, question, page, { clarifyIntent: "placement" });
+      expect(result.cards[0]).toMatchObject({ feature: "translation-help", instructionKey: "consultantTranslationHelp", href: "/" + locale + "/categories/" + HELP_SOLUTIONS_CATEGORY_ID });
+      expect(result.notice).toBeUndefined();
+      expect(env.readHomepage).not.toHaveBeenCalled();
+      expect(env.readSection).not.toHaveBeenCalled();
+    }
+  });
+
+  it.each([
+    ["en", "Where can I post a complaint about a message?"],
+    ["ru", "Куда писать жалобу на сообщение?"],
+    ["he", "איפה לפרסם תלונה על הודעה?"],
+  ] as const)("preserves the permitted report mechanism in %s and its guards", async (locale, question) => {
+    const env = setup({ locale, permissions: ["forum.complaint.create"] });
+    withRetrieval(env, []);
+    const result = await ask(env, question);
+    expect(result.cards[0]).toMatchObject({ feature: "report", instructionKey: "consultantReport" });
+    expect(result.notice).toBeUndefined();
+    expect(env.readHomepage).not.toHaveBeenCalled();
+    const restricted = setup({ locale, permissions: ["forum.complaint.create"], restrictions: ["complaints.submit"] });
+    expect((await ask(restricted, question)).cards.some(card => card.feature === "report")).toBe(false);
+    const denied = setup({ locale, permissions: [] });
+    expect((await ask(denied, question)).cards.some(card => card.feature === "report")).toBe(false);
+  });
+
+  it("does not steal explicit Editor title or tag advice because the subject mentions translation", async () => {
+    const env = setup();
+    withRetrieval(env, [{ ...source("translation", "Incorrect translation"), sectionId: null }]);
+    const page = { kind: "editor", destination: "help", tagIds: [] } as const;
+    expect((await ask(env, "Suggest a title for incorrect translation", page)).cards[0].labelKey).toBe("retrievalSuggestedTitle");
+    expect((await ask(env, "Suggest tags for incorrect translation", page)).cards[0].labelKey).toBe("retrievalSuggestedTag");
+  });
+
+  it("retains explicit topic discovery and discussion placement despite specialized keywords", async () => {
+    const env = setup();
+    const fixture = withRetrieval(env, [source("translation", "Incorrect translation")]);
+    const found = await ask(env, "Find a topic about incorrect translation");
+    expect(found.cards[0].href).toBe("/en/topics/translation");
+    expect(fixture.search).toHaveBeenCalled();
+    const placed = await ask(env, "Which section for a discussion about incorrect translation?");
+    expect(placed.cards.some(card => card.feature === "translation-help")).toBe(false);
+    expect(env.readHomepage).toHaveBeenCalled();
+  });
+
   function summaryProvider(env: ReturnType<typeof setup>, afterGenerate: () => void = () => {}) {
     const policy: UserAiPolicy = {
       account: "summary-fixture", freePlanVerified: true, accountWideCutoffVerified: true,

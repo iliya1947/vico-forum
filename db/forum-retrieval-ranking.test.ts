@@ -128,7 +128,7 @@ describe("U4 shared retrieval orchestration", () => {
     const proof = await ready(related);
     const request = { scope: "forum", query: "EPIPE" } as const;
     const noFixture = await new ForumRetrievalService(reader).hybridSearch(request, 3);
-    expect(noFixture).toEqual({ lexical: { scope: "forum", items: lexical }, ranked: [] });
+    expect(noFixture).toEqual({ lexical: { scope: "forum", items: lexical }, ranked: [], verification: "unavailable" });
     for (const failure of ["lookup", "snapshot"] as const) {
       const calls: Array<string | undefined> = [];
       const service = new ForumRetrievalService(reader, {
@@ -251,7 +251,7 @@ describe("U4 shared retrieval orchestration", () => {
     const pending = service.hybridSearch({ scope: "forum", query: "EPIPE" }, 3, abort.signal);
     await ready;
     abort.abort();
-    expect(await pending).toEqual({ lexical: { scope: "forum", items: lexical }, ranked: [] });
+    expect(await pending).toEqual({ lexical: { scope: "forum", items: lexical }, ranked: [], verification: "unavailable" });
     expect(observed?.aborted).toBe(true);
     expect(calls).toBe(1);
   });
@@ -277,4 +277,43 @@ it("ranks only current structure names and keeps renames outside vector identity
   expect(rankForumRetrieval("forum", "Runtime Tools", [old.id], [], [renamed], 3)[0].reason.kind).toBe("category");
   expect(await buildRetrievalIndexDocument(old)).toEqual(await buildRetrievalIndexDocument(renamed));
   expect(rankForumRetrieval("help", "Runtime Tools", [old.id], [], [{ ...old, sectionId: null }], 3)).toEqual([]);
+});
+
+it.each(["forum", "help"] as const)("distinguishes verification from an empty bounded result in %s", async scope => {
+  const item = scope === "help" ? { ...exact, sectionId: null } : exact;
+  const native: ForumHelpSimilarQuestionSummary[] = [{ id: item.id, title: item.title, replyCount: 1, isSolved: false, tags: [], matchSource: "title" }];
+  const reader = { search: async () => [searchItem(item)], searchHelpSolutionsSimilar: async () => native };
+  const request = scope === "forum" ? { scope, query: "EPIPE" } as const
+    : { scope, query: { title: "EPIPE", body: "", tags: [] } } as const;
+  for (const mode of ["empty", "valid", "hidden", "failure", "duplicate", "semantic", "structure", "cancelled"] as const) {
+    const abort = new AbortController();
+    const service = new ForumRetrievalService(mode === "empty" ? { search: async () => [], searchHelpSolutionsSimilar: async () => [] } : reader, {
+      ...(mode === "semantic" ? { fixture: { modelId: "fixture:u4", lookup: async () => { throw Error("optional failure"); } } } : {}),
+      ...(mode === "structure" ? { readStructureMatches: async () => { throw Error("optional failure"); } } : {}),
+      readSnapshot: async () => {
+        if (mode === "failure") throw Error("canonical failure");
+        if (mode === "cancelled") abort.abort();
+        return { sources: mode === "hidden" ? [] : mode === "duplicate" ? [item, item] : [item], current: [] };
+      },
+    });
+    const result = await service.hybridSearch(request, 3, abort.signal);
+    expect(result.verification).toBe(["failure", "duplicate", "cancelled"].includes(mode) ? "unavailable" : "verified");
+    expect(ids(result.ranked)).toEqual(["valid", "semantic", "structure"].includes(mode) ? [item.id] : []);
+    expect(result.lexical.items).toEqual(mode === "empty" ? [] : scope === "forum" ? [searchItem(item)] : native);
+  }
+  expect((await new ForumRetrievalService(reader).hybridSearch(request, 3)).verification).toBe("unavailable");
+});
+
+it("does not treat a partial multi-batch canonical read as a verified miss", async () => {
+  const list = Array.from({ length: 17 }, (_, i) => source(String(i), { title: "EPIPE" }));
+  const lexical = list.map(searchItem);
+  let reads = 0;
+  const result = await new ForumRetrievalService({ search: async () => lexical, searchHelpSolutionsSimilar: async () => [] }, {
+    readSnapshot: async batch => {
+      if (++reads === 2) throw Error("second batch unavailable");
+      return { sources: list.filter(item => batch.includes(item.id)), current: [] };
+    },
+  }).hybridSearch({ scope: "forum", query: "EPIPE" }, 3);
+  expect(reads).toBe(2);
+  expect(result).toEqual({ lexical: { scope: "forum", items: lexical }, ranked: [], verification: "unavailable" });
 });

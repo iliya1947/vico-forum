@@ -116,13 +116,19 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
   let kind: ConsultantResult["kind"] = selected && disclosure.complete ? "navigation" : "fallback";
 
   const explicitDiscovery = wantsTopicDiscovery({ ...input, continuation: undefined });
+  // Keep the already recognized Help/report mechanisms ahead of generic
+  // placement, without turning an explicit discussion subject into a feature command.
+  const discussionSubject = /\b(?:discussion|topic|thread)\s+(?:about|on)\b|(?:обсуждени[ея]|тем[ауые])\s+(?:про|об?)\s|(?:דיון|נושא)\s+(?:על|בנושא)\s/iu.test(question);
+  const specializedHelp = !explicitDiscovery && !discovery && !discussionSubject &&
+    (selected?.feature === "translation-help" || selected?.feature === "report" &&
+      !placementSubject({ ...input, continuation: undefined }).term);
   const explicitNavigation = !!selected && /^(?:where|how|где|как|איפה|איך)(?:\s|$)/iu.test(question);
   // A pending clarification is one bounded intent hint, never a sticky mode.
-  const guided = explicitDiscovery || explicitNavigation || followup ? { ...input, continuation: undefined } : input;
+  const guided = explicitDiscovery || explicitNavigation || specializedHelp || followup ? { ...input, continuation: undefined } : input;
   const placement = placementSubject(guided);
   const term = consultantDiscoveryTerm(guided);
   const naturalDiscovery = wantsTopicDiscovery(guided);
-  if (disclosure.complete && (input.page.kind !== "editor" && placement.requested || !followup && naturalDiscovery && !term)) {
+  if (disclosure.complete && !specializedHelp && (input.page.kind !== "editor" && placement.requested || !followup && naturalDiscovery && !term)) {
     try {
       return await consultantPlacement(guided, placement.requested ? placement.term : null, actor, disclosure, deps,
         !placement.requested, onEvidence);
@@ -132,7 +138,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
         turnId: input.turnId, kind: "fallback", cards: fallback() };
     }
   }
-  if (disclosure.complete && deps.retrieval()) {
+  if (disclosure.complete) {
     try {
       const editorCards = await suggestConsultantEditor(input, actor, disclosure, deps, signal, onU4, onEvidence);
       if (editorCards !== null) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
@@ -140,7 +146,7 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
         cards: editorCards.length ? editorCards : fallback() };
       // Explicit discovery may override a conflicting navigation keyword only
       // through the existing U1 discovery classifier; ordinary private navigation stays local.
-      if (!followup && (discovery || naturalDiscovery || !selected || selected.feature === "search")) {
+      if (!specializedHelp && !followup && (discovery || naturalDiscovery || !selected || selected.feature === "search")) {
         if (term) onU4?.();
         const found = term ? await discoverConsultantTopics(input, term, deps, signal) : null;
         if (found) {
@@ -151,6 +157,9 @@ export async function navigateConsultant(input: ConsultantRequest, actor: string
           if (!current.complete) return { catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: input.consultationId,
             turnId: input.turnId, kind: "fallback", cards: fallback() };
           if (!found.cards.length) {
+            if (found.verification !== "verified") return { catalogVersion: CONSULTANT_CATALOG_VERSION,
+              consultationId: input.consultationId, turnId: input.turnId, kind: "fallback", cards: fallback(),
+              notice: "search-unverified", moreHref: found.moreHref };
             const placed = await consultantPlacement(guided, term, actor, current, deps, true, onEvidence);
             return { ...placed, moreHref: found.moreHref };
           }

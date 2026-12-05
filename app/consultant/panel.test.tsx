@@ -635,3 +635,58 @@ it("reconciles refreshed public taxonomy without reviving another actor's retain
   view.rerender(tree("actor-a", ["node"]));
   expect(view.getByLabelText("Public selection")).toHaveTextContent("null");
 });
+
+it.each(["en", "ru", "he"])("shows safe replay markers in the current %s live region, with no implicit request", async locale => {
+  const env = setup(actor, "/" + locale + "/search?q=Cloudflare");
+  const messages = locale === "ru" ? flatten(russianCommonValues) : locale === "he" ? flatten(hebrewCommonValues) : english;
+  const submit = (question: string) => {
+    fireEvent.change(panel().getByRole("textbox"), { target: { value: question } });
+    fireEvent.click(panel().getByRole("button", { name: messages.consultantSend }));
+  };
+  // Match the normal 200 local fallback returned by the timeout path.
+  env.transport.mockImplementationOnce(async (_url, init) => {
+    const request = JSON.parse(String(init?.body)) as ConsultantRequest;
+    return Response.json({ catalogVersion: CONSULTANT_CATALOG_VERSION, consultationId: request.consultationId,
+      turnId: request.turnId, kind: "fallback", cards: [
+        { feature: "search", labelKey: "searchHeading", instructionKey: "searchIntro", href: "/" + locale + "/search" },
+        { feature: "help", labelKey: "helpSolutionsHeading", instructionKey: "helpSolutionsIntro", href: "/" + locale + "/categories/help-solutions" },
+      ] });
+  })
+    .mockResolvedValueOnce(Response.json({ status: "in-progress" }, { status: 202 }))
+    .mockResolvedValueOnce(Response.json({ status: "completed" }, { status: 202 }));
+  fireEvent.click(await launcher());
+  submit("First question");
+  await waitFor(() => expect(panel().getByText(messages.consultantFallback)).toBeVisible());
+  expect(env.transport).toHaveBeenCalledTimes(1);
+  submit("Explicit second question");
+  await waitFor(() => expect(panel().getByText(messages.consultantReplayInProgress)).toBeVisible());
+  expect(panel().getByRole("status")).toHaveTextContent(messages.consultantReplayInProgress);
+  expect(panel().queryByText(messages.consultantUnavailable)).not.toBeInTheDocument();
+  expect(env.transport).toHaveBeenCalledTimes(2);
+  submit("Explicit third question");
+  await waitFor(() => expect(panel().getByText(messages.consultantReplayCompleted)).toBeVisible());
+  expect(panel().getByRole("status")).toHaveTextContent(messages.consultantReplayCompleted);
+  expect(panel().queryByText(messages.consultantReplayInProgress)).not.toBeInTheDocument();
+  expect(panel().queryByText(messages.consultantUnavailable)).not.toBeInTheDocument();
+  expect(env.transport).toHaveBeenCalledTimes(3);
+  const turns = env.transport.mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as ConsultantRequest);
+  expect(new Set(turns.map(turn => turn.consultationId)).size).toBe(1);
+  expect(new Set(turns.map(turn => turn.turnId)).size).toBe(3);
+  expect(turns[2].continuation).toBeUndefined();
+});
+
+it("never publishes an old replay marker after the canonical session changes", async () => {
+  const env = setup();
+  let resolve!: (response: Response) => void;
+  env.transport.mockImplementationOnce(() => new Promise<Response>(done => { resolve = done; }));
+  fireEvent.click(await launcher());
+  send("Old session question");
+  const pending = env.transport.mock.calls[0][1];
+  env.setIdentity(actor, "replacement-session");
+  await act(async () => { await env.router.revalidate(); });
+  expect(pending?.signal?.aborted).toBe(true);
+  await act(async () => { resolve(Response.json({ status: "completed" }, { status: 202 })); });
+  expect(document.body.textContent).not.toContain(english.consultantReplayCompleted);
+  expect(document.body.textContent).not.toContain("Old session question");
+  expect(env.transport).toHaveBeenCalledTimes(1);
+});

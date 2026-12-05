@@ -4,6 +4,9 @@ import type { ProviderTranslationValue } from "./translation-validation";
 type CommonTranslationValues = Readonly<Record<UiKey<"common">, ProviderTranslationValue>>;
 
 export const russianCommonValues = {
+  consultantSearchUnverified: "Не удалось проверить, есть ли подходящие темы. Поиск по форуму и раздел «Помощь и решения» по-прежнему доступны.",
+  consultantReplayInProgress: "Предыдущий запрос в этой консультации ещё выполняется. Новый запрос не запущен.",
+  consultantReplayCompleted: "Этот запрос уже завершён. Ответ здесь недоступен. Чтобы продолжить, отправьте новый вопрос.",
   consultantClarifySubject: "О какой технологии или задаче ваш вопрос?",
   consultantNoMatch: "Подходящая тема не найдена. Здесь можно задать новый вопрос.",
   consultantNoMatchBrowse: "Подходящая тема не найдена. Здесь можно просмотреть материалы форума.",
@@ -2050,6 +2053,9 @@ export const russianCommonValues = {
 } as const satisfies CommonTranslationValues;
 
 export const hebrewCommonValues = {
+  consultantSearchUnverified: "לא ניתן היה לאמת אם יש נושאים מתאימים. עדיין ניתן להשתמש בחיפוש בפורום ובעזרה ופתרונות.",
+  consultantReplayInProgress: "בקשה קודמת בהתייעצות הזאת עדיין בטיפול. לא התחיל סבב חדש.",
+  consultantReplayCompleted: "הסבב הזה כבר הסתיים. אין כאן תשובה זמינה. כדי להמשיך, שלחו שאלה חדשה.",
   consultantClarifySubject: "על איזו טכנולוגיה או מטרה השאלה שלכם?",
   consultantNoMatch: "לא נמצא נושא מתאים. אפשר לשאול כאן שאלה חדשה.",
   consultantNoMatchBrowse: "לא נמצא נושא מתאים. אפשר לעיין כאן בפורום.",

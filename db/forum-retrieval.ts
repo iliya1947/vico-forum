@@ -48,6 +48,8 @@ export interface ForumHybridResult {
   readonly lexical: ForumRetrievalLexicalResult;
   /** Bounded, verified discovery evidence, not a model or browser DTO. */
   readonly ranked: readonly RankedRetrievalTopic[];
+  /** Missing, failed or cancelled canonical verification is not a no-hit. */
+  readonly verification: "verified" | "unavailable";
 }
 
 function validHit(hit: SemanticRetrievalHit): boolean {
@@ -110,12 +112,13 @@ export class ForumRetrievalService {
   async hybridSearch(request: ForumRetrievalRequest, rankedLimit: number, signal?: AbortSignal): Promise<ForumHybridResult> {
     if (!Number.isInteger(rankedLimit) || rankedLimit < 1 || rankedLimit > 100) throw new RangeError("invalid hybrid result limit");
     let lexical = await this.lexicalSearch(request);
+    const unavailable = (): ForumHybridResult => ({ lexical, ranked: [], verification: "unavailable" });
     const deps = this.hybrid;
-    if (!deps || signal?.aborted) return { lexical, ranked: [] };
+    if (!deps || signal?.aborted) return unavailable();
     // Existing Help lexical check may consume the explicitly submitted body;
     // the fixture semantic boundary sees ONLY the bounded title, never a draft.
     const query = boundedRetrievalQuery(request.scope === "forum" ? request.query : request.query.title);
-    if (!query) return { lexical, ranked: [] };
+    if (!query) return unavailable();
     const fixture = deps.fixture;
     let hits: readonly SemanticRetrievalHit[] = [];
     if (fixture && isRetrievalModelId(fixture.modelId)) {
@@ -123,28 +126,32 @@ export class ForumRetrievalService {
       catch { /* The fixture is optional; native search is still authoritative. */ }
       // Canonical failure propagates; never substitute an earlier lexical
       // snapshot after a potentially long lookup or moderation transition.
-      if (signal?.aborted) return { lexical, ranked: [] };
+      if (signal?.aborted) return unavailable();
       lexical = await this.lexicalSearch(request);
     }
-    if (signal?.aborted) return { lexical, ranked: [] };
+    if (signal?.aborted) return unavailable();
     let structureIds: readonly string[] = [];
     try { structureIds = await deps.readStructureMatches?.(query, request.scope) ?? []; }
     catch { /* Structure ranking is optional; ordinary lexical remains available. */ }
     const lexicalIds = [...new Set([...lexical.items.map(item => item.id),
       ...structureIds.slice(0, RETRIEVAL_SOURCE_LIMIT)].filter(isRetrievalId))].slice(0, 100 + RETRIEVAL_SOURCE_LIMIT);
-    const hydrate = async (candidateHits: readonly SemanticRetrievalHit[]) => {
+    const hydrate = async (candidateHits: readonly SemanticRetrievalHit[]): Promise<ForumHybridResult> => {
       const ids = [...new Set([...lexicalIds, ...candidateHits.map(hit => hit.topicId)])];
       const sources: PublicRetrievalSource[] = [];
       const verified: SemanticRetrievalHit[] = [];
+      let ambiguousSource = false;
       for (let offset = 0; offset < ids.length; offset += RETRIEVAL_SOURCE_LIMIT) {
-        if (signal?.aborted) return [];
+        if (signal?.aborted) return unavailable();
         const batch = ids.slice(offset, offset + RETRIEVAL_SOURCE_LIMIT);
         const batchHits = candidateHits.filter(hit => batch.includes(hit.topicId));
         const modelId = batchHits.length ? fixture?.modelId : undefined;
         const snapshot = await deps.readSnapshot(batch, request.scope, modelId);
-        if (signal?.aborted) return [];
+        if (signal?.aborted) return unavailable();
         for (const id of batch) {
           const matches = snapshot.sources.filter(source => source.id === id);
+          // Successful omission can mean hidden/ineligible; duplicate
+          // canonical identity is ambiguous, not a verified miss.
+          if (matches.length > 1) ambiguousSource = true;
           if (matches.length !== 1) continue;
           const source = matches[0];
           if (request.scope === "help" && source.sectionId !== null) continue;
@@ -164,17 +171,20 @@ export class ForumRetrievalService {
           sources.push(source);
         }
       }
-      return signal?.aborted ? [] : rankForumRetrieval(request.scope, query, lexicalIds, verified, sources, rankedLimit);
+      return signal?.aborted ? unavailable() : {
+        lexical, ranked: rankForumRetrieval(request.scope, query, lexicalIds, verified, sources, rankedLimit),
+        verification: ambiguousSource ? "unavailable" : "verified",
+      };
     };
-    try { return { lexical, ranked: await hydrate(hits) }; }
+    try { return await hydrate(hits); }
     catch {
       // Do not retain partially hydrated semantic evidence. If the optional
       // index path failed, retry only the canonical projection, once.
       if (hits.length && !signal?.aborted) {
-        try { return { lexical, ranked: await hydrate([]) }; }
+        try { return await hydrate([]); }
         catch { /* Canonical lexical result stays available. */ }
       }
-      return { lexical, ranked: [] };
+      return unavailable();
     }
   }
 }

@@ -120,3 +120,35 @@ it("accepts only the closed local notice and clarification intent enums", () => 
     expect(decodeConsultantResult(invalid, request, "en", () => true)).toBeNull();
   }
 });
+
+it.each(["in-progress", "completed"] as const)("decodes only the safe 202 %s marker without retry", async status => {
+  const transport = vi.fn<typeof fetch>(async () => Response.json({ status }, { status: 202 }));
+  expect(await requestConsultant("en", "actor", "binding", request, new AbortController().signal, known, transport))
+    .toEqual({ kind: "replay", status });
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+
+it("rejects unknown and malformed replay responses, including a result on 202 and a marker on 200", async () => {
+  const responses = [
+    Response.json({ status: "unknown" }, { status: 202 }),
+    Response.json({ status: "completed", answer: "private" }, { status: 202 }),
+    Response.json({ status: ["completed"] }, { status: 202 }),
+    Response.json({}, { status: 202 }),
+    Response.json(valid, { status: 202 }),
+    Response.json({ status: "completed" }),
+    new Response("{", { status: 202, headers: { "Content-Type": "application/json" } }),
+    new Response('{"status":"completed"}', { status: 202, headers: { "Content-Type": "text/html" } }),
+  ];
+  const transport = vi.fn<typeof fetch>();
+  for (const response of responses) {
+    transport.mockResolvedValueOnce(response);
+    expect(await requestConsultant("en", "actor", "binding", request, new AbortController().signal, known, transport))
+      .toEqual({ kind: "unavailable" });
+  }
+  expect(transport).toHaveBeenCalledTimes(responses.length);
+});
+
+it("decodes an unverified-search limitation without presenting a verified miss", () => {
+  const value = { ...valid, kind: "fallback", notice: "search-unverified", moreHref: "/en/search?q=EPIPE" };
+  expect(decodeConsultantResult(value, request, "en", known)).toEqual(value);
+});

@@ -354,6 +354,8 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
       key => i18n.exists(key, { ns: "common" }));
     if (outcome.kind === "result") {
       if (!store.append(pending, outcome.result)) store.fail(pending, "unavailable");
+    } else if (outcome.kind === "replay") {
+      store.settleReplay(pending, outcome.status);
     } else if (outcome.kind === "revoked") {
       if (store.revoke(pending)) refreshIdentity(true);
     } else {
@@ -419,12 +421,15 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
           </ol>
           <div aria-live="polite" aria-atomic="true" className="consultant-result">
             {consultation?.pending ? <p role="status">{t("consultantPending")}</p> : null}
+            {consultation?.replayStatus ? <p role="status">{t(consultation.replayStatus === "in-progress"
+              ? "consultantReplayInProgress" : "consultantReplayCompleted")}</p> : null}
             {consultation?.error ? <p role="status">{t(consultation.error === "invalid" ? "consultantInvalid"
               : consultation.error === "changed" ? "consultantChanged" : "consultantUnavailable")}</p> : null}
             {consultation?.result ? <>
               <p>{t(consultation.result.notice === "clarify" ? "consultantClarifySubject"
                 : consultation.result.notice === "no-match" ? "consultantNoMatch"
                 : consultation.result.notice === "no-match-read" ? "consultantNoMatchBrowse"
+                : consultation.result.notice === "search-unverified" ? "consultantSearchUnverified"
                 : consultation.result.kind === "fallback" ? "consultantFallback" : "consultantResult")}</p>
               {consultation.result.answer ? <>
                 <p><bdi dir="auto">{consultation.result.answer.text}</bdi></p>
@@ -444,7 +449,7 @@ function ConsultantProvider({ children, locale, direction, loaderUser, identity 
               {consultation.result.moreHref ? <Link to={consultation.result.moreHref}>{t("retrievalMoreResults")}</Link> : null}
             </> : null}
           </div>
-          {consultation?.error ? <div className="consultant-links">
+          {consultation?.error || consultation?.replayStatus ? <div className="consultant-links">
             <Link to={forumSearchPath(locale)}>{t("searchHeading")}</Link>
             <Link to={forumCategoryPath(locale, HELP_SOLUTIONS_CATEGORY_ID)}>{t("helpSolutionsHeading")}</Link>
           </div> : null}

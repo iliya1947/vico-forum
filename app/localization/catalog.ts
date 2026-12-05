@@ -16,6 +16,9 @@ export interface UiMessageDescriptor {
 
 export const canonicalEnglishCatalog = {
   common: {
+    consultantSearchUnverified: message("consultantSearchUnverified", "Matching topics could not be verified. You can still use forum search or Help & solutions.", "Consultant discovery could not verify current matching sources; not a confirmed no-hit."),
+    consultantReplayInProgress: message("consultantReplayInProgress", "Earlier work in this consultation is still in progress. No new turn was started.", "Consultant safe in-progress replay marker; no automatic retry."),
+    consultantReplayCompleted: message("consultantReplayCompleted", "This turn is already closed. No answer is available here. Send a new question to continue.", "Consultant safe completed replay marker without a retained local result."),
     consultantClarifySubject: message("consultantClarifySubject", "What technology or goal is your question about?", "Ask one bounded clarification before discovery or placement."),
     consultantNoMatch: message("consultantNoMatch", "No suitable topic was confirmed. You can start a question here.", "Honest bounded discovery miss with a currently authorized creation destination."),
     consultantNoMatchBrowse: message("consultantNoMatchBrowse", "No suitable topic was confirmed. You can browse this forum area.", "Discovery miss without promising unavailable topic creation."),
