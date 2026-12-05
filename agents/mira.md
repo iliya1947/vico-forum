@@ -11,24 +11,22 @@ State: **Mira whole-feature review ACTIVE.**
 Completed:
 - baseline / finite B1–B13 coverage;
 - B1 — SOURCE PASS;
-- **B2 — HOLD, 1 confirmed current-task finding.**
+- B2 — HOLD, 1 confirmed current-task finding;
+- **B3 — SOURCE PASS, 0 new findings.**
 
-Finding:
-- **B2-F01:** authored same-origin URL resolving to the generated wildcard `routes/not-found` is left as a native root/relative href by `previewScreenLinkHref` because the wildcard route is loader-only and lacks document-navigation classification. On Pages this bypasses the preview entry instead of rendering the forum's canonical 404.
+Current finding:
+- **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
 
-Same-class census completed:
-- locale root navigation is handled;
-- post-edit/admin-user loader aliases are explicitly document navigation;
-- actual resources remain native by design;
-- wildcard forum 404 is the bounded missing case.
+B3 checked the complete generic local HTTP boundary: route dispatch, virtual/physical resolution, request normalization/Origin, Static Handler middleware, response/error/status/header/redirect semantics, abort/reset generations, XHR and all current direct HTTP consumer shapes.
 
-Do not hand off correction yet. Continue all B3–B13 and aggregate current-task findings into one package.
+R4-F02/F03 were independently rechecked as source-closed by the generic `7ec3c5d2...` correction. Transport/XHR are unchanged after that correction. No exact-head execution of those fixes is available, so B3 records source PASS only.
 
 Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-COVERAGE.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B1.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B2.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B3.md`
 
-Next: B3 local HTTP / Static Handler / XHR.
+Next: B4 runtime lifecycle and isolation.
 
-Mark STOP. CI/acceptance blocked.
+Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
