@@ -4,13 +4,15 @@ Implementation #373 open/draft, stable exact:
 **`9206ffe586479c1149f4409e4222490507a78136`**
 
 Current main checked:
-`315452ac9dfa53d2b7a9f1bc154108f035f01d5c`.
+`a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
+
+Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
 Mira is performing the complete whole-feature review of folded P0–P5 before any correction handoff, independent review or CI/acceptance.
 
 ## Current checkpoint
 
-**Mira — ACTIVE.**
+**Mira — B1–B13 SOURCE REVIEW COMPLETE / HOLD.**
 
 Completed:
 - Block 1 baseline + finite B1–B13 coverage map — PASS.
@@ -26,6 +28,7 @@ Completed:
 - **B10 route/action/control census and test validity — HOLD with 1 new confirmed current-task finding.**
 - **B11 browser acceptance and anti-drift source/harness review — SOURCE PASS; fresh exact-head runtime evidence pending.**
 - **B12 P5 cutover, workflows and production-default blast radius — SOURCE PASS; fresh exact-head CI/acceptance pending.**
+- **B13 final reverse-consumer and cross-block pass — COMPLETE; 0 new findings.**
 
 Current finding set:
 - **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
@@ -54,16 +57,20 @@ B12 independently rechecked the final folded cutover rather than inheriting the 
 
 Existing B2-F01, B8-F01 and B10-F01 remain open. Their corrections must preserve or add appropriate browser regression evidence; B11/B12 do not duplicate them under new IDs.
 
+B13 completed the reverse-consumer census for every shared seam introduced/extracted by #373 and re-censused the historical R1–R4 defect classes. No fourth current-task defect was confirmed. The final B1–B13 source verdict is HOLD on exactly B2-F01, B8-F01 and B10-F01. No unrelated current-Stage defect was confirmed. Stage-6 external runtime, final broader UI/UX acceptance, optional direct `index.html` compatibility and P6 deployed Pages smoke remain separate/future gates.
+
 Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`;
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`;
 - `stages/WHOLE-FEATURE-COORDINATOR-B10.md`;
 - `stages/WHOLE-FEATURE-COORDINATOR-B11.md`;
-- `stages/WHOLE-FEATURE-COORDINATOR-B12.md`.
+- `stages/WHOLE-FEATURE-COORDINATOR-B12.md`;
+- `stages/WHOLE-FEATURE-COORDINATOR-B13.md`;
+- `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-No correction is assigned yet. Mira continues all blocks and will hand one complete current-task correction package only after B13.
+The consolidated correction package is prepared but **not assigned yet**. It contains exactly B2-F01, B8-F01 and B10-F01.
 
-Next review block: **B13 — final reverse-consumer and cross-block pass.**
+Next step: assign that one correction package to the designated implementer, then review the corrected stable exact head and its blast radius before any independent review or CI/acceptance.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
