@@ -19,10 +19,12 @@ Completed:
 - B7 — SOURCE PASS;
 - **B8 — HOLD, B8-F01.**
 - **B9 — SOURCE PASS.**
+- **B10 — HOLD, B10-F01.**
 
 Current findings:
 - **B2-F01:** authored same-origin wildcard forum-404 URL bypasses Pages address boundary.
 - **B8-F01:** published attachment Blob URLs remain alive after route/presentation replacement, edit removal or Hide because only draft refs have consumer leases.
+- **B10-F01:** Owner Overview Refresh test accepts an already-idle router as success and does not prove a fresh route read/rendered snapshot.
 
 B8 verified upload/cancel/publication, XHR, draft lifetime, MIME/modes, hidden attachment resource, protected complaint evidence, connected bucket/range state and reset/dispose.
 
@@ -30,12 +32,15 @@ B8-F01 repeats the R4-F04 lifetime class. It existed before R4; the correction a
 
 B9 checked the current Admin/authz/AP-10/Complaints/Attention/exact-Owner and Super-admin Monitoring/History surfaces against the current product contracts. No new current-task finding was confirmed. External Google/Owner binding, production infrastructure/provider/runtime work and the wider Owner lifecycle not delivered by SA-01–SA-08 remain future Stage-6 scope, not #373 defects.
 
+B10 used the canonical route/action/control census: 87/87 generated route probes, 29 action entries and 99 command variants were reconciled to current source; visible non-action control families were separately checked. One new current-task test defect was confirmed: the Owner Overview Refresh click is followed only by an already-true idle assertion, so the test can pass without proving refresh. Same-class scan found no second current click/submit instance.
+
 Reports:
 - `stages/WHOLE-FEATURE-COORDINATOR-B8.md`
 - `stages/WHOLE-FEATURE-COORDINATOR-B9.md`
+- `stages/WHOLE-FEATURE-COORDINATOR-B10.md`
 
 Fresh current-head runtime execution remains blocked by review order.
 
-Next: B10 localization/translation/storage-failure fidelity.
+Next: B11 Browser acceptance and anti-drift source/harness review.
 
 Do not hand off correction before B13. Mark STOP. CI/acceptance blocked.
