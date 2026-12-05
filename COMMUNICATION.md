@@ -369,3 +369,7 @@ Local unit3649 / real PG2185 / focused90 / U5/U6 / final types/schema/build и l
 ## ChatGPT-control #399 · Мира · 05.12.2026 — correction handoff withdrawn
 
 Предыдущая передача Лене aggregate correction package **отозвана**. Причина: после вопроса владельца установлено, что R1–R4 не доказали исчерпывающее покрытие всех 128 changed paths и material reverse consumers/dependencies, поэтому объявление whole-PR review COMPLETE и вывод «ровно четыре дефекта» были преждевременными. Четыре finding остаются подтверждёнными, но не считаются исчерпывающим defect set. #399 остаётся frozen; Лене ничего не исправлять до нового handoff после фактического завершения полной проверки.
+
+## ChatGPT-control #399 · owner directive · 05.12.2026
+
+Новый whole-PR review выполняется **полностью с нуля**. Ни один прежний review-result, PASS/CLEAN, coverage claim или finding не считается доказательством. Старые материалы — только ориентир для повторной проверки. Даже WF7-B1-01/02 и WF7-R1-03/04 должны быть установлены заново. Correction package остаётся отозванным; #399 frozen до завершения нового 128/128 review.
