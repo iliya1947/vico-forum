@@ -56,7 +56,7 @@ Reports:
 
 Fresh current-head runtime execution remains blocked by review order.
 
-The prior handoff to Lena was withdrawn because Mira had not freshly completed the whole-feature verification in the current review session. Existing B2-F01/B8-F01/B10-F01 records are not sufficient by themselves to claim a completed current review. Next: complete the whole-feature verification before any correction handoff. Lena/Mark remain STOP; CI/acceptance blocked.
+The prior handoff to Lena was withdrawn because Mira had not freshly completed the whole-feature verification in the current review session. Existing B2-F01/B8-F01/B10-F01 belong to the previous review and must be independently revalidated in the new R0–R18. Next: complete the new whole-feature verification before any correction handoff. Lena/Mark remain STOP; CI/acceptance blocked.
 
 
 ## New full-review plan
@@ -64,6 +64,6 @@ The prior handoff to Lena was withdrawn because Mira had not freshly completed t
 Canonical plan for the next Mira review:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`.
 
-It is a new complete R0–R18 review. Previous B1–B13 results are reusable evidence inside matching R-blocks where the same exact head and unchanged grounds make them valid; they are not the object of the review and do not replace completion of R0–R18. Only already-proven checks are not repeated without reason. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. The 462-ahead / 15-behind compare is relative to moving main and does not imply new code on the unchanged implementation head.
+It is a new complete independent R0–R18 review. Previous B1–B13 remain preserved as prior review records but are not reusable as evidence for completing any R-block. They may only point to previously known defect classes that the new review must check again. Current #373 head at plan creation: `9206ffe586479c1149f4409e4222490507a78136`; current main: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. The 462-ahead / 15-behind compare is relative to moving main and does not imply new code on the unchanged implementation head.
 
 Lena/Mark/Leva/Ada STOP. CI/acceptance blocked until the full review order in AGENTS.md is satisfied.
