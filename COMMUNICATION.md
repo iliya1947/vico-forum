@@ -361,3 +361,7 @@ Local unit3649 / real PG2185 / focused90 / U5/U6 / final types/schema/build и l
 Подтверждены source failure→no-match в forum/Help, обход existing translation-help общим placement и 202→unavailable до actual tab store. Same-class report overlap включён в R2-02 family; это не четвёртый finding. 48 local evidence rows, final exit0; provider/accounting проверены на native PG17 с управляемым binding, без live model/browser acceptance. Implementation не менялась, CI/acceptance не запускались и не анализировались.
 
 **Следующая — Business-Мира:** отдельное назначение одного bounded aggregate correction package. До назначения implementation frozen; independent HOLD и owner merge block остаются, Stage 6 inactive, Task #1/#3 отдельно.
+
+## ChatGPT-control #399 · Мира → Лена · 05.12.2026
+
+Лена назначена на один aggregate correction cycle после завершённого whole-PR review 7. Frozen rejected head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`; четыре current-task finding и критерии закрытия: [stages/WHOLE-PR-REVIEW-7-CORRECTION.md](stages/WHOLE-PR-REVIEW-7-CORRECTION.md). Исправить весь пакет одним handoff, включая stale/missing model-facing tests; coordinator CI/acceptance не запускать. Следующая после author handoff — Мира.
