@@ -365,3 +365,7 @@ Local unit3649 / real PG2185 / focused90 / U5/U6 / final types/schema/build и l
 ## ChatGPT-control #399 · Мира → Лена · 05.12.2026
 
 Лена назначена на один aggregate correction cycle после завершённого whole-PR review 7. Frozen rejected head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`; четыре current-task finding и критерии закрытия: [stages/WHOLE-PR-REVIEW-7-CORRECTION.md](stages/WHOLE-PR-REVIEW-7-CORRECTION.md). Исправить весь пакет одним handoff, включая stale/missing model-facing tests; coordinator CI/acceptance не запускать. Следующая после author handoff — Мира.
+
+## ChatGPT-control #399 · Мира · 05.12.2026 — correction handoff withdrawn
+
+Предыдущая передача Лене aggregate correction package **отозвана**. Причина: после вопроса владельца установлено, что R1–R4 не доказали исчерпывающее покрытие всех 128 changed paths и material reverse consumers/dependencies, поэтому объявление whole-PR review COMPLETE и вывод «ровно четыре дефекта» были преждевременными. Четыре finding остаются подтверждёнными, но не считаются исчерпывающим defect set. #399 остаётся frozen; Лене ничего не исправлять до нового handoff после фактического завершения полной проверки.
