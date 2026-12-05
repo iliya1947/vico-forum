@@ -2,28 +2,24 @@
 
 # Business-Мира — User AI
 
-## Active — strict full review from zero / point 9 active
+## Active — strict full review from zero / point 10 active
 
 By direct owner instruction all previous coordinator/independent review results, SOURCE-CLEAN/PASS claims and old finding lists are excluded from the evidence base of the new #403 review.
 
-Frozen implementation target: #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`; current main after point 8: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
+Frozen implementation target: #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`; current main after point 9: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
 
 Strict execution rule: point N is completed 100% before point N+1; partial work continues on the same point. Findings never terminate a point. Business-Мира does not classify new observations defect/non-defect; mandatory qualification remains Business-Лёва.
 
 Completed new-review points:
-1. exact target/base/merge-base/current-main + full 107-commit/139-path inventory;
-2. current process rules read to actual end;
-3. current product/source-of-truth restored from zero;
-4. PLAN/REVIEW read fully and frozen into 158 atomic requirements;
-5. every 139/139 changed path content-inspected and entered into exhaustive factual inventory;
-6. all 55/55 production files read to actual end + every changed control-flow hunk audited;
-7. exhaustive reverse-consumer census with `UNMAPPED=0`;
-8. C1 Consultant admission/API/disclosure/navigation: 15/15 source subchecks + 37/37 navigation destinations, fresh-final-boundary and resource-currentness census complete.
+1–7: target/contracts/inventory/production read/reverse-consumer census;
+8. C1 admission/API/disclosure/navigation — 15/15 + 37/37 destinations;
+9. C2 client consultation state — 14/14 state-lifecycle checks, persistence/replay/identity/Search-Help isolation, no unresolved C2 observation.
 
-Active point: **9 — C2 client consultation state full contour**. Do not start point 10 until every point-9 subcheck is closed.
+Active point: **10 — UI/UX/accessibility full contour**. Do not start point 11 until all 19 point-10 concerns are closed.
 
 Evidence:
 - `stages/user-ai/FULL-COMPLETE-REVIEW-C1.md`
+- `stages/user-ai/FULL-COMPLETE-REVIEW-C2.md`
 - plus earlier FULL-COMPLETE-REVIEW artifacts.
 
 Independent review, coordinator CI/acceptance and merge remain blocked until their later gates. Stage 6 inactive; Task #1/#3 separate.
