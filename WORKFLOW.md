@@ -1,4 +1,4 @@
-# WORKFLOW.md — Lena whole-feature correction READY
+# WORKFLOW.md — Mira whole-feature review requires revalidation
 
 Implementation #373 open/draft, stable exact:
 **`9206ffe586479c1149f4409e4222490507a78136`**
@@ -8,11 +8,11 @@ Current main checked:
 
 Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
-Mira completed the complete whole-feature review of folded P0–P5. The unified correction package is now assigned to Lena; independent review and CI/acceptance remain blocked until the corrected stable exact head is reviewed.
+The previously recorded B1–B13 completion is not accepted as a fresh Mira verification in the current review session. The correction handoff to Lena is withdrawn. Mira must re-establish the whole-feature review evidence before any correction assignment, independent review or CI/acceptance.
 
 ## Current checkpoint
 
-**Mira — B1–B13 SOURCE REVIEW COMPLETE / HOLD. Lena — READY on unified correction package.**
+**Mira — whole-feature review REVALIDATION ACTIVE / no correction handoff.**
 
 Completed:
 - Block 1 baseline + finite B1–B13 coverage map — PASS.
@@ -68,11 +68,11 @@ Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B13.md`;
 - `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-The consolidated correction package is **assigned to Lena**. It contains exactly B2-F01, B8-F01 and B10-F01 and is canonical in `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
+The existing consolidated correction package is **not assigned**. Its findings remain provisional until Mira completes the required fresh whole-feature verification in the current review session.
 
-Next step: Lena implements all three findings as one correction package, completes author self-check and hands off one stable exact #373 head to Mira. Mira then performs corrected-head and blast-radius review before any independent review or CI/acceptance.
+Next step: Mira performs the required complete whole-feature verification before any correction handoff. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
 
-Lena READY. Leva STOP. Ada STOP. Service #369 never merges.
+Lena STOP. Leva STOP. Ada STOP. Mark STOP. Service #369 never merges.
