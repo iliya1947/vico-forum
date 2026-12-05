@@ -38,7 +38,7 @@ P0 не содержит проверки корректности реализ�
 | P0 Baseline/inventory | CLOSED | Exact head/base/main + 128-path triple inventory + classification verified; no source verdict |
 | P1 Requirements/SOT | CLOSED | 20 authoritative/process sources read to EOF; 337-row finite requirement inventory recorded; implementation verdict not attempted |
 | P2 Dependency topology | CLOSED | 128/128 paths mapped; 48/48 modified paths disposed; 33 reverse-consumer seam groups; 57/43/43 registry topology |
-| P3 Tool/protocol registry | OPEN | — |
+| P3 Tool/protocol registry | CLOSED | 146-tool closed registry audited; set parity clean; 2 systemic current-task schema-contract findings (P3-F01/F02) retained for aggregate P16 |
 | P4 Reads | OPEN | — |
 | P5 Inspection/preparation | OPEN | — |
 | P6 Canonical writes | OPEN | — |
@@ -632,7 +632,7 @@ All **48 modified non-snapshot paths** have an explicit reverse/topology disposi
 
 **EMPTY BY DESIGN AFTER P0.** P14 строит конечный inventory применимых CI/browser/connected gates. До P18 ничего не запускается.
 
-## 6. Changed-path ledger — 128/128 INVENTORIED, 0/128 REVIEWED
+## 6. Changed-path ledger — 128/128 INVENTORIED, 0/128 CLOSED
 
 Классификация выполнена в P0. Остальные колонки остаются OPEN до соответствующих P-блоков.
 
@@ -650,52 +650,52 @@ All **48 modified non-snapshot paths** have an explicit reverse/topology disposi
 | 8 | `app/auth/auth.server.ts` | app dependency | OPEN | OPEN | P2 N02 / RC01 | OPEN | P2 no code-file drift | OPEN |
 | 9 | `app/auth/request-context.ts` | app dependency | OPEN | OPEN | P2 N02 / RC15 | OPEN | P2 no code-file drift | OPEN |
 | 10 | `app/auth/session-write-guard.ts` | app dependency | OPEN | OPEN | P2 N02 / RC16 | OPEN | P2 no code-file drift | OPEN |
-| 11 | `app/forum-control/account-command.server.ts` | forum-control | OPEN | OPEN | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 11 | `app/forum-control/account-command.server.ts` | forum-control | OPEN | P3 registry/protocol | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 12 | `app/forum-control/admin-overview.server.ts` | forum-control | OPEN | OPEN | P2 N06 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 13 | `app/forum-control/budget.server.ts` | forum-control | OPEN | OPEN | P2 N11 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 14 | `app/forum-control/canonical-reads.server.ts` | forum-control | OPEN | OPEN | P2 N06 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 14 | `app/forum-control/canonical-reads.server.ts` | forum-control | OPEN | P3 registry/protocol | P2 N06 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 15 | `app/forum-control/causal-preparation.server.ts` | forum-control | OPEN | OPEN | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 16 | `app/forum-control/complaint-command.server.ts` | forum-control | OPEN | OPEN | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 16 | `app/forum-control/complaint-command.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 17 | `app/forum-control/delegation-admission.server.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 18 | `app/forum-control/delegation-admission.test.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 19 | `app/forum-control/delegation-store.server.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 20 | `app/forum-control/forum-inspection-arguments.server.ts` | forum-control | OPEN | OPEN | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 21 | `app/forum-control/github-transport.server.ts` | forum-control | OPEN | OPEN | P2 N04 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 22 | `app/forum-control/github-transport.test.ts` | forum-control | OPEN | OPEN | P2 N04 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 23 | `app/forum-control/inspection-tool-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 24 | `app/forum-control/inspection-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 25 | `app/forum-control/move-command.server.ts` | forum-control | OPEN | OPEN | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 23 | `app/forum-control/inspection-tool-contract.test.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 24 | `app/forum-control/inspection-tool-contract.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
+| 25 | `app/forum-control/move-command.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 26 | `app/forum-control/oauth-provider.server.ts` | forum-control | OPEN | OPEN | P2 N02 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 27 | `app/forum-control/overview-ingress.server.ts` | forum-control | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 28 | `app/forum-control/overview-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 29 | `app/forum-control/pin-command.server.ts` | forum-control | OPEN | OPEN | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 30 | `app/forum-control/preflight.server.ts` | forum-control | OPEN | OPEN | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 31 | `app/forum-control/prepared-task.server.ts` | forum-control | OPEN | OPEN | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 27 | `app/forum-control/overview-ingress.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 28 | `app/forum-control/overview-tool-contract.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 29 | `app/forum-control/pin-command.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N08 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
+| 30 | `app/forum-control/preflight.server.ts` | forum-control | OPEN | P3 registry/protocol | P2 N07 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 31 | `app/forum-control/prepared-task.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 32 | `app/forum-control/read-cursor.server.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 33 | `app/forum-control/read-projections.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 33 | `app/forum-control/read-projections.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 34 | `app/forum-control/read-result-limits.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 35 | `app/forum-control/read-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 35 | `app/forum-control/read-tool-contract.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
 | 36 | `app/forum-control/recovery.server.ts` | forum-control | OPEN | OPEN | P2 N11 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 37 | `app/forum-control/request-store.server.ts` | forum-control | OPEN | OPEN | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 37 | `app/forum-control/request-store.server.ts` | forum-control | OPEN | P3 registry/protocol | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 38 | `app/forum-control/stage-c-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 39 | `app/forum-control/stage-e-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 40 | `app/forum-control/stage-g-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 41 | `app/forum-control/stage-h-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 42 | `app/forum-control/stage-i-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 43 | `app/forum-control/structure-command.server.ts` | forum-control | OPEN | OPEN | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 44 | `app/forum-control/task-progress.server.ts` | forum-control | OPEN | OPEN | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 45 | `app/forum-control/task-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 46 | `app/forum-control/transport-wire.server.ts` | forum-control | OPEN | OPEN | P2 N04 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 47 | `app/forum-control/write-tool-contract.test.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 48 | `app/forum-control/write-tool-contract.ts` | forum-control | OPEN | OPEN | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 40 | `app/forum-control/stage-g-contract.test.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 41 | `app/forum-control/stage-h-contract.test.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 42 | `app/forum-control/stage-i-contract.test.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 43 | `app/forum-control/structure-command.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N08 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 44 | `app/forum-control/task-progress.server.ts` | forum-control | OPEN | P3 registry/protocol | P2 N05 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 45 | `app/forum-control/task-tool-contract.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
+| 46 | `app/forum-control/transport-wire.server.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N04 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
+| 47 | `app/forum-control/write-tool-contract.test.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 48 | `app/forum-control/write-tool-contract.ts` | forum-control | P3 EOF | P3 registry/protocol | P2 N03 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
 | 49 | `app/forum/actions.server.ts` | app dependency | OPEN | OPEN | P2 N12 / RC33 | OPEN | P2 no code-file drift | OPEN |
 | 50 | `app/routes/admin.tsx` | app dependency | OPEN | OPEN | P2 N06 / N06-entry-consumer | OPEN | P2 no code-file drift | OPEN |
-| 51 | `db/account-command.ts` | DB/domain | OPEN | OPEN | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 51 | `db/account-command.ts` | DB/domain | OPEN | P3 registry/protocol | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 52 | `db/admin-history.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC05/RC17 | OPEN | P2 no code-file drift | OPEN |
 | 53 | `db/authorization-repository.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC04 | OPEN | P2 no code-file drift | OPEN |
 | 54 | `db/authorization-service.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC04 | OPEN | P2 no code-file drift | OPEN |
 | 55 | `db/command-transaction.ts` | DB/domain | OPEN | OPEN | P2 N09 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 56 | `db/complaint-command.ts` | DB/domain | OPEN | OPEN | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 56 | `db/complaint-command.ts` | DB/domain | OPEN | P3 registry/protocol | P2 N10 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 57 | `db/complaints-domain.ts` | DB/domain | OPEN | OPEN | P2 N10 / RC12/RC19 | OPEN | P2 no code-file drift | OPEN |
 | 58 | `db/complaints-repository.ts` | DB/domain | OPEN | OPEN | P2 N10 / RC12/RC29 | OPEN | P2 no code-file drift | OPEN |
 | 59 | `db/complaints-service.ts` | DB/domain | OPEN | OPEN | P2 N10 / RC19 | OPEN | P2 no code-file drift | OPEN |
@@ -704,7 +704,7 @@ All **48 modified non-snapshot paths** have an explicit reverse/topology disposi
 | 62 | `db/forum-repository.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC03/RC33 | OPEN | P2 no code-file drift | OPEN |
 | 63 | `db/forum-service.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC18 | OPEN | P2 no code-file drift | OPEN |
 | 64 | `db/forum-structure-reader.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC27 | OPEN | P2 no code-file drift | OPEN |
-| 65 | `db/forum-structure.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC07 | OPEN | P2 no code-file drift | OPEN |
+| 65 | `db/forum-structure.ts` | DB/domain | OPEN | P3 registry/protocol | P2 N12 / RC07 | OPEN | P2 no code-file drift | OPEN |
 | 66 | `db/hyperdrive-account-command.ts` | DB/domain | OPEN | OPEN | P2 N12 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 67 | `db/hyperdrive-admin-history.ts` | DB/domain | OPEN | OPEN | P2 N12 / RC21 | OPEN | P2 no code-file drift | OPEN |
 | 68 | `db/hyperdrive-authorization.ts` | DB/domain | OPEN | OPEN | P2 N09 / RC20 | OPEN | P2 no code-file drift | OPEN |
@@ -739,13 +739,13 @@ All **48 modified non-snapshot paths** have an explicit reverse/topology disposi
 | 97 | `drizzle/meta/_journal.json` | migration/meta | OPEN | OPEN | P2 N13 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 98 | `package.json` | build/config | OPEN | OPEN | P2 N18 / N18-new-dependency | OPEN | P2 no code-file drift | OPEN |
 | 99 | `pnpm-lock.yaml` | build/config | OPEN | OPEN | P2 N18 / N18-lock | OPEN | P2 no code-file drift | OPEN |
-| 100 | `tests/browser/forum-control/MCP-SCHEMA-LICENSE.txt` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 100 | `tests/browser/forum-control/MCP-SCHEMA-LICENSE.txt` | browser | P3 EOF | P3 registry/protocol | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 101 | `tests/browser/forum-control/check.py` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 102 | `tests/browser/forum-control/config.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 103 | `tests/browser/forum-control/mcp-2025-11-25-list-tools.schema.json` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 103 | `tests/browser/forum-control/mcp-2025-11-25-list-tools.schema.json` | browser | P3 EOF | P3 registry/protocol | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 104 | `tests/browser/forum-control/reset-introspection-budget.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 105 | `tests/browser/forum-control/seed.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 106 | `tests/browser/forum-control/worker-entry.ts` | browser | OPEN | OPEN | P2 N16 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 106 | `tests/browser/forum-control/worker-entry.ts` | browser | P3 EOF | P3 registry/protocol | P2 N16 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
 | 107 | `tests/database/forum-admin-history.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
 | 108 | `tests/database/forum-control-oauth.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 109 | `tests/database/forum-control-stage-g-parity.test.ts` | DB test | OPEN | OPEN | P2 N17 / changed-only | OPEN | P2 no code-file drift | OPEN |
@@ -759,19 +759,78 @@ All **48 modified non-snapshot paths** have an explicit reverse/topology disposi
 | 117 | `tests/database/sa02-owner-history.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
 | 118 | `tests/database/sa07-data-monitoring.test.ts` | DB test | OPEN | OPEN | P2 N17 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
 | 119 | `tests/database/user-measure-reader.test.ts` | DB test | OPEN | OPEN | P2 N09 / N17-test-consumer | OPEN | P2 no code-file drift | OPEN |
-| 120 | `tests/fixtures/forum-control-mcp.test.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 121 | `tests/fixtures/forum-control-mcp.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 122 | `tests/fixtures/forum-control-oauth.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 120 | `tests/fixtures/forum-control-mcp.test.ts` | fixture | P3 EOF | P3 registry/protocol | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 121 | `tests/fixtures/forum-control-mcp.ts` | fixture | P3 EOF | P3 registry/protocol | P2 N15 / changed-only | P3 protocol tests mapped; P13 quality pending | P2 no code-file drift | OPEN |
+| 122 | `tests/fixtures/forum-control-oauth.ts` | fixture | P3 EOF | P3 registry/protocol | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 123 | `tests/fixtures/forum-control-project-instructions.md` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 124 | `tests/fixtures/forum-control-wait.test.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
-| 125 | `tests/fixtures/forum-control-wait.ts` | fixture | OPEN | OPEN | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
+| 125 | `tests/fixtures/forum-control-wait.ts` | fixture | P3 EOF | P3 registry/protocol | P2 N15 / changed-only | OPEN | P2 no code-file drift | OPEN |
 | 126 | `tsconfig.cloudflare.json` | build/config | OPEN | OPEN | P2 N18 / N18-compile-scope | OPEN | P2 no code-file drift | OPEN |
 | 127 | `tsconfig.node.json` | build/config | OPEN | OPEN | P2 N18 / N18-compile-scope | OPEN | P2 no code-file drift | OPEN |
 | 128 | `workers/app.ts` | Worker | OPEN | OPEN | P2 N01 / RC28/N01 | OPEN | P2 no code-file drift | OPEN |
 
+## 6A. P3 tool/protocol registry evidence
+
+P3 is a source review of the model-facing protocol on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. It does not claim current external ChatGPT/MCP platform compatibility; that mutable external gate remains P18/Stage 6 as applicable.
+
+| Evidence | Object | Method | Factual result | Remaining outside P3 |
+| --- | --- | --- | --- | --- |
+| P3-E01 | Registry census | Derived fresh from source registries and independently compared to dispatch families | **57 read / 43 inspection / 43 write**; connected read/planning/status surface = 103 descriptors; plus 43 writes = **146 unique model-facing tools** | Domain behavior is later phases |
+| P3-E02 | Read registry → projection → dispatcher | Set comparison of `readToolNames`, `readProjections`, and canonical `reads` object | 56/56 non-overview reads have both closed projection and canonical dispatcher; `read_admin_overview` has its dedicated adapter | Read semantic correctness P4 |
+| P3-E03 | Write registry → dispatcher | Reconstructed `topicFlagWriteTools` from direct Forum/Help + 7 structure + 13 account + 5 complaint operations and compared with `writeOperations` | 43/43 exact set equality; no duplicates, missing operation or hidden extra operation | Writer semantics P6 |
+| P3-E04 | Inspection registry | Compared generated `inspect_${write}` catalog with all writes | 43/43, exactly one inspection name per write | Preparation semantics P5 |
+| P3-E05 | Wire admission | Read `transport-wire.server.ts`, write request guard and ingress routing | Fixed version-1 envelopes, lowercase UUID correlation, exact top-level keys, duplicate JSON keys rejected, no model-supplied actor/permission/confirmation/target replacement, fixed ingress routes only | Auth/transport security P8/P9/P11 |
+| P3-E06 | Generic/out-of-scope escape census | Scanned all fresh registry names plus dispatcher membership | No SQL/shell/fetch/proxy/execute/eval/raw generic tool and no out-of-scope reactivate/delete-any/credential/Owner-transfer tool | Deeper security census P11 |
+| P3-E07 | Scope/annotations | Compared descriptor builders and fixture publication | Read/inspection/planning/status use read OAuth scope; writes use write scope; no write is published in read descriptor set; annotations are closed-domain and conservatively non-read-only because private transport state is written | Live OAuth behavior P8 |
+| P3-E08 | Input schema ↔ admission | Compared every shared input schema path with `matchesInputSchema`, `isValidInspectionInput`, `isValidPrepareTaskInput`, `parseWriteStepInput`, MCP wrapper and ingress guards | **FAIL: P3-F01** — published JSON Schema accepts several protocol-invalid calls | Finding retained for P16 |
+| P3-E09 | Output schema ↔ emitted protocol | Compared read/inspection/task/write output schemas with ingress reply builders and family receipt validators | Read envelopes are conditionally closed; **FAIL: P3-F02** — several output schemas admit impossible/misleading protocol states | Finding retained for P16 |
+| P3-E10 | Pinned MCP catalog shape | Read bundled `mcp-2025-11-25-list-tools.schema.json` and browser harness source | Harness is wired to validate complete tools/list against the pinned upstream schema offline; **not run in P3** | Runtime execution P18 |
+| P3-E11 | Protocol-specific changed tests | Read contract tests/fixture tests relevant to registry | Tests enumerate all write/inspection names and negative generic tools, but the write contract test itself codifies one P3-F01 mismatch by accepting MAX_SAFE_INTEGER coordinates | Full test-quality verdict P13 |
+
+### P3 same-class census
+
+1. Input-schema/admission mismatch census covered read, inspection, prepare/status and write inputs. Ordinary read/status inputs use the same schema validator. Confirmed mismatches are limited to the structural/cross-field cases recorded in P3-F01.
+2. Output-schema census covered ordinary reads, Admin Overview, inspections, preparation, task progress, request status and all write families. Confirmed under-specification is recorded in P3-F02.
+3. Registry/dispatcher census found no second dispatcher, no unregistered executable operation and no registered operation lacking a dispatcher.
+4. P3 has no remaining mandatory unchecked registry/protocol surface. Semantic reader/writer/auth/transport behavior intentionally remains assigned to P4–P12.
+
 ## 7. Findings
 
-Пусто. P0 findings не создаёт. Результатов прошлой проверки не существует и они сюда не импортируются.
+### P3-F01 — CURRENT-TASK DEFECT — published input schemas are broader than protocol admission
+
+**Class:** current #399 repository defect; not Stage-6 groundwork.
+
+**Fact:** the model-facing JSON Schema does not describe the same accepted input set as the source validators used before transport/domain execution.
+
+Confirmed same-class instances:
+
+1. All 43 write descriptors share `writeStepInputSchema` with `targetIndex/stepIndex.maximum = Number.MAX_SAFE_INTEGER`, and `parseWriteStepInput` accepts those values; actual write admission requires both coordinates `< 100` in `isTopicFlagWriteRequest`, `PostgresOverviewRequests.command` and the connected MCP wrapper.
+2. `write-tool-contract.test.ts` explicitly asserts that `targetIndex: Number.MAX_SAFE_INTEGER` is accepted, while fixture/runtime tests reject coordinate 100. The test therefore codifies the wrong public contract.
+3. `prepareTaskInputSchema` structurally permits protocol-invalid mode/cardinality combinations that `isValidPrepareTaskInput` rejects, including `single` with more than one target/step and `compound` with fewer than two steps; per-target duplicate inspection IDs are also schema-admissible but rejected by protocol validation.
+4. `inspect_set_help_solution_moderation` input schema independently allows `status="outdated"` with null reason and non-outdated states with a reason, while `isValidInspectionInput` rejects those combinations.
+5. `inspect_resolve_measure_appeal` schema independently allows outcome/remedy/restrictions combinations that `isValidInspectionInput` rejects.
+
+**Impact:** a client/model following tools/list can construct a schema-valid invocation that the same server deterministically rejects as invalid tool arguments before domain execution. The advertised contract is therefore not truthful enough to guide calls.
+
+**Current-stage qualification:** these are repository protocol contracts already exposed by #399; no external Stage-6 activation is required to reproduce the mismatch.
+
+### P3-F02 — CURRENT-TASK DEFECT — output schemas under-specify canonical identity/state invariants
+
+**Class:** current #399 repository defect; not Stage-6 groundwork.
+
+Confirmed same-class instances:
+
+1. The common write output schema for all 43 operations forbids `changed` on non-committed states, but does **not** forbid committed-only `target`, version/revision/event/effect fields when `attemptedTarget` is absent. Thus a negative/pending object can be schema-valid while falsely carrying committed-effect identity. Runtime receipts do not emit that shape.
+2. The same schema only applies the `target` prohibition when `attemptedTarget` is present. Its own descriptor text says a verified negative receipt identifies `attemptedTarget`, not a committed effect.
+3. For multiple Forum/structure/move families, committed `changed=true` does not make `eventId` mandatory in the schema and `changed=false` does not forbid it, although canonical receipt validators/runtime tie event identity to a real change.
+4. Inspection result schemas constrain `op` but publish `target.kind` as an arbitrary bounded string rather than the operation-specific canonical target kind.
+5. Preparation/task-progress schemas advertise `targetIndex`, `stepIndex` and `totalTargets` up to `Number.MAX_SAFE_INTEGER`, although immutable manifests are bounded to at most 100 total steps/targets and executable coordinates are 0–99.
+
+**Impact:** JSON Schema validation can accept a response that contradicts the protocol's own canonical target/effect/bounds semantics. Consequently the output schema cannot by itself guard model-facing truthfulness or catch a malformed server response.
+
+**Current-stage qualification:** this is the repository's published tool contract; live external activation is irrelevant.
+
+Результатов прошлой проверки не существует; findings выше получены только текущим P3 проходом.
 
 ## 8. Closure rule
 
