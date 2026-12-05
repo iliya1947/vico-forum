@@ -556,3 +556,22 @@ The fresh restart is now **COMPLETE / HOLD** on frozen #399 **`da234a1461f83128f
 - Coordinator CI/acceptance remains blocked.
 
 The next step is a **separate aggregate correction package for exactly these four current-task defects and their stale/missing tests**. It is intentionally not created in this R4 subtask.
+
+## Status correction — previous R4 / aggregate closure is INVALID
+
+The previously recorded `Contour R4 COMPLETE/HOLD` and `Whole-PR review 7 restart — aggregate verdict COMPLETE/HOLD` are withdrawn.
+
+Reason: the review established substantial semantic coverage and an exact changed-path count, but it did **not** maintain an exhaustive path-by-path coverage ledger proving that every one of the 128 changed paths and all material reverse consumers/dependencies had actually been reviewed. R1–R3 were driven by semantic candidate sets; R4 exhaustively classified the changed test/fixture/workflow surface, but that does not by itself prove exhaustive review of every remaining production path. Therefore the previous inference from “broad semantic coverage + diff census” to “whole PR complete” was invalid.
+
+What remains valid:
+- frozen #399 head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`;
+- the four confirmed findings WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04;
+- the source/test evidence already recorded for the paths actually inspected;
+- no CI/acceptance was run during this restart.
+
+What is no longer valid:
+- the claim that the four findings are exhaustive;
+- the aggregate whole-PR COMPLETE verdict;
+- the correction handoff created from that verdict.
+
+Current status: **IN PROGRESS / HOLD**. Next review method: first produce an exact ledger for all 128 changed paths with semantic owner/status/evidence, then inspect every unchecked or insufficiently evidenced production path and material reverse consumer. No correction handoff until that ledger is complete and no available scope remains unchecked.
