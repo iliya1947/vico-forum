@@ -56,7 +56,7 @@
 1. Координатор — Business-Мира.
 2. Полный технический план до начала реализации готовит Лёва в `stages/user-ai/PLAN.md`.
 3. После проверки плана Business-Мира определяет delivery mode и bounded-этапы.
-4. Stacked U1→U6 собран в draft **#403**. Repeat independent review 2 Марка на `033d4c8a74a3d651960e64716b5e32f29db282f9` был **HOLD**; Business-Лёва квалифицировал R2-01–R2-03 как **3 current-v1 defects / 0 non-defects / 0 future-only**. Ада завершила aggregate correction и передала stable exact #403 **`5f4e93397137d3b892f757422d57e3c49a52df59`** (one commit / 15 paths). Business-Мира выполняет **полную coordinator review 9 по утверждённому плану**; прежний premature SOURCE-CLEAN и назначение Марка отозваны как недействительные. Independent review и CI/acceptance пока не разрешены. Stage 6 inactive, owner merge blocked.
+4. Stacked U1→U6 собран в draft **#403**. Current frozen exact **`5f4e93397137d3b892f757422d57e3c49a52df59`**, 107 commits / 139 paths. Business-Мира полностью перезапустила проверку с нуля и завершила [Review 10](stages/user-ai/FINAL-COORDINATOR-REVIEW-10.md): **HOLD**, полный C1–C10/139-path census завершён, ровно 3 potential observations R10-P01/P02/P03, ни одно не квалифицировано Мирой как defect. Mandatory owner qualification подготовлена Business-Лёве: [request](stages/user-ai/FINAL-COORDINATOR-REVIEW-10-QUALIFICATION-REQUEST.md). Independent review, CI/acceptance и merge запрещены до qualification/closure. Stage 6 inactive.
 5. Действующий product contract — `research/user-ai-product-concept.md`; `research/user-ai-product-scope.md`, `research/embedded-ai-concept-v1.md` и старый общий embedded-AI planning не являются входом.
 
 Общие границы User AI:
