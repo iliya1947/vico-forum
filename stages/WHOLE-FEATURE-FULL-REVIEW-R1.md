@@ -368,4 +368,4 @@ R1 is complete when:
 
 All five conditions are satisfied on exact head 9206ffe586479c1149f4409e4222490507a78136.
 
-Final stability recheck of #373 head is required after committing this file. If the implementation head changes, R1 reopens.
+Final stability recheck after the reverse gap audit: PASS. #373 remains `9206ffe586479c1149f4409e4222490507a78136`; current main remains `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; merge base and 462/15 relation are unchanged. The matrix contains 163 unique requirement/boundary IDs with no empty ownership/evidence cells. R1 is closed.
