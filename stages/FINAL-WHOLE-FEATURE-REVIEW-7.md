@@ -131,3 +131,65 @@ The overall Whole-feature review 7 remains **HOLD** because Block 1 has WF7-B1-0
 ## Next separate block
 
 Block 3 — auth / transport / replay. Implementation and coordinator runtime remain frozen.
+
+## Block 3 — auth / transport / replay — COMPLETE / CLEAN
+
+Reviewed the complete identity/delegation and delivery lifecycle on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`: Better Auth OAuth/provider interception, exact-Owner/session/grant admission, token refresh/revoke/sign-out, request registration, private-GitHub publication/webhook verification, one-time claim/execution, status/revalidation, replay, recovery and expired/unknown reconciliation. Current main at closure is `315452ac9dfa53d2b7a9f1bc154108f035f01d5c`; drift from the Block-1 main baseline remains limited to `AGENTS.md` and `AGENT_LOGIC_ERRORS.md`, with no product/code/SOT drift. The current AGENTS rules were applied.
+
+### Method and coverage
+
+1. **OAuth / exact identity / live session.**
+   - Authorization/consent accepts only the canonical Better Auth session of the exact server-bound Owner; email, role, GitHub identity and model-supplied actor are not authority.
+   - Access-token admission uses native introspection plus exact issuer, audience/resource, client, subject, source session, expiry and required scope; persisted grant membership is separately checked.
+   - Read/result paths require the original live session and active account. Mutation paths reacquire account/session locks and the current persisted grant inside the native transaction before the effect.
+   - Refresh can only narrow/retain an existing live grant and cannot create or revive one. Revocation is one-way; actual sign-out invalidates the source session, and a replacement session of the same Owner does not revive an old grant or unfinished command.
+
+2. **Private GitHub transport authority.**
+   - Request/comment content carries only the opaque `version/kind/ref/requestId` envelope. Operation, args, actor, permission and target are recovered only from the registered server-side row.
+   - Webhook admission verifies HMAC, exact private repository, repository owner, installation, GitHub App/bot sender, issue and comment URL before the request can be accepted.
+   - Redirects, repository/app/permission drift and untrusted GitHub text fail closed. No generic URL/fetch/proxy or model-selected repository exists in the path.
+
+3. **Registration / duplicate delivery / single execution.**
+   - A tool request is durably registered before external publication. Registration binds request ID, digest, grant/session, operation and—when applicable—prepared task coordinate.
+   - Verified duplicate webhook delivery converges on the same registered request. `accepted → started` is a single durable claim; a started request cannot be claimed by another delivery.
+   - Write execution reacquires the live write grant in the canonical domain transaction. A stale bearer snapshot, GitHub delivery or replacement session cannot authorize the effect.
+
+4. **Unknown / status / replay semantics.**
+   - Publication loss before execution preserves the original request correlation as pending; it does not create a new command ID.
+   - Post-start uncertainty remains `outcome-unknown` unless the reconciliation lock proves the old transaction can no longer commit. Timeout/current state/History similarity alone is not treated as proof.
+   - Status/result reads perform fresh admission and protected result revalidation. Re-reading a finished receipt has no mutation path.
+   - Finished minimal receipts may be rebound only to the same exact Owner/integration under fresh admission; unfinished commands and private prepared args are not inherited by a new grant.
+
+5. **Actions recovery.**
+   - Recovery is opt-in/inactive by default and is bound to the original registered request/comment plus a single durable reservation.
+   - The Actions callback validates GitHub OIDC issuer/audience, repository/owner IDs, private visibility, protected ref, pinned workflow SHA/ref, event, hosted runner, run attempt, time window and RSA signature, then re-verifies the exact GitHub comment envelope.
+   - A write recovery independently requires write scope. A failed/lost dispatch ACK does not schedule a second recovery job; repeated callback/delivery still converges on the original one-time claim.
+
+6. **Current authorization contract.**
+   - The integration does not copy application RBAC. Native readers/writers remain responsible for current permissions, AP-10, hierarchy, resource checks, CAS and History.
+   - Owner authority is server-bound and current; changing raw role/grants does not substitute for or remove the Owner binding. Missing/invalid Owner binding grants no elevated path.
+
+### Investigated non-findings / external gates
+
+- **Tool-level OAuth scope upgrade.** Write descriptors declare `forum.control.write`; read/status tools declare `forum.control.read`. Repository acceptance deliberately exercises a combined `read + write + offline_access` grant and separately proves that a downscoped read token of that same grant can observe an unfinished write while recovery still requires write. OpenAI's current official Plugin OAuth documentation states that per-tool `securitySchemes` advertise the scopes requested and that reauthorization may request additional scopes. The exact ChatGPT Site behavior for the Owner account—especially whether an existing read connection upgrades to a usable combined grant without breaking the prepared-task flow—remains the already-defined Stage-6 integration gate. **Информация не проверена** until that allowed external acceptance. No repository-side authority bypass or current-v1 source contradiction is established from this alone.
+- **Pre-auth shared request budget.** Known Forum-control ingress routes intentionally debit the durable request ceiling before OAuth/webhook/OIDC validation, so invalid callbacks are also bounded before expensive introspection/GitHub/native work. This can make external abuse/edge availability relevant once the route is actually exposed, but the production ingress is currently disabled and the ordering grants no authority, data release or mutation. Real exposure, $0 hard-stop behavior and edge/abuse controls remain Stage 6; this is not a current repository correctness defect on the verified scope.
+- Access-token expiry without grant revocation does not itself cancel an already registered request; execution still requires the persisted unrevoked grant, exact original live session/account and the delivery TTL. This is consistent with the accepted grant/session lifetime model.
+- Replaying an Actions OIDC callback does not create another domain effect: it still needs the one prior recovery reservation and the original request's single durable claim.
+
+### Same-class census
+
+The review covered all current entry classes rather than one happy path: ordinary read request/status, write request/status, webhook, optional recover/actions; initial token, refresh/downscope, revoke, sign-out and replacement session; request publication loss, duplicate webhook, accepted-but-unstarted recovery, started/expired uncertainty, finished receipt publication/readback and same-Owner receipt rebind. No second path was found that accepts actor/op/args from transport content, substitutes a new session for the source grant, reclaims a started command, or automatically redispatches a stale/unknown mutation.
+
+### Block 3 verdict
+
+- New confirmed current-task defects: **0**.
+- New external/current-Stage blockers requiring repository correction: **0**.
+- Stage-6-only implementation findings: **0**; the two account/exposure properties above remain mandatory already-planned external verification, not code-correction findings.
+- Required runtime evidence: still pending the later full-cycle coordinator CI/acceptance gate; no runtime was launched in this block.
+
+The overall Whole-feature review 7 remains **HOLD** because Block 1 has WF7-B1-01 and WF7-B1-02.
+
+## Next separate block
+
+Block 4 — tests / fixtures + final cross-stage census. This must validate that the tests themselves still represent the current contracts, enumerate reverse-consumer/fixture classes and close the final A–I seams before any correction package is formed. Implementation, correction handoff and coordinator runtime remain frozen.
+
