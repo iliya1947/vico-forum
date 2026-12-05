@@ -1,6 +1,6 @@
 Этот файл хранит новый coordinator whole-feature review ChatGPT-control после Final correction 11. Review выполняется по крупным законченным блокам; correction handoff запрещён до завершения всех блоков.
 
-# Whole-feature review 7 — IN PROGRESS
+# Whole-feature review 7 — COMPLETE / HOLD
 
 Implementation PR #399 stable exact: **`da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`**.  
 Correction base: `84cb8ced7ee243cbb102b7bbe64c06ed18329985`.  
@@ -192,4 +192,89 @@ The overall Whole-feature review 7 remains **HOLD** because Block 1 has WF7-B1-0
 ## Next separate block
 
 Block 4 — tests / fixtures + final cross-stage census. This must validate that the tests themselves still represent the current contracts, enumerate reverse-consumer/fixture classes and close the final A–I seams before any correction package is formed. Implementation, correction handoff and coordinator runtime remain frozen.
+
+## Block 4 — tests / fixtures + final cross-stage census — COMPLETE / HOLD
+
+Reviewed the current repository/local-CI evidence itself on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, rather than treating previously green tests as proof by default. The census covered the Forum-control unit/contract tests, database suites, the complete connected browser harness, OAuth/MCP/wait fixtures, manual prepared-manifest builders, recovery workflow, changed native reverse-consumer tests and the ordinary CI/build/Worker-smoke boundary. Current main at closure is `315452ac9dfa53d2b7a9f1bc154108f035f01d5c`; no product/code/SOT drift occurred during Blocks 1–4.
+
+### Test-contract findings for the two existing Block-1 defects
+
+The test layer currently **protects or misses the same wrong contract**, so correction must update tests together with production projection/schema code. These are not additional product findings; they are the test-side cause/evidence of WF7-B1-01/02.
+
+1. **WF7-B1-01 — current unit expectation explicitly strips canonical Forum author ID.**
+   - `app/forum-control/stage-c-contract.test.ts` supplies `authorId` on the topic and visible post, then expects `projectRead(read_topic,...)` to remove it.
+   - The same test also treats `authorId` as an intentionally removed field in a Search fixture. The confirmed finding remains bounded to the already-qualified current native/public identities from `read_topic` and protected `read_post_revisions`; Search is not broadened merely because this fixture exists.
+   - Connected browser acceptance successfully calls `read_topic` and `read_post_revisions`, but currently asserts topic/body/revision content semantics without asserting the missing author identity fields. Therefore a green browser run cannot catch WF7-B1-01 on the frozen head.
+   - Correction evidence must replace the stale `read_topic` expectation and add positive coverage for visible topic/post canonical author identity plus protected revision `authorId/authorName/authorIdentityKind`, while preserving hidden tombstone/privacy behavior.
+
+2. **WF7-B1-02 — targeted Owner authority source is absent from the test contract.**
+   - The Stage-C projection test verifies `read_user_authorization` only for `explicitAssignment`; it never requires `authoritySource`.
+   - Connected browser acceptance exercises targeted authorization state for an ordinary target but does not prove the bound-Owner `authoritySource:"owner"` projection.
+   - Correction evidence must add a bound-Owner targeted read and validate only the trusted closed authority-source marker, without exposing the Owner binding value or unrelated identity.
+
+### Coverage / freshness census
+
+1. **Read registry and outputs.**
+   - The connected acceptance obtains the actual `tools/list` catalog, validates it against the pinned MCP 2025-11-25 ListToolsResult schema, derives the canonical reader set from that actual catalog and requires `positive_readers == canonical_reader_names` at the end. It therefore cannot silently omit a newly registered current read tool merely because a hand-maintained positive list was not updated.
+   - Unit/contract suites separately cover closed input/output schemas, projection revalidation, pagination/coverage, byte limits, retained result semantics and planning/status descriptors.
+   - Apart from WF7-B1-01/02, no current reader expectation was found to encode a superseded/future contract as current truth.
+
+2. **All 43 write operations.**
+   - Every current write name from the actual closed `writeOperations` registry appears in the connected browser/native acceptance path.
+   - Forum/Help/Structure/Move have additional native DB/History/rollback evidence; all 13 Authorization/Registration/Measures/Account operations have Stage-G DB/parity evidence; all five Complaint operations have Stage-H DB/parity evidence.
+   - No registered write family was found with only a descriptor test and no real canonical writer/effect evidence.
+
+3. **Manual prepared-manifest builders / reverse consumers.**
+   - The large manual builders in `tests/database/forum-admin-history.test.ts` were checked against current `PreparedStep/PreparedTarget` types, current argument normalizers, dependency helpers, canonical digest construction and server-owned `PostgresOverviewRequests` registration/claim/complete flow.
+   - Stage-G/H/I DB fixtures use current preflight/native writers or explicitly bounded server-owned storage setup. The connected browser path independently uses real `inspect → prepare_task → coordinate-only write`, so manual builders are not the sole proof of reachability.
+   - The stale manual-manifest class that caused earlier FC9-02 is not reproduced on this head; no new reverse-consumer mismatch was confirmed.
+
+4. **Fixture authority and fault injection.**
+   - `worker-entry.ts` is explicitly local-only. Fixture SQL/endpoints are guarded by the disposable loopback DB and fixture secret and are used for initial state, bounded cost probes, rate-limit reset/verification and fault injection.
+   - Canonical web parity operations route into the real application; MCP mutations use the real ingress/native writers. The fixture does not manufacture a successful administrative result in place of a canonical operation.
+   - Direct seed SQL that creates special retained/security/boundary states is setup evidence, not an alternate mutation implementation.
+
+5. **OAuth / transport / recovery tests.**
+   - The browser harness uses real Better Auth OAuth authorization-code + PKCE flow, actual introspection, live source sessions and the current MCP contracts. It covers exact Owner consent, foreign denial, read-only/write scopes, refresh/downscope, revoke/sign-out, duplicate delivery, private GitHub envelopes, response/poll loss, Actions recovery and original-session termination.
+   - `forum-control-wait` tests separately cover deadlines, status failures, late receipts and no redispatch of unknown writes.
+   - The recovery workflow remains an inert Stage-I/Stage-6 template; local OIDC proves the repository boundary but does not claim live GitHub/ChatGPT account acceptance.
+
+6. **CI / production-default boundary.**
+   - Main CI exact-head dispatch checks lint/typecheck/unit tests/build, migration/schema parity, PostgreSQL 17 DB tests, runtime privilege probes and built-Worker smoke.
+   - The ordinary production Worker export is structurally `createApplication()` with no Forum-control ingress; the Forum-control route returns 404 unless a trusted composition explicitly supplies an ingress. The connected browser uses its separate local entrypoint.
+   - There is no dedicated `workers/app.test.ts` assertion for the Forum-control 404 branch and the generic Worker smoke does not hit that exact path. This is a possible regression-test improvement, but the current source is directly fail-closed with no environment activation path, and the accepted current stage intentionally keeps production disabled. No current correctness defect is established; adding unrelated future rollout machinery/test requirements is not justified by this review.
+   - Likewise, the Forum-control browser workflow path filter does not name `workers/**`, but #399's actual PR diff already contains matching Forum-control/auth/db paths, so the current exact-head acceptance remains applicable. This does not block the present review.
+
+### Final A–I acceptance-contract census
+
+- **Reads / closed registry:** actual catalog + positive-reader census, no generic executor.
+- **Write parity:** all 43 registry operations have connected/native evidence, with canonical History where required.
+- **Identity / permissions:** exact Owner, source session, scoped grant and current native permission/resource/CAS boundaries remain independently exercised.
+- **Untrusted transport:** GitHub carries only opaque envelopes; forged actor/op/args/content does not become authority.
+- **Replay / reliability:** duplicate delivery, stale/conflict, lost initial response, poll failure, rollback, COMMIT uncertainty, status-only reconciliation and no automatic unknown retry are covered.
+- **Privacy / boundedness:** GitHub/log assertions exclude private payload markers; result/artifact/page/budget limits and bounded recovery are exercised. Actual account/platform $0 behavior remains Stage-6 external acceptance, as already specified.
+- **Compound / bulk:** stop-on-first-failure within a target, preserved committed partial effects, fixed target sets and continue-per-independent-target are covered.
+- **On-request operation:** no current Forum-control scheduler/periodic execution path was found.
+- **Stage 6:** production bindings/secrets/deploy/live Site scope-upgrade and account-specific confirmation behavior remain inactive and explicitly unverified; repository tests do not falsely classify them as completed.
+
+### Block 4 verdict
+
+- New confirmed current-task defects: **0**.
+- New future/Stage-6 implementation findings: **0**.
+- Existing current-task defects whose test contract must change: **WF7-B1-01 and WF7-B1-02**.
+- Coordinator CI/acceptance: **not run**, per the current full-cycle AGENTS order.
+
+## Whole-feature review 7 aggregate verdict
+
+**COMPLETE / HOLD.**
+
+Confirmed current-task defects after the complete four-block census: **2 total**:
+- **WF7-B1-01** — current Forum/protected-revision projections lose already-authoritative canonical author identity;
+- **WF7-B1-02** — targeted Owner authorization projection loses the trusted `authoritySource`.
+
+Confirmed future/Stage-6 correction findings: **0**. PLAN revision required: **no**.
+
+Blocks 2, 3 and 4 found no additional current-task implementation defect after whole-family censuses. Stage-6 account/platform properties remain explicit external gates, not hidden correction work.
+
+The next separate process step is to form **one bounded aggregate correction package for WF7-B1-01/02**, including the stale/missing test expectations identified above. Per the project decomposition rule, this review stops here; the correction package is not created in this same subtask. Implementation and coordinator runtime remain frozen.
 
