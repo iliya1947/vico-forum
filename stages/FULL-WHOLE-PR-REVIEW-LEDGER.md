@@ -1,16 +1,41 @@
-Этот файл хранит конечный coverage-ledger нового полного review #399; прежние review-results не являются доказательством.
+Этот файл хранит конечный coverage-ledger первой допустимой полной проверки #399; результатов прошлой проверки не существует.
 
 # #399 full review ledger
 
-Baseline при создании: head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`; observed main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
+## 0. P0 baseline
 
-Статус до P0: **REVIEW NOT STARTED / HOLD**.
+P0 завершён на реализации:
+
+- PR: #399, draft/open;
+- branch: `feature/chatgpt-forum-control`;
+- exact head: `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`;
+- recorded PR base / merge-base: `c49897181388b4a78f8e8248dc6508551df576c4`;
+- current `main` на P0: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`;
+- PR metadata: 568 commits, 128 changed paths, +104347/-3529;
+- base→head: ahead 568, behind 0, 128 paths;
+- current-main→head: diverged; head ahead 568, behind current main by 37 commits; merge-base остаётся `c49897181388b4a78f8e8248dc6508551df576c4`;
+- три независимых inventories — PR changed-file list, base→head compare и current-main→head compare — содержат один и тот же набор 128 paths, без дублей и расхождений.
+
+Классификация 128 paths:
+
+- GitHub/CI: 5;
+- app dependency: 7;
+- forum-control: 38;
+- DB/domain: 32;
+- migration/meta: 15;
+- build/config: 4;
+- browser: 7;
+- DB test: 13;
+- fixture: 6;
+- Worker: 1;
+
+P0 не содержит проверки корректности реализации и не закрывает ни один changed path по существу.
 
 ## 1. Phase ledger
 
 | Phase | Status | Evidence |
 | --- | --- | --- |
-| P0 Baseline/inventory | OPEN | — |
+| P0 Baseline/inventory | CLOSED | Exact head/base/main + 128-path triple inventory + classification verified; no source verdict |
 | P1 Requirements/SOT | OPEN | — |
 | P2 Dependency topology | OPEN | — |
 | P3 Tool/protocol registry | OPEN | — |
@@ -32,42 +57,23 @@ Baseline при создании: head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
 
 ## 2. Requirement ledger
 
-P1 обязан извлечь полный конечный набор требований из актуальных source-of-truth. До P1 ни одна строка не считается проверенной.
-
-Начальные верхнеуровневые acceptance-группы из утверждённого product scope:
-
-| ID | Requirement group | Status |
-| --- | --- | --- |
-| AC-01 | Все утверждённые read groups через ограниченный canonical interface | OPEN |
-| AC-02 | Все write operations используют canonical server operations и сохраняют semantics | OPEN |
-| AC-03 | Explain → explicit confirm → dispatch на integration acceptance | OPEN |
-| AC-04 | Untrusted forum/GitHub content не создаёт mutation authority | OPEN |
-| AC-05 | Replay/duplicate/stale/unknown не создают повторный effect | OPEN |
-| AC-06 | Честные committed/denied/conflict/unavailable/unknown results | OPEN |
-| AC-07 | Existing History/event semantics сохраняются, второго audit backend нет | OPEN |
-| AC-08 | Unsupported operations не получают generic escape hatch | OPEN |
-| AC-09 | $0 additional cost / no Work-Codex ordinary operation | OPEN |
-| AC-10 | Repository/local acceptance покрывает command/auth/replay/stale/unknown/untrusted boundary | OPEN |
-| AC-11 | Stage-6 live activation отделена и требует отдельного разрешения | OPEN |
-| AC-12 | Compound stop-on-first-failure + honest partial result | OPEN |
-| AC-13 | Fixed-set bulk: independent failure isolation + per-target result | OPEN |
-| AC-14 | Request-only v1; no background monitoring; reusable read boundary | OPEN |
-
-P1 добавляет все детальные technical/domain requirements отдельными строками. AC-01–14 не заменяют детальный ledger.
+**EMPTY BY DESIGN AFTER P0.** P1 обязан заново извлечь полный конечный набор требований из актуальных source-of-truth. До завершения P1 здесь нет ни одной принятой requirement-строки.
 
 ## 3. Functional-chain ledger
 
-P2 создаёт конечные строки для каждого фактического chain. До P2: **OPEN / inventory not built**.
+**EMPTY BY DESIGN AFTER P0.** P2 строит конечный inventory фактических функциональных цепочек.
 
 ## 4. Reverse-consumer ledger
 
-P2 создаёт конечный inventory material reverse consumers, включая unchanged files. До P2: **OPEN / inventory not built**.
+**EMPTY BY DESIGN AFTER P0.** P2 строит конечный inventory material reverse consumers, включая неизменённые файлы вне diff.
 
 ## 5. Runtime-gate ledger
 
-P14 создаёт конечный inventory applicable CI/browser/connected gates. До P14: **OPEN / not runnable**.
+**EMPTY BY DESIGN AFTER P0.** P14 строит конечный inventory применимых CI/browser/connected gates. До P18 ничего не запускается.
 
-## 6. Changed-path ledger — 128/128 OPEN
+## 6. Changed-path ledger — 128/128 INVENTORIED, 0/128 REVIEWED
+
+Классификация выполнена в P0. Остальные колонки остаются OPEN до соответствующих P-блоков.
 
 Закрытие строки требует: EOF read + requirement role + dependencies/reverse consumers + related tests/fixtures + current-main impact + no remaining source question.
 
@@ -204,7 +210,7 @@ P14 создаёт конечный inventory applicable CI/browser/connected ga
 
 ## 7. Findings
 
-Пусто. До P16 сюда попадают только observations текущего нового прохода с доказательствами; старые findings не импортируются.
+Пусто. P0 findings не создаёт. Результатов прошлой проверки не существует и они сюда не импортируются.
 
 ## 8. Closure rule
 
@@ -217,3 +223,5 @@ Whole-source review нельзя назвать завершённым, пока
 - P0–P16 не CLOSED.
 
 CI/acceptance не могут закрыть эти source-ledgers.
+
+Если позднее обнаружится, что обязательный scope этой полной проверки был пропущен и вывод о полноте был преждевременным, такой review недостоверен и должен быть начат заново с P0.
