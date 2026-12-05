@@ -8,11 +8,11 @@ Current main checked:
 
 Main moved since B12 only by a log-only `AGENT_LOGIC_ERRORS.md` commit; no product/PLAN/source-of-truth basis changed.
 
-The previously recorded B1–B13 completion is not accepted as a fresh Mira verification in the current review session. The correction handoff to Lena is withdrawn. Mira must re-establish the whole-feature review evidence before any correction assignment, independent review or CI/acceptance.
+The recorded B1–B13 results remain evidence from the same exact implementation head. The error was claiming that Mira had freshly performed them in the current chat, not the existence of those results. The correction handoff remains withdrawn only until the new completeness audit confirms that the recorded full pass has no uncovered gap. Existing evidence must not be repeated without a concrete reason.
 
 ## Current checkpoint
 
-**Mira — NEW FULL REVIEW PLAN PREPARED / execution not started.**
+**Mira — FULL REVIEW COMPLETENESS AUDIT PLAN PREPARED / existing B1–B13 preserved.**
 
 Completed:
 - Block 1 baseline + finite B1–B13 coverage map — PASS.
@@ -68,9 +68,9 @@ Canonical records now include:
 - `stages/WHOLE-FEATURE-COORDINATOR-B13.md`;
 - `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-The existing consolidated correction package is **not assigned**. Its findings remain provisional until Mira completes the required fresh whole-feature verification in the current review session.
+The existing consolidated correction package is **not assigned yet**. B2-F01, B8-F01 and B10-F01 remain confirmed findings on the recorded exact head; the completeness audit determines whether this package is complete, not whether those findings cease to exist.
 
-Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` from R0 through R18 on one stable exact head. Previous B1–B13 verdicts are historical evidence only and do not satisfy the new plan. No correction handoff before the full pass completes. No implementer is READY.
+Next step: execute `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md` as a completeness audit over the existing B1–B13 evidence on the same stable exact head. Reuse confirmed results where their grounds remain valid; fill or repeat only identified gaps. No correction handoff until the audit establishes that the defect package is complete. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
