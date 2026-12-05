@@ -227,3 +227,75 @@ This block is **not complete** until the following are exhaustively checked on t
 - No aggregate correction package may be formed until Block 4 is actually complete.
 - Coordinator CI/acceptance remains blocked.
 
+## Full-review restart — Contour R1: complete read plane — COMPLETE / HOLD
+
+After the invalid premature whole-review COMPLETE claim, the review method was reset: prior block verdicts are not treated as proof of full coverage. The first newly completed semantic contour is the entire model-facing **read plane** on frozen #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`.
+
+### Scope actually covered
+
+1. Accepted TASK/PLAN/product read requirements were traced through the actual closed read catalog, canonical readers, native DB/domain readers, model projections, cursor/result limits, ingress execution/revalidation/status and directly relevant DB/unit/browser evidence.
+2. Registry census is exact: **57/57 model-facing read tools are registered and implemented**; the 56 generic canonical readers have **56/56 closed projections**; `read_admin_overview` uses its separate typed reader.
+3. Forum/Admin, hidden-content/Attention/Security, Users/authorization/measures, Complaints, ordinary Admin History, Owner private profile/History/Event log, all 12 measured Monitoring areas + Infrastructure placeholder, and Settings were checked as semantic families rather than representative files.
+4. Native pagination, cursor binding, hard caps/partial coverage, result/artifact limits and revalidation/status paths were traced. The current `createHyperdriveAuthorization` cache is request/operation-local in this integration because each execution/revalidation constructs a fresh canonical reader.
+5. Direct read evidence was rechecked, including complete `stage-c-contract.test.ts`, the relevant changed DB reader suites and the entire **2789-line** connected `tests/browser/forum-control/check.py`. Browser positive-reader coverage proves invocation/catalog coverage, but does not by itself prove semantic completeness of each projection.
+6. Same-class census was extended beyond the first omissions to identity, reasons, source/coverage, resource IDs, paging/partial semantics and protected/private fields.
+
+### Confirmed current-task findings
+
+#### WF7-B1-01 — REVALIDATED — Forum canonical author identity is truncated
+
+- `read_topic` receives native topic/post `authorId` but its closed projection keeps only author display/deleted state.
+- Protected `read_post_revisions` receives native `authorId`, `authorName` and optional `authorIdentityKind:"deleted"`, but the generic revision projection drops all three.
+- The existing public/Admin surface already uses this canonical Vico identity; it is required to bind observed content to an exact user without guessing by display name.
+- Hidden revision history is not the same class: its native protected reader intentionally does not expose author identity, so no extra finding is created there.
+
+#### WF7-B1-02 — REVALIDATED — targeted Owner authorization loses authority source
+
+- Native `resolveUser(userId)` returns trusted `authoritySource:"owner"` for the server-bound Owner.
+- The model projection drops it while still returning raw role/grants/overrides and catalog-wide effective permissions.
+- This hides the current authoritative reason for an otherwise contradictory raw/effective authorization state. Only the closed marker is required; no Owner binding value/provider/email is in scope.
+
+#### WF7-R1-03 — CONFIRMED current-task — Attention submitter/appellant canonical user ID is stripped
+
+- Native Help Attention cases carry both `submittedByUserId` and `submittedByName` for signal/appeal cases.
+- The ordinary Attention UI uses `submittedByUserId` to link that exact submitter/appellant to the canonical profile.
+- `read_attention_signals` projects only `submittedByName`; the current Stage-C contract test explicitly supplies `submittedByUserId` and expects it to be removed.
+- Protected Needs Attention is an explicit current read group and exact identity is already part of its native protected projection. This is not future groundwork.
+
+#### WF7-R1-04 — CONFIRMED current-task — full Admin History drops actor ID and persisted reason
+
+- Native `AdminHistoryEvent` contains `actorId`, `actorLabel`, typed change and optional persisted `reason`.
+- The ordinary protected Admin History UI renders exact `actorId` and `reason`.
+- `read_admin_history` maps only actor label + change/context and drops both `actorId` and `reason` before the closed projection.
+- `reason` is standalone canonical semantics for current operations such as Hide/Restore and AP-10; it is not duplicated by typed context. `actorId` disambiguates equal labels.
+- The current Stage-C test explicitly expects `reason` to be removed. Internal `operationId`/`fingerprint` remain excluded: they are not part of the ordinary protected History presentation and are not added by this finding.
+
+### Same-class non-findings / boundaries
+
+- `search_topics` native DTO itself exposes author name/deleted state but not author ID; this contour does not invent a richer model projection than the canonical native result.
+- Hidden-post revision reader intentionally lacks author identity; no model-layer omission.
+- Complaint reports/notes/context, pending appeals, Security events, Users, Measures and Owner History retain the canonical identities their native protected projections expose.
+- Complaint retained/hidden context is not a visibility bypass: `forum.complaint.review` is an independent protected complaint-evidence boundary in the current authorization contract.
+- Registration `updatedAt` is not required by the accepted Settings read contract, which explicitly requires both flags + version.
+- Admin Overview remains the separately specified minimal overview; full Admin History has its own reader, so Overview is not expanded by WF7-R1-04.
+- Exact measure detail deliberately returns a bounded 200-event excerpt with honest partial coverage; no accepted v1 requirement establishes an unbounded exact-detail timeline, and paginated Admin History remains separate.
+- Monitoring's generic dangerous-key filter contains `recent`, but current native monitor DTOs map internal recent SQL aggregates to permitted measured keys before flattening; no current semantic loss was established.
+- Current read permission cache lifetime was checked and is not cross-request stale in this integration.
+- No additional current-task read-plane defect was confirmed after the same-class census.
+- Confirmed future/Stage-6 correction findings in this contour: **0**.
+
+### Test freshness result for this contour
+
+Current green evidence is insufficient for the four findings above:
+- Stage-C explicitly protects the wrong omission for Forum `authorId`, Attention `submittedByUserId` and Admin History `reason`;
+- it does not require Owner `authoritySource`;
+- the connected browser suite positively invokes all canonical readers but does not assert those missing semantic fields.
+
+Any later correction package must therefore change both the production projections/schemas and the corresponding stale/missing tests. No correction is assigned yet because the full #399 review is still in progress.
+
+### Contour R1 verdict
+
+**Reads = COMPLETE / HOLD.** Four current-task findings are confirmed in the read plane: WF7-B1-01, WF7-B1-02, WF7-R1-03, WF7-R1-04.
+
+This is **not** a whole-#399 verdict. The next semantic contour is write planning/preflight/preparation/causal execution/receipt, reviewed from current contracts and source rather than inheriting the earlier Block-2 CLEAN claim. Correction handoff, independent review and coordinator runtime remain blocked until the entire #399 review is actually complete.
+
