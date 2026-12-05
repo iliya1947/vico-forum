@@ -22,6 +22,7 @@ Completed:
 - B6 Auth/session/Account/Settings chains — SOURCE PASS.
 - B7 public forum/personal/editor/Help — SOURCE PASS.
 - **B8 attachments/native resources/Blob lifetime — HOLD with 1 new confirmed current-task finding.**
+- **B9 Admin/authz/measures/complaints/Owner/negative states — SOURCE PASS.**
 
 Current finding set:
 - **B2-F01** — authored same-origin wildcard forum 404 URL bypasses the Pages address boundary.
@@ -39,12 +40,15 @@ B8 also confirmed:
 
 B8-F01 is the same lifetime class as R4-F04. The previous R4 correction/review narrowed the fix to draft refs and left published caching unchanged. Same-class census is now reference-kind × mode × lifecycle-transition, and the coordinator error is logged.
 
+B9 source review confirmed the current Admin, authorization, AP-10 measures, Complaints/Attention, exact-Owner profile/deactivation and all delivered Super-admin Monitoring/History boundaries against the current product contracts. No new current-task finding was confirmed. Stage-6 external infrastructure/Google/Owner-binding/runtime work was explicitly excluded as future scope, and the investigated natural-expiry measure-appeal status difference matches production raw-status semantics.
+
 Canonical records now include:
-- `stages/WHOLE-FEATURE-COORDINATOR-B8.md`.
+- `stages/WHOLE-FEATURE-COORDINATOR-B8.md`;
+- `stages/WHOLE-FEATURE-COORDINATOR-B9.md`.
 
 No correction is assigned yet. Mira continues all blocks and will hand one complete current-task correction package only after B13.
 
-Next review block: **B9 — Admin/authz/measures/complaints/Owner and negative states.**
+Next review block: **B10 — localization/translation/storage-failure fidelity.**
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
