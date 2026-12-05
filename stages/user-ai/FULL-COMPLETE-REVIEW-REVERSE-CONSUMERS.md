@@ -383,3 +383,79 @@ Module-private helpers cannot have cross-file consumers by TypeScript module sco
 - unmapped localization keys: 0
 - unmapped CSS classes: 0
 
+
+
+## 7. Cross-boundary DTO producer/consumer chains
+
+These chains cover structural DTO flow in addition to named-import census. A structural producer/consumer is recorded even when the consumer does not import the DTO type name.
+
+| Contract | Producer(s) | Transport / boundary | Production consumer(s) / storage |
+|---|---|---|---|
+| `ConsultantRequest` | `app/consultant/session-store.ts` `prepare()` creates the bounded request from current in-tab consultation/page/draft | `app/consultant/client.ts` serializes JSON to `/consultant`; `app/consultant/input.server.ts` parses/validates the HTTP body | `app/routes/consultant.ts` dispatches to `navigateConsultant` / `explainCurrentTopic`; discovery/placement/grounded helpers consume the bounded page/question. The store keeps only bounded in-tab turns/page/pending state. |
+| `ConsultantResult` / `ConsultantCard` / `ConsultantAnswer` | navigation/discovery/placement/grounded server modules and `app/routes/consultant.ts` assemble the response after currentness/output-boundary checks | private/no-store JSON response | `app/consultant/client.ts` strictly decodes catalog version, IDs, card shape, evidence, canonical hrefs and grounded sources; `panel.tsx` passes the decoded result to `session-store.append()` and renders only accepted state. |
+| `ConsultantIdentityObservation` | `app/routes/locale-boundary.tsx` loader structurally emits `{ binding, observation }` from canonical session binding plus a new observation UUID | React Router loader data | `LocaleBoundary` passes it to `ConsultantForumBoundary`; `panel.tsx` compares binding/observation with loader/header actor state and invalidates/suspends the in-tab store on change. |
+| `SearchRelatedAdmission` | `app/routes/search.tsx` loader constructs `{ actorId, binding }` only for signed-in bounded valid Search queries | Search loader data | `SearchView` passes it to `SearchRelatedResults`; `retrieval-view.tsx` rechecks header actor, locale-boundary actor/binding/observation and then POSTs a correlated private request. |
+| `SearchRelatedResponse` + `PublicRetrievalCard` | `app/routes/search-related.ts` builds current server cards and emits `{ query, cards }`; Help action builds the same public card shape inside `HelpSimilarQuestionsActionData.related` | private/no-store Search resource JSON; Help action data | Search: `decodeSearchRelated()` performs structural/card/link/evidence validation before `SearchRelatedResults` renders. Help: `useHelpRelatedFence` correlates requestId/actor/binding/locale/observation before `RelatedTopicCards` renders. |
+| `PublicRetrievalSource` | `db/forum-retrieval-source.ts` reads bounded canonical current public source/structure data | DB snapshot / repository service boundary | `db/forum-retrieval.ts` hydration/ranking, `db/forum-retrieval-index.ts` read/index document logic, `db/forum-output-snapshot.ts` final publicSources, `app/consultant/discovery.server.ts` current navigation evidence and grounded explanation current-source validation. |
+| `ProviderReservation` | `WorkersAiProvider.call()` computes account/occurrence/owner/turn/document/purpose/cost fields | `UserAiAdmission.reserve()` | `db/workers-ai-admission.ts` validates and transactionally records the reservation against `workers_ai_budget` / `workers_ai_attempts`. |
+| `UserAiAdmission` / `UserAiTurnState` | `db/workers-ai-admission.ts` implements `observeTurn/beginTurn/endTurn/reserve/startDispatch/complete` | request-local admission capability | `WorkersAiProvider` observes/begins/closes turns and reserves/arms/settles physical inference; `app/routes/consultant.ts` sees replay state through the provider and closes the request-side turn. |
+| `UserAiSourceProof` / `UserAiEgressRequirements` | query/document/generation callers supply source proof; provider accumulates disclosure/topic-create requirements | `WorkersAiProvider.call()` invokes the injected final egress fence immediately after durable dispatch authorization and before binding.run | `workers/user-ai.ts` injects `requestUserAiEgressFence`; `dependencies.server.ts` executes one fresh `ForumOutputBoundary` snapshot and rechecks disclosure, topic-create restriction and caller proof. |
+
+## 8. Database reader / writer / cleanup chains
+
+### Workers AI admission tables
+
+`workers_ai_budget` and `workers_ai_attempts` are not passive schema-only additions. Their runtime reader/writer is `db/workers-ai-admission.ts`:
+
+- account lock/day window initialization and reset: private `account(...)`;
+- stale provably-undispatched recovery: `recoverUndispatched(...)`;
+- replay/current turn read: `turnState(...)`, public `observeTurn(...)`;
+- turn writer lifecycle: `beginTurn(...)` -> `endTurn(...)` / `finishTurn(...)`;
+- inference reservation: `reserve(ProviderReservation)`;
+- physical-dispatch authority CAS: `startDispatch(...)`;
+- settlement/reconciliation: `complete(...)`;
+- bounded removal of completed expired attempt rows occurs in the account maintenance path while unresolved/armed rows remain fenced.
+
+The request-local production adapter `createHyperdriveUserAiAdmission(...)` opens the DB connection per operation and exposes exactly those methods to `WorkersAiProvider`. DDL/constraints/indexes are in `drizzle/0080_workers_ai_admission.sql`.
+
+### Forum retrieval index table
+
+`forum_retrieval_index` has two distinct consumer classes:
+
+1. **Production read-side consumers:** exported `readForumRetrievalSnapshot(...)` and `createForumFixtureSemanticLookup(...)` are imported by `db/hyperdrive-forum.ts`, which injects them into `ForumRetrievalService`. This is the runtime Search/Help/Consultant semantic read path when a query fixture/provider is present.
+2. **Writer/maintenance class:** exported `ForumRetrievalIndex` owns `backfill`, `claim`, `prepare`, `complete`, `fail/deferAdmission`, `drainOne`, `readCurrent`, `cleanup`, and `reconcile`. Exact-head consumer census found no production importer of this class. Its consumers are database/browser test/fixture code only on this frozen head. This is recorded as a factual no-production-caller result, not a defect/non-defect verdict.
+
+Canonical source mutations still have a production write-side invalidation consumer in migration `0079_forum_retrieval_index.sql`: triggers on `forum_topics`, `forum_posts`, and `forum_topic_tags` call `invalidate_forum_retrieval_source()`, advancing/resetting derived index state in the same DB mutation lifecycle. DDL/constraints/indexes and the invalidation function/triggers are therefore part of the reverse-consumer chain even without a production `ForumRetrievalIndex` maintenance caller.
+
+## 9. Production runtime composition / callers
+
+- `workers/app.ts` creates the canonical Hyperdrive Forum reader, retrieval admission/session-freshness functions, fresh authorization, final `ForumOutputBoundary`, Consultant dependencies, presentation gate, request-scoped User-AI provider, and request-scoped `ForumRetrievalService`.
+- `workers/user-ai.ts` creates `WorkersAiProvider` only for admitted signed-in POST requests with approved config, wiring `createHyperdriveUserAiAdmission`, fresh session/disclosure checks and the final egress fence.
+- `db/hyperdrive-forum.ts` creates `ForumRetrievalService` with canonical lexical readers and, only when an explicit retrieval query provider is supplied, semantic lookup/snapshot capabilities.
+- Resource routes `app/routes/consultant.ts` and `app/routes/search-related.ts`, plus Help action in `app/forum/actions.server.ts`, consume those request-scoped capabilities; ordinary Search loader remains the lexical producer.
+
+## 10. Explicit no-production-consumer verification
+
+The three `NO-PRODUCTION-CONSUMER` export rows were rechecked individually on exact #403:
+
+1. `app/consultant/session-store.ts::ConsultantStore` — no production import. `panel.tsx` imports/uses `createConsultantStore()` and relies on inferred return type; the exported alias itself is unused by production.
+2. `app/consultant/workers-ai-account.server.ts::createAccountTranslationProvider` — no production caller on the frozen head; the only non-declaration changed-file consumer is `tests/database/user-ai-u6-account.test.ts`.
+3. `db/forum-retrieval-index.ts::ForumRetrievalIndex` — no production importer; changed-file consumers are database/browser test/fixture code. The same module's separate read-side exports are production-consumed by `db/hyperdrive-forum.ts`.
+
+Absence of a production consumer is not classified here as a defect or non-defect.
+
+## Point-7 closure self-check
+
+The point-7 checklist is evaluated against the original plan, not against TypeScript/CI:
+
+- changed exported production surfaces: 196 unique producer+surface tuples, duplicates 0;
+- explicit existing/integration changed surfaces: 27;
+- unchanged legacy reverse consumers checked on exact #403, with current-main production drift proven zero from merge-base;
+- cross-boundary route/DTO client parsing, rendering and in-tab storage chains recorded above;
+- DB fields: 39/39 present in both runtime SQL consumers and migration definitions;
+- DB reader/writer/cleanup/invalidation chains recorded above;
+- runtime composition/callers recorded above;
+- localization keys: 47/47 production-mapped;
+- CSS classes participating in added selectors: 15/15 mapped, including legacy `markdown-editor` / `is-fullscreen`;
+- explicit no-production-consumer rows: 3/3 rechecked and retained as facts;
+- compile/CI status was not used as proof for any census row.
