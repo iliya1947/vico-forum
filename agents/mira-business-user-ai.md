@@ -2,13 +2,29 @@
 
 # Business-Мира — User AI
 
-## Active — Review 10 COMPLETE / HOLD / owner qualification pending
+## Active — strict full review from zero / point 6 active
 
-Business-Мира полностью перезапустила проверку #403 с нуля и завершила [FINAL-COORDINATOR-REVIEW-10](../stages/user-ai/FINAL-COORDINATOR-REVIEW-10.md) на exact **`5f4e93397137d3b892f757422d57e3c49a52df59`**. C1–C10 закрыты фактической проверкой; 139/139 cumulative changed paths учтены. Итог: **HOLD**, ровно три potential observations R10-P01/P02/P03. Ни одно Business-Мира самостоятельно defect/non-defect не объявляет.
+By direct owner instruction all previous coordinator/independent review results, SOURCE-CLEAN/PASS claims and old finding lists are excluded from the evidence base of the new #403 review. They may not close a point or narrow the search.
 
-Подготовлена обязательная [qualification request](../stages/user-ai/FINAL-COORDINATOR-REVIEW-10-QUALIFICATION-REQUEST.md) Business-Лёве. До его aggregate verdict implementation frozen; independent review, coordinator CI/acceptance и merge запрещены. Stage 6 inactive; Task #1/#3 separate.
+Frozen implementation target: #403 exact `5f4e93397137d3b892f757422d57e3c49a52df59`; current main at completion of points 1–5: `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
 
-Назначение владельца: координатор **задачи №2** из трёх направлений #300 — User AI.
+Strict execution rule: point N is completed 100% before point N+1; partial work continues on the same point. Findings never terminate a point. Business-Мира does not classify new observations defect/non-defect; mandatory qualification remains Business-Лёва.
+
+Completed new-review points:
+1. exact target/base/merge-base/current-main + full 107-commit/139-path inventory;
+2. current process rules read to actual end;
+3. current product/source-of-truth restored from zero;
+4. PLAN/REVIEW read fully and frozen into 158 atomic requirements;
+5. every 139/139 changed path content-inspected and entered into exhaustive factual inventory.
+
+Active point: **6 — read every changed production file completely to actual end**. Do not start point 7 until this is 100% complete.
+
+New review artifacts:
+- `stages/user-ai/FULL-COMPLETE-REVIEW-PLAN.md`
+- `stages/user-ai/FULL-COMPLETE-REVIEW-REQUIREMENTS.md`
+- `stages/user-ai/FULL-COMPLETE-REVIEW-PATH-INVENTORY.md`
+
+Independent review, coordinator CI/acceptance and merge remain blocked until their later gates in the new plan. Stage 6 inactive; Task #1/#3 separate.
 
 ## Не входит
 
