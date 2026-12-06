@@ -106,6 +106,9 @@ function base64url(bytes: Uint8Array): string {
 
 export interface GitHubInboxClient {
   publish(envelope: InboxEnvelope): Promise<string>;
+  /** Authenticate and validate the inbox without sending the request comment.
+   * Invoking the returned function crosses the potentially delivered boundary. */
+  prepareRequestPublication?(envelope: InboxEnvelope): Promise<() => Promise<string>>;
   /** A null result is not proof of absence or a licence to execute again. */
   find(envelope: InboxEnvelope, since: Date): Promise<string | null>;
   verify(commentId: string, envelope: InboxEnvelope): Promise<boolean>;
@@ -203,6 +206,17 @@ export function createGitHubInboxClient(binding: GitHubInboxBinding,
     return comment && serializeInboxEnvelope(comment.envelope) === serializeInboxEnvelope(envelope) ? comment.id : null;
   }
 
+  async function preparePublication(envelope: InboxEnvelope): Promise<() => Promise<string>> {
+    const body = serializeInboxEnvelope(envelope);
+    const bearer = await inboxToken();
+    return async () => {
+      const result = await api(issuePath(binding) + "/comments", bearer, 201, { body });
+      const id = matchingComment(result, envelope);
+      if (!id) throw new GitHubTransportUnavailable();
+      return id;
+    };
+  }
+
   return {
     ...(recovery ? { async dispatchRecovery(commentId: string) {
       if (!validId(commentId)) throw new InvalidTransportInput();
@@ -217,12 +231,11 @@ export function createGitHubInboxClient(binding: GitHubInboxBinding,
         throw new GitHubTransportUnavailable();
     } } : {}),
     async publish(envelope) {
-      const body = serializeInboxEnvelope(envelope);
-      const bearer = await inboxToken();
-      const result = await api(issuePath(binding) + "/comments", bearer, 201, { body });
-      const id = matchingComment(result, envelope);
-      if (!id) throw new GitHubTransportUnavailable();
-      return id;
+      return (await preparePublication(envelope))();
+    },
+    async prepareRequestPublication(envelope) {
+      if (envelope.kind !== "request") throw new InvalidTransportInput();
+      return preparePublication(envelope);
     },
     async find(envelope, since) {
       serializeInboxEnvelope(envelope);

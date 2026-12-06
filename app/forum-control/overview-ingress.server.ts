@@ -9,7 +9,9 @@ import { createAdminOverviewReader } from "./admin-overview.server";
 import { classifyReadFailure, createCanonicalReads, requiresReadProjectionRevalidation, revalidateReadResult, type ReadFailure, type ControlReadConfig } from "./canonical-reads.server";
 import { createPreflight } from "./preflight.server";
 import { isReadToolName } from "./read-tool-contract";
-import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, isTaskProgressObservation, type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress, type PlannedTarget } from "./request-store.server";
+import { PostgresOverviewRequests, RequestIdConflict, TopicFlagWriteRejected, isTaskProgressObservation,
+  requestPublicationReady, requestPublicationUnconfirmed, requestPublicationObserved,
+  type OverviewRequestRow, type OverviewOutcome, type WriteTerminalStatus, type TaskProgress, type PlannedTarget } from "./request-store.server";
 import { ensureReceiptComment, verifyRequestWebhook, type GitHubInboxBinding, type GitHubInboxClient } from "./github-transport.server";
 import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTransportUuid,
   inspectionOperation, isReadTransportRequest, readBoundedBody, forumControlRequestByteLimit, type InboxEnvelope } from "./transport-wire.server";
@@ -42,6 +44,12 @@ export interface OverviewIngressConfig extends Omit<ControlReadConfig, "ownerUse
 }
 function envelope(row: OverviewRequestRow, kind: InboxEnvelope["kind"]): InboxEnvelope {
   return { version: 1, kind, ref: kind === "request" ? row.requestRef : row.receiptRef, requestId: row.id };
+}
+function pendingRequestCode(row: OverviewRequestRow): string {
+  if (row.startedAt) return "started";
+  if (row.acceptedAt) return "accepted";
+  if (row.code === requestPublicationReady) return requestPublicationReady;
+  return row.code === requestPublicationObserved ? "registered" : requestPublicationUnconfirmed;
 }
 type Status = "pending" | "read-ok" | WriteTerminalStatus | "outcome-unknown" | "skipped";
 // Internal scalar classification; don't parse or copy the response body.
@@ -130,8 +138,56 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     }
   }
 
-  // All GitHub IO takes place after durable transaction acknowledgement.
-  // An ambiguous POST may be reconciled or republished using the SAME ref.
+  async function publishRequest(request: Request, row: OverviewRequestRow, grant: ForumControlGrant,
+    canonicalSubmission: boolean): Promise<void> {
+    if (isTaskProgressObservation(row) || row.acceptedAt || row.expired) return;
+    const message = envelope(row, "request");
+    const confirm = async (current: ForumControlGrant, previous: typeof requestPublicationUnconfirmed | null) => {
+      try { await storage(store => store.confirmRequestPublication(row.id, current, row.requestRef, previous)); }
+      catch (error) {
+        if (error instanceof ForumControlDenied) throw error;
+        // This marker is only an observation. A fresh status read may already
+        // see an acceptance or a receipt, even if recording the marker failed.
+      }
+    };
+    if (row.code === requestPublicationReady) {
+      if (!canonicalSubmission) return; // Aliases only observe their canonical request.
+      let send: () => Promise<string>;
+      try {
+        send = config.github.prepareRequestPublication
+          ? await config.github.prepareRequestPublication(message)
+          : () => config.github.publish(message);
+      } catch {
+        // No comment POST was invoked. The already durable readiness marker
+        // remains eligible for the same canonical request on retry.
+        return;
+      }
+      const current = await admit(request, row.commandId ? forumControlScopes.write : forumControlScopes.read);
+      if (current.id !== grant.id || current.userId !== grant.userId || current.sessionId !== grant.sessionId) throw new ForumControlDenied();
+      if (!await storage(store => store.reserveRequestPublication(row.id, current, row.requestRef))) return;
+
+      let published: string;
+      try { published = await send(); }
+      catch {
+        // Once the POST may have started, even a timeout, rejected response,
+        // malformed ACK or later bounded miss cannot authorize another send.
+        return;
+      }
+      if (published) await confirm(current, requestPublicationUnconfirmed);
+      return;
+    }
+    if (row.code === null || row.code === requestPublicationUnconfirmed) {
+      let found: string | null;
+      try { found = await config.github.find(message, row.createdAt); }
+      catch { return; }
+      // The adapter verifies exact App/envelope provenance; a bounded miss
+      // leaves the persisted state unchanged. It is not proof of non-delivery.
+      const previous = row.code;
+      if (found) await confirm(grant, previous);
+    }
+  }
+
+  // Receipt publication is not request delivery and cannot grant a claim.
   async function publishReceipt(row: OverviewRequestRow, grant: ForumControlGrant,
     scope: ForumControlScope = forumControlScopes.read): Promise<string | null> {
     const current = await storage(store => store.inspect(row.id, grant, scope === forumControlScopes.read, scope));
@@ -217,7 +273,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     }
     if (!row.finishedAt) return row.code === "write-unconfirmed"
       ? { status: "outcome-unknown", code: "write-unconfirmed" }
-      : { status: "pending", code: row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered" };
+      : { status: "pending", code: pendingRequestCode(row) };
     let commentId: string | null;
     try { commentId = await publishReceipt(row, grant, scope); }
     catch (error) {
@@ -330,7 +386,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       if (!progress) return reply(row.id, "stale", "task-progress-unavailable", statusOnly, undefined, row.tool);
       return taskProgress(request, progress, grant, input.arguments.cursor, row.id, statusOnly);
     }
-    if (!row.finishedAt) return reply(row.id, "pending", row.startedAt ? "started" : row.acceptedAt ? "accepted" : "registered", statusOnly, undefined, row.tool);
+    if (!row.finishedAt) return reply(row.id, "pending", pendingRequestCode(row), statusOnly, undefined, row.tool);
     let commentId: string | null;
     try { commentId = await publishReceipt(row, grant); }
     catch (error) {
@@ -476,20 +532,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
           if (!row.taskId) throw new Error("Invalid canonical task identity");
           registeredWrite = { id: row.id, taskId: row.taskId, commandId: row.commandId, tool: row.tool };
         }
-        if (!isTaskProgressObservation(row) && !row.acceptedAt && !row.expired) {
-          let deliveryFound = false;
-          try {
-            const message = envelope(row, "request");
-            // The acknowledged first insert grants one send. A replay can
-            // observe an existing comment; neither a bounded miss nor a lost
-            // acknowledgement grants a new send.
-            deliveryFound = row.firstDelivery ? !!await config.github.publish(message) : !!await config.github.find(message, row.createdAt);
-          } catch { /* Delivery may already exist; preserve uncertainty. */ }
-          if (!deliveryFound) return registeredWrite && requestedWrite
-            ? writeReply(registeredWrite, await withPlannedTarget(request, currentGrant, forumControlScopes.write,
-              requestedWrite, { status: "pending", code: "request-delivery-unconfirmed" }), false)
-            : reply(row.id, "pending", "request-delivery-unconfirmed", false, undefined, row.tool);
-        }
+        await publishRequest(request, row, currentGrant, row.id === input.requestId);
       } else {
         grant = await admit(request);
         const body = decodeTransportJson(await readBoundedBody(request, 4096));

@@ -107,11 +107,12 @@ export interface OverviewRequestRow {
   expired: boolean;
   receiptExpired: boolean;
 }
-type Registration = OverviewRequestRow & {
-  /** This acknowledged canonical insert alone owns initial publication.
-   * Existing rows and aliases have no permission to send another comment. */
-  firstDelivery: boolean;
-};
+// These outcome_code values describe transport only, before acceptance.
+// Legacy NULL is deliberately not proof that no comment was sent.
+export const requestPublicationReady = "request-delivery-not-sent";
+export const requestPublicationUnconfirmed = "request-delivery-unconfirmed";
+export const requestPublicationObserved = "request-delivery-observed";
+
 type RequestReplyLookup =
   | { kind: "request"; row: OverviewRequestRow }
   | { kind: "receipt-expired"; identity: { id: string; taskId: string; commandId: string; tool: WriteToolName } };
@@ -1108,7 +1109,7 @@ export class PostgresOverviewRequests {
 
   /** expected comes from authenticated provider introspection and the native
    * access-token/grant admission. Never construct it from the wire request. */
-  async register(request: ReadTransportRequest, expected: ForumControlGrant): Promise<Registration> {
+  async register(request: ReadTransportRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
     if (!isReadTransportRequest(request)) throw new ForumControlDenied();
     const digest = await readRequestDigest(request);
     return this.transaction(async () => {
@@ -1116,17 +1117,17 @@ export class PostgresOverviewRequests {
       await this.prune();
       // Freeze the observation kind under the same live grant lock as
       // command registration. Replays keep the original kind and digest.
-      const inserted = await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,outcome_code) " +
+      await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,outcome_code) " +
         "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb," +
         "case when $8='read_task_status' and exists(select 1 from forum_control_request where task_id=$10::uuid " +
-        "and command_id is not null and replay_of is null) then 'task-progress-observation' else null end " +
+        "and command_id is not null and replay_of is null) then 'task-progress-observation' else $11 end " +
         "from (select clock_timestamp() t) time on conflict(id) do nothing",
         [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId, grant.sessionId, digest, request.tool,
-          JSON.stringify(request.arguments), request.tool === "read_task_status" ? request.arguments.taskId : null]);
+          JSON.stringify(request.arguments), request.tool === "read_task_status" ? request.arguments.taskId : null, requestPublicationReady]);
       const row = await this.row(request.requestId, true);
       if (!row || !sameGrant(row, grant)) throw new ForumControlDenied();
       if (row.commandId || row.replayOf || row.digest !== digest) throw new RequestIdConflict();
-      return { ...row, firstDelivery: inserted.rowCount === 1 && !isTaskProgressObservation(row) };
+      return row;
     });
   }
 
@@ -1210,7 +1211,7 @@ export class PostgresOverviewRequests {
    * first request ID. A single task retains the Stage D commandId=taskId
    * convention; other steps allocate their own ID. Later transport UUIDs are aliases,
    * not deliveries or new attempts. */
-  async registerWrite(request: TopicFlagWriteRequest, expected: ForumControlGrant): Promise<Registration> {
+  async registerWrite(request: TopicFlagWriteRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
     if (!isTopicFlagWriteRequest(request)) throw new ForumControlDenied();
     const digest = await readRequestDigest(request);
     const step = request.arguments;
@@ -1225,10 +1226,9 @@ export class PostgresOverviewRequests {
         if (!canonical || !sameGrant(canonical, grant) ||
             !sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
         await this.admitCommandStatus(canonical, grant);
-        return { ...canonical, firstDelivery: false };
+        return canonical;
       }
       let canonical = await this.command(step);
-      let insertedHere = false;
       if (!canonical) {
         const saved = await this.readArtifact(step.taskId, grant);
         if (!saved || saved.tool !== "prepare_task") throw new TopicFlagWriteRejected("denied", "prepared-task-unavailable");
@@ -1245,12 +1245,11 @@ export class PostgresOverviewRequests {
         const moveVisibility = baseline && isMovePreparation(baseline) ? moveRequiresVisibility(manifest, step, baseline) : undefined;
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
         const attemptedTarget = await this.attemptedTarget(manifest, request, grant);
-        const inserted = await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
-          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
+        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode,outcome_code) " +
+          "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15,$16 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
           grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, attemptedTarget, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) }),
-          commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode]);
-        insertedHere = inserted.rowCount === 1;
+          commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode, requestPublicationReady]);
         canonical = await this.command(step);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
@@ -1267,8 +1266,34 @@ export class PostgresOverviewRequests {
         if (!alias || !sameGrant(alias, grant)) throw new ForumControlDenied();
         if (alias.digest !== digest || alias.replayOf !== canonical.id) throw new RequestIdConflict();
       } else if (canonical.digest !== digest) throw new RequestIdConflict();
-      return { ...canonical, firstDelivery: insertedHere && canonical.id === request.requestId };
+      return canonical;
     });
+  }
+
+  private async transitionRequestPublication(id: string, expected: ForumControlGrant, requestRef: string,
+    previous: string | null, next: string): Promise<boolean> {
+    return await this.withRequest(id, expected, async (row, grant) => {
+      if (row.code !== previous || row.requestRef !== requestRef || isTaskProgressObservation(row) ||
+          row.expired || row.acceptedAt || row.startedAt || row.finishedAt) return false;
+      if (row.commandId) await this.admitCommandStatus(row, grant);
+      const written = await this.db.query("update forum_control_request set outcome_code=$4 " +
+        "where id=$1 and request_ref=$2 and outcome_code is not distinct from $3 and replay_of is null and accepted_at is null " +
+        "and started_at is null and finished_at is null and expires_at>clock_timestamp() returning id",
+        [id, requestRef, previous, next]);
+      return written.rowCount === 1;
+    }, true) ?? false;
+  }
+
+  /** Acknowledge the irreversible reservation before invoking the comment POST.
+   * A crash or a lost commit ACK at this boundary is conservatively uncertain. */
+  reserveRequestPublication(id: string, expected: ForumControlGrant, requestRef: string): Promise<boolean> {
+    return this.transitionRequestPublication(id, expected, requestRef, requestPublicationReady, requestPublicationUnconfirmed);
+  }
+
+  /** Positive App comment evidence is observational, never a claim. */
+  confirmRequestPublication(id: string, expected: ForumControlGrant, requestRef: string,
+    previous: typeof requestPublicationUnconfirmed | null = requestPublicationUnconfirmed): Promise<boolean> {
+    return this.transitionRequestPublication(id, expected, requestRef, previous, requestPublicationObserved);
   }
 
   /** Called only after the raw webhook signature and all inbox identities have

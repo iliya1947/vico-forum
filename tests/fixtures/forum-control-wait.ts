@@ -1,5 +1,7 @@
-import { isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
-import { inspectionOperation, isRecord } from "../../app/forum-control/transport-wire.server";
+import { isTopicFlagWriteTool, type TopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
+import { matchesInputSchema } from "../../app/forum-control/read-tool-contract";
+import { exactKeys, inspectionOperation, isRecord, isTransportUuid } from "../../app/forum-control/transport-wire.server";
+import { plannedTargetSchema, plannedWriteObservationStatuses } from "../../app/forum-control/write-tool-contract";
 
 export class FixtureBudgetRefused extends Error {}
 class WaitDeadlineExceeded extends Error {}
@@ -48,6 +50,32 @@ export interface FixtureTransport {
   beforePoll?(): void;
 }
 
+function polledPlannedTarget(state: Result, requestId: string, tool: TopicFlagWriteTool, taskId: unknown, commandId: unknown) {
+  // Only the authenticated status observation for this write can supply a plan.
+  // It is not receipt evidence and must not be inferred from call arguments.
+  if (!isTransportUuid(requestId) || state.requestId !== requestId || !isTransportUuid(taskId) ||
+      state.taskId !== taskId || state.op !== tool ||
+      !plannedWriteObservationStatuses.some(status => status === state.status) ||
+      state.transport !== (state.status === "pending" || state.status === "outcome-unknown" ? state.status : "unavailable") ||
+      state.code === "receipt-expired" || typeof state.code !== "string" || !state.code.length || state.code.length > 128 ||
+      Object.hasOwn(state, "receipt") || Object.hasOwn(state, "taskProgress") ||
+      (Object.hasOwn(state, "commandId") && (!isTransportUuid(state.commandId) ||
+        (typeof commandId === "string" && state.commandId !== commandId)))) return;
+
+  const schema = plannedTargetSchema(tool);
+  const target = state.plannedTarget;
+  if ("oneOf" in schema && exactKeys(target, schema.oneOf[1].required) &&
+      target.kind === schema.oneOf[1].properties.kind.const && isTransportUuid(target.inspectionId)) {
+    return { kind: target.kind, inspectionId: target.inspectionId };
+  }
+  const known = "oneOf" in schema ? schema.oneOf[0] : schema;
+  if (!exactKeys(target, known.required) || target.kind !== known.properties.kind.const || typeof target.id !== "string") return;
+  const id = known.properties.id;
+  if ("const" in id ? target.id === id.const : matchesInputSchema(id, target.id)) {
+    return { kind: target.kind, id: target.id };
+  }
+}
+
 export async function observeConnectedStatus(transport: Pick<FixtureTransport, "status">, requestId: string): Promise<Result> {
   try { return await waitBudget().run(() => transport.status(requestId)); }
   catch (error) {
@@ -82,8 +110,14 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       await budget.run(() => new Promise<void>(resolve => setTimeout(resolve, 200)));
       transport.beforePoll?.();
       const state = await budget.run(() => transport.status(canonicalId));
-      const retry = !retriedDelivery && canonicalId === requestId &&
-        outcome.code === "request-delivery-unconfirmed" && state.status === "pending" && state.code === "registered";
+      // Only fresh positive no-send evidence can authorize one same-ID delivery
+      // retry. A missing acknowledgement or a registered row is not that proof.
+      const retry = !retriedDelivery && canonicalId === requestId && outcome.requestId === requestId &&
+        outcome.code === "request-delivery-not-sent" && state.requestId === requestId &&
+        state.status === "pending" && state.transport === "pending" && state.code === outcome.code &&
+        !Object.hasOwn(state, "receipt") && !Object.hasOwn(state, "taskProgress");
+      const plannedTarget = write && isRecord(args)
+        ? polledPlannedTarget(state, canonicalId, tool, args.taskId, outcome.commandId) : undefined;
       // Record the latest observed state BEFORE awaiting optional recovery
       // or same-ID delivery. Never discard it on an ambiguous timeout.
       outcome = isRecord(state.receipt) ? state.receipt
@@ -91,7 +125,7 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
           : { requestId: canonicalId, ...operation,
             ...(write && isRecord(args) ? { taskId: args.taskId,
               ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
-            status: state.status, code: state.code };
+            status: state.status, code: state.code, ...(plannedTarget ? { plannedTarget } : {}) };
       if (outcome.status !== "pending") return outcome;
       if (!recoveryAttempted && budget.elapsed() >= 2200 && (outcome.code === "registered" || outcome.code === "accepted")) {
         recoveryAttempted = true;
