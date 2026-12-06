@@ -1,6 +1,6 @@
 Этот файл хранит начало R9 по настоящим auth/session/account/Settings цепочкам на exact head.
 
-# R9 — в работе
+# R9 — COMPLETE / HOLD (3 findings)
 
 Target #373 `9206ffe586479c1149f4409e4222490507a78136`. Проверить все текущие реальные entrypoints и actor/outcome branches (session freshness, barriers, policy and lifecycle, own settings, Google stub, all accepted mail purposes, safe projections and failures). Учесть связанные source observations R4/R6/R7/R8, но не считать пройденные до этого контуры auth evidence. Без provider activation, эксплуатации уязвимости, вывода токенов, воспроизведения, CI или исправлений. Начать с полного каталога exact routes/actions.
 
@@ -19,7 +19,7 @@ Original auth API route `app/routes.ts:5` and exact user routes L37–48; P2 dis
 
 Свежий source finding в штатном guest password-reset. `credential-recovery-client.ts:17–22` различает unavailable (серверные 5xx/transport) и invalid. `reset-password.tsx:59–62` отображает для каждого non-ok исхода, кроме rate-limited, общий текст invalid credential. Таким образом серверный сбой выглядит как недействительное подтверждение. Это inherited shared UI по текущему исходнику; не утверждение, что #373 впервые ввёл его, и не подтверждённая ошибка production запуска. Критерий: отдельный переведённый текст для unavailable, корректная политика продолжения без потери контекста, invalid/expired отдельно от 429; source tests не заменяют browser oracle.
 
-### Open: представитель отказов для пяти auth mail/credential целей
+### Граница: представитель отказов для пяти auth mail/credential целей
 
 Не путать `mail-unavailable` с endpoint storage outage. Настоящая privacy-neutral команда может вернуть то же acknowledgement при отказе mail provider и не создать inbox item, как задумано. Но отдельные production-семейства умеют rate/unavailable outcomes; shipped P3 auth scenarios должны быть проверены на реальную достижимость этих эффектов. Собирать единый класс coverage gaps, не передавать по одному и не считать отсутствующий live vendor ошибкой. Existing change-password имеет локальную budget branch, не обобщать на все intent.
 
@@ -34,3 +34,6 @@ Source contract divergence. For same current, valid identity with an aged sessio
 ### Связанные границы не считаются новыми дефектами
 
 R7 clock F01 covers same frozen presence window and R7 F02 session age. R6 F05 already records stale mounted private form/data until refresh, without claiming new request admission. R8 source-only privacy read actor-state ordering difference: exact P2 repeats live scope after identity, production read checks existence; presentation and future policy review not proof of exploit or introduced pipeline regression. Preview direct `get-session` returns Better Auth-shaped synthetic session/user DTO; account UI only safe labels and metadata, no actual session value disclosed in this audit. Production credentials/transport and live provider acceptance not tested.
+
+
+Полная матрица текущих потоков, границы runtime и назначенные оставшиеся доказательства сведены в [R9-RESULT](R9-RESULT.md). R10 начат.
