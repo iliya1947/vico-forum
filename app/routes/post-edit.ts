@@ -7,9 +7,6 @@ import { forumTopicPath } from "../forum/paths";
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
-// This loader-only entry navigates to a document, rather than serving a file.
-export const handle = { documentNavigation: true };
-
 /** The legacy edit alias is private even when its target is missing. */
 export function headers({ parentHeaders }: HeadersArgs): Headers {
   const result = new Headers(parentHeaders);

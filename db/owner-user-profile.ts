@@ -42,11 +42,11 @@ export interface OwnerUserProfileQuery {
 export interface OwnerUserProfileReader {
   readTarget(query: OwnerUserProfileQuery): Promise<OwnerUserProfileSnapshot | null>;
 }
-export { InvalidOwnerProfileSessionCursorError } from "./owner-profile-errors";
-import { safeId, exactTimestamp, encodeBase64Url, parseOwnerProfileSessionCursor, type OwnerProfileSessionCursor } from "./owner-profile-session-cursor";
-export { parseOwnerProfileSessionCursor } from "./owner-profile-session-cursor";
+export class InvalidOwnerProfileSessionCursorError extends Error {
+  constructor() { super("Invalid Owner profile session cursor"); this.name = "InvalidOwnerProfileSessionCursorError"; }
+}
 
-
+type Cursor = { v: 1; resource: "profile-sessions"; targetId: string; at: string; id: string };
 type IdentityRow = {
   id: string; email: string; email_verified: boolean;
   created_at: Date; updated_at: Date; has_password: boolean; has_google: boolean;
@@ -57,12 +57,57 @@ type SessionRow = {
   user_agent: string | null; ip_address: string | null; active: boolean;
 };
 const PAGE_SIZE = 25;
+const EXACT_TIME = /^([1-9][0-9]{3})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-3]):([0-5][0-9]):([0-5][0-9])\.([0-9]{6})Z$/;
+
+function safeId(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 200 &&
+    ![...value].some(char => { const cp = char.codePointAt(0) ?? 0; return cp < 32 || cp === 127; });
+}
+function exactTimestamp(value: unknown): value is string {
+  if (typeof value !== "string" || !EXACT_TIME.test(value)) return false;
+  const millis = value.slice(0, 23) + "Z";
+  const date = new Date(millis);
+  return Number.isFinite(date.getTime()) && date.toISOString() === millis;
+}
+function encodeBase64Url(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function decodeBase64Url(value: string): string {
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  const binary = atob(padded);
+  return new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(binary, char => char.charCodeAt(0)));
+}
 function makeCursor(targetId: string, row: SessionRow): string {
   if (!safeId(targetId) || !safeId(row.id) || !exactTimestamp(row.created_at)) {
     throw new Error("Owner session source identity invariant failed");
   }
-  const cursor: OwnerProfileSessionCursor = { v: 1, resource: "profile-sessions", targetId, at: row.created_at, id: row.id };
+  const cursor: Cursor = { v: 1, resource: "profile-sessions", targetId, at: row.created_at, id: row.id };
   return "v1." + encodeBase64Url(JSON.stringify(cursor));
+}
+export function parseOwnerProfileSessionCursor(value: string | undefined, targetId: string): Cursor | null {
+  if (value === undefined) return null;
+  if (!safeId(targetId) || typeof value !== "string" || value.length < 4 || value.length > 1100 ||
+      !value.startsWith("v1.") || !/^[A-Za-z0-9_-]+$/.test(value.slice(3))) {
+    throw new InvalidOwnerProfileSessionCursorError();
+  }
+  try {
+    const json = decodeBase64Url(value.slice(3));
+    if (encodeBase64Url(json) !== value.slice(3)) throw new Error("Noncanonical cursor");
+    const obj: unknown = JSON.parse(json);
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw new Error("Invalid cursor");
+    const result = obj as Record<string, unknown>;
+    if (Object.keys(result).sort().join(",") !== "at,id,resource,targetId,v" ||
+        result.v !== 1 || result.resource !== "profile-sessions" ||
+        result.targetId !== targetId || !safeId(result.id) || !exactTimestamp(result.at)) {
+      throw new Error("Invalid cursor");
+    }
+    return result as Cursor;
+  } catch {
+    throw new InvalidOwnerProfileSessionCursorError();
+  }
 }
 function validDate(value: unknown): string {
   if (!(value instanceof Date) || !Number.isFinite(value.getTime())) {

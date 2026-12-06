@@ -10,7 +10,6 @@ import {
 import { useTranslation } from "react-i18next";
 
 import { ForumMarkdown, ForumInlineAttachmentProvider } from "./markdown";
-import type { PublishedAttachmentReference } from "./attachment-url";
 import {
   applyTextareaEdit,
   clearInlineMarkdownFormatting,
@@ -76,7 +75,7 @@ export interface MarkdownEditorProps {
   onPublicationReadyChange?: (ready: boolean) => void;
   actions?: ReactNode;
   existingInlineAttachments?: Array<{
-    id: string; fileName: string; byteSize: number; detectedType: string; reference: PublishedAttachmentReference;
+    id: string; fileName: string; byteSize: number; detectedType: string; url: string;
   }>;
 }
 

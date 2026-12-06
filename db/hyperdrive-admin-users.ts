@@ -2,8 +2,7 @@ import { PostgresAdminUsersReader, type AdminUsersReader } from "./admin-users";
 import { createWebPool, bestEffortDiscardClient, isPostgresConnectionTimeout, isPostgresQueryTimeout } from "./postgres-deadlines";
 import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
 
-import { AdminUsersUnavailableError } from "./admin-users-error";
-export { AdminUsersUnavailableError } from "./admin-users-error";
+export class AdminUsersUnavailableError extends Error {}
 
 export function createHyperdriveAdminUsers(connectionString: string): AdminUsersReader {
   return {

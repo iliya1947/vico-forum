@@ -7,8 +7,12 @@ import {
 import { DrizzleUserPrivacyRepository } from "./user-privacy";
 import { AccountStateUnavailableError } from "./account-state";
 
-import { UserPrivacyUnavailableError } from "./user-privacy-error";
-export { UserPrivacyUnavailableError } from "./user-privacy-error";
+export class UserPrivacyUnavailableError extends Error {
+  constructor(options?: ErrorOptions) {
+    super("Personal privacy storage unavailable", options);
+    this.name = "UserPrivacyUnavailableError";
+  }
+}
 
 export interface UserPrivacyCapability {
   read(actorId: string): Promise<boolean>;

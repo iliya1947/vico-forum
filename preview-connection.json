@@ -1,9 +1,0 @@
-{
-  "schemaVersion": 1,
-  "contractVersion": 1,
-  "product": {
-    "routes": "app/routes.ts",
-    "root": "app/root.tsx",
-    "styles": "app/styles.css"
-  }
-}

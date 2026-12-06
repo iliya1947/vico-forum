@@ -8,8 +8,7 @@ import {
   bestEffortDiscardClient, createWebClient, isPostgresConnectionTimeout, isPostgresQueryTimeout,
 } from "./postgres-deadlines";
 
-import { UserLocaleUnavailableError } from "./user-locale-error";
-export { UserLocaleUnavailableError } from "./user-locale-error";
+export class UserLocaleUnavailableError extends Error {}
 
 const dialect = new PgDialect();
 function unavailable(error: unknown): boolean {

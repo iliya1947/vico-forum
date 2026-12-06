@@ -4,8 +4,7 @@ import { isPostgresAvailabilityFailure } from "../app/localization/persistent-re
 import { PostgresOwnerUserProfile, type OwnerUserProfileReader } from "./owner-user-profile";
 import { PostgresOwnerUserHistory, type OwnerUserHistoryReader } from "./owner-user-history";
 
-export { OwnerProfileUnavailableError } from "./owner-profile-errors";
-import { OwnerProfileUnavailableError } from "./owner-profile-errors";
+export class OwnerProfileUnavailableError extends Error {}
 
 function isUnavailable(error: unknown): boolean {
   const seen = new Set<unknown>();

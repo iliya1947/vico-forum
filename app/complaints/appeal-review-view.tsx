@@ -4,7 +4,6 @@ import {useTranslation} from "react-i18next";
 import type {AppealReviewPage} from "../../db/complaint-appeal-read";
 import type {ReviewPages,ReviewPage,ReviewContextPost,ReviewFullPost} from "./review-contract";
 import {ForumShell} from "../forum/ui";
-import {ResourceDownloadLink} from "../forum/resource-download-link";
 import {appealFeedbackKey,type AppealCommandError} from "./appeal-feedback";
 
 export const appealReviewUrl=(locale:string,caseId:string,appealId:string)=>
@@ -78,7 +77,7 @@ export function ComplaintAppealReviewView({locale,result}:{locale:string;result:
     <Pagination base={base} kind="notes" value={item.notes} pages={pages}/>
    </section>
    <section><h2>{t("complaintReviewAttachments")}</h2>
-    <ul>{item.evidence.items.map(e=><li key={e.id}><ResourceDownloadLink href={base+"/evidence/"+encodeURIComponent(e.id)} fileName={e.fileName}/></li>)}</ul>
+    <ul>{item.evidence.items.map(e=><li key={e.id}><a href={base+"/evidence/"+encodeURIComponent(e.id)}>{e.fileName}</a></li>)}</ul>
     <Pagination base={base} kind="evidence" value={item.evidence} pages={pages}/>
    </section>
    <section><h2>{t("complaintReviewContext")}</h2>

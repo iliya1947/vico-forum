@@ -1,4 +1,3 @@
-import { browserAddress } from "../browser-address";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -11,7 +10,6 @@ import { TopicQuickActions } from "./quick-actions";
 import { MessageQuickActions } from "./message-quick-actions";
 import { TopicTitlePresentation, PostBodyPresentation } from "../forum/content-translation-view";
 import { ForumAttachmentDisplay } from "../forum/attachment-presentation";
-import { publishedAttachmentReference } from "../forum/attachment-url";
 import { ForumInlineAttachmentProvider } from "../forum/markdown";
 import { forumTopicPath, forumProfilePath } from "../forum/paths";
 
@@ -95,7 +93,7 @@ export function AdminTopicView({
               <header className="topic-message-author">
                 {post.id === original?.id ? <strong className="original-question-label">{t("originalQuestion")}</strong> : null}
                 {post.id === topic.bestAnswerPostId ? <strong className="best-answer-label">{t("bestAnswer")}</strong> : null}
-                <a className="topic-message-anchor" href={browserAddress().href(`${publicTopic}#post-${encodeURIComponent(post.id)}`)}>
+                <a className="topic-message-anchor" href={`${publicTopic}#post-${encodeURIComponent(post.id)}`}>
                   {t("postNumber", { number })}
                 </a>
                 <time dateTime={post.createdAt}>{timestamp(post.createdAt)}</time>
@@ -124,7 +122,7 @@ export function AdminTopicView({
                   ? <strong className="solution-moderation-badge is-needs-review">{t("helpSolutionNeedsReview")}</strong> : null}
                 {post.solutionModerationStatus === "outdated"
                   ? <strong className="solution-moderation-badge is-outdated">{t("helpSolutionOutdated")}</strong> : null}
-                <a className="topic-message-anchor" href={browserAddress().href(`${publicTopic}#post-${encodeURIComponent(post.id)}`)}>
+                <a className="topic-message-anchor" href={`${publicTopic}#post-${encodeURIComponent(post.id)}`}>
                   {t("postNumber", { number })}
                 </a>
                 <time dateTime={post.createdAt}>{timestamp(post.createdAt)}</time>
@@ -132,7 +130,7 @@ export function AdminTopicView({
               <div className="forum-post-content">
                 <ForumInlineAttachmentProvider attachments={post.attachments.map((attachment) => ({
                   ...attachment,
-                  reference: publishedAttachmentReference(post.id, attachment.id),
+                  url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
                 }))}>
                   <PostBodyPresentation presentation={presentation}/>
                 </ForumInlineAttachmentProvider>
@@ -150,7 +148,7 @@ export function AdminTopicView({
                 {post.attachments.length ? <div className="topic-message-attachments" aria-label={t("editorAttachments")}>
                   {post.attachments.map((attachment) => <ForumAttachmentDisplay
                     key={attachment.id} attachment={attachment}
-                    reference={publishedAttachmentReference(post.id, attachment.id)}
+                    url={`/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`}
                   />)}
                 </div> : null}
                 <MessageQuickActions locale={locale} topicId={topic.id} postId={post.id}

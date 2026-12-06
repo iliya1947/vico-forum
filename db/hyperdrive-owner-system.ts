@@ -11,8 +11,7 @@ import { PostgresOwnerNativeCurrent, type NativeCurrentState } from "./owner-nat
 import type { NativeMonitorArea } from "./owner-monitor-catalog";
 import {PostgresOwnerTaskMonitoring,type OwnerTaskCurrent} from "./owner-task-monitoring";
 
-import { OwnerSystemUnavailableError } from "./owner-system-error";
-export { OwnerSystemUnavailableError } from "./owner-system-error";
+export class OwnerSystemUnavailableError extends Error {}
 
 /** Exact-Owner-only SA02 reads; access control is enforced by each route before invoking them. */
 export interface OwnerSa02Monitoring {

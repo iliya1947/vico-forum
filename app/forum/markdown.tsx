@@ -7,16 +7,14 @@ import { remarkForumParagraphDirection, remarkForumStrikethrough } from "../mark
 import { remarkTableCellCode } from "./table-code";
 import { segmentTechnicalMarkdown, type MarkdownTable } from "./technical-markdown";
 import { isAttributedQuoteHeader } from "./quote-markdown";
-import { browserAddress } from "../browser-address";
 import { ForumQuotedBlock } from "./quote-presentation";
-import { useAttachmentUrl, type AttachmentReference } from "./attachment-url";
 
 export interface ForumInlineAttachment {
   id: string;
   fileName: string;
   byteSize: number;
   detectedType: string;
-  reference: AttachmentReference;
+  url: string;
 }
 
 const InlineAttachmentsContext = createContext<readonly ForumInlineAttachment[]>([]);
@@ -37,14 +35,12 @@ function forumUrlTransform(url: string, key: string): string {
 }
 
 export function ForumInlineImage({ src }: { src?: string }) {
-  const { t } = useTranslation("common");
   const attachments = useContext(InlineAttachmentsContext);
   const match = src ? inlineImageId.exec(src) : null;
-  const attachment = match ? attachments.find((item) => item.id === match[1]) : undefined;
-  const raster = !!attachment && rasterTypes.has(attachment.detectedType);
-  const inlineUrl = useAttachmentUrl(raster ? attachment!.reference : null, "inline");
-  if (!attachment || !raster) return null;
-  if (inlineUrl === null) return <span role="status">{attachment.fileName}: {t("editorAttachmentErrorUnavailable")}</span>;
+  if (!match) return null;
+  const attachment = attachments.find((item) => item.id === match[1]);
+  if (!attachment || !rasterTypes.has(attachment.detectedType)) return null;
+  const inlineUrl = attachment.url + "&view=inline";
   return <a href={inlineUrl} target="_blank" rel="noopener noreferrer"
     aria-label={attachment.fileName}>
     <img src={inlineUrl} alt={attachment.fileName} loading="lazy" decoding="async" />
@@ -321,12 +317,9 @@ const markdownComponents: Components = {
   h5: ({ children, dir }) => <h5 dir={dir === "ltr" || dir === "rtl" ? dir : "auto"}>{children}</h5>,
   h6: ({ children, dir }) => <h6 dir={dir === "ltr" || dir === "rtl" ? dir : "auto"}>{children}</h6>,
   img: ({ src }) => <ForumInlineImage src={src} />,
-  a: ({ children: linkChildren, href, title }) => {
-    // Authored URLs remain unchanged in storage; only native presentation
-    // crosses the active browser address boundary.
-    return <a href={href === undefined ? undefined : browserAddress().linkHref(href)} title={title}
-      rel="nofollow noopener noreferrer ugc" target="_blank">{linkChildren}</a>;
-  },
+  a: ({ children: linkChildren, href, title }) => (
+    <a href={href} title={title} rel="nofollow noopener noreferrer ugc" target="_blank">{linkChildren}</a>
+  ),
   pre: ({ children: preChildren }) => <>{preChildren}</>,
   code: ({ children: codeChildren, className, node }) => {
     const source = String(codeChildren);

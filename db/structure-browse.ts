@@ -1,4 +1,4 @@
-import { parseStructureCounter, StructureValidationError } from "./forum-structure-contract";
+import { parseStructureCounter, StructureValidationError } from "./forum-structure";
 
 export type StructureBrowseKind = "admin-categories" | "admin-sections" | "categories" | "sections";
 export interface StructureBrowseScope { kind: StructureBrowseKind; parent: string | null; search: string }

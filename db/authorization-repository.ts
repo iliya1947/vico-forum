@@ -27,14 +27,10 @@ export interface AuthorizationUserManagementState {
   elevatedRoleIds?: string[];
 }
 
-import {
-  AuthorizationForbiddenError, AuthorizationNotFoundError,
-  AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError,
-} from "./authorization-error";
-export {
-  AuthorizationForbiddenError, AuthorizationNotFoundError,
-  AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError,
-} from "./authorization-error";
+export class AuthorizationForbiddenError extends Error {}
+export class AuthorizationNotFoundError extends Error {}
+export class AuthorizationRoleAssignedError extends Error {}
+export class AuthorizationRoleSlugConflictError extends Error {}
 
 type Queryable = Pick<Pool | PoolClient, "query">;
 

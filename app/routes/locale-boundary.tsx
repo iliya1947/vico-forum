@@ -28,9 +28,9 @@ import { adminAccess } from "../admin/access";
 import {
   allowedAdminEntries, allowedAttentionEntries, type AdminEntryId, type AttentionEntryAccess,
 } from "../settings/workspace-access";
-import { AuthorizationUnavailableError } from "../../db/authorization-error";
+import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { forumReaderForRequest, ForumReaderConfigurationError } from "../forum/request-context";
-import { ForumStorageUnavailableError } from "../../db/forum-storage-error";
+import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 
 interface LocaleBoundaryArgs {
   request: Request;

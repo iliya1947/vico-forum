@@ -14,14 +14,10 @@ export interface RegistrationSettings extends RegistrationFlags {
 export interface RegistrationSettingsUpdate extends RegistrationFlags {
   expectedVersion: number;
 }
-import {
-  RegistrationSettingsForbiddenError, RegistrationSettingsConflictError,
-  RegistrationSettingsValidationError, RegistrationSettingsInvariantError,
-} from "./registration-settings-error";
-export {
-  RegistrationSettingsForbiddenError, RegistrationSettingsConflictError,
-  RegistrationSettingsValidationError, RegistrationSettingsInvariantError,
-} from "./registration-settings-error";
+export class RegistrationSettingsForbiddenError extends Error {}
+export class RegistrationSettingsConflictError extends Error {}
+export class RegistrationSettingsValidationError extends Error {}
+export class RegistrationSettingsInvariantError extends Error {}
 
 interface RegistrationRow {
   google_registration_enabled: boolean;

@@ -1,8 +1,7 @@
 import { PostgresAdminHistoryReader, type AdminHistoryReader } from "./admin-history";
 import { createWebPool, bestEffortDiscardClient, isPostgresConnectionTimeout, isPostgresQueryTimeout } from "./postgres-deadlines";
 import { isPostgresAvailabilityFailure } from "../app/localization/persistent-registry";
-import { AdminHistoryUnavailableError } from "./admin-history-error";
-export { AdminHistoryUnavailableError } from "./admin-history-error";
+export class AdminHistoryUnavailableError extends Error {}
 export function createHyperdriveAdminHistory(connectionString: string): AdminHistoryReader {
   return { async read(cursor, limit) {
     const pool = createWebPool(connectionString);
