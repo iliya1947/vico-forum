@@ -1,5 +1,6 @@
+import { createPreviewClock } from "./clock";
 import { safeMailAddress } from "../../auth/auth-mail-contract.server";
-import { createP2CredentialLifecycle } from "./credential-lifecycle";
+import { createP2CredentialLifecycle, previewAuthHttpFailure, type P2AuthFault } from "./credential-lifecycle";
 import { createP2AccountLifecycle } from "./account-lifecycle";
 import { authMailRuntimeContext, type AuthMailRuntime } from "../../auth/auth-mail.server";
 import { requestAttemptCollectorContext, withAttemptObservation } from "../../observability/attempt-collector.server";
@@ -8,13 +9,13 @@ import { createP2RequestMail } from "./request-mail";
 import { delayPreviewOperation, p2ProfileBaseline, type P2ScenarioProfile } from "./scenario-profile";
 import { ForumAttachmentStorageUnavailableError } from "../../../db/forum-attachment-errors";
 import { verificationMailDestination } from "../../auth/auth-mail-urls.server";
-import type { RouterContextProvider } from "react-router";
+import { matchPath, type RouterContextProvider } from "react-router";
 import type { AttachmentReference } from "../../forum/attachment-url";
 import {
-  AccountSecurityError, authSessionForRequest, type AuthRuntime, type AuthSession, type AuthSessionResolution,
+  AccountSecurityError, AuthSessionUnavailableError, authSessionForRequest, type AuthRuntime, type AuthSession, type AuthSessionResolution,
 } from "../../auth/request-context";
 import { initializeAuthContext } from "../../auth/session-context";
-import { createP2PublicReadContext } from "./public-read-context";
+import { createP2PublicReadContext, type P2ForumReadFault } from "./public-read-context";
 import { createP2ForumState } from "./forum-state";
 import { createP2OwnerHistory } from "./owner-history";
 import { createP2OwnerSystem } from "./owner-system";
@@ -26,7 +27,7 @@ import { createP2OwnerIntegrations } from "./owner-integrations";
 import { createP2OwnerOverview } from "./owner-overview";
 import { createP2OwnerNative } from "./owner-native";
 import { createP2OwnerFiles } from "./owner-files";
-import { createP2OwnerProfile } from "./owner-profile";
+import { createP2OwnerProfile, type P2OwnerProfileFault } from "./owner-profile";
 import { ownerProfileContext, ownerAccountLifecycleContext } from "../../profile/request-context";
 import type { AccountState } from "../../../db/account-state";
 import { createP2LocalizationState, type P2LocalizationScenario } from "./localization-state";
@@ -34,7 +35,7 @@ import {
   registryLoaderContext, uiTranslationStoreContext, contentTranslationPresentationContext,
   contentGenerationAdmissionContext, contentGenerationActionContext, contentGenerationStatusReaderContext, uiGenerationPolicyContext,
 } from "../../localization/request-context";
-import { createP2StructureCapabilities } from "./structure-state";
+import { createP2StructureCapabilities, type P2AdminForumFault } from "./structure-state";
 import { createP2HiddenQueue } from "./hidden-queue";
 import { adminForumContext } from "../../admin/forum.server";
 import { adminUsersContext } from "../../admin/users.server";
@@ -44,14 +45,14 @@ import { forumStructureWriterContext } from "../../admin/structure-actions.serve
 import { topicMoveWriterContext } from "../../forum/topic-move.server";
 import { hiddenQueueContext } from "../../admin/visibility-queue.server";
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
-import { createP2MeasureState } from "./measure-state";
+import { createP2MeasureState, type P2MeasureFault } from "./measure-state";
 import { createP2ComplaintsState, type P2ComplaintFault } from "./complaints-state";
 import { complaintSubmissionContext } from "../../complaints/request-context";
 import { complaintQueueContext } from "../../complaints/queue-context";
 import { complaintReviewContext } from "../../complaints/review-context";
 import { complaintAppealContext } from "../../complaints/appeal-context";
 import { userMeasureContext } from "../../measures/request-context";
-import { createP2ForumWriter } from "./forum-writer";
+import { createP2ForumWriter, type P2ForumWriteFault } from "./forum-writer";
 import { forumWriterContext } from "../../forum/request-context";
 import { forumAttachmentStoreContext, privateAttachmentBucketContext } from "../../forum/attachment-request-context";
 import { AccountInactiveError, AccountMissingError } from "../../../db/account-state-errors";
@@ -64,6 +65,26 @@ import { createP2SettingsState, type P2SettingsState } from "./settings-state";
 import { registrationSettingsContext } from "../../settings/request-context";
 import { userLocaleWriterContext } from "../../settings/user-locale-context";
 import { userPrivacyContext } from "../../settings/user-privacy-context";
+import { RegistrationSettingsUnavailableError } from "../../../db/registration-settings-error";
+import { UserPrivacyUnavailableError } from "../../../db/user-privacy-error";
+
+import { AuthorizationUnavailableError } from "../../../db/authorization-error";
+
+export type { P2AuthFault } from "./credential-lifecycle";
+export type P2AuthSessionProfile = P2ScenarioProfile & {
+  readonly authFault?: P2AuthFault;
+  readonly accountSession?: "not-fresh";
+  readonly forumReadFault?: P2ForumReadFault;
+  readonly forumWriteFault?: P2ForumWriteFault;
+  readonly adminForumFault?: P2AdminForumFault;
+  readonly measureFault?: P2MeasureFault;
+  readonly ownerProfileFault?: P2OwnerProfileFault;
+  readonly authorizationRead?: "unavailable";
+};
+
+const sessionLookupUnavailable = () => new Response("Service unavailable. Please try again.", {
+  status: 503, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
+});
 
 /**
  * Preview controller selects a fixture actor before request routing; incoming
@@ -158,6 +179,8 @@ export function createP2AuthRuntime(
   replaceBaselineState?: (state: AccountState) => void,
   replaceBaselineIdentity?: (identity: AuthSession["user"]) => void,
   deferGoogleRedirect = false,
+  authFault?: P2AuthFault,
+  clock: () => Date = createPreviewClock(baseline.referenceTime),
 ): P2AuthRuntime {
   let activeSession = sessionForActor(baseline, actor);
   // Registrations are transient to this preview flow; published seed users and
@@ -167,7 +190,6 @@ export function createP2AuthRuntime(
   }>();
   const verifiedEmails = new Set<string>();
   const verificationProofs = new Map<string, { token: string; userId: string; expiresAt: number }>();
-  const registeredSessions = new Map<string, AuthSession>();
   const emailAccount = (email: string) => rawAccounts().find(user => user.identity.email.toLowerCase() === email);
   const verified = (account: PreviewRawBaseline["users"][number]) => account.identity.emailVerified || verifiedEmails.has(account.identity.id);
   const eligible = (account: PreviewRawBaseline["users"][number] | undefined) =>
@@ -214,7 +236,11 @@ export function createP2AuthRuntime(
   const passwordChangeAttempts: number[] = [];
   // Revoke only from this preview controller; raw fixture sessions stay immutable.
   const revokedSessionIds = new Set<string>();
-  const current = () => activeSession;
+  const liveSession = (session: AuthSession, now: number) =>
+    !revokedSessionIds.has(session.session.id)
+    && session.session.createdAt.getTime() <= now
+    && session.session.expiresAt.getTime() > now;
+  const current = () => activeSession && liveSession(activeSession, clock().getTime()) ? activeSession : null;
   const establishedSessions = new Map<string, AuthSession["session"]>();
   if (activeSession) establishedSessions.set(activeSession.session.id, activeSession.session);
   function sessionRows(): PreviewRawBaseline["domains"]["sessions"] {
@@ -230,7 +256,7 @@ export function createP2AuthRuntime(
   const projectedSessions = new WeakMap<AuthSession, AuthSession>();
   const projectedCurrent = (): AuthSession | null => {
     const session = current();
-    if (!session || revokedSessionIds.has(session.session.id)) return null;
+    if (!session) return null;
     const account = rawAccounts().find(row => row.identity.id === session.user.id && row.state.status === "active");
     if (!account) return null;
     const identity = account.identity.email === session.user.email && verified(account) === session.user.emailVerified
@@ -264,11 +290,11 @@ export function createP2AuthRuntime(
         return account ? {user:account.identity,hasGoogle:account.methods.includes("google")} : undefined;
       },
       connect(id) { googleMethods.set(id,true); },
-    }, deferGoogleRedirect);
-  const freshSession = (session: AuthSession) => !revokedSessionIds.has(session.session.id)
-    && session.session.expiresAt > baseline.referenceTime
-    && session.session.createdAt <= baseline.referenceTime
-    && baseline.referenceTime.getTime() - session.session.createdAt.getTime() < 86_400_000;
+    }, deferGoogleRedirect, clock);
+  const freshSession = (session: AuthSession) => {
+    const now = clock().getTime();
+    return liveSession(session, now) && now - session.session.createdAt.getTime() < 86_400_000;
+  };
   function revokeOtherSessions(id: string, keepSessionId?: string) {
     for (const row of sessionRows()) {
       if (row.userId === id && row.id !== keepSessionId) {
@@ -294,7 +320,7 @@ export function createP2AuthRuntime(
       revokeOtherSessions(id,keepSessionId);
       accountLifecycle.invalidate(id);
     },
-  });
+  }, authFault);
   const accountLifecycle = createP2AccountLifecycle({
     current: projectedCurrent,
     byId: id => rawAccounts().find(row => row.identity.id === id),
@@ -318,8 +344,8 @@ export function createP2AuthRuntime(
       if (activeSession?.user.id === id) activeSession = {...activeSession,user:identity};
     },
     unlinkGoogle(id) { googleMethods.set(id,false); },
-  });
-  const security = createP2AccountSecurityRuntime(baseline, projectedCurrent, userId =>
+  }, authFault);
+  const accountSecurity = createP2AccountSecurityRuntime(baseline, projectedCurrent, userId =>
     rawAccounts().find(row => row.identity.id === userId), {
     passwordFor: (userId) => {
       return rawAccounts().find(item => item.identity.id === userId)?.credentialPassword ?? null;
@@ -342,7 +368,24 @@ export function createP2AuthRuntime(
       }
       passwordChangeAttempts.push(now);
     },
-  }, revokedSessionIds, accountLifecycle.pendingFor, sessionRows);
+  }, revokedSessionIds, accountLifecycle.pendingFor, sessionRows, clock);
+
+  function failAccountSecurity(operation: "account-security-read" | "account-security-write", identity: Parameters<typeof accountSecurity.read>[1]) {
+    if (authFault?.operation !== operation) return;
+    const selected = projectedCurrent();
+    if (!selected) throw new AccountSecurityError("unauthenticated");
+    if (selected.user.id !== identity.userId || selected.session.id !== identity.sessionId) {
+      throw new AccountSecurityError("account-changed");
+    }
+    throw new AccountSecurityError("unavailable");
+  }
+  const security: typeof accountSecurity = authFault?.operation === "account-security-read"
+    || authFault?.operation === "account-security-write" ? {
+      async read(...args) { failAccountSecurity("account-security-read", args[1]); return accountSecurity.read(...args); },
+      async changePassword(...args) { failAccountSecurity("account-security-write", args[1]); return accountSecurity.changePassword(...args); },
+      async revokeOneOther(...args) { failAccountSecurity("account-security-write", args[1]); return accountSecurity.revokeOneOther(...args); },
+      async revokeAllOthers(...args) { failAccountSecurity("account-security-write", args[1]); return accountSecurity.revokeAllOthers(...args); },
+    } : accountSecurity;
 
   return {
     security,
@@ -392,6 +435,7 @@ export function createP2AuthRuntime(
     },
     async getSession(headers: Headers): Promise<AuthSessionResolution> {
       void headers; // Only the trusted preview actor is authoritative.
+      if (authFault?.operation === "session-lookup") throw new AuthSessionUnavailableError();
       return { session: projectedCurrent(), headers: new Headers() };
     },
     async handle(request: Request, mail?: AuthMailRuntime, observeRegistrationDenied?: () => void): Promise<Response> {
@@ -408,6 +452,7 @@ export function createP2AuthRuntime(
             status: 405, headers: { ...authResponseHeaders, Allow: "GET" },
           });
         }
+        if (authFault?.operation === "session-lookup") return sessionLookupUnavailable();
         // Better Auth 1.7.7 exposes { session, user } or JSON null; no wrapper.
         const session = projectedCurrent();
         return new Response(JSON.stringify(session), { headers: authResponseHeaders });
@@ -464,6 +509,7 @@ export function createP2AuthRuntime(
             unauthenticated: ["UNAUTHORIZED", 401],
             "account-changed": ["UNAUTHORIZED", 401],
             "rate-limited": ["RATE_LIMITED", 429],
+            unavailable: ["SERVICE_UNAVAILABLE", 503],
           } as const;
           if (!(error.code in codes)) throw error;
           const [code, status] = codes[error.code as keyof typeof codes];
@@ -510,10 +556,14 @@ export function createP2AuthRuntime(
           let destination: ReturnType<typeof verificationMailDestination>;
           try { destination = verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
           catch { return reply({ code: "INVALID_CALLBACK_URL" }, 400); }
+          const blocked = previewAuthHttpFailure(authFault, "send-verification-email");
+          if (blocked) return blocked;
           await issueVerification(body.email.toLowerCase(), destination, mail);
           return reply({ status: true });
         }
         if (Object.keys(body).length !== 1 || typeof body.token !== "string") return reply({ code: "INVALID_TOKEN" }, 400);
+        const blocked = previewAuthHttpFailure(authFault, inspect ? "inspect-email-verification" : "verify-email");
+        if (blocked) return blocked;
         const match = liveProof(body.token);
         if (!match) return reply({ code: "INVALID_TOKEN" }, 400);
         if (!inspect) {
@@ -588,6 +638,8 @@ export function createP2AuthRuntime(
         let destination: ReturnType<typeof verificationMailDestination>;
         try { destination = verificationMailDestination(body.callbackURL as string | undefined, url.origin); }
         catch { return new Response(JSON.stringify({ code: "INVALID_CALLBACK_URL" }), { status: 400, headers: authResponseHeaders }); }
+        const blocked = previewAuthHttpFailure(authFault, "sign-up/email");
+        if (blocked) return blocked;
         const email = body.email.toLowerCase();
         const acknowledge = () => new Response(JSON.stringify({ status: true, token: null }), {
           headers: { ...authResponseHeaders, "Referrer-Policy": "no-referrer" },
@@ -677,6 +729,8 @@ export function createP2AuthRuntime(
             status: 400, headers: authResponseHeaders,
           });
         }
+        const blocked = previewAuthHttpFailure(authFault, "sign-in/email");
+        if (blocked) return blocked;
         const normalizedEmail = body.email.toLowerCase();
         const created = registered.get(normalizedEmail);
         const account = emailAccount(normalizedEmail);
@@ -690,43 +744,19 @@ export function createP2AuthRuntime(
         if (!verified(account)) return new Response(JSON.stringify({ code: "EMAIL_NOT_VERIFIED", message: "Email not verified" }), {
           status: 403, headers: authResponseHeaders,
         });
-        let resolved: AuthSession | null;
-        if (created) {
-          const id = account.identity.id;
-          let session = registeredSessions.get(id);
-          if (!session || revokedSessionIds.has(session.session.id) || establishedSessions.has(session.session.id)) {
-            const sessionId = session ? "preview-session-" + crypto.randomUUID()
-              : id.replace("preview-registered-", "preview-registered-session-");
-            const now = new Date(baseline.referenceTime);
-            session = { user: { ...account.identity, emailVerified: true }, session: {
-              id: sessionId, token: "p2-internal-only:" + sessionId, userId: id,
-              createdAt: new Date(now), updatedAt: new Date(now), expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
-            } };
-            registeredSessions.set(id, session);
-          }
-          resolved = {...session,user:{...account.identity,emailVerified:true}};
-        } else {
-          const session = baseline.users.some(row => row.identity.id === account.identity.id)
-            ? sessionForUser(baseline, account.identity.id) : null;
-          if (session && !revokedSessionIds.has(session.session.id) && !establishedSessions.has(session.session.id)) {
-            resolved = { ...session, user: { ...account.identity, emailVerified: true } };
-          } else {
-            const id = "preview-session-" + crypto.randomUUID();
-            const now = new Date(baseline.referenceTime);
-            resolved = { user: { ...account.identity, emailVerified: true }, session: {
-              id, token: "p2-internal-only:" + id, userId: account.identity.id,
-              createdAt: now, updatedAt: now, expiresAt: new Date(now.getTime() + 7 * 86_400_000),
-            } };
-          }
-        }
-        if (!resolved) {
-          return new Response(JSON.stringify({ code: "FAILED_TO_CREATE_SESSION" }), {
-            status: 401, headers: authResponseHeaders,
-          });
-        }
-        // Each subsequent login gets a distinct local session. Revoked
-        // fixture sessions must not regain authority through a new sign-in.
-        activeSession = { ...resolved };
+        // A fresh sign-in issues a session now, never borrows the seeded
+        // controller session's age or expiry. Preserve the first registered
+        // session's deterministic fixture ID, then use distinct IDs.
+        const userId = account.identity.id;
+        const firstRegisteredId = created ? userId.replace("preview-registered-", "preview-registered-session-") : null;
+        const id = firstRegisteredId && !establishedSessions.has(firstRegisteredId)
+          ? firstRegisteredId : "preview-session-" + crypto.randomUUID();
+        const now = clock();
+        const resolved: AuthSession = { user: { ...account.identity, emailVerified: true }, session: {
+          id, token: "p2-internal-only:" + id, userId,
+          createdAt: now, updatedAt: new Date(now), expiresAt: new Date(now.getTime() + 7 * 86_400_000),
+        } };
+        activeSession = resolved;
         establishedSessions.set(resolved.session.id, resolved.session);
         const headers = new Headers(authResponseHeaders);
         headers.append("Set-Cookie", "better-auth.session_token="
@@ -803,15 +833,32 @@ export function createP2AuthSessionFlow(
   baseline: PreviewRawBaseline, actor: PreviewActor, googleScenario: P2GoogleScenario = "existing",
   complaintFault?: P2ComplaintFault,
   localizationScenario: P2LocalizationScenario = "baseline",
-  profile: P2ScenarioProfile = {},
+  profile: P2AuthSessionProfile = {},
   onAcceptedMail?: Parameters<typeof createP2RequestMail>[3],
 ) {
   baseline = p2ProfileBaseline(baseline, profile);
   const mailScenario = profile.mail ?? "disabled", attachmentScenario = profile.attachments;
+  if (profile.accountSession === "not-fresh") {
+    // Preserve the selected live session's identity and expiry. Derive its age
+    // from the fixture clock so the actual freshness checks, not a fake DTO,
+    // produce the Account/Security denial.
+    const selected = sessionForActor(baseline, actor);
+    if (selected) baseline = {
+      ...baseline,
+      domains: {
+        ...baseline.domains,
+        sessions: baseline.domains.sessions.map(row =>
+          row.id === selected.session.id
+            ? { ...row, issuedAt: new Date(baseline.referenceTime.getTime() - 2 * 86_400_000) }
+            : row),
+      },
+    };
+  }
   // Each controller owns its account records; no mutation of the caller's seed.
   const users = baseline.users.map(row => ({ ...row }));
   baseline = { ...baseline, users };
-  const settings = createP2SettingsState(baseline);
+  const clock = createPreviewClock(baseline.referenceTime);
+  const settings = createP2SettingsState(baseline, clock);
   const runtime = createP2AuthRuntime(baseline, actor, googleScenario, settings, state => {
     const index = users.findIndex(row => row.identity.id === state.userId);
     if (index < 0) throw new AccountMissingError();
@@ -820,14 +867,14 @@ export function createP2AuthSessionFlow(
     const index = users.findIndex(row => row.identity.id === identity.id);
     if (index < 0) throw new AccountMissingError();
     users[index] = {...users[index]!,identity};
-  }, profile.deferGoogleRedirect === true);
+  }, profile.deferGoogleRedirect === true, profile.authFault, clock);
   const authorizationState = createP2AuthorizationState(baseline);
   const forum = createP2ForumState(baseline, () => runtime.transientForumUsers(),
-    id => runtime.previewAccounts().find(row => row.identity.id === id)?.state);
+    id => runtime.previewAccounts().find(row => row.identity.id === id)?.state, clock);
   const ownerHistory = createP2OwnerHistory(forum);
   const ownerSystem = createP2OwnerSystem(forum, settings, ownerHistory, runtime);
   const attachments = forum.attachments;
-  const measures = createP2MeasureState(forum, authorizationState.rawPermissions);
+  const measures = createP2MeasureState(forum, authorizationState.rawPermissions, profile.measureFault);
   const complaints = createP2ComplaintsState(forum, complaintFault);
   ownerHistory.bindNativeSources(measures, complaints);
   const localization = createP2LocalizationState(forum, localizationScenario);
@@ -842,7 +889,7 @@ export function createP2AuthSessionFlow(
   }
   async function createRequestContext(request: Request, suppliedContext?: RouterContextProvider): Promise<P2SessionReadContext> {
       const authorization = createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(), authorizationState);
-      const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable", suppliedContext);
+      const context = createP2PublicReadContext(baseline, settings, forum, authorization, localizationScenario === "registry-unavailable", suppliedContext, profile.forumReadFault);
       context.set(authorizationOwnerContext, baseline.ownerUserId);
       context.set(ownerSystemMonitoringContext, ownerSystem);
       context.set(ownerSa02MonitoringContext, ownerSystem);
@@ -864,10 +911,25 @@ export function createP2AuthSessionFlow(
         // reads include registered identities even after sign-out or actor switch.
         const session = authSessionForRequest(context);
         const currentActor = () => session && runtime.isCurrentAuthorizationSession(session) ? session.user.id : null;
-        context.set(authorizationContext,
-          createP2AuthorizationReadCapability(baseline, () => runtime.transientAuthorizationUsers(),
-            authorizationState, currentActor, measures.isRestricted, forum.recordHistory));
-        const ownerProfile = createP2OwnerProfile(forum, settings, runtime, ownerHistory, currentActor);
+        const requestAuthorization = createP2AuthorizationReadCapability(
+          baseline, () => runtime.transientAuthorizationUsers(),
+          authorizationState, currentActor, measures.isRestricted, forum.recordHistory, profile.authorizationRead);
+        // This settings loader consumes authorization, not a preferences
+        // repository. Leave other request paths and permission handles intact.
+        const administratorPreferencesUnavailable =
+          profile.authFault?.operation === "administrator-preferences-read"
+          && matchPath("/:locale/settings/administrator", new URL(request.url).pathname) !== null;
+        context.set(authorizationContext, administratorPreferencesUnavailable ? {
+          ...requestAuthorization,
+          forUser(id) {
+            const resolver = requestAuthorization.forUser(id);
+            return id === currentActor() ? {
+              ...resolver,
+              async has() { throw new AuthorizationUnavailableError(); },
+            } : resolver;
+          },
+        } : requestAuthorization);
+        const ownerProfile = createP2OwnerProfile(forum, settings, runtime, ownerHistory, currentActor, profile.ownerProfileFault);
         context.set(ownerProfileContext, ownerProfile);
         context.set(ownerAccountLifecycleContext, ownerProfile);
         const admit = (id: string, restriction?: UserMeasureRestrictionId) => {
@@ -893,7 +955,7 @@ export function createP2AuthSessionFlow(
         // Enabled preview generation makes the otherwise dormant topic-loader
         // status dependency mandatory; production Worker still leaves generation disabled.
         context.set(contentGenerationStatusReaderContext, localizationCapabilities.statusReader);
-        const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit, currentActor);
+        const structure = createP2StructureCapabilities(forum, context.get(authorizationContext), admit, currentActor, profile.adminForumFault);
         context.set(adminForumContext, structure.adminForum);
         context.set(adminUsersContext, structure.adminUsers);
         context.set(adminHistoryContext, structure.adminHistory);
@@ -909,10 +971,30 @@ export function createP2AuthSessionFlow(
         context.set(complaintAppealContext, complaintCapabilities.appeal);
         const capabilities = settings.forRequest(currentActor,
           id => runtime.transientAuthorizationUsers().some(user => user.id === id), forum.recordHistory);
-        context.set(registrationSettingsContext, capabilities.registrationSettings);
+        const operation = profile.authFault?.operation;
+        context.set(registrationSettingsContext, operation === "registration-settings-read"
+          || operation === "registration-settings-write" ? {
+          async read() {
+            if (operation === "registration-settings-read") throw new RegistrationSettingsUnavailableError();
+            return capabilities.registrationSettings.read();
+          },
+          async update(...args) {
+            if (operation === "registration-settings-write") throw new RegistrationSettingsUnavailableError();
+            return capabilities.registrationSettings.update(...args);
+          },
+        } : capabilities.registrationSettings);
         context.set(userLocaleWriterContext, capabilities.userLocaleWriter);
-        context.set(userPrivacyContext, capabilities.userPrivacy);
-        context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence, complaints.isParticipant, context.get(authorizationContext), measures.assertRestriction, profile.publication));
+        context.set(userPrivacyContext, operation === "privacy-read" || operation === "privacy-write" ? {
+          async read(...args) {
+            if (operation === "privacy-read") throw new UserPrivacyUnavailableError();
+            return capabilities.userPrivacy.read(...args);
+          },
+          async save(...args) {
+            if (operation === "privacy-write") throw new UserPrivacyUnavailableError();
+            return capabilities.userPrivacy.save(...args);
+          },
+        } : capabilities.userPrivacy);
+        context.set(forumWriterContext, createP2ForumWriter(forum, currentActor, assertActive, capabilities.recordPresence, complaints.isParticipant, context.get(authorizationContext), measures.assertRestriction, profile.publication, profile.forumWriteFault));
         const attachmentCapabilities = attachments.forRequest(currentActor, assertActive, measures.assertRestriction);
         const store = attachmentCapabilities.store;
         context.set(forumAttachmentStoreContext, {
@@ -940,11 +1022,13 @@ export function createP2AuthSessionFlow(
         return { context, authHeaders, attempts: attempts.snapshot, finalize: attempts.finalize };
       } catch (error) {
         await attempts.finalize();
+        if (error instanceof AuthSessionUnavailableError) throw sessionLookupUnavailable();
         throw error;
       }
   }
   return {
     runtime, createRequestContext,
+    subscribePublishedRetirement: attachments.subscribePublishedRetirement,
     readAttachmentAsset(reference: AttachmentReference) {
       if (attachmentScenario === "bucket-unavailable" || attachmentScenario === "storage-unavailable") return null;
       return attachments.presentationAsset(reference, runtime.presentationActorId());

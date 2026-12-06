@@ -1,3 +1,4 @@
+import { ForumStorageUnavailableError } from "../../../db/forum-storage-error";
 import { RouterContextProvider } from "react-router";
 import type { ForumReader, ForumNotificationSummary, ForumReplyNotificationSummary, ForumTopicPage } from "../../../db/forum-repository";
 import type { AuthorizationCapability } from "../../../db/authorization-service";
@@ -13,6 +14,11 @@ import { createP2HelpReader, type HelpReader } from "./help-reader";
 
 type Settings = Pick<P2SettingsState, "readPresence" | "showOnline">;
 type OrdinaryReader = Omit<ForumReader, keyof HelpReader>;
+// One typed representative capability per selected failure, never a route override.
+export type P2ForumReadFault = "readHomepage" | "readTopicWatch" | "readTopicBlockedAuthors"
+  | "readOnlinePresence" | "readNotifications" | "readProfile" | "searchMentionableUsers"
+  | "searchHelpSolutionsSimilar" | "readHelpSignal";
+
 
 function keyset<T extends { id: string }>(rows: T[], date: (item: T) => Date,
   before?: { createdAt: Date; targetId: string }) {
@@ -25,7 +31,11 @@ function keyset<T extends { id: string }>(rows: T[], date: (item: T) => Date,
 }
 
 export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Settings,
-  state: P2ForumState = createP2ForumState(baseline), authorization?: AuthorizationCapability): ForumReader {
+  state: P2ForumState = createP2ForumState(baseline), authorization?: AuthorizationCapability,
+  fault?: P2ForumReadFault): ForumReader {
+  const requireStorage = (operation: P2ForumReadFault) => {
+    if (fault === operation) throw new ForumStorageUnavailableError();
+  };
   const topics = () => [...state.topics.values()].filter(row => !row.hidden);
   const order = (a: { sortPosition: string }, b: { sortPosition: string }) => BigInt(a.sortPosition) < BigInt(b.sortPosition) ? -1 : BigInt(a.sortPosition) > BigInt(b.sortPosition) ? 1 : 0;
   const ordinarySections = () => state.sections.filter(row => row.id !== HELP_SOLUTIONS_SERVICE_SECTION_ID)
@@ -62,6 +72,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
       return { categories: state.categories.length, sections: ordinarySections().length, topics: state.topics.size, posts: state.posts.size };
     },
     async readHomepage() {
+      requireStorage("readHomepage");
       return categoryOrder().map(row => {
         const sections = ordinarySections().filter(section => section.categoryId === row.id).map(section => ({
           id: section.id, name: section.name, topicCount: inSection(section.id).length,
@@ -82,7 +93,8 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
           postCount: related.reduce((sum, topic) => sum + state.visibleThread(topic.id).length, 0),
           latestTopics: [...related].sort(activityOrder).slice(0, 6).map(sectionSummary),
           pinnedTopics: related.filter(topic => topic.isPinned).sort((a, b) =>
-            (b.pinnedAt?.getTime() ?? 0) - (a.pinnedAt?.getTime() ?? 0) || activityOrder(a, b))
+            (b.pinnedAt?.getTime() ?? 0) - (a.pinnedAt?.getTime() ?? 0)
+            || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0))
             .slice(0, pinnedTopicsPerSection).map(sectionSummary) };
       }) };
     },
@@ -132,7 +144,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
         }));
     },
     async readTopicPinState(id) { return state.visibleTopic(id)?.isPinned ?? false; },
-    async readPopular(referenceTime = baseline.referenceTime, limit = 10) {
+    async readPopular(referenceTime = state.clock(), limit = 10) {
       const rank = (days: number) => topics().flatMap(row => {
         const related = state.visibleThread(row.id).filter(post => post.createdAt.getTime() >= referenceTime.getTime() - days * 86400000);
         return related.length ? [{ ...basic(row), activityCount: related.length, latestActivityAt: related.at(-1)!.createdAt }] : [];
@@ -164,6 +176,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
         .map(({ row }) => ({ ...publicFields(row), sourceLocale: row.sourceLocale, activityAt: state.activity(row) }));
     },
     async readProfile(id) {
+      requireStorage("readProfile");
       const user = state.user(id);
       if (!user) return undefined;
       const identity = state.publicUser(id);
@@ -178,8 +191,10 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
         ...(identity.kind === "deleted" ? { identityKind: "deleted" as const } : {}) };
     },
     async readOnlinePresence() {
+      requireStorage("readOnlinePresence");
+      const cutoff = state.clock().getTime() - 5 * 60000;
       const rows = (settings?.readPresence() ?? baseline.domains.presence)
-        .filter(row => row.seenAt.getTime() >= baseline.referenceTime.getTime() - 5 * 60000
+        .filter(row => row.seenAt.getTime() >= cutoff
           && state.user(row.userId)?.state.status === "active"
           && (settings ? settings.showOnline(row.userId) : baseline.domains.privacy.find(item => item.userId === row.userId)?.showOnline !== false))
         .sort((a, b) => b.seenAt.getTime() - a.seenAt.getTime() || a.userId.localeCompare(b.userId));
@@ -189,6 +204,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
       }) };
     },
     async searchMentionableUsers(query) {
+      requireStorage("searchMentionableUsers");
       const term = query.trim().toLowerCase();
       if (!term || term.length > 64) return [];
       return state.allUsers().filter(row => row.state.status === "active" && row.identity.name.toLowerCase().includes(term))
@@ -206,10 +222,11 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
           unreadCount: rows.length - index, activityAt: rows.at(-1)!.createdAt }];
       }).sort((a, b) => b.activityAt.getTime() - a.activityAt.getTime() || b.id.localeCompare(a.id));
     },
-    async readTopicWatch(userId, topicId) { return state.watches.some(row => row.userId === userId && row.topicId === topicId); },
+    async readTopicWatch(userId, topicId) { requireStorage("readTopicWatch"); return state.watches.some(row => row.userId === userId && row.topicId === topicId); },
     async readTopicMute(userId, topicId) { return state.mutes.some(row => row.userId === userId && row.topicId === topicId); },
     async readUserBlock(userId, blockedUserId) { return state.blocks.some(row => row.userId === userId && row.blockedUserId === blockedUserId); },
     async readTopicBlockedAuthors(userId, topicId) {
+      requireStorage("readTopicBlockedAuthors");
       return [...new Set(state.visibleThread(topicId).filter(post => state.blocks.some(row => row.userId === userId && row.blockedUserId === post.authorId)).map(post => post.authorId))];
     },
     async readTopicBookmark(userId, topicId) { return state.bookmarks.some(row => row.userId === userId && row.topicId === topicId); },
@@ -236,6 +253,7 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
       }), row => row.blockedAt, before);
     },
     async readNotifications(userId, page) {
+      requireStorage("readNotifications");
       if (!Number.isSafeInteger(page) || page < 0 || page > 10000) throw new RangeError("invalid page");
       const rows = notices(userId);
       const items = rows.slice(page * 50, (page + 1) * 50).map((row): ForumNotificationSummary => {
@@ -257,13 +275,13 @@ export function createP2ForumReader(baseline: PreviewRawBaseline, settings?: Set
     },
     async countUnreadReplyNotifications(userId) { return notices(userId).filter(row => ordinary(row.kind) && row.readAt === null).length; },
   };
-  return { ...configured, ...createP2HelpReader(state) };
+  return { ...configured, ...createP2HelpReader(state, fault === "searchHelpSolutionsSimilar" || fault === "readHelpSignal" ? fault : undefined) };
 }
 
 export function createP2PublicReadContext(baseline: PreviewRawBaseline, settings?: Settings,
   state?: P2ForumState, authorization?: AuthorizationCapability, registryUnavailable = false,
-  context = new RouterContextProvider()): RouterContextProvider {
-  context.set(forumReaderContext, createP2ForumReader(baseline, settings, state, authorization));
+  context = new RouterContextProvider(), fault?: P2ForumReadFault): RouterContextProvider {
+  context.set(forumReaderContext, createP2ForumReader(baseline, settings, state, authorization, fault));
   context.set(registryLoaderContext, createRequestRegistryLoader({
     readAll: async () => {
       if (registryUnavailable) throw new RegistryConnectionUnavailableError();

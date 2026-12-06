@@ -5,6 +5,7 @@ import { validateAccountSecurityWire } from "../../auth/account-security-wire.se
 import type { AuthSession, AccountSecuritySnapshot } from "../../auth/request-context";
 import type { IssuedLifecycleProof } from "../../auth/lifecycle-state.server";
 import type { PreviewRawUser } from "./raw-baseline";
+import { previewAuthHttpFailure, type AccountOperation, type P2AuthFault } from "./credential-lifecycle";
 
 type Phase = "old-address" | "new-address";
 type Pending = IssuedLifecycleProof & { phase: Phase; sessionId: string; oldEmail: string; newEmail: string };
@@ -23,7 +24,7 @@ export function createP2AccountLifecycle(ports: {
   fresh(session: AuthSession): boolean;
   commitEmail(id: string, email: string, keepSessionId: string): void;
   unlinkGoogle(id: string): void;
-}) {
+}, fault?: P2AuthFault) {
   const pending = new Map<string, Pending>();
   const live = (id: string) => {
     const value = pending.get(id);
@@ -54,7 +55,9 @@ export function createP2AccountLifecycle(ports: {
     async handle(request: Request, mail?: AuthMailRuntime): Promise<Response | null> {
       const url = new URL(request.url);
       const path = url.pathname;
-      if (!["/api/auth/change-email","/api/auth/confirm-email-change","/api/auth/unlink-account"].includes(path)) return null;
+      const operations: readonly AccountOperation[] = ["change-email", "confirm-email-change", "unlink-account"];
+      const operation = operations.find(operation => path === "/api/auth/" + operation);
+      if (!operation) return null;
       if (request.method !== "POST") return new Response(null,{status:405,headers:{...headers,Allow:"POST"}});
       const origin = request.headers.get("Origin");
       if (origin !== null && origin !== url.origin) return result(403,"INVALID_ORIGIN");
@@ -77,6 +80,8 @@ export function createP2AccountLifecycle(ports: {
         if (body.accountId !== "preview-google-account:" + account.identity.id ||
           !account.methods.includes("google") || !account.methods.includes("password") ||
           !account.credentialPassword || !ports.verified(account)) return conflict();
+        const blocked = previewAuthHttpFailure(fault, operation);
+        if (blocked) return blocked;
         ports.unlinkGoogle(account.identity.id);
         return result(200);
       }
@@ -90,6 +95,8 @@ export function createP2AccountLifecycle(ports: {
           typeof body.newEmail !== "string") return invalid();
         const email = body.newEmail.trim().toLowerCase();
         if (!safeMailAddress(email) || email === account.identity.email) return invalid();
+        const blocked = previewAuthHttpFailure(fault, operation);
+        if (blocked) return blocked;
         await issue(session,account,email,"old-address",destination,mail);
         return result(200);
       }
@@ -98,6 +105,9 @@ export function createP2AccountLifecycle(ports: {
       const proof = live(account.identity.id);
       if (!proof || proof.token !== body.token || proof.sessionId !== session.session.id ||
         proof.oldEmail !== account.identity.email) return invalid();
+      const blocked = previewAuthHttpFailure(fault, operation)
+        ?? previewAuthHttpFailure(fault, proof.phase === "old-address" ? "confirm-email-change-old" : "confirm-email-change-new");
+      if (blocked) return blocked;
       if (proof.phase === "old-address") {
         await issue(session,account,proof.newEmail,"new-address",destination,mail);
         return result(200);

@@ -1,3 +1,4 @@
+import { createPreviewClock } from "./clock";
 import type { RegistrationSettingsHistoryChange } from "../../../db/admin-history";
 import type { AuthUser } from "../../auth/request-context";
 import { isBoundOwner } from "../../authorization/owner";
@@ -15,7 +16,7 @@ import type { PreviewRawBaseline } from "./raw-baseline";
 
 /** Only the controller owns mutable settings; request capabilities bind its
  * current authenticated identity, not form fields or actor-selection headers. */
-export function createP2SettingsState(baseline: PreviewRawBaseline) {
+export function createP2SettingsState(baseline: PreviewRawBaseline, clock: () => Date = createPreviewClock(baseline.referenceTime)) {
   let registration: RegistrationSettings | undefined;
   const locales = new Map<string, { locale: string; updatedAt: Date }>();
   const privacy = new Map<string, boolean>();
@@ -107,7 +108,7 @@ export function createP2SettingsState(baseline: PreviewRawBaseline) {
     function recordPresence(id: string) {
       assertOwnActive(id);
       if (!showOnline(id)) return;
-      const seenAt = new Date(Math.max(Date.now(), baseline.referenceTime.getTime()));
+      const seenAt = clock();
       const before = readPresence().find(row => row.userId === id);
       if (before && seenAt.getTime() - before.seenAt.getTime() < 45000) return;
       presence = [...readPresence().filter(row => row.userId !== id), { userId: id, seenAt }];

@@ -1,3 +1,4 @@
+import { createPreviewClock } from "./clock";
 import type { AuthSession, AuthUser } from "../../auth/request-context";
 import type { RegistrationSettings } from "../../../db/registration-settings";
 import type { PreviewActor, PreviewRawBaseline } from "./raw-baseline";
@@ -42,8 +43,7 @@ function failurePath(callback: string, code: string, origin: string): string {
   return url.pathname + url.search + url.hash;
 }
 
-function sessionForGoogleUser(baseline: PreviewRawBaseline, user: AuthUser, sequence: number): AuthSession {
-  const issuedAt = new Date(baseline.referenceTime);
+function sessionForGoogleUser(issuedAt: Date, user: AuthUser, sequence: number): AuthSession {
   const id = "preview-google-session-" + sequence;
   return {
     user: {
@@ -76,6 +76,7 @@ export function createP2GoogleSocialAdapter(
     connect(id:string):void;
   },
   deferBrowserRedirect = false,
+  clock: () => Date = createPreviewClock(baseline.referenceTime),
 ) {
   if (!["existing", "new-account", "provider-denied"].includes(scenario)) {
     throw new Error("P2 unknown Google preview scenario");
@@ -160,7 +161,7 @@ export function createP2GoogleSocialAdapter(
         if (hasTransientEmail(email)) {
           return redirect(failurePath(attempt.errorCallback, "account_unavailable", url.origin));
         }
-        const now = new Date(baseline.referenceTime);
+        const now = clock();
         registeredGoogleUser = {
           id, name: "Preview Google newcomer", email, emailVerified: true,
           image: null, createdAt: now, updatedAt: new Date(now),
@@ -172,7 +173,7 @@ export function createP2GoogleSocialAdapter(
     if (!user || !isActive(user.id)) return redirect(failurePath(attempt.errorCallback,
       "account_unavailable", url.origin));
 
-    establishSession(sessionForGoogleUser(baseline, user, ++sessionSequence));
+    establishSession(sessionForGoogleUser(clock(), user, ++sessionSequence));
     const headers = new Headers();
     headers.append("Set-Cookie", "better-auth.session_token="
       + encodeURIComponent("p2-internal-only:preview-google-session-" + sessionSequence)

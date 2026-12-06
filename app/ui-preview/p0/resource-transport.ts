@@ -5,6 +5,7 @@ import type { PreviewRouteDescriptor } from "../build/route-manifest";
 import { installPreviewXhrTransport } from "./xhr-transport";
 import { isResourceModule } from "./route-kind";
 import { browserAddress } from "../../browser-address";
+import { isPagesArtifactPath } from "./pages-address";
 
 type ResourceModules = ReadonlyMap<string, Record<string, unknown>>;
 type ContextFactory = () => RouterContextProvider;
@@ -24,7 +25,8 @@ function routePaths(route: PreviewRouteDescriptor): RouteObject {
   } as RouteObject;
 }
 
-/** Preserve route responses unchanged; encode only plain data / data(value, init). */
+/** Preserve materialized Responses; bodyless statuses require a native Response.
+ * React Router materializes its branded data(value, init) as JSON in queryRoute. */
 export function resourceResponse(value: unknown): Response {
   if (value instanceof Response) return value;
   if (value && typeof value === "object" && "data" in value && "init" in value) {
@@ -33,9 +35,6 @@ export function resourceResponse(value: unknown): Response {
       init?: { status?: number; headers?: HeadersInit };
     };
     const init = typed.init;
-    if (init?.status === 204 || init?.status === 205 || init?.status === 304) {
-      return new Response(null, init);
-    }
     return Response.json(typed.data, init);
   }
   return Response.json(value);
@@ -71,6 +70,63 @@ function localRequest(request: Request, origin: string, suppliedOrigin: string |
   // Preserve it for the in-process production guard, never bypass the guard itself.
   Object.defineProperty(normalized, "headers", { value: headers });
   return normalized;
+}
+
+function copyResponseAddress(response: Response, original: Response): Response {
+  Object.defineProperties(response, {
+    url: { value: original.url },
+    type: { value: original.type },
+    redirected: { value: original.redirected },
+    clone: { value: () => copyResponseAddress(Response.prototype.clone.call(response), original) },
+  });
+  return response;
+}
+
+/** Keep the request alive after headers, without buffering the route's body. */
+function ownResponseBody(response: Response, signal: AbortSignal, release: () => void): Response {
+  const source = response.body;
+  if (!source) return response;
+  const reader = source.getReader();
+  let finished = false;
+  let abort: () => void;
+  function finish() {
+    if (finished) return;
+    finished = true;
+    signal.removeEventListener("abort", abort);
+    reader.releaseLock();
+    release();
+  }
+  function cancel(reason: unknown) {
+    const cancelled = reader.cancel(reason);
+    finish();
+    return cancelled;
+  }
+  const body = new ReadableStream<Uint8Array>({
+    start(output) {
+      abort = () => {
+        output.error(signal.reason);
+        void cancel(signal.reason).catch(() => {});
+      };
+      if (signal.aborted) abort();
+      else signal.addEventListener("abort", abort, { once: true });
+    },
+    async pull(output) {
+      try {
+        const chunk = await reader.read();
+        if (finished) return;
+        if (chunk.done) {
+          output.close();
+          finish();
+        } else output.enqueue(chunk.value);
+      } catch (error) {
+        if (finished) return;
+        output.error(error);
+        finish();
+      }
+    },
+    cancel,
+  }, { highWaterMark: 0 });
+  return copyResponseAddress(new Response(body, response), response);
 }
 
 /**
@@ -114,10 +170,24 @@ export function installPreviewResourceTransport({
     matchRoutes(paths, url.pathname)?.some(({ route }) =>
       route.path?.split("/").some((part) => part !== "" && part !== "*"
         && !part.startsWith(":"))) ?? false;
+  // Vite emits static files beneath the physical artifact directory; do not
+  // treat an arbitrary file-shaped virtual path as part of that artifact.
+  const artifactBase = new URL(host.document.baseURI);
   const nativeAsset = (url: URL, method: string) =>
     resourceIds === undefined && url.origin === host.location.origin
     && !hasConcreteMatch(url) && (method === "GET" || method === "HEAD")
-    && /\/[^/]+\.[^/.]+$/u.test(url.pathname);
+    && isPagesArtifactPath(url, artifactBase);
+
+  async function fetchNativeAsset(request: Request): Promise<Response> {
+    // No artifact file needs redirects. Do not let the browser follow one
+    // outside the independently classified resource boundary.
+    const response = await originalBoundFetch(request, { redirect: "error" });
+    if (response.ok && /^text\/html(?:\s*;|$)/iu.test(response.headers.get("Content-Type") ?? "")) {
+      void response.body?.cancel().catch(() => {});
+      throw new TypeError("Preview static resource returned a document");
+    }
+    return response;
+  }
 
   function resolveAddress(input: string, method: string): URL {
     const physical = new URL(input, host.document.baseURI);
@@ -158,6 +228,7 @@ export function installPreviewResourceTransport({
       result = httpRouteError(error);
     }
     if (method === "HEAD" && result.body !== null) {
+      void result.body.cancel().catch(() => {});
       result = new Response(null, {
         status: result.status, statusText: result.statusText, headers: result.headers,
       });
@@ -187,24 +258,22 @@ export function installPreviewResourceTransport({
     const matches = matchRoutes(paths, url.pathname);
     const id = matches?.at(-1)?.route.id;
     const concreteMatch = hasConcreteMatch(url);
-    // A generated locale + "*" not-found route also matches native asset URLs.
-    // Only GET/HEAD file URLs lacking a concrete application segment may pass.
     if (nativeAsset(url, request.method)) {
-      return nativeFetch();
+      return fetchNativeAsset(request);
     }
     if (!handler && resourceIds === undefined && concreteMatch) {
-      throw new Error("P1 application fetch before resource transport configured: " + url.pathname);
+      throw new Error("P1 application fetch before resource transport configured");
     }
     if (!id || !ids.has(id)) {
       if (resourceIds === undefined) {
-        throw new Error("P1 application fetch is not a resource route: " + url.pathname);
+        throw new Error("P1 application fetch is not a resource route");
       }
       // Preview APIs that are not yet bundled must not fall through to
       // Pages or an actual server. Keep a loud boundary until their real
       // handler/capability is connected in a later P0/P1 slice.
       if (url.pathname === "/api" || url.pathname.startsWith("/api/")) {
-        console.info("P0_UNBUNDLED_API_BLOCKED", request.method, url.pathname);
-        throw new Error("P0 application API route is not bundled: " + url.pathname);
+        console.info("P0_UNBUNDLED_API_BLOCKED");
+        throw new Error("P0 application API route is not bundled");
       }
       return nativeFetch();
     }
@@ -212,16 +281,17 @@ export function installPreviewResourceTransport({
     const replay = resourceIds === undefined && request.redirect === "follow"
       && request.body !== null ? request.clone() : null;
     const result = await execute(request, id, suppliedOrigin, requestGeneration);
-    if (resourceIds === undefined) {
-      request.signal.throwIfAborted();
-      if (requestGeneration !== generation) {
-        throw new DOMException("P1 resource request generation expired", "AbortError");
-      }
+    if (resourceIds === undefined && (request.signal.aborted || requestGeneration !== generation)) {
+      const reason = request.signal.aborted ? request.signal.reason
+        : new DOMException("P1 resource request generation expired", "AbortError");
+      void result.body?.cancel(reason).catch(() => {});
+      throw reason;
     }
     const location = result.headers.get("Location");
     if (resourceIds !== undefined || !location
       || ![301, 302, 303, 307, 308].includes(result.status)) return result;
     if (request.redirect === "manual") return result;
+    void result.body?.cancel().catch(() => {});
     if (request.redirect === "error") throw new TypeError("P1 resource fetch redirect denied");
     if (redirectCount >= 20) throw new TypeError("P1 resource fetch redirect limit exceeded");
 
@@ -278,17 +348,32 @@ export function installPreviewResourceTransport({
       if (controller.signal.aborted) rejectOnAbort();
       else controller.signal.addEventListener("abort", rejectOnAbort, { once: true });
     });
-    try {
-      const activeRequest = new Request(request, { signal: controller.signal });
-      return await Promise.race([
-        dispatch(activeRequest, suppliedOrigin, 0, () => originalBoundFetch(activeRequest),
-          generation),
-        cancelled,
-      ]);
-    } finally {
+    const release = () => {
       request.signal.removeEventListener("abort", abort);
       controller.signal.removeEventListener("abort", rejectOnAbort);
       activeRequests.delete(controller);
+    };
+    let bodyOwnsRequest = false;
+    try {
+      const activeRequest = new Request(request, { signal: controller.signal });
+      const dispatched = dispatch(activeRequest, suppliedOrigin, 0, () => originalBoundFetch(activeRequest),
+        generation).then(response => {
+        if (controller.signal.aborted) {
+          // An ignored handler signal may still produce a late body after the
+          // caller's promise has rejected. Do not leave its reader unowned.
+          void response.body?.cancel(controller.signal.reason).catch(() => {});
+          controller.signal.throwIfAborted();
+        }
+        return response;
+      });
+      const response = await Promise.race([dispatched, cancelled]);
+      if (!response.body) return response;
+      const owned = ownResponseBody(response, controller.signal, release);
+      controller.signal.removeEventListener("abort", rejectOnAbort);
+      bodyOwnsRequest = true;
+      return owned;
+    } finally {
+      if (!bodyOwnsRequest) release();
     }
   };
   host.fetch = wrapped;
@@ -365,9 +450,11 @@ export function installPreviewResourceTransport({
       }
       activeRequests.clear();
       ready();
-      xhr?.dispose();
-      if (host.fetch === wrapped) host.fetch = originalFetch;
-      if (resourceIds === undefined) activeP1Hosts.delete(host);
+      try { xhr?.dispose(); }
+      finally {
+        if (host.fetch === wrapped) host.fetch = originalFetch;
+        if (resourceIds === undefined) activeP1Hosts.delete(host);
+      }
     },
   };
 }

@@ -1,5 +1,9 @@
 import type { ResourceDownload } from "../../forum/resource-download-link";
 
+// A successful click hands the URL off to the browser, not a completion
+// signal. Keep a grace period instead of revoking it in the click task.
+const DOWNLOAD_HANDOFF_MS = 60_000;
+
 interface DownloadHost {
   readonly fetch: typeof fetch;
   readonly createObjectURL: typeof URL.createObjectURL;
@@ -12,7 +16,14 @@ interface DownloadHost {
 export function createP3ResourceDownload(origin: string, host: DownloadHost,
   captureSession: () => Promise<(() => boolean) | null>) {
   let disposed = false;
-  const urls = new Set<string>();
+  const urls = new Map<string, ReturnType<typeof setTimeout> | undefined>();
+  function retire(url: string) {
+    if (!urls.has(url)) return;
+    const timer = urls.get(url);
+    urls.delete(url);
+    if (timer !== undefined) clearTimeout(timer);
+    host.revokeObjectURL(url);
+  }
   const download: ResourceDownload = async (path, fileName, signal) => {
     if (disposed || signal.aborted) return false;
     if (!path.startsWith("/") || path.startsWith("//") || path.includes("\\") || !fileName) return false;
@@ -27,11 +38,12 @@ export function createP3ResourceDownload(origin: string, host: DownloadHost,
     const blob = await response.blob();
     if (!blob.size || disposed || signal.aborted || !stillCurrent()) return false;
     const objectUrl = host.createObjectURL(blob);
-    urls.add(objectUrl);
-    try { host.save(objectUrl, fileName); }
-    catch (error) {
-      urls.delete(objectUrl);
-      host.revokeObjectURL(objectUrl);
+    urls.set(objectUrl, undefined);
+    try {
+      host.save(objectUrl, fileName);
+      if (urls.has(objectUrl)) urls.set(objectUrl, setTimeout(() => retire(objectUrl), DOWNLOAD_HANDOFF_MS));
+    } catch (error) {
+      retire(objectUrl);
       throw error;
     }
     return true;
@@ -40,8 +52,7 @@ export function createP3ResourceDownload(origin: string, host: DownloadHost,
     download,
     dispose() {
       disposed = true;
-      for (const url of urls) host.revokeObjectURL(url);
-      urls.clear();
+      for (const url of urls.keys()) retire(url);
     },
   };
 }

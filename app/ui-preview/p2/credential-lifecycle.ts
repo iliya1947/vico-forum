@@ -5,6 +5,29 @@ import type { AuthSession } from "../../auth/request-context";
 import type { IssuedLifecycleProof } from "../../auth/lifecycle-state.server";
 import type { PreviewRawUser } from "./raw-baseline";
 
+const credentialOperations = ["request-password-reset", "reset-password", "request-password-create", "create-password"] as const;
+type CredentialOperation = typeof credentialOperations[number];
+export type AccountOperation = "change-email" | "confirm-email-change" | "unlink-account";
+type AuthHttpOperation = CredentialOperation | AccountOperation | "sign-up/email" | "sign-in/email"
+  | "inspect-email-verification" | "verify-email" | "send-verification-email"
+  | "confirm-email-change-old" | "confirm-email-change-new";
+type AuthStorageOperation = "session-lookup" | "account-security-read" | "account-security-write"
+  | "registration-settings-read" | "registration-settings-write" | "privacy-read" | "privacy-write"
+  | "administrator-preferences-read";
+
+export type P2AuthFault =
+  | { readonly operation: AuthHttpOperation; readonly outcome: "rate-limited" | "unavailable" }
+  | { readonly operation: AuthStorageOperation; readonly outcome: "unavailable" };
+
+export function previewAuthHttpFailure(fault: P2AuthFault | undefined, operation: AuthHttpOperation): Response | null {
+  if (fault?.operation !== operation) return null;
+  const limited = fault.outcome === "rate-limited";
+  return Response.json({ code: limited ? "RATE_LIMITED" : "SERVICE_UNAVAILABLE" }, {
+    status: limited ? 429 : 503,
+    headers: { ...headers, ...(limited ? { "Retry-After": "10", "X-Retry-After": "10" } : {}) },
+  });
+}
+
 type Purpose = "password-reset" | "password-create";
 type Proof = IssuedLifecycleProof & { sessionId?: string };
 type Account = PreviewRawUser;
@@ -22,7 +45,7 @@ export function createP2CredentialLifecycle(ports: {
   verified(account: Account): boolean;
   fresh(session: AuthSession): boolean;
   commit(id: string, password: string, keepSessionId?: string): void;
-}) {
+}, fault?: P2AuthFault) {
   const proofs = new Map<string, Proof>();
   const key = (id: string, purpose: Purpose) => id + ":" + purpose;
   const accountEligible = (account: Account | undefined, purpose: Purpose): account is Account =>
@@ -57,8 +80,8 @@ export function createP2CredentialLifecycle(ports: {
       const url = new URL(request.url);
       const path = url.pathname;
       if (path.startsWith("/api/auth/reset-password/")) return reply(404, "NOT_FOUND");
-      const endpoint = path.slice("/api/auth/".length);
-      if (!path.startsWith("/api/auth/") || !["request-password-reset", "reset-password", "request-password-create", "create-password"].includes(endpoint)) return null;
+      const endpoint = credentialOperations.find(operation => path === "/api/auth/" + operation);
+      if (!endpoint) return null;
       if (request.method !== "POST") return new Response(null, { status: 405, headers: { ...headers, Allow: "POST" } });
       const origin = request.headers.get("Origin");
       if (origin !== null && origin !== url.origin) return reply(403, "INVALID_ORIGIN");
@@ -87,6 +110,8 @@ export function createP2CredentialLifecycle(ports: {
         let destination: ReturnType<typeof verificationMailDestination>;
         try { destination = verificationMailDestination(body.redirectTo as string | undefined, url.origin); }
         catch { return invalid(); }
+        const blocked = previewAuthHttpFailure(fault, endpoint);
+        if (blocked) return blocked;
         const account = session ? ports.byId(session.user.id) : ports.byEmail(String(body.email).toLowerCase());
         if (!accountEligible(account, purpose)) return own ? invalid() : reply(200);
         await issue(account, purpose, destination, mail, session?.session.id);
@@ -95,6 +120,8 @@ export function createP2CredentialLifecycle(ports: {
       if (Object.keys(body).some(field => field !== "token" && field !== "newPassword")
         || typeof body.token !== "string" || typeof body.newPassword !== "string"
         || body.newPassword.length < 8 || body.newPassword.length > 128) return invalid();
+      const blocked = previewAuthHttpFailure(fault, endpoint);
+      if (blocked) return blocked;
       const proof = [...proofs.values()].find(value => value.token === body.token && value.claims.purpose === purpose);
       if (!proof || proof.expiresAt.getTime() <= Date.now()) return invalid();
       const account = ports.byId(proof.claims.userId);

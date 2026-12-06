@@ -1,13 +1,13 @@
 import { createPath, matchRoutes, type createMemoryRouter, type RouteObject, type To } from "react-router";
 import { installBrowserAddress } from "../../browser-address";
-import type { createPagesAddressCodec } from "./pages-address";
+import { isPagesArtifactPath, type createPagesAddressCodec } from "./pages-address";
 
 type DataRouter = ReturnType<typeof createMemoryRouter>;
 type Host = Window & typeof globalThis;
 type PagesCodec = ReturnType<typeof createPagesAddressCodec>;
 
 /** Resolve authored URLs against the virtual document, then use the real route tree. */
-export function previewScreenLinkHref(href: string, address: URL, routes: RouteObject[], toHref: (path: string) => string) {
+export function previewScreenLinkHref(href: string, address: URL, routes: RouteObject[], toHref: (path: string) => string, artifactBase?: URL) {
   if (!href || href.startsWith("//") || href.includes("\\")
     || [...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return href;
   let target: URL;
@@ -19,15 +19,20 @@ export function previewScreenLinkHref(href: string, address: URL, routes: RouteO
   // native file URLs unless a literal application route segment matched.
   const concreteMatch = matches?.some(({ route }) => route.path?.split("/").some(part =>
     part !== "" && part !== "*" && !part.startsWith(":")));
-  if (!concreteMatch && /\/[^/]+\.[^/.]+$/u.test(target.pathname)) return href;
+  const notFoundDocument = leaf?.id === "routes/not-found";
+  if (!concreteMatch && artifactBase && isPagesArtifactPath(new URL(href, artifactBase), artifactBase)) return href;
+  if (!concreteMatch && !notFoundDocument && /\/[^/]+\.[^/.]+$/u.test(target.pathname)) return href;
   // Loader-only navigation aliases declare their document intent in the shared
   // module handle. Neither an absent component nor an ErrorBoundary identifies
   // a file/resource route reliably; do not infer intent from a URL or handler.
   const handle: unknown = leaf?.handle;
   const documentNavigation = !!handle && typeof handle === "object"
     && "documentNavigation" in handle && handle.documentNavigation === true;
+  // The locale catch-all intentionally renders the forum error document by
+  // throwing a 404 from its loader, without a success component. Resource
+  // routes can have ErrorBoundaries too, so admit only this document route.
   if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null
-    && !documentNavigation) return href;
+    && !documentNavigation && !notFoundDocument) return href;
   return toHref(target.pathname + target.search + target.hash);
 }
 
@@ -43,6 +48,7 @@ export function installPagesLocationAdapter(
   const codec = options.codec;
   codec.fromUrl(new URL(host.location.href));
   const originalCreateHref = router.createHref;
+  const artifactBase = new URL(host.document.baseURI);
   const readAddress = () => new URL(codec.fromUrl(new URL(host.location.href)), host.location.origin);
   const hashListeners = new Set<() => void>();
   let visible = readAddress();
@@ -60,7 +66,7 @@ export function installPagesLocationAdapter(
   const restoreBrowserAddress = installBrowserAddress({
     read: readAddress,
     href: (path) => codec.href(path),
-    linkHref: href => previewScreenLinkHref(href, readAddress(), router.routes, codec.href),
+    linkHref: href => previewScreenLinkHref(href, readAddress(), router.routes, codec.href, artifactBase),
     replace(path) {
       host.history.replaceState(host.history.state, "", codec.href(path));
       // As with native replaceState, scrubbing a proof is not a hash event.
@@ -84,11 +90,15 @@ export function installPagesLocationAdapter(
   const scrollKeys = new Map<string, string>();
   const initialScrollKey = router.state.location.hash ? host.crypto.randomUUID() : historyScrollKey();
   scrollKeys.set(router.state.location.key, initialScrollKey);
-  let browserScrollKey: string | undefined;
-  const scrollKey = (location: { key: string }) => {
+  type ScrollLocation = { key: string; state?: unknown };
+  let pendingPop: { token: object; scrollKey: string } | undefined;
+  const matchingPop = (location: ScrollLocation) => pendingPop && location.state === pendingPop.token
+    ? pendingPop
+    : undefined;
+  const scrollKey = (location: ScrollLocation) => {
     let key = scrollKeys.get(location.key);
     if (!key) {
-      key = browserScrollKey ?? host.crypto.randomUUID();
+      key = matchingPop(location)?.scrollKey ?? host.crypto.randomUUID();
       scrollKeys.set(location.key, key);
     }
     return key;
@@ -96,8 +106,6 @@ export function installPagesLocationAdapter(
   const scrollState = (key: string) => ({ ...host.history.state, [scrollField]: key });
   let lastVirtualPath = createPath(router.state.location);
   let lastRouterKey = router.state.location.key;
-  let restoringFromBrowser = false;
-  let browserNavigation = 0;
   let disposed = false;
 
   try {
@@ -116,28 +124,30 @@ export function installPagesLocationAdapter(
     const current = createPath(state.location);
     if (current === lastVirtualPath && state.location.key === lastRouterKey) return;
     const changedPath = current !== lastVirtualPath;
+    const restored = matchingPop(state.location);
+    const key = scrollKey(state.location);
+    // A POP may already have displaced the browser address even though the
+    // router is still on the previous route. Use its last published address
+    // for a same-path ordinary commit, without reviving any scrubbed proof.
+    const destination = changedPath ? current : createPath(visible);
+    const displaced = !restored && !changedPath && createPath(readAddress()) !== destination;
     lastVirtualPath = current;
     lastRouterKey = state.location.key;
-    const key = scrollKey(state.location);
-    if (!changedPath) {
-      // Do not reintroduce a scrubbed credential proof when a same-path
-      // navigation changes only the Data Router location key.
+    pendingPop = undefined;
+    if (!changedPath && !displaced) {
       host.history.replaceState(scrollState(key), "");
+      if (restored) notifyAddressChange();
       return;
     }
-    const nextUrl = codec.href(current);
-    if (restoringFromBrowser) {
-      host.history.replaceState(scrollState(key), "", nextUrl);
-      notifyAddressChange();
-      return;
-    }
-    if (state.historyAction === "PUSH" && changedPath) {
+    const nextUrl = codec.href(destination);
+    if (!restored && state.historyAction === "PUSH") {
       host.history.pushState({ [scrollField]: key }, "", nextUrl);
     } else {
       host.history.replaceState(scrollState(key), "", nextUrl);
     }
     notifyAddressChange();
-    console.info("P0_PAGES_HISTORY", state.historyAction, current);
+    // Navigation diagnostics never include authored locations or caught errors.
+    console.info("P0_PAGES_HISTORY", state.historyAction);
   });
 
   const onPop = () => {
@@ -146,22 +156,24 @@ export function installPagesLocationAdapter(
       const publicUrl = new URL(host.location.href);
       target = codec.fromUrl(publicUrl);
       if (publicUrl.hash) host.history.replaceState(host.history.state, "", codec.href(target));
-    } catch (error) {
-      console.error("P0_PAGES_INVALID_HISTORY", error);
+    } catch {
+      console.error("P0_PAGES_INVALID_HISTORY");
       return;
     }
-    if (target === lastVirtualPath && !restoringFromBrowser) {
+    const targetScrollKey = historyScrollKey();
+    if (target === lastVirtualPath && !pendingPop
+      && targetScrollKey === scrollKeys.get(lastRouterKey)) {
       notifyAddressChange();
       return;
     }
-    restoringFromBrowser = true;
-    const navigation = ++browserNavigation;
-    browserScrollKey = historyScrollKey();
-    void router.navigate(target, { replace: true }).finally(() => {
-      if (disposed || navigation !== browserNavigation) return;
-      restoringFromBrowser = false;
-      browserScrollKey = undefined;
-      console.info("P0_PAGES_POP", target);
+    // Router location state carries an opaque token. A fast ordinary commit
+    // may arrive before the canceled POP promise settles, but cannot own it.
+    const pop = { token: {}, scrollKey: targetScrollKey };
+    pendingPop = pop;
+    void router.navigate(target, { replace: true, state: pop.token }).finally(() => {
+      if (disposed || pendingPop !== pop) return;
+      pendingPop = undefined;
+      console.info("P0_PAGES_POP");
     });
   };
   const onNativeHash = () => {
@@ -176,6 +188,7 @@ export function installPagesLocationAdapter(
     dispose() {
       if (disposed) return;
       disposed = true;
+      pendingPop = undefined;
       unsubscribe();
       host.removeEventListener("popstate", onPop);
       host.removeEventListener("hashchange", onNativeHash);

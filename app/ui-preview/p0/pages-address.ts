@@ -8,14 +8,18 @@ export interface PagesBootstrapIdentity {
   readonly initialPath: string;
 }
 
+function isLocalPath(value: string): boolean {
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
+    && ![...value].some(char => char.charCodeAt(0) < 32);
+}
+
 function virtualPath(value: string): string {
-  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\") || [...value].some((char) => char.charCodeAt(0) < 32)) {
-    throw new Error("Invalid preview virtual path");
-  }
+  if (!isLocalPath(value)) throw new Error("Invalid preview virtual path");
   const parsed = new URL(value, "https://preview-virtual.invalid");
   const normalized = parsed.pathname + parsed.search + parsed.hash;
-  if (parsed.origin !== "https://preview-virtual.invalid" || !parsed.pathname.startsWith("/")) {
-    throw new Error("Invalid preview virtual path origin");
+  // Every consumer receives a path-only value, even after normalization.
+  if (parsed.origin !== "https://preview-virtual.invalid" || !isLocalPath(normalized)) {
+    throw new Error("Invalid normalized preview virtual path");
   }
   return normalized;
 }
@@ -91,3 +95,12 @@ export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstr
 }
 
 export { virtualPath as validatePreviewVirtualPath };
+
+/** Match only files belonging to the physical preview artifact directory. */
+export function isPagesArtifactPath(url: URL, base: URL): boolean {
+  const assets = new URL("assets/", base).pathname;
+  return url.origin === base.origin
+    && (url.pathname === new URL("source.json", base).pathname
+      || (url.pathname.startsWith(assets)
+        && /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.[A-Za-z0-9]+$/u.test(url.pathname.slice(assets.length))));
+}

@@ -94,6 +94,19 @@ export function previewActorId(baseline: PreviewRawBaseline, actor: PreviewActor
   return actor === "guest" ? null : baseline.actorIds[actor];
 }
 
+const longHelpAnswer = [
+  "Use a bounded retry and preserve the form. The user should be able to keep working while a request is waiting, and the screen should always explain what just happened. Start with the simplest case: the connection briefly drops, the app notices, and the draft stays visible and editable. Losing typed text is usually more disruptive than waiting a few extra seconds.",
+  "Decide which operations are safe to retry before adding a timer. Loading a list and submitting a form have different consequences. For a read, a retry usually just asks for the same information again. For a write, an interrupted response cannot tell the client whether the server accepted the first attempt. Keep the draft, explain the uncertainty, and do not substitute a success message.",
+  "Give a background retry a clear budget. A short wait can smooth out a brief interruption, but a screen that spins indefinitely makes it hard to tell whether anything is happening. After a few attempts, stop and show a manual retry control. Tell the user what they can do now rather than showing an internal error code with no next step.",
+  "Make the message match the state of the operation. While the request is still pending, say so. If it was rejected, keep the reason and the user input separate. If the result is uncertain, do not call that a rejection or a success. This distinction matters most when the next action could duplicate a change the user has already asked the application to make.",
+  "Keep a stable boundary around each view. A response for an old draft should not replace a newer edit. When the person moves to a different topic, finishes a different action, or closes the page, the old result is no longer useful to that view. Treat its arrival as an ordinary timing condition, not as a reason to clear the new draft or reopen a previous screen.",
+  "Try the slow path deliberately during development. Start a request and hold its response. Change the text, then release the old response and check that the new text survives. Repeat while navigating away and back. The goal is not merely for a loading indicator to disappear; it is for the new screen to remain consistent with the information the person actually sees.",
+  "Keep the experience usable with the keyboard. A progress message should be announced without moving focus away from the current field. An error message should stay near the relevant action and describe the next step in plain language. When a retry does succeed, move focus only if the ordinary successful transition would have moved it anyway.",
+  "Finally, check what happens when operations are repeated in a different order. Sometimes an earlier request arrives last, or a user dismisses a message before requesting again. Each result should affect only the action that is still current. A short suite of targeted cases around these boundaries is more valuable than many tests that all use a fast, successful connection.",
+  "Write down the expected behavior for another contributor. List which operations can be retried automatically, when a draft must stay available, and which result clears the message. Use the same terms in tests and in the interface so a later change cannot silently turn a failed or uncertain request into a green success state.",
+  "Before sharing the result, ask another person to walk through the story without reading the implementation. They should be able to tell which state they are in, what work was preserved, and what to do next. If they have to guess whether their first attempt was saved, improve the message and the recovery path instead of adding more automatic attempts.",
+].join("\n\n");
+
 export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
   if (!Number.isFinite(referenceTime.getTime())) {
     throw new Error("P2 reference clock must be valid");
@@ -215,7 +228,7 @@ export function createP2RawBaseline(referenceTime: Date): PreviewRawBaseline {
       ...[
         { id: "preview-help-open-post", topicId: "preview-help-open", authorId: memberId, parentPostId: null, body: "My request failed. How should I handle errors?", createdAt: at(-2 * day + hour) },
         { id: "preview-help-solved-post", topicId: "preview-help-solved", authorId, parentPostId: null, body: "I need a retry pattern for transient errors.", createdAt: at(-2 * day + hour) },
-        { id: "preview-help-answer", topicId: "preview-help-solved", authorId: moderatorId, parentPostId: "preview-help-solved-post", body: "Use a bounded retry and preserve the form.", createdAt: at(-2 * day + 2 * hour) },
+        { id: "preview-help-answer", topicId: "preview-help-solved", authorId: moderatorId, parentPostId: "preview-help-solved-post", body: longHelpAnswer, createdAt: at(-2 * day + 2 * hour) },
       ].map(row => ({ ...row, visibilityVersion: 0, bodyRevisionId: row.id + "-body", sourceLocale: "en",
         solutionModerationStatus: null, solutionOutdatedReason: null, solutionOutdatedReasonKind: null })),
     ],

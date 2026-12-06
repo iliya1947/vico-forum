@@ -110,8 +110,7 @@ export function previewAction(
         actionStatus = serverResult.status;
         local.request.signal.throwIfAborted();
         const payload = unwrapServerResult(serverResult);
-        const error = payload && typeof payload === "object" && "error" in payload ? payload.error : null;
-        console.info("P0_ACTION_SERVER_RESULT", id, actionStatus, error);
+        console.info("P0_ACTION_SERVER_RESULT", id, actionStatus);
         return payload;
       })(),
     } as ClientActionFunctionArgs;

@@ -3,12 +3,16 @@ import type { UserMeasureCapability } from "../../measures/request-context";
 import { USER_MEASURE_ADMIN_RESTRICTIONS, type UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
 import { UserMeasuresService, type UserMeasureCommandRepository, type ValidatedChange, type ValidatedLift } from "../../../db/user-measure-service";
 import { assertUserMeasureAuthority, assertUserMeasureAdminRestrictionsAuthority, rawUserMeasureAuthorityLevel,
-  BLOCK_MANAGE_PERMISSION, UserMeasureForbiddenError, type UserMeasureAuthorityLevel } from "../../../db/user-measure-authority";
-import { UserMeasureConflictError, UserMeasureNotFoundError, UserMeasureRestrictedError } from "../../../db/user-measures-error";
+  BLOCK_MANAGE_PERMISSION, UserMeasureConfigurationUnavailableError, UserMeasureForbiddenError, type UserMeasureAuthorityLevel } from "../../../db/user-measure-authority";
+import { UserMeasureConflictError, UserMeasureNotFoundError, UserMeasureRestrictedError, UserMeasuresUnavailableError } from "../../../db/user-measures-error";
 import type { UserMeasureSummary, UserMeasureDetail, UserMeasureAppealView, UserMeasureTimelineEvent, UserMeasurePendingAppeal } from "../../../db/user-measure-read";
 import type { UserMeasureHistoryChange, UserMeasureHistoryState } from "../../../db/admin-history";
 import type { P2ForumState } from "./forum-state";
 import type { PreviewAdmission } from "./structure-state";
+
+export type P2MeasureFault =
+  | { operation: "ownList" | "adminTarget" | "create"; outcome: "unavailable" }
+  | { operation: "adminTarget" | "create"; outcome: "configuration-unavailable" };
 
 type Measure = {
   id: string; targetUserId: string; issuerId: string; floor: UserMeasureAuthorityLevel;
@@ -25,7 +29,13 @@ const copyState = (row: Measure): UserMeasureHistoryState => ({
 
 /** Controller-local AP-10 data; reuse the real command service's input validation
  * and the browser-safe authority policy, without PostgreSQL locks/transactions. */
-export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: string) => ReadonlySet<PermissionKey>) {
+export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: string) => ReadonlySet<PermissionKey>,
+  fault?: P2MeasureFault) {
+  function faultAt(operation: P2MeasureFault["operation"]) {
+    if (fault?.operation !== operation) return;
+    if (fault.outcome === "configuration-unavailable") throw new UserMeasureConfigurationUnavailableError();
+    throw new UserMeasuresUnavailableError();
+  }
   const baseline = forum.baseline, ownerId = baseline.ownerUserId;
   const started = Date.now();
   const clock = () => new Date(baseline.referenceTime.getTime() + Math.max(0, Date.now() - started));
@@ -150,6 +160,7 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
         manager(input.actorId);
         if(measures.has(input.id))conflict("Synthetic measure ID conflict");
         assertUserMeasureAdminRestrictionsAuthority(issuerLevel,input.restrictions);requireFuture(input.expiresAt);
+        faultAt("create");
         const row:Measure={id:input.id,targetUserId:input.targetUserId,issuerId:input.actorId,floor:issuerLevel,
           createdAt:clock(),expiresAt:input.expiresAt,liftedAt:null,version:1,reason:input.reason,latestChangeReason:null,
           restrictions:[...input.restrictions]};
@@ -187,10 +198,14 @@ export function createP2MeasureState(forum: P2ForumState, rawPermissions: (id: s
     };
     const service=new UserMeasuresService(repository);
     return {
-      async ownList(id){admit(id);return list(id);},
+      async ownList(id){admit(id);faultAt("ownList");return list(id);},
       async activeRestrictions(id){admit(id);return restrictions(id);},
       async ownDetail(id,measureId){admit(id);const row=rowFor(measureId);if(row.targetUserId!==id)return notFound("measure not found");return detail(row);},
-      async adminTarget(actorId,targetId){manager(actorId);authority(actorId,targetId);return {id:targetId,name:target(targetId).identity.name,measures:list(targetId)};},
+      async adminTarget(actorId,targetId){
+        manager(actorId);authority(actorId,targetId);
+        faultAt("adminTarget");
+        return {id:targetId,name:target(targetId).identity.name,measures:list(targetId)};
+      },
       async adminDetail(actorId,id){manager(actorId);const row=rowFor(id),actorLevel=authority(actorId,row.targetUserId);
         return {...detail(row),targetUserId:row.targetUserId,targetName:target(row.targetUserId).identity.name,canMutate:actorLevel>=row.floor};},
       async adminPendingAppeals(actorId,page=0){

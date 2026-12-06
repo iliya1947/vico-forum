@@ -1,14 +1,38 @@
 /** Browser XHR surface used by the real editor; all application HTTP uses the fetch dispatcher. */
 export function installPreviewXhrTransport({
-  host, originalXhr, nativeAsset, resolveAddress,
+  host, originalXhr, resolveAddress,
 }: {
   host: Window & typeof globalThis;
   originalXhr: typeof XMLHttpRequest;
   nativeAsset: (url: URL, method: string) => boolean;
   resolveAddress: (input: string, method: string) => URL;
 }) {
+  // The resource transport installs its dispatcher before this adapter.
+  // Static reads need the same redirect and response-body guards as fetch.
+  const dispatchFetch = host.fetch.bind(host);
   const active = new Set<PreviewXhr>();
   let closed = false;
+  let draining = false;
+
+  function reportCleanupError() {
+    // Callback data is not a trusted diagnostic. Logging must not stop cleanup.
+    try { host.console.error("P1_XHR_CALLBACK_FAILED_DURING_CLEANUP"); }
+    catch { /* A diagnostic sink must not strand other requests. */ }
+  }
+
+  function abortActive() {
+    if (draining) return;
+    draining = true;
+    try {
+      for (const request of Array.from(active)) {
+        try { request.abort(); }
+        catch { reportCleanupError(); }
+        finally { active.delete(request); }
+      }
+    } finally {
+      draining = false;
+    }
+  }
 
   class PreviewXhr extends EventTarget {
     onload: ((event: ProgressEvent) => void) | null = null;
@@ -20,7 +44,6 @@ export function installPreviewXhrTransport({
     });
     responseType: XMLHttpRequestResponseType = "";
     withCredentials = false;
-    private native: XMLHttpRequest | null = null;
     private url: URL | null = null;
     private method = "";
     private headers = new Headers();
@@ -33,19 +56,17 @@ export function installPreviewXhrTransport({
     private sent = false;
     private finished = false;
 
-    get readyState() { return this.native?.readyState ?? this.state; }
-    get status() { return this.native?.status ?? this.statusValue; }
-    get statusText() { return this.native?.statusText ?? this.statusTextValue; }
-    get responseText() { return this.native?.responseText ?? this.textValue; }
-    get response() { return this.native?.response ?? this.textValue; }
-    get responseURL() { return this.native?.responseURL ?? this.url?.href ?? ""; }
+    get readyState() { return this.state; }
+    get status() { return this.statusValue; }
+    get statusText() { return this.statusTextValue; }
+    get responseText() { return this.textValue; }
+    get response() { return this.textValue; }
+    get responseURL() { return this.state === 0 ? "" : this.url?.href ?? ""; }
 
     getResponseHeader(name: string) {
-      return this.native?.getResponseHeader(name)
-        ?? (this.state >= 2 ? this.responseHeaders.get(name) : null);
+      return this.state >= 2 ? this.responseHeaders.get(name) : null;
     }
     getAllResponseHeaders() {
-      if (this.native) return this.native.getAllResponseHeaders();
       return this.state >= 2
         ? Array.from(this.responseHeaders, ([name, value]) => name + ": " + value + "\r\n").join("")
         : "";
@@ -53,8 +74,12 @@ export function installPreviewXhrTransport({
 
     private emit(type: "load" | "error" | "abort" | "readystatechange") {
       const event = new ProgressEvent(type);
-      this["on" + type as keyof Pick<PreviewXhr,
+      const callProperty = () => this["on" + type as keyof Pick<PreviewXhr,
         "onload" | "onerror" | "onabort" | "onreadystatechange">]?.(event);
+      if (draining) {
+        try { callProperty(); }
+        catch { reportCleanupError(); }
+      } else callProperty();
       this.dispatchEvent(event);
     }
     private changeState(value: number) {
@@ -70,7 +95,13 @@ export function installPreviewXhrTransport({
       if (this.finished) return;
       this.finished = true;
       active.delete(this);
-      if (!this.native) this.changeState(type === "abort" ? 0 : 4);
+      if (type === "abort") {
+        this.statusValue = 0;
+        this.statusTextValue = "";
+        this.responseHeaders = new Headers();
+        this.textValue = "";
+      }
+      this.changeState(type === "abort" ? 0 : 4);
       this.emit(type);
     }
 
@@ -87,44 +118,19 @@ export function installPreviewXhrTransport({
       this.controller = null;
       this.sent = false;
       this.finished = false;
-      this.native = null;
-      if (nativeAsset(this.url, this.method) && !closed) {
-        const native = new originalXhr();
-        this.native = native;
-        for (const type of ["load", "error", "abort"] as const) {
-          native.addEventListener(type, () => this.complete(type));
-        }
-        native.addEventListener("readystatechange", () => this.emit("readystatechange"));
-        native.upload.addEventListener("progress", (event) => {
-          const progress = event as ProgressEvent;
-          this.progress(progress.loaded, progress.total, progress.lengthComputable);
-        });
-        native.open(method, this.url.href, asynchronous);
-      } else {
-        this.changeState(1);
-      }
+      this.changeState(1);
     }
 
     setRequestHeader(name: string, value: string) {
       if (this.sent || this.readyState !== 1) {
         throw new DOMException("XHR headers require OPENED state", "InvalidStateError");
       }
-      if (this.native) this.native.setRequestHeader(name, value);
-      else this.headers.append(name, value);
+      this.headers.append(name, value);
     }
 
     send(body: BodyInit | null = null) {
-      if (closed || !this.url || this.sent || this.readyState !== 1) {
+      if (closed || draining || !this.url || this.sent || this.readyState !== 1) {
         throw new DOMException("XHR request is not open", "InvalidStateError");
-      }
-      if (this.native) {
-        this.native.responseType = this.responseType;
-        this.native.withCredentials = this.withCredentials;
-        this.sent = true;
-        active.add(this);
-        try { this.native.send(body as Blob); }
-        catch (error) { active.delete(this); throw error; }
-        return;
       }
       if (this.responseType !== "" && this.responseType !== "text") {
         throw new Error("P1 XHR responseType unsupported: " + this.responseType);
@@ -132,12 +138,13 @@ export function installPreviewXhrTransport({
       this.sent = true;
       const controller = new AbortController();
       this.controller = controller;
+      const isCurrent = () => this.controller === controller && !this.finished && !controller.signal.aborted;
       active.add(this);
       const url = this.url.href;
       const method = this.method;
       if (body instanceof Blob) {
         queueMicrotask(() => {
-          if (!this.finished && !controller.signal.aborted) {
+          if (isCurrent()) {
             this.progress(body.size, body.size, true);
           }
         });
@@ -147,22 +154,30 @@ export function installPreviewXhrTransport({
           if (this.url?.origin !== host.location.origin) {
             throw new TypeError("P1 external XMLHttpRequest denied: " + this.url?.origin);
           }
-          const response = await host.fetch(url, {
+          const response = await dispatchFetch(url, {
             method, headers: this.headers,
             body: method === "GET" || method === "HEAD" ? null : body,
             credentials: this.withCredentials ? "include" : "same-origin",
             signal: controller.signal,
           });
-          if (this.finished || controller.signal.aborted) return;
+          // If cancellation arrived before reading, discard an unclaimed body.
+          const canRead = () => {
+            if (isCurrent()) return true;
+            if (response.body && !response.body.locked) void response.body.cancel().catch(() => {});
+            return false;
+          };
+          if (!canRead()) return;
           this.statusValue = response.status;
           this.statusTextValue = response.statusText;
           this.responseHeaders = response.headers;
           this.changeState(2);
-          this.textValue = await response.text();
-          if (this.finished || controller.signal.aborted) return;
+          if (!canRead()) return;
+          const text = await response.text();
+          if (!isCurrent()) return;
+          this.textValue = text;
           this.complete("load");
         } catch {
-          if (!this.finished && !controller.signal.aborted) this.complete("error");
+          if (isCurrent()) this.complete("error");
         }
       })();
     }
@@ -170,7 +185,6 @@ export function installPreviewXhrTransport({
     abort() {
       if (!this.sent || this.finished) return;
       this.controller?.abort(new DOMException("XHR aborted", "AbortError"));
-      if (this.native) this.native.abort();
       this.complete("abort");
     }
   }
@@ -179,14 +193,16 @@ export function installPreviewXhrTransport({
   return {
     reset() {
       if (closed) throw new Error("P1 XMLHttpRequest transport disposed");
-      for (const request of Array.from(active)) request.abort();
+      abortActive();
     },
     dispose() {
       if (closed) return;
       closed = true;
-      for (const request of Array.from(active)) request.abort();
-      if (host.XMLHttpRequest === (PreviewXhr as unknown as typeof XMLHttpRequest)) {
-        host.XMLHttpRequest = originalXhr;
+      try { abortActive(); }
+      finally {
+        if (host.XMLHttpRequest === (PreviewXhr as unknown as typeof XMLHttpRequest)) {
+          host.XMLHttpRequest = originalXhr;
+        }
       }
     },
   };

@@ -1,3 +1,4 @@
+import { ForumStorageUnavailableError } from "../../../db/forum-storage-error";
 import type { ForumReader, ForumHelpSolutionsFilters, ForumHelpAttentionVisibility, ForumHelpQuestionSummary,
   ForumAttentionQueueCase, ForumAttentionQueueCounts, ForumHelpAttentionState, ForumHelpSimilarMatchSource,
 } from "../../../db/forum-repository";
@@ -9,7 +10,7 @@ export type HelpReader = Pick<ForumReader, "readHelpSolutionsAll" | "readHelpSol
   | "readHelpSolutionsMine" | "readHelpSolutionsWantToHelp" | "readHelpSolutionsForMe"
   | "searchHelpSolutionsSimilar" | "readPendingHelpDuplicateAppeal" | "readHelpSignal">;
 
-export function createP2HelpReader(state: P2ForumState): HelpReader {
+export function createP2HelpReader(state: P2ForumState, fault?: "searchHelpSolutionsSimilar" | "readHelpSignal"): HelpReader {
   const help = () => [...state.topics.values()].filter(row => !row.hidden && row.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID);
   const order = (a: Topic, b: Topic) => state.activity(b).getTime() - state.activity(a).getTime() || b.id.localeCompare(a.id);
   const original = (id: string | null) => {
@@ -119,6 +120,7 @@ export function createP2HelpReader(state: P2ForumState): HelpReader {
       return { cases: rows.slice(page * 50, (page + 1) * 50), page, hasMore: rows.length > (page + 1) * 50 };
     },
     async searchHelpSolutionsSimilar(query, limit = 5) {
+      if (fault === "searchHelpSolutionsSimilar") throw new ForumStorageUnavailableError();
       const title = normalize(query.title);
       if (!title) return [];
       if (title.length > 200 || !Number.isInteger(limit) || limit < 1 || limit > 10) throw new RangeError("invalid similar question query");
@@ -140,6 +142,10 @@ export function createP2HelpReader(state: P2ForumState): HelpReader {
       const appeal = state.duplicates.get(topicId)?.appeal;
       return appeal ? { ...appeal } : undefined;
     },
-    async readHelpSignal(id) { const signal = state.signals.get(id); return signal ? { ...signal } : undefined; },
+    async readHelpSignal(id) {
+      if (fault === "readHelpSignal") throw new ForumStorageUnavailableError();
+      const signal = state.signals.get(id);
+      return signal ? { ...signal } : undefined;
+    },
   };
 }

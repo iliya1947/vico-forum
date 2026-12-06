@@ -3,18 +3,7 @@ import { routeManifest } from "virtual:vico-ui-preview-routes";
 import { installPreviewResourceTransport } from "./p0/resource-transport";
 import { parseP3Bootstrap } from "./p3/scenarios";
 import { previewBuildKey } from "./build-key";
-
-const mount = document.getElementById("root");
-if (!mount) throw new Error("UI preview root element is missing");
-
-function showBootFailure(error: unknown) {
-  mount!.dataset.status = "boot-failed";
-  const message = document.createElement("p");
-  message.setAttribute("role", "alert");
-  message.textContent = "Cannot open UI preview: " + (error instanceof Error ? error.message : String(error));
-  mount!.replaceChildren(message);
-  console.error("PREVIEW_BOOT_FAILURE", error);
-}
+import { showPreviewBootFailure } from "./boot-status";
 
 async function boot(mount: HTMLElement) {
   // Validate the unmodified URL before choosing either entry or loading product modules.
@@ -47,7 +36,10 @@ async function boot(mount: HTMLElement) {
   try {
     const { mountP3Runtime } = await import("./p3/runtime");
     if (abort.signal.aborted) return;
-    const runtime = await mountP3Runtime(mount, transport, abort.signal);
+    const runtime = await mountP3Runtime(mount, transport, abort.signal, () => {
+      if (abort.signal.aborted) return;
+      try { dispose(); } finally { showPreviewBootFailure(mount); }
+    });
     disposeRuntime = runtime.dispose;
     if (abort.signal.aborted) dispose();
   } catch (error) {
@@ -57,4 +49,6 @@ async function boot(mount: HTMLElement) {
   }
 }
 
-void boot(mount).catch(showBootFailure);
+const mount = document.getElementById("root");
+if (mount) void boot(mount).catch(() => showPreviewBootFailure(mount));
+else showPreviewBootFailure(null);

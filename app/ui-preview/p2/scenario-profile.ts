@@ -1,9 +1,17 @@
+import {
+  USER_MEASURE_ADMIN_PERMISSION_FAMILIES, USER_MEASURE_ADMIN_RESTRICTIONS,
+  type UserMeasureAdminRestrictionId,
+} from "../../admin/user-measure-restrictions";
 import { assertP2RawBaselineIntegrity, type PreviewRawBaseline } from "./raw-baseline";
 import type { P2MailScenario } from "./request-mail";
 
+import { withP2PersonalPagination } from "./personal-pagination-fixture";
+
 export interface P2ScenarioProfile {
+  readonly personalPagination?: boolean;
   readonly empty?: boolean;
   readonly measures?: "active-and-expired";
+  readonly adminRestriction?: UserMeasureAdminRestrictionId;
   /** P3 owns provider navigation inside the virtual router. P2 proofs retain native envelopes. */
   readonly deferGoogleRedirect?: boolean;
   readonly mail?: P2MailScenario;
@@ -41,6 +49,37 @@ export function p2ProfileBaseline(baseline: PreviewRawBaseline, profile: P2Scena
     };
     assertP2RawBaselineIntegrity(baseline);
   }
+  if (profile.adminRestriction) {
+    const family = profile.adminRestriction;
+    const permissions = USER_MEASURE_ADMIN_PERMISSION_FAMILIES[family];
+    const familyIndex = USER_MEASURE_ADMIN_RESTRICTIONS.indexOf(family);
+    const createdAt = new Date(baseline.referenceTime.getTime() - 86_400_000);
+    const activeRestrictions = (["moderator", "admin"] as const).flatMap((actor, actorIndex) => {
+      const targetUserId = baseline.actorIds[actor];
+      const assignment = baseline.assignments.find(row => row.userId === targetUserId);
+      const role = baseline.roles.find(row => row.id === assignment?.roleId);
+      // Only represent a restriction when there is an existing permission to
+      // suppress. Do not add grants or override an existing denial.
+      const hasAffectedPermission = permissions.some(permission => {
+        const effect = baseline.overrides.find(row => row.userId === targetUserId
+          && row.permission === permission)?.effect;
+        return effect === "allow" || (effect !== "deny" && role?.grants.includes(permission));
+      });
+      return hasAffectedPermission ? [{
+        id: "ba0869ee-a2a4-4f6a-b133-197e5ae62f4" + (familyIndex * 2 + actorIndex),
+        targetUserId, issuerId: baseline.ownerUserId, issuerAuthorityFloor: 3 as const,
+        restrictions: [family], version: 1, createdAt, expiresAt: null, liftedAt: null,
+        reason: "Synthetic active administrative restriction: " + family,
+      }] : [];
+    });
+    baseline = {
+      ...baseline, domains: {
+        ...baseline.domains, measures: [...baseline.domains.measures, ...activeRestrictions],
+      },
+    };
+    assertP2RawBaselineIntegrity(baseline);
+  }
+  if (profile.personalPagination) baseline = withP2PersonalPagination(baseline);
   if (!profile.empty) return baseline;
   const empty: PreviewRawBaseline = {
     ...baseline, topics: [], posts: [], attachments: [], bookmarks: [], watches: [], mutes: [], readStates: [],

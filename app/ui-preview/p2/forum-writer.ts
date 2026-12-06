@@ -1,3 +1,5 @@
+import { ForumStorageUnavailableError } from "../../../db/forum-storage-error";
+import { FORUM_WRITE_COOLDOWN_MS, ForumWriteRateLimitError } from "../../../db/forum-write-policy";
 import type { ForumWriter } from "../../../db/hyperdrive-forum";
 import type { AuthorizationCapability } from "../../../db/authorization-service";
 import { createP2OtherForumWriter } from "./forum-other-writer";
@@ -25,13 +27,23 @@ function toggle<T>(rows: T[], match: (row: T) => boolean, enabled: boolean, newR
   return enabled;
 }
 
+type CooldownOperation = "createTopic" | "createReply" | "createHelpSignal";
+type StorageOperation = CooldownOperation | "setTopicWatch" | "markNotificationRead" | "updateProfile" | "recordOnlinePresence";
+export type P2ForumWriteFault = { operation: StorageOperation; outcome: "unavailable" }
+  | { operation: CooldownOperation; outcome: "rate-limited" };
+
 /** The real route retains its validation, same-origin and permission checks.
  * This adapter supplies minimal local storage results and resource conditions. */
 export function createP2ForumWriter(state: P2ForumState, currentActor: () => string | null,
   assertActive: (id: string) => void, recordPresence: (id: string) => void,
   isComplaintParticipant: (caseId: string, userId: string) => boolean, authorization?: AuthorizationCapability,
   assertRestriction?: (id: string, restriction: UserMeasureRestrictionId) => void,
-  publication?: P2ScenarioProfile["publication"]): ForumWriter {
+  publication?: P2ScenarioProfile["publication"], fault?: P2ForumWriteFault): ForumWriter {
+  function faultAt(operation: StorageOperation) {
+    if (fault?.operation !== operation) return;
+    if (fault.outcome === "rate-limited") throw new ForumWriteRateLimitError(FORUM_WRITE_COOLDOWN_MS);
+    throw new ForumStorageUnavailableError();
+  }
   const { baseline } = state;
   function own(id: string, restriction?: UserMeasureRestrictionId) {
     if (currentActor() !== id) throw new AccountMissingError();
@@ -90,14 +102,16 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
         ? { kind: row.kind, caseId: row.caseId, appealId: row.appealId }
         : { kind: "complaint-decision", caseId: row.caseId };
     }
+    faultAt("markNotificationRead");
     state.notifications.set(id, { ...row, readAt: row.readAt ?? state.now() });
     return result;
   }
   return {
-    ...createP2OtherForumWriter(state, own, authorization),
+    ...createP2OtherForumWriter(state, own, authorization, () => faultAt("createHelpSignal")),
     async setTopicWatch({ actorId, topicId, watching }) {
       own(actorId); requireBoolean(watching);
       if (watching) state.topic(topicId);
+      faultAt("setTopicWatch");
       return toggle(state.watches, row => row.userId === actorId && row.topicId === topicId,
         watching, () => ({ userId: actorId, topicId }));
     },
@@ -122,9 +136,11 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
     },
     async updateProfile({ actorId, fields }) {
       own(actorId, "profile.edit");
-      state.profiles.set(actorId, validateProfileFields(fields));
+      const validated = validateProfileFields(fields);
+      faultAt("updateProfile");
+      state.profiles.set(actorId, validated);
     },
-    async recordOnlinePresence(userId) { own(userId); recordPresence(userId); },
+    async recordOnlinePresence(userId) { own(userId); faultAt("recordOnlinePresence"); recordPresence(userId); },
     async createTopic({ sectionId, authorId, title, body, tags = [], draftId, attachmentIds }) {
       own(authorId);
       const contextKey = sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID ? "help:new" : "section:" + sectionId + ":new";
@@ -140,6 +156,7 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
       own(authorId, "topics.create");
       publicationOutcome();
       if (!state.sections.some(row => row.id === sectionId)) throw new ForumEntityNotFoundError("section does not exist");
+      faultAt("createTopic");
       const createdAt = state.now();
       const topic: Topic = { id: topicId, sectionId, authorId, title: command.titleRevision.originalContent,
         titleRevisionId: command.titleRevision.id, sourceLocale: command.titleRevision.sourceLocale,
@@ -170,6 +187,7 @@ export function createP2ForumWriter(state: P2ForumState, currentActor: () => str
       if (parentPostId) state.post(parentPostId, topicId);
       own(authorId, "replies.create");
       publicationOutcome();
+      faultAt("createReply");
       const createdAt = state.now();
       const post = newPost(postId, topicId, authorId, command.bodyRevision, command.parentPostId, createdAt);
       state.attachments.publish({ actorId: authorId, contextKey, draftId, postId, attachmentIds });

@@ -278,11 +278,11 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
         if(c.state!=="open")return missing("open case not found");
         simulatedResult("activity");
         const key=JSON.stringify([id,actor]);
-        if(active){
-          const previous=activity.get(key),at=clock();
-          if(!previous||previous.expiresAt<=at)recordTriage(c,actor,"review-started");
-          activity.set(key,{caseId:id,reviewerId:actor,expiresAt:new Date(at.getTime()+COMPLAINT_ACTIVITY_SECONDS*1000)});
-        }else activity.delete(key);
+        const previous=activity.get(key),at=clock();
+        if(active&&(!previous||previous.expiresAt<=at))recordTriage(c,actor,"review-started");
+        // The live reader ignores expired rows; Owner monitoring still counts them.
+        const expiresAt=new Date(at.getTime()+(active?COMPLAINT_ACTIVITY_SECONDS*1000:0));
+        activity.set(key,{caseId:id,reviewerId:actor,expiresAt});
       },
       async submit(actor,input){guard();
         admit(actor,"complaints.submit");
@@ -335,22 +335,32 @@ export function createP2ComplaintsState(forum: P2ForumState, fault?: P2Complaint
         return id;
       },
       async appeal(actor,input){guard();
-        const c=findCase(input.caseId),own=participant(c,actor);
-        if(!own.canAppeal)throw new ComplaintForbiddenError("appeal unavailable to this participant");
-        if(own.decisionId!==input.decisionId)return missing("decision not found");
+        const c=findCase(input.caseId);
+        // Keep cases outside the actor's own result concealed in preview.
+        const {affectedAuthor,reporter}=participantMembership(c,actor);
+        if(!affectedAuthor&&!reporter)return missing("result not found");
+        if(c.state!=="resolved"||c.initialDecisionId!==input.decisionId)return conflict("decision changed");
+        const d=decision(c);
+        if(!d)return conflict("initial decision unavailable");
+        const policy=deriveAppealPolicy(d.outcome,ownAppeals(c).filter(row=>row.decisionId===d.id));
+        if(policy.pending||policy.remaining===0)return conflict("appeal not eligible");
+        if(!(policy.eligibleSide==="author"?affectedAuthor:reporter))
+          throw new ComplaintForbiddenError("not a participant in this direction");
         simulatedResult("appeal");
         const id=crypto.randomUUID();
-        appeals.push({id,caseId:c.id,decisionId:own.decisionId,appellantId:actor,side:own.eligibleSide,
-          ordinal:own.used+1,argument:input.argument,status:"pending",outcome:null,createdAt:now(),
+        appeals.push({id,caseId:c.id,decisionId:d.id,appellantId:actor,side:policy.eligibleSide,
+          ordinal:policy.used+1,argument:input.argument,status:"pending",outcome:null,createdAt:now(),
           reasoning:null,resolvedAt:null,reviewerId:null});
         return id;
       },
       async resolveAppeal(actor,input){guard();
         admit(actor,"admin.complaints");
-        const c=findCase(input.caseId),index=appeals.findIndex(row=>row.id===input.appealId&&row.caseId===c.id);
-        if(index<0)return missing("appeal not found in Case");
+        const c=findCase(input.caseId);
+        if(c.state!=="resolved"||!c.initialDecisionId)return conflict("case not resolved");
+        const index=appeals.findIndex(row=>row.id===input.appealId&&row.caseId===c.id
+          &&row.decisionId===c.initialDecisionId&&row.status==="pending");
+        if(index<0)return conflict("appeal is not the expected pending appeal");
         const a=appeals[index]!;
-        if(a.status!=="pending")return conflict("appeal already resolved");
         simulatedResult("resolve");
         const at=now();
         appeals[index]={...a,status:"resolved",outcome:input.outcome,reasoning:input.reasoning,resolvedAt:at,reviewerId:actor};

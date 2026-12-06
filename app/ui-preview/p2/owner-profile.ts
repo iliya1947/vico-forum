@@ -1,3 +1,5 @@
+import { AccountStateUnavailableError } from "../../../db/account-state-errors";
+import { OwnerProfileUnavailableError } from "../../../db/owner-profile-errors";
 import { isBoundOwner } from "../../authorization/owner";
 import { safeDeviceLabel } from "../../auth/session-label";
 import type { OwnerUserProfileReader } from "../../../db/owner-user-profile";
@@ -5,12 +7,16 @@ import type { OwnerUserHistoryReader } from "../../../db/owner-user-history";
 import { parseOwnerProfileSessionCursor } from "../../../db/owner-profile-session-cursor";
 import { parseOwnerUserHistoryCursor } from "../../../db/owner-user-history";
 import { OwnerAccountLifecycleForbiddenError, OwnerAccountLifecycleTargetMissingError,
-  OwnerAccountLifecycleConflictError, validateOwnerAccountDeactivationInput,
+  OwnerAccountLifecycleConflictError, OwnerAccountLifecycleUnavailableError,
+  OwnerAccountLifecycleCommitUncertainError, validateOwnerAccountDeactivationInput,
   type OwnerAccountLifecycleCommand } from "../../../db/owner-account-lifecycle-contract";
 import type { P2ForumState } from "./forum-state";
 import type { P2SettingsState } from "./settings-state";
 import type { P2AuthRuntime } from "./session-context";
 import { exactTime, cursorText, type P2OwnerHistory } from "./owner-history";
+
+export type P2OwnerProfileFault = "account-unavailable" | "history-unavailable"
+  | "deactivation-unavailable" | "deactivation-account-state-unavailable" | "deactivation-commit-uncertain";
 
 const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 function nextYear(at: Date): Date {
@@ -24,13 +30,14 @@ function nextYear(at: Date): Date {
 /** The canonical route owns the form and authorization. This adapter only
  * changes the controller-local account record and its representative event. */
 export function createP2OwnerProfile(forum: P2ForumState, settings: P2SettingsState, runtime: P2AuthRuntime,
-  history: P2OwnerHistory, currentActor: () => string | null):
+  history: P2OwnerHistory, currentActor: () => string | null, fault?: P2OwnerProfileFault):
   OwnerUserProfileReader & OwnerUserHistoryReader & OwnerAccountLifecycleCommand {
   return {
     async readTarget(query) {
       const cursor = parseOwnerProfileSessionCursor(query.before, query.targetId);
       const account = runtime.previewAccounts().find(row => row.identity.id === query.targetId);
       if (!account || account.state.status === "missing") return null;
+      if (fault === "account-unavailable") throw new OwnerProfileUnavailableError();
       const now = forum.clock(), { identity, state, methods } = account;
       const all = runtime.previewSessions().filter(row => row.userId === query.targetId);
       const rows = all.filter(row => !cursor || (cmp(exactTime(row.issuedAt.toISOString()), cursor.at) || cmp(row.id, cursor.id)) < 0)
@@ -55,6 +62,7 @@ export function createP2OwnerProfile(forum: P2ForumState, settings: P2SettingsSt
     },
     async readHistory(targetId, before) {
       const cursor = parseOwnerUserHistoryCursor(before, targetId);
+      if (fault === "history-unavailable") throw new OwnerProfileUnavailableError();
       const rows = history.entries().filter(row => row.origin !== "system-event" && row.origin !== "system-observation" && row.origin !== "attempt-state"
         && [row.values.actorUserId,row.values.targetUserId,row.values.uploadedByUserId].includes(targetId)
         && (!cursor || (cmp(row.occurredAt,cursor.at) || cmp(row.origin,cursor.origin) || cmp(row.id,cursor.id)) < 0))
@@ -78,6 +86,8 @@ export function createP2OwnerProfile(forum: P2ForumState, settings: P2SettingsSt
         deactivatedAt: target.state.deactivatedAt.toISOString(), retainAtLeastUntil: target.state.retainAtLeastUntil.toISOString(),
         eventId: events.find(row => row.values.targetUserId === input.targetId)?.id ?? null,
       };
+      if (fault === "deactivation-unavailable") throw new OwnerAccountLifecycleUnavailableError();
+      if (fault === "deactivation-account-state-unavailable") throw new AccountStateUnavailableError();
       const at = forum.now(), retain = nextYear(at), eventId = crypto.randomUUID();
       runtime.setPreviewAccountState({ status: "deactivated", userId: input.targetId,
         deactivatedAt: at, deactivatedByUserId: input.actorId, retainAtLeastUntil: retain });
@@ -86,6 +96,9 @@ export function createP2OwnerProfile(forum: P2ForumState, settings: P2SettingsSt
         recordedAt: exactTime(at.toISOString()), monitorKeys: ["accounts.users"], kind: "account.deactivated", source: "account", quality: null,
         values: { state: "deactivated", retainAtLeastUntil: retain.toISOString(), actorUserId: input.actorId,
           targetUserId: input.targetId, entityType: "user", entityId: input.targetId, operationId: input.operationId } });
+      // Represent a local commit with a lost acknowledgement, not a failed
+      // mutation or durable production delivery. Reload/replay sees one event.
+      if (fault === "deactivation-commit-uncertain") throw new OwnerAccountLifecycleCommitUncertainError();
       return { targetUserId: input.targetId, state: "deactivated", changed: true,
         deactivatedAt: at.toISOString(), retainAtLeastUntil: retain.toISOString(), eventId };
     },

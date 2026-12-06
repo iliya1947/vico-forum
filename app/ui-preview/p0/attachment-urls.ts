@@ -1,5 +1,5 @@
 import type {
-  AttachmentReference, AttachmentUrlResolver, AttachmentViewMode, DraftAttachmentUrlLifetime,
+  AttachmentReference, AttachmentUrlResolver, AttachmentViewMode, DraftAttachmentUrlLifetime, PublishedAttachmentUrlLifetime,
 } from "../../forum/attachment-url";
 
 export interface PreviewAttachmentAsset {
@@ -15,7 +15,7 @@ const rasterMime: Readonly<Record<string, string>> = {
 
 function referenceKey(reference: AttachmentReference): string {
   return reference.kind === "published"
-    ? ["published", reference.postId, reference.attachmentId].join(":")
+    ? ["published", reference.postId, reference.attachmentId.toLowerCase()].join(":")
     : ["draft", reference.operationId, reference.contextKey, reference.attachmentId].join(":");
 }
 
@@ -28,6 +28,7 @@ export function createPreviewAttachmentUrls(
   const records = new Map<string, PreviewAttachmentAsset>();
   const objectUrls = new Map<string, string>();
   const draftLeases = new Map<string, number>();
+  const publishedEntries = new Map<string, { count: number; retired: boolean }>();
   let closed = false;
 
   for (const asset of typeof assets === "function" ? [] : assets) {
@@ -63,6 +64,7 @@ export function createPreviewAttachmentUrls(
     if (!asset) return null;
     const id = referenceKey(reference);
     const cacheKey = id + ":" + mode;
+    if (publishedEntries.get(cacheKey)?.retired) return null;
     const previous = objectUrls.get(cacheKey);
     if (previous) return previous;
     const type = contentType(asset, mode);
@@ -70,6 +72,7 @@ export function createPreviewAttachmentUrls(
     const blob = new Blob([Uint8Array.from(asset.bytes)], { type });
     const value = urls.createObjectURL(blob);
     objectUrls.set(cacheKey, value);
+    if (reference.kind === "published") publishedEntries.set(cacheKey, { count: 0, retired: false });
     return value;
   };
 
@@ -101,14 +104,55 @@ export function createPreviewAttachmentUrls(
     },
   };
 
+  function releaseUnleasedPublished(key: string) {
+    const entry = publishedEntries.get(key);
+    if (!entry || entry.count !== 0) return;
+    const url = objectUrls.get(key);
+    publishedEntries.delete(key);
+    objectUrls.delete(key);
+    if (url !== undefined) urls.revokeObjectURL(url);
+  }
+
+  function retirePublished(postId: string, attachmentIds: readonly string[]) {
+    for (const attachmentId of attachmentIds) {
+      const refKey = referenceKey({ kind: "published", postId, attachmentId });
+      for (const mode of ["download", "inline", "text"] as const) {
+        const key = refKey + ":" + mode;
+        const entry = publishedEntries.get(key);
+        if (!entry) continue;
+        entry.retired = true;
+        releaseUnleasedPublished(key);
+      }
+    }
+  }
+
+  const published: PublishedAttachmentUrlLifetime = {
+    available: reference => readAsset(reference) !== null,
+    acquire(reference, mode) {
+      const url = resolveIfAvailable(reference, mode);
+      if (url === null) return null;
+      const key = referenceKey(reference) + ":" + mode;
+      const entry = publishedEntries.get(key)!;
+      entry.count++;
+      let released = false;
+      return { url, release() {
+        if (released || closed) return;
+        released = true;
+        entry.count--;
+        releaseUnleasedPublished(key);
+      } };
+    },
+  };
+
   return {
-    resolve, resolveIfAvailable, drafts,
+    resolve, resolveIfAvailable, drafts, published, retirePublished,
     dispose() {
       if (closed) return;
       closed = true;
       for (const url of objectUrls.values()) urls.revokeObjectURL(url);
       objectUrls.clear();
       draftLeases.clear();
+      publishedEntries.clear();
       records.clear();
     },
   };
