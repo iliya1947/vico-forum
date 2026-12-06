@@ -45,7 +45,7 @@ P0 не содержит проверки корректности реализ�
 | P7 Task/replay/receipts | CLOSED | 20/20 orchestration/replay/result checklist closed; compound/bulk ordering, causal advancement, stable command identity, single claim, unknown/reconciliation, expiry/retention and rebound reviewed; 1 current-task runtime result-identity finding P7-F01 retained for P16 |
 | P8 Auth/OAuth/delegation | CLOSED | 13/13 auth/OAuth/delegation checklist closed; exact Owner/source-session/AccountState, PKCE+client/resource/scope binding, refresh/revoke, read/write scope, fresh re-admission, revoked/stale blocking, bounded same-Owner receipt rebound and secret isolation source-clean; 0 new current-task findings; live Site/production activation remains explicit Stage-6 gate |
 | P9 GitHub transport/recovery | CLOSED | 18/18 GitHub transport/webhook/recovery checklist closed; opaque envelope, private inbox/App identity, raw-HMAC, registered-ref acceptance, create-comment race, duplicate/replay, receipt search/republication, optional OIDC Actions recovery, least-privilege runner and single-claim/no-retry semantics source-clean; 0 new current-task findings; live Vico GitHub App/inbox/workflow activation remains explicit Stage-6 gate |
-| P10 Schema/migrations/transactions | OPEN | — |
+| P10 Schema/migrations/transactions | CLOSED | 16/16 schema/migration/transaction/lock/retention checklist source-closed; 0079–0085 SQL+journal+snapshots+schema+manifest+ACL consumers consistent; 5m/24h/30d persistence and atomic effect/History/receipt lock ordering traced; fresh P10-F01 = broad canonical-read/unavailability classification masks unexpected DB/schema/programming failures; P10-D01 = current-main Hyperdrive documentation drift only; disposable PostgreSQL/CI execution remains explicit P13/P18 runtime evidence |
 | P11 Security/privacy | OPEN | — |
 | P12 Bounds/budgets | OPEN | — |
 | P13 Tests/fixtures | OPEN | — |
@@ -1098,7 +1098,104 @@ Current GitHub documentation/API behavior was rechecked on 2026-12-06 for API ve
 8. P9 has no remaining mandatory accessible GitHub transport/webhook/recovery surface. P10 may begin only after the next explicit Owner command.
 
 
+
+## 6H. P10 schema / migrations / transactions / locks / retention evidence
+
+P10 reviews the complete repository/local persistence and transaction boundary on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Head/main remained stable through closure. Current P1 requirements, current main SOT, exact SQL/schema/source and exact-version upstream behavior are evidence; historical migration/review verdicts are not evidence.
+
+Exact dependency behavior checked here where material: Better Auth OAuth Provider `v1.7.7` schema/resource/token code; PostgreSQL 17 locking/privilege rules; current Cloudflare Hyperdrive transaction/advisory-lock documentation. No production migration, production ACL mutation, CI or connected acceptance was run.
+
+### P10 finite 16/16 checklist
+
+| # | P10 invariant | Fresh result |
+| ---: | --- | --- |
+| 1 | Migration ordering / journal / snapshots | CLEAN — head journal is an exact append-only extension of current-main 0000–0078 by 0079–0085; 0078 snapshot is byte-identical main↔head; every 0079–0085 snapshot `prevId` forms one uninterrupted chain and each transition changes only its migration-owned objects. |
+| 2 | Clean-install compatibility | SOURCE-CLEAN / RUNTIME DEFERRED — all seven SQL files were read fully and final schema matches Drizzle definitions plus exact Better Auth 1.7.7 OAuth schema. Actual disposable PostgreSQL 17 replay is intentionally not run in P10 and remains mandatory P13/P18 evidence. |
+| 3 | Upgrade from accepted previous schema | CLEAN — 0079 starts from unchanged accepted 0078 schema; 0080–0085 are forward-only additive/compatible transitions, with Stage-E backfill preceding use of task fields and no rewrite of accepted main migrations. |
+| 4 | PK/FK/unique/check/index semantics | CLEAN — OAuth provider keys/FKs/compound client-resource uniqueness, request refs/artifact/command/task-coordinate uniqueness, budget/check constraints, request/artifact expiry indexes and solution-version check match their consumers. Intentional absence of request→grant/session FKs preserves retained tombstones/receipts after revocation/session deletion while fresh admission remains authoritative. |
+| 5 | Request/task/grant/receipt/replay storage | CLEAN — request UUID owns random request/receipt refs; commandId and task coordinates are unique; replay aliases reference one canonical request without another delivery; grant identity survives token/session lifecycle only as retained correlation and never bypasses live admission. |
+| 6 | 5m / 24h / 30d retention | CLEAN — executable request TTL is 5 minutes; prepared private artifact expires at 24 hours; protected result/input is removed at delivery expiry as applicable while minimal command/digest/correlation survives; request tombstone/minimal receipt is removed after `expires_at + 30 days`. |
+| 7 | Recovery reserve / budget persistence | CLEAN — UTC-day budget row has one PK window, nonnegative counters and atomic conditional increment; request row stores one recovery reservation/comment; reservation is committed before external dispatch and is never refunded/reused after ambiguous dispatch. |
+| 8 | Transaction boundaries | CLEAN — forum-control store uses one `AuthLifecycleTransaction`; canonical write, mandatory native History/event/notification and control receipt commit/rollback together. A known domain rejection rolls back first, then may persist a proven-no-effect negative receipt separately. |
+| 9 | Lock order | CLEAN — live AccountState/session/grant precede request-row lock in control store; native families preserve their established resource/actor mutex order; authorization uses shared `authz_mutation_lock`; structural/Move/Complaint/measure/account commands acquire their native locks before the control admission callback where required. No second lock-order family was found. |
+| 10 | Unknown commit handling | CLEAN — lost/failed COMMIT acknowledgement marks transaction state uncertain and never writes a false rollback receipt; reconciliation later closes only when no earlier commit can remain possible under the same locks. |
+| 11 | Current-main migration inventory | CLEAN — current main still ends at 0078; the 37 current-main commits since #399 merge-base touch only two non-P10 files and do not modify `drizzle/`, `db/schema.ts`, schema manifest, runtime privilege contract, database binding or database SOT. |
+| 12 | Hyperdrive transaction restrictions | CLEAN CODE / DOC DRIFT — #399 uses explicit transactions and transaction-level `pg_advisory_xact_lock`; current Cloudflare Hyperdrive supports transaction-level advisory locks and forbids session-level advisory locks. Current-main `HYPERDRIVE.md` still says advisory locks are unsupported generally; recorded below as P10-D01 documentation drift, not a #399 implementation defect. |
+| 13 | Schema-manifest consumers | CLEAN — repository full structural manifest targets `0085_forum_control_reserve_budget`, contains 86 tables including all new OAuth/control objects, and schema-manifest verifier derives/compares full catalog structure against current journal target. |
+| 14 | Runtime privilege consumers | CLEAN — localization-read remains exactly the three localization relations; web capability alone receives the OAuth/control relations needed by Better Auth/control. Lock-only `UPDATE` on client/resource/link is required by PostgreSQL for `SELECT ... FOR SHARE`; OAuth resource `INSERT` is required by Better Auth 1.7.7 insert-only resource seeding. No migration/schema ownership/grant option is added to runtime. |
+| 15 | External migration / ACL boundary | CLEAN CURRENT-STAGE BOUNDARY — repository/local-CI proof is the current gate; production schema-first migration, real relation grants, Hyperdrive/control deployment and evidence remain Stage 6 and require separate Owner authorization. Информация не проверена for the live target state. |
+| 16 | No in-band migration/admin credential | CLEAN — Worker composition receives only cache-disabled `WEB_HYPERDRIVE` plus localization `HYPERDRIVE` connection strings; no `DATABASE_URL`, migrator/admin credential, schema-owner capability or in-band repair path is exposed to runtime or model tools. |
+
+### P10 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P10-E01 | 0079 OAuth schema | Exact Better Auth 1.7.7 OAuth model fields, indexes/FKs and resource/client linkage are represented; Vico grant adds server-bound user/session/client/issuer/resource/repository/scopes/revocation correlation. |
+| P10-E02 | 0080–0083 request/task evolution | Durable request base → read/preparation artifact → command/replay identity → task coordinate/digest/mode are forward additions. 0083 backfills existing Stage-D command rows before task semantics consume them. |
+| P10-E03 | 0084/0085 | Solution version is bounded nonnegative PostgreSQL integer state; control budget/recovery persistence adds nonnegative counters and one request-owned recovery reservation. |
+| P10-E04 | Metadata chain | Current main journal is exact head prefix through 0078; snapshots 0078→0085 have one exact prevId chain and structural changes match the corresponding SQL files. |
+| P10-E05 | Final schema | `db/schema.ts` matches final migration state for OAuth/control/budget and solution-version objects. |
+| P10-E06 | Structural manifest | `.github/production-schema-manifest.json` targets 0085 and includes the full 86-table final schema; verifier checks current catalog structure against checked-in manifest/journal. |
+| P10-E07 | Runtime capability split | `runtime-privileges.mjs` keeps localization read-only and isolated; control/OAuth tables exist only in web capability. PostgreSQL locking privilege requirements explain lock-only UPDATE grants on trusted registration rows. |
+| P10-E08 | Better Auth exact-version DML | v1.7.7 default resource seed is insert-only; Vico disables dynamic client/resource administration and DCR, while token/consent/grant lifecycle uses the expected access/refresh/consent CRUD. |
+| P10-E09 | Budget | `budget.server.ts` assigns UTC day from PostgreSQL clock and conditionally increments within fixed request/recovery ceilings; ambiguous external delivery does not refund a reserved slot. |
+| P10-E10 | Retention | `request-store.server.ts` enforces 5m execution expiry, 24h artifact expiry and +30d receipt/tombstone lifetime with bounded opportunistic cleanup. |
+| P10-E11 | Atomic command | `completeTopicFlag` executes native writer and `writeReceipt` on the same client/lifecycle transaction; mandatory native event/history/notification verification happens before receipt and COMMIT. |
+| P10-E12 | Commit uncertainty | `AuthLifecycleTransaction` distinguishes pre-COMMIT rollback from ambiguous COMMIT acknowledgement; an uncertain connection becomes unusable and no negative receipt is fabricated from that state. |
+| P10-E13 | Lock order | Control store explicitly forbids request lock before account/session/grant locks; authorization, structure/move, complaint, measure, registration and lifecycle writers retain their native serialization before/around control admission. |
+| P10-E14 | External IO separation | Production diff census found GitHub/JWKS HTTP only outside canonical command transactions. Command/repository modules hold no GitHub/provider network call while domain locks are held. |
+| P10-E15 | Main drift | Merge-base→current-main = 37 commits / two changed files, none touching P10 schema/migration/ACL/database-binding surfaces. |
+| P10-E16 | Runtime DB binding | Worker obtains localization/web connection strings only from the two Hyperdrive bindings. Missing required binding is a configuration exception, not an in-band fallback to admin DSN. |
+
+### P10-F01 same-class census — unexpected DB/schema/programming failures masked as controlled availability
+
+1. **New control-layer catch-all:** `canonical-reads.server.ts::classifyReadFailure` enumerates known input/domain/permission failures but then returns `unavailable / canonical-reader-unavailable` for every remaining exception. The main `read()` and result revalidation paths route arbitrary exceptions through this catch-all. A TypeError, undefined table/column, incompatible schema or configuration/programming error can therefore become a finished/published controlled `unavailable` result rather than retain unexpected-error semantics.
+2. **Inherited private visibility adapter consumed by #399:** `hyperdrive-private-visibility-queue.ts` preserves only `HiddenQueueForbiddenError`; every other exception is converted to `HiddenQueueUnavailableError`. This includes the new #399 preparation read as well as list/inspect/revisions/attachment consumers.
+3. **Inherited direct Monitoring adapters consumed by #399:** `hyperdrive-owner-files.ts` converts SQLSTATE `42501/42P01/42703`; `hyperdrive-owner-localization.ts` converts `42P01/42703/42501/42804`; `hyperdrive-owner-integrations.ts` converts `42P01/42703/42501` to controlled Owner-system unavailability. These schema/privilege/type errors are not connection/query timeout classes.
+4. **Clean neighboring adapters:** authorization, Admin History, Admin Forum/Users, Forum, structure reader, owner profile/system/data, registration settings, measures, complaints and attachments classify only explicit availability/timeout/account-state classes and rethrow other errors.
+5. **Intentional exception:** `PostgresOwnerOverview` explicitly isolates independent monitoring sources in SAVEPOINTs and maps selected schema/privilege incompatibility to `source-incompatible` coverage. That is the approved partial-source Overview contract and is not part of P10-F01.
+6. Current `SUPER_ADMIN.md` and DB-015 require classified availability to stay narrow and unexpected database/schema/programming failures to retain the unexpected-error path. P10-F01 therefore remains a **current-task defect** at the control classifier, with inherited same-class current-Stage blockers on directly consumed readers. It is not Stage-6 groundwork.
+
+### P10-D01 — current-main documentation drift, not a #399 code defect
+
+Current `docs/database/HYPERDRIVE.md` states that Hyperdrive does not support PostgreSQL advisory locks at all. Current Cloudflare documentation now distinguishes lock classes: session-level advisory locks are unsupported under transaction pooling, while transaction-level `pg_advisory_xact_lock` / shared / try variants, including two-key forms, are explicitly supported inside transactions.
+
+#399 uses transaction-level `pg_advisory_xact_lock` under explicit transaction ownership. Therefore the implementation does not violate current Hyperdrive behavior; the main documentation statement is stale and must be corrected in the later documentation closeout rather than by changing the #399 lock design.
+
+### P10 qualification
+
+1. Seven SQL migrations, seven new snapshots, the current-main 0078 snapshot, journal, final Drizzle schema, full structural manifest and runtime capability contract were checked as one persistence chain.
+2. Request/task/grant/receipt/replay identity and retention were traced into their runtime consumers; no second storage identity or resurrection path was confirmed.
+3. Every canonical writer family already source-reviewed on this exact head was rechecked at its transaction/admission seam for P10: same-client transaction, mandatory native evidence before control receipt, no external HTTP inside locks and no false negative on ambiguous COMMIT.
+4. Locking was checked across control grant/request, authorization, structure/Move, complaints, measures, registration, account lifecycle and Admin History. Current Hyperdrive supports the transaction-level advisory lock form used here.
+5. Runtime ACL was checked against actual SQL and exact Better Auth 1.7.7 behavior. The apparent UPDATE overgrant on client/resource/link rows is not a defect because PostgreSQL requires UPDATE privilege for `SELECT ... FOR UPDATE/SHARE`.
+6. **Runtime-only evidence remains deferred, not falsely passed:** actual clean disposable PostgreSQL 17 replay, migration metadata command and runtime privilege probes/CI are not run in P10 because the coordinator CI gate is still blocked by open findings. They remain mandatory P13/P18 evidence.
+7. **External Stage-6 state remains unverified:** production migration 0079–0085, actual target ACLs, Hyperdrive control binding/deploy and external schema-first evidence. **Информация не проверена.**
+8. P10 confirmed **1 new current-task finding (P10-F01)** and **1 current-main documentation drift (P10-D01)**. No other P10 current-task defect, external current-Stage code blocker or future-only correction was confirmed.
+9. P10 has no remaining mandatory accessible source/schema/transaction surface. P11 may begin only after the next explicit Owner command.
+
+
 ## 7. Findings
+
+
+### P10-F01 — CURRENT-TASK DEFECT — unexpected DB/schema/programming failures collapse into controlled unavailable
+
+**Class:** current #399 repository defect with inherited same-class current-Stage reader blockers; not future groundwork and not Stage 6.
+
+**Fact:** the new canonical control read boundary does not preserve unexpected database/schema/programming/configuration failures. `classifyReadFailure` returns `{ status: "unavailable", code: "canonical-reader-unavailable" }` for every exception that is not one of its explicitly enumerated domain/input/permission cases. Both initial canonical reads and result revalidation feed arbitrary thrown exceptions into that catch-all.
+
+Confirmed same-class instances:
+
+1. `canonical-reads.server.ts` can convert arbitrary programming exceptions, schema mismatch and unexpected PostgreSQL errors into a terminal model-facing controlled `unavailable` outcome.
+2. `hyperdrive-private-visibility-queue.ts`, directly extended/consumed by #399, converts every non-forbidden error to `HiddenQueueUnavailableError`, including schema/programming errors.
+3. Direct Owner monitor adapters consumed by the control registry explicitly classify schema/privilege/type SQLSTATEs as availability: Files (`42501/42P01/42703`), Localization (`42P01/42703/42501/42804`) and Integrations (`42P01/42703/42501`).
+4. Neighboring adapters demonstrate the intended narrow pattern: explicit connection/storage/query-timeout or AccountState availability classes are converted, while unknown errors are rethrown.
+5. The Overview composer's explicit per-source `source-incompatible` SAVEPOINT mechanism is a separate approved partial-coverage contract and is excluded from this finding.
+
+**Impact:** a broken schema, programming/configuration defect or unexpected database state can be persisted/published to the model as an ordinary controlled dependency outage. That hides a repository/incompatibility failure, can cause the caller to treat a defect as transient availability, and violates the requirement that unexpected failures keep their unexpected-error semantics.
+
+**Current-stage qualification:** DB-015 and current Super-admin SOT require narrow availability classification. #399 introduces the common catch-all and exposes the inherited broad readers through its control registry, so this must be resolved for the current channel rather than deferred to Stage 6.
+
 
 ### P3-F01 — CURRENT-TASK DEFECT — published input schemas are broader than protocol admission
 
