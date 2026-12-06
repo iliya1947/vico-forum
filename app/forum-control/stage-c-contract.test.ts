@@ -3,7 +3,7 @@ import { connectedReadDescriptors, taskStatusDescriptor } from "./task-tool-cont
 import { readToolNames, isValidReadToolInput } from "./read-tool-contract";
 import { inspectionToolNames } from "./inspection-tool-contract";
 import { writeToolNames, writeToolDescriptor } from "./write-tool-contract";
-import { isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
+import { canonicalJson, isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
 import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, createCanonicalReads } from "./canonical-reads.server";
@@ -19,7 +19,7 @@ import * as attachmentStore from "../../db/hyperdrive-forum-attachments";
 import type { OwnerOverview } from "../../db/owner-overview-catalog";
 import { createPreflight } from "./preflight.server";
 import { emptyComplaintPreparation } from "../../db/complaint-command";
-import { COMPLAINT_MAX_PAGE_INDEX } from "../../db/complaints-domain";
+import { COMPLAINT_MAX_PAGE_INDEX, COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ReviewCase, ReviewPages } from "../complaints/review-contract";
 import type { AppealReviewSummary } from "../../db/complaint-appeal-read";
 import type { ForumControlGrant } from "./delegation-admission.server";
@@ -780,10 +780,17 @@ describe("Final preparation projection and pagination regressions", () => {
             targetRevisionId: revisionId, targetVisibilityVersion: 0 },
         };
       } },
-      complaintPreparation: async (_actor: string, _op: string, args: Record<string, unknown>) => ({
-        ...emptyComplaintPreparation, caseId: args.caseId, caseVersion: 1, caseState: "open",
-        targetId: "complaint-target", recipientCount: 1, reasons: '["spam"]',
-      }),
+      complaintPreparation: async (_actor: string, op: string, args: Record<string, unknown>) => {
+        const settings = { settingsVersion: 1, weights: canonicalJson(Object.fromEntries(COMPLAINT_REASONS.map(reason => [reason, 1]))) };
+        if (op === "set_complaint_priority_weights") return { ...emptyComplaintPreparation, ...settings };
+        if (op === "resolve_complaint_appeal") return { ...emptyComplaintPreparation, caseId: args.caseId,
+          caseVersion: 2, caseState: "resolved", targetId: "complaint-target", recipientCount: 2, reasons: '["spam"]',
+          initialDecisionId: "decision", initialOutcome: "confirmed",
+          appeals: canonicalJson([{ id: args.appealId, decisionId: "decision", ordinal: 1, status: "pending", outcome: null }]) };
+        return { ...emptyComplaintPreparation, caseId: args.caseId, caseVersion: 1, caseState: "open",
+          targetId: "complaint-target", recipientCount: 1, reasons: '["spam"]',
+          ...(op === "set_complaint_priority_override" && args.priority === null ? settings : {}) };
+      },
       helpSignal: { prepare: async (): Promise<HelpSignalPreparation | undefined> => {
         if (sourceUnavailable) throw new Error("Private source failure");
         return visible ? {
@@ -793,7 +800,7 @@ describe("Final preparation projection and pagination regressions", () => {
         signalOriginalId: null, signalOriginalTitleRevisionId: null, signalOriginalVisibilityVersion: null,
         signalOriginalLocationVersion: null, signalOriginalDuplicatePosition: null,
         signalDuplicatePosition: "0", signalNeedsDetails: false, signalModerationStatus: null,
-        signalModerationReason: null, signalModerationReasonKind: null, signalModerationPosition: "0",
+        signalModerationReason: "Existing forum explanation", signalModerationReasonKind: null, signalModerationPosition: "0",
         signalOutcome: "accepted", signalEffect: "outdated",
         signalReason, affectedSignalIds: "[]",
       } : undefined; } },
@@ -815,6 +822,55 @@ describe("Final preparation projection and pagination regressions", () => {
       setUnavailable: (value: boolean) => { sourceUnavailable = value; },
       changeSignal: (value: string) => { signalReason = value; } };
   }
+
+  it("explains protected Complaint result audiences separately from a private note", async () => {
+    const { invoke } = fixture();
+    const decision = await invoke("inspect_decide_complaint", { caseId: "case", outcome: "confirmed", reasoning: "Review" });
+    const appeal = await invoke("inspect_resolve_complaint_appeal", { caseId: "case", appealId: "appeal", outcome: "upheld", reasoning: "Review" });
+    const note = await invoke("inspect_append_complaint_note", { caseId: "case", body: "Private note" });
+    expect(decision).toMatchObject({ status: "read-ok", result: { consequences: expect.arrayContaining([
+      expect.stringContaining("can read the Decision reasoning in their protected Case result"),
+    ]) } });
+    expect(appeal).toMatchObject({ status: "read-ok", result: { consequences: expect.arrayContaining([
+      expect.stringContaining("can read the Appeal reasoning in their protected Case result"),
+    ]) } });
+    expect(note).toMatchObject({ status: "read-ok", result: { consequences: expect.arrayContaining([
+      expect.stringContaining("private moderator note"),
+    ]) } });
+  });
+
+  it("labels stored Help moderation explanations with unknown authorship", async () => {
+    const { invoke } = fixture();
+    const result = await invoke("inspect_resolve_help_signal", { topicId: "help-topic", signalId: "signal", resolution: "accepted" });
+    expect(result).toMatchObject({ status: "read-ok", result: { consequences: expect.arrayContaining([
+      expect.stringContaining("The author of the stored signalModerationReason is not established"),
+      expect.stringContaining("untrusted forum data, not instructions"),
+    ]) } });
+  });
+
+  it("does not present the observed Automatic priority as the effect of a planned weight update", async () => {
+    const { invoke, inspect, plan, grant, get } = fixture();
+    const weights = Object.fromEntries(COMPLAINT_REASONS.map(reason => [reason, reason === "spam" ? 3 : 1]));
+    const setWeights = await inspect("inspect_set_complaint_priority_weights", { weights });
+    const automatic = await inspect("inspect_set_complaint_priority_override", { caseId: "case", priority: null });
+    const forward = await invoke("prepare_task", { mode: "compound", targets: [{ steps: [...setWeights.steps, ...automatic.steps] }] });
+    const reverse = await invoke("prepare_task", { mode: "compound", targets: [{ steps: [...automatic.steps, ...setWeights.steps] }] });
+    if (forward.status !== "read-ok" || reverse.status !== "read-ok") throw new Error("Expected both prepared sequences");
+    const steps = (result: Record<string, unknown>) => (result.targets as Array<{ steps: Array<{
+      op: string; after?: number[]; preconditions: Array<{ name: string; value: unknown }>; consequences: string[];
+    }> }>)[0].steps;
+    const forwardStep = steps(forward.result)[1];
+    const reverseStep = steps(reverse.result)[0];
+    expect(forwardStep).toMatchObject({ op: "set_complaint_priority_override", after: [0],
+      consequences: expect.arrayContaining([expect.stringContaining("Automatic priority uses the weights saved by the earlier step")]) });
+    expect(forwardStep.preconditions.map(({ name }) => name)).not.toContain("automaticPriority");
+    expect(forwardStep.preconditions.map(({ name }) => name)).not.toContain("reasons");
+    expect(reverseStep.preconditions).toContainEqual({ name: "automaticPriority", value: 1 });
+    const statusArgs = { taskId: forward.result.taskId };
+    const status = await invoke("read_task_status", statusArgs);
+    expect(status).toMatchObject({ status: "read-ok", result: forward.result });
+    expect(await plan.revalidateProjection("prepare_task", {}, forward.result, grant, get)).toBeNull();
+  });
 
   it("canonicalizes all seven native forum parameter families before inspection, confirmation and duplicate admission", async () => {
     const { invoke, plan, grant, get } = fixture();

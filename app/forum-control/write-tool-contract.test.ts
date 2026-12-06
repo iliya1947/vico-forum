@@ -1,6 +1,7 @@
 import { isComplaintWriteTool } from "../../db/complaint-command";
 import { isAccountWriteTool } from "../../db/account-command";
 import { describe, expect, it } from "vitest";
+import { matchesInputSchema } from "./read-tool-contract";
 import {
   attemptedTargetKind, forumControlScopes, isWriteToolName, parseWriteStepInput,
   writeStepInputSchema, writeToolDescriptor, writeToolNames,
@@ -13,9 +14,22 @@ const input = {
 };
 
 describe("forum control write-tool contract", () => {
+  it("uses the same inclusive 0–99 coordinate bounds for every write schema and parser", () => {
+    for (const name of writeToolNames) {
+      const { inputSchema } = writeToolDescriptor(name);
+      for (const field of ["targetIndex", "stepIndex"] as const) {
+        expect(inputSchema.properties[field]).toEqual({ type: "integer", minimum: 0, maximum: 99 });
+        for (const [coordinate, valid] of [[0, true], [99, true], [100, false], [Number.MAX_SAFE_INTEGER, false]] as const) {
+          const args = { ...input, [field]: coordinate };
+          expect(matchesInputSchema(inputSchema, args)).toBe(valid);
+          expect(parseWriteStepInput(args)).toEqual(valid ? args : null);
+        }
+      }
+    }
+  });
+
   it("accepts only the coordinates of an immutable prepared step", () => {
     expect(parseWriteStepInput(input)).toEqual(input);
-    expect(parseWriteStepInput({ ...input, targetIndex: Number.MAX_SAFE_INTEGER })).not.toBeNull();
     for (const extra of ["actor", "userId", "confirmed", "target", "args", "operation", "scope"]) {
       expect(parseWriteStepInput({ ...input, [extra]: true })).toBeNull();
     }

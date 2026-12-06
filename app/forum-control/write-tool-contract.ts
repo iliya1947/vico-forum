@@ -10,7 +10,7 @@ export const forumControlScopes = {
 
 const uuidPattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 const uuid = { type: "string", pattern: uuidPattern, minLength: 36, maxLength: 36 } as const;
-const index = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } as const;
+const index = { type: "integer", minimum: 0, maximum: 99 } as const;
 
 export const writeStepInputSchema = {
   type: "object",
@@ -31,8 +31,8 @@ export function parseWriteStepInput(value: unknown): WriteStepInput | null {
   if (fields.length !== 3 || !writeStepInputSchema.required.every(key => Object.hasOwn(value, key))) return null;
   const { taskId, targetIndex, stepIndex } = value as Record<string, unknown>;
   if (typeof taskId !== "string" || taskId.length !== 36 || !new RegExp(uuidPattern).test(taskId) ||
-      typeof targetIndex !== "number" || !Number.isSafeInteger(targetIndex) || targetIndex < 0 ||
-      typeof stepIndex !== "number" || !Number.isSafeInteger(stepIndex) || stepIndex < 0) return null;
+      typeof targetIndex !== "number" || !Number.isSafeInteger(targetIndex) || targetIndex < index.minimum || targetIndex > index.maximum ||
+      typeof stepIndex !== "number" || !Number.isSafeInteger(stepIndex) || stepIndex < index.minimum || stepIndex > index.maximum) return null;
   return { taskId, targetIndex, stepIndex };
 }
 
