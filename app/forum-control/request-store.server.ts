@@ -107,6 +107,10 @@ export interface OverviewRequestRow {
   expired: boolean;
   receiptExpired: boolean;
 }
+type RequestReplyLookup =
+  | { kind: "request"; row: OverviewRequestRow }
+  | { kind: "receipt-expired"; identity: { id: string; taskId: string; commandId: string; tool: WriteToolName } };
+
 const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",grant_id as "grantId",' +
   'owner_id as "ownerId",session_id as "sessionId",digest,created_at as "createdAt",expires_at as "expiresAt",' +
   'accepted_at as "acceptedAt",started_at as "startedAt",finished_at as "finishedAt",' +
@@ -1730,13 +1734,34 @@ export class PostgresOverviewRequests {
     return row && isRecord(row.artifact) ? { tool: row.tool, artifact: row.artifact } : null;
   }
 
+  private async clearExpiredReadResult(row: OverviewRequestRow): Promise<void> {
+    if (row.expired && !row.commandId)
+      await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [row.id]);
+  }
+
   /** A status lookup is deliberately unable to invoke a reader or dispatcher. */
   inspect(id: string, grant: ForumControlGrant, allowReboundWrite = false, scope: ForumControlScope = readScope): Promise<OverviewRequestRow | null> {
     return this.withStatusRequest(id, grant, async row => {
-      if (row.expired && !row.commandId)
-        await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [row.id]);
+      await this.clearExpiredReadResult(row);
       if (row.commandId && row.receiptExpired) return null;
       return row;
+    }, allowReboundWrite, scope);
+  }
+
+  /** Only the response path can distinguish a retained, expired receipt
+   * window from a missing request, and only with the original live grant. */
+  inspectForReply(id: string, grant: ForumControlGrant, allowReboundWrite = false,
+    scope: ForumControlScope = readScope): Promise<RequestReplyLookup | null> {
+    return this.withStatusRequest<RequestReplyLookup | null>(id, grant, async (row, current) => {
+      if (row.commandId && row.receiptExpired) {
+        if (!sameGrant(row, current) || !row.taskId || !row.finishedAt || !isTopicFlagWriteTool(row.tool)) return null;
+        if (row.tool !== "resolve_help_signal" &&
+            !await effectivePermission(this.db, current.userId, topicFlagPermission(row.tool), this.binding.ownerUserId))
+          throw new ForumControlDenied();
+        return { kind: "receipt-expired", identity: { id: row.id, taskId: row.taskId, commandId: row.commandId, tool: row.tool } };
+      }
+      await this.clearExpiredReadResult(row);
+      return { kind: "request", row };
     }, allowReboundWrite, scope);
   }
 

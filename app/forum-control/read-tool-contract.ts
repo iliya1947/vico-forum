@@ -145,7 +145,7 @@ export function isValidReadToolInput(name: ReadToolName, input: unknown): boolea
 
 // Preparation refers only to previously inspected, individual operations.
 // There is no field for free-form arguments or a model-selected actor here.
-export const prepareTaskInputSchema = object({
+const prepareTaskShapeSchema = object({
   mode: { type: "string", maxLength: 16, enum: ["single", "compound", "bulk"] },
   targets: {
     type: "array", minItems: 1, maxItems: 100,
@@ -155,11 +155,34 @@ export const prepareTaskInputSchema = object({
   },
 }, ["mode", "targets"]);
 
+function prepareTaskVariant(mode: typeof prepareTaskShapeSchema.properties.mode.enum[number],
+  maxTargets: number, minSteps: number, maxSteps: number) {
+  const { mode: modes, targets } = prepareTaskShapeSchema.properties;
+  const { steps } = targets.items.properties;
+  return object({
+    mode: { ...modes, enum: [mode] },
+    targets: {
+      ...targets, maxItems: maxTargets,
+      items: object({ steps: { ...steps, minItems: minSteps, maxItems: maxSteps, uniqueItems: true } }, ["steps"]),
+    },
+  }, ["mode", "targets"]);
+}
+
+export const prepareTaskInputSchema = {
+  ...prepareTaskShapeSchema,
+  description: "Use at most 100 inspection IDs across the entire task, and use each inspection ID at most once in the entire task.",
+  allOf: [{ anyOf: [
+    prepareTaskVariant("single", 1, 1, 1),
+    prepareTaskVariant("compound", 1, 2, 100),
+    prepareTaskVariant("bulk", 100, 1, 100),
+  ] }],
+} as const;
+
 export const requestStatusInputSchema = object({ requestId: uuid }, ["requestId"]);
 export const taskStatusInputSchema = object({ taskId: uuid, cursor }, ["taskId"]);
 
 export function isValidPrepareTaskInput(value: unknown): boolean {
-  if (!matchesInputSchema(prepareTaskInputSchema, value)) return false;
+  if (!matchesInputSchema(prepareTaskShapeSchema, value)) return false;
   const task = value as { mode: string; targets: Array<{ steps: string[] }> };
   if (task.mode !== "bulk" && task.targets.length !== 1) return false;
   if (task.mode === "single" && task.targets[0].steps.length !== 1) return false;

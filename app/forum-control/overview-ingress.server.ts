@@ -435,9 +435,12 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         requestId = body.requestId;
         durableStateMayExist = true;
       }
-      const row = await storage(store => store.inspect(requestId!, grant, statusOnly,
+      const inspected = await storage(store => store.inspectForReply(requestId!, grant, statusOnly,
         requestedWrite ? forumControlScopes.write : forumControlScopes.read));
-      if (row) {
+      if (inspected?.kind === "receipt-expired")
+        return writeReply(inspected.identity, { status: "stale", code: "receipt-expired" }, statusOnly);
+      if (inspected?.kind === "request") {
+        const { row } = inspected;
         bind(row);
         requestedTool = row.tool;
         return await result(request, row, grant, statusOnly);
