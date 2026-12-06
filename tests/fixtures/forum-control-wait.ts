@@ -103,6 +103,16 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       status: refused ? "unavailable" : "outcome-unknown",
       code: refused ? "request-budget-exhausted" : "transport-unavailable" };
   }
+  // A write submitted under a fresh UUID may have been registered as an
+  // alias. Only its own authenticated submission reply can correlate us
+  // back to the original command; a status poll alone cannot switch IDs.
+  const submittedCanonical = write && isRecord(args) && isTransportUuid(args.taskId) &&
+    isTransportUuid(outcome.requestId) && isTransportUuid(outcome.commandId) &&
+    outcome.taskId === args.taskId && outcome.op === tool && outcome.status === "pending" &&
+    outcome.code === "request-delivery-not-sent" &&
+    !Object.hasOwn(outcome, "receipt") && !Object.hasOwn(outcome, "taskProgress")
+    ? { requestId: outcome.requestId, taskId: args.taskId, commandId: outcome.commandId } : undefined;
+
   let retriedDelivery = false, recoveryAttempted = false;
   for (let attempt = 0; outcome.status === "pending" && attempt < 24 && budget.remaining() > 0; attempt++) {
     const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
@@ -110,12 +120,17 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       await budget.run(() => new Promise<void>(resolve => setTimeout(resolve, 200)));
       transport.beforePoll?.();
       const state = await budget.run(() => transport.status(canonicalId));
-      // Only fresh positive no-send evidence can authorize one same-ID delivery
-      // retry. A missing acknowledgement or a registered row is not that proof.
-      const retry = !retriedDelivery && canonicalId === requestId && outcome.requestId === requestId &&
-        outcome.code === "request-delivery-not-sent" && state.requestId === requestId &&
-        state.status === "pending" && state.transport === "pending" && state.code === outcome.code &&
-        !Object.hasOwn(state, "receipt") && !Object.hasOwn(state, "taskProgress");
+      // Only fresh positive no-send evidence can authorize one retry under
+      // the original ID. The server still checks the write grant, exact
+      // request digest and durable first-publication reservation.
+      const correlatedAlias = submittedCanonical?.requestId === canonicalId &&
+        (!Object.hasOwn(state, "op") || state.op === tool) &&
+        (!Object.hasOwn(state, "taskId") || state.taskId === submittedCanonical.taskId) &&
+        (!Object.hasOwn(state, "commandId") || state.commandId === submittedCanonical.commandId);
+      const retry = !retriedDelivery && isTransportUuid(canonicalId) && outcome.requestId === canonicalId &&
+        (canonicalId === requestId || correlatedAlias) && outcome.code === "request-delivery-not-sent" &&
+        state.requestId === canonicalId && state.status === "pending" && state.transport === "pending" &&
+        state.code === outcome.code && !Object.hasOwn(state, "receipt") && !Object.hasOwn(state, "taskProgress");
       const plannedTarget = write && isRecord(args)
         ? polledPlannedTarget(state, canonicalId, tool, args.taskId, outcome.commandId) : undefined;
       // Record the latest observed state BEFORE awaiting optional recovery
@@ -139,7 +154,7 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       }
       if (retry) {
         retriedDelivery = true;
-        outcome = await budget.run(() => transport.request(input));
+        outcome = await budget.run(() => transport.request({ ...input, requestId: canonicalId }));
       }
     } catch (error) {
       if (error instanceof WaitDeadlineExceeded || write) return outcome;
