@@ -7,6 +7,8 @@ import { canonicalJson, isReadTransportRequest, readRequestDigest } from "./tran
 import { scopedReadCursor } from "./read-cursor.server";
 import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
 import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, createCanonicalReads } from "./canonical-reads.server";
+import * as registryAdapter from "../../db/hyperdrive-registry";
+import { InMemoryLocaleRegistry } from "../localization/registry";
 import * as ownerOverview from "../../db/hyperdrive-owner-overview";
 import * as ownerSystem from "../../db/hyperdrive-owner-system";
 import * as ownerData from "../../db/hyperdrive-owner-data";
@@ -99,7 +101,11 @@ describe("Stage C read and preparation contracts", () => {
     const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
       clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
       repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const registryLoader = vi.spyOn(registryAdapter, "createHyperdriveRegistryLoader").mockReturnValue(async () => ({
+      registry: new InMemoryLocaleRegistry(), semanticIdentity: "test", health: { status: "healthy" },
+    }));
     const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
+      localizationConnectionString: "postgres://localhost/unused-localization",
       ownerUserId: grant.userId, cursorSecret: "complaint-pagination-test" });
     const at = new Date("2026-12-03T00:00:00.000Z"), timestamp = at.toISOString();
     const max = COMPLAINT_MAX_PAGE_INDEX + 1;
@@ -254,7 +260,7 @@ describe("Stage C read and preparation contracts", () => {
       expect(await readPage("list_complaint_cases", { page: max })).toMatchObject({ coverage: "complete",
         projection: { page: max, total: 3, hasMore: false, pageLimitReached: false, cases: [] } });
     } finally {
-      for (const native of [queue, resolved, history, pending, review, appeal]) native.mockRestore();
+      for (const native of [queue, resolved, history, pending, review, appeal, registryLoader]) native.mockRestore();
     }
   });
 

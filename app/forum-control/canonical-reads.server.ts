@@ -25,6 +25,10 @@ import { createHyperdriveUserMeasures } from "../../db/hyperdrive-user-measures"
 import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization";
 import { createHyperdriveOwnerProfile } from "../../db/hyperdrive-owner-profile";
 import type { OwnerSourceCoverage } from "../../db/owner-native-history";
+import type { ComplaintQueueCase } from "../complaints/queue-contract";
+import { withComplaintSourceDirections } from "../complaints/queue-presentation.server";
+import { InMemoryLocaleRegistry } from "../localization/registry";
+import { createHyperdriveRegistryLoader } from "../../db/hyperdrive-registry";
 import { createHyperdriveComplaintQueue } from "../../db/hyperdrive-complaint-queue";
 import { createHyperdriveComplaintReview } from "../../db/hyperdrive-complaint-review";
 import { createHyperdriveComplaintAppeal } from "../../db/hyperdrive-complaint-appeal";
@@ -300,6 +304,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
   const measures = createHyperdriveUserMeasures(db, owner);
   const profile = createHyperdriveOwnerProfile(db);
   const queue = createHyperdriveComplaintQueue(db, authorization, undefined, owner);
+  const loadComplaintRegistry = config.localizationConnectionString
+    ? createHyperdriveRegistryLoader(config.localizationConnectionString) : undefined;
   const review = createHyperdriveComplaintReview(db, authorization, undefined, owner);
   const appeal = createHyperdriveComplaintAppeal(db, authorization, undefined, owner);
   const system = createHyperdriveOwnerSystem(db, config.mode ?? "local", owner);
@@ -366,8 +372,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
     read_hidden_post_revisions: async (actor, args, position) => {
       await requirePermission(actor, "forum.post.history.read");
       const before = keyed(position, "createdAt");
-      const value = await hidden.revisions(actor, { kind: "post", topicId: String(args.topicId), postId: String(args.postId) },
-        before && { createdAt: before.timestamp, id: before.id });
+      const target = { kind: "post", topicId: String(args.topicId), postId: String(args.postId) } as const;
+      if (!await hidden.inspect(actor, target)) throw denied();
+      const value = await hidden.revisions(actor, target, before && { createdAt: before.timestamp, id: before.id });
       return resultPage(value, value.next ? {...value.next} : null);
     },
     read_hidden_attachment: async (actor, args) => {
@@ -439,8 +446,14 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return { ...resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
         sessions || history.next ? { sessions, history: history.next } : null), partial: hasKnownHistoryGap(history.coverage) };
     },
-    list_complaint_cases: async (actor, args) => complaintPage(await queue.readQueue(actor, complaintPageIndex(args.page))),
-    read_complaint_triage: async (actor, args) => resultPage(await queue.readTriage(actor, complaintId(args.caseId))),
+    list_complaint_cases: async (actor, args) => {
+      const native = await queue.readQueue(actor, complaintPageIndex(args.page));
+      return presentComplaintPage(native.cases, cases => complaintPage({ ...native, cases }));
+    },
+    read_complaint_triage: async (actor, args) => {
+      const native = await queue.readTriage(actor, complaintId(args.caseId));
+      return presentComplaintPage([native], cases => resultPage(cases[0]));
+    },
     read_complaint_review: async (actor, args) => publishComplaintReview(await review.read(actor, complaintId(args.caseId), reviewPages(args))),
     read_complaint_context: async (actor, args) => resultPage(await review.context(actor, complaintId(args.caseId), complaintId(args.postId))),
     read_complaint_evidence: async (actor, args) => {
@@ -532,6 +545,16 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage({ roles: page.roles }, page.next && { ...page.next });
     },
   };
+
+  async function presentComplaintPage(cases: ComplaintQueueCase[], page: (items: ComplaintQueueCase[]) => Page): Promise<Page> {
+    if (!cases.length) return page(cases);
+    if (!loadComplaintRegistry) {
+      return { ...page(withComplaintSourceDirections(cases, new InMemoryLocaleRegistry())), source: "web", partial: true };
+    }
+    const loaded = await loadComplaintRegistry();
+    const result = page(withComplaintSourceDirections(cases, loaded.registry));
+    return { ...result, source: "combined", partial: result.partial || loaded.health.status === "degraded" };
+  }
 
   async function hiddenList(actor: string, kind: "topic" | "post", position: unknown): Promise<Page> {
     const params = new URLSearchParams({ kind });

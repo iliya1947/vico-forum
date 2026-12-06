@@ -90,7 +90,7 @@ const measure = record("id createdAt expiresAt liftedAt status initialReason lat
 const measureAppeal = record("id body status createdAt resolvedAt explanation remedy", "ordinal");
 const measureState = record("expiresAt", "version", "lifted", { restrictions: ["text"] });
 const weight = record("", COMPLAINT_REASONS.join(" "));
-const queueCase = record("id state kind topicId postId revisionId topicTitle topicLocale excerpt sourceLocale firstReportedAt lastReportedAt",
+const queueCase = record("id state kind topicId postId revisionId topicTitle topicLocale topicDirection excerpt sourceLocale excerptDirection firstReportedAt lastReportedAt",
   "version reportCount automaticPriority priorityOverride priority", "activeElsewhere", { reasons: weight });
 const appeal = record("id caseId decisionId topicId postId targetId status outcome argument reasoning side createdAt resolvedAt kind excerpt sourceLocale initialOutcome effectiveOutcome", "ordinal", "ownInitialDecision", { appellant: user });
 const decision = record("id outcome reasoning createdAt reviewerName");
