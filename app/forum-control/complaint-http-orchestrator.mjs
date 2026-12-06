@@ -108,9 +108,9 @@ function requireMethods(value, names) {
  * locked current admission; readArtifact independently re-verifies retained
  * provenance and projection. transact behind the ledger waits for definite
  * COMMIT, so a successful finish is a unique, non-recoverable send authority.
- * permitReceiptPost(scope, claim) must verify exact finished, live, unexpired
- * native row/claim under the current grant, and return exactly true. It is
- * called before and after preflight. prepareReceiptPublication may only preflight
+ * Both receipt gates require the private capability minted by this exact
+ * ledger facade after one definite finish. Preflight eligibility is checked
+ * before App preflight and final eligibility consumes the capability once. prepareReceiptPublication may only preflight
  * App identity and return one sender; sender performs one POST with no retry.
  * Proof.forReceiptReadback and ledger.record/read must freshly verify exact
  * App provenance; an ACK or a successful finish is never published status.
@@ -118,7 +118,7 @@ function requireMethods(value, names) {
  */
 export function createForumComplaintHttpOrchestrator({
   enabled = false, origin, reserveIngress, admitBearer, delivery, proof, ledger,
-  executePlanner, validate, permitReceiptPost, prepareReceiptPublication,
+  executePlanner, validate, permitReceiptPreflight, permitReceiptPost, prepareReceiptPublication,
   inputTimeoutMs = 3000,
 } = {}) {
   if (enabled === false) return async () => blank(404);
@@ -126,7 +126,7 @@ export function createForumComplaintHttpOrchestrator({
       inputTimeoutMs < 1 || inputTimeoutMs > 8000) throw new TypeError("Invalid native forum routing configuration");
   const pinned = new URL(origin);
   if (pinned.protocol !== "https:" || pinned.origin !== origin) throw new TypeError("Exact HTTPS forum origin required");
-  if ([reserveIngress, admitBearer, executePlanner, validate, permitReceiptPost,
+  if ([reserveIngress, admitBearer, executePlanner, validate, permitReceiptPreflight, permitReceiptPost,
     prepareReceiptPublication].some(fn => typeof fn !== "function"))
     throw new TypeError("Missing native forum orchestration dependency");
   requireMethods(delivery, ["postOnce", "resolveVerifiedWebhookScope"]);
@@ -158,7 +158,7 @@ export function createForumComplaintHttpOrchestrator({
       const fresh = await ledger.finish(scope, selected.claim, plan.result, plan.artifact);
       if (!metadata(fresh) || fresh.requestId !== selected.claim.requestId ||
           fresh.requestRef !== selected.claim.requestRef || fresh.receiptRef !== selected.claim.receiptRef ||
-          await permitReceiptPost(scope, selected.claim) !== true) return blank(202);
+          await permitReceiptPreflight(scope, selected.claim) !== true) return blank(202);
       const envelope = Object.freeze({ version: 1, kind: "receipt", requestId: fresh.requestId, ref: fresh.receiptRef });
       const send = await prepareReceiptPublication(envelope);
       if (typeof send !== "function" || await permitReceiptPost(scope, selected.claim) !== true) return blank(202);

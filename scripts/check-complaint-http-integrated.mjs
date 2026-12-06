@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
+import { createForumControlReadReceiptPermit } from "../db/forum-control-read-receipt-permit.mjs";
 import { createForumComplaintHttpOrchestrator } from "../app/forum-control/complaint-http-orchestrator.mjs";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -160,6 +162,16 @@ const db = {
       } else assert.ok(sql.startsWith("select id"));
       return answer({ id });
     }
+    if (sql.startsWith("\nwith locked as materialized")) {
+      assert.match(sql, /for update\s*\)\s*select id from locked\s*where expires_at>clock_timestamp\(\)/u);
+      const [requestRef, receiptRef, digest, stamp, requestCommentId, resultStatus,
+        code, resultJson, artifactJson, artifactId] = rest;
+      return row.request_ref === requestRef && row.receipt_ref === receiptRef && row.digest === digest &&
+        row.claim_stamp === stamp && row.request_comment_id === requestCommentId && row.receipt_comment_id === null &&
+        row.accepted_at && row.finished_at && row.outcome === resultStatus && row.outcome_code === code &&
+        row.artifact_id === artifactId && isDeepStrictEqual(row.result, JSON.parse(resultJson)) &&
+        isDeepStrictEqual(row.artifact, JSON.parse(artifactJson)) ? answer({ id }) : answer();
+    }
     if (sql.startsWith("select")) return answer(view(row));
     if (sql.includes("set accepted_at")) {
       assert.ok(sql.includes("outcome_code=$6"));
@@ -221,7 +233,9 @@ const ledgerDeps = {
     return canReadCurrentProjection && !revoked;
   },
 };
-const ledger = createForumControlReadLedger(ledgerDeps);
+const rawLedger = createForumControlReadLedger(ledgerDeps);
+const gate = createForumControlReadReceiptPermit({ ...ledgerDeps, ledger: rawLedger });
+const ledger = gate.ledger;
 const delivery = createForumControlReadDelivery({
   ...ledgerDeps,
   async prepareRequestPublication(envelope) {
@@ -255,7 +269,7 @@ const freshBearer = request => {
   if (request.headers.get("authorization") === "Bearer fixture-native-other") return other;
   return null;
 };
-let loseNextReceiptAck = false, receiptAttempts = 0;
+let loseNextReceiptAck = false, revokeDuringReceiptPreflight = false, receiptAttempts = 0;
 const site = createForumComplaintHttpOrchestrator({
   enabled: true, origin, delivery, proof, ledger, validate,
   reserveIngress() { return true; }, // fixture only: no installed budget
@@ -266,16 +280,12 @@ const site = createForumComplaintHttpOrchestrator({
   executePlanner(admitted, { scope: identity, readArtifact }) {
     return plan(admitted, { ...reader(grants.get(identity.grantId)), artifact: readArtifact });
   },
-  async permitReceiptPost(identity, claim) {
-    // Fixture only: the real check must be durable/native with same locks.
-    const row = rows.get(claim.requestId);
-    return !revoked && row?.finished_at === true && row.receipt_comment_id === null &&
-      row.claim_stamp === claim.stamp && sameScope(row.scope, identity);
-  },
+  permitReceiptPreflight: gate.permitReceiptPreflight, permitReceiptPost: gate.permitReceiptPost,
   async prepareReceiptPublication(envelope) {
     assert.equal(activeTransaction, false);
     assert.equal(envelope.kind, "receipt");
     assert.equal(rows.get(envelope.requestId)?.finished_at, true);
+    if (revokeDuringReceiptPreflight) { revokeDuringReceiptPreflight = false; revoked = true; }
     return async () => {
       assert.equal(activeTransaction, false);
       assert.ok(![...receipts.values()].some(x => x.requestId === envelope.requestId));
@@ -412,6 +422,16 @@ assert.equal(receiptAttempts, beforeReceipt + 1);
 assert.deepEqual(await status(uncertain.requestId), statusPending(uncertain.requestId));
 assert.equal((await executeWebhook(uncertain.requestId)).status, 202);
 assert.equal(receiptAttempts, beforeReceipt + 1);
+const lostGrant = bodyOf(await tool("list_complaint_cases", {}));
+revokeDuringReceiptPreflight = true;
+const beforeLostGrant = receiptAttempts;
+assert.equal((await executeWebhook(lostGrant.requestId)).status, 202);
+assert.equal(revoked, true);
+assert.equal(receiptAttempts, beforeLostGrant);
+revoked = false;
+assert.deepEqual(await status(lostGrant.requestId), statusPending(lostGrant.requestId));
+assert.equal((await executeWebhook(lostGrant.requestId)).status, 202);
+assert.equal(receiptAttempts, beforeLostGrant);
 revoked = true;
 assert.equal((await tool("read_request_status", { requestId: prepare.requestId })).result.isError, true);
-console.log("MCP → dormant Worker → one-shot durable reservation → verified webhook scope → native complaint read/planning → fresh receipt proof passed with synthetic transport/DB/auth; lost POST ACK did not resend, lost receipt ACK did not resend, no mount, production, or domain write.");
+console.log("MCP → dormant Worker → one-shot durable reservation → verified webhook scope → native complaint read/planning → fresh receipt proof passed with synthetic transport/DB/auth; lost POST ACK did not resend, lost receipt ACK did not resend and revocation during preflight suppressed POST, no mount, production, or domain write.");

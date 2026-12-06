@@ -113,6 +113,11 @@ const options = {
       result: { observedAt: "2026-12-06T00:00:00.000Z", coverage: "complete", source: "web",
         nextCursor: null, projection: { cases: [], total: 0 } } }, artifact: null };
   },
+  async permitReceiptPreflight(scope, claim) {
+    ++calls.permit;
+    const row = rowFor(scope, claim.requestId);
+    return Boolean(row?.result && row.claim === claim && next !== "permit-unknown");
+  },
   async permitReceiptPost(scope, claim) {
     ++calls.permit;
     const row = rowFor(scope, claim.requestId);
