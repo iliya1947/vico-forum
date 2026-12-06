@@ -41,7 +41,7 @@ P0 не содержит проверки корректности реализ�
 | P3 Tool/protocol registry | CLOSED | 146-tool closed registry audited; set parity clean; 2 systemic current-task schema-contract findings (P3-F01/F02) retained for aggregate P16 |
 | P4 Reads | CLOSED | 57/57 read tools audited end-to-end; 2 systemic current-task findings (P4-F01 semantic projection loss; P4-F02 unrecoverable Data-monitor truncation) retained for aggregate P16 |
 | P5 Inspection/preparation | CLOSED | 43/43 operations audited through inspection→native snapshot→immutable manifest→dependency/coordinate/expiry boundary; 2 current-task findings (P5-F01 whole-manifest cap defeats valid paged fixed sets; P5-F02 false create-target identity) retained for aggregate P16 |
-| P6 Canonical writes | OPEN | — |
+| P6 Canonical writes | CLOSED | 43/43 registry writes traced through prepared coordinate → fresh locked admission → canonical writer → DB effect → native History/event/notification → canonical result/receipt; web/domain parity + CAS/no-op + rollback + target/result identity complete; new P6 findings 0 |
 | P7 Task/replay/receipts | OPEN | — |
 | P8 Auth/OAuth/delegation | OPEN | — |
 | P9 GitHub transport/recovery | OPEN | — |
@@ -877,6 +877,49 @@ Registry/preflight comparison: **43 write operations / 43 dedicated inspections 
 3. Creation-target identity was checked across **all four** create operations. `create_category`, `create_section` and `create_custom_role` are mismatched; `create_measure` correctly identifies the intended user subject.
 4. Created-ID causal references, ordinary same-resource causal links, bulk cross-target independence, mode/cardinality, expiry and coordinate-only dispatch were checked as classes. No additional P5 defect was confirmed.
 5. P5 has no remaining mandatory unchecked inspection/preparation surface. P6/P7 will independently review actual native writes and receipt-driven causal execution; those later phases do not keep P5 open.
+
+
+
+## 6D. P6 canonical writes / web-domain parity evidence
+
+P6 reviews the complete current execution surface on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Head/main remained stable through closure. This phase starts from the fresh 43-entry write registry and follows actual execution after the immutable prepared coordinate; P7 task/replay/reconciliation semantics are not claimed here beyond the transaction/receipt seam needed to prove the individual write.
+
+### P6 finite 43/43 census
+
+| Group | Count | Operations | P6 result |
+| --- | ---: | --- | --- |
+| Forum / Help | 17 | `pin_topic`, `unpin_topic`, `close_topic`, `reopen_topic`, `set_topic_solved`, `set_best_answer`, `correct_topic_title_locale`, `correct_post_locale`, `hide_topic`, `restore_topic`, `hide_post`, `restore_post`, `set_help_solution_moderation`, `confirm_help_duplicate`, `remove_help_duplicate`, `resolve_help_signal`, `resolve_help_duplicate_appeal` | COMPLETE/CLEAN |
+| Structure / Move | 8 | `create_category`, `rename_category`, `reorder_category`, `create_section`, `rename_section`, `reorder_section`, `reparent_section`, `move_topic` | COMPLETE/CLEAN |
+| Authorization / Measures / Account / Registration | 13 | `create_custom_role`, `rename_custom_role`, `delete_custom_role`, `replace_role_grants`, `assign_user_role`, `set_user_permission_override`, `create_measure`, `change_measure`, `lift_measure`, `resolve_measure_appeal`, `deactivate_account`, `set_google_registration`, `set_email_registration` | COMPLETE/CLEAN |
+| Complaints | 5 | `set_complaint_priority_override`, `append_complaint_note`, `decide_complaint`, `resolve_complaint_appeal`, `set_complaint_priority_weights` | COMPLETE/CLEAN |
+
+Fresh registry result: **43 operations / 43 mapped family entries / 0 missing / 0 extra / 0 duplicate mapping**. The executable `topicFlagWriteTools` registry expands the same Structure, Account and Complaint family registries plus the 17 Forum/Help entries and `move_topic`; `completeTopicFlag` has typed execution branches for Complaint, Account, Move, Structure and the remaining Forum/Help families.
+
+### P6 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P6-E01 | Prepared coordinate → executable branch | A write request carries only `taskId,targetIndex,stepIndex`. Execution reloads the matching private manifest/digest, reselects the exact typed prepared step and rejects missing/mismatched coordinates before domain effect. |
+| P6-E02 | Fresh grant + state admission | Under domain locks, execution re-locks the live grant/request, re-reads the immutable artifact, re-evaluates causal baseline and re-runs native preparation/admission. Revoked/stale/changed state cannot rely on the earlier inspection. |
+| P6-E03 | Canonical writer parity | Forum/Help uses the same `apply*` primitives behind the web `ForumService`/repository; Structure and Move use the same native commands/writers; Authorization, Measures, Registration and lifecycle reuse their existing repositories/services; Complaints uses the same `ComplaintsService` + `DrizzleComplaintsRepository`. No second administrative/domain writer was found. |
+| P6-E04 | Web actor/permission parity | Web entrypoints derive actor from the authenticated session, enforce same-origin on mutations and invoke the same canonical capabilities. Control derives actor from the server-bound Owner grant, then repeats live effective permission/native admission. Exact Owner-only rules remain in the canonical authorization/registration/lifecycle writers rather than a copied control policy. |
+| P6-E05 | Active AccountState / AP-10 / hierarchy | Native pg and Drizzle mutation guards share the same persisted account-state predicate. Forum/Admin AP-10 uses the shared policy; bound Owner is explicitly exempt. Measure mutations additionally hold the authorization mutex and enforce raw authority hierarchy, target protection and stored issuer floor. |
+| P6-E06 | CAS, locks and no-op | Topic closure/visibility/source revision, Structure/Move versions, authorization mutex, measure version/appeal identity, registration singleton version and Complaint Case/settings versions are checked by canonical writers under their native locks. Canonical no-op paths do not synthesize History; control preserves the same changed/result semantics. |
+| P6-E07 | Reserved/hidden Help and Move boundaries | Reserved Help containers, hidden-topic visibility authority, exact Help relationship/appeal/signal state and solution/moderation baselines are rechecked by native writers under the authoritative locks. |
+| P6-E08 | History / event / notification parity | Forum/Help, Structure, Authorization, Measures and Registration append their canonical History in the same mutation transaction. Owner deactivation emits its canonical Owner event. Complaint priority/note/decision/appeal use canonical immutable events; decision/appeal notification fanout is produced in the same transaction. Global complaint-priority weights intentionally have no Case event/notification in both control and web paths. |
+| P6-E09 | Rollback + receipt atomicity | `AuthLifecycleTransaction` owns the exact PG connection. Domain effect, native History/event/notification and the committed control receipt share one transaction; any normal failure rolls all of them back. Lost BEGIN/COMMIT/ROLLBACK acknowledgement marks the connection unusable and cannot be converted into a false negative receipt. Only a later separate transaction may record proven-no-effect failure evidence. |
+| P6-E10 | Target/result identity | Receipts are built from the canonical writer result and then family-verified before commit. Structure/Move return actual canonical IDs/versions; `create_custom_role` and `create_measure` deliberately use the command UUID as the canonical created ID through the existing service API. Therefore P5-F02 remains an inspection/presentation defect and does not extend into P6 writer/result identity. |
+
+### P6 same-class census
+
+1. **All 43 registry writes** were assigned once to the four finite execution families (17 Forum/Help, 8 Structure/Move, 13 Account, 5 Complaints) and traced through the concrete canonical writer; no registry write is execution-orphaned.
+2. Fresh admission was checked across every family: live grant/Owner/request, active account, effective permission, AP-10 where applicable, native target locks and current CAS/baseline. No control-only authority shortcut was confirmed.
+3. No-op/CAS behavior was checked as a class. The only apparent AP-10/no-op ordering concern was rejected after reading the shared policy: the exact bound Owner used by this channel is explicitly outside user-measure restriction denial, so control does not reject a canonical Owner no-op that web would admit.
+4. History/effect/notification and rollback were checked by producer class, not by samples. All mandatory native evidence stays in the caller-owned transaction; Complaint decision/appeal notifications are transaction-local; no alternate post-commit domain producer is used by control.
+5. Creation identity was checked across all four create operations. The three P5-F02 inspection-target mismatches do not propagate into committed result identity; actual created IDs come from the canonical Structure writer or the existing command-ID-capable Role/Measure service.
+6. Web/domain parity was checked through the complete relevant web action entrypoints and shared guards for Forum/Help, Visibility, Move, Structure, Authorization, Measures, deactivation, Registration and Complaints. HTTP transport differs by design; post-admission domain semantics converge on the same canonical writers.
+7. P6 confirmed **0 new current-task defects, 0 external current-Stage blockers requiring correction, and 0 future/Stage-6-only findings**. Existing fresh P3–P5 findings remain open for P16 aggregate qualification; they are not repaired or reclassified here.
+8. P6 has no remaining mandatory unchecked canonical-write surface. P7 must independently close compound/bulk ordering, replay, receipts and reconciliation before any transition to P8.
 
 
 ## 7. Findings
