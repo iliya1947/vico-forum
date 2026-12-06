@@ -22,7 +22,7 @@
 | Production-default и обратные зависимости | [R15: итог](R15-RESULT.md), [reverse dependencies](R15-CONSUMERS.md) |
 | Сборка/CI/Pages/publish guards | [R16: итог](R16-RESULT.md) |
 | Browser harness и anti-drift | [R17: итог](R17-RESULT.md) |
-| Заключительный cross-check / класс, scope и пакет | [R18: рабочая карта](R18-FINAL-GAP.md) |
+| Заключительный cross-check / класс, scope и пакет | [R18: итог](R18-RESULT.md) и [единый пакет исправлений](CORRECTION-PACKAGE.md) |
 | Восстановить личный контекст | [Искра](../../agents/iskra.md), [Вереск](../../agents/veresk.md), [Руна](../../agents/runa.md), [Север](../../agents/sever.md), [Такт](../../agents/takt.md), [Сито](../../agents/sito.md), [Клён](../../agents/klen.md) |
 
 ## Куда писать результат

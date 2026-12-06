@@ -30,4 +30,4 @@
 Future work сам по себе в correction package не попадает.
 
 
-Exact #373 9206ffe586479c1149f4409e4222490507a78136. Work remains open while reconciling all findings, requirement/control/path evidence, distinction inherited/future/current and no runtime gate. Source HOLD if any current findings or required unverified evidence.
+Exact #373 9206ffe586479c1149f4409e4222490507a78136. Рабочий план закрыт по фактическим исходникам; [результат](R18-RESULT.md) и [пакет](CORRECTION-PACKAGE.md) задают текущую точку HOLD. Source HOLD if any current findings or required unverified evidence.
