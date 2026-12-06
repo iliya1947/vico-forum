@@ -38,3 +38,19 @@ must hash-gate that temporary artifact, prove that the final Worker bundle
 does not bring in a dynamic compiler, and separately verify its size,
 startup, CPU and actual plan limits. The isolated Node check is not a
 Workerd acceptance test or a cost guarantee.
+
+## Static App transport smoke check
+
+On a **temporary local copy** of this draft, copy the verified `$OUT/static.mjs`
+to `app/forum-control/complaint-read-standalone.mjs` and run:
+
+```sh
+node --disallow-code-generation-from-strings scripts/check-complaint-app-static-chain.mjs
+```
+
+The script uses the actual static validator, App transport/bridge, ledger and
+orchestrator, with synthetic PostgreSQL, bearer/auth, budget counters, domain
+data and a fake private App endpoint. There is no live fetch or mount.
+It checks cold-start subrequest counts, independent hard stops, lost request
+and receipt acknowledgements, and no positive result if the dependency budget
+runs out. Remove the temporary copy; do not commit the generated module.
