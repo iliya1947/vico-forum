@@ -5,6 +5,7 @@ import type { PreviewRouteDescriptor } from "../build/route-manifest";
 import { installPreviewXhrTransport } from "./xhr-transport";
 import { isResourceModule } from "./route-kind";
 import { browserAddress } from "../../browser-address";
+import { isPagesArtifactPath } from "./pages-address";
 
 type ResourceModules = ReadonlyMap<string, Record<string, unknown>>;
 type ContextFactory = () => RouterContextProvider;
@@ -171,13 +172,11 @@ export function installPreviewResourceTransport({
         && !part.startsWith(":"))) ?? false;
   // Vite emits static files beneath the physical artifact directory; do not
   // treat an arbitrary file-shaped virtual path as part of that artifact.
-  const assetRoot = new URL("assets/", host.document.baseURI).pathname;
-  const sourcePath = new URL("source.json", host.document.baseURI).pathname;
+  const artifactBase = new URL(host.document.baseURI);
   const nativeAsset = (url: URL, method: string) =>
     resourceIds === undefined && url.origin === host.location.origin
     && !hasConcreteMatch(url) && (method === "GET" || method === "HEAD")
-    && (url.pathname === sourcePath || (url.pathname.startsWith(assetRoot)
-      && /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.[A-Za-z0-9]+$/u.test(url.pathname.slice(assetRoot.length))));
+    && isPagesArtifactPath(url, artifactBase);
 
   async function fetchNativeAsset(request: Request): Promise<Response> {
     // No artifact file needs redirects. Do not let the browser follow one

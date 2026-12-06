@@ -104,9 +104,9 @@ export function createPreviewAttachmentUrls(
     },
   };
 
-  function releaseRetiredPublished(key: string) {
+  function releaseUnleasedPublished(key: string) {
     const entry = publishedEntries.get(key);
-    if (!entry?.retired || entry.count !== 0) return;
+    if (!entry || entry.count !== 0) return;
     const url = objectUrls.get(key);
     publishedEntries.delete(key);
     objectUrls.delete(key);
@@ -121,7 +121,7 @@ export function createPreviewAttachmentUrls(
         const entry = publishedEntries.get(key);
         if (!entry) continue;
         entry.retired = true;
-        releaseRetiredPublished(key);
+        releaseUnleasedPublished(key);
       }
     }
   }
@@ -139,7 +139,7 @@ export function createPreviewAttachmentUrls(
         if (released || closed) return;
         released = true;
         entry.count--;
-        releaseRetiredPublished(key);
+        releaseUnleasedPublished(key);
       } };
     },
   };

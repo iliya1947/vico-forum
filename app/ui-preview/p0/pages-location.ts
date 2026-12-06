@@ -1,13 +1,13 @@
 import { createPath, matchRoutes, type createMemoryRouter, type RouteObject, type To } from "react-router";
 import { installBrowserAddress } from "../../browser-address";
-import type { createPagesAddressCodec } from "./pages-address";
+import { isPagesArtifactPath, type createPagesAddressCodec } from "./pages-address";
 
 type DataRouter = ReturnType<typeof createMemoryRouter>;
 type Host = Window & typeof globalThis;
 type PagesCodec = ReturnType<typeof createPagesAddressCodec>;
 
 /** Resolve authored URLs against the virtual document, then use the real route tree. */
-export function previewScreenLinkHref(href: string, address: URL, routes: RouteObject[], toHref: (path: string) => string) {
+export function previewScreenLinkHref(href: string, address: URL, routes: RouteObject[], toHref: (path: string) => string, artifactBase?: URL) {
   if (!href || href.startsWith("//") || href.includes("\\")
     || [...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127)) return href;
   let target: URL;
@@ -19,7 +19,9 @@ export function previewScreenLinkHref(href: string, address: URL, routes: RouteO
   // native file URLs unless a literal application route segment matched.
   const concreteMatch = matches?.some(({ route }) => route.path?.split("/").some(part =>
     part !== "" && part !== "*" && !part.startsWith(":")));
-  if (!concreteMatch && /\/[^/]+\.[^/.]+$/u.test(target.pathname)) return href;
+  const notFoundDocument = leaf?.id === "routes/not-found";
+  if (!concreteMatch && artifactBase && isPagesArtifactPath(new URL(href, artifactBase), artifactBase)) return href;
+  if (!concreteMatch && !notFoundDocument && /\/[^/]+\.[^/.]+$/u.test(target.pathname)) return href;
   // Loader-only navigation aliases declare their document intent in the shared
   // module handle. Neither an absent component nor an ErrorBoundary identifies
   // a file/resource route reliably; do not infer intent from a URL or handler.
@@ -29,7 +31,6 @@ export function previewScreenLinkHref(href: string, address: URL, routes: RouteO
   // The locale catch-all intentionally renders the forum error document by
   // throwing a 404 from its loader, without a success component. Resource
   // routes can have ErrorBoundaries too, so admit only this document route.
-  const notFoundDocument = leaf?.id === "routes/not-found";
   if (target.pathname !== "/" && !leaf?.Component && leaf?.element == null
     && !documentNavigation && !notFoundDocument) return href;
   return toHref(target.pathname + target.search + target.hash);
@@ -47,6 +48,7 @@ export function installPagesLocationAdapter(
   const codec = options.codec;
   codec.fromUrl(new URL(host.location.href));
   const originalCreateHref = router.createHref;
+  const artifactBase = new URL(host.document.baseURI);
   const readAddress = () => new URL(codec.fromUrl(new URL(host.location.href)), host.location.origin);
   const hashListeners = new Set<() => void>();
   let visible = readAddress();
@@ -64,7 +66,7 @@ export function installPagesLocationAdapter(
   const restoreBrowserAddress = installBrowserAddress({
     read: readAddress,
     href: (path) => codec.href(path),
-    linkHref: href => previewScreenLinkHref(href, readAddress(), router.routes, codec.href),
+    linkHref: href => previewScreenLinkHref(href, readAddress(), router.routes, codec.href, artifactBase),
     replace(path) {
       host.history.replaceState(host.history.state, "", codec.href(path));
       // As with native replaceState, scrubbing a proof is not a hash event.

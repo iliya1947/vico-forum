@@ -95,3 +95,12 @@ export function createPagesAddressCodec(pageUrl: URL, identityInfo: PagesBootstr
 }
 
 export { virtualPath as validatePreviewVirtualPath };
+
+/** Match only files belonging to the physical preview artifact directory. */
+export function isPagesArtifactPath(url: URL, base: URL): boolean {
+  const assets = new URL("assets/", base).pathname;
+  return url.origin === base.origin
+    && (url.pathname === new URL("source.json", base).pathname
+      || (url.pathname.startsWith(assets)
+        && /^[A-Za-z0-9_-][A-Za-z0-9_.-]*\.[A-Za-z0-9]+$/u.test(url.pathname.slice(assets.length))));
+}
