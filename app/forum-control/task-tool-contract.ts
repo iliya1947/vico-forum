@@ -28,7 +28,6 @@ const index = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } 
 const code = { type: "string", minLength: 1, maxLength: 128 } as const;
 const cursor = { anyOf: [{ type: "string", minLength: 1, maxLength: 8192 }, { type: "null" }] } as const;
 const mode = { enum: ["single", "compound", "bulk"] } as const;
-const transport = { enum: ["pending", "published", "unavailable", "outcome-unknown"] } as const;
 const taskPageTransport = { enum: taskPageTransportStatuses } as const;
 
 const preparedTarget = {
@@ -96,6 +95,8 @@ const taskStatus = {
   required: ["requestId", "taskId", "mode", "transport", "targets", "nextCursor"],
 } as const;
 
+const publishedReceiptStatuses = ["read-ok", "committed", "not-committed", "denied", "conflict", "stale", "unavailable"] as const;
+
 const requestStatus = {
   type: "object", additionalProperties: false,
   properties: {
@@ -111,9 +112,27 @@ const requestStatus = {
     if: { required: ["taskProgress"] },
     then: { properties: { status: { const: "read-ok" }, code: { const: "task-progress" } },
       not: { required: ["receipt"] } },
-    else: { properties: { transport }, if: { properties: { status: { const: "read-ok" } } },
-      then: { required: ["receipt"], properties: { transport: { const: "published" } } } },
-  }, {
+    else: {
+      if: { required: ["receipt"] },
+      then: { properties: { transport: { const: "published" }, status: { enum: publishedReceiptStatuses } } },
+      else: {
+        properties: { status: { not: { enum: ["read-ok", "committed"] } } },
+        if: { properties: { status: { const: "pending" } } },
+        then: { properties: { transport: { const: "pending" } } },
+        else: {
+          if: { properties: { status: { const: "outcome-unknown" } } },
+          then: { properties: { transport: { const: "outcome-unknown" } } },
+          else: { properties: { transport: { const: "unavailable" } } },
+        },
+      },
+    },
+  }, ...publishedReceiptStatuses.map(status => ({
+    if: { required: ["receipt"], properties: { status: { const: status } } },
+    then: { properties: { receipt: { properties: { status: { const: status } } } } },
+  })), ...taskPageTransportStatuses.map(transport => ({
+    if: { required: ["taskProgress"], properties: { transport: { const: transport } } },
+    then: { properties: { taskProgress: { properties: { transport: { const: transport } } } } },
+  })), {
     // Only an actually published write receipt can require attemptedTarget.
     // Direct transport errors and rejected coordinates may have no receipt.
     if: { required: ["receipt"], properties: {
