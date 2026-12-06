@@ -148,6 +148,7 @@
     "app/forum-control/complaint-release-authorization.server.ts",
     "app/forum-control/complaint-task-reprojection.server.ts",
     "app/forum-control/native-ledger-host.server.ts",
+    "app/forum-control/webhook-scope-discovery.server.ts",
     "app/forum-control/delegation-admission.server.ts",
     "app/forum-control/delegation-store.server.ts",
     "app/forum-control/oauth-bounded-body.server.ts",
