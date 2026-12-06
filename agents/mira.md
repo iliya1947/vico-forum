@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0–R14 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01; R14 PASS. STOP before R15. No whole-feature verdict yet.**
+State: **R0–R15 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01; R14 PASS; R15 PASS. STOP before R16. No whole-feature verdict yet.**
 
 Canonical full-review plan:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`
@@ -27,6 +27,7 @@ Canonical current evidence:
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R12.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R13.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`
+- `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`
 
 Previous B1–B13 are historical artifacts only. They are not evidence for R0–R18.
 
@@ -94,8 +95,19 @@ R14:
 - no stale/obsolete fixture or additional current test-validity defect confirmed;
 - **R14 PASS, zero new findings**.
 
+R15:
+- exact production blast-radius census: 143 changed non-test app/db files = 86 app + 57 db;
+- all shared browser/application seams traced through their production consumers;
+- native defaults preserved when preview is absent; custom installers/providers remain preview-owned;
+- extracted DB-neutral contracts/errors contain no SQL/Hyperdrive/preview runtime and preserve constructor identity through old-path re-exports;
+- Authorization, Forum, User Measures and Complaints service refactors compared against pre-#373 production bodies; validation/repository semantics preserved;
+- production race/stale-state changes reviewed as bounded fixes to existing behavior;
+- exact react-router@8.3.1 source confirms current loaderData and defaultShouldRevalidate usage;
+- no migration, dependency, route registration, permission/schema or Stage-6 external activation;
+- **R15 PASS, zero new findings**.
+
 No correction handoff until **all R0–R18** are complete. No coordinator CI/Chromium yet.
 
-Next block after explicit developer continuation: **R15**.
+Next block after explicit developer continuation: **R16**.
 
 Lena STOP. Leva STOP. Ada STOP. Mark STOP.
