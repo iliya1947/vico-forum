@@ -327,63 +327,63 @@
 
 ### Чтения (57)
 
-- [ ] OR01 `read_admin_overview`
-- [ ] OR02 `list_categories`
-- [ ] OR03 `read_category`
-- [ ] OR04 `read_section`
-- [ ] OR05 `list_section_topics`
-- [ ] OR06 `search_topics`
-- [ ] OR07 `list_structure_destinations`
-- [ ] OR08 `read_topic_move_context`
-- [ ] OR09 `read_topic`
-- [ ] OR10 `read_post_revisions`
-- [ ] OR11 `list_hidden_topics`
-- [ ] OR12 `list_hidden_posts`
-- [ ] OR13 `inspect_hidden_topic`
-- [ ] OR14 `inspect_hidden_post`
-- [ ] OR15 `read_hidden_post_revisions`
-- [ ] OR16 `read_hidden_attachment`
-- [ ] OR17 `read_attention_signals`
-- [ ] OR18 `read_attention_security`
-- [ ] OR19 `list_users`
-- [ ] OR20 `read_user_profile`
-- [ ] OR21 `read_user_authorization`
-- [ ] OR22 `read_user_measures`
-- [ ] OR23 `list_measures`
-- [ ] OR24 `read_measure`
-- [ ] OR25 `read_role`
-- [ ] OR26 `read_owner_user_private_profile`
-- [ ] OR27 `list_complaint_cases`
-- [ ] OR28 `read_complaint_triage`
-- [ ] OR29 `read_complaint_review`
-- [ ] OR30 `read_complaint_context`
-- [ ] OR31 `read_complaint_evidence`
-- [ ] OR32 `list_resolved_complaints`
-- [ ] OR33 `read_complaint_history`
-- [ ] OR34 `list_pending_complaint_appeals`
-- [ ] OR35 `read_complaint_appeal`
-- [ ] OR36 `read_complaint_appeal_context`
-- [ ] OR37 `read_complaint_appeal_evidence`
-- [ ] OR38 `read_complaint_priority_settings`
-- [ ] OR39 `read_admin_history`
-- [ ] OR40 `read_super_admin_overview`
-- [ ] OR41 `read_monitor_system`
-- [ ] OR42 `read_monitor_accounts`
-- [ ] OR43 `read_monitor_security`
-- [ ] OR44 `read_monitor_forum`
-- [ ] OR45 `read_monitor_localization`
-- [ ] OR46 `read_monitor_notifications`
-- [ ] OR47 `read_monitor_files`
-- [ ] OR48 `read_monitor_administration`
-- [ ] OR49 `read_monitor_moderation`
-- [ ] OR50 `read_monitor_background`
-- [ ] OR51 `read_monitor_data`
-- [ ] OR52 `read_monitor_integrations`
-- [ ] OR53 `read_monitor_infrastructure`
-- [ ] OR54 `read_owner_history`
-- [ ] OR55 `read_owner_event_log`
-- [ ] OR56 `read_registration_settings`
-- [ ] OR57 `read_authorization_settings`
+- [ ] OR01 `read_admin_overview` · Q-READ.02 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L45).
+- [ ] OR02 `list_categories` · Q-READ.03 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L46).
+- [ ] OR03 `read_category` · Q-READ.03 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L47).
+- [ ] OR04 `read_section` · Q-READ.03 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L48).
+- [ ] OR05 `list_section_topics` · Q-READ.04 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L49).
+- [ ] OR06 `search_topics` · Q-READ.04 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L50).
+- [ ] OR07 `list_structure_destinations` · Q-READ.03, Q-READ.05 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L51).
+- [ ] OR08 `read_topic_move_context` · Q-READ.05 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L52).
+- [ ] OR09 `read_topic` · Q-READ.04, Q-READ.05 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L53).
+- [ ] OR10 `read_post_revisions` · Q-READ.04 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L54).
+- [ ] OR11 `list_hidden_topics` · Q-READ.07 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L55).
+- [ ] OR12 `list_hidden_posts` · Q-READ.07 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L56).
+- [ ] OR13 `inspect_hidden_topic` · Q-READ.07 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L57).
+- [ ] OR14 `inspect_hidden_post` · Q-READ.07 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L58).
+- [ ] OR15 `read_hidden_post_revisions` · Q-READ.07 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L59).
+- [ ] OR16 `read_hidden_attachment` · Q-READ.09 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L60).
+- [ ] OR17 `read_attention_signals` · Q-READ.08 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L61).
+- [ ] OR18 `read_attention_security` · Q-READ.09 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L63).
+- [ ] OR19 `list_users` · Q-READ.11 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L64).
+- [ ] OR20 `read_user_profile` · Q-READ.12 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L65).
+- [ ] OR21 `read_user_authorization` · Q-READ.13 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L66).
+- [ ] OR22 `read_user_measures` · Q-READ.14 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L67).
+- [ ] OR23 `list_measures` · Q-READ.14 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L68).
+- [ ] OR24 `read_measure` · Q-READ.14 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L69).
+- [ ] OR25 `read_role` · Q-READ.13 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L70).
+- [ ] OR26 `read_owner_user_private_profile` · Q-READ.15 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L71).
+- [ ] OR27 `list_complaint_cases` · Q-READ.17 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L72).
+- [ ] OR28 `read_complaint_triage` · Q-READ.17 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L73).
+- [ ] OR29 `read_complaint_review` · Q-READ.17, Q-READ.18 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L74).
+- [ ] OR30 `read_complaint_context` · Q-READ.18 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L75).
+- [ ] OR31 `read_complaint_evidence` · Q-READ.18 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L76).
+- [ ] OR32 `list_resolved_complaints` · Q-READ.19 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L77).
+- [ ] OR33 `read_complaint_history` · Q-READ.19 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L78).
+- [ ] OR34 `list_pending_complaint_appeals` · Q-READ.20 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L79).
+- [ ] OR35 `read_complaint_appeal` · Q-READ.20 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L80).
+- [ ] OR36 `read_complaint_appeal_context` · Q-READ.20 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L81).
+- [ ] OR37 `read_complaint_appeal_evidence` · Q-READ.18, Q-READ.20 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L82).
+- [ ] OR38 `read_complaint_priority_settings` · Q-READ.21 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L83).
+- [ ] OR39 `read_admin_history` · Q-READ.23 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L84).
+- [ ] OR40 `read_super_admin_overview` · Q-READ.24 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L85).
+- [ ] OR41 `read_monitor_system` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L86).
+- [ ] OR42 `read_monitor_accounts` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L87).
+- [ ] OR43 `read_monitor_security` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L88).
+- [ ] OR44 `read_monitor_forum` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L89).
+- [ ] OR45 `read_monitor_localization` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L90).
+- [ ] OR46 `read_monitor_notifications` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L91).
+- [ ] OR47 `read_monitor_files` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L92).
+- [ ] OR48 `read_monitor_administration` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L93).
+- [ ] OR49 `read_monitor_moderation` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L94).
+- [ ] OR50 `read_monitor_background` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L95).
+- [ ] OR51 `read_monitor_data` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L96).
+- [ ] OR52 `read_monitor_integrations` · Q-READ.25 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L97).
+- [ ] OR53 `read_monitor_infrastructure` · Q-READ.31, Q-READ.32 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L98) · только placeholder, см. V-R-01.
+- [ ] OR54 `read_owner_history` · Q-READ.26 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L99).
+- [ ] OR55 `read_owner_event_log` · Q-READ.26 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L100).
+- [ ] OR56 `read_registration_settings` · Q-READ.28 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L101).
+- [ ] OR57 `read_authorization_settings` · Q-READ.29 · [контракт](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L102).
 
 ### Инспекции (43)
 
@@ -1004,6 +1004,10 @@
 | Account adapters: оба новых исходника | [Connected adapter 1–287](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/account-command.server.ts#L1-L287) и [native db/account-command 1–256](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/db/account-command.ts#L1-L256) прочитаны до конца. Для 13 зарегистрированных writes прослежены admission → private facts → canonical writer → текущий effect/replay projection; [request store caller](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/request-store.server.ts#L1446-L1482). | Для отдельных потребителей/обходных путей остаётся карта E, runtime не запускался. Дескриптор отделяет подтверждение владельца, но [wire args](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L15-L36) не несут независимого свидетельства разговора: не утверждать, что сервер доказал отдельное человеческое подтверждение. Норма Q11 остаётся открытой. |
 | Complaint adapters: оба новых исходника | [Connected adapter 1–139](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/complaint-command.server.ts#L1-L139) и [native db/complaint-command 1–145](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/db/complaint-command.ts#L1-L145) прочитаны поблочно: exact selector/facts, Case/Appeal gate, нативное сохранение, consumed receipt/causal rebase. Матрица ещё раз проверила 5 writes и 12 reads, различая запрет, stale и bounded projection. | Это трассы выбранных production-маршрутов, не runtime/тесты и не весь shared store или UI. Обратные точки и открытые ветки остаются в E. |
 | Migration/config | 0079–0085: все 145 добавленных колонок по исходной сверке имён/типов/nullability (110/16/6/2/5/1/5), правки ключей и FK, непрерывные snapshot/journal. [Последняя миграция](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/drizzle/0085_forum_control_reserve_budget.sql#L1-L9) и [default runtime](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/workers/app.ts#L214-L251) раздельны. Полные config reads: package/lock только pin optional provider; TS roots/exclusions, без исполнения или открытия указанных там отложенных файлов. | Runtime apply/hash, все DB constraints и реальные ACL не следуют из полного чтения SQL/config. Source-level release gap 0084/0020 остаётся открытым. |
+
+### V-R-01 — двусторонняя карта чтений, не зачёт проекций
+
+Все **25** содержательных критериев Q-READ имеют маршрут-кандидат; 7 заголовков групп не считаются самостоятельными критериями. Все **57** имён из закрытой схемы сопоставлены с O и нормативным предметом в строках OR. OR41–OR52 — 12 именованных областей и не включают OR53. OR01 (Admin Overview) — отдельный маршрут, не строка общего handler. OR53 — [пустой placeholder с пометкой partial](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/canonical-reads.server.ts#L518), а не тринадцатый измеряемый монитор: этот ответ не заменяет доказательство непротиворечивой выдачи фактически измеряемых полей в других маршрутах. Обычные и защищённые редакции имеют разные OR10/OR15. Карта не засчитывает фактическое наличие всех полей, доступа, границ/пагинации, текущих данных, секретов или честного результата каждой ветки; всё это требует отдельной связи с нативными readers и потребителями.
 
 ### V-W-01 — двусторонняя карта допустимых записей, не зачёт поведения
 
