@@ -167,3 +167,5 @@
 | P15-E | Тая | Sorted exact diff paths 88–108 |
 | P15-F | Сёма | Sorted exact diff paths 109–128 |
 | P15-SYNTHESIS | Нора | 13 seams and exact main/reverse impact closure |
+
+P15: A–F confirmed all exact source/EOF; unresolved runtime, broader performance and authored-assertion gaps retained as scope qualifications, not missing source. Nonaudit #400 review history not consulted as P15 evidence. P16 aggregates source findings and acceptance dependencies separately.
