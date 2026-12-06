@@ -2,6 +2,7 @@ import {
   createForumControlOAuthProvider, forumControlOAuthSchema, validateForumControlOAuthConfig,
   type ForumControlOAuthConfig, type ForumControlOAuthInvocation,
 } from "../forum-control/oauth-provider.server";
+import { preparseForumControlOAuthForm } from "../forum-control/oauth-form.server";
 import { ForumControlDenied, requireOwnerConsentSession } from "../forum-control/delegation-admission.server";
 import { admitForumControlAccessToken, revokeForumControlGrant } from "../forum-control/delegation-store.server";
 import type { CredentialTransition } from "./credential-lifecycle.server";
@@ -783,6 +784,7 @@ export function createHyperdriveAuthRuntime(
       const admission = { failure: undefined as { error: unknown } | undefined };
       let invocation: ForumControlOAuthInvocation | undefined;
       let introspectionToken: string | undefined;
+      let authRequest = request;
       if (forumControlConfig) {
         const path = new URL(request.url).pathname;
         const oauthPath = new URL(forumControlConfig.issuer).pathname + "/oauth2/";
@@ -792,28 +794,25 @@ export function createHyperdriveAuthRuntime(
           if (!["authorize", "consent", "continue", "token", "introspect", "revoke"].includes(endpoint)) {
             return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
           }
-          if (endpoint === "token") {
+          if (endpoint === "token" || endpoint === "introspect") {
             try {
-              const body = await request.clone().formData();
-              const grant = body.getAll("grant_type");
-              if (grant.length !== 1 || (grant[0] !== "authorization_code" && grant[0] !== "refresh_token")) {
-                return Response.json({ error: "unsupported_grant_type" }, { status: 400, headers: { "Cache-Control": "no-store" } });
+              const { form, replay } = await preparseForumControlOAuthForm(request);
+              if (endpoint === "token") {
+                const grant = form.getAll("grant_type");
+                if (grant.length !== 1 || (grant[0] !== "authorization_code" && grant[0] !== "refresh_token")) {
+                  return Response.json({ error: "unsupported_grant_type" }, { status: 400, headers: { "Cache-Control": "no-store" } });
+                }
+                operation = grant[0] === "authorization_code" ? "code" : "refresh";
+              } else {
+                const tokens = form.getAll("token");
+                if (tokens.length !== 1 || typeof tokens[0] !== "string" || !tokens[0]) throw new ForumControlDenied();
+                introspectionToken = tokens[0];
               }
-              operation = grant[0] === "authorization_code" ? "code" : "refresh";
+              authRequest = replay;
             } catch {
               return Response.json({ error: "invalid_request" }, { status: 400, headers: { "Cache-Control": "no-store" } });
             }
           } else if (endpoint === "revoke") operation = "revoke";
-          else if (endpoint === "introspect") {
-            try {
-              const body = await request.clone().formData();
-              const tokens = body.getAll("token");
-              if (tokens.length !== 1 || typeof tokens[0] !== "string" || !tokens[0]) throw new ForumControlDenied();
-              introspectionToken = tokens[0];
-            } catch {
-              return Response.json({ error: "invalid_request" }, { status: 400, headers: { "Cache-Control": "no-store" } });
-            }
-          }
         }
         invocation = { config: forumControlConfig, operation, mintAttempted: false };
       }
@@ -830,7 +829,7 @@ export function createHyperdriveAuthRuntime(
             response = await lifecycle.runAdapterOperation(async () => {
               await client.query('select id from "user" where id=$1 for no key update',
                 [oauthInvocation.config.ownerUserId]);
-              let result = await auth.handler(request);
+              let result = await auth.handler(authRequest);
               if (!result.ok && oauthInvocation.mintAttempted) {
                 failedTokenResponse = result;
                 throw new ForumControlDenied();

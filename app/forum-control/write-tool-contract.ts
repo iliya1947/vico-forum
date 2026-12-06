@@ -10,12 +10,17 @@ export const forumControlScopes = {
 
 const uuidPattern = "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 const uuid = { type: "string", pattern: uuidPattern, minLength: 36, maxLength: 36 } as const;
-const index = { type: "integer", minimum: 0, maximum: Number.MAX_SAFE_INTEGER } as const;
+export const maxTaskSteps = 100;
+export const taskCoordinate = { type: "integer", minimum: 0, maximum: maxTaskSteps - 1 } as const;
 
 export const writeStepInputSchema = {
   type: "object",
   additionalProperties: false,
-  properties: { taskId: uuid, targetIndex: index, stepIndex: index },
+  properties: {
+    taskId: uuid,
+    targetIndex: { ...taskCoordinate, description: "Zero-based targetIndex from the immutable preparation." },
+    stepIndex: { ...taskCoordinate, description: "Zero-based index of the step within that target." },
+  },
   required: ["taskId", "targetIndex", "stepIndex"],
 } as const;
 
@@ -31,8 +36,8 @@ export function parseWriteStepInput(value: unknown): WriteStepInput | null {
   if (fields.length !== 3 || !writeStepInputSchema.required.every(key => Object.hasOwn(value, key))) return null;
   const { taskId, targetIndex, stepIndex } = value as Record<string, unknown>;
   if (typeof taskId !== "string" || taskId.length !== 36 || !new RegExp(uuidPattern).test(taskId) ||
-      typeof targetIndex !== "number" || !Number.isSafeInteger(targetIndex) || targetIndex < 0 ||
-      typeof stepIndex !== "number" || !Number.isSafeInteger(stepIndex) || stepIndex < 0) return null;
+      typeof targetIndex !== "number" || !Number.isSafeInteger(targetIndex) || targetIndex < taskCoordinate.minimum || targetIndex > taskCoordinate.maximum ||
+      typeof stepIndex !== "number" || !Number.isSafeInteger(stepIndex) || stepIndex < taskCoordinate.minimum || stepIndex > taskCoordinate.maximum) return null;
   return { taskId, targetIndex, stepIndex };
 }
 
@@ -88,10 +93,44 @@ export function isWriteToolName(name: unknown): name is WriteToolName {
   return typeof name === "string" && Object.hasOwn(writeOperations, name);
 }
 
-/** Negative receipts identify the attempted object, not a committed effect.
- * A failed creation names its canonical intended subject/container instead
- * of pretending that a newly created resource exists. */
-export function attemptedTargetKind(name: WriteToolName): string {
+export function committedTargetKind(name: WriteToolName) {
+  return writeOperations[name][1];
+}
+
+export const plannedWriteObservationStatuses = ["pending", "outcome-unknown", "unavailable", "stale", "skipped"] as const;
+export const verifiedNegativeStatuses = ["not-committed", "denied", "conflict", "stale", "unavailable"] as const;
+const targetId = { type: "string", minLength: 1, maxLength: 2048 } as const;
+export function writeTargetSchema(name: WriteToolName, identity: "committed" | "attempted") {
+  const attempted = identity === "attempted";
+  const kind = attempted ? attemptedTargetKind(name) : committedTargetKind(name);
+  const id = name === "set_complaint_priority_weights" ? { const: "global" }
+    : kind === "registration-settings" ? { const: "registration-settings" }
+    : kind === "category-collection" ? { const: "ordinary-categories" }
+    : kind === "role-slug" ? { ...targetId, maxLength: 63, pattern: "^[a-z][a-z0-9-]{0,62}$" }
+    : kind === "measure" || kind === "measure-appeal" ||
+      (!attempted && ["create_category", "create_section", "create_custom_role"].includes(name)) ? uuid
+    : ["complaint-case", "complaint-appeal"].includes(kind) || name === "deactivate_account"
+      ? { ...targetId, maxLength: 200 } : targetId;
+  return { type: "object", additionalProperties: false, properties: { kind: { const: kind }, id }, required: ["kind", "id"] } as const;
+}
+
+/** A planned identity is not receipt evidence. A dependent command may
+ * still name the producer inspection rather than any live resource ID. */
+export function plannedTargetSchema(name: WriteToolName) {
+  const known = writeTargetSchema(name, "attempted");
+  switch (name) {
+    case "rename_custom_role": case "delete_custom_role": case "replace_role_grants":
+    case "change_measure": case "lift_measure":
+      return { oneOf: [known, { ...known, properties: {
+        kind: known.properties.kind, inspectionId: uuid,
+      }, required: ["kind", "inspectionId"] }] } as const;
+    default:
+      return known;
+  }
+}
+
+/** An attempt names its canonical subject/container, not an uncreated resource. */
+export function attemptedTargetKind(name: WriteToolName) {
   switch (name) {
     case "create_custom_role": return "role-slug";
     case "create_measure": return "user";
@@ -106,16 +145,17 @@ const statuses = [
   "unavailable", "outcome-unknown", "skipped",
 ] as const;
 
+// A noncommitted observation never carries effects. Separate private plan
+// identity from an attempted target backed by an independently verified receipt.
+const writeObservationFields = new Set(["requestId", "taskId", "commandId", "op", "status", "code", "attemptedTarget", "plannedTarget"]);
+
 function writeResultSchema(name: WriteToolName) {
-  const targetKind = writeOperations[name][1];
-  const account = ["create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role",
-    "set_user_permission_override", "create_measure", "change_measure", "lift_measure", "resolve_measure_appeal", "deactivate_account",
-    "set_google_registration", "set_email_registration"].includes(name);
   const complaint = ["set_complaint_priority_override", "append_complaint_note", "decide_complaint", "resolve_complaint_appeal", "set_complaint_priority_weights"].includes(name);
   const complaintWeights = name === "set_complaint_priority_weights";
   const complaintNote = name === "append_complaint_note";
   const complaintDecision = name === "decide_complaint";
   const complaintAppeal = name === "resolve_complaint_appeal";
+  const complaintWithoutNotifications = complaint && !complaintDecision && !complaintAppeal;
   const measureAppeal = name === "lift_measure" || name === "resolve_measure_appeal";
   const deactivation = name === "deactivate_account";
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
@@ -126,8 +166,9 @@ function writeResultSchema(name: WriteToolName) {
   const structure = name === "create_category" || name === "rename_category" || name === "reorder_category" ||
     name === "create_section" || name === "rename_section" || name === "reorder_section" || name === "reparent_section";
   const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
-  const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
-  return {
+  const alwaysChanged = complaint || signal || duplicate || name === "set_topic_solved" ||
+    ["create_category", "create_section", "create_custom_role", "create_measure", "lift_measure", "resolve_measure_appeal", "deactivate_account"].includes(name);
+  const shape = {
     type: "object",
     additionalProperties: false,
     properties: {
@@ -135,27 +176,20 @@ function writeResultSchema(name: WriteToolName) {
       taskId: uuid,
       commandId: uuid,
       op: { const: name },
-      target: {
-        type: "object",
-        additionalProperties: false,
-        properties: { kind: { const: targetKind }, id: { type: "string", minLength: 1 } },
-        required: ["kind", "id"],
-      },
-      attemptedTarget: {
-        type: "object", additionalProperties: false,
-        properties: { kind: { const: attemptedTargetKind(name) }, id: { type: "string", minLength: 1, maxLength: 2048 } },
-        required: ["kind", "id"],
-      },
+      target: writeTargetSchema(name, "committed"),
+      attemptedTarget: writeTargetSchema(name, "attempted"),
+      plannedTarget: plannedTargetSchema(name),
       status: { enum: statuses },
-      code: { type: "string", minLength: 1 },
-      changed: complaint ? { const: true } : { type: "boolean" },
-      ...(measureAppeal ? { appealId: { type: ["string", "null"], minLength: 1, maxLength: 2048 },
+      code: { type: "string", minLength: 1, maxLength: 128 },
+      changed: alwaysChanged ? { const: true } : { type: "boolean" },
+      ...(measureAppeal ? { appealId: name === "lift_measure" ? { anyOf: [uuid, { type: "null" }] } : uuid,
         appealOutcome: { enum: name === "lift_measure" ? ["moot", null] : ["accepted", "rejected"] } } : {}),
       ...(deactivation ? { deactivatedAt: { type: "string", format: "date-time" }, retainAtLeastUntil: { type: "string", format: "date-time" } } : {}),
       ...(localeCorrection ? { revisionId: { type: "string", minLength: 1 } }
         : { version: { type: "string", pattern: complaint ? "^[1-9][0-9]{0,9}$" : "^(0|[1-9][0-9]{0,18})$" } }),
-      ...(!complaintWeights ? { eventId: complaint ? uuid : { type: "string", minLength: 1, maxLength: 2048 } } : {}),
-      ...(complaint ? { notificationCount: { type: "integer", minimum: 0, maximum: 2147483647 } } : {}),
+      ...(!complaintWeights ? { eventId: uuid } : {}),
+      ...(complaint ? { notificationCount: complaintWithoutNotifications ? { const: 0 }
+        : { type: "integer", minimum: 0, maximum: 2147483647 } } : {}),
       ...(complaintNote ? { noteId: uuid } : {}),
       ...(complaintDecision ? { decisionId: uuid, decisionOutcome: { enum: ["confirmed", "not-confirmed"] } } : {}),
       ...(complaintAppeal ? { appealId: { type: "string", minLength: 1, maxLength: 200 },
@@ -182,19 +216,37 @@ function writeResultSchema(name: WriteToolName) {
         appealOutcome: { enum: ["accepted", "rejected", null] } } : {}),
     },
     required: ["requestId", "taskId", "op", "status", "code"],
+  } as const;
+  const effectFields = Object.keys(shape.properties).filter(field => !writeObservationFields.has(field));
+  // Retained pin receipts may predate the pin-position version field.
+  const pin = name === "pin_topic" || name === "unpin_topic";
+  const committedFields = effectFields.filter(field => field !== "eventId" && !(pin && field === "version"));
+  return {
+    ...shape,
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
-      then: { required: ["commandId", "target", "changed", ...(complaint ? ["version", "notificationCount", ...(!complaintWeights ? ["eventId"] : []),
-        ...(complaintNote ? ["noteId"] : []), ...(complaintDecision ? ["decisionId", "decisionOutcome"] : []),
-        ...(complaintAppeal ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
-      else: { not: { required: ["changed"] } },
+      then: { required: ["commandId", ...committedFields], not: { anyOf: [{ required: ["attemptedTarget"] }, { required: ["plannedTarget"] }] } },
+      else: { not: { anyOf: effectFields.map(field => ({ required: [field] })) } },
     }, {
       if: { required: ["attemptedTarget"] },
-      then: { required: ["commandId"], properties: { status: { enum: ["not-committed", "denied", "conflict", "stale", "unavailable"] } },
-        not: { anyOf: [{ required: ["target"] }, { required: ["changed"] }] } },
-    }, ...(account ? [{
-      if: { properties: { status: { const: "committed" }, changed: { const: true } }, required: ["changed"] },
-      then: { required: ["eventId"] },
+      then: { required: ["commandId"], properties: { status: { enum: verifiedNegativeStatuses } }, not: { required: ["plannedTarget"] } },
+    }, {
+      if: { required: ["plannedTarget"] },
+      then: { properties: { status: { enum: plannedWriteObservationStatuses } } },
+    }, ...(!complaintWeights ? [{
+      if: { properties: { status: { const: "committed" } } },
+      then: { anyOf: [
+        { properties: { changed: { const: true } }, required: ["eventId"] },
+        { properties: { changed: { const: false }, ...((helpModeration || solution) ? { supersededSignalIds: { maxItems: 0 } } : {}) },
+          not: { required: ["eventId"] } },
+        // A Help moderation command may only supersede signals, without a moderation History event.
+        ...(helpModeration ? [{ properties: { changed: { const: true }, supersededSignalIds: { minItems: 1 } },
+          not: { required: ["eventId"] } }] : []),
+      ] },
+    }] : []), ...(name === "lift_measure" ? [{
+      if: { required: ["appealId"], properties: { appealId: { type: "null" } } },
+      then: { properties: { appealOutcome: { const: null } } },
+      else: { properties: { appealOutcome: { const: "moot" } } },
     }] : [])],
   } as const;
 }
@@ -205,7 +257,7 @@ export function writeToolDescriptor(name: WriteToolName) {
     description: writeOperations[name][0] +
       " Call only after the owner separately confirms the explained task in the current conversation. " +
       "Uses the immutable prepared step and submits a private GitHub delivery; never retries an unknown outcome. " +
-      "A verified negative receipt identifies attemptedTarget, not a committed effect or a newly created resource.",
+      "Use target only on a committed receipt, and attemptedTarget only on a verified negative receipt. An available plannedTarget identifies the admitted plan, not a receipt or an outcome; inspectionId in it names an as-yet unresolved creation.",
     inputSchema: writeStepInputSchema,
     outputSchema: writeResultSchema(name),
     annotations: {

@@ -3,7 +3,8 @@ import { isAccountWriteTool } from "../../db/account-command";
 import { isComplaintWriteTool } from "../../db/complaint-command";
 import { isStructureOperation } from "../../db/forum-structure";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
-import { isDuplicateWriteTool, isVisibilityWriteTool, parseAffectedSignals } from "./pin-command.server";
+import { hasOverlappingHelpTerminalClaims } from "./help-terminal-preparation";
+import { isDuplicateWriteTool, isVisibilityWriteTool } from "./pin-command.server";
 import type { PreparedStep } from "./prepared-task.server";
 import { canonicalJson, isRecord } from "./transport-wire.server";
 
@@ -21,6 +22,7 @@ const text = (value: unknown): string | undefined => typeof value === "string" ?
  * Scope is one ordered target; independent bulk targets already have a
  * separate dependency/identity admission check. */
 export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): boolean {
+  if (hasOverlappingHelpTerminalClaims(steps)) return true;
   // Native finite CAS counters are independent of unknown History positions.
   // Only a guaranteed increment can exhaust a counter.
   const counters = new Map<string, bigint>();
@@ -58,7 +60,6 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
   const changedHelpAnswers = new Set<string>();
   const duplicateChanges = new Set<string>();
   const ownDuplicates = new Map<string, string>();
-  const terminalSignals = new Set<string>();
   const needsDetails = new Set<string>();
   const moderation = new Map<string, string | null>();
   const movedTopics = new Map<string, string>();
@@ -84,10 +85,6 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
     return ownDuplicates.has(primary) || ownDuplicates.has(original) ||
       Array.from(ownDuplicates.values()).includes(primary);
   }
-  function consumeAffected(f: Facts) {
-    for (const id of parseAffectedSignals(f.affectedSignalIds) ?? []) terminalSignals.add(id);
-  }
-
   for (const { op, args, ...step } of steps) {
     const f = Object.fromEntries(step.preconditions.map(({ name, value }) => [name, value])) as Facts;
     if (isComplaintWriteTool(op)) {
@@ -277,8 +274,7 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
     if (changedHelpAnswers.has(topic) && (op === "set_help_solution_moderation" || (signal && signalPost) || op === "set_best_answer"))
       return true; // a different Help answer has different frozen moderation/signal effects
     if (signal) {
-      const id = String(args.signalId), effect = f.signalEffect;
-      if (terminalSignals.has(id)) return true;
+      const effect = f.signalEffect;
       if (effect === "duplicate" && original &&
           (solvedTopics.has(topic) || bestAnswers.has(topic) || wouldDuplicateConflict(topic, original))) return true;
       if (effect === "needs-details" && needsDetails.has(topic)) return true;
@@ -289,8 +285,6 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
           (f.signalKind === "needs-review" ? status === null : status !== "outdated");
         if (eligible !== (f.signalOutcome === "accepted")) return true;
       }
-      terminalSignals.add(id);
-      consumeAffected(f);
       if (effect === "needs-details") needsDetails.add(topic);
       if (signalPost && (effect === "needs-review" || effect === "outdated")) moderation.set(signalPost, effect);
       if (effect === "duplicate" && original) {
@@ -301,20 +295,16 @@ export function hasIncompatibleOwnTaskEffects(steps: readonly PreparedStep[]): b
     else if ((op === "hide_post" || op === "restore_post") && post) hiddenPosts.set(post, op === "hide_post");
     else if (op === "set_topic_solved") {
       solvedTopics.add(topic);
-      consumeAffected(f);
     } else if (op === "set_best_answer" && post) {
       if (previousAnswer !== post) {
-        consumeAffected(f);
         if (help) changedHelpAnswers.add(topic);
         bestAnswers.set(topic, post);
       }
     } else if (op === "set_help_solution_moderation" && answer) {
       moderation.set(answer, text(args.status) ?? null);
-      consumeAffected(f);
     } else if (duplicate) {
       duplicateChanges.add(topic);
       if (op === "confirm_help_duplicate" && original) ownDuplicates.set(topic, original);
-      consumeAffected(f);
     } else if (op === "move_topic") {
       const old = text(f.oldSectionId), target = text(args.targetSectionId), current = movedTopics.get(topic) ?? old;
       if (target && (current === target) !== (old === target)) return true; // explained change/no-op cannot flip

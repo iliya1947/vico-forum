@@ -1,5 +1,5 @@
 import { COMPLAINT_MAX_PAGE_INDEX } from "../../db/complaints-domain";
-import { forumControlScopes } from "./write-tool-contract";
+import { forumControlScopes, maxTaskSteps } from "./write-tool-contract";
 
 /**
  * Model-facing read and preparation inputs. Native readers validate filters
@@ -51,12 +51,12 @@ const reads = {
   list_structure_destinations: object({ kind: { type: "string", maxLength: 12, enum: ["categories", "sections"] }, parent: id, search, cursor }),
   read_topic_move_context: object({ topicId: id }, ["topicId"]),
   read_topic: object({ topicId: id, cursor }, ["topicId"]),
-  read_post_revisions: object({ topicId: id, postId: id, cursor }, ["topicId", "postId"]),
+  read_post_revisions: object({ topicId: id, postId: id, revisionId: id, cursor }, ["topicId", "postId"]),
   list_hidden_topics: object({ cursor }),
   list_hidden_posts: object({ cursor }),
   inspect_hidden_topic: object({ topicId: id }, ["topicId"]),
   inspect_hidden_post: object({ topicId: id, postId: id }, ["topicId", "postId"]),
-  read_hidden_post_revisions: object({ topicId: id, postId: id, cursor }, ["topicId", "postId"]),
+  read_hidden_post_revisions: object({ topicId: id, postId: id, revisionId: id, cursor }, ["topicId", "postId"]),
   read_hidden_attachment: object({ topicId: id, postId: id, attachmentId: id }, ["topicId", "postId", "attachmentId"]),
   read_attention_signals: object({ cursor, group: { type: "string", maxLength: 32,
     enum: ["mixed", "needs-details", "duplicate", "solution-outdated", "appeals", "needs-review"] } }),
@@ -87,7 +87,7 @@ const reads = {
   read_monitor_accounts: empty,
   read_monitor_security: empty,
   read_monitor_forum: empty,
-  read_monitor_localization: empty,
+  read_monitor_localization: object({ cursor }),
   read_monitor_notifications: empty,
   read_monitor_files: empty,
   read_monitor_administration: empty,
@@ -145,27 +145,47 @@ export function isValidReadToolInput(name: ReadToolName, input: unknown): boolea
 
 // Preparation refers only to previously inspected, individual operations.
 // There is no field for free-form arguments or a model-selected actor here.
-export const prepareTaskInputSchema = object({
+const prepareTaskShapeSchema = object({
   mode: { type: "string", maxLength: 16, enum: ["single", "compound", "bulk"] },
   targets: {
-    type: "array", minItems: 1, maxItems: 100,
+    type: "array", minItems: 1, maxItems: maxTaskSteps,
     items: object({
-      steps: { type: "array", minItems: 1, maxItems: 100, items: uuid },
+      steps: { type: "array", minItems: 1, maxItems: maxTaskSteps, items: uuid },
     }, ["steps"]),
   },
 }, ["mode", "targets"]);
+
+function prepareTaskVariant(mode: typeof prepareTaskShapeSchema.properties.mode.enum[number],
+  maxTargets: number, minSteps: number, maxSteps: number) {
+  const { mode: modes, targets } = prepareTaskShapeSchema.properties;
+  const { steps } = targets.items.properties;
+  return object({
+    mode: { ...modes, enum: [mode] },
+    targets: {
+      ...targets, maxItems: maxTargets,
+      items: object({ steps: { ...steps, minItems: minSteps, maxItems: maxSteps, uniqueItems: true } }, ["steps"]),
+    },
+  }, ["mode", "targets"]);
+}
+
+export const prepareTaskInputSchema = {
+  ...prepareTaskShapeSchema,
+  description: "Single means one target with one step; compound means one target with at least two ordered steps; bulk groups one or more independent targets. Use at most 100 inspection IDs across all targets combined. Each inspection ID and each canonical operation with the same arguments may appear only once, even across different targets.",
+  allOf: [{ anyOf: [
+    prepareTaskVariant("single", 1, 1, 1),
+    prepareTaskVariant("compound", 1, 2, maxTaskSteps),
+    prepareTaskVariant("bulk", maxTaskSteps, 1, maxTaskSteps),
+  ] }],
+} as const;
 
 export const requestStatusInputSchema = object({ requestId: uuid }, ["requestId"]);
 export const taskStatusInputSchema = object({ taskId: uuid, cursor }, ["taskId"]);
 
 export function isValidPrepareTaskInput(value: unknown): boolean {
-  if (!matchesInputSchema(prepareTaskInputSchema, value)) return false;
-  const task = value as { mode: string; targets: Array<{ steps: string[] }> };
-  if (task.mode !== "bulk" && task.targets.length !== 1) return false;
-  if (task.mode === "single" && task.targets[0].steps.length !== 1) return false;
-  if (task.mode === "compound" && task.targets[0].steps.length < 2) return false;
+  if (!matchesInputSchema(prepareTaskInputSchema.allOf[0], value)) return false;
+  const task = value as { targets: Array<{ steps: string[] }> };
   const inspections = task.targets.flatMap(target => target.steps);
-  return inspections.length <= 100 && new Set(inspections).size === inspections.length;
+  return inspections.length <= maxTaskSteps && new Set(inspections).size === inspections.length;
 }
 
 // These operations create/use private transport records; the MCP annotation
@@ -191,7 +211,15 @@ export function readToolDescriptor(name: ReadToolName, description: string, proj
   }
   return {
     name,
-    description: description + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
+    description: description + (name === "read_post_revisions" || name === "read_hidden_post_revisions"
+      ? " Without revisionId, nextCursor advances the revision list. If originalContentHasMore is true, read that item's id as revisionId without a cursor, then append originalContent chunks in originalContentOffset order by following nextCursor with the same arguments until null. Offsets count UTF-16 code units."
+      : name === "read_monitor_data"
+        ? " One native observation. To reconstruct an unflagged check’s aggregate, join source, id and each aggregateEntries.field with colons; use the same prefix for status and code. Monitor summary holds its four unprefixed totals. An omittedEntries count or aggregateMismatch marks incomplete aggregate coverage."
+        : name === "read_monitor_localization"
+          ? " Each page is a fresh, bounded native observation, not a continuation of a frozen snapshot. Follow nextCursor unchanged for remaining reachable detail rows; null ends the available details, not necessarily all records in storage. The native budget reader returns at most 20 windows; its windowsTruncated flag means some windows cannot be reached through this cursor."
+          : name === "read_monitor_files" || name === "read_monitor_integrations"
+            ? " Retained storage samples use fixed keys in storageSamples, with null denoting an unmeasured slot."
+            : "") + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
     inputSchema: readToolInputSchema(name),
     outputSchema: {
       type: "object", additionalProperties: false,

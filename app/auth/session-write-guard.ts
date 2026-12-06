@@ -85,6 +85,21 @@ export function guardBetterAuthSessionWrites(
             const tokenRevoke = tokenModel &&
               (property === "delete" || property === "deleteMany" ||
                 (property === "incrementOne" && forumControl.operation === "revoke"));
+            // The authorization-code endpoint can ask to clean up a family
+            // without giving this adapter proof that authorizes revocation.
+            // Fail closed on that side effect, not on native code consumption
+            // or credential-backed refresh and explicit revocation. A no-op
+            // lets the provider return its normal grant error without rolling
+            // back unrelated protections in the native request transaction.
+            if (tokenRevoke && forumControl.operation === "code") {
+              const family = command.where?.length === 1 ? command.where[0] : undefined;
+              if (property === "deleteMany" && family?.field === "authorizationCodeId" &&
+                (family.operator === undefined || family.operator === "eq") &&
+                typeof family.value === "string" && family.value.length > 0) {
+                return Promise.resolve(0);
+              }
+              return Promise.reject(forumControlOAuthError());
+            }
             if (verificationCreate || consentWrite || tokenCreate || tokenRevoke) {
               return lifecycle.runAdapterOperation(async () => {
                 try {
@@ -113,8 +128,9 @@ export function guardBetterAuthSessionWrites(
                     // The native provider selects these rows after token/client
                     // validation or during its replay invalidation. Resolve
                     // the grant before the native delete removes the evidence.
-                    if (forumControl.operation !== "code" && forumControl.operation !== "refresh" &&
-                      forumControl.operation !== "revoke") throw new ForumControlDenied();
+                    if (forumControl.operation !== "refresh" && forumControl.operation !== "revoke") {
+                      throw new ForumControlDenied();
+                    }
                     if (!command.where?.length) throw new ForumControlDenied();
                     if (model !== "oauthAccessToken" && model !== "oauthRefreshToken") throw new ForumControlDenied();
                     await revokeForumControlProviderSelection(connection, config, model, command.where);

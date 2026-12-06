@@ -1,9 +1,9 @@
 import { type AccountEffect, type AccountPreparation, type AccountWriteTool, isAuthorizationWrite, normalizeAccountInspectionArguments } from "../../db/account-command";
-import { normalizeUserMeasureExpiry } from "../../db/user-measures";
+import { normalizeUserMeasureExpiry, normalizeUserMeasureRestrictions, userMeasureChangeNeeded } from "../../db/user-measures";
 import { exactKeys, isRecord, isTransportUuid, canonicalJson } from "./transport-wire.server";
 import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { authorizationReadDependency, type PreparedManifest, type PreparedStep, type TaskCondition } from "./prepared-task.server";
-import type { WriteStepInput } from "./write-tool-contract";
+import { attemptedTargetKind, type WriteStepInput } from "./write-tool-contract";
 
 const counter = (v: unknown): v is string => typeof v === "string" && /^(0|[1-9][0-9]{0,18})$/.test(v) && BigInt(v) <= 9223372036854775807n;
 export function accountDependencies(op: AccountWriteTool, args: Record<string, unknown>, before: AccountPreparation): string[] {
@@ -14,10 +14,12 @@ export function accountDependencies(op: AccountWriteTool, args: Record<string, u
     ...(f.targetAuthorization ? [authorizationReadDependency] : [])];
 }
 export function accountTarget(op: AccountWriteTool, args: Record<string, unknown>) {
+  if (op === "create_custom_role") return { kind: attemptedTargetKind(op), id: String(args.slug) };
+  if (op === "create_measure") return { kind: attemptedTargetKind(op), id: String(args.userId) };
   const reference = createdIdReference(op, args);
-  return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : reference ? "role-from-receipt" : "role", id: String(args.userId ?? reference?.inspectionId ?? args.roleId ?? args.slug) }
+  return isAuthorizationWrite(op) ? { kind: args.userId ? "user" : reference ? "role-from-receipt" : "role", id: String(args.userId ?? reference?.inspectionId ?? args.roleId) }
     : op.startsWith("set_") ? { kind: "registration-settings", id: "registration-settings" }
-    : { kind: op === "resolve_measure_appeal" ? "measure-appeal" : op === "create_measure" || op === "deactivate_account" ? "user" : reference ? "measure-from-receipt" : "measure",
+    : { kind: op === "resolve_measure_appeal" ? "measure-appeal" : op === "deactivate_account" ? "user" : reference ? "measure-from-receipt" : "measure",
       id: String(op === "resolve_measure_appeal" ? args.appealId : args.userId ?? reference?.inspectionId ?? args.measureId) };
 }
 export function selectPreparedAccount(manifest: PreparedManifest, step: WriteStepInput, op: AccountWriteTool): AccountPreparation | null {
@@ -128,6 +130,51 @@ export function publicAccountPreconditions(step: PreparedStep, op: AccountWriteT
     return { name, value };
   });
 }
+const measureAuthorityName = {
+  1: "administrative-level authority",
+  2: "privileged administrative authority",
+  3: "Owner-level authority",
+} as const;
+type MeasureFloor = keyof typeof measureAuthorityName;
+type MeasurePreview = { restrictions: string[]; expiresAt: string | null; floor: MeasureFloor };
+
+/** Forecast only restrictions, expiry and the minimum issuer authority;
+ * runtime still advances a dependent step only from verified own receipts. */
+export function createMeasureAuthorityPreview() {
+  const planned = new Map<string, MeasurePreview>();
+  return (step: PreparedStep): string | null => {
+    if (step.op !== "change_measure" && step.op !== "resolve_measure_appeal") return null;
+    const appeal = step.op === "resolve_measure_appeal";
+    if (appeal && (step.args.outcome !== "accepted" || step.args.remedy !== "change")) return null;
+    const state = readAccountPreparation(step, step.op);
+    if (!state) throw new Error("Invalid measure preparation");
+    const measure = JSON.parse(state.facts).measure;
+    const reference = createdIdReference(step.op, step.args);
+    if (!isRecord(measure) || typeof measure.id !== "string" || measure.id !== (reference?.inspectionId ?? step.args.measureId) ||
+        !Array.isArray(measure.restrictions) || !measure.restrictions.every(item => typeof item === "string") ||
+        (measure.expiresAt !== null && typeof measure.expiresAt !== "string") ||
+        (measure.issuerFloor !== 1 && measure.issuerFloor !== 2 && measure.issuerFloor !== 3))
+      throw new Error("Invalid measure authority projection");
+    const key = (reference ? "planned:" : "stored:") + measure.id;
+    const earlier = planned.get(key);
+    const before = earlier ?? { restrictions: measure.restrictions, expiresAt: measure.expiresAt, floor: measure.issuerFloor };
+    const next = { restrictions: normalizeUserMeasureRestrictions(step.args.restrictions), expiresAt: normalizeUserMeasureExpiry(step.args.expiresAt) };
+    const changed = userMeasureChangeNeeded(before, next);
+    const describe = (text: string) => earlier ? "If the earlier steps for this measure commit, " + text
+      : text[0].toUpperCase() + text.slice(1);
+    const minimum = measureAuthorityName[before.floor];
+    if (appeal && !changed)
+      return describe("the restrictions and expiry already match. This appeal remedy requires a substantive change and cannot apply as stated.");
+    planned.set(key, { ...next, floor: changed ? 3 : before.floor });
+    if (!changed)
+      return describe("the restrictions and expiry already match. This is a no-op: the minimum issuer authority stays at " + minimum + ".");
+    if (before.floor === 3)
+      return describe("the restrictions or expiry change, but the minimum issuer authority stays at Owner-level authority.");
+    return describe("the minimum issuer authority for future management of this measure changes from " +
+      minimum + " to Owner-level authority if this step commits. Other permission and hierarchy checks still apply.");
+  };
+}
+
 export function accountReceipt(op: AccountWriteTool, value: Record<string, unknown>): AccountEffect | null {
   const role = isAuthorizationWrite(op), registration = op === "set_google_registration" || op === "set_email_registration";
   const appeal = op === "resolve_measure_appeal", lift = op === "lift_measure", deactivation = op === "deactivate_account";

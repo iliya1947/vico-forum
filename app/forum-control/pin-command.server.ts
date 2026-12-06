@@ -1,11 +1,17 @@
 import { complaintWriteTools, isComplaintWriteTool, complaintWritePermission } from "../../db/complaint-command";
 import { accountWriteTools, isAccountWriteTool, isAuthorizationWrite } from "../../db/account-command";
-import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpDuplicatePreparation, HelpDuplicateOperation, HelpSignalPreparation, HelpSignalKind, HelpSignalTerminalOutcome, HelpSignalReviewEffect } from "../../db/forum-repository";
+import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpSolutionModerationStatus, HelpDuplicatePreparation, HelpDuplicateOperation, HelpSignalPreparation, HelpSignalKind, HelpSignalTerminalOutcome, HelpSignalReviewEffect } from "../../db/forum-repository";
 import { isHelpSignalKind, helpSignalReviewPermission } from "../../db/forum-repository";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { structureOperations, isStructureOperation } from "../../db/forum-structure";
+import { normalizeHelpModerationReason } from "../../db/forum-service";
+import { parseAffectedSignals } from "./help-terminal-preparation";
+import { isValidInspectionInput } from "./inspection-tool-contract";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
 import { parseWriteStepInput, type WriteStepInput } from "./write-tool-contract";
+
+export { parseAffectedSignals } from "./help-terminal-preparation";
 
 export const topicFlagWriteTools = ["pin_topic", "unpin_topic", "close_topic", "reopen_topic", "set_topic_solved", "set_best_answer", "correct_topic_title_locale", "correct_post_locale", "hide_topic", "restore_topic", "hide_post", "restore_post", "set_help_solution_moderation", "confirm_help_duplicate", "remove_help_duplicate", "resolve_help_duplicate_appeal", "resolve_help_signal", ...structureOperations, "move_topic", ...accountWriteTools, ...complaintWriteTools] as const;
 export type TopicFlagWriteTool = typeof topicFlagWriteTools[number];
@@ -90,7 +96,8 @@ export function isTopicFlagWriteRequest(value: unknown): value is TopicFlagWrite
 
 const flagFields = ["topicId", "titleRevisionId", "sectionId", "visibilityVersion", "locationVersion", "isPinned", "pinPosition", "isClosed", "closureVersion", "isSolved", "bestAnswerPostId", "solutionVersion"] as const;
 const solutionFields = ["candidatePostId", "candidateRevisionId", "candidateVisibilityVersion", "candidateModeration",
-  "previousAnswerRevisionId", "previousAnswerVisibilityVersion", "previousAnswerModeration", "affectedSignalIds"] as const;
+  "previousAnswerRevisionId", "previousAnswerVisibilityVersion", "previousAnswerModeration",
+  "previousAnswerModerationPosition", "affectedSignalIds"] as const;
 const nonblank = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const decimal = (value: unknown): value is string => typeof value === "string" &&
   /^(0|[1-9][0-9]{0,18})$/.test(value) && String(BigInt(value)) === value && BigInt(value) <= 9223372036854775807n;
@@ -100,16 +107,6 @@ const intVersion = (value: unknown): value is number => typeof value === "number
 const nullableId = (value: unknown): value is string | null => value === null || nonblank(value);
 const nullableVersion = (value: unknown): value is number | null => value === null || intVersion(value);
 const moderation = (value: unknown): value is string | null => value === null || value === "needs-review" || value === "outdated";
-
-export function parseAffectedSignals(value: unknown): string[] | null {
-  if (typeof value !== "string") return null;
-  try {
-    const parsed: unknown = JSON.parse(value);
-    if (!Array.isArray(parsed) || parsed.length > 100 || !parsed.every(nonblank) ||
-        new Set(parsed).size !== parsed.length || JSON.stringify(parsed) !== value) return null;
-    return parsed;
-  } catch { return null; }
-}
 
 const localeFields = ["postId", "revisionId", "sourceLocale", "postVisibilityVersion"] as const;
 const visibilityFields = ["postId", "topicHidden", "targetHidden", "targetRevisionId", "targetVisibilityVersion"] as const;
@@ -250,10 +247,15 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
         (flags.bestAnswerPostId === null
           ? [fields.previousAnswerRevisionId, fields.previousAnswerVisibilityVersion, fields.previousAnswerModeration].some(v => v !== null)
           : fields.previousAnswerRevisionId === null || fields.previousAnswerVisibilityVersion === null)) return null;
+  const replacesHelpAnswer = flags.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
+    fields.candidatePostId !== null && flags.bestAnswerPostId !== null && fields.candidatePostId !== flags.bestAnswerPostId;
+  const previousAnswerModerationPosition = fields.previousAnswerModerationPosition;
+  if (!decimal(previousAnswerModerationPosition) && previousAnswerModerationPosition !== null) return null;
+  if (replacesHelpAnswer !== (previousAnswerModerationPosition !== null)) return null;
   return { ...flags, candidatePostId: fields.candidatePostId, candidateRevisionId: fields.candidateRevisionId,
     candidateVisibilityVersion: fields.candidateVisibilityVersion, candidateModeration: fields.candidateModeration,
     previousAnswerRevisionId: fields.previousAnswerRevisionId, previousAnswerVisibilityVersion: fields.previousAnswerVisibilityVersion,
-    previousAnswerModeration: fields.previousAnswerModeration, affectedSignalIds: fields.affectedSignalIds };
+    previousAnswerModeration: fields.previousAnswerModeration, previousAnswerModerationPosition, affectedSignalIds: fields.affectedSignalIds };
 }
 
 export function sameTopicState(a: TopicPreparation, b: TopicPreparation): boolean {
@@ -266,7 +268,7 @@ export function sameTopicState(a: TopicPreparation, b: TopicPreparation): boolea
 export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteStepInput, tool: TopicFlagWriteTool): TopicPreparation | null {
   if (manifest.taskId !== step.taskId || isStructureOperation(tool) || tool === "move_topic") return null;
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
-  if (!selected || selected.op !== tool || !nonblank(selected.args.topicId) ||
+  if (!selected || selected.op !== tool || !isValidInspectionInput(tool, selected.args) || !nonblank(selected.args.topicId) ||
       selected.target.kind !== topicWriteTargetKind(tool) ||
       selected.target.id !== (tool === "resolve_help_signal" ? selected.args.signalId : tool === "resolve_help_duplicate_appeal" ? selected.args.appealId : isPostTargetWrite(tool) ? selected.args.postId : selected.args.topicId)) return null;
   const baseline = flagBaseline(selected.preconditions, isSolutionWriteTool(tool), isLocaleWriteTool(tool), isVisibilityWriteTool(tool), tool === "set_help_solution_moderation", isDuplicateWriteTool(tool), tool === "resolve_help_signal");
@@ -301,8 +303,12 @@ export function selectPreparedTopicFlag(manifest: PreparedManifest, step: WriteS
       ? parseAffectedSignals(baseline.affectedSignalIds)!.map(id => "help-signal:" + id) : [])];
     if (selected.dependencies.length !== deps.length || deps.some(key => !selected.dependencies.includes(key))) return null;
   }
-  if (isModerationPreparation(baseline) && (!moderation(selected.args.status) ||
-      (selected.args.status === "outdated" ? !nonblank(selected.args.outdatedReason) : selected.args.outdatedReason !== null))) return null;
+  if (isModerationPreparation(baseline)) {
+    try {
+      if (normalizeHelpModerationReason(selected.args.status as HelpSolutionModerationStatus | null,
+        selected.args.outdatedReason as string | null) !== selected.args.outdatedReason) return null;
+    } catch { return null; }
+  }
   if (isVisibilityPreparation(baseline) && (!nonblank(selected.args.reason) || selected.args.reason.includes("\0") ||
       Array.from(selected.args.reason).length > 2000)) return null;
   return baseline;

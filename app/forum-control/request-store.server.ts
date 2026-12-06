@@ -1,5 +1,5 @@
 import { debitControlBudget } from "./budget.server";
-import { readArtifactByteLimit, readResultByteLimit } from "./read-result-limits";
+import { preparedTaskArtifactByteLimit, readArtifactByteLimit, readResultByteLimit } from "./read-result-limits";
 import { isComplaintWriteTool, prepareComplaintCommand, applyComplaintCommand, ComplaintCommandStale, type ComplaintPreparation } from "../../db/complaint-command";
 import { selectPreparedComplaint, complaintReceipt, verifyComplaintEffect, advanceComplaintPreparation, type ComplaintCausalEffect } from "./complaint-command.server";
 import { ComplaintConflictError, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
@@ -107,6 +107,15 @@ export interface OverviewRequestRow {
   expired: boolean;
   receiptExpired: boolean;
 }
+type Registration = OverviewRequestRow & {
+  /** This acknowledged canonical insert alone owns initial publication.
+   * Existing rows and aliases have no permission to send another comment. */
+  firstDelivery: boolean;
+};
+type RequestReplyLookup =
+  | { kind: "request"; row: OverviewRequestRow }
+  | { kind: "receipt-expired"; identity: { id: string; taskId: string; commandId: string; tool: WriteToolName } };
+
 const projection = 'id,request_ref as "requestRef",receipt_ref as "receiptRef",grant_id as "grantId",' +
   'owner_id as "ownerId",session_id as "sessionId",digest,created_at as "createdAt",expires_at as "expiresAt",' +
   'accepted_at as "acceptedAt",started_at as "startedAt",finished_at as "finishedAt",' +
@@ -136,6 +145,8 @@ function sameStep(row: OverviewRequestRow, step: WriteStepInput): boolean {
 }
 
 type AttemptedTarget = { kind: string; id: string };
+/** A createdBy reference names an inspection, never an unverified resource. */
+export type PlannedTarget = AttemptedTarget | { kind: string; inspectionId: string };
 function readAttemptedTarget(tool: WriteToolName, value: unknown): AttemptedTarget | null {
   const kind = attemptedTargetKind(tool);
   if (!exactKeys(value, ["kind", "id"]) || value.kind !== kind ||
@@ -154,6 +165,7 @@ export interface TaskProgressStep {
   op: WriteToolName;
   row?: OverviewRequestRow;
   skipped: boolean;
+  plannedTarget?: PlannedTarget;
 }
 export interface TaskProgress {
   taskId: string;
@@ -345,7 +357,7 @@ export class PostgresOverviewRequests {
         const state = taskStepState(prior);
         if (state === "pending") throw new TopicFlagWriteRejected("conflict", "previous-step-pending");
         if (state === "stopped") {
-          if (target === step.targetIndex) throw new TopicFlagWriteRejected("skipped", "previous-step-failed");
+          if (target === step.targetIndex) throw new TopicFlagWriteRejected("skipped", "previous-step-blocked");
           break; // stop only this previous, independent bulk goal
         }
       }
@@ -682,8 +694,11 @@ export class PostgresOverviewRequests {
               expected = { ...expected, candidateModeration: status };
             }
             if (expected.bestAnswerPostId === answerId && expected.previousAnswerRevisionId !== null) {
-              if (expected.previousAnswerModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
-              expected = { ...expected, previousAnswerModeration: status };
+              const position = expected.previousAnswerModerationPosition;
+              if (expected.previousAnswerModeration !== previous.status || (position !== null && position !== previous.position))
+                throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+              expected = { ...expected, previousAnswerModeration: status,
+                previousAnswerModerationPosition: position === null ? null : effect.version };
             }
           }
           moderationEffect = { ...previous, status, reason, kind: null, position: effect.version };
@@ -957,8 +972,11 @@ export class PostgresOverviewRequests {
             expected = { ...expected, candidateModeration: status };
           }
           if (expected.bestAnswerPostId === original.answerPostId && expected.previousAnswerRevisionId !== null) {
-            if (expected.previousAnswerModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
-            expected = { ...expected, previousAnswerModeration: status };
+            const position = expected.previousAnswerModerationPosition;
+            if (expected.previousAnswerModeration !== previous.status || (position !== null && position !== previous.position))
+              throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+            expected = { ...expected, previousAnswerModeration: status,
+              previousAnswerModerationPosition: position === null ? null : receipt.version };
           }
           expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !ids.includes(id))) };
         }
@@ -1090,7 +1108,7 @@ export class PostgresOverviewRequests {
 
   /** expected comes from authenticated provider introspection and the native
    * access-token/grant admission. Never construct it from the wire request. */
-  async register(request: ReadTransportRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
+  async register(request: ReadTransportRequest, expected: ForumControlGrant): Promise<Registration> {
     if (!isReadTransportRequest(request)) throw new ForumControlDenied();
     const digest = await readRequestDigest(request);
     return this.transaction(async () => {
@@ -1098,7 +1116,7 @@ export class PostgresOverviewRequests {
       await this.prune();
       // Freeze the observation kind under the same live grant lock as
       // command registration. Replays keep the original kind and digest.
-      await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,outcome_code) " +
+      const inserted = await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,outcome_code) " +
         "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb," +
         "case when $8='read_task_status' and exists(select 1 from forum_control_request where task_id=$10::uuid " +
         "and command_id is not null and replay_of is null) then 'task-progress-observation' else null end " +
@@ -1108,7 +1126,7 @@ export class PostgresOverviewRequests {
       const row = await this.row(request.requestId, true);
       if (!row || !sameGrant(row, grant)) throw new ForumControlDenied();
       if (row.commandId || row.replayOf || row.digest !== digest) throw new RequestIdConflict();
-      return row;
+      return { ...row, firstDelivery: inserted.rowCount === 1 && !isTaskProgressObservation(row) };
     });
   }
 
@@ -1123,7 +1141,6 @@ export class PostgresOverviewRequests {
     const tool = request.tool;
     const kind = attemptedTargetKind(tool);
     let id = step.target.id;
-    if (tool === "create_section") id = String(step.args.categoryId);
     const reference = createdIdReference(tool, step.args);
     if (reference && (kind === "role" || kind === "measure")) {
       const index = manifest.targets[coordinate.targetIndex].steps.findIndex(candidate =>
@@ -1141,11 +1158,59 @@ export class PostgresOverviewRequests {
     return target;
   }
 
+  /** Minimal identity from the original, still-admissible preparation; never
+   * inspect an unverified result or resolve a created object from a command ID. */
+  private async preparedDisplayTarget(manifest: PreparedManifest, step: WriteStepInput,
+    grant: ForumControlGrant): Promise<PlannedTarget | undefined> {
+    const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
+    if (!selected) return;
+    const { op, args } = selected;
+    const account = isAccountWriteTool(op);
+    const complaint = isComplaintWriteTool(op);
+    const baseline = account || complaint ? null : selectPreparedCommand(manifest, step, op);
+    if (account ? !selectPreparedAccount(manifest, step, op) :
+      complaint ? !selectPreparedComplaint(manifest, step, op) : !baseline) return;
+    const signalKind = baseline && !isStructurePreparation(baseline) && !isMovePreparation(baseline) &&
+      isSignalPreparation(baseline) ? baseline.signalKind : undefined;
+    if (op === "resolve_help_signal" && !signalKind) return;
+    if (!await effectivePermission(this.db, grant.userId, topicFlagPermission(op, signalKind), this.binding.ownerUserId)) return;
+
+    // The planned snapshot can predate a visibility change. Check current
+    // visibility of a topic/post before disclosing its frozen identity.
+    if (typeof args.topicId === "string") {
+      const visibility = (await this.db.query<{ hidden: boolean }>(
+        selected.target.kind === "post"
+          ? "select t.is_hidden or p.is_hidden as hidden from forum_topics t join forum_posts p on p.topic_id=t.id where t.id=$1 and p.id=$2"
+          : "select is_hidden as hidden from forum_topics where id=$1",
+        selected.target.kind === "post" ? [args.topicId, selected.target.id] : [args.topicId])).rows[0];
+      const plannedHiddenMove = baseline && isMovePreparation(baseline) && moveRequiresVisibility(manifest, step, baseline);
+      if (!visibility || ((visibility.hidden || plannedHiddenMove) && op !== "resolve_help_duplicate_appeal" &&
+          !await effectivePermission(this.db, grant.userId, "forum.content.visibility.manage", this.binding.ownerUserId))) return;
+    }
+    const reference = createdIdReference(op, args);
+    const kind = attemptedTargetKind(op);
+    if (reference && (kind === "role" || kind === "measure")) return { kind, inspectionId: reference.inspectionId };
+    return readAttemptedTarget(op, selected.target) ?? undefined;
+  }
+
+  /** Used for a nonreceipt write observation, not receipt revalidation. */
+  async inspectPreparedWriteIdentity(request: Pick<TopicFlagWriteRequest, "tool" | "arguments">,
+    expected: ForumControlGrant, scope: ForumControlScope): Promise<PlannedTarget | undefined> {
+    return this.transaction(async () => {
+      const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId, scope);
+      const step = request.arguments;
+      const saved = await this.readArtifact(step.taskId, grant);
+      const manifest = saved?.tool === "prepare_task" ? await readPreparedTask(saved.artifact, grant.id, step.taskId) : null;
+      if (!manifest || manifest.targets[step.targetIndex]?.steps[step.stepIndex]?.op !== request.tool) return;
+      return this.preparedDisplayTarget(manifest, step, grant);
+    });
+  }
+
   /** A unique durable task coordinate owns the canonical command and its
    * first request ID. A single task retains the Stage D commandId=taskId
    * convention; other steps allocate their own ID. Later transport UUIDs are aliases,
    * not deliveries or new attempts. */
-  async registerWrite(request: TopicFlagWriteRequest, expected: ForumControlGrant): Promise<OverviewRequestRow> {
+  async registerWrite(request: TopicFlagWriteRequest, expected: ForumControlGrant): Promise<Registration> {
     if (!isTopicFlagWriteRequest(request)) throw new ForumControlDenied();
     const digest = await readRequestDigest(request);
     const step = request.arguments;
@@ -1160,9 +1225,10 @@ export class PostgresOverviewRequests {
         if (!canonical || !sameGrant(canonical, grant) ||
             !sameStep(canonical, step) || canonical.tool !== request.tool) throw new RequestIdConflict();
         await this.admitCommandStatus(canonical, grant);
-        return canonical;
+        return { ...canonical, firstDelivery: false };
       }
       let canonical = await this.command(step);
+      let insertedHere = false;
       if (!canonical) {
         const saved = await this.readArtifact(step.taskId, grant);
         if (!saved || saved.tool !== "prepare_task") throw new TopicFlagWriteRejected("denied", "prepared-task-unavailable");
@@ -1179,11 +1245,12 @@ export class PostgresOverviewRequests {
         const moveVisibility = baseline && isMovePreparation(baseline) ? moveRequiresVisibility(manifest, step, baseline) : undefined;
         const commandId = manifest.mode === "single" ? step.taskId : crypto.randomUUID();
         const attemptedTarget = await this.attemptedTarget(manifest, request, grant);
-        await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
+        const inserted = await this.db.query("insert into forum_control_request(id,request_ref,receipt_ref,grant_id,owner_id,session_id,digest,created_at,expires_at,tool,input,command_id,task_id,target_index,step_index,manifest_digest,task_mode) " +
           "select $1,$2,$3,$4,$5,$6,$7,t,t+interval '5 minutes',$8,$9::jsonb,$10,$11,$12,$13,$14,$15 from (select clock_timestamp() t) time " +
           "on conflict do nothing", [request.requestId, crypto.randomUUID(), crypto.randomUUID(), grant.id, grant.userId,
           grant.sessionId, digest, request.tool, JSON.stringify({ ...step, manifestDigest: manifest.digest, attemptedTarget, ...(signalKind ? { signalKind } : {}), ...(moveVisibility !== undefined ? { moveVisibility } : {}) }),
           commandId, step.taskId, step.targetIndex, step.stepIndex, manifest.digest, manifest.mode]);
+        insertedHere = inserted.rowCount === 1;
         canonical = await this.command(step);
       }
       if (!canonical || !sameGrant(canonical, grant)) throw new ForumControlDenied();
@@ -1200,7 +1267,7 @@ export class PostgresOverviewRequests {
         if (!alias || !sameGrant(alias, grant)) throw new ForumControlDenied();
         if (alias.digest !== digest || alias.replayOf !== canonical.id) throw new RequestIdConflict();
       } else if (canonical.digest !== digest) throw new RequestIdConflict();
-      return canonical;
+      return { ...canonical, firstDelivery: insertedHere && canonical.id === request.requestId };
     });
   }
 
@@ -1224,16 +1291,29 @@ export class PostgresOverviewRequests {
    * dispatch ACK spends this reservation; never dispatch it again. */
   async reserveRecovery(id: string, expected: ForumControlGrant, commentId: string, dailyLimit: number): Promise<boolean> {
     if (!validCommentId(commentId)) return false;
-    return await this.withRequest(id, expected, async row => {
-      if (isTaskProgressObservation(row) || row.expired || row.startedAt || row.finishedAt) return false;
-      // Use the same authoritative clock as created_at/TTL and the budget
-      // window, after acquiring the request lock. Worker clock skew is irrelevant.
-      const reserved = (await this.db.query<{ recovery_reserved_at: Date | null; grace_elapsed: boolean }>(
-        "select recovery_reserved_at,created_at<=clock_timestamp()-interval '2 seconds' as grace_elapsed from forum_control_request where id=$1", [row.id])).rows[0];
-      if (!reserved?.grace_elapsed || reserved.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
-      await this.db.query("update forum_control_request set recovery_reserved_at=clock_timestamp(),recovery_comment_id=$2 where id=$1", [row.id, commentId]);
-      return true;
-    }, true) ?? false;
+    const notReserved = new Error("Forum control request no longer eligible for recovery reservation");
+    try {
+      return await this.withRequest(id, expected, async row => {
+        if (isTaskProgressObservation(row) || row.expired || row.startedAt || row.finishedAt) return false;
+        // Use the authoritative database clock, after acquiring the request lock.
+        const reserved = (await this.db.query<{ recovery_reserved_at: Date | null; grace_elapsed: boolean }>(
+          "select recovery_reserved_at,created_at<=clock_timestamp()-interval '2 seconds' as grace_elapsed from forum_control_request where id=$1", [row.id])).rows[0];
+        if (!reserved?.grace_elapsed || reserved.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
+        // The debit may have waited on the account-window row. Stamp and test
+        // the same fresh instant at the write, not the pre-debit snapshot.
+        const written = await this.db.query("with recovery_clock as materialized (select clock_timestamp() as observed_at) " +
+          "update forum_control_request set recovery_reserved_at=recovery_clock.observed_at,recovery_comment_id=$2 " +
+          "from recovery_clock where id=$1 and recovery_reserved_at is null and started_at is null and finished_at is null " +
+          "and expires_at>recovery_clock.observed_at returning id", [row.id, commentId]);
+        if (written.rowCount !== 1) throw notReserved;
+        return true;
+      }, true) ?? false;
+    } catch (error) {
+      // The transaction rethrows the same error only after proven rollback
+      // of the provisional debit. Do not suppress uncertain rollback/commit.
+      if (error === notReserved) return false;
+      throw error;
+    }
   }
 
   /** OIDC proves the runner; only a prior owner-bound reservation and an
@@ -1245,8 +1325,15 @@ export class PostgresOverviewRequests {
       const reservation = (await this.db.query("select recovery_reserved_at,recovery_comment_id from forum_control_request where id=$1", [row.id])).rows[0];
       if (isTaskProgressObservation(row) || !reservation?.recovery_reserved_at || reservation.recovery_comment_id !== delivery.commentId || row.expired ||
           row.startedAt || row.finishedAt || row.requestRef !== delivery.envelope.ref) return null;
-      if (!row.acceptedAt) await this.db.query("update forum_control_request set accepted_at=clock_timestamp(),request_comment_id=$2 where id=$1", [row.id, delivery.commentId]);
-      return this.row(row.id);
+      if (!row.acceptedAt) {
+        const written = await this.db.query("with recovery_clock as materialized (select clock_timestamp() as observed_at) " +
+          "update forum_control_request set accepted_at=recovery_clock.observed_at,request_comment_id=$2 " +
+          "from recovery_clock where id=$1 and accepted_at is null and started_at is null and finished_at is null " +
+          "and expires_at>recovery_clock.observed_at returning id", [row.id, delivery.commentId]);
+        if (written.rowCount !== 1) return null;
+      }
+      const accepted = await this.row(row.id);
+      return accepted?.acceptedAt && !accepted.expired ? accepted : null;
     }, true);
   }
 
@@ -1293,8 +1380,8 @@ export class PostgresOverviewRequests {
 
   /** Only the successful claimant calls this, once. The canonical reader runs
    * under fresh delegation locks; no external HTTP call belongs in read().
-   * A known size rejection is terminal. An unexpected failure or lost
-   * acknowledgement leaves started intact, not retryable. */
+   * Bounded, classified read failures and size rejections can be terminal
+   * with no projection. A lost acknowledgement never permits a second claim. */
   completeOverview(id: string, read: (grant: ForumControlGrant, request: ReadTransportRequest) => Promise<OverviewOutcome>): Promise<OverviewRequestRow | null> {
     return this.withRequest(id, undefined, async (row, grant) => {
       if (row.commandId || row.expired || !row.startedAt || row.finishedAt) return null;
@@ -1308,8 +1395,9 @@ export class PostgresOverviewRequests {
         artifact = outcome.artifact;
         artifactJson = artifact ? JSON.stringify(artifact.data) : null;
         const resultTooLarge = new TextEncoder().encode(result).byteLength > readResultByteLimit;
+        const artifactLimit = row.tool === "prepare_task" ? preparedTaskArtifactByteLimit : readArtifactByteLimit;
         const artifactTooLarge = artifactJson !== null &&
-          new TextEncoder().encode(artifactJson).byteLength > readArtifactByteLimit;
+          new TextEncoder().encode(artifactJson).byteLength > artifactLimit;
         if (resultTooLarge || artifactTooLarge) {
           // This is a known local read/preparation rejection, NOT an
           // uncertain domain effect. Close the claimed request atomically
@@ -1704,13 +1792,34 @@ export class PostgresOverviewRequests {
     return row && isRecord(row.artifact) ? { tool: row.tool, artifact: row.artifact } : null;
   }
 
+  private async clearExpiredReadResult(row: OverviewRequestRow): Promise<void> {
+    if (row.expired && !row.commandId)
+      await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [row.id]);
+  }
+
   /** A status lookup is deliberately unable to invoke a reader or dispatcher. */
   inspect(id: string, grant: ForumControlGrant, allowReboundWrite = false, scope: ForumControlScope = readScope): Promise<OverviewRequestRow | null> {
     return this.withStatusRequest(id, grant, async row => {
-      if (row.expired && !row.commandId)
-        await this.db.query("update forum_control_request set result=null where id=$1 and result is not null", [row.id]);
+      await this.clearExpiredReadResult(row);
       if (row.commandId && row.receiptExpired) return null;
       return row;
+    }, allowReboundWrite, scope);
+  }
+
+  /** Only the response path can distinguish a retained, expired receipt
+   * window from a missing request, and only with the original live grant. */
+  inspectForReply(id: string, grant: ForumControlGrant, allowReboundWrite = false,
+    scope: ForumControlScope = readScope): Promise<RequestReplyLookup | null> {
+    return this.withStatusRequest<RequestReplyLookup | null>(id, grant, async (row, current) => {
+      if (row.commandId && row.receiptExpired) {
+        if (!sameGrant(row, current) || !row.taskId || !row.finishedAt || !isTopicFlagWriteTool(row.tool)) return null;
+        if (row.tool !== "resolve_help_signal" &&
+            !await effectivePermission(this.db, current.userId, topicFlagPermission(row.tool), this.binding.ownerUserId))
+          throw new ForumControlDenied();
+        return { kind: "receipt-expired", identity: { id: row.id, taskId: row.taskId, commandId: row.commandId, tool: row.tool } };
+      }
+      await this.clearExpiredReadResult(row);
+      return { kind: "request", row };
     }, allowReboundWrite, scope);
   }
 
@@ -1737,7 +1846,8 @@ export class PostgresOverviewRequests {
 
   /** Snapshot of existing progress only. A retained receipt can outlive its
    * private preparation, but never grants access to missing old steps. */
-  async inspectTaskProgress(taskId: string, expected: ForumControlGrant): Promise<TaskProgress | null> {
+  async inspectTaskProgress(taskId: string, expected: ForumControlGrant,
+    displaySteps: ReadonlySet<string> = new Set()): Promise<TaskProgress | null> {
     if (!isTransportUuid(taskId)) return null;
     return this.transaction(async () => {
       const grant = await this.lockedGrant(expected.id, expected.userId, expected.sessionId);
@@ -1785,9 +1895,12 @@ export class PostgresOverviewRequests {
         for (const target of manifest.targets) {
           let stopped = false;
           for (const [stepIndex, step] of target.steps.entries()) {
-            const row = byStep.get(target.targetIndex + ":" + stepIndex);
+            const coordinate = target.targetIndex + ":" + stepIndex;
+            const row = byStep.get(coordinate);
+            const plannedTarget = displaySteps.has(coordinate) ? await this.preparedDisplayTarget(manifest,
+              { taskId, targetIndex: target.targetIndex, stepIndex }, grant) : undefined;
             steps.push({ targetIndex: target.targetIndex, stepIndex, op: step.op,
-              ...(row && !row.receiptExpired ? { row } : {}), skipped: !row && stopped });
+              ...(row ? { row } : {}), skipped: !row && stopped, ...(plannedTarget ? { plannedTarget } : {}) });
             if (taskStepState(row) === "stopped") stopped = true;
           }
         }

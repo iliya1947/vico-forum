@@ -3,7 +3,7 @@ import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from ".
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import { isValidInspectionInput } from "./inspection-tool-contract";
 import type { PreparedManifest } from "./prepared-task.server";
-import type { WriteStepInput } from "./write-tool-contract";
+import { attemptedTargetKind, type WriteStepInput } from "./write-tool-contract";
 
 const fields = ["structureVersion", "resourceId", "beforeName", "beforePosition", "parentCategoryId", "targetCategoryId",
   "neighborId", "neighborPosition", "appendPosition", "plannedChanged"] as const;
@@ -30,7 +30,7 @@ export function selectPreparedStructure(manifest: PreparedManifest, step: WriteS
   const selected = manifest.targets[step.targetIndex]?.steps[step.stepIndex];
   if (manifest.taskId !== step.taskId || !selected || selected.op !== op ||
       !isValidInspectionInput(op, selected.args) || selected.dependencies.length !== 1 || selected.dependencies[0] !== "forum-structure" ||
-      selected.target.kind !== (op.endsWith("category") ? "category" : "section") ||
+      selected.target.kind !== attemptedTargetKind(op) ||
       selected.preconditions.length !== fields.length) return null;
   const f: Record<string, unknown> = Object.create(null);
   for (const condition of selected.preconditions) {

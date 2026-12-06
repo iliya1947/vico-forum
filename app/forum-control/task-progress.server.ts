@@ -1,5 +1,5 @@
 import type { TaskProgress } from "./request-store.server";
-import { scopedReadCursor } from "./read-cursor.server";
+import { InvalidReadCursorError, scopedReadCursor } from "./read-cursor.server";
 import { InvalidTransportInput } from "./transport-wire.server";
 import { maxReceiptGitHubSubrequests } from "./github-transport.server";
 
@@ -18,7 +18,10 @@ export async function taskProgressPage(secret: string, grantId: string, progress
   if (cursor !== undefined) {
     let decoded: unknown;
     try { decoded = await codec.decode(cursor); }
-    catch { throw new InvalidTransportInput(); }
+    catch (error) {
+      if (error instanceof InvalidReadCursorError) throw new InvalidTransportInput();
+      throw error;
+    }
     if (typeof decoded !== "number" || !Number.isSafeInteger(decoded) || decoded < 1 ||
         decoded >= progress.steps.length) throw new InvalidTransportInput();
     offset = decoded;

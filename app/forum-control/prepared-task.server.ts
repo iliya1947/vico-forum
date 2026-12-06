@@ -1,5 +1,6 @@
 import { sha256Text } from "../localization/fingerprint";
 import { normalizeForumInspectionArguments } from "./forum-inspection-arguments.server";
+import { hasOverlappingHelpTerminalClaims } from "./help-terminal-preparation";
 import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
 import { isValidPrepareTaskInput } from "./read-tool-contract";
 import { canonicalJson, exactKeys, isRecord, isTransportUuid } from "./transport-wire.server";
@@ -103,6 +104,7 @@ export async function readPreparedTask(value: unknown, grantId: string, taskId: 
       step.dependencies.forEach(resource => groupResources.add(resource));
       steps.push(step);
     }
+    if (hasOverlappingHelpTerminalClaims(steps)) return null;
     groupResources.forEach(key => priorResources.add(key));
     targets.push({ targetIndex, steps });
   }

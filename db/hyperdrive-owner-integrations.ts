@@ -15,9 +15,10 @@ export function createHyperdriveOwnerIntegrations(connectionString:string,ownerU
     catch(error){
       if(error instanceof OwnerSystemUnavailableError)throw error;
       let current:unknown=error;const seen=new Set<unknown>();
-      while(current&&typeof current==='object'&&!seen.has(current)){
+      for(let depth=0;depth<16&&current&&typeof current==='object'&&!seen.has(current);depth++){
         seen.add(current);
-        if(isPostgresAvailabilityFailure(current)||isPostgresConnectionTimeout(current)||isPostgresQueryTimeout(current)||['42P01','42703','42501'].includes(String((current as {code?:unknown}).code)))throw new OwnerSystemUnavailableError('Owner Integrations unavailable',{cause:error});
+        if(isPostgresAvailabilityFailure(current)||isPostgresConnectionTimeout(current)||isPostgresQueryTimeout(current))
+          throw new OwnerSystemUnavailableError('Owner Integrations unavailable',{cause:error});
         current=(current as {cause?:unknown}).cause;
       }
       throw error;

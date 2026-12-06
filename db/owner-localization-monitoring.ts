@@ -1,5 +1,5 @@
 import type {ClientBase, Pool, QueryResultRow} from "pg";
-import {assemblePersistentRegistry, RegistryIntegrityError, type PersistentLocaleRow} from "../app/localization/persistent-registry";
+import {assemblePersistentRegistry, type PersistentLocaleRow} from "../app/localization/persistent-registry";
 import {canonicalEnglishCatalog, catalogDescriptors} from "../app/localization/catalog";
 import {manualTranslationPacks} from "../app/localization/manual-packs";
 import {CanonicalEnglishSource, LocalTranslationSource, type TranslationSourceBundle} from "../app/localization/sources";
@@ -215,8 +215,7 @@ export class PostgresOwnerLocalizationMonitoring {
       await this.localization.query("set local statement_timeout='1500ms';set local lock_timeout='500ms'");
       local=await readLocalizationSource(this.localization,this.generationPolicyVersion,until);
       await this.localization.query("commit");localBegun=false;
-    }catch(error){if(localBegun)try{await this.localization.query("rollback");}catch{/* Preserve source failure. */}
-      if(error instanceof RegistryIntegrityError)throw new OwnerLocalizationUnavailableError("Registry integrity unavailable",{cause:error});throw error;}
+    }catch(error){if(localBegun)try{await this.localization.query("rollback");}catch{/* Preserve source failure. */}throw error;}
     deadlineCheck(until);
     const c=await this.web.connect();let begun=false;let native:Awaited<ReturnType<typeof readLocalizationWeb>>;
     try{

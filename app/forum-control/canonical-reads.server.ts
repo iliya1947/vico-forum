@@ -2,7 +2,8 @@ import { ForumInspectionArgumentError } from "./forum-inspection-arguments.serve
 import { createComplaintPreparation } from "../../db/hyperdrive-complaint-command";
 import { ComplaintCommandStale } from "../../db/complaint-command";
 import { AccountCommandConflict, AccountCommandStale } from "../../db/account-command";
-import { InvalidAuthorizationInputError } from "../../db/authorization-service";
+import { AccountStateUnavailableError } from "../../db/account-state";
+import { AuthorizationUnavailableError, InvalidAuthorizationInputError } from "../../db/authorization-service";
 import { OwnerAccountLifecycleValidationError } from "../../db/owner-account-lifecycle";
 import { RegistrationSettingsConflictError, RegistrationSettingsValidationError } from "../../db/registration-settings";
 import { createAccountPreparation } from "../../db/hyperdrive-account-command";
@@ -12,41 +13,53 @@ import { hiddenQueueQuery } from "../admin/visibility-queue-path";
 import { parseOwnerHistoryQuery } from "../super-admin/history-query.server";
 import { COMPLAINT_MAX_PAGE_INDEX, complaintId, ComplaintForbiddenError, ComplaintInputError, ComplaintNotFoundError } from "../../db/complaints-domain";
 import type { PermissionKey } from "../authorization/catalog";
+import { isBoundOwner } from "../authorization/owner";
 import type { IntegrationRuntimeFacts } from "../observability/integration-runtime";
-import { createHyperdriveAdminForum } from "../../db/hyperdrive-admin-forum";
-import { createHyperdriveAdminUsers } from "../../db/hyperdrive-admin-users";
-import { createHyperdriveAdminHistory } from "../../db/hyperdrive-admin-history";
-import { createHyperdriveForumReader, createHyperdriveHelpDuplicateReader, createHyperdriveHelpSignalReader } from "../../db/hyperdrive-forum";
+import { createHyperdriveAdminForum, AdminForumUnavailableError } from "../../db/hyperdrive-admin-forum";
+import { createHyperdriveAdminUsers, AdminUsersUnavailableError } from "../../db/hyperdrive-admin-users";
+import { createHyperdriveAdminHistory, AdminHistoryUnavailableError } from "../../db/hyperdrive-admin-history";
+import type { AdminHistoryEvent } from "../../db/admin-history";
+import { createHyperdriveForumReader, createHyperdriveHelpDuplicateReader, createHyperdriveHelpSignalReader, ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import type { TopicPostsReadCursor } from "../../db/forum-repository";
-import { createHyperdriveForumStructureReader, createHyperdriveStructurePreparation } from "../../db/hyperdrive-forum-structure-reader";
+import { createHyperdriveForumStructureReader, createHyperdriveStructurePreparation, StructureReadUnavailableError } from "../../db/hyperdrive-forum-structure-reader";
 import { createHyperdriveHiddenQueue } from "../../db/hyperdrive-private-visibility-queue";
-import { createHyperdriveForumAttachmentStore } from "../../db/hyperdrive-forum-attachments";
-import { createHyperdriveUserMeasures } from "../../db/hyperdrive-user-measures";
+import { createHyperdriveForumAttachmentStore, ForumAttachmentStorageUnavailableError } from "../../db/hyperdrive-forum-attachments";
+import { createHyperdriveUserMeasures, UserMeasuresUnavailableError } from "../../db/hyperdrive-user-measures";
 import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization";
-import { createHyperdriveOwnerProfile } from "../../db/hyperdrive-owner-profile";
+import { createHyperdriveOwnerProfile, OwnerProfileUnavailableError } from "../../db/hyperdrive-owner-profile";
+import { OwnerAccountLifecycleUnavailableError } from "../../db/hyperdrive-owner-account-lifecycle";
 import type { OwnerSourceCoverage } from "../../db/owner-native-history";
+import type { ComplaintQueueCase } from "../complaints/queue-contract";
+import { withComplaintSourceDirections } from "../complaints/queue-directions";
+import { InMemoryLocaleRegistry } from "../localization/registry";
+import { sha256Text } from "../localization/fingerprint";
+import { createHyperdriveRegistryLoader } from "../../db/hyperdrive-registry";
 import { createHyperdriveComplaintQueue } from "../../db/hyperdrive-complaint-queue";
 import { createHyperdriveComplaintReview } from "../../db/hyperdrive-complaint-review";
 import { createHyperdriveComplaintAppeal } from "../../db/hyperdrive-complaint-appeal";
-import { createHyperdriveRegistrationSettings } from "../../db/hyperdrive-registration-settings";
-import { createHyperdriveOwnerSystem } from "../../db/hyperdrive-owner-system";
+import { ComplaintStorageUnavailableError, isComplaintStorageUnavailable } from "../../db/hyperdrive-complaints";
+import { createHyperdriveRegistrationSettings, RegistrationSettingsUnavailableError } from "../../db/hyperdrive-registration-settings";
+import { createHyperdriveOwnerSystem, OwnerSystemUnavailableError } from "../../db/hyperdrive-owner-system";
+import type { OwnerIntegrationsCurrent } from "../../db/owner-integration-catalog";
 import { createHyperdriveOwnerOverview } from "../../db/hyperdrive-owner-overview";
 import { createHyperdriveOwnerLocalization } from "../../db/hyperdrive-owner-localization";
+import type { OwnerLocalizationCurrent } from "../../db/owner-localization-monitoring";
+import type { RetainedStorageSample } from "../../db/owner-file-monitoring";
 import { createHyperdriveOwnerFiles } from "../../db/hyperdrive-owner-files";
 import { createHyperdriveOwnerData } from "../../db/hyperdrive-owner-data";
 import { createHyperdriveOwnerIntegrations } from "../../db/hyperdrive-owner-integrations";
 import { withForumAdministrativeRestrictions } from "../../db/user-measure-admin-forum";
 import { StructureForbiddenError, StructureValidationError, StructureNotFoundError, StructureConflictError } from "../../db/forum-structure";
-import { HiddenQueueForbiddenError } from "../../db/private-visibility-queue";
+import { HiddenQueueForbiddenError, HiddenQueueUnavailableError } from "../../db/private-visibility-queue";
 import { UserMeasureForbiddenError } from "../../db/user-measure-authority";
 import { InvalidUserMeasureInputError, UserMeasureConflictError, UserMeasureNotFoundError } from "../../db/user-measures";
 import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationRoleSlugConflictError } from "../../db/authorization-repository";
 import type { ForumControlGrant } from "./delegation-admission.server";
-import { scopedReadCursor } from "./read-cursor.server";
+import { InvalidReadCursorError, scopedReadCursor } from "./read-cursor.server";
 import { canonicalJson, exactKeys, isRecord } from "./transport-wire.server";
-import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { boundedTextPrefix, jsonByteLength, projectMonitorData, projectMonitorLocalization, projectRead, ProjectionTooLargeError, readProjections, type LocalizationDetailPosition } from "./read-projections";
 import { readResultByteLimit } from "./read-result-limits";
-import type { ReadToolName } from "./read-tool-contract";
+import { isValidReadToolInput, type ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
 
 type Args = Record<string, unknown>;
@@ -126,14 +139,25 @@ export function classifyReadFailure(error: unknown): ReadFailure {
     return { status: "conflict", code: "invalid-account-command" };
   if (error instanceof ReadRejected) return { status: error.status, code: error.code };
   if (error instanceof StructureConflictError) return { status: error.reason === "stale" || error.reason === "parent-changed" ? "stale" : "conflict", code: "structure-" + error.reason };
-  if (error instanceof StructureValidationError || error instanceof ComplaintInputError || error instanceof InvalidUserMeasureInputError || error instanceof UserMeasureConflictError || error instanceof RangeError)
+  if (error instanceof InvalidReadCursorError) return { status: "conflict", code: "invalid-cursor-or-filter" };
+  if (error instanceof StructureValidationError || error instanceof ComplaintInputError || error instanceof InvalidUserMeasureInputError || error instanceof UserMeasureConflictError)
     return { status: "conflict", code: "invalid-filter-or-input" };
   if (error instanceof HiddenQueueForbiddenError || error instanceof StructureForbiddenError || error instanceof StructureNotFoundError ||
       error instanceof ComplaintForbiddenError || error instanceof ComplaintNotFoundError ||
       error instanceof UserMeasureForbiddenError || error instanceof UserMeasureNotFoundError || error instanceof AuthorizationNotFoundError || error instanceof AuthorizationForbiddenError ||
       (error instanceof Response && [401, 403, 404].includes(error.status))) return { status: "denied", code: "resource-unavailable" };
   if (error instanceof Response && error.status === 400) return { status: "conflict", code: "invalid-filter-or-input" };
-  return { status: "unavailable", code: "canonical-reader-unavailable" };
+  if (error instanceof AccountStateUnavailableError || error instanceof AuthorizationUnavailableError ||
+      error instanceof AdminForumUnavailableError || error instanceof AdminHistoryUnavailableError || error instanceof AdminUsersUnavailableError ||
+      error instanceof ForumStorageUnavailableError || error instanceof ForumAttachmentStorageUnavailableError ||
+      error instanceof HiddenQueueUnavailableError || error instanceof StructureReadUnavailableError ||
+      error instanceof ComplaintStorageUnavailableError || error instanceof UserMeasuresUnavailableError ||
+      error instanceof RegistrationSettingsUnavailableError || error instanceof OwnerAccountLifecycleUnavailableError ||
+      error instanceof OwnerProfileUnavailableError || error instanceof OwnerSystemUnavailableError ||
+      (error instanceof Response && error.status === 503) || isComplaintStorageUnavailable(error)) {
+    return { status: "unavailable", code: "canonical-reader-unavailable" };
+  }
+  return { status: "unavailable", code: "unexpected-read-failure" };
 }
 
 interface Page {
@@ -143,8 +167,36 @@ interface Page {
   partial?: boolean;
   unavailable?: boolean;
   observedAt?: string;
+  revisionText?: { kind: "list"; originalLengths: readonly number[] } | { kind: "chunk" };
 }
 const resultPage = (value: unknown, next?: Page["next"]): Page => ({ value, next });
+
+type RevisionItem = { id: string; originalContent: string; sourceLocale: string; createdAt: Date | string };
+function revisionListing(items: readonly RevisionItem[], next: Page["next"]): Page {
+  return {
+    ...resultPage({ items: items.map(item => ({ ...item, originalContentOffset: 0, originalContentHasMore: false })) }, next),
+    revisionText: { kind: "list", originalLengths: items.map(item => item.originalContent.length) },
+  };
+}
+
+function revisionOffset(position: unknown): number {
+  if (position === undefined) return 0;
+  if (!exactKeys(position, ["revisionTextOffset"]) || typeof position.revisionTextOffset !== "number" ||
+      !Number.isSafeInteger(position.revisionTextOffset) || position.revisionTextOffset <= 0) throw invalidCursor();
+  return position.revisionTextOffset;
+}
+
+function revisionChunk(items: readonly RevisionItem[], revisionId: string, offset: number): Page {
+  const item = missing(items.find(candidate => candidate.id === revisionId));
+  if (offset > 0 && offset >= item.originalContent.length) throw invalidCursor();
+  // 4096 UTF-16 units stay below the text budget even with six-byte JSON escapes.
+  const originalContent = boundedTextPrefix(item.originalContent.slice(offset), 4096);
+  const nextOffset = offset + originalContent.length;
+  const originalContentHasMore = nextOffset < item.originalContent.length;
+  return { ...resultPage({ items: [{ ...item, originalContent, originalContentOffset: offset, originalContentHasMore }] },
+    originalContentHasMore ? { revisionTextOffset: nextOffset } : null),
+  revisionText: { kind: "chunk" }, partial: originalContentHasMore };
+}
 
 /** Native coverage metadata is present even when the proven gap is zero. */
 export function hasKnownHistoryGap(coverage: readonly OwnerSourceCoverage[] | undefined): boolean {
@@ -203,10 +255,16 @@ function keyed(value: unknown, timestamp: string) {
 }
 function readPageKey(value: unknown, field: "createdAt" | "activityAt") {
   const key = keyed(value, field);
-  if (key && (!key.id || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(key.timestamp))) throw invalidCursor();
+  if (key) {
+    const millis = key.timestamp.slice(0, -4) + "Z";
+    const parsed = new Date(millis);
+    if (!key.id || key.id.includes("\0") || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/.test(key.timestamp) ||
+        !Number.isFinite(parsed.getTime()) || parsed.toISOString() !== millis) throw invalidCursor();
+  }
   return key;
 }
 function createdAtCursor(value: unknown) {
+  if (value !== undefined && !exactKeys(value, ["id", "createdAt"])) throw invalidCursor();
   const key = readPageKey(value, "createdAt");
   return key && { id: key.id, createdAt: key.timestamp };
 }
@@ -218,7 +276,7 @@ function topicPostsCursor(value: unknown): TopicPostsReadCursor | undefined {
       typeof value.revisionId !== "string" || !value.revisionId ||
       typeof value.visibilityVersion !== "number" || !Number.isSafeInteger(value.visibilityVersion) ||
       value.visibilityVersion < 0) throw invalidCursor();
-  const post = createdAtCursor(value);
+  const post = createdAtCursor({ id: value.id, createdAt: value.createdAt });
   const attachmentAfter = createdAtCursor(value.attachmentAfter);
   if (!post || !attachmentAfter) throw invalidCursor();
   return { ...post, attachmentAfter, revisionId: value.revisionId, visibilityVersion: value.visibilityVersion };
@@ -226,17 +284,45 @@ function topicPostsCursor(value: unknown): TopicPostsReadCursor | undefined {
 function searchCursor(value: unknown) {
   const key = readPageKey(value, "activityAt");
   if (!key) return undefined;
-  if (!isRecord(value) || (value.rank !== 1 && value.rank !== 2 && value.rank !== 3)) throw invalidCursor();
+  if (!exactKeys(value, ["id", "activityAt", "rank"]) || (value.rank !== 1 && value.rank !== 2 && value.rank !== 3)) throw invalidCursor();
   return { id: key.id, activityAt: key.timestamp, rank: value.rank };
 }
-function flattenMonitors(area: string, value: unknown): Page {
+function adminHistoryReason(event: AdminHistoryEvent): string | null {
+  // Only these native producers own a reason. Do not copy a stray retained
+  // reason column from an unrelated event or an internal context field.
+  switch (event.change.action) {
+    case "topic.hidden": case "topic.restored": case "post.hidden": case "post.restored":
+    case "measure.created": case "measure.changed": case "measure.lifted": case "measure.appealResolved":
+      return event.reason ?? null;
+    case "help.solutionModerationChanged":
+      return event.change.context.after === "outdated" ? event.reason ?? null : null;
+    default: return null;
+  }
+}
+function localizationDetailCursor(position: unknown): (LocalizationDetailPosition & { identityDigest: string }) | undefined {
+  if (position === undefined) return undefined;
+  if (!exactKeys(position, ["localeOffset", "bundleOffset", "identityDigest"]) ||
+      typeof position.identityDigest !== "string" || !/^[0-9a-f]{64}$/.test(position.identityDigest) ||
+      typeof position.localeOffset !== "number" || !Number.isSafeInteger(position.localeOffset) || position.localeOffset < 0 ||
+      typeof position.bundleOffset !== "number" || !Number.isSafeInteger(position.bundleOffset) || position.bundleOffset < 0 ||
+      (position.localeOffset === 0 && position.bundleOffset === 0)) throw invalidCursor();
+  return { localeOffset: position.localeOffset, bundleOffset: position.bundleOffset, identityDigest: position.identityDigest };
+}
+function localizationIdentityDigest(current: OwnerLocalizationCurrent) {
+  // Guard the offset against insertion, removal or reordering. Values and
+  // measurement clocks are intentionally not carried into another request.
+  return sha256Text(canonicalJson(["localization-detail-identities-v1",
+    current.locales.map(({ tag }) => tag), current.bundles.map(({ locale, namespace }) => [locale, namespace]),
+  ]));
+}
+function flattenMonitors(area: string, value: unknown, qualifiers: readonly { path: string; value: boolean }[] = []): Page {
   const measures: Array<{ path: string; value: string | number | boolean | null }> = [];
   let partial = false;
   // Reserve recording qualifiers from the fixed current native DTO shapes.
   // Otherwise a large earlier monitor (e.g. Data application checks) can
   // consume the entire scalar budget before a later recording failure.
   const reserved = new Set<string>();
-  function reserve(path: string, node: string) {
+  function reserve(path: string, node: string | boolean) {
     if (measures.length >= 200) { partial = true; return; }
     measures.push({ path, value: node });
     reserved.add(path);
@@ -252,7 +338,9 @@ function flattenMonitors(area: string, value: unknown): Page {
     if (Array.isArray(value.monitors))
       value.monitors.forEach((monitor, index) => reserveRecording(monitor, area + ".monitors." + index, true));
     reserveRecording(value.database, area + ".database");
+    if (area === "background") reserveRecording(value.attachmentCleanup, area + ".attachmentCleanup", true);
   }
+  for (const qualifier of qualifiers) reserve(qualifier.path, qualifier.value);
   // Input comes only from server-owned, already bounded Super-admin DTOs.
   function visit(node: unknown, path: string, depth: number) {
     if (reserved.has(path)) return;
@@ -273,6 +361,34 @@ function flattenMonitors(area: string, value: unknown): Page {
   }
   visit(value, area, 0);
   return { value: { area, measures }, partial };
+}
+
+function flattenStorageMonitor<T extends { storageSamples: RetainedStorageSample[] }>(
+  area: "files" | "integrations", value: T, qualifiers: readonly { path: string; value: boolean }[] = [],
+): Page {
+  const { storageSamples, ...facts } = value;
+  const page = flattenMonitors(area, facts, qualifiers);
+  if (!isRecord(page.value)) throw new ProjectionTooLargeError();
+  return { ...page, value: { ...page.value,
+    storageSamples: Object.fromEntries(storageSamples.map(({ scope, sample }) => [scope, sample])),
+  } };
+}
+
+function flattenIntegrations(value: OwnerIntegrationsCurrent): Page {
+  const qualifiers: Array<{ path: string; value: boolean }> = [];
+  // Native fact slots carry a typed schema check, not the stored payload.
+  for (const slot of ["verificationMail", "passwordResetMail", "passwordCreateMail", "emailChangeOldMail", "emailChangeNewMail"] as const) {
+    const recognized = value.authentication[slot]?.values.payloadSchemaRecognized;
+    if (typeof recognized === "boolean")
+      qualifiers.push({ path: "integrations.authentication." + slot + ".values.payloadSchemaRecognized", value: recognized });
+  }
+  for (const slot of ["taskOutcome", "providerExecution"] as const) {
+    const recognized = value.translation[slot]?.values.payloadSchemaRecognized;
+    if (typeof recognized === "boolean")
+      qualifiers.push({ path: "integrations.translation." + slot + ".values.payloadSchemaRecognized", value: recognized });
+  }
+  const page = flattenStorageMonitor("integrations", value, qualifiers);
+  return { ...page, partial: page.partial || qualifiers.some(qualifier => !qualifier.value) };
 }
 
 export interface ControlReadConfig {
@@ -300,6 +416,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
   const measures = createHyperdriveUserMeasures(db, owner);
   const profile = createHyperdriveOwnerProfile(db);
   const queue = createHyperdriveComplaintQueue(db, authorization, undefined, owner);
+  const loadComplaintRegistry = config.localizationConnectionString
+    ? createHyperdriveRegistryLoader(config.localizationConnectionString) : undefined;
   const review = createHyperdriveComplaintReview(db, authorization, undefined, owner);
   const appeal = createHyperdriveComplaintAppeal(db, authorization, undefined, owner);
   const system = createHyperdriveOwnerSystem(db, config.mode ?? "local", owner);
@@ -311,7 +429,8 @@ export function createCanonicalReads(config: ControlReadConfig) {
     if (!(await requireAdminActorAccess(authorization, actor)).canReadForum) throw denied();
   };
 
-  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant, topicPageSize?: number, attachmentPageSize?: number) => Promise<Page>> = {
+  type PageSize = { posts?: number; attachments?: number; history?: number };
+  const reads: Record<ReadName, (actor: string, args: Args, position: unknown, grant: ForumControlGrant, size: PageSize) => Promise<Page>> = {
     list_categories: async (actor, args, position) => {
       await requireForum(actor);
       const page = await admin.listCategories({search: String(args.search ?? "").trim(), after: textCursor(position)});
@@ -333,7 +452,11 @@ export function createCanonicalReads(config: ControlReadConfig) {
     },
     search_topics: async (actor, args, position) => {
       await requireForum(actor);
-      const page = await forum.searchTopicsPage(String(args.search), searchCursor(position));
+      const search = String(args.search).normalize("NFKC").trim().replace(/\s+/gu, " ");
+      // Match the native search limit after normalization; a RangeError
+      // elsewhere can be a reader invariant, not user input.
+      if (search.length > 200) throw new ReadRejected("conflict", "invalid-filter-or-input");
+      const page = await forum.searchTopicsPage(search, searchCursor(position));
       return resultPage({ items: page.items }, page.next && { ...page.next });
     },
     list_structure_destinations: async (actor, args, position) => {
@@ -344,9 +467,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return resultPage(page, page.next);
     },
     read_topic_move_context: async (actor, args) => resultPage(missing(await structure.readMoveContext(actor, String(args.topicId)))),
-    read_topic: async (actor, args, position, _grant, topicPageSize, attachmentPageSize) => {
+    read_topic: async (actor, args, position, _grant, size) => {
       await requireForum(actor);
-      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), topicPostsCursor(position), topicPageSize, attachmentPageSize));
+      const { topic, next } = missing(await forum.readTopicPostsPage(String(args.topicId), topicPostsCursor(position), size.posts, size.attachments));
       const move = await structure.readMoveContext(actor, topic.id);
       return resultPage({ ...topic, locationVersion: move?.locationVersion, structureVersion: move?.structureVersion }, next && { ...next });
     },
@@ -355,9 +478,15 @@ export function createCanonicalReads(config: ControlReadConfig) {
       await requirePermission(actor, "forum.post.history.read");
       const postId = String(args.postId);
       const topicId = String(args.topicId);
+      if (args.revisionId !== undefined) {
+        const revisionId = String(args.revisionId);
+        const offset = revisionOffset(position);
+        const page = await forum.readPostHistoryPage(postId, topicId, undefined, revisionId);
+        return revisionChunk(page.items, revisionId, offset);
+      }
       const page = await forum.readPostHistoryPage(postId, topicId, createdAtCursor(position));
       if (!page.items.length && (position === undefined || (await forum.readPostLocation(postId))?.topicId !== topicId)) throw denied();
-      return resultPage(page, page.next && { ...page.next });
+      return revisionListing(page.items, page.next && { ...page.next });
     },
     list_hidden_topics: (actor, _args, pos) => hiddenList(actor, "topic", pos),
     list_hidden_posts: (actor, _args, pos) => hiddenList(actor, "post", pos),
@@ -365,10 +494,16 @@ export function createCanonicalReads(config: ControlReadConfig) {
     inspect_hidden_post: async (actor, args) => resultPage(missing(await hidden.inspect(actor, {kind: "post", topicId: String(args.topicId), postId: String(args.postId)}))),
     read_hidden_post_revisions: async (actor, args, position) => {
       await requirePermission(actor, "forum.post.history.read");
-      const before = keyed(position, "createdAt");
-      const value = await hidden.revisions(actor, { kind: "post", topicId: String(args.topicId), postId: String(args.postId) },
-        before && { createdAt: before.timestamp, id: before.id });
-      return resultPage(value, value.next ? {...value.next} : null);
+      const target = { kind: "post", topicId: String(args.topicId), postId: String(args.postId) } as const;
+      if (!await hidden.inspect(actor, target)) throw denied();
+      if (args.revisionId !== undefined) {
+        const revisionId = String(args.revisionId);
+        const offset = revisionOffset(position);
+        const page = await hidden.revisions(actor, target, undefined, revisionId);
+        return revisionChunk(page.items, revisionId, offset);
+      }
+      const value = await hidden.revisions(actor, target, createdAtCursor(position));
+      return revisionListing(value.items, value.next ? { ...value.next } : null);
     },
     read_hidden_attachment: async (actor, args) => {
       const item = missing(await hidden.attachment(actor, String(args.topicId), String(args.postId), String(args.attachmentId)));
@@ -404,7 +539,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
       await requirePermission(actor, "access.authorization.manage");
       const userId = String(args.userId);
       const state = await authorization.resolveUser(userId);
-      return resultPage({ userId, ...state,
+      return resultPage({ userId, role: state.role, explicitAssignment: state.explicitAssignment,
+        grants: state.grants, effectivePermissions: state.effectivePermissions,
+        ...(isBoundOwner(userId, owner) && state.authoritySource === "owner" ? { authoritySource: state.authoritySource } : {}),
         overrides: Object.entries(state.overrides).map(([permission, effect]) => ({ permission, effect })) });
     },
     read_user_measures: async (actor, args, position) => {
@@ -439,8 +576,14 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return { ...resultPage({ ...account, sessions: sessionCursor === null ? [] : account.sessions, history },
         sessions || history.next ? { sessions, history: history.next } : null), partial: hasKnownHistoryGap(history.coverage) };
     },
-    list_complaint_cases: async (actor, args) => complaintPage(await queue.readQueue(actor, complaintPageIndex(args.page))),
-    read_complaint_triage: async (actor, args) => resultPage(await queue.readTriage(actor, complaintId(args.caseId))),
+    list_complaint_cases: async (actor, args) => {
+      const native = await queue.readQueue(actor, complaintPageIndex(args.page));
+      return presentComplaintPage(native.cases, cases => complaintPage({ ...native, cases }));
+    },
+    read_complaint_triage: async (actor, args) => {
+      const native = await queue.readTriage(actor, complaintId(args.caseId));
+      return presentComplaintPage([native], cases => resultPage(cases[0]));
+    },
     read_complaint_review: async (actor, args) => publishComplaintReview(await review.read(actor, complaintId(args.caseId), reviewPages(args))),
     read_complaint_context: async (actor, args) => resultPage(await review.context(actor, complaintId(args.caseId), complaintId(args.postId))),
     read_complaint_evidence: async (actor, args) => {
@@ -464,14 +607,14 @@ export function createCanonicalReads(config: ControlReadConfig) {
         "/appeals/" + encodeURIComponent(aid) + "/evidence/" + encodeURIComponent(asset) });
     },
     read_complaint_priority_settings: async actor => resultPage(await queue.readPrioritySettings(actor)),
-    read_admin_history: async (actor, _args, position) => {
+    read_admin_history: async (actor, _args, position, _grant, size) => {
       await requirePermission(actor, "admin.history.read");
       const query = new URL("https://internal.invalid/");
       if (position !== undefined) query.searchParams.set("before", textCursor(position)!);
-      const { events, next } = await adminHistory.read(parseHistoryCursor(query.href));
-      return resultPage({ events: events.map(event => ({ eventId: event.id, at: event.at, actorLabel: event.actorLabel,
+      const { events, next } = await adminHistory.read(parseHistoryCursor(query.href), size.history);
+      return resultPage({ events: events.map(event => ({ eventId: event.id, at: event.at, actorId: event.actorId, actorLabel: event.actorLabel,
         action: event.change.action, targetType: event.change.targetType, targetId: event.change.targetId, targetLabel: event.change.targetLabel,
-        context: event.change.context })) }, next?.position);
+        context: event.change.context, reason: adminHistoryReason(event) })) }, next?.position);
     },
     read_super_admin_overview: async () => {
       if (!config.localizationConnectionString || !config.integrationFacts) return { value: {}, unavailable: true };
@@ -499,21 +642,47 @@ export function createCanonicalReads(config: ControlReadConfig) {
       return flattenMonitors("security", { ...value, monitors: value.monitors.filter(item => item.key.startsWith("security.")) });
     },
     read_monitor_forum: async () => flattenMonitors("forum", await system.readNativeCurrent("forum")),
-    read_monitor_localization: async () => config.localizationConnectionString ?
-      { ...flattenMonitors("localization", await createHyperdriveOwnerLocalization(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
-      { value: {}, unavailable: true },
+    read_monitor_localization: async (_actor, _args, position) => {
+      const start = localizationDetailCursor(position);
+      if (!config.localizationConnectionString) return { value: {}, unavailable: true };
+      const current = await createHyperdriveOwnerLocalization(db, config.localizationConnectionString, owner).readCurrent();
+      let identityDigest: string | undefined;
+      if (start) {
+        identityDigest = await localizationIdentityDigest(current);
+        if (identityDigest !== start.identityDigest) throw new ReadRejected("stale", "localization-detail-identities-changed");
+        if (start.localeOffset > current.locales.length || start.bundleOffset > current.bundles.length ||
+            (start.localeOffset === current.locales.length && start.bundleOffset === current.bundles.length)) throw invalidCursor();
+      }
+      const { nextDetail, ...page } = projectMonitorLocalization(current, start);
+      return { ...page, next: nextDetail ? { ...nextDetail, identityDigest: identityDigest ?? await localizationIdentityDigest(current) } : null };
+    },
     read_monitor_notifications: async () => flattenMonitors("notifications", await system.readNativeCurrent("notifications")),
     read_monitor_files: async () => config.integrationFacts ?
-      flattenMonitors("files", await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCurrent()) :
+      flattenStorageMonitor("files", await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_administration: async () => flattenMonitors("administration", await system.readNativeCurrent("administration")),
     read_monitor_moderation: async () => flattenMonitors("moderation", await system.readNativeCurrent("moderation")),
-    read_monitor_background: async () => flattenMonitors("background", await system.readTaskCurrent()),
+    read_monitor_background: async () => {
+      const translation = await system.readTaskCurrent();
+      const nativeTranslationPartial = translation.values.failureGroupsTruncated === true || translation.values.reasonGroupsTruncated === true;
+      const cleanupUnavailable = () => ({ ...flattenMonitors("background", { ...translation,
+        attachmentCleanup: { key: "background.attachments", status: "unavailable" },
+      }), partial: true });
+      if (!config.integrationFacts) return cleanupUnavailable();
+      try {
+        const attachmentCleanup = await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCleanup();
+        const page = flattenMonitors("background", { ...translation, attachmentCleanup });
+        return { ...page, partial: page.partial || nativeTranslationPartial };
+      } catch (error) {
+        if (error instanceof OwnerSystemUnavailableError) return cleanupUnavailable();
+        throw error;
+      }
+    },
     read_monitor_data: async () => config.localizationConnectionString ?
-      { ...flattenMonitors("data", await createHyperdriveOwnerData(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
+      projectMonitorData(await createHyperdriveOwnerData(db, config.localizationConnectionString, owner).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_integrations: async () => config.integrationFacts ?
-      flattenMonitors("integrations", await createHyperdriveOwnerIntegrations(db, owner, () => system.readSystem(), config.integrationFacts, () => null).readCurrent()) :
+      flattenIntegrations(await createHyperdriveOwnerIntegrations(db, owner, () => system.readSystem(), config.integrationFacts, () => null).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_infrastructure: async () => ({ value: { area: "infrastructure", state: "placeholder", measures: [] }, source: "placeholder", partial: true }),
     read_owner_history: async (_actor, args, position) => {
@@ -533,8 +702,19 @@ export function createCanonicalReads(config: ControlReadConfig) {
     },
   };
 
+  async function presentComplaintPage(cases: ComplaintQueueCase[], page: (items: ComplaintQueueCase[]) => Page): Promise<Page> {
+    if (!cases.length) return page(cases);
+    if (!loadComplaintRegistry) {
+      return { ...page(withComplaintSourceDirections(cases, new InMemoryLocaleRegistry())), source: "web", partial: true };
+    }
+    const loaded = await loadComplaintRegistry();
+    const result = page(withComplaintSourceDirections(cases, loaded.registry));
+    return { ...result, source: "combined", partial: result.partial || loaded.health.status === "degraded" };
+  }
+
   async function hiddenList(actor: string, kind: "topic" | "post", position: unknown): Promise<Page> {
     const params = new URLSearchParams({ kind });
+    if (position !== undefined && !exactKeys(position, ["id", "changedAt"])) throw invalidCursor();
     const before = keyed(position, "changedAt");
     if (before) { params.set("beforeChangedAt", before.timestamp); params.set("beforeId", before.id); }
     const page = await hidden.list(actor, hiddenQueueQuery(params));
@@ -563,21 +743,21 @@ export function createCanonicalReads(config: ControlReadConfig) {
     authorization, forum, helpDuplicate, helpSignal, admin, adminHistory, structure, structurePreparation, hidden, users, measures, profile, queue, review, appeal, registrations,
     async read(name: ReadName, args: Args, grant: ForumControlGrant): Promise<OverviewOutcome> {
       try {
-        if (grant.userId !== owner) throw denied();
+        if (!isBoundOwner(grant.userId, owner)) throw denied();
+        if (!isValidReadToolInput(name, args)) throw new ReadRejected("conflict", "invalid-filter-or-input");
         const cursor = await scopedReadCursor(config.cursorSecret, [name, grant.id, Object.fromEntries(
           Object.entries(args).filter(([key]) => key !== "cursor"))]);
-        let position: unknown;
-        try { position = await cursor.decode(args.cursor); } catch { throw invalidCursor(); }
+        const position = await cursor.decode(args.cursor);
         // On structural overflow shrink the native post page first, then the
         // attachment page if one post still cannot fit. Every retry starts
         // from the SAME original key; the native continuation covers only
         // the emitted rows.
-        const sizes: Array<{ posts?: number; attachments?: number }> = name === "read_topic"
+        const sizes: PageSize[] = name === "read_topic"
           ? [...[15, 7, 3, 1].map(posts => ({ posts, attachments: 200 })),
             ...[50, 10, 1].map(attachments => ({ posts: 1, attachments }))]
-          : [{}];
+          : name === "read_admin_history" ? [25, 10, 4, 1].map(history => ({ history })) : [{}];
         for (const [index, size] of sizes.entries()) {
-          const page = await reads[name](grant.userId, args, position, grant, size.posts, size.attachments);
+          const page = await reads[name](grant.userId, args, position, grant, size);
           if (page.unavailable) return { status: "unavailable", code: "canonical-reader-unavailable" };
           const nextCursor = await cursor.encode(page.next);
           if (nextCursor !== null && Array.from(nextCursor).length > 8192) throw new ProjectionTooLargeError();
@@ -586,6 +766,19 @@ export function createCanonicalReads(config: ControlReadConfig) {
           try {
             const bytes = readResultByteLimit - jsonByteLength({ ...metadata, projection: {} }) + 2;
             const value = projectRead(readProjections[name], page.value, bytes);
+            // Keep native labels and applicable reasons addressable: retry
+            // from the same History position rather than advancing past text.
+            if (name === "read_admin_history" && value.partial && index < sizes.length - 1) continue;
+            if (page.revisionText?.kind === "chunk" && value.partial) throw new ProjectionTooLargeError();
+            if (page.revisionText?.kind === "list" && Array.isArray(value.projection.items)) {
+              const { originalLengths } = page.revisionText;
+              value.projection.items.forEach((item, index) => {
+                if (isRecord(item) && typeof item.originalContent === "string") {
+                  // Replacing false with true can't increase the serialized projection.
+                  item.originalContentHasMore = item.originalContent.length < originalLengths[index];
+                }
+              });
+            }
             return { status: "read-ok", code: name, result: { ...metadata, projection: value.projection,
               coverage: page.partial || value.partial ? "partial" : "complete" } };
           } catch (error) {

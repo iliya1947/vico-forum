@@ -6,12 +6,15 @@ import { readFile } from "node:fs/promises";
 import {
   assertEvidenceJournalCoverage,
   assertMigrationWorkflowRun,
+  assertReleaseMigrationFloor,
   assertRuntimeMigrationEvidence,
 } from "./runtime-migration-evidence.mjs";
 
 const evidence = JSON.parse(await readFile(".github/runtime-migration-evidence.json", "utf8"));
 const currentJournal = JSON.parse(await readFile("drizzle/meta/_journal.json", "utf8"));
-const requiredIndex = assertRuntimeMigrationEvidence(evidence, currentJournal);
+const manifest = JSON.parse(await readFile(".github/production-schema-manifest.json", "utf8"));
+assertRuntimeMigrationEvidence(evidence, currentJournal);
+const requiredIndex = assertReleaseMigrationFloor(currentJournal, manifest.targetMigration);
 
 execFileSync("git", ["merge-base", "--is-ancestor", evidence.migrationSha, "HEAD"]);
 const evidenceJournalBytes = execFileSync("git", ["show", `${evidence.migrationSha}:drizzle/meta/_journal.json`]);
@@ -35,4 +38,4 @@ const response = await globalThis.fetch(`https://api.github.com/repos/${reposito
 assert.equal(response.ok, true, `Could not read production migration workflow run: GitHub API returned ${response.status}`);
 assertMigrationWorkflowRun(await response.json(), evidence);
 
-globalThis.console.log(`Runtime migration evidence passed: ${evidence.requiredMigrationTag} was verified by run ${evidence.workflowRunId}.`);
+globalThis.console.log(`Runtime migration evidence passed: ${currentJournal.entries[requiredIndex].tag} was verified by run ${evidence.workflowRunId}.`);

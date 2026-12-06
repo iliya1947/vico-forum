@@ -817,6 +817,7 @@ export interface TopicSolutionPreparation extends TopicFlagPreparation {
   previousAnswerRevisionId: string | null;
   previousAnswerVisibilityVersion: number | null;
   previousAnswerModeration: string | null;
+  previousAnswerModerationPosition: string | null;
   affectedSignalIds: string;
 }
 
@@ -862,10 +863,15 @@ async function readTopicSolutionPreparation(database: SolutionRead, topicId: str
         .where(affectedSolutionSignals(topicId, topic.bestAnswerPostId, postId)).orderBy(asc(forumHelpSignals.id)).limit(101)
     : [];
   if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
+  // Keep the native moderation History position, not the former reason text.
+  const previousAnswerModerationPosition = topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
+    postId !== null && topic.bestAnswerPostId !== null && postId !== topic.bestAnswerPostId
+    ? await readHelpModerationPosition(database, topicId, topic.bestAnswerPostId) : null;
   return { ...topic, candidatePostId: postId, candidateRevisionId: candidate?.revisionId ?? null,
     candidateVisibilityVersion: candidate?.visibilityVersion ?? null, candidateModeration: candidate?.moderation ?? null,
     previousAnswerRevisionId: previous?.revisionId ?? null, previousAnswerVisibilityVersion: previous?.visibilityVersion ?? null,
-    previousAnswerModeration: previous?.moderation ?? null, affectedSignalIds: JSON.stringify(signals.map(signal => signal.id)) };
+    previousAnswerModeration: previous?.moderation ?? null, previousAnswerModerationPosition,
+    affectedSignalIds: JSON.stringify(signals.map(signal => signal.id)) };
 }
 
 async function assertPreparedSolution(tx: SolutionRead, topicId: string, postId: string | null, prepared: PreparedSolution) {
@@ -5091,11 +5097,11 @@ export class DrizzleForumRepository {
     return (await this.readPostRevisions(postId, topicId)).items;
   }
 
-  readPostHistoryPage(postId: string, topicId: string, before?: TimedReadCursor) {
-    return this.readPostRevisions(postId, topicId, 15, before);
+  readPostHistoryPage(postId: string, topicId: string, before?: TimedReadCursor, revisionId?: string) {
+    return this.readPostRevisions(postId, topicId, revisionId === undefined ? 15 : 1, before, revisionId);
   }
 
-  private async readPostRevisions(postId: string, topicId: string, size?: number, before?: TimedReadCursor) {
+  private async readPostRevisions(postId: string, topicId: string, size?: number, before?: TimedReadCursor, revisionId?: string) {
     const historyQuery = this.database.select({
       id: forumPostRevisions.id,
       authorId: forumPostRevisions.authorId,
@@ -5114,6 +5120,7 @@ export class DrizzleForumRepository {
       .where(and(
         eq(forumPostRevisions.postId, postId), eq(forumPosts.topicId, topicId),
         eq(forumPosts.isHidden, false), eq(forumTopics.isHidden, false),
+        revisionId === undefined ? undefined : eq(forumPostRevisions.id, revisionId),
         before && sql`(${forumPostRevisions.createdAt}, ${forumPostRevisions.id})
           < (${before.createdAt}::timestamptz, ${before.id}::text)`,
       ))

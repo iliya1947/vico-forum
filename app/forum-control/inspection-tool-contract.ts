@@ -2,7 +2,7 @@ import { PERMISSION_CATALOG } from "../authorization/catalog";
 import { USER_MEASURE_RESTRICTION_IDS } from "../admin/user-measure-restrictions";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import { object, matchesInputSchema, type Field, type InputSchema, readToolSecurity } from "./read-tool-contract";
-import { writeToolDescriptor, writeToolNames, type WriteToolName } from "./write-tool-contract";
+import { writeTargetSchema, taskCoordinate, maxTaskSteps, writeToolDescriptor, writeToolNames, type WriteToolName } from "./write-tool-contract";
 
 const text = (maxLength: number, minLength = 1) => ({ type: "string", minLength, maxLength } as const);
 const id = text(2048);
@@ -32,6 +32,7 @@ function fields<P extends Record<string, Field>>(properties: P) {
 
 const topic = fields({ topicId: id });
 const post = { topicId: id, postId: id };
+const measureAppeal = { measureId: uuid, appealId: uuid, explanation: reason };
 const inspect = {
   pin_topic: topic,
   unpin_topic: topic,
@@ -68,7 +69,7 @@ const inspect = {
   change_measure: fields({ measureId: measureReference, restrictions, expiresAt, reason }),
   lift_measure: fields({ measureId: measureReference, reason }),
   resolve_measure_appeal: fields({
-    measureId: uuid, appealId: uuid, outcome: resolution, explanation: reason,
+    ...measureAppeal, outcome: resolution,
     remedy: nullable(enumString(["change", "lift"])), restrictions: nullable(restrictions), expiresAt,
   }),
   deactivate_account: fields({ userId: complaintId }),
@@ -84,26 +85,35 @@ const inspect = {
 export type InspectionToolName = `inspect_${WriteToolName}`;
 export const inspectionToolNames = Object.freeze(writeToolNames.map(name => `inspect_${name}` as const));
 
-export function inspectionInputSchema(operation: WriteToolName): InputSchema {
-  return inspect[operation];
+const nullValue = { type: "null" } as const;
+const noMeasureConfiguration = { restrictions: nullValue, expiresAt: nullValue } as const;
+const inspectionInputConditions = {
+  set_help_solution_moderation: { anyOf: [
+    fields({ topicId: id, status: enumString(["outdated"]),
+      outdatedReason: { ...reason, pattern: "^(?![\\s\\S]*\\u0000)\\s*\\S" } }),
+    fields({ topicId: id, status: nullable(enumString(["needs-review"])), outdatedReason: nullValue }),
+  ] },
+  resolve_measure_appeal: { anyOf: [
+    fields({ ...measureAppeal, outcome: enumString(["rejected"]), remedy: nullValue, ...noMeasureConfiguration }),
+    fields({ ...measureAppeal, outcome: enumString(["accepted"]), remedy: enumString(["lift"]), ...noMeasureConfiguration }),
+    fields({ ...measureAppeal, outcome: enumString(["accepted"]), remedy: enumString(["change"]), restrictions, expiresAt }),
+  ] },
+} as const satisfies Partial<Record<WriteToolName, Field>>;
+
+export function inspectionInputSchema(operation: WriteToolName): InputSchema & { readonly allOf?: readonly Field[] } {
+  const schema = inspect[operation];
+  if (operation === "set_help_solution_moderation" || operation === "resolve_measure_appeal") {
+    return { ...schema, allOf: [inspectionInputConditions[operation]] };
+  }
+  return schema;
 }
 
 /** Shape admission only. Stage C owns canonical domain filters, permission
  * decisions, state capture, expected revisions and immutable persistence.
  * No inspection or task preparation can run a domain command. */
 export function isValidInspectionInput(operation: WriteToolName, input: unknown): boolean {
-  if (!matchesInputSchema(inspect[operation], input)) return false;
-  const data = input as Record<string, unknown>;
-  if (operation === "set_help_solution_moderation") {
-    return data.status === "outdated" ? typeof data.outdatedReason === "string" && !!data.outdatedReason.trim() : data.outdatedReason === null;
-  }
-  if (operation === "resolve_measure_appeal") {
-    if (data.outcome === "rejected" && data.remedy !== null) return false;
-    if (data.outcome === "accepted" && data.remedy !== "change" && data.remedy !== "lift") return false;
-    return data.remedy === "change" ? Array.isArray(data.restrictions)
-      : data.restrictions === null && data.expiresAt === null;
-  }
-  return true;
+  const { allOf, ...shape } = inspectionInputSchema(operation);
+  return matchesInputSchema(shape, input) && (allOf?.every(condition => matchesInputSchema(condition, input)) ?? true);
 }
 
 /** A result reference names a previously inspected creation, not a live ID.
@@ -117,6 +127,10 @@ export function createdIdReference(operation: WriteToolName, args: Record<string
     producer: key === "roleId" ? "create_custom_role" as const : "create_measure" as const };
 }
 
+const exactAffectedHelpSetOperations = new Set<WriteToolName>([
+  "set_topic_solved", "set_best_answer", "set_help_solution_moderation", "confirm_help_duplicate", "resolve_help_signal",
+]);
+
 /** A distinct inspection descriptor for every canonical write. The schema
  * is intentionally not a generic op + args object. Not registered in the
  * fixture until the canonical inspection implementation is connected. */
@@ -126,9 +140,20 @@ export function inspectionToolDescriptor(operation: WriteToolName) {
     description: "Inspect applicability and current state before requesting approval. " +
       writeToolDescriptor(operation).description.split(" Call only")[0] +
       (["rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role", "change_measure", "lift_measure"].includes(operation)
-        ? " The target ID may instead be {createdBy: inspectionId} of an earlier matching create inspection in the same prepared goal; the actual ID comes only from its committed receipt." : "") +
+        ? " The " + (operation === "change_measure" || operation === "lift_measure" ? "measureId" : "roleId") +
+          " argument may instead be {createdBy: inspectionId} of an earlier matching creation in the same target group. The actual ID comes only from the producer’s committed receipt." : "") +
+      (operation === "create_category" || operation === "create_section" || operation === "create_custom_role" || operation === "create_measure"
+        ? " The target is the intended collection, parent category, role slug, or user. It is not the created resource ID." : "") +
+      (operation === "set_help_solution_moderation"
+        ? " Only outdated accepts a reason: provide nonblank text of at most 1000 UTF-16 code units after NFKC normalization, trimming, and collapsing whitespace. For needs-review or null, outdatedReason must be null."
+        : operation === "resolve_measure_appeal"
+          ? " Reject with null remedy, restrictions and expiry. Accept with lift and null restrictions and expiry, or change with a nonempty restriction list and a timestamp or null expiry."
+          : "") +
+      (exactAffectedHelpSetOperations.has(operation)
+        ? " The full set of pending Help signals this step would supersede must fit within 100 signals. At 101 or more, inspection or preparation rejects the whole step with help-signal-set-too-large; no partial plan is offered and no subset is changed. If rejected, explain the limit without requesting confirmation or splitting the action."
+        : "") +
       " This inspection never executes the domain write. The private transport records the inspection request.",
-    inputSchema: inspect[operation],
+    inputSchema: inspectionInputSchema(operation),
     outputSchema: inspectionResultSchema(operation),
     ...readToolSecurity,
   } as const;
@@ -137,20 +162,31 @@ export function inspectionToolDescriptor(operation: WriteToolName) {
 const resultUuid = { type: "string", pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", minLength: 36, maxLength: 36 } as const;
 const resultText = { type: "string", minLength: 1, maxLength: 10000 } as const;
 
+function inspectedTargetReference(operation: WriteToolName) {
+  switch (operation) {
+    case "rename_custom_role": case "delete_custom_role": case "replace_role_grants":
+      return { key: "roleId", kind: "role-from-receipt" } as const;
+    case "change_measure": case "lift_measure":
+      return { key: "measureId", kind: "measure-from-receipt" } as const;
+    default: return null;
+  }
+}
+
 /** Stage C fills these preflight facts from canonical locked state, never from
  * conversational input. No arbitrary state object or model-provided actor. */
 export function inspectedStepSchema(operation: WriteToolName) {
+  const reference = inspectedTargetReference(operation);
+  const target = writeTargetSchema(operation, "attempted");
+  const referenceTarget = reference ? { ...target, properties: { kind: { const: reference.kind }, id: uuid } } : null;
   return {
     type: "object", additionalProperties: false,
     properties: {
-      inspectionId: resultUuid, op: { const: operation }, args: inspect[operation],
+      inspectionId: resultUuid, op: { const: operation }, args: inspectionInputSchema(operation),
       summary: resultText,
       consequences: { type: "array", items: resultText, maxItems: 100 },
       observedAt: { type: "string", format: "date-time" },
-      target: { type: "object", additionalProperties: false, properties: {
-        kind: { type: "string", minLength: 1, maxLength: 64 }, id: { type: "string", minLength: 1, maxLength: 2048 },
-      }, required: ["kind", "id"] },
-      after: { type: "array", items: { type: "integer", minimum: 0 }, maxItems: 100 },
+      target: referenceTarget ? { oneOf: [target, referenceTarget] } : target,
+      after: { type: "array", items: taskCoordinate, maxItems: maxTaskSteps - 1, uniqueItems: true },
       preconditions: { type: "array", maxItems: 50, items: {
         type: "object", additionalProperties: false, properties: {
           name: { type: "string", minLength: 1, maxLength: 64 },
@@ -159,6 +195,11 @@ export function inspectedStepSchema(operation: WriteToolName) {
       } },
     },
     required: ["inspectionId", "op", "args", "summary", "consequences", "observedAt", "target", "preconditions"],
+    ...(reference && referenceTarget ? { allOf: [{
+      if: { properties: { args: { properties: { [reference.key]: createdId } } } },
+      then: { properties: { target: referenceTarget } },
+      else: { properties: { target } },
+    }] } : {}),
   } as const;
 }
 

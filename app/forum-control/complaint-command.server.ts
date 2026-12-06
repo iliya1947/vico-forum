@@ -64,7 +64,7 @@ function readComplaintStep(step: PreparedStep, op: ComplaintWriteTool): Complain
     return f as unknown as ComplaintPreparation;
   } catch { return null; }
 }
-export function publicComplaintPreconditions(step: PreparedStep, op: ComplaintWriteTool): TaskCondition[] {
+export function publicComplaintPreconditions(step: PreparedStep, op: ComplaintWriteTool, usesPlannedWeights = false): TaskCondition[] {
   const f = readComplaintStep(step, op);
   if (!f) throw new Error("Invalid complaint preparation");
   const values: Record<string, TaskCondition["value"]> = f.caseId === null ? { settingsVersion: f.settingsVersion, currentWeights: f.weights } : {
@@ -73,8 +73,11 @@ export function publicComplaintPreconditions(step: PreparedStep, op: ComplaintWr
   if (f.initialOutcome) values.effectiveOutcome = deriveAppealPolicy(f.initialOutcome, JSON.parse(f.appeals)).effectiveOutcome;
   if (op === "set_complaint_priority_override" && step.args.priority === null) {
     values.settingsVersion = f.settingsVersion;
-    const weights = JSON.parse(f.weights!);
-    values.automaticPriority = Math.max(...(JSON.parse(f.reasons) as string[]).map(r => Number(weights[r])));
+    // The observed settings are not the result of an earlier planned write.
+    if (!usesPlannedWeights) {
+      const weights = JSON.parse(f.weights!);
+      values.automaticPriority = Math.max(...(JSON.parse(f.reasons) as string[]).map(r => Number(weights[r])));
+    }
   }
   return Object.entries(values).map(([name, value]) => ({ name, value }));
 }

@@ -197,7 +197,7 @@ export function createHyperdriveForumReader(
     readTopicPage: (id) => read((repository) => repository.readTopicPage(id)),
     readTopicPostsPage: (id, after, size, attachmentSize) => read((repository) => repository.readTopicPostsPage(id, after, size, attachmentSize)),
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
-    readPostHistoryPage: (postId, topicId, before) => read((repository) => repository.readPostHistoryPage(postId, topicId, before)),
+    readPostHistoryPage: (postId, topicId, before, revisionId) => read((repository) => repository.readPostHistoryPage(postId, topicId, before, revisionId)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
   };
 }

@@ -17,6 +17,15 @@ export function assertRuntimeMigrationEvidence(evidence, journal) {
   return requiredIndex;
 }
 
+// Keep the source-controlled release floor independent from historical evidence.
+export function assertReleaseMigrationFloor(journal, targetMigration) {
+  const entries = journal?.entries;
+  assert.ok(Array.isArray(entries) && entries.length > 0, "The checked-in Drizzle journal must contain entries");
+  assert.ok(typeof targetMigration === "string" && targetMigration.length > 0, "Production schema manifest target migration is required");
+  assert.equal(entries.at(-1)?.tag, targetMigration, "Production schema manifest must target the newest checked-in migration");
+  return entries.length - 1;
+}
+
 export function assertMigrationWorkflowRun(run, evidence) {
   assert.equal(run.id, evidence.workflowRunId, "GitHub returned a different workflow run");
   assert.equal(run.path, ".github/workflows/production-db-migrate.yml", "Evidence must reference the production migration workflow");

@@ -11,9 +11,9 @@ export function createHyperdriveOwnerFiles(connectionString:string,bucketBound:b
     try{return await work(new PostgresOwnerFileMonitoring(pool,bucketBound));}
     catch(error){
       let current:unknown=error;const seen=new Set<unknown>();
-      while(current&&typeof current==="object"&&!seen.has(current)){
+      for(let depth=0;depth<16&&current&&typeof current==="object"&&!seen.has(current);depth++){
         seen.add(current);
-        if(isPostgresAvailabilityFailure(current)||isPostgresConnectionTimeout(current)||isPostgresQueryTimeout(current)||["42501","42P01","42703"].includes(String((current as {code?:unknown}).code)))
+        if(isPostgresAvailabilityFailure(current)||isPostgresConnectionTimeout(current)||isPostgresQueryTimeout(current))
           throw new OwnerSystemUnavailableError("Owner files unavailable",{cause:error});
         current=(current as {cause?:unknown}).cause;
       }
