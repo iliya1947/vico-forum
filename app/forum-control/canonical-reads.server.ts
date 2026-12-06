@@ -469,9 +469,9 @@ export function createCanonicalReads(config: ControlReadConfig) {
       const query = new URL("https://internal.invalid/");
       if (position !== undefined) query.searchParams.set("before", textCursor(position)!);
       const { events, next } = await adminHistory.read(parseHistoryCursor(query.href));
-      return resultPage({ events: events.map(event => ({ eventId: event.id, at: event.at, actorLabel: event.actorLabel,
+      return resultPage({ events: events.map(event => ({ eventId: event.id, at: event.at, actorId: event.actorId, actorLabel: event.actorLabel,
         action: event.change.action, targetType: event.change.targetType, targetId: event.change.targetId, targetLabel: event.change.targetLabel,
-        context: event.change.context })) }, next?.position);
+        context: event.change.context, reason: event.reason ?? null })) }, next?.position);
     },
     read_super_admin_overview: async () => {
       if (!config.localizationConnectionString || !config.integrationFacts) return { value: {}, unavailable: true };

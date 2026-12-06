@@ -78,7 +78,7 @@ const adminHistoryStateOrScalar = ["scalar", adminHistoryState] as const;
 const adminHistoryEffect = record("action", "", "", {
   context: record("postId relationshipId originalTopicId", "", "", { before: "scalar", after: "scalar" }),
 });
-const adminEvent = record("eventId at action targetType targetId actorLabel targetLabel", "", "", {
+const adminEvent = record("eventId at action targetType targetId actorId actorLabel targetLabel reason", "", "", {
   context: record("slug permission topicId postId observedRevisionId previousRevisionId revisionId signalId kind resolution relationshipId originalTopicId viaSignalId appealId outcome remedy targetUserId neighborId neighborBeforePosition neighborAfterPosition",
     "", "", {
       before: adminHistoryStateOrScalar, after: adminHistoryStateOrScalar,
@@ -147,7 +147,7 @@ export const readProjections = {
   read_attention_security: record("", "page", "hasMore pageLimitReached", { events: [attachmentSecurity] }),
   list_users: record("", "total", "", { items: [record("id name joinedAt identityKind")] }),
   read_user_profile: record("id name bio joinedAt identityKind", "messageCount bestAnswerCount", "", { role }),
-  read_user_authorization: record("userId", "", "explicitAssignment", { user, role, grants: ["text"], effectivePermissions: ["text"],
+  read_user_authorization: record("userId authoritySource", "", "explicitAssignment", { user, role, grants: ["text"], effectivePermissions: ["text"],
     overrides: [record("permission permissionKey effect")] }),
   read_user_measures: record("id name", "", "", { measures: [measure] }),
   list_measures: record("", "nextPage", "pageLimitReached", { appeals: [record("id measureId submittedAt targetUserId targetName", "ordinal")] }),

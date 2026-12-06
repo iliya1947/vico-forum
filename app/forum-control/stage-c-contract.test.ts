@@ -281,7 +281,7 @@ describe("Stage C read and preparation contracts", () => {
     }
   });
 
-  it("retains typed Admin History changes without private reasons or operational metadata", () => {
+  it("retains typed Admin History changes and native reason without arbitrary context", () => {
     const before = { googleRegistrationEnabled: true, emailRegistrationEnabled: true, version: 4 };
     const middle = { ...before, googleRegistrationEnabled: false, version: 5 };
     const after = { ...middle, emailRegistrationEnabled: false, version: 6 };
@@ -296,10 +296,65 @@ describe("Stage C read and preparation contracts", () => {
       { eventId: "move", action: "topic.moved", context: { previousVersion: "7", version: "8",
         before: { categoryId: "c", sectionId: "s" }, after: { categoryId: "d", sectionId: "t" } } },
     ];
-    const input = { events: events.map(event => ({ ...event, reason: "private",
-      context: { ...event.context, fingerprint: "internal", operationId: "internal", payload: "private",
+    const allowed = events.map(event => ({ ...event, actorId: "actor",
+      reason: event.eventId === "measure" ? "native bounded explanation" : null }));
+    const input = { events: allowed.map(event => ({ ...event,
+      context: { ...event.context, fingerprint: "internal", operationId: "internal", payload: "private", reason: "not a native reason",
         ...(event.eventId === "google" ? { before: { ...before, passwordHash: "secret" } } : {}) } })) };
-    expect(projectRead(readProjections.read_admin_history, input)).toEqual({ projection: { events }, partial: false });
+    expect(projectRead(readProjections.read_admin_history, input)).toEqual({ projection: { events: allowed }, partial: false });
+  });
+
+  it("carries the authoritative Owner source and ordinary History fields through the canonical read entry point", async () => {
+    const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session",
+      clientId: "client", issuer: "https://example.test", resource: "https://example.test/mcp",
+      repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
+    const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
+      ownerUserId: grant.userId, cursorSecret: "ordinary-history-and-owner-test" });
+    const state = { role: { id: "member", slug: "member", displayName: "Member", isSystem: true },
+      explicitAssignment: false, grants: [], effectivePermissions: [], overrides: {} };
+    const has = vi.fn().mockResolvedValue(true);
+    const permission = vi.spyOn(reader.authorization, "forUser").mockReturnValue({
+      has, resolve: vi.fn().mockResolvedValue(state),
+    });
+    const authorization = vi.spyOn(reader.authorization, "resolveUser").mockImplementation(async userId =>
+      userId === "owner" ? { ...state, authoritySource: "owner" } : state);
+    const change = { action: "role.renamed", targetType: "role", targetId: "role", targetLabel: "Member",
+      context: { slug: "member", before: "Old", after: "Member" } } as const;
+    const at = "2026-12-03T00:00:00.000Z";
+    const event = { id: "event", at, actorId: "actor", actorLabel: "Admin", change, reason: null };
+    const history = vi.spyOn(reader.adminHistory, "read").mockResolvedValue({ events: [
+      event, { ...event, id: "reason-event", reason: "native bounded explanation", change: {
+        action: "topic.hidden", targetType: "topic", targetId: "topic", targetLabel: "topic:topic",
+        reason: "native bounded explanation",
+        context: { topicId: "topic", before: false, after: true, previousVersion: 0, version: 1, observedRevisionId: "rev" },
+      } },
+    ], next: null });
+    try {
+      const owner = await reader.read("read_user_authorization", { userId: "owner" }, grant);
+      const member = await reader.read("read_user_authorization", { userId: "member" }, grant);
+      expect(owner).toMatchObject({ status: "read-ok", result: { projection: {
+        userId: "owner", authoritySource: "owner", role: state.role, explicitAssignment: false,
+      } } });
+      expect(member).toMatchObject({ status: "read-ok", result: { projection: {
+        userId: "member", role: state.role, explicitAssignment: false,
+      } } });
+      if (member.status !== "read-ok") throw new Error("Expected member authorization projection");
+      expect(member.result.projection).not.toHaveProperty("authoritySource");
+      const observed = await reader.read("read_admin_history", {}, grant);
+      expect(observed).toMatchObject({ status: "read-ok", result: { projection: { events: [
+        { eventId: "event", actorId: "actor", actorLabel: "Admin", reason: null },
+        { eventId: "reason-event", actorId: "actor", reason: "native bounded explanation" },
+      ] } } });
+      expect(has).toHaveBeenCalledWith("access.authorization.manage");
+      expect(has).toHaveBeenCalledWith("admin.history.read");
+      has.mockResolvedValue(false);
+      expect(await reader.read("read_admin_history", {}, grant)).toMatchObject({ status: "denied" });
+      expect(history).toHaveBeenCalledTimes(1);
+    } finally {
+      history.mockRestore();
+      authorization.mockRestore();
+      permission.mockRestore();
+    }
   });
 
   it("distinguishes current denied, unavailable and proven changed protected read observations", async () => {
