@@ -1,3 +1,4 @@
+import { createPreviewClock } from "./clock";
 import type { AuthUser } from "../../auth/request-context";
 import type { AdminHistoryChange, AdminHistoryEvent } from "../../../db/admin-history";
 import type { CategoryStructure, SectionStructure } from "../../../db/forum-structure";
@@ -29,9 +30,8 @@ export const blankProfile: ProfileFields = { bio: "", githubUrl: null, websiteUr
 
 /** One transient domain store per controller; no production transactions or infrastructure. */
 export function createP2ForumState(baseline: PreviewRawBaseline, transientUsers: () => readonly AuthUser[] = () => [],
-  accountState: (id: string) => PreviewRawBaseline["users"][number]["state"] | undefined = () => undefined) {
-  const started = Date.now();
-  const clock = () => new Date(baseline.referenceTime.getTime() + Math.max(0, Date.now() - started));
+  accountState: (id: string) => PreviewRawBaseline["users"][number]["state"] | undefined = () => undefined,
+  clock: () => Date = createPreviewClock(baseline.referenceTime)) {
   let lastTime = baseline.referenceTime.getTime();
   const now = () => new Date(lastTime = Math.max(lastTime + 1, clock().getTime()));
   const categories: CategoryStructure[] = baseline.categories.map((row, index) => ({ ...row, sortPosition: String(index) }));

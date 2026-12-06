@@ -43,6 +43,7 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
   const drafts = new Map<string, Draft>();
   const completed = new Set<string>();
   const published = new Map<string, Set<string>>();
+  const retirementListeners = new Set<(postId: string, ids: readonly string[]) => void>();
   const events = new Map<string, ForumAttachmentSecurityEvent>();
 
   for (const ref of baseline.attachments) {
@@ -144,12 +145,21 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
    */
   function publish(input: Publication) {
     const ids = selection(input);
-    published.set(input.postId, new Set(ids));
+    const previous = published.get(input.postId);
+    const next = new Set(ids);
+    published.set(input.postId, next);
     if (input.draftId) {
       const key = scopeKey(input.actorId, input.contextKey, input.draftId);
       completed.add(key);
       drafts.delete(key);
     }
+    const removed = [...(previous ?? [])].filter(id => !next.has(id));
+    if (removed.length) for (const listener of retirementListeners) listener(input.postId, removed);
+  }
+
+  function subscribePublishedRetirement(listener: (postId: string, ids: readonly string[]) => void) {
+    retirementListeners.add(listener);
+    return () => { retirementListeners.delete(listener); };
   }
 
   function forRequest(currentActor: () => string | null, assertActive: (id: string) => void,
@@ -337,5 +347,5 @@ export function createP2AttachmentState(baseline: PreviewRawBaseline, isPublicPo
     assets: [...metadata.values()], drafts: [...drafts.values()], journal: [...journal.values()],
     published: [...published.values()], completed: completed.size, securityEvents: [...events.values()],
   });
-  return { forRequest, publish, selection, publishedAttachments, presentationAsset, monitoring };
+  return { forRequest, publish, selection, publishedAttachments, presentationAsset, monitoring, subscribePublishedRetirement };
 }

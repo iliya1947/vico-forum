@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import source from "virtual:vico-ui-preview-source";
 import { previewBuildKey } from "./build-key";
+import { previewBootFailed, previewReady } from "./boot-status";
+import { previewScrollStorageKey } from "./scroll-storage";
 import { createPagesAddressCodec, validatePreviewVirtualPath } from "./p0/pages-address";
-import { P3_ACTORS, P3_SCENARIOS, type parseP3Bootstrap } from "./p3/scenarios";
+import { P3_ACTORS, P3_SCENARIOS, p3ShowsAcceptedMail, type parseP3Bootstrap } from "./p3/scenarios";
 import { readThemePreference, type ThemePreference } from "../theme";
 import { previewMailLabels, type PreviewMailMessage } from "./p3/preview-mail";
 import "../styles.css";
@@ -14,17 +16,23 @@ const buildKey = previewBuildKey();
 type Selection = Pick<ReturnType<typeof parseP3Bootstrap>, "actor" | "scenario" | "path">;
 type ActiveLocale = { tag: string; nativeName: string };
 
-function Controller({ initial }: { initial: Selection }) {
+export function Controller({ initial }: { initial: Selection }) {
   const [selection, setSelection] = useState(initial);
   const [activeLocales, setActiveLocales] = useState<ActiveLocale[]>([]);
   const [mailMessages, setMailMessages] = useState<PreviewMailMessage[]>([]);
   const [boot, setBoot] = useState(() => ({ ...selection, generation: 0 }));
   const [pathInput, setPathInput] = useState(selection.path);
   const [pathError, setPathError] = useState("");
-  const [ready, setReady] = useState(false);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const ready = status === "ready";
   const [viewport, setViewport] = useState("desktop");
   const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
   const frame = useRef<HTMLIFrameElement>(null);
+  const activeFrame = useRef<Window | null>(null);
+  const bindFrame = useCallback((node: HTMLIFrameElement | null) => {
+    frame.current = node;
+    activeFrame.current = node?.contentWindow ?? null;
+  }, []);
   const codec = createPagesAddressCodec(new URL(location.href), { ...selection, initialPath: "/en" }, buildKey);
   const src = createPagesAddressCodec(new URL(location.href), { ...boot, initialPath: "/en" }, buildKey).href(boot.path);
   const share = new URL(codec.href(selection.path), location.href);
@@ -35,12 +43,17 @@ function Controller({ initial }: { initial: Selection }) {
   useEffect(() => {
     history.replaceState(null, "", share.pathname + share.search);
   }, [share.pathname, share.search]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const receive = (event: MessageEvent) => {
-      if (event.origin !== location.origin || event.source !== frame.current?.contentWindow) return;
-      if (event.data?.type === "vico-preview-ready") {
-        setReady(true);
-        frame.current?.contentWindow?.postMessage({ type: "vico-preview-theme", theme }, location.origin);
+      const current = activeFrame.current;
+      if (!current || event.origin !== location.origin || event.source !== current) return;
+      if (event.data?.type === previewReady) {
+        setStatus(value => value === "loading" ? "ready" : value);
+        current.postMessage({ type: "vico-preview-theme", theme }, location.origin);
+        return;
+      }
+      if (event.data?.type === previewBootFailed) {
+        setStatus(value => value === "loading" ? "failed" : value);
         return;
       }
       if (event.data?.type === "vico-preview-theme-changed") {
@@ -74,11 +87,19 @@ function Controller({ initial }: { initial: Selection }) {
     frame.current?.contentWindow?.postMessage({ type: "vico-preview-theme", theme }, location.origin);
   }, [theme]);
 
-  const restart = (next = selection) => {
+  const restart = (next = selection, { clearScroll = true } = {}) => {
     // pagehide runs the old generation's cancellation/Blob/transport cleanup
     // synchronously before its document is detached, including an unfinished boot.
-    frame.current?.contentWindow?.dispatchEvent(new Event("pagehide"));
-    setReady(false);
+    const retiring = activeFrame.current;
+    activeFrame.current = null;
+    retiring?.dispatchEvent(new Event("pagehide"));
+    if (clearScroll) {
+      // Reset and fixture selection changes start a fresh scroll lifetime.
+      // Clear after pagehide so the old frame cannot synchronously resave it.
+      try { window.sessionStorage.removeItem(previewScrollStorageKey); }
+      catch { /* Storage can be unavailable; still reset the in-memory preview. */ }
+    }
+    setStatus("loading");
     setActiveLocales([]);
     setMailMessages([]);
     setSelection(next);
@@ -135,7 +156,7 @@ function Controller({ initial }: { initial: Selection }) {
       <label>Forum path<input value={pathInput} onChange={event => setPathInput(event.target.value)} /></label>
       <button type="submit" disabled={!ready}>Go</button>{pathError && <p role="alert">{pathError}</p>}
     </form>
-    {selection.scenario === "mail-accepted" && <details className="preview-controls">
+    {p3ShowsAcceptedMail(selection.scenario) && <details className="preview-controls">
       <summary>Preview auth mail (synthetic)</summary>
       {mailMessages.length === 0 ? <p>No delivered auth mail.</p> : <ul>
         {mailMessages.map(message => <li key={message.id}>
@@ -146,9 +167,13 @@ function Controller({ initial }: { initial: Selection }) {
         </li>)}
       </ul>}
     </details>}
-    {!ready && <p role="status">Loading forum…</p>}
+    {status === "loading" && <p role="status">Loading forum…</p>}
+    {status === "failed" && <div role="alert">
+      <span>Cannot open the preview forum.</span>{" "}
+      <button type="button" onClick={() => restart(selection, { clearScroll: false })}>Retry</button>
+    </div>}
     <section className="preview-frame-wrap" data-viewport={viewport}>
-      <iframe key={boot.generation} ref={frame} className="preview-frame" title="Forum preview" src={src} onLoad={applyTheme} />
+      <iframe key={boot.generation} ref={bindFrame} className="preview-frame" title="Forum preview" src={src} onLoad={applyTheme} />
     </section>
   </main>;
 }

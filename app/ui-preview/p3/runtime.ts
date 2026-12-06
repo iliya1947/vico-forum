@@ -1,10 +1,11 @@
-import { createElement, Fragment } from "react";
+import { createElement, Fragment, useLayoutEffect } from "react";
 import { readThemePreference, setThemePreference, subscribeThemePreference } from "../../theme";
 import { validatePreviewVirtualPath } from "../p0/pages-address";
 import { installProviderNavigation } from "../../auth/provider-navigation";
 import { completeLocalProviderNavigation } from "./provider-navigation";
 import { createRoot } from "react-dom/client";
-import { createMemoryRouter, RouterContextProvider, RouterProvider, ScrollRestoration } from "react-router";
+import { createMemoryRouter, isRouteErrorResponse, RouterContextProvider, RouterProvider, ScrollRestoration,
+  useRouteError } from "react-router";
 import { AttachmentUrlProvider } from "../../forum/attachment-url";
 import { ResourceDownloadProvider } from "../../forum/resource-download-link";
 import { createP3ResourceDownload } from "./resource-download";
@@ -12,13 +13,18 @@ import { importRoute, routeManifest } from "virtual:vico-ui-preview-routes";
 import { createPreviewResourceRoutes, createPreviewScreenAdapter } from "../p0/route-adapter";
 import { createPreviewDocumentAdapter } from "../p0/document";
 import { installPagesLocationAdapter } from "../p0/pages-location";
+import { continuePreviewReplaceNavigation } from "../p0/navigation-redirects";
 import { createPreviewAttachmentUrls } from "../p0/attachment-urls";
 import type { installPreviewResourceTransport } from "../p0/resource-transport";
 import { createP2AuthSessionFlow } from "../p2/session-context";
 import { createP2RawBaseline } from "../p2/raw-baseline";
 import { attachP3RequestLifecycle } from "./request-lifecycle";
+import { loadPreviewRouteModules } from "./load-route-modules";
+import { PreviewBootCommit, waitForPreviewRouter } from "./boot-commit";
 import { parseP3Bootstrap } from "./scenarios";
 import { previewBuildKey } from "../build-key";
+import { previewReady } from "../boot-status";
+import { previewScrollStorageKey } from "../scroll-storage";
 import { containsMailProof, createPreviewMailInbox } from "./preview-mail";
 
 type Transport = ReturnType<typeof installPreviewResourceTransport>;
@@ -28,25 +34,42 @@ function ids(route: typeof routeManifest): string[] {
 
 /** Browser runtime and resource dispatcher share one P2 controller and
  * one generated tree of original modules. */
-export async function mountP3Runtime(mount: HTMLElement, transport: Transport, signal?: AbortSignal) {
+export async function mountP3Runtime(
+  mount: HTMLElement, transport: Transport, signal?: AbortSignal, onBootError?: () => void,
+) {
+  signal?.throwIfAborted();
   const url = new URL(window.location.href);
   const { actor, options, codec, path: initialPath } = parseP3Bootstrap(url, previewBuildKey());
   const inbox = createPreviewMailInbox(url.origin);
   let disposed = false;
+  let bootCommitted = false;
+  let bootFailed = false;
   const publishInbox = () => {
     if (!disposed && window.parent !== window) {
       window.parent.postMessage({ type: "vico-preview-mail", messages: inbox.list() }, url.origin);
     }
   };
+  const onCommit = () => {
+    // Report after the entire initial commit, including layout effects.
+    queueMicrotask(() => {
+      if (bootCommitted || bootFailed || disposed || signal?.aborted) return;
+      bootCommitted = true;
+      mount.dataset.status = "router-mounted";
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: previewReady }, url.origin);
+        publishInbox();
+      }
+    });
+  };
   const flow = createP2AuthSessionFlow(createP2RawBaseline(new Date()), actor,
     options.google, options.complaint, options.localization, { ...options.profile, deferGoogleRedirect:true },
     input => { if (!disposed && inbox.accept(input)) publishInbox(); });
-  const modules = new Map<string, Record<string, unknown>>();
-  for (const id of ids(routeManifest)) modules.set(id, await importRoute(id));
+  const modules = await loadPreviewRouteModules(ids(routeManifest), importRoute, signal);
   signal?.throwIfAborted();
   const screen = createPreviewScreenAdapter(routeManifest, modules, true, () => url.origin);
   const routes = attachP3RequestLifecycle(screen.routes, flow, url.origin);
   const attachmentUrls = createPreviewAttachmentUrls(flow.readAttachmentAsset);
+  const stopAttachmentRetirement = flow.subscribePublishedRetirement(attachmentUrls.retirePublished);
   const resourceDownload = createP3ResourceDownload(url.origin, {
     fetch: (input,init) => window.fetch(input,init),
     createObjectURL: blob => URL.createObjectURL(blob),
@@ -97,30 +120,64 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
     router?.dispose();
     root?.unmount();
     transport.dispose();
+    stopAttachmentRetirement();
     attachmentUrls.dispose();
     resourceDownload.dispose();
     documentAdapter.dispose();
   };
   const onPageHide = (event: PageTransitionEvent) => { if (!event.persisted) dispose(); };
+  const reportRuntimeFailure = () => {
+    if (disposed || signal?.aborted) return;
+    if (bootCommitted) {
+      console.error("PREVIEW_RUNTIME_FAILURE");
+      return;
+    }
+    if (bootFailed) return;
+    bootFailed = true;
+    // Unmount only after React has left the current commit.
+    queueMicrotask(() => {
+      if (disposed || signal?.aborted) return;
+      try { dispose(); } finally { onBootError?.(); }
+    });
+  };
   try {
     const rootRoute = routes[0]!;
     const RootComponent = rootRoute.Component;
     if (!RootComponent) throw new Error("Preview root component is missing");
     // Use React Router's public Data Mode restoration after committed DOM,
     // with the Pages adapter's real browser-history entry identity.
-    const getScrollKey = (location: { key: string }) => pages?.scrollKey(location) ?? location.key;
+    const getScrollKey = (location: { key: string; state?: unknown }) => pages?.scrollKey(location) ?? location.key;
     rootRoute.Component = () => createElement(Fragment, null,
       createElement(RootComponent), createElement(ScrollRestoration, {
-        getKey: getScrollKey, storageKey: "vico-preview-scroll-positions",
+        getKey: getScrollKey, storageKey: previewScrollStorageKey,
       }));
+    // Leave authored route boundaries alone. Where no root boundary is
+    // supplied, avoid React Router's diagnostic fallback showing raw errors.
+    rootRoute.ErrorBoundary ??= function PreviewRootBoundary() {
+      const problem = useRouteError();
+      useLayoutEffect(() => {
+        if (!isRouteErrorResponse(problem) && !bootCommitted) reportRuntimeFailure();
+      }, [problem]);
+      return createElement("main", { role: "alert" },
+        isRouteErrorResponse(problem) && problem.status === 404 ? "Page not found." : "Unable to display this page.");
+    };
     const resourceRoutes = attachP3RequestLifecycle(
       createPreviewResourceRoutes(routeManifest, modules, true, () => url.origin), flow, url.origin);
+    signal?.throwIfAborted();
     transport.configure(resourceRoutes, modules);
+    signal?.throwIfAborted();
     router = createMemoryRouter(routes, {
-      dataStrategy: screen.dataStrategy,
+      dataStrategy: continuePreviewReplaceNavigation(screen.dataStrategy, () => router?.state.navigation),
       initialEntries: [initialPath],
       getContext: () => new RouterContextProvider(),
     });
+    await waitForPreviewRouter(router, signal);
+    // Initial loader errors may already have reached a pre-render subscriber
+    // before RouterProvider installs its onError hook. Treat only unexpected
+    // errors as a boot failure, not modeled route responses such as 404.
+    if (Object.values(router.state.errors ?? {}).some(error => !isRouteErrorResponse(error))) {
+      throw new Error("PREVIEW_INITIAL_ROUTE_FAILURE");
+    }
     const activeRouter = router;
     // Shared browserAddress.replace() can scrub a fragment without changing
     // the Data Router location or causing a navigation/revalidation.
@@ -148,8 +205,6 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
       unsubscribeTheme = subscribeThemePreference(() => window.parent.postMessage({
         type: "vico-preview-theme-changed", theme: readThemePreference(),
       }, url.origin));
-      window.parent.postMessage({ type: "vico-preview-ready" }, url.origin);
-      publishInbox();
     }
     const sync = () => {
       documentAdapter.sync(activeRouter.state);
@@ -157,12 +212,19 @@ export async function mountP3Runtime(mount: HTMLElement, transport: Transport, s
     };
     unsubscribe = router.subscribe(sync);
     sync();
-    root = createRoot(mount);
-    root.render(createElement(AttachmentUrlProvider, { resolve: attachmentUrls.resolveIfAvailable, drafts: attachmentUrls.drafts },
+    signal?.throwIfAborted();
+    root = createRoot(mount, {
+      onUncaughtError: reportRuntimeFailure,
+      // RouterProvider's onError below reports handled route failures safely.
+      onCaughtError() {},
+    });
+    root.render(createElement(AttachmentUrlProvider, { resolve: attachmentUrls.resolveIfAvailable, drafts: attachmentUrls.drafts, published: attachmentUrls.published },
       createElement(ResourceDownloadProvider, { download: resourceDownload.download },
-        createElement(RouterProvider, { router }))));
+        createElement(Fragment, null,
+          createElement(RouterProvider, { router, onError(error) {
+            if (!isRouteErrorResponse(error)) reportRuntimeFailure();
+          } }), createElement(PreviewBootCommit, { onCommit })))));
     window.addEventListener("pagehide", onPageHide);
-    mount.dataset.status = "router-mounted";
     return { router, dispose };
   } catch (error) {
     dispose();

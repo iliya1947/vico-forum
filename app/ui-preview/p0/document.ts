@@ -16,6 +16,27 @@ export function createPreviewDocumentAdapter(
   doc: Document = document,
 ) {
   const initialTitle = doc.title;
+  const html = doc.documentElement;
+  const snapshot = () => {
+    const titleNode = doc.head.querySelector("title");
+    return { lang: html.getAttribute("lang"), dir: html.getAttribute("dir"),
+      titleNode, titleText: titleNode?.textContent ?? "" };
+  };
+  type Snapshot = ReturnType<typeof snapshot>;
+  let original: Snapshot | undefined;
+  let owned: Element[] = [];
+  let appliedTitle: HTMLTitleElement | null = null;
+  let disposed = false;
+
+  function restore(previous: Snapshot, titleNode: HTMLTitleElement | null) {
+    for (const attribute of ["lang", "dir"] as const) {
+      const value = previous[attribute];
+      if (value === null) html.removeAttribute(attribute);
+      else html.setAttribute(attribute, value);
+    }
+    if (previous.titleNode && previous.titleNode === titleNode) titleNode.textContent = previous.titleText;
+    else if (!previous.titleNode) titleNode?.remove();
+  }
 
   function makeHeadElement(tag: HeadTag, descriptor: Record<string, unknown>) {
     const node = doc.createElement(tag);
@@ -41,14 +62,11 @@ export function createPreviewDocumentAdapter(
   function sync(state: RouterState) {
     // Initial loaders may be asynchronous. Framework meta belongs to the
     // committed route data/error snapshot, not the initial empty loaderData.
-    if (!state.initialized) return;
+    if (disposed || !state.initialized) return;
     const matches = state.matches.map((match) => ({
       loaderData: state.loaderData[match.route.id],
     }));
     const locale = rootDocumentLocale(matches);
-    doc.documentElement.lang = locale.lang;
-    doc.documentElement.dir = locale.dir;
-
     // Framework Meta/Links stop at the rendered error boundary. Every meta
     // function sees processed parents and its own initially empty meta field.
     const errors = state.errors;
@@ -105,15 +123,34 @@ export function createPreviewDocumentAdapter(
       created.push(makeHeadElement("link", descriptor));
     }
 
-    // Validate complete next head state before altering the current document.
-    doc.head.querySelectorAll("[" + HEAD_OWNER + "]").forEach((node) => node.remove());
-    doc.title = title;
-    for (const node of created) doc.head.appendChild(node);
+    // Stage metadata off-document; keep the last applied head until the
+    // new locale, title and nodes have all been committed.
+    const previous = snapshot();
+    const fragment = doc.createDocumentFragment();
+    fragment.append(...created);
+    try {
+      doc.head.appendChild(fragment);
+      html.setAttribute("lang", locale.lang);
+      html.setAttribute("dir", locale.dir);
+      doc.title = title;
+    } catch (error) {
+      for (const node of created) node.remove();
+      restore(previous, doc.head.querySelector("title"));
+      throw error;
+    }
+
+    for (const node of owned) node.remove();
+    owned = created;
+    appliedTitle = doc.head.querySelector("title");
+    original ??= previous;
   }
 
   function dispose() {
-    doc.head.querySelectorAll("[" + HEAD_OWNER + "]").forEach((node) => node.remove());
-    doc.title = initialTitle;
+    if (disposed) return;
+    disposed = true;
+    for (const node of owned) node.remove();
+    owned = [];
+    if (original) restore(original, appliedTitle);
   }
 
   return { sync, dispose };

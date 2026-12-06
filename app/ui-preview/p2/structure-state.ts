@@ -1,3 +1,7 @@
+import { AdminForumUnavailableError } from "../../../db/admin-forum-error";
+import { AdminUsersUnavailableError } from "../../../db/admin-users-error";
+import { AdminHistoryUnavailableError } from "../../../db/admin-history-error";
+import { TopicMoveWriteUnavailableError } from "../../../db/topic-move-error";
 import type { AdminBrowsePage, AdminForumReader } from "../../../db/admin-forum";
 import type { AdminUsersReader } from "../../../db/admin-users";
 import type { AdminHistoryReader, StructureHistoryChange, StructureHistoryVersion } from "../../../db/admin-history";
@@ -8,11 +12,13 @@ import type { AuthorizationCapability } from "../../../db/authorization-service"
 import type { UserMeasureRestrictionId } from "../../admin/user-measure-restrictions";
 import { HELP_SOLUTIONS_CATEGORY_ID as HELP, HELP_SOLUTIONS_SERVICE_SECTION_ID as SERVICE } from "../../../db/forum-identifiers";
 import { BIGINT_MAX, parseStructureCounter, validateStructureName, StructureForbiddenError, StructureNotFoundError,
-  StructureConflictError, StructureValidationError } from "../../../db/forum-structure-contract";
+  StructureConflictError, StructureValidationError, StructureWriteUnavailableError } from "../../../db/forum-structure-contract";
 import { decodeStructureCursor, encodeStructureCursor, structureIdentity, type StructureBrowseScope } from "../../../db/structure-browse";
 import { adminAccess } from "../../admin/access";
 import type { P2ForumState } from "./forum-state";
 
+export type P2AdminForumFault = "admin-forum-read" | "admin-users-read" | "admin-history-read"
+  | "structure-write" | "topic-move-write";
 export type PreviewAdmission = (id: string, restriction?: UserMeasureRestrictionId) => void;
 type Named = { id: string; name: string };
 const cmp = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
@@ -50,7 +56,7 @@ function idPage<T extends {id: string}>(rows: T[], after?: string): AdminBrowseP
 const categoryState = ({ name, sortPosition }: CategoryStructure) => ({ name, sortPosition });
 const sectionState = (row: SectionStructure) => ({ ...categoryState(row), categoryId: row.categoryId });
 
-export function createP2StructureCapabilities(state: P2ForumState, authorization: AuthorizationCapability, admit: PreviewAdmission, currentActor: () => string | null) {
+export function createP2StructureCapabilities(state: P2ForumState, authorization: AuthorizationCapability, admit: PreviewAdmission, currentActor: () => string | null, fault?: P2AdminForumFault) {
   const { categories, sections, structure } = state;
   const category = (id: string) => categories.find(row => row.id === id);
   const section = (id: string) => sections.find(row => row.id === id);
@@ -85,12 +91,14 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   const adminForum: AdminForumReader = {
     async listCategories(query) {
       await readAdmission("canReadForum");
+      if (fault === "admin-forum-read") throw new AdminForumUnavailableError();
       const scope: StructureBrowseScope = {kind: "admin-categories", parent: null, search: query.search};
       return { ...cursorPage(categories.filter(row => matches(query.search,row.name,row.id)),scope,query.after,
         row => [row.id === HELP ? "0" : "1",row.sortPosition,row.id],projectCategory), structureVersion: structure.version };
     },
     async readCategory(id, query) {
       await readAdmission("canReadForum");
+      if (fault === "admin-forum-read") throw new AdminForumUnavailableError();
       const root = category(id);
       const scope: StructureBrowseScope = { kind: "admin-sections", parent: id, search: query.search };
       const children = cursorPage(sections.filter(row => row.categoryId === id && matches(query.search,row.name,row.id)),scope,query.after,
@@ -99,11 +107,13 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
     },
     async readSection(id) {
       await readAdmission("canReadForum");
+      if (fault === "admin-forum-read") throw new AdminForumUnavailableError();
       const row = section(id);
       return row ? { ...projectSection(row), structureVersion: structure.version } : undefined;
     },
     async readSectionTopics(id,query) {
       await readAdmission("canReadForum");
+      if (fault === "admin-forum-read") throw new AdminForumUnavailableError();
       const row = section(id);
       if (!row) return undefined;
       const topics = visibleTopics(id).filter(t => matches(query.search,t.title,t.id)).map(t => ({
@@ -115,6 +125,7 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   const adminUsers: AdminUsersReader = {
     async listUsers(query) {
       await readAdmission("canReadUsers");
+      if (fault === "admin-users-read") throw new AdminUsersUnavailableError();
       const users = state.allUsers().map(({ identity }) => {
         const publicUser = state.publicUser(identity.id);
         return { id: identity.id, name: publicUser.name, image: publicUser.image, joinedAt: identity.createdAt.toISOString(),
@@ -126,6 +137,7 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   const adminHistory: AdminHistoryReader = {
     async read(cursor,limit=25) {
       await readAdmission("canReadHistory");
+      if (fault === "admin-history-read") throw new AdminHistoryUnavailableError();
       if (!Number.isInteger(limit)||limit<1||limit>50) throw new Error("Invalid history page size");
       const before = cursor ? parseStructureCounter(cursor.position) : null;
       const rows = [...state.history].reverse().filter(row=>before===null||BigInt(row.position)<before);
@@ -177,6 +189,7 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
   function commit<T>(actorId:string,value:T,apply:()=>void,change:(versions:StructureHistoryVersion)=>StructureHistoryChange) {
     const previousVersion=structure.version,version=increment(previousVersion,"version-exhausted");
     const event=change({previousVersion,version});
+    if (fault === "structure-write") throw new StructureWriteUnavailableError();
     apply(); structure.version=version; state.recordHistory(actorId,event);
     return {value:{...value},structureVersion:version,changed:true};
   }
@@ -260,6 +273,7 @@ export function createP2StructureCapabilities(state: P2ForumState, authorization
       const version=increment(locationVersion,"version-exhausted");
       const location=(id:string)=>{const s=section(id)!,c=category(s.categoryId)!;return {sectionId:s.id,sectionName:s.name,categoryId:c.id,categoryName:c.name};};
       const before=location(topic.sectionId),after=location(target.id);
+      if (fault === "topic-move-write") throw new TopicMoveWriteUnavailableError();
       state.topics.set(topicId,{...topic,sectionId:target.id});
       structure.locationVersions.set(topicId,version);
       state.recordHistory(actorId,{action:"topic.moved",targetType:"topic",targetId:topicId,targetLabel:"topic:"+topicId,context:{previousVersion:locationVersion,version,before,after}});

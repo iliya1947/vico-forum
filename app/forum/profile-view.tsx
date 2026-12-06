@@ -1,4 +1,5 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
+import { browserAddress } from "../browser-address";
 import { Form, Link, useNavigation } from "react-router";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
@@ -97,7 +98,7 @@ export function ProfileView({ locale, profile, isSelf = false, canEditProfile = 
         <input id="profile-website" name="websiteUrl" type="url" defaultValue={fields.websiteUrl ?? ""} placeholder="https://example.com" maxLength={PROFILE_URL_LIMIT} aria-describedby="profile-website-hint" dir="ltr" />
         <div className="profile-form-actions"><button className="profile-button" type="submit" disabled={pending}>{t(pending ? "profileSaving" : "profileSave")}</button><Link to={path}>{t("profileCancel")}</Link></div>
       </Form> : <div className="profile-about"><h2>{t("profileBio")}</h2><p className={publicBio ? "profile-bio" : "profile-empty"} dir="auto">{publicBio || t("profileNoBio")}</p>
-        {(github || website) && <nav className="profile-links" aria-label={t("profileLinks")}>{github && <a href={github} rel="nofollow ugc noreferrer">GitHub ↗</a>}{website && <a href={website} rel="nofollow ugc noreferrer">{t("profileWebsite")} ↗</a>}</nav>}
+        {(github || website) && <nav className="profile-links" aria-label={t("profileLinks")}>{github && <a href={github} rel="nofollow ugc noreferrer">GitHub ↗</a>}{website && <a href={browserAddress().linkHref(website)} rel="nofollow ugc noreferrer">{t("profileWebsite")} ↗</a>}</nav>}
       </div>}
     </section>
     {visiblePrivileged.measures ? (

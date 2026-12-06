@@ -1,3 +1,4 @@
+import { createPreviewClock } from "./clock";
 import {
   AccountSecurityError,
   type AccountSecurityIdentity,
@@ -39,6 +40,7 @@ export function createP2AccountSecurityRuntime(
   revokedSessionIds?: Set<string>,
   pendingEmailChange: (userId:string) => AccountSecuritySnapshot["pendingEmailChange"] = () => null,
   sessionRows: () => PreviewRawBaseline["domains"]["sessions"] = () => baseline.domains.sessions,
+  clock: () => Date = createPreviewClock(baseline.referenceTime),
 ): AccountSecurityRuntime {
   function verifyIdentity(identity: AccountSecurityIdentity): { selected: AuthSession; account: PreviewRawUser } {
       const selected = selectedSession();
@@ -58,7 +60,7 @@ export function createP2AccountSecurityRuntime(
   }
 
   function verifyLiveSession(selected: AuthSession): { now: number; fresh: boolean } {
-    const now = baseline.referenceTime.getTime();
+    const now = clock().getTime();
     const created = selected.session.createdAt.getTime();
     const expires = selected.session.expiresAt.getTime();
     if (!Number.isFinite(now) || !Number.isFinite(created) || !Number.isFinite(expires)
@@ -75,10 +77,12 @@ export function createP2AccountSecurityRuntime(
       && !revokedSessionIds?.has(entry.id));
   }
 
-  function authorizeRevocation(identity: AccountSecurityIdentity) {
+  function authorizeRevocation(identity: AccountSecurityIdentity, targetSessionId?: string) {
     if (!revokedSessionIds) throw new P2AccountSecurityWriteNotConfiguredError("session revocation");
     const { selected } = verifyIdentity(identity);
     const { now, fresh } = verifyLiveSession(selected);
+    // A live current session is never a target, even when it is no longer fresh.
+    if (targetSessionId === selected.session.id) throw new AccountSecurityError("current-session");
     if (!fresh) throw new AccountSecurityError("not-fresh");
     return { selected, now };
   }
@@ -141,8 +145,7 @@ export function createP2AccountSecurityRuntime(
     },
     async revokeOneOther(headers, identity, sessionId) {
       void headers; // Original Settings action owns Origin and allowlisted form admission.
-      const { selected, now } = authorizeRevocation(identity);
-      if (sessionId === selected.session.id) throw new AccountSecurityError("current-session");
+      const { selected, now } = authorizeRevocation(identity, sessionId);
       const other = ownOtherSessions(identity.userId, selected.session.id, now)
         .find((entry) => entry.id === sessionId);
       if (!other) throw new AccountSecurityError("session-not-found");

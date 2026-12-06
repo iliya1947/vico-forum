@@ -4,7 +4,7 @@ import {
 import { ownerAwareEffectivePermissions, isBoundOwner, canMutateAuthorization } from "../../authorization/owner";
 import {
   InvalidAuthorizationInputError, AuthorizationNotFoundError, AuthorizationForbiddenError,
-  AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError,
+  AuthorizationRoleAssignedError, AuthorizationRoleSlugConflictError, AuthorizationUnavailableError,
 } from "../../../db/authorization-error";
 import {
   AuthorizationCommandService, text as requiredText,
@@ -95,7 +95,14 @@ export function createP2AuthorizationReadCapability(
   currentRequestActor?: () => string | null,
   restricted?: (id: string, family: UserMeasureAdminRestrictionId) => boolean,
   history?: (id: string, change: AuthorizationHistoryChange) => void,
+  availability: "available" | "unavailable" = "available",
 ): AuthorizationManagementCapability {
+  function assertReadAvailable(): void {
+    // A fixture outage must enter the original typed unavailable path, not
+    // replace a permission decision or alter the underlying roles and grants.
+    if (availability === "unavailable") throw new AuthorizationUnavailableError();
+  }
+
   function readUsers(): P2AuthorizationIdentity[] {
     const users = [...baseline.users.map(({ identity }) => identity), ...transientUsers()]
       .map(({ id, name, email }) => ({ id, name, email }));
@@ -155,6 +162,7 @@ export function createP2AuthorizationReadCapability(
 
   const read: Pick<AuthorizationManagementCapability, "forUser" | "readManagementState" | "readUserManagementState"> = {
     async readManagementState(): Promise<AuthorizationManagementState> {
+      assertReadAvailable();
       const users = readUsers();
       const facts = state.read();
       const roles = readRoleEntries(facts).map(role => ({ ...roleChoice(role), grants: [...role.grants].sort() }));
@@ -170,6 +178,7 @@ export function createP2AuthorizationReadCapability(
     },
     async readUserManagementState(userId: string): Promise<AuthorizationUserManagementState> {
       requiredText(userId, "user id");
+      assertReadAvailable();
       const facts = state.read();
       const authorization = resolveUser(userId, readUsers(), facts);
       const entries = readRoleEntries(facts);
@@ -188,6 +197,7 @@ export function createP2AuthorizationReadCapability(
       return {
         resolve() {
           cached ??= Promise.resolve().then(() => {
+            assertReadAvailable();
             const raw = resolveUser(userId);
             return { ...raw, effectivePermissions: raw.effectivePermissions.filter(permission => allowed(userId, permission)) };
           });
@@ -197,6 +207,7 @@ export function createP2AuthorizationReadCapability(
           if (!isPermissionKey(permission)) {
             throw new InvalidAuthorizationInputError("permission must be a known catalog key");
           }
+          assertReadAvailable();
           const users = readUsers();
           if (!users.some(user => user.id === userId)) return false;
           return resolveUser(userId, users).effectivePermissions.includes(permission) && allowed(userId, permission);

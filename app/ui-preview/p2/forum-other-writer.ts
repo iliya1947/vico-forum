@@ -30,7 +30,8 @@ const scopeCheck = (author: string, actor: string, scope: "own" | "any") => {
   if (scope === "own" && author !== actor) throw new ForumAuthorizationError("resource belongs to another author");
 };
 
-export function createP2OtherForumWriter(state: P2ForumState, own: Own, authorization?: AuthorizationCapability): OtherWriter {
+export function createP2OtherForumWriter(state: P2ForumState, own: Own, authorization?: AuthorizationCapability,
+  beforeHelpSignalWrite?: () => void): OtherWriter {
   type HistoryInput<C = ForumHistoryChange> = C extends ForumHistoryChange ? Omit<C, "targetLabel"> : never;
   function history(actorId: string, topic: Topic, change: HistoryInput) {
     state.recordHistory(actorId, { ...change, targetLabel: Array.from(topic.title).slice(0, 200).join("") });
@@ -81,7 +82,9 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
     if (status) supersede(actorId, row => row.topicId === topic.id && row.targetPostId === post.id
       && (row.kind === "needs-review" || (status === "outdated" && row.kind === "solution-outdated")), except);
     if (!except && (post.solutionModerationStatus !== status || post.solutionOutdatedReason !== reason))
-      history(actorId, topic, { action: "help.solutionModerationChanged", targetType: "topic", targetId: topic.id, context: { postId: post.id, before: post.solutionModerationStatus, after: status } });
+      history(actorId, topic, { action: "help.solutionModerationChanged", targetType: "topic", targetId: topic.id,
+        reason: status === "outdated" ? reason : null,
+        context: { postId: post.id, before: post.solutionModerationStatus, after: status } });
   }
   function currentAnswer(topic: Topic, expected?: string) {
     if (!topic.isSolved || !topic.bestAnswerPostId || (expected !== undefined && expected !== topic.bestAnswerPostId))
@@ -248,6 +251,9 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
     },
     async createHelpSignal({ actorId, topicId, kind, explanation: value, proposedOriginalTopicId = null }) {
       own(actorId, "helpSignals.submit");
+      if (kind === "duplicate" && proposedOriginalTopicId === topicId) {
+        return invalid("duplicate signal proposed original must differ from the question");
+      }
       const topic = help(topicId);
       if (!["needs-details", "needs-review", "solution-outdated", "duplicate"].includes(kind)) return invalid("invalid signal kind");
       const reason = explanation(value, HELP_SIGNAL_EXPLANATION_MAX_LENGTH, kind !== "duplicate");
@@ -268,6 +274,7 @@ export function createP2OtherForumWriter(state: P2ForumState, own: Own, authoriz
       if ([...state.signals.values()].some(row => row.status === "pending" && row.kind === kind && row.topicId === topicId
         && row.targetPostId === targetPostId && row.proposedOriginalTopicId === proposedOriginalTopicId && row.submittedByUserId === actorId))
         return conflict("matching signal already pending");
+      beforeHelpSignalWrite?.();
       const id = crypto.randomUUID();
       state.signals.set(id, { id, kind, topicId, targetPostId, proposedOriginalTopicId, submittedByUserId: actorId,
         explanation: reason, status: "pending", createdAt: state.now(), resolvedByUserId: null, resolvedAt: null });

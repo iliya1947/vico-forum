@@ -239,6 +239,9 @@ export function createP2DomainFacts(core: Core): PreviewRawDomainFacts {
       { contentType: "topic-title", contentId: reviewTopicId, revisionId: "review-title-revision",
         targetLocale: "ru", sourceLocale: "en", translatedContent: "Обратная связь по проекту",
         provenance: { origin: "persistent_manual" } },
+      { contentType: "post-body", contentId: reviewReplyId, revisionId: "preview-review-reply-revision",
+        targetLocale: "ru", sourceLocale: "en", translatedContent: "Проверьте границу ошибок и логику повторной попытки.",
+        provenance: { origin: "persistent_manual" } },
     ],
     generationStatuses: [
       { contentType: "post-body", contentId: reviewPostId, revisionId: "preview-review-body-revision",

@@ -5,6 +5,21 @@ import { HELP_SOLUTIONS_CATEGORY_ID, HELP_SOLUTIONS_SERVICE_SECTION_ID } from ".
 import type { P2ForumState, Post, Topic } from "./forum-state";
 import type { PreviewAdmission } from "./structure-state";
 
+const textEncoder = new TextEncoder();
+
+// Both routes carry fixed-precision UTC timestamps. Their ID tiebreaker
+// must use UTF-8 bytes, like PostgreSQL COLLATE "C", not the host's locale.
+function compareCursor(leftAt: string, leftId: string, rightAt: string, rightId: string): number {
+  if (leftAt !== rightAt) return leftAt < rightAt ? -1 : 1;
+  if (leftId === rightId) return 0;
+  const left = textEncoder.encode(leftId), right = textEncoder.encode(rightId);
+  for (let i = 0; i < Math.min(left.length, right.length); i++) {
+    const order = left[i]! - right[i]!;
+    if (order) return order;
+  }
+  return left.length - right.length;
+}
+
 export function createP2HiddenQueue(state:P2ForumState,authorization:AuthorizationCapability,admit:PreviewAdmission):HiddenQueueReader {
   async function allowed(actor:string,history=false) {
     try { admit(actor); } catch { throw new HiddenQueueForbiddenError(); }
@@ -39,8 +54,9 @@ export function createP2HiddenQueue(state:P2ForumState,authorization:Authorizati
           changedAt:lastEvent(row,"topic")!.at,visibilityVersion:row.visibilityVersion})):
         [...state.posts.values()].filter(row=>row.hidden).map(row=>({kind:"post",id:row.id,topicId:row.topicId,
           changedAt:lastEvent(row,"post")!.at,visibilityVersion:row.visibilityVersion,...postFields(row)}));
-      const remaining=rows.sort((a,b)=>b.changedAt.localeCompare(a.changedAt)||b.id.localeCompare(a.id)).filter(row=>
-        !query.before||row.changedAt<query.before.changedAt||(row.changedAt===query.before.changedAt&&row.id<query.before.id));
+      const remaining=rows.filter(row=>
+        !query.before||compareCursor(row.changedAt,row.id,query.before.changedAt,query.before.id)<0)
+        .sort((a,b)=>compareCursor(b.changedAt,b.id,a.changedAt,a.id));
       const items=remaining.slice(0,25),last=items.at(-1);
       return {items,next:remaining.length>25&&last?{id:last.id,changedAt:last.changedAt}:null};
     },
@@ -61,8 +77,8 @@ export function createP2HiddenQueue(state:P2ForumState,authorization:Authorizati
       if(!post||post.topicId!==target.topicId)return {items:[],next:null};
       const rows=[...state.revisions.values()].filter(row=>row.kind==="post-body"&&row.contentId===post.id)
         .map(row=>({id:row.id,createdAt:row.createdAt.toISOString().replace(/Z$/, "000Z"),sourceLocale:row.sourceLocale,originalContent:row.originalContent}))
-        .sort((a,b)=>b.createdAt.localeCompare(a.createdAt)||b.id.localeCompare(a.id))
-        .filter(row=>!before||row.createdAt<before.createdAt||(row.createdAt===before.createdAt&&row.id<before.id));
+        .filter(row=>!before||compareCursor(row.createdAt,row.id,before.createdAt,before.id)<0)
+        .sort((a,b)=>compareCursor(b.createdAt,b.id,a.createdAt,a.id));
       const items=rows.slice(0,25),last=items.at(-1);
       return {items,next:rows.length>25&&last?{createdAt:last.createdAt,id:last.id}:null};
     },

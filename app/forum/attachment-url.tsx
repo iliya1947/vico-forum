@@ -26,7 +26,7 @@ export function resolveAttachmentUrl(
   return base + query + (mode === "download" ? "" : "&view=" + mode);
 }
 
-export function publishedAttachmentReference(postId: string, attachmentId: string): AttachmentReference {
+export function publishedAttachmentReference(postId: string, attachmentId: string): PublishedAttachmentReference {
   return { kind: "published", postId, attachmentId };
 }
 
@@ -54,43 +54,48 @@ export function parseAttachmentReference(url: string): AttachmentReference {
 }
 
 export type DraftAttachmentReference = Extract<AttachmentReference, { kind: "draft" }>;
-export interface DraftAttachmentUrlLifetime {
-  available(reference: DraftAttachmentReference): boolean;
-  acquire(reference: DraftAttachmentReference, mode: AttachmentViewMode): { url: string; release(): void } | null;
+export type PublishedAttachmentReference = Extract<AttachmentReference, { kind: "published" }>;
+interface AttachmentUrlLifetime<Reference extends AttachmentReference> {
+  available(reference: Reference): boolean;
+  acquire(reference: Reference, mode: AttachmentViewMode): { url: string; release(): void } | null;
 }
+export type DraftAttachmentUrlLifetime = AttachmentUrlLifetime<DraftAttachmentReference>;
+export type PublishedAttachmentUrlLifetime = AttachmentUrlLifetime<PublishedAttachmentReference>;
 
 const AttachmentUrlContext = createContext<{
   resolve: AttachmentUrlResolver;
   drafts?: DraftAttachmentUrlLifetime;
+  published?: PublishedAttachmentUrlLifetime;
 }>({ resolve: resolveAttachmentUrl });
 
-export function AttachmentUrlProvider({ resolve, drafts, children }: {
+export function AttachmentUrlProvider({ resolve, drafts, published, children }: {
   resolve: AttachmentUrlResolver;
   drafts?: DraftAttachmentUrlLifetime;
+  published?: PublishedAttachmentUrlLifetime;
   children?: ReactNode;
 }) {
-  return <AttachmentUrlContext.Provider value={{ resolve, drafts }}>{children}</AttachmentUrlContext.Provider>;
+  return <AttachmentUrlContext.Provider value={{ resolve, drafts, published }}>{children}</AttachmentUrlContext.Provider>;
 }
 
 export function useAttachmentUrlResolver(): AttachmentUrlResolver {
   return useContext(AttachmentUrlContext).resolve;
 }
 
-/** Production keeps synchronous native URLs (including SSR). The preview's
- * optional draft lifetime allocates only on commit and releases when the
- * final displayed reference disappears. A second consumer owns its own lease. */
+/** Production keeps synchronous native URLs (including SSR). Optional preview
+ * lifetimes acquire only on commit, with a separate lease per consumer. */
 export function useAttachmentUrl(reference: AttachmentReference | null, mode: AttachmentViewMode): string | null {
-  const { resolve, drafts } = useContext(AttachmentUrlContext);
-  const draft = reference?.kind === "draft" && drafts ? reference : null;
-  const key = draft ? JSON.stringify(draft) : null;
-  const available = !!draft && drafts!.available(draft);
+  const { resolve, drafts, published } = useContext(AttachmentUrlContext);
+  const managed = reference?.kind === "draft" ? !!drafts : reference?.kind === "published" && !!published;
+  const key = managed ? JSON.stringify(reference) : null;
+  const available = reference?.kind === "draft" ? drafts?.available(reference)
+    : reference?.kind === "published" ? published?.available(reference) : false;
   const [leased, setLeased] = useState<{ key: string; mode: AttachmentViewMode; url: string | null } | null>(null);
   useLayoutEffect(() => {
-    if (!draft || !key || !available || !drafts) return;
-    const lease = drafts.acquire(draft, mode);
+    if (!reference || !key || !available) return;
+    const lease = reference.kind === "draft" ? drafts?.acquire(reference, mode) : published?.acquire(reference, mode);
     setLeased({ key, mode, url: lease?.url ?? null });
     return () => lease?.release();
-  }, [drafts, key, mode, available]);
-  if (draft) return available && leased?.key === key && leased.mode === mode ? leased.url : null;
+  }, [drafts, published, key, mode, available]);
+  if (managed) return available && leased?.key === key && leased.mode === mode ? leased.url : null;
   return reference ? resolve(reference, mode) : null;
 }
