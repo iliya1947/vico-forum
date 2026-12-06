@@ -101,19 +101,30 @@ It contains all nine findings with symptom, required behavior, proven same-class
 
 ## Current gate
 
-The unified correction package is **prepared but not assigned**.
+**Lena READY — unified correction of all 9 current-task findings in PR #373 from exact `9206ffe586479c1149f4409e4222490507a78136`.**
 
-No implementer is READY until explicit developer continuation.
+Canonical assignment:
+`stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`
 
-Do **not** run coordinator CI, Chromium/browser acceptance, independent review, merge, deploy or P6 on the current faulty head.
+Required delivery:
 
-After one corrected stable head:
+1. correct **R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01 and R13-F01 as one package**;
+2. preserve the package's same-class scope and explicit future-scope exclusions;
+3. add/update regression evidence capable of rejecting the reviewed faulty head for every finding;
+4. complete the full author self-check for the whole package, not one finding at a time;
+5. return one stable exact #373 head and one complete handoff to Mira.
 
-1. implementer self-check;
-2. Mira corrected-head blast-radius/source review under current AGENTS.md;
-3. coordinator SOURCE PASS is required before independent whole-feature review;
+No intermediate defect-by-defect handoff is accepted. If a real technical blocker or required plan redesign appears, Lena records the blocker and returns HOLD rather than silently narrowing the package.
+
+Do **not** run coordinator CI, Chromium/browser acceptance, independent review, merge, deploy or P6 during implementation/self-check. Those remain later gates owned by Mira.
+
+After Lena's complete handoff:
+
+1. Lena STOP;
+2. Mira performs corrected-head diff/blast-radius/source review under current AGENTS.md;
+3. coordinator SOURCE PASS is required before an independent whole-feature reviewer is assigned;
 4. independent PASS on the same exact head is required before Mira launches applicable CI/browser/connected acceptance;
 5. only fresh gate PASS can lead to owner merge decision;
 6. P6 Pages smoke and docs closeout remain post-merge.
 
-Lena STOP. Leva STOP. Ada STOP. Mark STOP.
+**Lena READY. Leva STOP. Ada STOP. Mark STOP.**
