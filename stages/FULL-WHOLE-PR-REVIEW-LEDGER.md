@@ -1204,7 +1204,7 @@ P11 same-class extension for **P10-F01**:
 2. `preflight.server.ts` sends arbitrary exceptions from preparation execution and projection revalidation through that same classifier.
 3. `overview-ingress.server.ts` catches any non-denial exception during protected result revalidation and returns `unavailable/result-revalidation-unavailable`.
 4. `hyperdrive-private-visibility-queue.ts` converts every non-forbidden source failure to `HiddenQueueUnavailableError`.
-5. `hyperdrive-owner-profile.ts` converts every source failure to `OwnerProfileUnavailableError`; the control classifier then publishes ordinary `unavailable`.
+5. `hyperdrive-owner-profile.ts` itself classifies only explicit PostgreSQL availability/connection/query-timeout causes and rethrows unexpected errors. Those rethrown unexpected errors are nevertheless converted to ordinary `unavailable` later by the common control `classifyReadFailure`; the adapter itself is not a broad classifier.
 6. P10's Files/Localization/Integrations monitor adapters remain the same class where schema/privilege/type SQLSTATEs are explicitly treated as availability.
 7. No second independent error-classification defect family was found; these are manifestations of the already-open P10-F01 root contract violation (DB-015 / AUTH-016 / SEC-013).
 
