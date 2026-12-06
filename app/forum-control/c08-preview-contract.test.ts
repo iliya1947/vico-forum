@@ -10,7 +10,7 @@ import { forumControlScopes } from "./write-tool-contract";
 
 const measureId = "10000000-0000-4000-8000-000000000001";
 const appealId = "10000000-0000-4000-8000-000000000002";
-function fixture() {
+function fixture(issuerFloor: 1 | 2 | 3 = 1, expiry: string | null = null) {
   const grant: ForumControlGrant = { id: "grant", userId: "owner", sessionId: "session", clientId: "client",
     issuer: "https://example.test", resource: "https://example.test/mcp", repositoryId: "repo",
     scopes: [forumControlScopes.read], revokedAt: null };
@@ -28,8 +28,8 @@ function fixture() {
     },
     accountPreparation: async (_actor: string, op: string) => ({ accountCommand: true, revision: "1",
       facts: canonicalJson(op === "create_custom_role" ? { slugExists: false } : {
-        target: { id: "member", active: true }, measure: { id: measureId, version: 1, issuerFloor: 1,
-          restrictions: ["replies.create"], expiresAt: null, appeals: [{ id: appealId, status: "pending" }] },
+        target: { id: "member", active: true }, measure: { id: measureId, version: 1, issuerFloor,
+          restrictions: ["replies.create"], expiresAt: expiry, appeals: [{ id: appealId, status: "pending" }] },
       }) }),
   } as unknown as ReturnType<typeof createCanonicalReads>;
   const call = createPreflight(reads, "fixture-secret");
@@ -73,18 +73,52 @@ describe("C08 public creation and consequence previews", () => {
     expect(changed.result.consequences).toEqual([expect.stringContaining("Moves the existing section")]);
   });
 
-  it("explains the floor only for substantive change paths without exposing private facts", async () => {
-    const { invoke } = fixture();
-    const matches = expect.arrayContaining([expect.stringContaining("Owner-level authority")]);
+  it.each([
+    [1, "from administrative-level authority to Owner-level authority"],
+    [2, "from privileged administrative authority to Owner-level authority"],
+    [3, "minimum issuer authority stays at Owner-level authority"],
+  ] as const)("shows the concrete minimum issuer-authority effect from floor %s", async (floor, expected) => {
+    const { invoke } = fixture(floor);
+    const matches = expect.arrayContaining([expect.stringContaining(expected)]);
     const change = await invoke("inspect_change_measure", { measureId, restrictions: ["topics.create"], expiresAt: null, reason: "Review" });
     expect(change.result.consequences).toEqual(matches);
     expect(JSON.stringify(change.result.preconditions)).not.toContain("issuerFloor");
+    expect(JSON.stringify(change.result.consequences)).not.toContain("member");
     const base = { measureId, appealId, explanation: "Review", expiresAt: null };
     const substantive = await invoke("inspect_resolve_measure_appeal", { ...base, outcome: "accepted", remedy: "change", restrictions: ["topics.create"] });
     expect(substantive.result.consequences).toEqual(matches);
     for (const choice of [{ outcome: "accepted", remedy: "lift" }, { outcome: "rejected", remedy: null }]) {
       const appeal = await invoke("inspect_resolve_measure_appeal", { ...base, ...choice, restrictions: null });
-      expect(appeal.result.consequences).not.toEqual(matches);
+      expect(appeal.result.consequences).not.toEqual(expect.arrayContaining([expect.stringContaining("issuer authority")]));
     }
+  });
+
+  it("explains a native no-op after normalizing equivalent expiry values", async () => {
+    const { invoke } = fixture(2, "2032-12-01T10:00:00.000Z");
+    const preview = await invoke("inspect_change_measure", { measureId, restrictions: ["replies.create"],
+      expiresAt: "2032-12-01T12:00:00+02:00", reason: "Review" });
+    expect(preview.result.consequences).toEqual(expect.arrayContaining([
+      expect.stringContaining("no-op: the minimum issuer authority stays at privileged administrative authority"),
+    ]));
+  });
+
+  it("forecasts the second same-measure step against the earlier planned configuration", async () => {
+    const { invoke } = fixture(1);
+    const command = { measureId, restrictions: ["topics.create"], expiresAt: null };
+    const first = await invoke("inspect_change_measure", { ...command, reason: "First explanation" });
+    const second = await invoke("inspect_change_measure", { ...command, reason: "Second explanation" });
+    const prepared = await invoke("prepare_task", { mode: "compound", targets: [{
+      steps: [first.result.inspectionId, second.result.inspectionId],
+    }] });
+    expect(prepared.result.targets).toEqual([expect.objectContaining({ steps: [
+      expect.objectContaining({ consequences: expect.arrayContaining([
+        expect.stringContaining("from administrative-level authority to Owner-level authority"),
+      ]) }),
+      expect.objectContaining({ after: [0], consequences: expect.arrayContaining([
+        expect.stringContaining("If the earlier steps for this measure commit, the restrictions and expiry already match"),
+        expect.stringContaining("no-op: the minimum issuer authority stays at Owner-level authority"),
+      ]) }),
+    ] })]);
+    expect((await invoke("read_task_status", { taskId: prepared.result.taskId })).result).toEqual(prepared.result);
   });
 });

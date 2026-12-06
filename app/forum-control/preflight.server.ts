@@ -2,7 +2,7 @@ import { isComplaintWriteTool, normalizeComplaintArguments } from "../../db/comp
 import { normalizeForumInspectionArguments } from "./forum-inspection-arguments.server";
 import { complaintDependencies, complaintTarget, publicComplaintPreconditions } from "./complaint-command.server";
 import { isAccountWriteTool, normalizeAccountInspectionArguments, type PlannedAccountCreation } from "../../db/account-command";
-import { accountDependencies, accountTarget, publicAccountPreconditions } from "./account-command.server";
+import { accountDependencies, accountTarget, createMeasureAuthorityPreview, publicAccountPreconditions } from "./account-command.server";
 import type { PermissionKey } from "../authorization/catalog";
 import { ForumStateConflictError, type HelpSolutionModerationStatus, type HelpSignalResolution } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
@@ -63,17 +63,16 @@ function capture(kind: string, id: string, values: Record<string, string | numbe
   return { target: { kind, id }, preconditions: Object.entries(values).flatMap(([name, value]) =>
     value === undefined ? [] : [{ name, value }]), consequences, dependencies };
 }
-function publicStep(step: Step, usesPlannedComplaintWeights = false) {
+function publicStep(step: Step, usesPlannedComplaintWeights = false, measurePreview = createMeasureAuthorityPreview()) {
   const { inspectionId, op, args, summary, observedAt, target, preconditions, consequences, after } = step;
   const creation = op === "create_category" || op === "create_section" || op === "create_custom_role";
   const previewTarget = creation ? { ...target, kind: attemptedTargetKind(op) } : target;
+  const measureConsequence = measurePreview(step);
   const previewConsequences = creation
     ? [...consequences, "The target identifies the collection, parent, or requested slug; the new resource ID is issued only when the creation commits."]
     : op === "reparent_section" && preconditions.some(c => c.name === "plannedChanged" && c.value === false)
       ? ["The section is already in the selected category. No section or topics move and no move event is recorded."]
-      : op === "change_measure" || (op === "resolve_measure_appeal" && args.outcome === "accepted" && args.remedy === "change")
-        ? [...consequences, "A substantive change makes Owner-level authority necessary for future management of this measure, if not already required. An unchanged measure does not raise that requirement."]
-        : consequences;
+      : measureConsequence ? [...consequences, measureConsequence] : consequences;
   return { inspectionId, op, args, summary, observedAt, target: previewTarget,
     preconditions: isAccountWriteTool(op) ? publicAccountPreconditions(step, op) : isComplaintWriteTool(op) ? publicComplaintPreconditions(step, op, usesPlannedComplaintWeights) :
       op === "set_best_answer" || op === "set_topic_solved"
@@ -301,10 +300,11 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
     // Validate every target before issuing even the first page or usable
     // taskId. Bound both the stored and the actual public target projection.
     const projections = manifest.targets.map(target => {
+      const measurePreview = createMeasureAuthorityPreview();
       const steps = target.steps.map(step => {
         const usesPlannedComplaintWeights = step.op === "set_complaint_priority_override" && step.args.priority === null &&
           step.after?.some(index => target.steps[index]?.op === "set_complaint_priority_weights") === true;
-        return publicStep(step, usesPlannedComplaintWeights);
+        return publicStep(step, usesPlannedComplaintWeights, measurePreview);
       });
       const projected = { targetIndex: target.targetIndex, steps };
       const bytes = Math.max(new TextEncoder().encode(JSON.stringify(target)).byteLength,
