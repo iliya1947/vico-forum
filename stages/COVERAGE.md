@@ -433,49 +433,49 @@
 
 ### Команды записи (43)
 
-- [ ] OW01 `pin_topic`
-- [ ] OW02 `unpin_topic`
-- [ ] OW03 `close_topic`
-- [ ] OW04 `reopen_topic`
-- [ ] OW05 `set_topic_solved`
-- [ ] OW06 `set_best_answer`
-- [ ] OW07 `correct_topic_title_locale`
-- [ ] OW08 `correct_post_locale`
-- [ ] OW09 `hide_topic`
-- [ ] OW10 `restore_topic`
-- [ ] OW11 `hide_post`
-- [ ] OW12 `restore_post`
-- [ ] OW13 `set_help_solution_moderation`
-- [ ] OW14 `confirm_help_duplicate`
-- [ ] OW15 `remove_help_duplicate`
-- [ ] OW16 `resolve_help_signal`
-- [ ] OW17 `resolve_help_duplicate_appeal`
-- [ ] OW18 `create_category`
-- [ ] OW19 `rename_category`
-- [ ] OW20 `reorder_category`
-- [ ] OW21 `create_section`
-- [ ] OW22 `rename_section`
-- [ ] OW23 `reorder_section`
-- [ ] OW24 `reparent_section`
-- [ ] OW25 `move_topic`
-- [ ] OW26 `create_custom_role`
-- [ ] OW27 `rename_custom_role`
-- [ ] OW28 `delete_custom_role`
-- [ ] OW29 `replace_role_grants`
-- [ ] OW30 `assign_user_role`
-- [ ] OW31 `set_user_permission_override`
-- [ ] OW32 `create_measure`
-- [ ] OW33 `change_measure`
-- [ ] OW34 `lift_measure`
-- [ ] OW35 `resolve_measure_appeal`
-- [ ] OW36 `deactivate_account`
-- [ ] OW37 `set_google_registration`
-- [ ] OW38 `set_email_registration`
-- [ ] OW39 `set_complaint_priority_override`
-- [ ] OW40 `append_complaint_note`
-- [ ] OW41 `decide_complaint`
-- [ ] OW42 `resolve_complaint_appeal`
-- [ ] OW43 `set_complaint_priority_weights`
+- [ ] OW01 `pin_topic` · Q-W.01 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L40) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW02 `unpin_topic` · Q-W.01 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L41) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW03 `close_topic` · Q-W.02 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L42) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW04 `reopen_topic` · Q-W.02 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L43) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW05 `set_topic_solved` · Q-W.03 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L44) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW06 `set_best_answer` · Q-W.03 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L45) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW07 `correct_topic_title_locale` · Q-W.06 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L46) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW08 `correct_post_locale` · Q-W.06 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L47) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW09 `hide_topic` · Q-HI.01 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L48) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW10 `restore_topic` · Q-HI.01 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L49) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW11 `hide_post` · Q-HI.01 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L50) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW12 `restore_post` · Q-HI.01 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L51) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW13 `set_help_solution_moderation` · Q-W.04 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L52) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW14 `confirm_help_duplicate` · Q-W.05 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L53) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW15 `remove_help_duplicate` · Q-W.05, Q-HI.23 (ветви без/с терминальным решением) · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L54) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW16 `resolve_help_signal` · Q-HI.23 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L55) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW17 `resolve_help_duplicate_appeal` · Q-HI.23 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L56) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW18 `create_category` · Q-HI.02 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L57) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW19 `rename_category` · Q-W.07 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L58) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW20 `reorder_category` · Q-W.07 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L59) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW21 `create_section` · Q-HI.02 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L60) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW22 `rename_section` · Q-W.08 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L61) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW23 `reorder_section` · Q-W.08 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L62) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW24 `reparent_section` · Q-HI.03 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L63) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW25 `move_topic` · Q-W.09 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L64) · кандидат нативного пути: N04/N09 + нативный адаптер семейства.
+- [ ] OW26 `create_custom_role` · Q-HI.05 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L65) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW27 `rename_custom_role` · Q-HI.05 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L66) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW28 `delete_custom_role` · Q-HI.05 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L67) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW29 `replace_role_grants` · Q-HI.06 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L68) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW30 `assign_user_role` · Q-HI.07 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L69) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW31 `set_user_permission_override` · Q-HI.08 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L70) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW32 `create_measure` · Q-HI.10 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L71) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW33 `change_measure` · Q-HI.11 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L72) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW34 `lift_measure` · Q-HI.12 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L73) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW35 `resolve_measure_appeal` · Q-HI.13 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L74) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW36 `deactivate_account` · Q-HI.14 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L75) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW37 `set_google_registration` · Q-HI.16 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L76) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW38 `set_email_registration` · Q-HI.17 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L77) · кандидат нативного пути: A05/A10 + нативный адаптер семейства.
+- [ ] OW39 `set_complaint_priority_override` · Q-W.10 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L78) · кандидат нативного пути: C01/C02 + C07.
+- [ ] OW40 `append_complaint_note` · Q-HI.19 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L79) · кандидат нативного пути: C01/C02 + C07.
+- [ ] OW41 `decide_complaint` · Q-HI.20 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L80) · кандидат нативного пути: C01/C02 + C07.
+- [ ] OW42 `resolve_complaint_appeal` · Q-HI.21 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L81) · кандидат нативного пути: C01/C02 + C07.
+- [ ] OW43 `set_complaint_priority_weights` · Q-HI.22 · [M05](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L82) · кандидат нативного пути: C01/C02 + C07.
 
 ### Подготовка и статусы (3)
 
@@ -1004,6 +1004,12 @@
 | Account adapters: оба новых исходника | [Connected adapter 1–287](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/account-command.server.ts#L1-L287) и [native db/account-command 1–256](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/db/account-command.ts#L1-L256) прочитаны до конца. Для 13 зарегистрированных writes прослежены admission → private facts → canonical writer → текущий effect/replay projection; [request store caller](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/request-store.server.ts#L1446-L1482). | Для отдельных потребителей/обходных путей остаётся карта E, runtime не запускался. Дескриптор отделяет подтверждение владельца, но [wire args](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L15-L36) не несут независимого свидетельства разговора: не утверждать, что сервер доказал отдельное человеческое подтверждение. Норма Q11 остаётся открытой. |
 | Complaint adapters: оба новых исходника | [Connected adapter 1–139](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/complaint-command.server.ts#L1-L139) и [native db/complaint-command 1–145](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/db/complaint-command.ts#L1-L145) прочитаны поблочно: exact selector/facts, Case/Appeal gate, нативное сохранение, consumed receipt/causal rebase. Матрица ещё раз проверила 5 writes и 12 reads, различая запрет, stale и bounded projection. | Это трассы выбранных production-маршрутов, не runtime/тесты и не весь shared store или UI. Обратные точки и открытые ветки остаются в E. |
 | Migration/config | 0079–0085: все 145 добавленных колонок по исходной сверке имён/типов/nullability (110/16/6/2/5/1/5), правки ключей и FK, непрерывные snapshot/journal. [Последняя миграция](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/drizzle/0085_forum_control_reserve_budget.sql#L1-L9) и [default runtime](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/workers/app.ts#L214-L251) раздельны. Полные config reads: package/lock только pin optional provider; TS roots/exclusions, без исполнения или открытия указанных там отложенных файлов. | Runtime apply/hash, все DB constraints и реальные ACL не следуют из полного чтения SQL/config. Source-level release gap 0084/0020 остаётся открытым. |
+
+### V-W-01 — двусторонняя карта допустимых записей, не зачёт поведения
+
+Все **29** конкретных write-строк из Q-W/Q-HI представлены хотя бы одной операцией M05; четыре заголовка семейств (Q-HI.04/.09/.15/.18) не посчитаны самостоятельными действиями. Все **43** имени из исходного реестра M05 совпадают с O и имеют нормативную привязку прямо в строке OW; группы раскрыты до отдельных команд, а варианты режима/параметра не считаются отдельным именем. Проверена идентичность имён и двусторонняя родительская классификация, **не** все достижимые ветки, критерии приёмки или полномочия. OI, ветви и негативный объём Q-OUT остаются к отдельному доказательству.
+
+**Стык OW15:** одно и то же удаление Help-связи относится к Q-W.05 без терминального эффекта и к Q-HI.23 с эффектом (см. [проверку сохранённого состояния](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/db/forum-repository.ts#L1513-L1522) и [нативную запись результата](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/db/forum-repository.ts#L1641-L1660)). В исходнике наличие ID апелляции включено в сравниваемое состояние, а найденная ожидающая апелляция может получить persisted `accepted` вместе с удалением связи. Обе ветки остаются отдельными строками дальнейшего доказательства: связать предварительно показанную апелляцию/отношение/исход с фактической квитанцией и объяснением, а не считать всю команду обычной или автоматически засчитывать public preview.
 
 ### V-P-01 — статическая сверка миграций, снимков и манифеста
 
