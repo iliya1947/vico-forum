@@ -19,8 +19,9 @@ R3 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R3.md`.
 R4 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R4.md`.
 R5 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R5.md`.
 R6 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R6.md`.
+R7 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R7.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. STOP before R7.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. STOP before R8.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -80,7 +81,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R6 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R6 freshly checked runtime lifecycle/isolation/controller: bootstrap ordering, transport ownership/remount, generation fencing, request/timer/subscription/Object URL cleanup, Reset, actor/scenario/locale/theme/viewport, iframe origin/source boundary, stale private state and preview-owned persistence. It confirmed one current-task defect class: **R6-F01** — React Router ScrollRestoration persists `vico-preview-scroll-positions` in sessionStorage, but Reset/dispose does not remove this preview-specific key, contrary to PLAN §12. Same-class persistent-state census found no second current preview-specific key requiring cleanup. No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed and remains behind the later independent-review gate. Next block is **R7 — fixture database, identity and consistency**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
+R0–R7 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`. R7 freshly reconciled the complete fixture domains and their projections: identities/sessions/auth methods, RBAC/Owner, forum/revisions/Help/personal state, settings/privacy, measures, complaints/evidence/history, localization/translations, attachments and Owner monitoring. Referential integrity, stable IDs, cross-reader identity, public/private/Owner separation, actor-switch ownership, reference clock, pagination/cardinality, scenario overlays and transient-state boundaries were all checked. The shipped 27-user baseline exercises the real 25+2 Admin Users cursor path. **R7 current-task findings: 0 / PASS.** The open findings from the new review remain **R4-F01, R5-F01, R5-F02 and R6-F01**. No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed and remains behind the later independent-review gate. Next block is **R8 — capability/context inventory**, but it must not start until the developer explicitly continues. Previous B1–B13 do not satisfy any R-block; they are only historical pointers to classes that must be checked again. No correction handoff until all R0–R18 are completed and the final defect package is established. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
