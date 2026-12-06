@@ -76,10 +76,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P8-OAUTH | Тая | Better Auth integration and optional OAuth/OIDC endpoints/claims | READY |
-| P8-GRANT | Марта | Server-side grant ownership, persistence/mint/refresh/revoke | READY |
-| P8-SESSION | Ива | Native session replace/sign-out/lifecycle + Actor AccountState servicing | READY |
-| P8-ADMISSION | Кира | Fresh write/read/recovery/status admission and live permission boundaries | READY |
-| P8-PRIVATE | Руна | Authority-related output/minimization, typed binding and credential handling | READY |
-| P8-EVID | Сёма | Exact source evidence for scope, revoke, binding, existing native regressions | READY |
-| P8-SYNTHESIS | Нора | Independent end-to-end roots, deployment limits and static verdict | ACTIVE |
+| P8-OAUTH | Тая | Better Auth integration and optional OAuth/OIDC endpoints/claims | VERIFIED source |
+| P8-GRANT | Марта | Server-side grant ownership, persistence/mint/refresh/revoke | VERIFIED source |
+| P8-SESSION | Ива | Native session replace/sign-out/lifecycle + Actor AccountState servicing | VERIFIED source |
+| P8-ADMISSION | Кира | Fresh write/read/recovery/status admission and live permission boundaries | VERIFIED source |
+| P8-PRIVATE | Руна | Authority-related output/minimization, typed binding and credential handling | VERIFIED source |
+| P8-EVID | Сёма | Exact source evidence for scope, revoke, binding, existing native regressions | VERIFIED source |
+| P8-SYNTHESIS | Нора | Independent end-to-end roots, deployment limits and static verdict | VERIFIED source with qualifications |
+
+# P9 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P9-IN | Кира | Raw webhook authenticity and closed inbound envelope/allowlist | READY |
+| P9-OUT | Марта | Outbound private App comments, receipt verification and lost-response search | READY |
+| P9-RECOVERY | Тая | Optional Actions/OIDC/reservation/runner scope and callback evidence | READY |
+| P9-PRIV | Руна | Payload/log/data minimization and repository/App configuration isolation | READY |
+| P9-RACE | Ива | Register-first, one claim, race/duplicate and receipt/public readability | READY |
+| P9-EVID | Сёма | Exact authored GitHub/Actions defensive test-source coverage | READY |
+| P9-SYNTHESIS | Нора | Independent proof and qualified verdict | ACTIVE |
