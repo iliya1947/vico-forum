@@ -14,6 +14,8 @@
 | Понять, почему требование в scope и где его проверять | [R1: итог](R1-RESULT.md), [реестр](REQUIREMENTS.md), [предметные дополнения](DOMAIN-REQUIREMENTS.md), [перекрёстная карта](R1-CROSSWALK.md) |
 | Найти исполнителя, свой набор путей и ожидаемое доказательство по R2 | [Рабочая карта R2](R2-WORKBOARD.md) и [реестр путей R2](R2-CLASSIFICATION.md) |
 | Найти исходные маршруты и группу R3 | [R3: полное дерево и назначения](R3-ROUTES.md) |
+| Проверить публичные, личные, Help, Editor и locale цепочки | [R10: итог](R10-RESULT.md) и [карта контролов](R10-PUBLIC.md) |
+| Вложения и native resources | [R11: рабочая матрица](R11-ATTACHMENTS.md) |
 | Восстановить личный контекст | [Искра](../../agents/iskra.md), [Вереск](../../agents/veresk.md), [Руна](../../agents/runa.md), [Север](../../agents/sever.md), [Такт](../../agents/takt.md), [Сито](../../agents/sito.md), [Клён](../../agents/klen.md) |
 
 ## Куда писать результат

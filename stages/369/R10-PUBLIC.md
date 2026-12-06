@@ -1,6 +1,6 @@
 Этот файл хранит начальный scope R10: публичный форум, Help, editor, personal и locale.
 
-# R10 — в работе
+# R10 — рабочая карта
 
 На exact #373 `9206ffe586479c1149f4409e4222490507a78136` собрать полные текущие route/control chains: home/category/section/topic/profile, filters/discovery/search, Help states, personal edits/Watch/Bookmark/Mute/Block/notification/read state, editor tools and safe attachments display, locales/content translation and real pending/errors/success. Отдельно сверить scope vs product placeholders, actual shipped fault paths and no-data. Не считать предыдущие R stages этой проверкой; no CI/acceptance/fixes.
 
@@ -53,4 +53,4 @@ Matched 35 files with UI/control/fetcher/submit source signals across `app/forum
 3. **R10-F03: Notifications не показывает результат ошибки своего собственного POST.** Canonical `routes/notifications.tsx:63–105` returns typed mutation results for denied/invalid/unavailable; default screen L108–111 reads only loader, and `forum/views.tsx:384–468` renders real Form but no matching pending status or typed error feedback. This is not false evidence of a duplicate write: receipt timestamp and safe redirects are separate. Criterion: actual form pending/typed error recognized and displayed, existing success redirects/idempotent read not replaced by mock or blanket blocker.
 4. **Falsified suspicion, no authority finding:** `actions.server.ts:368–369` executes editorIdentityGuard before markTopicRead L403–409; stale expected actor is checked by shared `mutations.server.ts:110–115`. Keep source/test discussion of revalidation, but don't count an alleged missing server actor guard.
 
-R10 remains open until the six complete matrix reports resolve all required current controls and scopes. R11 not begun. CI, full runtime and fixes not performed.
+Шесть контуров сведены в [результат R10](R10-RESULT.md). CI, full runtime and fixes not performed.
