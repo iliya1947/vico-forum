@@ -6,11 +6,14 @@ import {
   ComplaintForbiddenError, ComplaintInputError, complaintId, complaintOutcome,
   COMPLAINT_REASONS, complaintReason, complaintText, type ComplaintTarget,
 } from "./complaints-domain";
-import { DrizzleComplaintsRepository, type AppealComplaint, type DecideComplaint, type ResolveComplaintAppeal, type SubmitComplaint } from "./complaints-repository";
+import type { DrizzleComplaintsRepository, AppealComplaint, DecideComplaint, ResolveComplaintAppeal, SubmitComplaint } from "./complaints-repository";
 
-/** Server-only entry point; each call checks fresh effective permissions, not role names. */
+/** Structural persistence boundary; no SQL constructor is needed by the application service. */
+export type ComplaintsRepositoryPort = Pick<DrizzleComplaintsRepository, keyof DrizzleComplaintsRepository>;
+
+/** Application entry point; each call checks fresh effective permissions, not role names. */
 export class ComplaintsService {
-  constructor(private readonly repository: DrizzleComplaintsRepository, private readonly authorization: AuthorizationCapability) {}
+  constructor(private readonly repository: ComplaintsRepositoryPort, private readonly authorization: AuthorizationCapability) {}
   private async require(actor: string, key: PermissionKey) {
     complaintId(actor);
     if (!(await this.authorization.forUser(actor).has(key))) throw new ComplaintForbiddenError("complaint permission denied");

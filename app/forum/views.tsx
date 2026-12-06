@@ -12,6 +12,7 @@ import {MessageQuickActions} from "../admin/message-quick-actions";
 import { hiddenInspectionPath } from "../admin/visibility-queue-path";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { ForumAttachmentDisplay } from "./attachment-presentation";
+import { publishedAttachmentReference } from "./attachment-url";
 import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
@@ -72,6 +73,7 @@ import {
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
 import { attributedQuoteMarkdown } from "./quote-markdown";
+import { browserAddress } from "../browser-address";
 
 export function HomeView({
   locale,
@@ -2557,8 +2559,8 @@ export function TopicView({
 
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-      const topicUrl = new URL(forumTopicPath(locale, topic.id), window.location.origin);
-      const permanentUrl = `${topicUrl.origin}${topicUrl.pathname}#post-${encodeURIComponent(postId)}`;
+      const path = forumTopicPath(locale, topic.id) + "#post-" + encodeURIComponent(postId);
+      const permanentUrl = new URL(browserAddress().href(path), window.location.origin).href;
       await navigator.clipboard.writeText(permanentUrl);
       if (requestId === messageLinkRequestId.current) {
         setMessageLinkFeedback({ postId, state: "copied" });
@@ -3022,7 +3024,7 @@ export function TopicView({
                     >
                       <ForumInlineAttachmentProvider attachments={(post.attachments ?? []).map((attachment) => ({
                         ...attachment,
-                        url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
+                        reference: publishedAttachmentReference(post.id, attachment.id),
                       }))}>
                         <PostBodyContent presentation={recoveredPost?.id === post.id ? {
                           ...postPresentation, selected: "original", content: post.body.originalContent,
@@ -3071,7 +3073,7 @@ export function TopicView({
                           disabled={isEditSubmitting}
                           existingInlineAttachments={(post.attachments ?? []).map((attachment) => ({
                             ...attachment,
-                            url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
+                            reference: publishedAttachmentReference(post.id, attachment.id),
                           }))}
                         />
                         {editBaseRevisionId !== post.body.id || completedEditOperationId ? (
@@ -3092,7 +3094,7 @@ export function TopicView({
                       <div className="topic-message-attachments" aria-label={t("editorAttachments")}>
                         {post.attachments.map((attachment) => (
                           <ForumAttachmentDisplay key={attachment.id} attachment={attachment}
-                            url={`/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`} />
+                            reference={publishedAttachmentReference(post.id, attachment.id)} />
                         ))}
                       </div>
                     ) : null}

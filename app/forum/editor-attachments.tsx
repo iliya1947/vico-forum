@@ -1,4 +1,7 @@
 import { ForumAttachmentDisplay } from "./attachment-presentation";
+import {
+  draftAttachmentReference, type PublishedAttachmentReference,
+} from "./attachment-url";
 import { useEffect, useRef, useState, type ClipboardEvent, type DragEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { UiKey } from "../localization/catalog";
@@ -22,7 +25,7 @@ type UploadEntry = {
     attachment: DraftAttachment | null;
     error: string | null;
     removeError: boolean;
-    publishedUrl: string | null;
+    publishedReference: PublishedAttachmentReference | null;
 };
 interface Props {
     ownerId: string | null;
@@ -32,7 +35,7 @@ interface Props {
     publishedEdit?: boolean;
     publishedAttachments?: readonly {
         id: string;
-        url: string;
+        reference: PublishedAttachmentReference;
         fileName: string;
         byteSize: number;
         detectedType: string;
@@ -113,7 +116,7 @@ function storedAttachment(value: unknown): DraftAttachment | null {
         verificationStatus: "type-checked",
     };
 }
-function restoredEntry(attachment: DraftAttachment, draftId: string, publishedUrl: string | null = null): UploadEntry {
+function restoredEntry(attachment: DraftAttachment, draftId: string, publishedReference: PublishedAttachmentReference | null = null): UploadEntry {
     return {
         id: attachment.id,
         draftId,
@@ -125,7 +128,7 @@ function restoredEntry(attachment: DraftAttachment, draftId: string, publishedUr
         attachment,
         error: null,
         removeError: false,
-        publishedUrl,
+        publishedReference,
     };
 }
 function likelySecretFile(name: string): boolean {
@@ -152,7 +155,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
     const removedPublishedIds = useRef(new Set<string>());
     const headers = { "X-Vico-Editor-Context": encoded(contextKey ?? ""), "X-Vico-Operation-Id": draftId };
     function initialEntries(): UploadEntry[] {
-        return publishedAttachments.map((file) => restoredEntry({ ...file, responseMime: "application/octet-stream", verificationStatus: "type-checked" }, draftId, file.url));
+        return publishedAttachments.map((file) => restoredEntry({ ...file, responseMime: "application/octet-stream", verificationStatus: "type-checked" }, draftId, file.reference));
     }
     const [initialized, setInitialized] = useState(false);
     useEffect(() => {
@@ -171,13 +174,13 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         return () => { identityRef.current = ""; for (const request of requests.values())
             request.abort(); requests.clear(); };
     }, [identity]);
-    const attachmentUrl = (entry: UploadEntry) => entry.publishedUrl
-        ?? `/api/attachments/file/${encoded(entry.id)}?operation=${encoded(entry.draftId)}&context=${encoded(contextKey ?? "")}`;
+    const attachmentReference = (entry: UploadEntry) => entry.publishedReference
+        ?? draftAttachmentReference(entry.draftId, contextKey ?? "", entry.id);
     const canAdd = !!ownerId && !!contextKey && initialized && !disabled && allowNewUploads;
     const hasUnsettled = entries.some((entry) => entry.status !== "stored");
     const blocking = !!contextKey && (!initialized || hasUnsettled);
-    const selectedIds = entries.filter((entry) => entry.status === "stored" && entry.publishedUrl === null).map((entry) => entry.id).sort();
-    const retainedAttachmentIds = entries.filter((entry) => entry.status === "stored" && entry.publishedUrl !== null).map((entry) => entry.id).sort();
+    const selectedIds = entries.filter((entry) => entry.status === "stored" && entry.publishedReference === null).map((entry) => entry.id).sort();
+    const retainedAttachmentIds = entries.filter((entry) => entry.status === "stored" && entry.publishedReference !== null).map((entry) => entry.id).sort();
     function setEntry(id: string, update: (entry: UploadEntry) => UploadEntry) {
         setEntries((current) => current.map((entry) => entry.id === id ? update(entry) : entry));
     }
@@ -198,7 +201,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
         const operation = restart ? freshOperation() : draftId;
         // An ACK-lost upload can already be published. It is retained exactly once.
         // Other uploads from a completed operation keep their File for explicit Retry.
-        setEntries(current => [...baseline, ...current.filter(entry => entry.publishedUrl === null && !publishedIds.has(entry.id))
+        setEntries(current => [...baseline, ...current.filter(entry => entry.publishedReference === null && !publishedIds.has(entry.id))
             .map(entry => entry.draftId !== operation ? { ...entry, status: "error" as const, progress: null, error: "unavailable" } : entry)]);
         return true;
     }
@@ -219,7 +222,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
             return;
         const identityAtStart = identity;
         const entry: UploadEntry = { id: stableId, draftId, fileName: namedFile.name, byteSize: namedFile.size,
-            status: "uploading", progress: 0, file: namedFile, attachment: null, error: null, removeError: false, publishedUrl: null };
+            status: "uploading", progress: 0, file: namedFile, attachment: null, error: null, removeError: false, publishedReference: null };
         if (replacing)
             setEntry(stableId, () => entry);
         else
@@ -340,7 +343,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
                   </span>) : entry.status === "stored" ? (<span>{t("editorAttachmentUploaded")}</span>) : entry.status === "removing" ? (<span>{t("editorAttachmentRemoving")}</span>) : (<span className="is-error">{t(uploadErrorKey(entry.error))}</span>)}
                 {entry.removeError ? (<span className="is-error">{t("editorAttachmentRemoveError")}</span>) : null}
               </div>
-              {entry.status === "stored" && entry.attachment && contextKey ? (<ForumAttachmentDisplay attachment={entry.attachment} url={attachmentUrl(entry)} deferImage compact/>) : null}
+              {entry.status === "stored" && entry.attachment && contextKey ? (<ForumAttachmentDisplay attachment={entry.attachment} reference={attachmentReference(entry)} deferImage compact/>) : null}
               <div className="markdown-editor-attachment-actions">
                 {entry.status === "error" ? (<button type="button" disabled={disabled || !allowNewUploads} onClick={() => retry(entry)}>
                     {t("editorAttachmentRetry")}
@@ -373,7 +376,7 @@ export function useEditorAttachments({ ownerId, contextKey, disabled, allowNewUp
             fileName: entry.fileName,
             byteSize: entry.byteSize,
             detectedType: entry.attachment!.detectedType,
-            url: attachmentUrl(entry),
+            reference: attachmentReference(entry),
         })),
         controls,
         details,
