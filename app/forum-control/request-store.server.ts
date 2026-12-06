@@ -1230,16 +1230,29 @@ export class PostgresOverviewRequests {
    * dispatch ACK spends this reservation; never dispatch it again. */
   async reserveRecovery(id: string, expected: ForumControlGrant, commentId: string, dailyLimit: number): Promise<boolean> {
     if (!validCommentId(commentId)) return false;
-    return await this.withRequest(id, expected, async row => {
-      if (isTaskProgressObservation(row) || row.expired || row.startedAt || row.finishedAt) return false;
-      // Use the same authoritative clock as created_at/TTL and the budget
-      // window, after acquiring the request lock. Worker clock skew is irrelevant.
-      const reserved = (await this.db.query<{ recovery_reserved_at: Date | null; grace_elapsed: boolean }>(
-        "select recovery_reserved_at,created_at<=clock_timestamp()-interval '2 seconds' as grace_elapsed from forum_control_request where id=$1", [row.id])).rows[0];
-      if (!reserved?.grace_elapsed || reserved.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
-      await this.db.query("update forum_control_request set recovery_reserved_at=clock_timestamp(),recovery_comment_id=$2 where id=$1", [row.id, commentId]);
-      return true;
-    }, true) ?? false;
+    const notReserved = new Error("Forum control request no longer eligible for recovery reservation");
+    try {
+      return await this.withRequest(id, expected, async row => {
+        if (isTaskProgressObservation(row) || row.expired || row.startedAt || row.finishedAt) return false;
+        // Use the authoritative database clock, after acquiring the request lock.
+        const reserved = (await this.db.query<{ recovery_reserved_at: Date | null; grace_elapsed: boolean }>(
+          "select recovery_reserved_at,created_at<=clock_timestamp()-interval '2 seconds' as grace_elapsed from forum_control_request where id=$1", [row.id])).rows[0];
+        if (!reserved?.grace_elapsed || reserved.recovery_reserved_at || !await debitControlBudget(this.db, "recovery", dailyLimit)) return false;
+        // The debit may have waited on the account-window row. Stamp and test
+        // the same fresh instant at the write, not the pre-debit snapshot.
+        const written = await this.db.query("with recovery_clock as materialized (select clock_timestamp() as observed_at) " +
+          "update forum_control_request set recovery_reserved_at=recovery_clock.observed_at,recovery_comment_id=$2 " +
+          "from recovery_clock where id=$1 and recovery_reserved_at is null and started_at is null and finished_at is null " +
+          "and expires_at>recovery_clock.observed_at returning id", [row.id, commentId]);
+        if (written.rowCount !== 1) throw notReserved;
+        return true;
+      }, true) ?? false;
+    } catch (error) {
+      // The transaction rethrows the same error only after proven rollback
+      // of the provisional debit. Do not suppress uncertain rollback/commit.
+      if (error === notReserved) return false;
+      throw error;
+    }
   }
 
   /** OIDC proves the runner; only a prior owner-bound reservation and an
@@ -1251,8 +1264,15 @@ export class PostgresOverviewRequests {
       const reservation = (await this.db.query("select recovery_reserved_at,recovery_comment_id from forum_control_request where id=$1", [row.id])).rows[0];
       if (isTaskProgressObservation(row) || !reservation?.recovery_reserved_at || reservation.recovery_comment_id !== delivery.commentId || row.expired ||
           row.startedAt || row.finishedAt || row.requestRef !== delivery.envelope.ref) return null;
-      if (!row.acceptedAt) await this.db.query("update forum_control_request set accepted_at=clock_timestamp(),request_comment_id=$2 where id=$1", [row.id, delivery.commentId]);
-      return this.row(row.id);
+      if (!row.acceptedAt) {
+        const written = await this.db.query("with recovery_clock as materialized (select clock_timestamp() as observed_at) " +
+          "update forum_control_request set accepted_at=recovery_clock.observed_at,request_comment_id=$2 " +
+          "from recovery_clock where id=$1 and accepted_at is null and started_at is null and finished_at is null " +
+          "and expires_at>recovery_clock.observed_at returning id", [row.id, delivery.commentId]);
+        if (written.rowCount !== 1) return null;
+      }
+      const accepted = await this.row(row.id);
+      return accepted?.acceptedAt && !accepted.expired ? accepted : null;
     }, true);
   }
 
