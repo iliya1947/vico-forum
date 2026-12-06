@@ -189,6 +189,34 @@ describe("R4-03 local MCP synchronous wait budget", () => {
     expect(transport.recover).not.toHaveBeenCalled();
   });
 
+  it.each(["receipt-unavailable", "receipt-unverified"])("keeps initial %s unavailable if its status check is refused", async code => {
+    const transport = fixture();
+    transport.request.mockImplementation(async input => ({ ...pending(input.requestId, code), taskId, commandId, op: "pin_topic" }));
+    transport.status.mockRejectedValueOnce(new FixtureBudgetRefused());
+    const call = callConnectedForumControl(transport, "pin_topic", step);
+    await vi.advanceTimersByTimeAsync(200);
+    const id = transport.request.mock.calls[0][0].requestId;
+    expect(await call).toEqual({ requestId: id, taskId, commandId, op: "pin_topic", status: "unavailable", code });
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(transport.status.mock.calls).toEqual([[id]]);
+    expect(transport.recover).not.toHaveBeenCalled();
+  });
+
+  it("returns a fresh published receipt after initial checking unavailability", async () => {
+    const transport = fixture();
+    const canonicalId = "e8a018dd-8428-45d0-8a39-95a2f9bbab02";
+    const receipt = { requestId: canonicalId, taskId, commandId, op: "pin_topic", status: "committed",
+      code: "applied", changed: true, target: { kind: "topic", id: "topic" } };
+    transport.request.mockResolvedValue({ ...pending(canonicalId, "receipt-unavailable"), taskId, commandId, op: "pin_topic" });
+    transport.status.mockResolvedValue({ requestId: canonicalId, status: "committed", transport: "published", receipt });
+    const call = callConnectedForumControl(transport, "pin_topic", step);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(await call).toEqual(receipt);
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(transport.status.mock.calls).toEqual([[canonicalId]]);
+    expect(transport.recover).not.toHaveBeenCalled();
+  });
+
   it("reports a proven initial write 401 as admission denied without a command receipt", async () => {
     const transport = fixture();
     transport.request.mockImplementation(async input => { throw fixtureTransportFailure("request", input, 401); });

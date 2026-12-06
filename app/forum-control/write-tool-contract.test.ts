@@ -66,6 +66,33 @@ describe("forum control write-tool contract", () => {
       });
   });
 
+  it.each(["pin_topic", "unpin_topic", "close_topic", "reopen_topic"] as const)(
+    "maps %s committed transitions and no-ops to their native History contract",
+    name => {
+      const { outputSchema } = writeToolDescriptor(name);
+      expect(outputSchema.properties.eventId).toMatchObject({ type: "string", minLength: 36, maxLength: 36 });
+      expect(outputSchema.properties.eventId).toHaveProperty("pattern");
+      expect(outputSchema.allOf).toContainEqual({
+        if: { properties: { status: { const: "committed" } } },
+        then: { anyOf: [
+          { properties: { changed: { const: true } }, required: ["eventId"] },
+          { properties: { changed: { const: false } }, not: { required: ["eventId"] } },
+        ] },
+      });
+    },
+  );
+
+  it("does not promise notifications for non-notifying Complaint commands", () => {
+    for (const name of ["set_complaint_priority_override", "append_complaint_note", "set_complaint_priority_weights"] as const) {
+      expect(writeToolDescriptor(name).outputSchema.properties.notificationCount).toEqual({ const: 0 });
+    }
+    for (const name of ["decide_complaint", "resolve_complaint_appeal"] as const) {
+      expect(writeToolDescriptor(name).outputSchema.properties.notificationCount)
+        .toEqual({ type: "integer", minimum: 0, maximum: 2147483647 });
+    }
+    expect(writeToolDescriptor("set_complaint_priority_weights").outputSchema.properties).not.toHaveProperty("eventId");
+  });
+
   it("declares individual OAuth-protected writes with no generic executor", () => {
     expect(new Set(writeToolNames).size).toBe(writeToolNames.length);
     for (const name of writeToolNames) {

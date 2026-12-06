@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inspectionToolNames, inspectionInputSchema, isValidInspectionInput, inspectionToolDescriptor } from "./inspection-tool-contract";
+import { parseAffectedSignals } from "./pin-command.server";
 import { matchesInputSchema } from "./read-tool-contract";
 import { writeToolNames, type WriteToolName } from "./write-tool-contract";
 
@@ -82,6 +83,12 @@ describe("individual inspection contracts", () => {
       expect(inspectionToolDescriptor(op).description).toContain("more than 100 pending Help signals");
       expect(inspectionToolDescriptor(op).description).toContain("do not request confirmation or split");
     }
+  });
+
+  it("preserves all 100 affected Help IDs and rejects the 101st rather than truncating", () => {
+    const affected = Array.from({ length: 100 }, (_, index) => `pending-help-signal-${index}`);
+    expect(parseAffectedSignals(JSON.stringify(affected))).toEqual(affected);
+    expect(parseAffectedSignals(JSON.stringify([...affected, "pending-help-signal-100"]))).toBeNull();
   });
 
   it("requires the exact Help outdated reason and measure appeal remedy", () => {

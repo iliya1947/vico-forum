@@ -89,7 +89,12 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       status: denied ? "denied" : refused ? "unavailable" : "outcome-unknown",
       code: denied ? "write-admission-denied" : refused ? "request-budget-exhausted" : "transport-unavailable" };
   }
-  let retriedDelivery = false, recoveryAttempted = false, receiptStatusOnly = false;
+  let retriedDelivery = false, recoveryAttempted = false;
+  // A finished write's submit response may be pending only because receipt
+  // verification failed. Continue observing, never try to deliver it again.
+  let receiptStatusOnly = write && outcome.status === "pending" && !Object.hasOwn(outcome, "receipt") &&
+    (outcome.code === "receipt-unavailable" || outcome.code === "receipt-unverified");
+  if (receiptStatusOnly) outcome = { ...outcome, status: "unavailable" };
   const isRegistrationObserved = (value: Result) =>
     value.status === "pending" && (value.code === "registered" || value.code === "accepted");
   let registrationObservedAt: number | null = isRegistrationObserved(outcome) ? budget.elapsed() : null;

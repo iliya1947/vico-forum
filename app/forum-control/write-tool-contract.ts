@@ -120,6 +120,7 @@ function writeResultSchema(name: WriteToolName) {
   const complaintNote = name === "append_complaint_note";
   const complaintDecision = name === "decide_complaint";
   const complaintAppeal = name === "resolve_complaint_appeal";
+  const complaintWithoutNotifications = complaint && !complaintDecision && !complaintAppeal;
   const measureAppeal = name === "lift_measure" || name === "resolve_measure_appeal";
   const deactivation = name === "deactivate_account";
   const localeCorrection = name === "correct_topic_title_locale" || name === "correct_post_locale";
@@ -132,6 +133,7 @@ function writeResultSchema(name: WriteToolName) {
   const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
   const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
   const closure = name === "close_topic" || name === "reopen_topic";
+  const topicFlag = closure || name === "pin_topic" || name === "unpin_topic";
   const shape = {
     type: "object",
     additionalProperties: false,
@@ -159,8 +161,9 @@ function writeResultSchema(name: WriteToolName) {
       ...(deactivation ? { deactivatedAt: { type: "string", format: "date-time" }, retainAtLeastUntil: { type: "string", format: "date-time" } } : {}),
       ...(localeCorrection ? { revisionId: { type: "string", minLength: 1 } }
         : { version: { type: "string", pattern: complaint ? "^[1-9][0-9]{0,9}$" : "^(0|[1-9][0-9]{0,18})$" } }),
-      ...(!complaintWeights ? { eventId: complaint ? uuid : { type: "string", minLength: 1, maxLength: 2048 } } : {}),
-      ...(complaint ? { notificationCount: { type: "integer", minimum: 0, maximum: 2147483647 } } : {}),
+      ...(!complaintWeights ? { eventId: complaint || topicFlag ? uuid : { type: "string", minLength: 1, maxLength: 2048 } } : {}),
+      ...(complaint ? { notificationCount: complaintWithoutNotifications ? { const: 0 }
+        : { type: "integer", minimum: 0, maximum: 2147483647 } } : {}),
       ...(complaintNote ? { noteId: uuid } : {}),
       ...(complaintDecision ? { decisionId: uuid, decisionOutcome: { enum: ["confirmed", "not-confirmed"] } } : {}),
       ...(complaintAppeal ? { appealId: { type: "string", minLength: 1, maxLength: 200 },
@@ -204,6 +207,13 @@ function writeResultSchema(name: WriteToolName) {
     }, ...(account ? [{
       if: { properties: { status: { const: "committed" }, changed: { const: true } }, required: ["changed"] },
       then: { required: ["eventId"] },
+    }] : []), ...(topicFlag ? [{
+      // Native flag/closure no-ops do not produce History; transitions always do.
+      if: { properties: { status: { const: "committed" } } },
+      then: { anyOf: [
+        { properties: { changed: { const: true } }, required: ["eventId"] },
+        { properties: { changed: { const: false } }, not: { required: ["eventId"] } },
+      ] },
     }] : [])],
   } as const;
 }
