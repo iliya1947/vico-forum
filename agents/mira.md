@@ -187,6 +187,8 @@
 
 ## Current assignment — fresh full #399 review
 
-Новый plan: `stages/FULL-WHOLE-PR-REVIEW-PLAN.md`; ledger: `stages/FULL-WHOLE-PR-REVIEW-LEDGER.md`. **P0–P15 CLOSED / P16 NOT STARTED / HOLD** on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. P15 independently re-read 128/128 changed paths to EOF, classified 337/337 atomic requirements, closed 33/33 reverse-consumer seam groups after 46/46 unchanged non-test code/workflow consumer reads plus P13's 121/121 material test consumers, and closed 13/13 cross-boundary seams / FC01–FC19 disposition. Main drift from merge-base remains 37 commits / only `AGENTS.md` + `AGENT_LOGIC_ERRORS.md`. New P15 findings: 0.
+**P0–P16 CLOSED / AGGREGATE CORRECTION 1 ASSIGNED / HOLD.** Reviewed frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`.
 
-Fresh open set entering P16: P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01, P10-F01, P13-F01/F02/F03/F04, plus external current-stage process P14-F01. P10-D01 is documentation drift. Результатов прошлой проверки не существует; old review/finding history remains excluded until P16 aggregate freeze. No correction handoff, independent review, CI or acceptance before P16 closure. Next only after owner command: P16 aggregate qualification, then stop.
+P16 freeze: 12 current-task finding IDs — 8 product/runtime roots P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01, P10-F01; 4 test/quality P13-F01/F02/F03/F04. P13-F01/F02 are mandatory test companions, not additional product roots. P14-F01 is external current-stage exact-head process constraint only; no #399 correction because P18 has a bounded exact-head route. Future/Stage-6 correction findings = 0. P10-D01 is documentation drift.
+
+One package: `stages/FULL-WHOLE-PR-CORRECTION-1.md`, assigned to Lena under D-22. Mira does not modify implementation and does not start P17, independent review, CI or acceptance until Lena returns one stable corrected #399 head. Then next step is P17 fresh correction verification.
