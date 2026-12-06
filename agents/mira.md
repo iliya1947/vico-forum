@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0–R13 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01. STOP before R14. No whole-feature verdict yet.**
+State: **R0–R14 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01; R14 PASS. STOP before R15. No whole-feature verdict yet.**
 
 Canonical full-review plan:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`
@@ -26,6 +26,7 @@ Canonical current evidence:
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R11.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R12.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R13.md`
+- `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`
 
 Previous B1–B13 are historical artifacts only. They are not evidence for R0–R18.
 
@@ -83,8 +84,18 @@ R13:
 - every census class has representative proof except Owner Overview Refresh;
 - R13-F01 is current-task proof coverage, not future work; same-class scan found no second idle-only direct-click gap.
 
+R14:
+- changed-test audit set: 63 unit/script tests, 9 browser-harness files, 3 workflows, plus shared-seam regression suites;
+- no skip/todo/only or required conditional omission confirmed;
+- workflow guards execute real failure/success cases;
+- P2 constructed failures are unit evidence only and do not falsely count as shipped controller scenarios;
+- P3 proof census found no second idle-only control beyond R13-F01;
+- each open R4–R13 finding has a recorded faulty-head discrimination requirement for its future regression;
+- no stale/obsolete fixture or additional current test-validity defect confirmed;
+- **R14 PASS, zero new findings**.
+
 No correction handoff until **all R0–R18** are complete. No coordinator CI/Chromium yet.
 
-Next block after explicit developer continuation: **R14 — full audit of current tests and fixtures**.
+Next block after explicit developer continuation: **R15**.
 
 Lena STOP. Leva STOP. Ada STOP. Mark STOP.
