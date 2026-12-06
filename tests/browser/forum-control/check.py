@@ -2665,10 +2665,55 @@ def run():
         try:
             def monitor(area, key, field, predicate, source="web"):
                 reset_introspection_budget()
-                result = completed_tool("read_monitor_" + area, {})["result"]
+                receipt = completed_tool("read_monitor_" + area, {})
+                result = receipt["result"]
                 assert result["source"] == source and result["coverage"] in ("complete", "partial")
                 projection = result["projection"]
                 assert projection["area"] == area
+                if area in ("localization", "data", "files", "integrations"):
+                    Draft202012Validator(all_by_name["read_monitor_" + area]["outputSchema"]).validate(receipt)
+                if area in ("localization", "data"):
+                    monitors = {m["key"]: m for m in projection["monitors"]}
+                    assert len(monitors) == len(projection["monitors"])
+                    degraded = any(m["recording"] == "unavailable" for m in monitors.values())
+                    if area == "localization":
+                        assert set(monitors) == {"localization.registry", "localization.ui", "localization.content", "localization.budget"}
+                        coverage = projection["detailCoverage"]
+                        assert set(coverage) == {"locales", "bundles", "budgetWindows"}
+                        for name, detail in coverage.items():
+                            assert 0 <= detail["returnedCount"] == len(projection[name]) <= detail["nativeCount"]
+                            degraded |= detail["returnedCount"] < detail["nativeCount"]
+                        degraded |= monitors["localization.budget"]["values"]["windowsTruncated"] is True
+                        assert predicate(monitors[key]["values"][field])
+                    else:
+                        assert set(monitors) == {"data.application", "data.compatibility", "data.retention"}
+                        assert projection["compiledExpectedMigration"] and projection["deployedMigration"] == "unchecked"
+                        for item in monitors.values():
+                            summary, checks = item["summary"], item["checks"]
+                            assert summary["checks"] == len(checks)
+                            assert summary["checks"] == summary["successful"] + summary["incompatible"] + summary["unavailable"]
+                            degraded |= any(check["status"] not in ("measured", "compatible")
+                                or check["aggregateMismatch"] or check["omittedEntries"] > 0 for check in checks)
+                        assert predicate(monitors[key]["summary"][field])
+                    if degraded:
+                        assert result["coverage"] == "partial"
+                    return
+
+                if area in ("files", "integrations"):
+                    slots = projection["storageSamples"]
+                    assert set(slots) == {
+                        "storage:" + operation + ":" + outcome
+                        for operation in ("reserve", "put", "get", "delete", "listReservations")
+                        for outcome in ("returned", "declined", "threw")
+                        if outcome != "declined" or operation in ("reserve", "put", "get")
+                    }
+                    for scope, sample in slots.items():
+                        if sample is not None:
+                            _, operation, outcome = scope.split(":")
+                            assert set(sample) == {"id", "observedAt", "ageMs", "value"}
+                            assert set(sample["value"]) == {"operation", "resultClass", "category", "phase", "callReturnedAt", "durationMs"}
+                            assert sample["value"]["operation"] == operation and sample["value"]["resultClass"] == outcome
+
                 values = {m["path"]: m["value"] for m in projection["measures"]}
                 if key == "background.translation":
                     assert values[area + ".monitorKey"] == key

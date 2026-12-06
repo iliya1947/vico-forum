@@ -410,7 +410,10 @@ export function projectMonitorLocalization(current: OwnerLocalizationCurrent) {
 export function projectRead(shape: RecordShape, input: unknown, maxBytes = readResultByteLimit) {
   let partial = false;
   let textBudget = 12000;
-  const descriptions: { target: Record<string, unknown>; key: string; value: string }[] = [];
+  type Description = { target: Record<string, unknown>; key: string; value: string };
+  const adminHistoryLabels: Description[] = [];
+  const descriptions: Description[] = [];
+  const adminHistoryReasons: Description[] = [];
 
   function field(value: unknown, rule: Shape): unknown {
     if (value === null) return null;
@@ -427,10 +430,13 @@ export function projectRead(shape: RecordShape, input: unknown, maxBytes = readR
       for (const [key, entry] of Object.entries(rule)) {
         if (!Object.hasOwn(source, key)) continue;
         const current = source[key];
+        const isAdminHistoryReason = rule === adminEvent && key === "reason";
         if (entry === "text" && typeof current === "string" &&
-            (displayText.has(key) || (key === "reason" && current.length > 200))) {
+            (displayText.has(key) || isAdminHistoryReason || (key === "reason" && current.length > 200))) {
           target[key] = "";
-          descriptions.push({ target, key, value: current });
+          const queue = isAdminHistoryReason ? adminHistoryReasons
+            : rule === adminEvent && (key === "actorLabel" || key === "targetLabel") ? adminHistoryLabels : descriptions;
+          queue.push({ target, key, value: current });
           continue;
         }
         const result = field(current, entry);
@@ -450,7 +456,9 @@ export function projectRead(shape: RecordShape, input: unknown, maxBytes = readR
   const projection = (field(input, shape) as Record<string, unknown> | undefined) ?? {};
   let remaining = maxBytes - jsonByteLength(projection);
   if (remaining < 0) throw new ProjectionTooLargeError();
-  for (const { target, key, value } of descriptions) {
+  // Protect identity labels across the whole Admin History page before any
+  // optional reason prose, even when a short reason costs more UTF-8 bytes.
+  for (const { target, key, value } of [...adminHistoryLabels, ...descriptions, ...adminHistoryReasons]) {
     let low = 0, high = Math.min(value.length, 10000, textBudget);
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
