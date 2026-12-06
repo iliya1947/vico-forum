@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P10 CLOSED / P11 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P10. P10 closed **16/16** schema/migration/transaction/lock/retention source checks. Fresh **P10-F01**: the common canonical-read error classifier, plus directly consumed same-class readers, can collapse unexpected DB/schema/programming failures into controlled `unavailable`; this is current-task/current-Stage, not Stage 6. Separate **P10-D01**: current-main `docs/database/HYPERDRIVE.md` is stale about advisory locks; current Cloudflare docs support the transaction-level advisory locks actually used by #399, so this is documentation drift, not a #399 code defect. Actual disposable PostgreSQL/CI runtime evidence remains P13/P18 and was not run. Fresh P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01 and P10-F01 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P11 CLOSED / P12 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P11. P11 closed **14/14** security/privacy/untrusted-data source checks. New P11 finding families = **0**. Existing **P10-F01** is expanded by P11 same-class evidence: common canonical/preflight/result-revalidation boundaries and broad Owner-profile/private-visibility adapters can turn unexpected DB/schema/programming failures into controlled `unavailable`; this remains current-task/current-Stage and violates SEC-013/AUTH-016/DB-015. P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01 and P10-F01 remain open for P16; no correction handoff before P16. Production ingress remains structurally disabled. Live ChatGPT/Site/OAuth/GitHub activation and conversational injection acceptance are not claimed from source review and remain P18/Stage-6 evidence as applicable. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P11 — полный fresh review security/privacy/untrusted isolation: input/DTO secrecy, prompt-injection/data-as-data boundaries, private/no-store surfaces, actor/authority non-substitution, external URL/proxy absence, secret/log/GitHub leakage, protected result release и fail-closed error semantics. Не начинать P12, пока P11 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P12 — полный fresh review bounds/pagination/budgets/deadlines/$0 boundary: все reader/result/page limits, cursor/filter binding, task/target/step bounds, GitHub subrequest ceilings, DB/request budgets, polling/recovery deadlines, timeout races, hard-stop before overspend, optional Actions zero-cost boundary, отсутствие background poller и accidental provider/R2/Queue activation. Изменяемые внешние лимиты проверять по актуальным первичным источникам только когда они материальны для current conclusion. Не начинать P13, пока P12 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
