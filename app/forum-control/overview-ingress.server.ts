@@ -16,6 +16,8 @@ import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTr
 import { forumControlScopes } from "./write-tool-contract";
 import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
 import { taskProgressPage } from "./task-progress.server";
+import { createTransportDiagnostics, transportHttpFailure, transportResultFailure, type TransportDiagnosticSink,
+  type TransportFailure, type TransportPhase } from "./transport-telemetry.server";
 
 const root = "/api/forum-control/";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -33,6 +35,7 @@ export interface OverviewIngressConfig extends Omit<ControlReadConfig, "ownerUse
   readonly auth: AuthRuntime;
   readonly github: GitHubInboxClient;
   readonly requestLimitPerDay?: number;
+  readonly transportDiagnosticSink?: TransportDiagnosticSink;
   /** Absent by default; trusted composition only after a verified $0 hard stop. */
   readonly recovery?: { binding: ActionsRecoveryBinding; limitPerDay: number; jwksFetch?: typeof fetch };
 }
@@ -40,24 +43,31 @@ function envelope(row: OverviewRequestRow, kind: InboxEnvelope["kind"]): InboxEn
   return { version: 1, kind, ref: kind === "request" ? row.requestRef : row.receiptRef, requestId: row.id };
 }
 type Status = "pending" | "read-ok" | WriteTerminalStatus | "outcome-unknown" | "skipped";
+// Internal scalar classification; don't parse or copy the response body.
+const protocolFailures = new WeakMap<Response, TransportFailure>();
+function protocolResponse(response: Response, code: string): Response {
+  const failure = transportResultFailure(code);
+  if (failure) protocolFailures.set(response, failure);
+  return response;
+}
 function reply(id: string, status: Status, code: string, statusOnly = false, published?: OverviewOutcome, tool = "read_admin_overview") {
   const inspection = inspectionOperation(tool);
   const planning = tool === "prepare_task" || tool === "read_task_status";
   const field = inspection ? "inspection" : planning ? "task" : "result";
   const receipt = { requestId: id, ...(!planning ? { op: inspection ?? tool } : {}), status, code,
     ...(published?.status === "read-ok" ? { [field]: published.result } : {}) };
-  if (!statusOnly) return Response.json(receipt, { headers });
+  if (!statusOnly) return protocolResponse(Response.json(receipt, { headers }), code);
   const transport = published ? "published" : status === "pending" ? "pending"
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
-  return Response.json({ requestId: id, transport, status, code, ...(published ? { receipt } : {}) }, { headers });
+  return protocolResponse(Response.json({ requestId: id, transport, status, code, ...(published ? { receipt } : {}) }, { headers }), code);
 }
 type WriteObservation = { status: Exclude<Status, "read-ok">; code: string; receipt?: Record<string, unknown> };
 function writeReply(row: { id: string; taskId: string; commandId?: string; tool: string }, value: WriteObservation, statusOnly: boolean) {
   const { status, code, receipt } = value;
   const transport = receipt ? "published" : status === "pending" ? "pending"
     : status === "outcome-unknown" ? "outcome-unknown" : "unavailable";
-  return Response.json(statusOnly ? { requestId: row.id, transport, status, code, ...(receipt ? { receipt } : {}) }
-    : receipt ?? { requestId: row.id, taskId: row.taskId, ...(row.commandId ? { commandId: row.commandId } : {}), op: row.tool, status, code }, { headers });
+  return protocolResponse(Response.json(statusOnly ? { requestId: row.id, transport, status, code, ...(receipt ? { receipt } : {}) }
+    : receipt ?? { requestId: row.id, taskId: row.taskId, ...(row.commandId ? { commandId: row.commandId } : {}), op: row.tool, status, code }, { headers }), code);
 }
 function reject(status: number) { return new Response(null, { status, headers }); }
 
@@ -68,6 +78,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
   if (new URL(config.origin).origin !== config.origin || new URL(config.oauth.issuer).origin !== config.origin ||
       config.inbox.repositoryId !== config.oauth.repositoryId || !config.clientSecret || !config.webhookSecret)
     throw new Error("Invalid forum control ingress binding");
+  const diagnostics = createTransportDiagnostics(config.transportDiagnosticSink);
   const requestLimit = controlBudgetLimit(config.requestLimitPerDay ?? defaultControlRequestLimit, 10000);
   const recovery = config.recovery;
   if (recovery) {
@@ -112,7 +123,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       });
   }
 
-  async function execute(row: OverviewRequestRow): Promise<void> {
+  async function execute(row: OverviewRequestRow, reportUnconfirmed: () => Promise<void>): Promise<void> {
     const claimed = await storage(store => store.claim(row.id));
     if (!claimed) return;
     if (claimed.commandId) {
@@ -122,6 +133,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         // Fresh connection only: the completing Client may have lost COMMIT
         // acknowledgement. The marker never overwrites a terminal receipt.
         await storage(store => store.noteUncertain(claimed)).catch(() => undefined);
+        await reportUnconfirmed();
         return;
       }
       if (finished) {
@@ -149,6 +161,12 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       : await storage(store => plan(request, grant, store.readArtifact.bind(store)));
     const finished = await storage(store => store.completeOverview(row.id, async () => outcome));
     if (finished) await publishReceipt(finished, grant);
+  }
+
+  function executeObserved(row: OverviewRequestRow, phase: "webhook" | "actions"): Promise<void> {
+    const started = performance.now();
+    return execute(row, () => diagnostics(phase, "execution-unconfirmed", started, row.receiptRef))
+      .catch(() => diagnostics(phase, "execution-unavailable", started, row.receiptRef));
   }
 
   async function observeWrite(request: Request, row: OverviewRequestRow, grant: ForumControlGrant,
@@ -193,11 +211,13 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     });
     const targets: { targetIndex: number; steps: Record<string, unknown>[] }[] = [];
     let transport: "published" | "pending" | "unavailable" | "outcome-unknown" = "published";
+    let phaseFailure: string | undefined;
     for (const step of page.steps) {
       const state: WriteObservation = step.row
         ? await observeWrite(request, step.row, grant, forumControlScopes.read)
         : step.skipped ? { status: "skipped", code: "previous-step-failed" }
           : { status: "pending", code: "not-dispatched" };
+      if (!phaseFailure && transportResultFailure(state.code)) phaseFailure = state.code;
       let group = targets.at(-1);
       if (!group || group.targetIndex !== step.targetIndex) {
         group = { targetIndex: step.targetIndex, steps: [] };
@@ -232,8 +252,9 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     const value = { requestId: observationId, taskId: progress.taskId, mode: progress.mode, transport,
       ...(progress.coverage === "receipts-only" && progress.mode !== "single" ? { coverage: progress.coverage } : {}),
       targets, nextCursor: page.nextCursor };
-    return Response.json(statusOnly ? { requestId: observationId, status: "read-ok", code: "task-progress",
+    const response = Response.json(statusOnly ? { requestId: observationId, status: "read-ok", code: "task-progress",
       transport, taskProgress: value } : value, { headers });
+    return phaseFailure ? protocolResponse(response, phaseFailure) : response;
   }
 
   async function result(request: Request, row: OverviewRequestRow, grant: ForumControlGrant, statusOnly: boolean): Promise<Response> {
@@ -303,11 +324,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     }
   }
 
-  return async (request, defer) => {
-    const url = new URL(request.url);
-    if (url.origin !== config.origin || url.search || request.method !== "POST") return reject(404);
-    const routes = ["request", "status", "webhook", ...(recovery ? ["recover", "actions"] : [])];
-    if (!routes.some(route => url.pathname === root + route)) return reject(404);
+  async function handle(request: Request, defer: Defer | undefined, url: URL, bind: (row: OverviewRequestRow) => void): Promise<Response> {
     // Shared durable account ceiling also bounds status/recovery polling and
     // invalid callbacks before introspection, GitHub or canonical readers.
     if (requestLimit === 0) return reject(429);
@@ -325,7 +342,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         if (!await config.github.verify(body.commentId, message)) return reject(403);
         const accepted = await storage(store => store.acceptRecovery({ deliveryId: crypto.randomUUID(), commentId: body.commentId as string, envelope: message }));
         if (!accepted) return reject(404);
-        const task = execute(accepted).catch(() => undefined);
+        bind(accepted);
+        const task = executeObserved(accepted, "actions");
         if (defer) defer(task); else await task;
         return reject(202);
       } catch (error) { return reject(error instanceof ForumControlDenied ? 403 : 503); }
@@ -338,7 +356,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         if (!accepted) return reject(404);
         // 202 is not a claim of execution. The acceptance transaction has
         // committed first; a duplicate may wake only a still-unstarted row.
-        const task = execute(accepted).catch(() => undefined);
+        bind(accepted);
+        const task = executeObserved(accepted, "webhook");
         if (defer) defer(task); else await task;
         return reject(202);
       } catch (error) { return reject(error instanceof ForumControlDenied ? 403 : 503); }
@@ -354,6 +373,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         if (!row || isTaskProgressObservation(row) || row.replayOf || row.expired || row.startedAt || row.finishedAt) return reject(409);
         // Recovery must not upgrade a read-only token into a write dispatch.
         if (row.commandId) grant = await admit(request, forumControlScopes.write);
+        bind(row);
         const message = envelope(row, "request");
         const commentId = await config.github.find(message, row.createdAt);
         if (!commentId || !await config.github.verify(commentId, message)) return reject(409);
@@ -390,6 +410,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         const row = isTopicFlagWriteRequest(input)
           ? await storage(store => store.registerWrite(input, grant))
           : await storage(store => store.register(input, grant));
+        bind(row);
         requestId = row.id;
         if (row.commandId) {
           if (!row.taskId) throw new Error("Invalid canonical task identity");
@@ -413,6 +434,7 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       const row = await storage(store => store.inspect(requestId!, grant, statusOnly,
         requestedWrite ? forumControlScopes.write : forumControlScopes.read));
       if (row) {
+        bind(row);
         requestedTool = row.tool;
         return await result(request, row, grant, statusOnly);
       }
@@ -435,6 +457,31 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         return reply(requestId, "conflict", error.code, statusOnly, undefined, requestedTool);
       if (error instanceof RequestIdConflict && requestId) return reply(requestId, "conflict", "request-id-conflict", statusOnly, undefined, requestedTool);
       return requestId ? reply(requestId, durableStateMayExist ? "outcome-unknown" : "unavailable", "transport-unavailable", statusOnly, undefined, requestedTool) : reject(503);
+    }
+  }
+
+  return async (request, defer) => {
+    const url = new URL(request.url);
+    if (url.origin !== config.origin || url.search || request.method !== "POST") return reject(404);
+    const routes: TransportPhase[] = ["request", "status", "webhook"];
+    if (recovery) routes.push("recover", "actions");
+    const phase = routes.find(route => url.pathname === root + route);
+    if (!phase) return reject(404);
+    const started = performance.now();
+    let receiptRef: string | undefined;
+    const record = async (code: TransportFailure) => {
+      const event = diagnostics(phase, code, started, receiptRef);
+      if (!defer) { await event; return; }
+      try { defer(event); } catch { /* diagnostic scheduling is best-effort */ }
+    };
+    try {
+      const response = await handle(request, defer, url, row => { receiptRef = row.receiptRef; });
+      const failure = protocolFailures.get(response) ?? transportHttpFailure(response.status);
+      if (failure) await record(failure);
+      return response;
+    } catch (error) {
+      await record("dependency-unavailable");
+      throw error;
     }
   };
 }

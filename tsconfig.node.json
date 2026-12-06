@@ -146,6 +146,7 @@
     "app/localization/locale.ts",
     "app/complaints/request-context.ts",
     "app/complaints/queue-contract.ts",
+    "app/complaints/queue-directions.ts",
     "app/complaints/queue-context.ts",
     "app/complaints/review-contract.ts",
     "app/complaints/review-context.ts",

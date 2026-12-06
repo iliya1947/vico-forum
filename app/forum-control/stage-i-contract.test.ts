@@ -95,10 +95,11 @@ describe("Stage I closed Actions reserve and budget contract", () => {
     const auth = { getSession: vi.fn(unexpected), handle: vi.fn(unexpected) };
     const github = { publish: vi.fn(unexpected), find: vi.fn(unexpected), verify: vi.fn(unexpected), dispatchRecovery: vi.fn(unexpected) };
     const jwksFetch = vi.fn(unexpected);
+    const transportDiagnosticSink = vi.fn();
     try {
       const origin = "https://vico.example.test";
       const ingress = createOverviewIngress({ origin, connectionString: "postgres://localhost/unused", inbox, auth, github,
-        webhookSecret: "local-secret", clientSecret: "local-client-secret", requestLimitPerDay: 0,
+        webhookSecret: "local-secret", clientSecret: "local-client-secret", requestLimitPerDay: 0, transportDiagnosticSink,
         recovery: { binding, limitPerDay: 1, jwksFetch },
         oauth: { ownerUserId: "owner", issuer: origin + "/api/auth", clientId: "site", resource: origin + "/mcp",
           redirectUri: origin + "/callback", repositoryId: inbox.repositoryId, loginPage: origin + "/login", consentPage: origin + "/consent" } });
@@ -108,6 +109,11 @@ describe("Stage I closed Actions reserve and budget contract", () => {
         expect(response.status).toBe(429);
       }
       for (const spy of [client, pool, auth.getSession, auth.handle, ...Object.values(github), jwksFetch]) expect(spy).not.toHaveBeenCalled();
+      expect(transportDiagnosticSink.mock.calls.map(([event]) => event.phase)).toEqual(["request", "status", "webhook", "recover", "actions"]);
+      for (const [event] of transportDiagnosticSink.mock.calls) {
+        expect(event).toEqual({ phase: event.phase, code: "budget-refused", durationMs: expect.any(Number), correlation: expect.any(String) });
+        expect(JSON.stringify(event)).not.toContain("Bearer unused");
+      }
     } finally { client.mockRestore(); pool.mockRestore(); }
   });
   it("rejects invalid budgets and a zero ceiling without any storage operation", async () => {

@@ -26,7 +26,7 @@ import { createHyperdriveAuthorization } from "../../db/hyperdrive-authorization
 import { createHyperdriveOwnerProfile } from "../../db/hyperdrive-owner-profile";
 import type { OwnerSourceCoverage } from "../../db/owner-native-history";
 import type { ComplaintQueueCase } from "../complaints/queue-contract";
-import { withComplaintSourceDirections } from "../complaints/queue-presentation.server";
+import { withComplaintSourceDirections } from "../complaints/queue-directions";
 import { InMemoryLocaleRegistry } from "../localization/registry";
 import { createHyperdriveRegistryLoader } from "../../db/hyperdrive-registry";
 import { createHyperdriveComplaintQueue } from "../../db/hyperdrive-complaint-queue";
