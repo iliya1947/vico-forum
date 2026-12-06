@@ -29,8 +29,9 @@ R13 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R13.md`.
 R14 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`.
 R15 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`.
 R16 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R16.md`.
+R17 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R17.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. R16 COMPLETE / PASS. STOP before R17.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. R16 COMPLETE / PASS. R17 COMPLETE / PASS. STOP before R18.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -90,7 +91,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R16 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
+R0–R17 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
 
 R12 remains **HOLD on R12-F01** for the incomplete shipped protected-administration negative-state profile; Stage-6 DB/provider/Owner-binding/deployment work remains future scope.
 
@@ -102,9 +103,11 @@ R15 completed the production-default and reverse-dependency blast-radius audit f
 
 R16 independently rechecked the final P5 build/publication boundary: one canonical public preview entry; P0/P1 remain unpublished diagnostics; the old 2178-line parallel `preview-app.tsx` product layer and its consumers are removed/cut over; package dependencies are unchanged; exact source SHA/clean-tree/schema provenance and current hashed-entry build key are wired through canonical builds; CI/browser workflows resolve exact PR heads; all 36 exact-head workflows were censused and only `ui-preview-pages.yml` can configure/upload/deploy Pages; Pages is main-only, rechecks live main immediately before serialized deploy, and failed/superseded builds cannot replace the accepted artifact. Current official GitHub Actions concurrency syntax was rechecked: `queue: max` is valid. **R16 PASS, zero new findings.** P6 deployed smoke remains post-merge/future gate.
 
+R17 rechecked the complete canonical P4 harness, the cut-over responsive engineering harness and the one-off anti-drift source. All nine P4 cases execute actual product controls/paths; the canonical context aborts unexpected HTTP/WebSocket traffic, while the deliberate BFCache context passively observes all traffic and still fails acceptance on any unexpected request/socket; responsive contexts abort external/mutating requests. Locale selection in the canonical preview is driven by runtime `activeLocales`, not an EN/RU/HE universe. P4 covers desktop/mobile and the responsive harness retains the 320/360/390/479/480/703/704/767/768/1280 breakpoint matrix. Anti-drift edits only shared/product files plus a normal generated route, and unique changed markers are absent from the unchanged exact head, so an unchanged artifact cannot satisfy the experiment. Existing coverage gaps remain represented only by the already-open R6/R9/R10/R11/R12/R13 findings. **R17 PASS, zero new findings.** Actual Chromium/CI remains unauthorized until the future corrected head completes independent review.
+
 The open fresh-review set remains **R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01 and R13-F01**.
 
-No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R17**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
+No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R18**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
