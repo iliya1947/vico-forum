@@ -124,10 +124,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|
-| P12-DB | Марта | DB UTC request/recovery budgets and transaction/concurrency semantics | READY |
-| P12-GH | Кира | GitHub per-route fetch bounds/search/receipt and auth/callback cost | READY |
-| P12-DEADLINES | Ива | DB/application lease/expiry/timeouts and interfaces | READY |
-| P12-ACTIONS | Тая | Optional Actions runner/workflow limits and external spending boundary | READY |
-| P12-PROJECTION | Руна | Status paging, payload/input/result bounds and traffic amplification | READY |
-| P12-EVID | Сёма | Authored time, quota and zero-budget source assertions | READY |
-| P12-SYNTHESIS | Нора | Independent proof, exact scope and comparative calculus | ACTIVE |
+| P12-DB | Марта | DB UTC request/recovery budgets and transaction/concurrency semantics | VERIFIED source |
+| P12-GH | Кира | GitHub per-route fetch bounds/search/receipt and auth/callback cost | VERIFIED source |
+| P12-DEADLINES | Ива | DB/application lease/expiry/timeouts and interfaces | VERIFIED source |
+| P12-ACTIONS | Тая | Optional Actions runner/workflow limits and external spending boundary | VERIFIED source |
+| P12-PROJECTION | Руна | Status paging, payload/input/result bounds and traffic amplification | VERIFIED source |
+| P12-EVID | Сёма | Authored time, quota and zero-budget source assertions | VERIFIED source |
+| P12-SYNTHESIS | Нора | Independent proof, exact scope and comparative calculus | VERIFIED source with qualifications |
+
+# P13 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|
+| P13-UNIT | Кира | Nine changed app/forum-control unit test files | READY |
+| P13-BROWSER | Сёма | Seven tests/browser/forum-control files | READY |
+| P13-NATIVE | Ива | Eight native DB tests: admin-history, Help Attention, post History, structure, migrations, SA02/SA07 and measure-reader | READY |
+| P13-ACCOUNT | Марта | Two Stage G Account/Parity DB files | READY |
+| P13-BRIDGE | Руна | DB OAuth and Stage H/I files | READY |
+| P13-SHARED | Тая | Six tests/fixtures files and model-template vs real assertions | READY |
+| P13-SYNTHESIS | Нора | 35-path exact reconciliation and adequacy by requirement lanes | ACTIVE |
