@@ -16,10 +16,22 @@
 
 | ID | Владелец | Независимый участок | Checkpoint |
 |---|---|---|---|
-| P3-READ-A | Ива | Read registry Forum/Admin/Help/visibility/Security | ACTIVE |
-| P3-READ-B | Руна | Read registry Users/Complaints/History/Monitoring/settings/Infrastructure | ACTIVE |
-| P3-WRITE-A | Кира | Write and derived inspection Forum/Help/structure/Move | ACTIVE |
-| P3-WRITE-B | Марта | Write and derived inspection account/settings/measures/Complaints | ACTIVE |
-| P3-PROTOCOL | Тая | Prepare/status and connected dispatch/discovery/negative boundaries | ACTIVE |
-| P3-EVID | Сёма | Schema/dispatch test references, no execution; diff test fixture coverage inventory | ACTIVE |
-| P3-CENSUS | Нора | Fresh extraction, exact totals, common invariant grid and independent reconciliation | ACTIVE |
+| P3-READ-A | Ива | Read registry Forum/Admin/Help/visibility/Security | VERIFIED inventory; qualifications linked |
+| P3-READ-B | Руна | Read registry Users/Complaints/History/Monitoring/settings/Infrastructure | VERIFIED inventory; qualifications linked |
+| P3-WRITE-A | Кира | Write and derived inspection Forum/Help/structure/Move | VERIFIED inventory; qualifications linked |
+| P3-WRITE-B | Марта | Write and derived inspection account/settings/measures/Complaints | VERIFIED inventory; qualifications linked |
+| P3-PROTOCOL | Тая | Prepare/status and connected dispatch/discovery/negative boundaries | VERIFIED inventory; qualifications linked |
+| P3-EVID | Сёма | Schema/dispatch test references, no execution; diff test fixture coverage inventory | VERIFIED inventory; qualifications linked |
+| P3-CENSUS | Нора | Fresh extraction, exact totals, common invariant grid and independent reconciliation | VERIFIED inventory; qualifications linked |
+
+# P4 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Независимый участок | Checkpoint |
+|---|---|---|---|
+| P4-FORUM | Ива | Overview and public/native Forum structure/topic/revisions (first 10 reads) | READY |
+| P4-VIS | Кира | Hidden views/attachment + Attention/security (next 8 reads) | READY |
+| P4-USERS | Марта | Eight users/profile/roles/measures and two settings reads | READY |
+| P4-CASES | Руна | All twelve Complaint reads | READY |
+| P4-MON | Тая | Seventeen History, Overview, Monitoring, Infrastructure, Owner History/Log reads | READY |
+| P4-RETAIN | Сёма | Shared cursor/limits/revalidation and retained test evidence | READY |
+| P4-CENSUS | Нора | All-57 reconciliation, substantive field loss verification, adjudicate and publish | ACTIVE |
