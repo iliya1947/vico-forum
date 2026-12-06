@@ -1,6 +1,6 @@
 Этот файл хранит начало свежего R4, не подтверждённый verdict.
 
-# R4 — в работе
+# R4 — COMPLETE / HOLD по шести source-дефектам
 
 Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. Состояние: R3 завершён по исходникам. Начальный scope R4: объединённая проверка Pages codec и native address port, обычных ссылок и document aliases, build-key/path/query/hash canonicalization, History/popstate/reload/new tab, navigation and action side effects, complete exact producers/consumers inventory. Сохранять внешний Pages artifact и production-native раздельно.
 
@@ -39,6 +39,8 @@ Source finding. Обычная same-origin ссылка в форумном Mark
 - Источники Auth: `credential-path.ts` path-only/same-locale returns, `auth-mail-urls.server.ts` пять synthetic landing purposes, shared BrowserAddress scrub и explicit POST в verify/reset/credential/account; email/Google provider остаются локальными fixture transitions. Новая вкладка по clean URL создаёт новый runtime; та же вкладка, текущий синтетический inbox и защищённый переход — отдельный поддерживаемый сценарий. Production SSR no-store/referrer не означает такую гарантию для raw static preview address. Отдельные факты R9/R17 не выполнялись.
 - Для R4-F01 проверены также downstream event sinks: P4 собирает console/error/network/socket; failure serializer и необработанный traceback проходят в запущенный workflow log/artifact. Static host обычные HTTP access logs отключает. Критерий допуска: только структурированные разрешённые поля (ID типа перехода, route/test ID, method/status/count), без произвольного URL/query/fragment, console/error/traceback, DOM или clipboard. Сохранять P0/P1 diagnostic contracts без сырых URL. Синтетические значения не выводились; фактический запуск не проводился.
 
-### Остаток R4
+### R4-F06 — профильный Website URL обходит общий адаптер для same-origin форумной страницы
 
-Ожидается полная сверка публичного/редакторского, Admin/Owner и Auth способа навигации, а также полный diagnostic output census (console/error/network/DOM failure artifacts; не сохранять необработанные чувствительные значения), квалификация mixed navigation race, независимая проверка native href classes and consumer bounds. Любые новые наблюдения искать всем классом. R5 не начинать. CI не запускался.
+`app/forum/profile.ts:24–47` разрешает Website URL как обычный HTTP(S) адрес без ограничения на внешний origin (жёсткая внешняя canonicalization касается поля GitHub). В `app/forum/profile-view.tsx:100` Website выводится непосредственным `href`, не `browserAddress().linkHref`, поэтому разрешённый адрес реального same-origin forum route не попадает в Pages codec. Scope по PLAN §9.1 распространяется на native same-origin anchors независимо от поля; внешний сайт/GitHub, rel, относительное ведение и production identity не меняются. Исправление должно сохранить допустимые внешние ссылки, а виртуальную форумную страницу превращать в canonical bootstrap. Не запускалось.
+
+Весь класс найденных способов адресации закрыт по источникам; см. [сверку](R4-CENSUS.md) и [итог](R4-RESULT.md). Браузерная приёмка и fixes не запускались; найденные дефекты передаются не по одному, а по окончании полного прохода.
