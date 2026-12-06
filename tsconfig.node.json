@@ -142,6 +142,7 @@
     "app/complaints/appeal-context.ts",
     "app/complaints/response.ts",
     "app/routes/complaint-submit.ts",
+    "app/forum-control/complaint-native-read.server.ts",
     "app/forum-control/delegation-admission.server.ts",
     "app/forum-control/delegation-store.server.ts",
     "app/forum-control/oauth-bounded-body.server.ts",
