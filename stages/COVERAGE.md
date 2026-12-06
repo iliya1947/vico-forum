@@ -219,3 +219,165 @@
 ## Контрольная сверка D — только учёт путей
 
 Сверено механически: точный diff `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` от общего предка против записей D в этом документе. **128/128 путей**, отсутствующих 0, неопознанных 0, дублирующихся ID 0, дублирующихся путей 0. **91 открыты; 37 отложены; 0 зачтены по этому контролю.** Это проверка того, что пути не выпали из списка, не проверка их содержимого или поведения. Q/O/E/V и все их доказательства ещё должны сойтись по [шлюзу полного охвата](../PLAN.md#шлюз-закрытия-ни-одна-обязательная-строка-не-может-исчезнуть); зелёного вердикта нет. Отложенные файлы не открывались.
+
+## Реестр O — механическая первая версия на исходном SHA
+
+Сопоставлены ключи [правил входа для чтения](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-tool-contract.ts#L44-L105), [проекций](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/read-projections.ts#L119-L195), [канонических обработчиков](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/canonical-reads.server.ts#L314-L534), [команд записи](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/write-tool-contract.ts#L39-L88), [inspection](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/inspection-tool-contract.ts#L34-L88) и [композиции описаний](https://github.com/iliya1947/vico-forum/blob/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f/app/forum-control/task-tool-contract.ts#L121-L143). **146 уникальных имён**: 57 чтений, 43 inspection, 43 write и 3 подготовки/статуса. 56 обычных чтений совпадают имя-в-имя с обеими картами; `read_admin_overview` — одна отдельная специализированная ветка. Имена 43 инспекций соответствуют 43 write. Прежняя оценка «58» не подтверждена прямым пересчётом источника. Отдельная чистая проверяющая пересобирает это множество независимо. Здесь только имена, не дочерние ветки, не семантика и не доказательство, что штатный Worker активирует интерфейс. Все строки открыты до связывания с Q/E и доказательствами V.
+
+### Чтения (57)
+
+- [ ] OR01 `read_admin_overview`
+- [ ] OR02 `list_categories`
+- [ ] OR03 `read_category`
+- [ ] OR04 `read_section`
+- [ ] OR05 `list_section_topics`
+- [ ] OR06 `search_topics`
+- [ ] OR07 `list_structure_destinations`
+- [ ] OR08 `read_topic_move_context`
+- [ ] OR09 `read_topic`
+- [ ] OR10 `read_post_revisions`
+- [ ] OR11 `list_hidden_topics`
+- [ ] OR12 `list_hidden_posts`
+- [ ] OR13 `inspect_hidden_topic`
+- [ ] OR14 `inspect_hidden_post`
+- [ ] OR15 `read_hidden_post_revisions`
+- [ ] OR16 `read_hidden_attachment`
+- [ ] OR17 `read_attention_signals`
+- [ ] OR18 `read_attention_security`
+- [ ] OR19 `list_users`
+- [ ] OR20 `read_user_profile`
+- [ ] OR21 `read_user_authorization`
+- [ ] OR22 `read_user_measures`
+- [ ] OR23 `list_measures`
+- [ ] OR24 `read_measure`
+- [ ] OR25 `read_role`
+- [ ] OR26 `read_owner_user_private_profile`
+- [ ] OR27 `list_complaint_cases`
+- [ ] OR28 `read_complaint_triage`
+- [ ] OR29 `read_complaint_review`
+- [ ] OR30 `read_complaint_context`
+- [ ] OR31 `read_complaint_evidence`
+- [ ] OR32 `list_resolved_complaints`
+- [ ] OR33 `read_complaint_history`
+- [ ] OR34 `list_pending_complaint_appeals`
+- [ ] OR35 `read_complaint_appeal`
+- [ ] OR36 `read_complaint_appeal_context`
+- [ ] OR37 `read_complaint_appeal_evidence`
+- [ ] OR38 `read_complaint_priority_settings`
+- [ ] OR39 `read_admin_history`
+- [ ] OR40 `read_super_admin_overview`
+- [ ] OR41 `read_monitor_system`
+- [ ] OR42 `read_monitor_accounts`
+- [ ] OR43 `read_monitor_security`
+- [ ] OR44 `read_monitor_forum`
+- [ ] OR45 `read_monitor_localization`
+- [ ] OR46 `read_monitor_notifications`
+- [ ] OR47 `read_monitor_files`
+- [ ] OR48 `read_monitor_administration`
+- [ ] OR49 `read_monitor_moderation`
+- [ ] OR50 `read_monitor_background`
+- [ ] OR51 `read_monitor_data`
+- [ ] OR52 `read_monitor_integrations`
+- [ ] OR53 `read_monitor_infrastructure`
+- [ ] OR54 `read_owner_history`
+- [ ] OR55 `read_owner_event_log`
+- [ ] OR56 `read_registration_settings`
+- [ ] OR57 `read_authorization_settings`
+
+### Инспекции (43)
+
+- [ ] OI01 `inspect_pin_topic`
+- [ ] OI02 `inspect_unpin_topic`
+- [ ] OI03 `inspect_close_topic`
+- [ ] OI04 `inspect_reopen_topic`
+- [ ] OI05 `inspect_set_topic_solved`
+- [ ] OI06 `inspect_set_best_answer`
+- [ ] OI07 `inspect_correct_topic_title_locale`
+- [ ] OI08 `inspect_correct_post_locale`
+- [ ] OI09 `inspect_hide_topic`
+- [ ] OI10 `inspect_restore_topic`
+- [ ] OI11 `inspect_hide_post`
+- [ ] OI12 `inspect_restore_post`
+- [ ] OI13 `inspect_set_help_solution_moderation`
+- [ ] OI14 `inspect_confirm_help_duplicate`
+- [ ] OI15 `inspect_remove_help_duplicate`
+- [ ] OI16 `inspect_resolve_help_signal`
+- [ ] OI17 `inspect_resolve_help_duplicate_appeal`
+- [ ] OI18 `inspect_create_category`
+- [ ] OI19 `inspect_rename_category`
+- [ ] OI20 `inspect_reorder_category`
+- [ ] OI21 `inspect_create_section`
+- [ ] OI22 `inspect_rename_section`
+- [ ] OI23 `inspect_reorder_section`
+- [ ] OI24 `inspect_reparent_section`
+- [ ] OI25 `inspect_move_topic`
+- [ ] OI26 `inspect_create_custom_role`
+- [ ] OI27 `inspect_rename_custom_role`
+- [ ] OI28 `inspect_delete_custom_role`
+- [ ] OI29 `inspect_replace_role_grants`
+- [ ] OI30 `inspect_assign_user_role`
+- [ ] OI31 `inspect_set_user_permission_override`
+- [ ] OI32 `inspect_create_measure`
+- [ ] OI33 `inspect_change_measure`
+- [ ] OI34 `inspect_lift_measure`
+- [ ] OI35 `inspect_resolve_measure_appeal`
+- [ ] OI36 `inspect_deactivate_account`
+- [ ] OI37 `inspect_set_google_registration`
+- [ ] OI38 `inspect_set_email_registration`
+- [ ] OI39 `inspect_set_complaint_priority_override`
+- [ ] OI40 `inspect_append_complaint_note`
+- [ ] OI41 `inspect_decide_complaint`
+- [ ] OI42 `inspect_resolve_complaint_appeal`
+- [ ] OI43 `inspect_set_complaint_priority_weights`
+
+### Команды записи (43)
+
+- [ ] OW01 `pin_topic`
+- [ ] OW02 `unpin_topic`
+- [ ] OW03 `close_topic`
+- [ ] OW04 `reopen_topic`
+- [ ] OW05 `set_topic_solved`
+- [ ] OW06 `set_best_answer`
+- [ ] OW07 `correct_topic_title_locale`
+- [ ] OW08 `correct_post_locale`
+- [ ] OW09 `hide_topic`
+- [ ] OW10 `restore_topic`
+- [ ] OW11 `hide_post`
+- [ ] OW12 `restore_post`
+- [ ] OW13 `set_help_solution_moderation`
+- [ ] OW14 `confirm_help_duplicate`
+- [ ] OW15 `remove_help_duplicate`
+- [ ] OW16 `resolve_help_signal`
+- [ ] OW17 `resolve_help_duplicate_appeal`
+- [ ] OW18 `create_category`
+- [ ] OW19 `rename_category`
+- [ ] OW20 `reorder_category`
+- [ ] OW21 `create_section`
+- [ ] OW22 `rename_section`
+- [ ] OW23 `reorder_section`
+- [ ] OW24 `reparent_section`
+- [ ] OW25 `move_topic`
+- [ ] OW26 `create_custom_role`
+- [ ] OW27 `rename_custom_role`
+- [ ] OW28 `delete_custom_role`
+- [ ] OW29 `replace_role_grants`
+- [ ] OW30 `assign_user_role`
+- [ ] OW31 `set_user_permission_override`
+- [ ] OW32 `create_measure`
+- [ ] OW33 `change_measure`
+- [ ] OW34 `lift_measure`
+- [ ] OW35 `resolve_measure_appeal`
+- [ ] OW36 `deactivate_account`
+- [ ] OW37 `set_google_registration`
+- [ ] OW38 `set_email_registration`
+- [ ] OW39 `set_complaint_priority_override`
+- [ ] OW40 `append_complaint_note`
+- [ ] OW41 `decide_complaint`
+- [ ] OW42 `resolve_complaint_appeal`
+- [ ] OW43 `set_complaint_priority_weights`
+
+### Подготовка и статусы (3)
+
+- [ ] OT01 `prepare_task`
+- [ ] OT02 `read_request_status`
+- [ ] OT03 `read_task_status`
