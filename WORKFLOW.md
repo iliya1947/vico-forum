@@ -28,8 +28,9 @@ R12 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R12.md`.
 R13 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R13.md`.
 R14 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`.
 R15 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`.
+R16 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R16.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. STOP before R16.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. R16 COMPLETE / PASS. STOP before R17.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -89,7 +90,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R15 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
+R0–R16 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
 
 R12 remains **HOLD on R12-F01** for the incomplete shipped protected-administration negative-state profile; Stage-6 DB/provider/Owner-binding/deployment work remains future scope.
 
@@ -99,9 +100,11 @@ R14 completed the dedicated test/fixture actuality audit. Audit set: **63 change
 
 R15 completed the production-default and reverse-dependency blast-radius audit from the exact #373 diff. Finite production census: **143 changed non-test production app/db files = 86 app + 57 db**. Browser address, root document, provider navigation, attachment URL, protected resource presentation, DB-neutral error/contract extraction and authorization/forum/measures/complaints service refactors were traced through all current production consumers. Without preview installation the shared browser seams retain native identity/HTTP behavior; all custom installers/providers are owned by `app/ui-preview`. Extracted DB-neutral modules contain no PostgreSQL/Drizzle/Hyperdrive/preview runtime dependency and old production modules re-export the same constructors, preserving error identity. Base-vs-head comparison confirmed existing production validation/repository semantics for Authorization, Forum, User Measures and Complaints. Production race/stale-state changes were separately reviewed and remain bounded to existing contracts. React Router version-sensitive behavior was checked against exact `react-router@8.3.1`: `useMatches().loaderData` and call-site `defaultShouldRevalidate` are supported. No migrations, route-registration change, dependency change, new permission, schema or Stage-6 external activation is introduced. **R15 PASS, zero new findings.**
 
+R16 independently rechecked the final P5 build/publication boundary: one canonical public preview entry; P0/P1 remain unpublished diagnostics; the old 2178-line parallel `preview-app.tsx` product layer and its consumers are removed/cut over; package dependencies are unchanged; exact source SHA/clean-tree/schema provenance and current hashed-entry build key are wired through canonical builds; CI/browser workflows resolve exact PR heads; all 36 exact-head workflows were censused and only `ui-preview-pages.yml` can configure/upload/deploy Pages; Pages is main-only, rechecks live main immediately before serialized deploy, and failed/superseded builds cannot replace the accepted artifact. Current official GitHub Actions concurrency syntax was rechecked: `queue: max` is valid. **R16 PASS, zero new findings.** P6 deployed smoke remains post-merge/future gate.
+
 The open fresh-review set remains **R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01 and R13-F01**.
 
-No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R16**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
+No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R17**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
