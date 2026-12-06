@@ -30,8 +30,9 @@ R14 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`.
 R15 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`.
 R16 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R16.md`.
 R17 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R17.md`.
+R18 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R18.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. R16 COMPLETE / PASS. R17 COMPLETE / PASS. STOP before R18.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. R16 COMPLETE / PASS. R17 COMPLETE / PASS. R18 COMPLETE / HOLD. **Coordinator source review R0–R18 COMPLETE / HOLD on 9 current-task findings.****
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -91,7 +92,7 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R17 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
+R0–R18 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
 
 R12 remains **HOLD on R12-F01** for the incomplete shipped protected-administration negative-state profile; Stage-6 DB/provider/Owner-binding/deployment work remains future scope.
 
@@ -107,7 +108,9 @@ R17 rechecked the complete canonical P4 harness, the cut-over responsive enginee
 
 The open fresh-review set remains **R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01 and R13-F01**.
 
-No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R18**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
+R18 final historical-class/cross-block audit confirmed **no additional findings**. All 295 changed files have a substantive review block; requirement-orphan count = 0; shared-seam reverse-review gaps = 0; visible-control proof gap = R13-F01 only; every finding has a same-class census and Stage classification. Final coordinator source verdict is **HOLD on exactly 9 current-task findings: R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01, R13-F01**. Unified package is now canonical at `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`. Previous B1–B13 remain historical pointers only.
+
+No coordinator CI/Chromium, independent review, merge, deploy or P6 is authorized. The unified correction package is prepared but **not assigned**; no implementer is READY until explicit developer continuation.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
