@@ -46,7 +46,7 @@ P0 не содержит проверки корректности реализ�
 | P8 Auth/OAuth/delegation | CLOSED | 13/13 auth/OAuth/delegation checklist closed; exact Owner/source-session/AccountState, PKCE+client/resource/scope binding, refresh/revoke, read/write scope, fresh re-admission, revoked/stale blocking, bounded same-Owner receipt rebound and secret isolation source-clean; 0 new current-task findings; live Site/production activation remains explicit Stage-6 gate |
 | P9 GitHub transport/recovery | CLOSED | 18/18 GitHub transport/webhook/recovery checklist closed; opaque envelope, private inbox/App identity, raw-HMAC, registered-ref acceptance, create-comment race, duplicate/replay, receipt search/republication, optional OIDC Actions recovery, least-privilege runner and single-claim/no-retry semantics source-clean; 0 new current-task findings; live Vico GitHub App/inbox/workflow activation remains explicit Stage-6 gate |
 | P10 Schema/migrations/transactions | CLOSED | 16/16 schema/migration/transaction/lock/retention checklist source-closed; 0079–0085 SQL+journal+snapshots+schema+manifest+ACL consumers consistent; 5m/24h/30d persistence and atomic effect/History/receipt lock ordering traced; fresh P10-F01 = broad canonical-read/unavailability classification masks unexpected DB/schema/programming failures; P10-D01 = current-main Hyperdrive documentation drift only; disposable PostgreSQL/CI execution remains explicit P13/P18 runtime evidence |
-| P11 Security/privacy | OPEN | — |
+| P11 Security/privacy | CLOSED | 14/14 security/privacy/untrusted-data checks source-closed. Opaque GitHub transport, server-bound actor/delegation, closed/no-generic tool surface, canonical-only relative Vico paths, least-data protected projections, secret/log exclusion, private/no-store responses, fresh status/result/recovery admission and production-off composition verified. New finding families: 0. SEC-013 remains violated by existing P10-F01; P11 extended that same class into Owner-profile/preflight/result-revalidation paths. Live ChatGPT/Site/OAuth/GitHub activation and conversational injection acceptance remain explicit P18/Stage-6 evidence, not source PASS claims. |
 | P12 Bounds/budgets | OPEN | — |
 | P13 Tests/fixtures | OPEN | — |
 | P14 Workflows/runtime matrix | OPEN | — |
@@ -1174,6 +1174,65 @@ Current `docs/database/HYPERDRIVE.md` states that Hyperdrive does not support Po
 8. P10 confirmed **1 new current-task finding (P10-F01)** and **1 current-main documentation drift (P10-D01)**. No other P10 current-task defect, external current-Stage code blocker or future-only correction was confirmed.
 9. P10 has no remaining mandatory accessible source/schema/transaction surface. P11 may begin only after the next explicit Owner command.
 
+
+### P11 qualification
+
+P11 completed on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` with current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; both were rechecked unchanged immediately before closure.
+
+Finite security/privacy checklist:
+
+| ID | P11 result | Fresh source evidence |
+| --- | --- | --- |
+| SEC-001 | PASS | Project policy treats forum/profile/Complaint/evidence/History/GitHub/tool content as data only; transport/execution reconstructs commands only from server-persisted validated requests and immutable prepared artifacts, never from GitHub/forum text. |
+| SEC-002 | PASS | No tool input supplies actor/permission/Owner authority. Bearer introspection + persisted grant/source session + exact server Owner binding determine actor; request-store re-locks the same grant before registration/execution/status. |
+| SEC-003 | PASS | Registry has no SQL/shell/raw fetch/proxy/generic executor. Network destinations are code-owned: fixed GitHub API, configured same-origin OAuth runtime and fixed GitHub Actions JWKS/recovery endpoints; model inputs cannot choose an external URL. |
+| SEC-004 | PASS | Forum-control wire is structured JSON/closed projections; no raw HTML/Markdown renderer or executable content path exists. Local OAuth fixture writes dynamic scope text with `textContent`, not HTML injection. |
+| SEC-005 | PASS | Tool-visible attachment/evidence navigation is generated as encoded relative Vico paths. Internal `internal.invalid` URLs are parser-only and never emitted/fetched; GitHub run/API URLs remain internal transport validation and are not model-visible result fields. |
+| SEC-006 | PASS | Closed projections exclude password hashes, OAuth/bearer/session tokens, provider payloads and storage keys. Hidden/Complaint native readers may hold `objectKey`, but model projections emit only safe metadata + generated Vico path. Monitor flattening rejects token/secret/passwordHash/objectKey/payload/url keys. Owner private profile selects explicit safe account/session fields, not raw Better Auth records. |
+| SEC-007 | PASS | GitHub request/receipt bodies serialize only `version, kind, ref, requestId`; raw report/note/evidence/reason/user identifiers and command args remain in PostgreSQL/private canonical state. |
+| SEC-008 | PASS | Forum-control ingress replies use `Cache-Control: private, no-store` + `Referrer-Policy: no-referrer`; local MCP boundary also uses private/no-store; default disabled production route returns private/no-store 404. |
+| SEC-009 | PASS | `withRequest` / `withStatusRequest`, result release, task progress and recovery re-lock current grant/session/Owner/resource; bounded same-Owner rebound permits only finished retained write receipt state and never revives private task execution. |
+| SEC-010 | PASS | Default Worker export is `createApplication()` without a forum-control ingress. The `/api/forum-control/*` prefix returns 404 unless an ingress function is explicitly injected; env/secrets alone cannot activate it. |
+| SEC-011 | PASS | Closed registry + exact JSON schemas + duplicate-key rejection reject unsupported/malformed requests before durable registration/domain execution; GitHub text cannot create a request row. |
+| SEC-012 | PASS | Hidden content uses its own visibility permission and extra post-History permission for revision text; Complaint reporter/appellant identity requires the separate `forum.complaint.reporterIdentity.read`; exact-Owner private profile is reached only through exact Owner grant. Broader Admin access does not synthesize these permissions. |
+| SEC-013 | HOLD — P10-F01 | Error responses are bounded/no-leak, but unexpected DB/schema/programming failures can still be converted into ordinary controlled `unavailable`. P11 confirms this is the same existing P10-F01 class, not a new finding family. |
+| SEC-014 | PASS | Production control code does not log raw request/response/error secrets. Browser fixture diagnostics print allowlisted phase/status/counters only; request logger is disabled; recovery workflow prints fixed messages and no token/body; no token-bearing artifacts/log uploads are configured. |
+
+P11 same-class extension for **P10-F01**:
+
+1. `classifyReadFailure` remains the common catch-all for initial canonical reads and `revalidateReadResult`; unknown exceptions become `unavailable/canonical-reader-unavailable`.
+2. `preflight.server.ts` sends arbitrary exceptions from preparation execution and projection revalidation through that same classifier.
+3. `overview-ingress.server.ts` catches any non-denial exception during protected result revalidation and returns `unavailable/result-revalidation-unavailable`.
+4. `hyperdrive-private-visibility-queue.ts` converts every non-forbidden source failure to `HiddenQueueUnavailableError`.
+5. `hyperdrive-owner-profile.ts` converts every source failure to `OwnerProfileUnavailableError`; the control classifier then publishes ordinary `unavailable`.
+6. P10's Files/Localization/Integrations monitor adapters remain the same class where schema/privilege/type SQLSTATEs are explicitly treated as availability.
+7. No second independent error-classification defect family was found; these are manifestations of the already-open P10-F01 root contract violation (DB-015 / AUTH-016 / SEC-013).
+
+Sensitive projection census:
+
+- Owner private profile: explicit target/lifecycle/email verification/method presence/session metadata/history only; no password hash, OAuth token, provider payload or raw account/session record.
+- Hidden attachment: native `objectKey` exists for storage access but the control projection strips it and emits only safe attachment metadata plus generated relative Vico path.
+- Complaint evidence: native `objectKey` is required for protected download but control reads expose only id/fileName/byteSize/detectedType/path; reporter/appellant identity is joined only when the separate identity permission is present.
+- Monitoring: generic key traversal is closed to safe key syntax and drops token/secret/passwordHash/objectKey/payload/url/recent key classes; `sourceConnection` is a fixed semantic enum-like label (`web-database` / `localization-database`), not a connection string.
+
+Trust-boundary census:
+
+- model → tool: closed schemas, no actor/permission/confirmation authority fields;
+- tool → ingress: exact private routes, origin/method/body bounds, fresh bearer admission;
+- ingress → PostgreSQL: only validated server-owned request/grant/manifest state;
+- PostgreSQL → GitHub: opaque correlation envelope only;
+- GitHub → webhook/recovery: raw-HMAC or exact OIDC + numeric repository/App/installation/bot/issue identity, then lookup of an already registered request;
+- native reader → model: explicit closed projection + bounded safe status/code;
+- native write → model: canonical minimal receipt only after fresh permission and verified publication;
+- Worker production composition: control ingress structurally absent before Stage 6.
+
+Deferred evidence is explicit, not treated as P11 source PASS:
+
+1. Actual ChatGPT conversational behavior against prompt/forum/GitHub injection and separate-confirmation policy remains `VER-009` for P13/P18/integration acceptance.
+2. Live Site/plugin permission UI, real OAuth client/Owner binding, GitHub App/inbox/webhook secrets and deployed Worker activation are Stage-6 external gates. **Информация не проверена.**
+3. No production/deployed security success is claimed from repository/local source evidence.
+
+**P11 verdict:** source review **CLOSED / overall whole-review HOLD**. New current-task finding families = 0; future-only correction findings = 0. Existing P10-F01 remains open and is now confirmed to violate SEC-013 across the expanded same-class surface. P12 must not start until the next explicit Owner command.
 
 ## 7. Findings
 
