@@ -112,10 +112,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P11-DATA | Кира | Untrusted forum/Help/history and content-to-authority separation | READY |
-| P11-CASES | Руна | Private Complaint identities, evidence links and projection | READY |
-| P11-USERS | Марта | Owner profile/session/account/History and retained/rebound minimization | READY |
-| P11-MEDIA | Ива | Attachment/visibility/reference safety and trusted vs ordinary UI | READY |
-| P11-SINKS | Тая | GitHub, protected read outputs, logs/API/metadata and telemetry | READY |
-| P11-EVID | Сёма | Authored privacy/boundary and no-mutation fixture evidence | READY |
-| P11-SYNTHESIS | Нора | Trace cross-cutting trust and assess qualifications | ACTIVE |
+| P11-DATA | Кира | Untrusted forum/Help/history and content-to-authority separation | VERIFIED source |
+| P11-CASES | Руна | Private Complaint identities, evidence links and projection | VERIFIED source |
+| P11-USERS | Марта | Owner profile/session/account/History and retained/rebound minimization | VERIFIED source |
+| P11-MEDIA | Ива | Attachment/visibility/reference safety and trusted vs ordinary UI | VERIFIED source |
+| P11-SINKS | Тая | GitHub, protected read outputs, logs/API/metadata and telemetry | VERIFIED source |
+| P11-EVID | Сёма | Authored privacy/boundary and no-mutation fixture evidence | VERIFIED source |
+| P11-SYNTHESIS | Нора | Trace cross-cutting trust and assess qualifications | VERIFIED source with qualifications |
+
+# P12 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|
+| P12-DB | Марта | DB UTC request/recovery budgets and transaction/concurrency semantics | READY |
+| P12-GH | Кира | GitHub per-route fetch bounds/search/receipt and auth/callback cost | READY |
+| P12-DEADLINES | Ива | DB/application lease/expiry/timeouts and interfaces | READY |
+| P12-ACTIONS | Тая | Optional Actions runner/workflow limits and external spending boundary | READY |
+| P12-PROJECTION | Руна | Status paging, payload/input/result bounds and traffic amplification | READY |
+| P12-EVID | Сёма | Authored time, quota and zero-budget source assertions | READY |
+| P12-SYNTHESIS | Нора | Independent proof, exact scope and comparative calculus | ACTIVE |
