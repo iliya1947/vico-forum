@@ -1,6 +1,6 @@
 Этот файл хранит начало R5 и актуальные границы проверки транспортного слоя preview.
 
-# R5 — в работе
+# R5 — COMPLETE / HOLD по трём source-contract findings
 
 R4 завершён с HOLD; исправления пока не назначаются. Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. Проверять local HTTP/fetch/XHR и StaticHandler целиком, включая native/unknown resource boundaries, request normalization/origin/method/body, preserved status/headers/data, redirect, abort/response lifecycle, unsupported/late behavior. Продолжить с полной точной переписи handlers, callers и тестов, не засчитывать старые R5 результаты и не выполнять CI. Для выявленных проблем только defensive diagnosis без эксплуатирующих входов или воспроизведений.
 
@@ -47,4 +47,4 @@ Source contract finding (без найденного текущего route outa
 - Local redirect policy follows same-origin, caps hops, retains redirect status/method except documented POST-to-GET/303 behavior. Manual локальный response readable by intended provider; это не полная браузерная Fetch parity. Восстановление Request для redirect не перенесло все browser-only fetch options, но подтвердившийся current consumer failure не выявлен. Native delegation flaw отдельный F01.
 - XHR facade intentionally async/text-only, real blob mode is via native download port; captured production editor uploads send File + exact operation context through real attachment HTTP, status 201 meaningful, typed refusal/410/error outcomes preserved. Текущие abort/source tests проверяют delayed admission and pre-header cancellation; post-admission side-effect rollback и terminal body phases отдельно не доказаны.
 
-R5 ещё открыт до сведения всего request/bootstrap/caller census и повторной сверки exact head. Не начинать R6 или CI.
+См. закрытие всей матрицы и остатки runtime в [R5-RESULT](R5-RESULT.md). R6 начат, ни один CI/acceptance не запускался.
