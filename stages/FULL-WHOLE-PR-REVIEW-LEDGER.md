@@ -47,7 +47,7 @@ P0 не содержит проверки корректности реализ�
 | P9 GitHub transport/recovery | CLOSED | 18/18 GitHub transport/webhook/recovery checklist closed; opaque envelope, private inbox/App identity, raw-HMAC, registered-ref acceptance, create-comment race, duplicate/replay, receipt search/republication, optional OIDC Actions recovery, least-privilege runner and single-claim/no-retry semantics source-clean; 0 new current-task findings; live Vico GitHub App/inbox/workflow activation remains explicit Stage-6 gate |
 | P10 Schema/migrations/transactions | CLOSED | 16/16 schema/migration/transaction/lock/retention checklist source-closed; 0079–0085 SQL+journal+snapshots+schema+manifest+ACL consumers consistent; 5m/24h/30d persistence and atomic effect/History/receipt lock ordering traced; fresh P10-F01 = broad canonical-read/unavailability classification masks unexpected DB/schema/programming failures; P10-D01 = current-main Hyperdrive documentation drift only; disposable PostgreSQL/CI execution remains explicit P13/P18 runtime evidence |
 | P11 Security/privacy | CLOSED | 14/14 security/privacy/untrusted-data checks source-closed. Opaque GitHub transport, server-bound actor/delegation, closed/no-generic tool surface, canonical-only relative Vico paths, least-data protected projections, secret/log exclusion, private/no-store responses, fresh status/result/recovery admission and production-off composition verified. New finding families: 0. SEC-013 remains violated by existing P10-F01; P11 extended that same class into preflight/result-revalidation and confirmed the common classifier also reaches the Owner-profile path even though the Owner-profile adapter itself is narrow. Live ChatGPT/Site/OAuth/GitHub activation and conversational injection acceptance remain explicit P18/Stage-6 evidence, not source PASS claims. |
-| P12 Bounds/budgets | OPEN | — |
+| P12 Bounds/budgets | CLOSED | 12/12 bounds/pagination/budget/deadline/$0 obligations reviewed from current SOT + frozen #399 source + current primary platform docs. Runtime bounds are finite; no new finding family. Existing P3-F01/F02, P4-F02 and P5-F01 remain the already-open internal contract/addressability limit defects. Actual account headroom/plan, deployed CPU behavior, GitHub Actions zero-overage configuration, Site/Work-Codex behavior and deployed quota state remain explicit P18/Stage-6 evidence. |
 | P13 Tests/fixtures | OPEN | — |
 | P14 Workflows/runtime matrix | OPEN | — |
 | P15 Whole-feature seams + 128/128 closure | OPEN | — |
@@ -1234,6 +1234,61 @@ Deferred evidence is explicit, not treated as P11 source PASS:
 3. No production/deployed security success is claimed from repository/local source evidence.
 
 **P11 verdict:** source review **CLOSED / overall whole-review HOLD**. New current-task finding families = 0; future-only correction findings = 0. Existing P10-F01 remains open and is now confirmed to violate SEC-013 across the expanded same-class surface. P12 must not start until the next explicit Owner command.
+
+### P12 qualification
+
+P12 completed on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` with current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; both were rechecked unchanged immediately before closure.
+
+Only current SOT, frozen #399 source and current primary external documentation are evidence below. Historical review/finding/correction artifacts opened accidentally during this phase were excluded completely and the affected $0/bounds conclusions were re-derived from allowed evidence.
+
+Finite P12 checklist:
+
+| ID | P12 result | Fresh evidence |
+| --- | --- | --- |
+| BND-001 | HOLD — existing P4-F02 | All 57 model-facing reads have finite native/result caps; list readers use fixed page sizes/lookahead and exact-detail reads are finite. Generic result is capped at 64 KiB and structural arrays at 200. Existing P4-F02 remains the one current addressability defect in this class: Data Monitoring's finite 200-scalar cap has no continuation and makes required later current state unreachable. |
+| BND-002 | PASS | Tool schemas bound IDs/search/cursors/pages; transport bodies and webhook/JWKS/API payloads are byte-bounded; duplicate JSON keys, excessive nesting and malformed UUID/protocol shapes are rejected; native cursors/keysets are revalidated. |
+| BND-003 | HOLD — existing P3-F01/F02 + P5-F01 | Runtime task admission is finite: <=100 targets, <=100 steps/target, <=100 total steps, <=50 conditions, digest-closed immutable manifest and bounded per-target/public pages. Existing findings already capture the remaining contract incoherence: published coordinate/task schemas do not match runtime bounds (P3-F01/F02), and a valid paged fixed set can exceed the independent 256 KiB whole-manifest cap (P5-F01). No duplicate P12 finding created. |
+| BND-004 | PASS | GitHub search is <=2 pages of 50; each GitHub fetch has a 5 s timeout and redirect refusal. One receipt reconciliation is bounded by `maxReceiptGitHubSubrequests=21`; task-progress page size is 2, therefore <=42 external GitHub subrequests for that page, below the current Workers Free 50/request external-subrequest ceiling. Other ingress paths have lower closed worst cases. |
+| BND-005 | PASS source / runtime evidence pending | Model-facing SQL work is finite by fixed page/task/catalog bounds. Shared web clients are single-connection and caller-bounded; current web-role contract supplies server-side lock/statement defaults, while monitoring transactions additionally set local statement/lock/transaction deadlines. Actual deployed control-role settings remain an external runtime check. |
+| BND-006 | PASS | Connected observation uses one absolute 8 s budget across initial request, sleeps, status, one recovery attempt and at most one same-ID delivery retry. Recovery grace is DB-clock-based (2 s) under the request lock; recovery reservation is one-shot. Observation timeout never claims cancellation/rollback of admitted work. |
+| BND-007 | PASS | Deadline race preserves the last proved state; resolution/rejection at or after the observation deadline becomes observation expiry, not fabricated terminal failure. Single durable claim is never reset and lost dispatch ACK never permits a second recovery dispatch. |
+| BND-008 | PASS source / Stage-6 account gate | Account-wide UTC budget is atomically debited before auth/GitHub/domain work; configured request limit 0 rejects before DB/auth/GitHub work; exhausted positive budget rejects before protected work. Configurable request ceiling is 0..10,000/day and recovery 0..10/day. A fixed repository counter is not treated as proof of actual shared account headroom; Stage 6 must choose a safe account-derived value. |
+| BND-009 | PASS source / Stage-6 account gate | Actions recovery is absent by default, its routes/Actions permission appear only when trusted recovery config is supplied, and the workflow additionally requires `FORUM_CONTROL_RECOVERY_ENABLED=true`. Private-repository hosted Actions can consume included compute and bill additional usage, so live recovery must remain disabled unless the account-level zero-overage condition is proved. |
+| BND-010 | PASS | V1 adds no cron/scheduled/alarm/background poller. Worker control is request-driven; recovery is explicit `workflow_dispatch`; status polling happens only inside a current tool call with the finite observation deadline. |
+| BND-011 | PASS | Canonical control reads are DB/projection reads. Files Monitoring does no fresh R2 probe and reports scheduler disabled; localization/task/integration monitoring does not invoke translation generation/provider; production content-generation action runtime is disabled and provider/enqueuer/consumer facts are false. |
+| BND-012 | PASS as separation rule | Mutable generic platform limits needed for this conclusion were rechecked from current primary docs. Actual account plan, shared remaining quota, billing/spending controls, deployed role defaults, production CPU behavior and Site/account allowance are not inferred from repository state and remain P18/Stage-6 evidence. |
+
+Fresh source inventory supporting the checklist:
+
+1. **Read/result caps:** 57/57 read names were mapped to their native reader. Representative native caps are 25 for Admin/Users/roles/hidden queues, 15 posts + 200 attachments for Topic with adaptive same-position shrink, 50 for Complaint reports/notes/evidence/timeline and attachment-security, 25 Complaint context/queues, 20 target measures, 25 pending measure appeals, 25 Owner sessions/user-history, and control Owner History/Event log fixed to 5. Exact role/user authorization collections are bounded by the finite permission catalog/one-role assignment.
+2. **Projection bounds:** model result <=65536 bytes; retained artifact <=262144 bytes; scalar/string/array projection budgets are finite. `read_topic` retries 15→7→3→1 posts then 200→50→10→1 attachments from the same original key, so structural shrink does not skip rows.
+3. **Cursor binding:** HMAC cursor scope includes tool, grant and all non-cursor arguments. Topic attachment continuation additionally binds post key, revision and visibility version. Prepared-task cursor binds grant+task+manifest digest; task-progress cursor binds grant+task+digest+coverage+coordinates. Server refuses to emit a model cursor >8192 characters.
+4. **Task bounds:** immutable preparation validates target/step/condition totals, created-target ordering, duplicate operations, bulk dependency independence and manifest digest before release and again before execution.
+5. **Body/transport bounds:** request body 64 KiB; legacy small body 4 KiB; opaque GitHub envelope 256 bytes; webhook 256 KiB; GitHub response 1 MiB; recovery/JWKS inputs are separately bounded.
+6. **GitHub bound:** receipt reconciliation maximum is 21 external fetches; two-step task-progress page <=42. All API calls use manual redirects and 5 s timeout.
+7. **Database bound:** shared Web caller uses 3 s connection / 7 s caller query timeout. Current web runtime contract has server-side lock/statement defaults; monitoring and several transactional writers set tighter local server deadlines. No unbounded model-facing result loop or scheduler was found.
+8. **Retention:** executable delivery <=5 minutes; private retained read/task artifact <=24 hours; minimal write receipt/replay tombstone retained 30 days; budget rows pruned after 32 days; opportunistic cleanup itself is batch-bounded.
+9. **Recovery/race:** DB `clock_timestamp()` controls grace/TTL/budget window; reservation+recovery debit are one transaction; dispatch occurs only after reservation; ambiguous dispatch ACK is not refunded or retried.
+10. **Budget:** request ceiling is a durable account-wide UTC counter. It limits control ingress count, not SQL statements directly; because per-ingress work is source-bounded, Stage 6 can choose a conservative account-derived request ceiling. The repository default `10000` is **not** accepted as proof of safe live shared headroom.
+11. **No accidental external work:** no control cron/scheduler; no model-selected external URL; no monitoring-triggered translation provider/Queue/R2/cleanup execution; optional Actions is off unless explicitly configured.
+12. **Current external generic limits:** Cloudflare currently documents Workers Free at 100,000 requests/day, 10 ms CPU and 50 external subrequests/request, and Hyperdrive Free at 100,000 database statements/day with further over-limit operations failing. GitHub currently documents private-repository hosted runner use against included compute with additional usage billable after the included amount. These generic facts do not prove this account's plan or remaining headroom.
+
+Same-class qualification:
+
+- **No new P12 finding family.**
+- P3-F01/F02 remain the existing published-schema/runtime bound mismatch.
+- P4-F02 remains the existing finite-but-unaddressable Data Monitoring cap.
+- P5-F01 remains the existing whole-manifest cap conflict with otherwise valid paged fixed sets.
+- The rest of the finite bound/deadline/budget source surfaces produced no additional current-task defect.
+
+Deferred evidence is explicit:
+
+1. P13 must independently assess whether tests/fixtures genuinely prove each current bound and whether the local cost probes are sufficient/fresh; P12 does not use unrun tests as runtime proof.
+2. P18 runtime/acceptance must prove the exact stable head under applicable repository/local gates; CPU/runtime timing is not source-proven here.
+3. Stage 6 must verify actual Cloudflare/Neon/GitHub/OpenAI account state, remaining shared quota, spending/billing controls, deployed web-role deadlines/bindings and whether Actions can stay guaranteed $0; otherwise recovery remains disabled. **Информация не проверена.**
+4. Live ordinary-operation non-use of Work/Codex allowance is an external ChatGPT account/product property, not repository evidence. **Информация не проверена.**
+
+**P12 verdict:** review scope **CLOSED / overall whole-review HOLD**. All P12 source surfaces are exhausted. Internal limit incoherences are already represented by the existing fresh findings named above; external/account/runtime unknowns are isolated instead of being treated as PASS. P13 must not start until the next explicit Owner command.
 
 ## 7. Findings
 
