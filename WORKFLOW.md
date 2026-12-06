@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P6 CLOSED / P7 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P6. P6 audited **43/43 canonical writes** through prepared coordinate → fresh locked admission → canonical writer → DB effect → native History/event/notification → canonical result/receipt, including web/domain parity, active AccountState, Owner/AP-10/hierarchy, CAS/no-op, rollback and target/result identity. P6 findings: **0 new current-task defects, 0 external current-Stage blockers, 0 future/Stage-6 findings**. Fresh P3-F01/F02, P4-F01/F02 and P5-F01/F02 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P7 CLOSED / P8 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P7. P7 closed the full **20/20** compound/bulk/causal/replay/receipt/progress/expiry/reconciliation checklist. Fresh P7 finding: **P7-F01** — runtime progress/direct non-receipt results lose canonical target identity for pending/outcome-unknown/skipped states, so authoritative per-target reporting is incomplete. Stable command identity, single claim, stop-on-first-failure, independent bulk continuation, causal own-effect advancement, unknown/rollback distinction, receipt publication separation, retention and no-second-effect reconciliation otherwise source-close clean. Fresh P3-F01/F02, P4-F01/F02, P5-F01/F02 and P7-F01 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P7 — полный fresh review compound/bulk execution, causal ordering, replay, committed/negative receipts, task progress, expiry и reconciliation по конечному inventory плана. Не начинать P8, пока P7 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P8 — полный fresh review Auth/OAuth/delegation: exact Owner, session/grant lifecycle, active-account boundaries, OAuth scope/resource/client binding, revoke/refresh/rebind и отсутствие authority bypass. Не начинать P9, пока P8 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
