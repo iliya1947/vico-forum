@@ -1,0 +1,21 @@
+# P5 Account/authority/measures/settings — 13 inspections
+
+Exact #399 `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`. All rows `inspect_<operation>`. Product scope 78–82,87–100,108,128–130; PLAN9,34–41,84–85. AP = db/account-command.ts, CP = app/forum-control/account-command.server.ts, PF = preflight.server.ts.
+
+| Operation | Canonical expected identity, constrained args and consequences | Evidence / disposition |
+|---|---|---|
+| create_custom_role | Unique live-checked slug + normalized display name, authority History revision; actual UUID exists only after native creation | AP24–35,54–104 and CP16–21,75–101. Preview labels slug as role.id; namespace/presentation only; no wrong committed ID established |
+| rename_custom_role | Exact existing custom role or supported prior create, frozen name/slug and proposed normalized name; authz position | AP54–104, PF117–135 |
+| delete_custom_role | Exact custom role/unassigned; current grants, assigned count and exact authority snapshot; system/missing/assigned refused | AP54–104, PF117–135 |
+| replace_role_grants | Exact role + closed enum replacement set, current grants and affected count; default role warns count excludes implicit users and effective overrides still apply | CP75–101, PF117–135 |
+| assign_user_role | Exact user + exact existing/approved earlier role, prior role state and new grants; both snapshotted | AP54–104, CP75–101 |
+| set_user_permission_override | Exact user permission allow/deny/inherit, before override/role assignment and grant; Owner effective authority does not change from raw override | AP54–104, CP75–101 |
+| create_measure | Exact foreign target/hierarchy, retained active relevance and target History position; closed restrictions, expiry offset/future rules, nonblank reason and overlap scope | AP116–178, db/user-measures.ts361–428,549–642 |
+| change_measure | Exact active measure/subject/version and current restrictions/expiry/pending; actual substantive transition can raise issuer floor to Owner-only | AP116–178, CP107–118, db/user-measures.ts377–412; floor effect not disclosed by preview |
+| lift_measure | Exact active measure/version/reason; pending appeal declared moot when applicable; overlapping measures unaffected | AP116–178, CP107–118, db/user-measures.ts361–428 |
+| resolve_measure_appeal | Exact measure and named pending appeal, explanation, accepted substantive change or lift vs rejected/no remedy, snapshots and result semantics | AP116–178, CP107–118, db/user-measures.ts253–338. Accepted remedy change can raise issuer floor, undisclosed |
+| deactivate_account | Exact foreign active user authorized, ID/active/timestamp; neutral Deleted user, content preserved, at least one UTC year retained; no reactivate/hard-delete | AP116–120,147–155,225–229, PF119–122, db/owner-account-lifecycle.ts115–161 |
+| set_google_registration | Existing current singleton version + both flags, only named new-registration flag changes, pre-existing account sign-in/link preserved; no-op and version exhaustion separate | AP106–114,215–223, CP102–106, PF127, db/registration-settings.ts46–59,72–99 |
+| set_email_registration | Same fixed singleton and scopes, independent boolean field and unchanged other flag | Same exact source anchors |
+
+Outer active exact grant actor, current operation permissions, no model actor. Authorization native active check/mutex db/authorization-repository.ts228–326,386–407. AP-10 authority floor db/user-measure-authority.ts55–109; raw transport arguments frozen and passed through same canonical trim/normalized set/expiry validation, no silent replacement. `db/hyperdrive-account-command.ts:4–20` preparation REPEATABLE READ READ ONLY, technical artifact only (request-store1323–1328). 24h same Owner/session/grant expiry, published receipt required (1695–1705). Only four typed role and two typed measure consumer fields may reference earlier approved create from the same target group (IT109–129, PF91–115,379–400); resolution later verifies fresh frozen authority/current native snapshot and exact earlier committed effect+ID, not a new arbitrary target lookup (CP47–61,161–286; request-store419–465,1450–1481). This is source qualification, not P6 parity or executed route.

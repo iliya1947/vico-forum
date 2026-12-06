@@ -40,10 +40,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P5-FORUM | Кира | 17 Forum/Help inspection commands | READY |
-| P5-STRUCTURE | Ива | Seven structure commands plus Move | READY |
-| P5-ACCOUNT | Марта | 13 authorization/measures/lifecycle/settings inspections | READY |
-| P5-COMPLAINTS | Руна | Five Complaint inspections | READY |
-| P5-PREPARE | Тая | Shared prepare, digest, causal binding and no-effect boundaries | READY |
-| P5-EVIDENCE | Сёма | Source fixture assertions and preflight invariant coverage | READY |
-| P5-CENSUS | Нора | Independent reconciliation, findings and handoff | ACTIVE |
+| P5-FORUM | Кира | 17 Forum/Help inspection commands | VERIFIED source |
+| P5-STRUCTURE | Ива | Seven structure commands plus Move | VERIFIED source |
+| P5-ACCOUNT | Марта | 13 authorization/measures/lifecycle/settings inspections | VERIFIED source |
+| P5-COMPLAINTS | Руна | Five Complaint inspections | VERIFIED source |
+| P5-PREPARE | Тая | Shared prepare, digest, causal binding and no-effect boundaries | VERIFIED source |
+| P5-EVIDENCE | Сёма | Source fixture assertions and preflight invariant coverage | VERIFIED source |
+| P5-CENSUS | Нора | Independent reconciliation, findings and handoff | VERIFIED source; findings linked |
+
+# P6 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P6-FORUM | Кира | Seventeen Forum/Help writes | READY |
+| P6-STRUCTURE | Ива | Seven structure operations + native Move | READY |
+| P6-AUTHZ | Тая | Six authorization operations plus two registration flags | READY |
+| P6-AP10 | Марта | Four measures/appeals plus AccountState/deactivation | READY |
+| P6-COMPLAINTS | Руна | Five Complaint writes | READY |
+| P6-EVIDENCE | Сёма | Rollback, History/receipt/effect test assertions across lanes | READY |
+| P6-CENSUS | Нора | Shared transaction/admission and independent synthesis | ACTIVE |
