@@ -81,3 +81,5 @@
 | Дата / контекст | Агент | Класс | Ошибка → правильно |
 |---|---|---|---|
 | 2026-12-06 / #400 #399 fresh P11 | Мира | скрытая посылка | По partial/filtered extract `hyperdrive-owner-profile.ts` был сделан вывод, что adapter маскирует любой exception как availability, без чтения helper `isUnavailable`. Полный source показал узкую классификацию availability/connection/query-timeout и rethrow unexpected errors; маскирование происходит позже в общем `classifyReadFailure`. Правильно: не квалифицировать catch semantics по grep-фрагменту; читать classifier/helper целиком и прослеживать exception до конечного model-facing outcome. |
+
+| 2026-12-06 / #400 #399 fresh P12 | Мира | нарушение явного ограничения | До P16 были открыты исторические review-материалы `stages/I/REVIEW.md` и старые review-записи `agents/mira.md`, несмотря на прямой запрет текущего full-review plan. Материалы исключены из evidence и P12 повторяется по current SOT/source/primary external docs. Правильно: historical review/finding/correction artifacts не открывать и не использовать до P16. |
