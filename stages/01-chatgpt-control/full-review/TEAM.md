@@ -100,10 +100,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P10-0079 | Руна | OAuth/grant schema, 0079 tables and constraints | READY |
-| P10-REQUEST | Марта | 0080–0083 request/task/receipt schemas and staged upgrade | READY |
-| P10-0084-85 | Ива | 0084 topic version and 0085 budget/recovery fields | READY |
-| P10-MANIFEST | Тая | Journal/snapshots, exact production manifest and privilege paths | READY |
-| P10-TX | Кира | Native lock ordering, effect+receipt transaction and physical retention | READY |
-| P10-EVID | Сёма | Source-only migration, rollback/concurrency test evidence | READY |
-| P10-SYNTHESIS | Нора | Exact 7 migration closure and accepted-main/native schema reconciliation | ACTIVE |
+| P10-0079 | Руна | OAuth/grant schema, 0079 tables and constraints | VERIFIED source |
+| P10-REQUEST | Марта | 0080–0083 request/task/receipt schemas and staged upgrade | VERIFIED source |
+| P10-0084-85 | Ива | 0084 topic version and 0085 budget/recovery fields | VERIFIED source |
+| P10-MANIFEST | Тая | Journal/snapshots, exact production manifest and privilege paths | VERIFIED source |
+| P10-TX | Кира | Native lock ordering, effect+receipt transaction and physical retention | VERIFIED source |
+| P10-EVID | Сёма | Source-only migration, rollback/concurrency test evidence | VERIFIED source |
+| P10-SYNTHESIS | Нора | Exact 7 migration closure and accepted-main/native schema reconciliation | VERIFIED source with qualifications |
+
+# P11 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P11-DATA | Кира | Untrusted forum/Help/history and content-to-authority separation | READY |
+| P11-CASES | Руна | Private Complaint identities, evidence links and projection | READY |
+| P11-USERS | Марта | Owner profile/session/account/History and retained/rebound minimization | READY |
+| P11-MEDIA | Ива | Attachment/visibility/reference safety and trusted vs ordinary UI | READY |
+| P11-SINKS | Тая | GitHub, protected read outputs, logs/API/metadata and telemetry | READY |
+| P11-EVID | Сёма | Authored privacy/boundary and no-mutation fixture evidence | READY |
+| P11-SYNTHESIS | Нора | Trace cross-cutting trust and assess qualifications | ACTIVE |
