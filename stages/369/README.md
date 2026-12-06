@@ -19,7 +19,8 @@
 | R12: защищённые поверхности, Админ и Owner | [R12: итог](R12-RESULT.md) и [карта](R12-OWNER.md) |
 | Полный census маршрутов, действий и контролов | [R13: итог](R13-RESULT.md), [маршруты](R13-ROUTE-EXPORTS.md), [команды](R13-ACTIONS.md) |
 | Актуальность тестов и сценариев | [R14: итог](R14-RESULT.md), [кандидаты](R14-DEPENDENCY-CENSUS.md), [обратные тесты](R14-UNCHANGED-READ-MAP.md) |
-| Production-default и обратные зависимости | [R15: рабочая карта](R15-PRODUCTION.md) |
+| Production-default и обратные зависимости | [R15: итог](R15-RESULT.md), [reverse dependencies](R15-CONSUMERS.md) |
+| Сборка/CI/Pages/publish guards | [R16: рабочая карта](R16-PUBLICATION.md) |
 | Восстановить личный контекст | [Искра](../../agents/iskra.md), [Вереск](../../agents/veresk.md), [Руна](../../agents/runa.md), [Север](../../agents/sever.md), [Такт](../../agents/takt.md), [Сито](../../agents/sito.md), [Клён](../../agents/klen.md) |
 
 ## Куда писать результат
