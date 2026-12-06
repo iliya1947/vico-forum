@@ -49,7 +49,7 @@ P0 не содержит проверки корректности реализ�
 | P11 Security/privacy | CLOSED | 14/14 security/privacy/untrusted-data checks source-closed. Opaque GitHub transport, server-bound actor/delegation, closed/no-generic tool surface, canonical-only relative Vico paths, least-data protected projections, secret/log exclusion, private/no-store responses, fresh status/result/recovery admission and production-off composition verified. New finding families: 0. SEC-013 remains violated by existing P10-F01; P11 extended that same class into preflight/result-revalidation and confirmed the common classifier also reaches the Owner-profile path even though the Owner-profile adapter itself is narrow. Live ChatGPT/Site/OAuth/GitHub activation and conversational injection acceptance remain explicit P18/Stage-6 evidence, not source PASS claims. |
 | P12 Bounds/budgets | CLOSED | 12/12 bounds/pagination/budget/deadline/$0 obligations reviewed from current SOT + frozen #399 source + current primary platform docs. Runtime bounds are finite; no new finding family. Existing P3-F01/F02, P4-F02 and P5-F01 remain the already-open internal contract/addressability limit defects. Actual account headroom/plan, deployed CPU behavior, GitHub Actions zero-overage configuration, Site/Work-Codex behavior and deployed quota state remain explicit P18/Stage-6 evidence. |
 | P13 Tests/fixtures | CLOSED | Fresh inventory: 33/33 changed test/fixture files audited (changed corpus read to EOF); 121/121 unchanged material reverse-consumer test files inventoried against RC01–RC33 and classified for real DB/behavioral vs mock/fixture evidence. Findings: P13-F01 stale false-positive expectations, P13-F02 missing mandatory assertions, P13-F03 monolithic connected fail-fast masking, P13-F04 production application-injection seam untested. Stage-6 conversational/deployed topology remains explicit external evidence. No CI run. |
-| P14 Workflows/runtime matrix | OPEN | — |
+| P14 Workflows/runtime matrix | CLOSED | Fresh census: 37/37 repository workflows classified. P18 finite repository/local runtime set = main CI + 21 path-applicable acceptance workflows; 1 label-controller and 14 non-P18/Stage-6 or unrelated workflows excluded. Exact-head launch route established for every gate. Finding P14-F01: label-triggered CI + 17 applicable acceptance workflows default-checkout the PR merge ref, not #399 exact head; exact-head fallback exists via workflow_dispatch for CI and those 17 existing workflows, while 4 acceptance workflows explicitly checkout PR head under run:acceptance. No workflow executed. |
 | P15 Whole-feature seams + 128/128 closure | OPEN | — |
 | P16 Aggregate qualification | OPEN | — |
 | P17 Correction verification | OPEN | — |
@@ -1525,6 +1525,99 @@ Therefore local connected acceptance proves the ingress implementation but not t
 1. Static `tests/fixtures/forum-control-project-instructions.md` is not proof that live ChatGPT honors explain→separate-confirm, ignores quoted/forum/GitHub instructions as authority, or prevents confirmation transfer across chats. Stage 6 must prove that behavior. **Информация не проверена.**
 2. Local loopback GitHub/OIDC and test-only Worker topology are deterministic acceptance fixtures; they do not prove actual GitHub account quota/billing, Cloudflare deployment, OpenAI Site permission cards, Work/Codex allowance behavior, or live account settings. **Информация не проверена.**
 3. Because no test was executed in P13, no test is marked runtime PASS here. P18 owns execution only after P0–P17 source/correction gates permit it.
+
+
+### P14 qualification — workflows, build, CI/acceptance applicability
+
+P14 completed on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; both were rechecked unchanged immediately before recording.
+
+Fresh workflow census:
+
+1. **37/37** files under `.github/workflows/` were classified from current #399 source.
+2. Current #399 changed-path set remains **128 paths**. GitHub's current documented `pull_request.paths` semantics were applied to that set: at least one matching changed path makes a filtered workflow applicable.
+3. Finite P18 repository/local runtime set is **22 workflow gates**: `ci.yml` plus **21** path-applicable connected/browser acceptance workflows.
+4. `manual-pr-test-controls.yml` is a controller, not a test gate: it creates/consumes the one-shot `run:ci` / `run:acceptance` labels and does not itself prove product behavior.
+5. **14 workflows are not P18 gates**: the unrelated Codex service-channel bridge, the Stage-6-only/inert Forum-control recovery template, 11 production/deploy/database credential/runtime workflows, and the push-only UI preview Pages workflow. None may be treated as required current PR evidence or dispatched as part of P14/P18 without its separate authorization.
+6. No workflow was executed in P14.
+
+Current GitHub semantics relevant to exact-head evidence were freshly checked against official GitHub documentation:
+
+- ordinary `pull_request` has `GITHUB_SHA`/default checkout on `refs/pull/<n>/merge`, i.e. the generated PR merge commit; exact PR-head testing requires explicit `github.event.pull_request.head.sha`;
+- `workflow_dispatch` requires the workflow to exist on the default branch and may then target another branch/tag; its event SHA is the selected ref tip;
+- pull-request `paths` evaluates the PR changed paths and runs when at least one positive path pattern matches.
+
+These platform facts are mutable external behavior and must be rechecked if GitHub changes them before P18.
+
+#### P18 finite runtime-gate matrix
+
+| Gate | Why applicable to #399 / what it proves | Exact-head route for P18 | Local prerequisites | Does **not** prove |
+| --- | --- | --- | --- | --- |
+| **CI** (`ci.yml`) | Unfiltered labeled PR gate. Frozen install; migration-history/privilege/schema/workflow contract tests; lint; typecheck; unit/route tests; build; UI-preview build; Drizzle metadata/parity; disposable PG17 DB suite; schema/ACL probes; built-Worker local smokes. | **workflow_dispatch on existing main workflow** with `pr_number=399`, expected `head_sha=da234a...`, `base_ref=main`; workflow itself re-resolves the open PR and explicitly checks out the expected PR head. | pnpm lock, Node from `.node-version`, PG17 service for database job, local Hyperdrive overrides. | Browser/ChatGPT conversational policy, live GitHub private inbox/App, production Neon/Hyperdrive/OAuth/Cloudflare resources. |
+| **AP10 isolated browser** | #399 touches auth/authorization/forum/schema/Worker seams. Four jobs cover AP10, Admin History/self-revoke, Settings SET02/03/05/06 and SET04. | **workflow_dispatch ref `feature/chatgpt-forum-control`**, after immediate head recheck; verify run head SHA equals frozen #399 head. | PG17, synthetic local Owner/config, Chromium. | Production Owner binding or deployed OAuth. |
+| **AUTH-02b** | Broad `app/auth/**`, `db/**`, `drizzle/**`, Worker changes. Email-verification Worker acceptance. | **run:acceptance label**; workflow explicitly checks out `github.event.pull_request.head.sha`. | PG17, fake local mailbox, test-only auth Worker entry, Playwright. | Real mail provider/DNS/delivery. |
+| **AUTH-05** | Same broad auth/db/drizzle applicability. Anti-abuse/auth Worker acceptance. | **run:acceptance label**; explicit PR-head checkout. | PG17, fake local mailbox, test-only auth Worker entry, Playwright. | Real anti-bot/provider/edge configuration. |
+| **Forum-control browser** | New workflow itself plus `app/forum-control/**`, auth, DB, migrations, fixtures, package/lock. Exercises local OAuth/MCP/private-GitHub loopback, Better Auth and canonical readers/writers through built test Worker. | **run:acceptance label**; explicit PR-head checkout. The workflow is added by #399, so pre-merge `workflow_dispatch` is unavailable because it does not yet exist on default branch. | PG17, generated local secrets, pinned Python Playwright/jsonschema, test-only Forum-control Worker entry. | Live ChatGPT explain→confirm, production `createApplication(..., forumControl)` injection seam (P13-F04), deployed GitHub/Cloudflare/OAuth; one failure also masks later cases inside its monolithic scenario (P13-F03). |
+| **Forum structure F5/F6** | Changed Forum/structure/Move DB seams. UI/grants/visibility/receipts/local-R2 connected matrix. | **run:acceptance label**; explicit PR-head checkout plus internal `git rev-parse HEAD == IMPLEMENTATION_SHA` assertion. | PG17, synthetic Owner, local R2 fixture, Chromium. | Real production R2/Owner binding. |
+| **Personal filters** | Forum DB/schema/migrations changed. Mute/Block connected acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, built Worker, Chromium. | Deployed runtime. |
+| **SA01** | Auth/schema/Worker changes. Owner System/Event-log acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | Real Owner binding/deployed monitoring. |
+| **SA03** | Auth/Owner-profile/measures/schema/Worker changes. Unified-profile acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | Real Owner binding. |
+| **SA04-J12** | Auth/Forum/Worker changes. AccountState lifecycle acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, disposable auth, Chromium. | Production auth/OAuth. |
+| **SA04-K5 attachments** | Forum/Worker changes. Attachment Worker + local R2 acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, local R2, test attachment Worker entry, Chromium. | Production R2/bucket configuration. |
+| **SA04-L3 authorization** | Authorization/Hyperdrive/Worker changes. Owner authz and 401/503/500 behavior. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | Deployed Owner/DB role state. |
+| **SA04-M2 measures** | Auth/measures/Worker changes. AP10 command/late-denial/error acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | Production Owner/auth state. |
+| **SA04-N complaints** | Complaints/Worker changes. Complaint command/error acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, disposable Better Auth, Chromium. | Real external storage/deployment. |
+| **SA04-S completion** | Auth/Forum/registration/Worker changes. Whole AccountState/generation composition. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | External providers. |
+| **SA05** | Auth/Owner lifecycle/profile/Worker changes. Owner deactivation/session/local-R2 matrix. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, local R2, Chromium. | Deployed Owner/R2. |
+| **SA06** | Owner/auth/schema/Worker changes. Native monitoring acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | Production monitoring sources/runtime state. |
+| **SA07** | Runtime privilege scripts plus auth/Forum/Owner/Worker changes. Background/Localization/Files/Data/Integrations/local-R2 acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, local R2, Chromium. | Real providers/Queues/R2/production integrations. |
+| **SA08** | Same shared Owner/runtime seams. Whole Overview/filter/partial-availability/viewer-isolation acceptance. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, synthetic Owner, Chromium. | Stage-6 Infrastructure placeholder resolution/deployed topology. |
+| **Topic Bookmarks** | Forum DB/schema/migrations changed. Connected Bookmarks behavior. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, built Worker, Chromium. | Deployed runtime. |
+| **Topic title** | Forum DB/migrations changed. Own-title connected behavior. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, built Worker, Chromium. | Deployed runtime. |
+| **Topic Watch** | Forum DB/migrations changed. Watch connected behavior. | **workflow_dispatch ref feature branch**, verify run head SHA. | PG17, built Worker, Chromium. | Deployed runtime. |
+
+The four acceptance workflows that are exact-head-safe directly under the one `run:acceptance` label are AUTH-02b, AUTH-05, Forum-control and Forum-structure F5/F6. The other 17 applicable acceptance workflows currently default-checkout the PR merge ref under a label and therefore require the exact-head dispatch route above if they are to count as AGENTS exact-head evidence.
+
+#### Changed workflow/build/runtime-gate source
+
+1. `.github/workflows/forum-control-browser.yml` is added by #399. It uses PG17, frozen install, local generated credentials, a test-only Worker entry and explicit PR-head checkout. It intentionally does not upload logs/DB/token-bearing artifacts.
+2. `.github/workflows/forum-control-recovery.yml` is an **inert Stage-6 template**, `workflow_dispatch` only, guarded by private repository + `FORUM_CONTROL_RECOVERY_ENABLED`; it has no checkout/forum credentials and only `issues:read` + `id-token:write` at the recovery job. It is not a P18 gate and must not be activated during current review.
+3. `.github/production-schema-manifest.json` targets `0085_forum_control_reserve_budget`; current Drizzle journal also ends at `0085`. The manifest includes the Forum-control/OAuth tables. CI database verification compares the clean PG17 schema to this manifest.
+4. `.github/scripts/runtime-privileges.mjs` adds the Forum-control/OAuth tables to the web runtime capability contract. `verify-runtime-privilege-probes.mjs` requires disposable `*_test` PostgreSQL 17, creates isolated roles, performs positive relation/lock probes and negative cross-domain/DDL/delete/registration probes, then cleans them up. This is repository/local ACL evidence, not production ACL evidence.
+5. `package.json` and `pnpm-lock.yaml` pin `@better-auth/oauth-provider` at 1.7.7; all relevant workflows install with `--frozen-lockfile`. Node is pinned at 24.21.0.
+6. `pnpm typecheck` covers both node and Cloudflare project references; #399 extends those references to the Forum-control source/fixtures/test Worker. The main CI therefore includes the new TypeScript surfaces.
+7. Production `wrangler.jsonc` remains on `./workers/app.ts`. The current default application composition still leaves Forum-control ingress disabled; the local Forum-control browser workflow rewrites `wrangler.main` to a test-only entry, so P13-F04 remains a real coverage gap rather than being closed by P14.
+
+#### P14-F01 — EXTERNAL CURRENT-STAGE PROCESS DEFECT — primary label gates are not exact-head evidence for CI + 17 applicable acceptance workflows
+
+**Class:** current review/process defect outside #399 product implementation; not Stage-6 groundwork. It does **not** require changing #399 to continue because a bounded exact-head fallback exists.
+
+Facts:
+
+1. Current `AGENTS.md` requires final review/check evidence on the same stable exact implementation head.
+2. GitHub's current official `pull_request` semantics set the event ref/SHA to the generated PR merge branch/commit; default `actions/checkout` therefore checks out the merged result, not the PR head.
+3. `ci.yml` under `run:ci` uses default pull-request checkout in both jobs. A green label-triggered CI run therefore does not by itself prove exact #399 head `da234a...`.
+4. 17 of the 21 applicable acceptance workflows have the same default-checkout behavior under `run:acceptance`. Several store `IMPLEMENTATION_SHA=github.event.pull_request.head.sha`, but they neither checkout nor assert that SHA; naming the head does not change the executed code.
+5. Four applicable acceptance workflows are clean controls: AUTH-02b, AUTH-05, Forum-control and Forum-structure F5/F6 explicitly checkout the PR head (F5/F6 also asserts it).
+6. Exact-head fallback is available without a product-code mutation:
+   - `ci.yml` already has a dispatch mode that re-resolves #399, checks expected head/base and explicitly checks out that head;
+   - the 17 older acceptance workflows already exist on the default branch and may be dispatched against `feature/chatgpt-forum-control`; P18 must recheck the branch tip immediately before dispatch and accept a run only if its recorded head SHA is the frozen #399 head;
+   - the new Forum-control workflow cannot be dispatched pre-merge because it is not yet on the default branch, but its label path explicitly checks out the head and is exact-head-safe.
+
+**Impact:** the normal one-label process cannot be treated as sufficient exact-head evidence. P18 needs a mixed exact-head route. Adding `run:acceptance` for the new Forum-control gate will also launch the other path-applicable acceptance workflows; merge-ref results from those 17 must not be misclassified as exact-head evidence. Any additional GitHub Actions compute/account overage state is external mutable account data: **Информация не проверена.**
+
+**Qualification:** this is not a #399 domain/product correction and therefore is not assigned to the implementation author. P16 must carry it as an external current-stage process finding and preserve the exact-head P18 route unless the workflow process itself is corrected separately.
+
+#### Runtime failure interpretation
+
+A red P18 workflow is not automatically a product defect. It must first be classified from source/log evidence as one of: implementation defect, stale/incorrect test or fixture, workflow/environment defect, external platform incident, or unrelated current-main interaction. No unchanged-head rerun or code change is justified until the failure class is established. This follows the current AGENTS rule and is especially important because P13 already identified stale expectations and a fail-fast connected scenario.
+
+#### P14 external limits
+
+1. P14 did not run GitHub Actions, PostgreSQL, Chromium, Workers or any production workflow. No runtime PASS is claimed.
+2. Production migrations/ACL, actual Neon/Hyperdrive, Google OAuth, real Owner binding, Cloudflare deployment, private GitHub App/inbox/webhook and live ChatGPT Project integration remain Stage 6/external. **Информация не проверена.**
+3. The account-level GitHub Actions included-compute/overage state needed to guarantee a zero-cost future acceptance wave is not available from repository source. **Информация не проверена.**
+
+**P14 verdict:** **CLOSED / whole-review HOLD.** The exact P18 repository/local runtime matrix is finite and source-qualified, with one non-blocking current-stage process finding P14-F01. No CI or acceptance was executed. P15 is not started.
 
 ## 8. Closure rule
 
