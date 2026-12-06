@@ -52,10 +52,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P6-FORUM | Кира | Seventeen Forum/Help writes | READY |
-| P6-STRUCTURE | Ива | Seven structure operations + native Move | READY |
-| P6-AUTHZ | Тая | Six authorization operations plus two registration flags | READY |
-| P6-AP10 | Марта | Four measures/appeals plus AccountState/deactivation | READY |
-| P6-COMPLAINTS | Руна | Five Complaint writes | READY |
-| P6-EVIDENCE | Сёма | Rollback, History/receipt/effect test assertions across lanes | READY |
-| P6-CENSUS | Нора | Shared transaction/admission and independent synthesis | ACTIVE |
+| P6-FORUM | Кира | Seventeen Forum/Help writes | VERIFIED source |
+| P6-STRUCTURE | Ива | Seven structure operations + native Move | VERIFIED source |
+| P6-AUTHZ | Тая | Six authorization operations plus two registration flags | VERIFIED source |
+| P6-AP10 | Марта | Four measures/appeals plus AccountState/deactivation | VERIFIED source |
+| P6-COMPLAINTS | Руна | Five Complaint writes | VERIFIED source |
+| P6-EVIDENCE | Сёма | Rollback, History/receipt/effect test assertions across lanes | VERIFIED source |
+| P6-CENSUS | Нора | Shared transaction/admission and independent synthesis | VERIFIED source with qualifications |
+
+# P7 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P7-ORDER | Ива | Compound and bulk fixed ordering/progress/skip/causal interference | READY |
+| P7-REPLAY | Марта | Original alias, command identity and durable deduplication | READY |
+| P7-RECONCILE | Тая | Unknown, observed loss and reconcile without second effect | READY |
+| P7-RETAIN | Руна | Retention, rebind, exact current authorization & progress pages | READY |
+| P7-RECEIPT | Кира | Receipt truth, field/target binding and all status semantics | READY |
+| P7-EVIDENCE | Сёма | Test-source evidence and boundary gaps | READY |
+| P7-SYNTHESIS | Нора | Independent invariant reconciliation, bounds and verdict | ACTIVE |
