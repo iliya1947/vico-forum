@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P9 CLOSED / P10 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P9. P9 closed **18/18** GitHub transport/webhook/recovery invariants: closed opaque envelope, private inbox/App identity, raw-body HMAC, registered-ref-only acceptance, create-comment race, duplicate/replay, receipt publication/search reconciliation, optional OIDC Actions recovery, least-privilege runner and one-way single claim/no-retry semantics. **0 new P9 current-task defects.** Live Vico GitHub App/private inbox/workflow provisioning remains an explicit Stage-6 gate: Информация не проверена. Fresh P3-F01/F02, P4-F01/F02, P5-F01/F02 and P7-F01 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P10 CLOSED / P11 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P10. P10 closed **16/16** schema/migration/transaction/lock/retention source checks. Fresh **P10-F01**: the common canonical-read error classifier, plus directly consumed same-class readers, can collapse unexpected DB/schema/programming failures into controlled `unavailable`; this is current-task/current-Stage, not Stage 6. Separate **P10-D01**: current-main `docs/database/HYPERDRIVE.md` is stale about advisory locks; current Cloudflare docs support the transaction-level advisory locks actually used by #399, so this is documentation drift, not a #399 code defect. Actual disposable PostgreSQL/CI runtime evidence remains P13/P18 and was not run. Fresh P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01 and P10-F01 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P10 — полный fresh review schema/migrations/transactions/locks/retention: все migrations 0079–0085 + metadata, schema consumers, clean-install/upgrade semantics, PK/FK/unique/check/index, request/task/grant/receipt/replay persistence, retention, budget/reserve, transaction boundaries и lock order. Не начинать P11, пока P10 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P11 — полный fresh review security/privacy/untrusted isolation: input/DTO secrecy, prompt-injection/data-as-data boundaries, private/no-store surfaces, actor/authority non-substitution, external URL/proxy absence, secret/log/GitHub leakage, protected result release и fail-closed error semantics. Не начинать P12, пока P11 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
