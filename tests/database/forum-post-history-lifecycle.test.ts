@@ -56,6 +56,84 @@ afterAll(async () => {
   try { await client.query(`drop schema if exists ${schema} cascade`); } finally { await client.end(); }
 });
 
+describe("native forum-control pagination", () => {
+  it("reaches every search match across the old 100-result ceiling and a microsecond boundary", async () => {
+    await client.query(`
+      with seed as (
+        select 'page-search-' || lpad(n::text, 3, '0') as id,
+          '2026-10-03 00:00:00+00'::timestamptz + (n / 25) * interval '1 microsecond' as created_at
+        from generate_series(1, 105) as ids(n)
+      ), topics as (
+        insert into forum_topics (id, section_id, author_id, current_title_revision_id, created_at)
+        select id, 'h-section', 'h-active', id || '-title', created_at from seed
+        returning id, current_title_revision_id
+      )
+      insert into forum_topic_title_revisions (id, topic_id, author_id, original_content, source_locale)
+      select current_title_revision_id, id, 'h-active', 'pagination-fixture-search', 'en' from topics
+    `);
+    const expected = Array.from({ length: 105 }, (_, n) => `page-search-${String(105 - n).padStart(3, "0")}`);
+    let before: Awaited<ReturnType<typeof forum.searchTopicsPage>>["next"] = null;
+    for (let start = 0; start < expected.length; start += 25) {
+      const page = await forum.searchTopicsPage("pagination-fixture-search", before ?? undefined);
+      expect(page.items.map(item => item.id)).toEqual(expected.slice(start, start + 25));
+      expect(page.next === null).toBe(start + 25 >= expected.length);
+      before = page.next;
+    }
+  });
+
+  it("preserves thread tombstones and revision order when a page ends inside a timestamp tie", async () => {
+    const topicId = "page-thread";
+    const rootId = "page-thread-root";
+    await forum.createTopicWithInitialPost({
+      id: topicId, sectionId: "h-section", authorId: "h-active",
+      titleRevision: { id: "page-thread-title", originalContent: "Paged thread", sourceLocale: "en" },
+      initialPost: {
+        id: rootId, topicId, authorId: "h-active",
+        bodyRevision: { id: "page-thread-initial", originalContent: "Root", sourceLocale: "en" },
+      },
+    });
+    await client.query(`
+      with seed as (
+        select n, 'page-thread-' || lpad(n::text, 3, '0') as id,
+          (select created_at from forum_posts where id='page-thread-root') + interval '1 microsecond' as created_at
+        from generate_series(1, 18) as ids(n)
+      ), posts as (
+        insert into forum_posts
+          (id, topic_id, author_id, current_revision_id, parent_post_id, created_at, is_hidden, visibility_version, visibility_changed_at)
+        select id, 'page-thread', 'h-active', id || '-body', 'page-thread-root', created_at,
+          n=14, case when n=14 then 1 else 0 end, case when n=14 then created_at else null end
+        from seed
+        returning id, current_revision_id
+      )
+      insert into forum_post_revisions (id, post_id, author_id, original_content, source_locale)
+      select current_revision_id, id, 'h-active', 'Reply source', 'en' from posts
+    `);
+    await client.query(`
+      insert into forum_post_revisions (id, post_id, author_id, original_content, source_locale, created_at)
+      select 'page-revision-' || lpad(n::text, 3, '0'), 'page-thread-root', 'h-active', 'Revision source', 'en',
+        (select created_at from forum_post_revisions where id='page-thread-initial') + interval '1 microsecond'
+      from generate_series(1, 18) as ids(n)
+    `);
+
+    const first = (await forum.readTopicPostsPage(topicId))!;
+    expect(first.topic.posts).toHaveLength(15);
+    expect(first.topic.posts.at(-1)).toMatchObject({ id: "page-thread-014", kind: "hidden", parentPostId: rootId });
+    expect(first.next).not.toBeNull();
+    const second = (await forum.readTopicPostsPage(topicId, first.next!))!;
+    expect(second.next).toBeNull();
+    expect([...first.topic.posts, ...second.topic.posts]).toEqual((await forum.readTopicPage(topicId))?.posts);
+
+    const revisions = await forum.readPostHistoryPage(rootId, topicId);
+    expect(revisions.items).toHaveLength(15);
+    expect(revisions.items.at(-1)?.id).toBe("page-revision-004");
+    expect(revisions.next).not.toBeNull();
+    const remaining = await forum.readPostHistoryPage(rootId, topicId, revisions.next!);
+    expect(remaining.next).toBeNull();
+    expect([...revisions.items, ...remaining.items]).toEqual(await forum.readPostHistory(rootId, topicId));
+    expect(await forum.readPostHistoryPage(rootId, "h-topic", revisions.next!)).toEqual({ items: [], next: null });
+  });
+});
+
 describe("SA04-H native PostgreSQL post revision author lifecycle", () => {
   it("neutralizes inactive revision authors without changing the complete history chain", async () => {
     const original = await forum.readPostHistory("h-post", "h-topic");

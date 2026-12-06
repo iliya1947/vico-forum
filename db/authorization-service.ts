@@ -1,5 +1,5 @@
 import { isPermissionKey, PERMISSION_CATALOG, type PermissionKey } from "../app/authorization/catalog";
-import { PostgresAuthorizationRepository, type OverrideEffect, type UserAuthorization } from "./authorization-repository";
+import { PostgresAuthorizationRepository, type OverrideEffect, type UserAuthorization, type AuthorizationRoleCursor } from "./authorization-repository";
 
 export class InvalidAuthorizationInputError extends Error {}
 
@@ -36,15 +36,19 @@ export interface AuthorizationManagementCapability extends AuthorizationCapabili
 export class AuthorizationService {
   constructor(private readonly repository: PostgresAuthorizationRepository) {}
   listRoles() { return this.repository.listRoles(); }
+  listRoleDetailsPage(after?: AuthorizationRoleCursor) {
+    if (after && (typeof after.isSystem !== "boolean" || slug(after.slug) !== after.slug)) invalid("invalid role cursor");
+    return this.repository.listRoleDetailsPage(after);
+  }
   listUsers() { return this.repository.listUsers(); }
   readManagementState() { return this.repository.readManagementState(); }
   readUserManagementState(userId: string) { return this.repository.readUserManagementState(text(userId, "user id")); }
   readRole(roleId: string) { return this.repository.readRole(text(roleId, "role id")); }
   resolveUser(userId: string) { return this.repository.resolveUser(text(userId, "user id")); }
 
-  createCustomRole(actorId: string, input: { slug: string; displayName: string }) {
+  createCustomRole(actorId: string, input: { slug: string; displayName: string }, commandId: string = crypto.randomUUID()) {
     return this.repository.createCustomRole(text(actorId, "actor id"), {
-      id: crypto.randomUUID(), slug: slug(input.slug), displayName: text(input.displayName, "display name"),
+      id: commandId, slug: slug(input.slug), displayName: text(input.displayName, "display name"),
     });
   }
   renameCustomRole(actorId: string, roleId: string, input: { displayName: string }) {
@@ -88,6 +92,8 @@ export function createAuthorizationCapability(repository: PostgresAuthorizationR
     };
   } };
 }
+
+export { text as validateAuthorizationText, slug as validateAuthorizationSlug };
 
 function text(value: unknown, field: string): string {
   if (typeof value !== "string" || value.trim() === "") invalid(`${field} must not be blank`);

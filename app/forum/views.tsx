@@ -1722,6 +1722,10 @@ function AttentionCaseCard({ item, locale, isPreview }: {
   const pending = useNavigation();
   const pendingThis = pending.state !== "idle" && pending.formData?.get("caseId") === item.id
     && pending.formData?.get("topicId") === item.topicId;
+  // Ordinary signal review requires visible dependencies. Appeal review
+  // remains available for the exact retained appeal even without topic links.
+  const canReview = item.type === "appeal" || (item.type === "signal" && !item.topicUnavailable
+    && (item.kind !== "duplicate" || item.original !== null));
   const dateLabel = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium", timeStyle: "short", timeZone: "UTC",
   }).format(new Date(item.createdAt));
@@ -1766,7 +1770,7 @@ function AttentionCaseCard({ item, locale, isPreview }: {
       ) : null}
       {item.type === "review-status" ? (
         <p className="attention-case-guidance">{t("attentionCaseReviewGuidance")}</p>
-      ) : (
+      ) : canReview ? (
         <Form method="post" className="attention-case-actions">
           <input type="hidden" name="topicId" value={item.topicId} />
           <input type="hidden" name="caseId" value={item.id} />
@@ -1781,7 +1785,7 @@ function AttentionCaseCard({ item, locale, isPreview }: {
             {pendingThis ? t("attentionCaseProcessing") : t(item.type === "appeal" ? "helpDuplicateAppealAccept" : "attentionCaseAccept")}
           </button>
         </Form>
-      )}
+      ) : null}
     </article>
   );
 }

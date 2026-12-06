@@ -35,8 +35,9 @@ export class HiddenQueueForbiddenError extends Error {
   constructor() { super("Visibility management denied"); this.name = "HiddenQueueForbiddenError"; }
 }
 export class HiddenQueueUnavailableError extends Error {
-  constructor() { super("Private visibility queue unavailable"); this.name = "HiddenQueueUnavailableError"; }
+  constructor(options?: ErrorOptions) { super("Private visibility queue unavailable", options); this.name = "HiddenQueueUnavailableError"; }
 }
+class HiddenQueueInvariantError extends Error {}
 export type HiddenInspectionTarget =
   | { kind: "topic"; topicId: string }
   | { kind: "post"; topicId: string; postId: string };
@@ -68,7 +69,7 @@ export interface HiddenQueueReader {
   list(actorId: string, query: HiddenQueueQuery): Promise<HiddenQueuePage>;
   /** Current target only; never general History, source or revision bodies. */
   inspect(actorId: string, target: HiddenInspectionTarget): Promise<HiddenInspection | undefined>;
-  revisions(actorId: string, target: Extract<HiddenInspectionTarget,{kind:"post"}>, before?: HiddenRevisionCursor): Promise<HiddenPostRevisionPage>;
+  revisions(actorId: string, target: Extract<HiddenInspectionTarget,{kind:"post"}>, before?: HiddenRevisionCursor, revisionId?: string): Promise<HiddenPostRevisionPage>;
   /** Exact private published membership; only effectively hidden content is admitted. */
   attachment(actorId: string, topicId: string, postId: string, attachmentId: string): Promise<ForumAttachmentMetadata | null>;
 }
@@ -87,12 +88,12 @@ type PostInspectionRow = InspectionRow & {
 /** Missing audit for a committed visibility version is an invariant failure, not a synthetic reason. */
 function lastVisibilityEvent(row: InspectionRow, kind: HiddenQueueKind): HiddenVisibilityEvent | null {
   if (row.visibilityVersion === 0) {
-    if (row.eventAction !== null || row.visibilityChangedAt !== null) throw new HiddenQueueUnavailableError();
+    if (row.eventAction !== null || row.visibilityChangedAt !== null) throw new HiddenQueueInvariantError("Invalid visibility audit state");
     return null;
   }
   const expected = (kind + (row.isHidden ? ".hidden" : ".restored")) as HiddenVisibilityAction;
   if (row.eventAction !== expected || !row.eventAt || !row.eventReason || !row.visibilityChangedAt) {
-    throw new HiddenQueueUnavailableError();
+    throw new HiddenQueueInvariantError("Invalid visibility audit state");
   }
   return { action: expected, at: row.eventAt, reason: row.eventReason };
 }
@@ -225,7 +226,7 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
 
   /** Extra permission is checked after fresh visibility admission, before revision text retrieval. */
   async revisions(actorId: string, target: Extract<HiddenInspectionTarget,{kind:"post"}>,
-    before?: HiddenRevisionCursor): Promise<HiddenPostRevisionPage> {
+    before?: HiddenRevisionCursor, revisionId?: string): Promise<HiddenPostRevisionPage> {
     await this.admit(actorId);
     if (!(await this.authorization.forUser(actorId).has("forum.post.history.read"))) {
       throw new HiddenQueueForbiddenError();
@@ -239,8 +240,9 @@ export class PostgresHiddenQueueReader implements HiddenQueueReader {
       where p.topic_id=$1 and p.id=$2
         and ($3::timestamptz is null or (r.created_at,r.id collate "C")
           < ($3::timestamptz,$4::text collate "C"))
+        and ($5::text is null or r.id=$5)
       order by r.created_at desc,r.id collate "C" desc limit 26`,
-      [target.topicId,target.postId,before?.createdAt??null,before?.id??null]);
+      [target.topicId,target.postId,before?.createdAt??null,before?.id??null,revisionId??null]);
     const items=rows.slice(0,25),last=items.at(-1);
     return {items,next:rows.length>25&&last?{createdAt:last.createdAt,id:last.id}:null};
   }

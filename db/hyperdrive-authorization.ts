@@ -6,7 +6,7 @@ import {
   AuthorizationUnavailableError,
   type AuthorizationManagementCapability,
 } from "./authorization-service";
-import { PostgresAuthorizationRepository } from "./authorization-repository";
+import { PostgresAuthorizationRepository, type AuthorizationRoleCursor } from "./authorization-repository";
 import {
   createWebPool,
   bestEffortDiscardClient,
@@ -23,7 +23,9 @@ export function createHyperdriveAuthorization(
   connectionString: string,
   createPool: AuthorizationPoolFactory = defaultPoolFactory,
   ownerUserId?: string,
-): AuthorizationManagementCapability {
+): AuthorizationManagementCapability & {
+  listRoleDetailsPage(after?: AuthorizationRoleCursor): ReturnType<AuthorizationService["listRoleDetailsPage"]>;
+} {
   const cache = new Map<string, ReturnType<PostgresAuthorizationRepository["resolveUser"]>>();
 
   const run = <T>(operation: (service: AuthorizationService) => Promise<T>): Promise<T> =>
@@ -61,6 +63,7 @@ export function createHyperdriveAuthorization(
       };
     },
     listRoles: () => run((service) => service.listRoles()),
+    listRoleDetailsPage: after => run(service => service.listRoleDetailsPage(after)),
     readRole: (roleId) => run((service) => service.readRole(roleId)),
     listUsers: () => run((service) => service.listUsers()),
     resolveUser: (userId) => run((service) => service.resolveUser(userId)),

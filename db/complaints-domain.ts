@@ -16,6 +16,8 @@ export class ComplaintConflictError extends Error {}
 export class ComplaintRateLimitError extends Error {
   constructor(readonly retryAfterMs: number) { super("complaint submission limit reached"); }
 }
+/** Existing native zero-based page boundary for Complaint readers. */
+export const COMPLAINT_MAX_PAGE_INDEX = 10000;
 export const COMPLAINT_SUBMISSION_LIMITS = { tenMinutes: 10, day: 50 } as const;
 /** Product policy must be supplied by the later package, not guessed by foundation. */
 export class ComplaintPolicyRequiredError extends Error {}

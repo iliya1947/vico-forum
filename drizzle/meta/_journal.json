@@ -554,6 +554,55 @@
       "when": 1795696548652,
       "tag": "0078_auth_registration_challenge_observation",
       "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1795696548653,
+      "tag": "0079_forum_control_oauth",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1795696548654,
+      "tag": "0080_forum_control_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1795915899723,
+      "tag": "0081_forum_control_stage_c",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1795915899724,
+      "tag": "0082_forum_control_stage_d",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1795915899725,
+      "tag": "0083_forum_control_stage_e",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1795915899726,
+      "tag": "0084_forum_control_solution_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1796213837491,
+      "tag": "0085_forum_control_reserve_budget",
+      "breakpoints": true
     }
   ]
 }

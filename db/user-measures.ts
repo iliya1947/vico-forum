@@ -1,3 +1,4 @@
+import type { CommandTransaction } from "./command-transaction";
 import type { Pool, PoolClient } from "pg";
 import { validateUserMeasureRestrictions, type UserMeasureRestrictionId } from "../app/admin/user-measure-restrictions";
 import { appendUserMeasureHistory, type UserMeasureHistoryState } from "./admin-history";
@@ -90,7 +91,7 @@ export class UserMeasuresService {
     const targetUserId = createTargetIdentity(input.targetUserId);
     const reason = explanation(input.reason);
     const restrictions = restrictionSet(input.restrictions);
-    const expiresAt = instant(input.expiresAt);
+    const expiresAt = normalizeUserMeasureExpiry(input.expiresAt);
     const fingerprint = await digest(["create", id, actorId, targetUserId, reason, restrictions, expiresAt]);
     return this.repository.create({ id, actorId, targetUserId, reason, restrictions, expiresAt, fingerprint });
   }
@@ -102,7 +103,7 @@ export class UserMeasuresService {
     const expectedVersion = version(input.expectedVersion);
     const reason = explanation(input.reason);
     const restrictions = restrictionSet(input.restrictions);
-    const expiresAt = instant(input.expiresAt);
+    const expiresAt = normalizeUserMeasureExpiry(input.expiresAt);
     const fingerprint = await digest(["change", measureId, operationId, actorId, expectedVersion, reason, restrictions, expiresAt]);
     return this.repository.change({ measureId, operationId, actorId, expectedVersion, reason, restrictions, expiresAt, fingerprint });
   }
@@ -146,7 +147,7 @@ export class UserMeasuresService {
       throw new InvalidUserMeasureInputError("only change remedy accepts restrictions and expiry");
     }
     const restrictions = remedy === "change" ? restrictionSet(input.restrictions) : null;
-    const expiresAt = remedy === "change" ? instant(input.expiresAt) : null;
+    const expiresAt = remedy === "change" ? normalizeUserMeasureExpiry(input.expiresAt) : null;
     const fingerprint = await digest([
       "appeal.resolve", measureId, appealId, operationId, actorId, expectedVersion,
       outcome, explanationText, remedy, restrictions, expiresAt,
@@ -160,7 +161,8 @@ export class UserMeasuresService {
 }
 
 export class PostgresUserMeasuresRepository {
-  constructor(private readonly pool: Pool, private readonly ownerUserId: string | undefined) {}
+  constructor(private readonly pool: Pool | null, private readonly ownerUserId: string | undefined,
+    private readonly transaction?: CommandTransaction) {}
 
   async create(input: ValidatedCreate): Promise<MeasureCreateResult> {
     return this.withAuthorityTransaction(input.actorId, async (client, ownerId) => {
@@ -183,7 +185,7 @@ export class PostgresUserMeasuresRepository {
       await assertNoActiveUserMeasureRestrictionPg(client, input.actorId, "admin.usersAccess", ownerId);
       assertUserMeasureAdminRestrictionsAuthority(issuerLevel, input.restrictions);
 
-      await this.requireFutureExpiry(client, input.expiresAt);
+      await assertFutureUserMeasureExpiry(client, input.expiresAt);
       await client.query(`insert into user_measures
         (id, target_user_id, issuer_user_id, issuer_authority_floor, create_fingerprint, initial_reason, expires_at)
         values ($1,$2,$3,$4,$5,$6,$7::timestamptz)`,
@@ -338,7 +340,7 @@ export class PostgresUserMeasuresRepository {
 
   /** Authz lock is held before target identity and exact-measure locks. */
   private async lockMeasure(
-    client: PoolClient, measureId: string,
+    client: Pick<PoolClient, "query">, measureId: string,
   ): Promise<{ target: LockedTarget; current: LockedMeasure }> {
     const pointer = await client.query<{ target_user_id: string }>(
       "select target_user_id from user_measures where id=$1", [measureId],
@@ -356,7 +358,7 @@ export class PostgresUserMeasuresRepository {
     return { target, current };
   }
 
-  private async assertActive(client: PoolClient, current: LockedMeasure): Promise<void> {
+  private async assertActive(client: Pick<PoolClient, "query">, current: LockedMeasure): Promise<void> {
     // DB clock is evaluated after measure FOR UPDATE, not at transaction start.
     const clock = await client.query<{ checked_at: Date }>("select clock_timestamp() as checked_at");
     if (!clock.rows[0] || current.lifted_at ||
@@ -365,7 +367,7 @@ export class PostgresUserMeasuresRepository {
     }
   }
 
-  private async measureState(client: PoolClient, current: LockedMeasure): Promise<UserMeasureHistoryState> {
+  private async measureState(client: Pick<PoolClient, "query">, current: LockedMeasure): Promise<UserMeasureHistoryState> {
     return state(
       current.version, await this.readRestrictions(client, current.id),
       current.expires_at?.toISOString() ?? null, Boolean(current.lifted_at),
@@ -374,22 +376,18 @@ export class PostgresUserMeasuresRepository {
 
   /** Common CAS/terminal primitive for admin transition and accepted review. No History here. */
   private async applyLockedTransition(
-    client: PoolClient, current: LockedMeasure, actorId: string, issuerLevel: number,
+    client: Pick<PoolClient, "query">, current: LockedMeasure, actorId: string, issuerLevel: number,
     input: ValidatedChange | ValidatedLift, kind: "change" | "lift", requireChange = false,
   ): Promise<AppliedTransition> {
     await this.assertActive(client, current);
-    if (current.version !== input.expectedVersion || current.version >= 2147483647) {
-      throw new UserMeasureConflictError("measure version changed or exhausted");
-    }
+    if (current.version !== input.expectedVersion) throw new UserMeasureConflictError("measure version changed or exhausted");
+    assertUserMeasureVersionCanAdvance(current.version);
     const before = await this.measureState(client, current);
     if (kind === "change") {
       const change = input as ValidatedChange;
       assertUserMeasureAdminRestrictionsAuthority(issuerLevel as 0 | 1 | 2 | 3, change.restrictions);
-      if (sameRestrictions(before.restrictions, change.restrictions) && before.expiresAt === change.expiresAt) {
-        if (requireChange) throw new UserMeasureConflictError("accepted change must modify the measure");
-        return { changed: false, before, after: before };
-      }
-      await this.requireFutureExpiry(client, change.expiresAt);
+      if (!userMeasureChangeNeeded(before, change, requireChange)) return { changed: false, before, after: before };
+      await assertFutureUserMeasureExpiry(client, change.expiresAt);
       const updated = await client.query(
         `update user_measures set expires_at=$2::timestamptz, latest_change_reason=$3,
            issuer_authority_floor=greatest(issuer_authority_floor,$4), version=version+1
@@ -430,7 +428,7 @@ export class PostgresUserMeasuresRepository {
       after: state(current.version + 1, before.restrictions, before.expiresAt, true) };
   }
 
-  private async committedOperation(client: PoolClient, measureId: string, operationId: string): Promise<{
+  private async committedOperation(client: Pick<PoolClient, "query">, measureId: string, operationId: string): Promise<{
     actor_id: string; action: string; context: {
       fingerprint?: unknown; appealId?: unknown; after?: { version?: unknown };
     };
@@ -484,7 +482,7 @@ export class PostgresUserMeasuresRepository {
     });
   }
 
-  private async readRestrictions(client: PoolClient, measureId: string): Promise<UserMeasureRestrictionId[]> {
+  private async readRestrictions(client: Pick<PoolClient, "query">, measureId: string): Promise<UserMeasureRestrictionId[]> {
     const result = await client.query<{ restriction_key: UserMeasureRestrictionId }>(
       `select restriction_key from user_measure_restrictions
         where measure_id=$1 and enabled=true order by restriction_key`, [measureId],
@@ -492,7 +490,7 @@ export class PostgresUserMeasuresRepository {
     return result.rows.map(row => row.restriction_key);
   }
 
-  private async lockTarget(client: PoolClient, targetUserId: string): Promise<LockedTarget> {
+  private async lockTarget(client: Pick<PoolClient, "query">, targetUserId: string): Promise<LockedTarget> {
     const result = await client.query<LockedTarget>(
       'select id,name from "user" where id=$1 for key share', [targetUserId],
     );
@@ -501,7 +499,7 @@ export class PostgresUserMeasuresRepository {
   }
 
   private async authority(
-    client: PoolClient, ownerId: string, actorId: string, targetId: string, issuerFloor?: number,
+    client: Pick<PoolClient, "query">, ownerId: string, actorId: string, targetId: string, issuerFloor?: number,
   ) {
     const authorization = new PostgresAuthorizationRepository(this.pool, ownerId);
     const actor = await authorization.resolveUser(actorId, client);
@@ -514,16 +512,8 @@ export class PostgresUserMeasuresRepository {
     });
   }
 
-  private async requireFutureExpiry(client: PoolClient, value: string | null): Promise<void> {
-    if (value === null) return;
-    const result = await client.query<{ future: boolean }>(
-      "select $1::timestamptz > clock_timestamp() as future", [value],
-    );
-    if (!result.rows[0]?.future) throw new UserMeasureConflictError("expiry must be future at commit admission");
-  }
-
   private async withAuthorityTransaction<T>(
-    actorId: string, operation: (client: PoolClient, ownerUserId: string) => Promise<T>,
+    actorId: string, operation: (client: Pick<PoolClient, "query">, ownerUserId: string) => Promise<T>,
   ): Promise<T> {
     // Missing binding disables admin changes, not the subject's own appeal.
     const ownerUserId = requireUserMeasureOwnerId(this.ownerUserId);
@@ -531,30 +521,53 @@ export class PostgresUserMeasuresRepository {
   }
 
   private async withLockedTransaction<T>(
-    actorId: string, operation: (client: PoolClient) => Promise<T>,
+    actorId: string, operation: (client: Pick<PoolClient, "query">) => Promise<T>,
   ): Promise<T> {
-    const client = await this.pool.connect();
-    let begun = false;
-    try {
-      await client.query("begin");
-      begun = true;
+    const apply = async (client: Pick<PoolClient, "query">) => {
       const locked = await client.query("select id from authz_mutation_lock where id=1 for update");
       if (locked.rowCount !== 1) throw new UserMeasureConflictError("authorization lock missing");
       await assertActiveAccountForMutation(client, actorId);
-      const result = await operation(client);
-      await client.query("commit");
-      begun = false;
+      await this.transaction?.admit();
+      return operation(client);
+    };
+    if (this.transaction) return apply(this.transaction.client);
+    const client = await this.pool!.connect();
+    let begun = false;
+    try {
+      await client.query("begin"); begun = true;
+      const result = await apply(client);
+      await client.query("commit"); begun = false;
       return result;
     } catch (error) {
-      if (begun) {
-        try { await client.query("rollback"); } catch { /* preserve original failure */ }
-      }
+      if (begun) { try { await client.query("rollback"); } catch { /* preserve original failure */ } }
       throw error;
-    } finally {
-      client.release();
-    }
+    } finally { client.release(); }
   }
+
 }
+
+/** Shared read-only applicability checks; the writer repeats them under its
+ * native locks. No preflight call creates a measure or an operation identity. */
+export function assertUserMeasureVersionCanAdvance(current: number): void {
+  if (current >= 2147483647) throw new UserMeasureConflictError("measure version changed or exhausted");
+}
+export function userMeasureChangeNeeded(
+  before: { restrictions: readonly string[]; expiresAt: string | null },
+  next: { restrictions: readonly string[]; expiresAt: string | null }, requireChange = false,
+): boolean {
+  const changed = !sameRestrictions(before.restrictions, next.restrictions) || before.expiresAt !== next.expiresAt;
+  if (requireChange && !changed) throw new UserMeasureConflictError("accepted change must modify the measure");
+  return changed;
+}
+export async function assertFutureUserMeasureExpiry(client: Pick<PoolClient, "query">, value: string | null): Promise<void> {
+  if (value === null) return;
+  const result = await client.query<{ future: boolean }>(
+    "select $1::timestamptz > clock_timestamp() as future", [value],
+  );
+  if (!result.rows[0]?.future) throw new UserMeasureConflictError("expiry must be future at commit admission");
+}
+export { createTargetIdentity as validateUserMeasureTargetId, explanation as normalizeUserMeasureExplanation,
+  restrictionSet as normalizeUserMeasureRestrictions };
 
 function invalidAppealDecision(): never {
   throw new InvalidUserMeasureInputError("invalid appeal decision or remedy");
@@ -604,7 +617,7 @@ function restrictionSet(value: unknown): UserMeasureRestrictionId[] {
 }
 
 /** Explicit offset mandatory; never interpret browser-local ambiguous dates on the server. */
-function instant(value: unknown): string | null {
+export function normalizeUserMeasureExpiry(value: unknown): string | null {
   if (value === null) return null;
   if (typeof value !== "string") throw new InvalidUserMeasureInputError("expiry must be offset-qualified ISO");
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);

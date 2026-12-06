@@ -9,7 +9,7 @@ type QuickPost =
 type QuickTopic=Pick<ForumTopicPage,"id"|"isPinned"|"isSolved"|"duplicateRelationshipId"|"bestAnswerPostId"|"title"> &
   Partial<Pick<ForumTopicPage,"visibilityVersion">> &
   Partial<Pick<ForumTopicPage,"isClosed"|"closureVersion">> & {
-  duplicateOf:{id:string;title?:string}|null;
+  duplicateOf:{id:string;title?:string;unavailable?:boolean}|null;
   section:Pick<ForumTopicPage["section"],"id">;
   posts:QuickPost[];
 };
@@ -59,7 +59,9 @@ export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQu
   });
   if(input.canManageHelpDuplicate&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID){
     if(topic.duplicateOf){
-      add("removeHelpDuplicate","helpDuplicateRemove",{expectedRelationshipId:topic.duplicateRelationshipId??""});
+      if(!topic.duplicateOf.unavailable&&topic.duplicateRelationshipId){
+        add("removeHelpDuplicate","helpDuplicateRemove",{expectedRelationshipId:topic.duplicateRelationshipId});
+      }
       if(pendingDuplicateAppeal){
         add("acceptHelpDuplicateAppeal","helpDuplicateAppealAccept",{expectedAppealId:pendingDuplicateAppeal.id});
         add("rejectHelpDuplicateAppeal","helpDuplicateAppealReject",{expectedAppealId:pendingDuplicateAppeal.id});

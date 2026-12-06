@@ -1,6 +1,7 @@
 import type { RouterContextProvider } from "react-router";
 import { registryForRequest } from "../localization/request-context";
 import type { ComplaintQueueCase } from "./queue-contract";
+import { withComplaintSourceDirections } from "./queue-directions";
 import { RegistryConnectionUnavailableError } from "../localization/persistent-registry";
 import { ComplaintStorageUnavailableError } from "../../db/hyperdrive-complaints";
 
@@ -10,6 +11,5 @@ export async function presentComplaintCases(context: RouterContextProvider, case
     if(error instanceof RegistryConnectionUnavailableError)throw new ComplaintStorageUnavailableError("complaint source registry unavailable",{cause:error});
     throw error;
   });
-  const direction=(locale:string)=>locale==="und"?"auto" as const:registry.find(locale)?.locale.direction??"auto" as const;
-  return cases.map(item=>({...item,topicDirection:direction(item.topicLocale),excerptDirection:direction(item.sourceLocale)}));
+  return withComplaintSourceDirections(cases, registry);
 }

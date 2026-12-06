@@ -1,3 +1,4 @@
+import type { CommandTransaction } from "./command-transaction";
 import type { Client, Pool } from "pg";
 import { isBoundOwner } from "../app/authorization/owner";
 import { assertActiveAccountForMutation, readAccountState, type AccountState } from "./account-state";
@@ -55,6 +56,7 @@ function accountId(value: unknown): value is string {
   return typeof value === "string" && value.length > 0 && value.length <= 200
     && ![...value].some(char => { const code = char.codePointAt(0)!; return code < 32 || code === 127; });
 }
+export { accountId as isOwnerAccountDeactivationAccountId };
 export function validateOwnerAccountDeactivationInput(input: DeactivateOwnerAccountInput): DeactivateOwnerAccountInput {
   if (!input || typeof input !== "object" || Array.isArray(input)
     || Object.keys(input).sort().join(",") !== "actorId,operationId,targetId"
@@ -107,28 +109,18 @@ async function appendDeactivationEvent(transaction: Pick<Client, "query">,
 
 /** Native command: trusted binding and active actor are enforced even on direct replay/no-op calls. */
 export class PostgresOwnerAccountLifecycleCommand implements OwnerAccountLifecycleCommand {
-  constructor(private readonly pool: Pick<Pool, "connect">, private readonly ownerBinding: unknown) {}
+  constructor(private readonly pool: Pick<Pool, "connect"> | null, private readonly ownerBinding: unknown,
+    private readonly transaction?: CommandTransaction) {}
 
   async deactivate(input: DeactivateOwnerAccountInput): Promise<OwnerAccountDeactivationResult> {
     if (!isBoundOwner(input?.actorId, this.ownerBinding)) throw new OwnerAccountLifecycleForbiddenError();
     const command = validateOwnerAccountDeactivationInput(input);
     const key = await occurrenceKey(command.actorId, command.operationId);
-    const client = await this.pool.connect();
-    let begun = false, committing = false, discard = false;
-    let connectionError: Error | undefined, previousTimeout: string | undefined;
-    const onConnectionError = (error: Error) => { connectionError = error; discard = true; };
-    client.on("error", onConnectionError);
-    try {
-      previousTimeout = (await client.query<{ transaction_timeout: string }>("show transaction_timeout")).rows[0]?.transaction_timeout;
-      if (typeof previousTimeout !== "string") throw new OwnerAccountLifecycleInvariantError();
-      // PG17 starts this timer at BEGIN; SET LOCAL after BEGIN does not start it.
-      // Restore the borrowed connection's prior setting before returning it.
-      await client.query("set transaction_timeout='5000ms'");
-      await client.query("begin"); begun = true;
-      await client.query("set local transaction_timeout='5000ms'; set local statement_timeout='2000ms'; set local lock_timeout='750ms'");
+    const apply = async (client: Pick<Client, "query">): Promise<OwnerAccountDeactivationResult> => {
       await assertActiveAccountForMutation(client, command.actorId);
       if (command.targetId === command.actorId) throw new OwnerAccountLifecycleForbiddenError();
       await client.query('select id from "user" where id=$1 for no key update', [command.targetId]);
+      await this.transaction?.admit();
       const target = await readAccountState(client, command.targetId);
       if (target.status === "missing") throw new OwnerAccountLifecycleTargetMissingError();
       const prior = await client.query<LifecycleEvent>(eventSelect + " and e.occurrence_key=$2", [command.targetId, key]);
@@ -168,6 +160,23 @@ export class PostgresOwnerAccountLifecycleCommand implements OwnerAccountLifecyc
         const eventId = await appendDeactivationEvent(client, command, state, key);
         outcome = result(state, true, eventId);
       }
+      return outcome;
+    };
+    if (this.transaction) return apply(this.transaction.client);
+    const client = await this.pool!.connect();
+    let begun = false, committing = false, discard = false;
+    let connectionError: Error | undefined, previousTimeout: string | undefined;
+    const onConnectionError = (error: Error) => { connectionError = error; discard = true; };
+    client.on("error", onConnectionError);
+    try {
+      previousTimeout = (await client.query<{ transaction_timeout: string }>("show transaction_timeout")).rows[0]?.transaction_timeout;
+      if (typeof previousTimeout !== "string") throw new OwnerAccountLifecycleInvariantError();
+      // PG17 starts this timer at BEGIN; SET LOCAL after BEGIN does not start it.
+      // Restore the borrowed connection's prior setting before returning it.
+      await client.query("set transaction_timeout='5000ms'");
+      await client.query("begin"); begun = true;
+      await client.query("set local transaction_timeout='5000ms'; set local statement_timeout='2000ms'; set local lock_timeout='750ms'");
+      const outcome = await apply(client);
       committing = true;
       await client.query("commit"); committing = false;
       return outcome;
