@@ -2440,3 +2440,11 @@ export const forumControlIngressBudget = pgTable("forum_control_ingress_budget",
 }, (table) => [
   check("forum_control_ingress_budget_used_check", sql`${table.used} between 1 and 10000`),
 ]);
+
+/** A positive per-day GitHub subrequest count; absence is zero. No default allowance. */
+export const forumControlGitHubSubrequestBudget = pgTable("forum_control_github_subrequest_budget", {
+  windowDay: date("window_day", { mode: "string" }).primaryKey(),
+  used: integer("used").notNull(),
+}, (table) => [
+  check("forum_control_github_subrequest_budget_used_check", sql`${table.used} between 1 and 1000`),
+]);
