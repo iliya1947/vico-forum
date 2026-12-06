@@ -21,7 +21,15 @@ const envelope: InboxEnvelope = { version: 1, kind: "request", ref, requestId };
 const secret = "local-only-webhook-secret";
 const repoPath = "/repos/local-owner/private-inbox";
 const issuePath = repoPath + "/issues/7";
-const repository = { id: 123, private: true, owner: { id: 456 } };
+const repository = { id: 123, private: true, visibility: "private", owner: { id: 456 } };
+const invalidRepositoryVisibility = [
+  { ...repository, visibility: "internal" },
+  { ...repository, visibility: "public" },
+  { id: repository.id, private: true, owner: repository.owner },
+  { ...repository, visibility: null },
+  { ...repository, visibility: "unknown" },
+  { ...repository, private: false },
+];
 const issue = { id: 345, number: 7, state: "open" };
 const bot = { id: 567, type: "Bot" };
 const comment = (body = serializeInboxEnvelope(envelope)) => ({
@@ -84,7 +92,7 @@ describe("Stage B closed wire and signed GitHub delivery", () => {
       { deliveryId, commentId: "444", envelope });
     const invalid = [
       { ...event(), action: "edited" }, { ...event(), repository: { ...repository, id: 999 } },
-      { ...event(), repository: { ...repository, private: false } },
+      ...invalidRepositoryVisibility.map(value => ({ ...event(), repository: value })),
       { ...event(), repository: { ...repository, owner: { id: 999 } } },
       { ...event(), issue: { ...issue, id: 999 } }, { ...event(), issue: { ...issue, number: 8 } },
       { ...event(), issue: { ...issue, pull_request: {} } }, { ...event(), issue: { ...issue, state: "closed" } },
@@ -191,6 +199,33 @@ describe("Stage B closed wire and signed GitHub delivery", () => {
           assert.deepEqual(calls, expected.slice(0, expected.indexOf(redirectPath) + 1));
         }
       }
+    }
+  });
+
+  it("stops before issue or comment operations unless REST confirms exact private visibility", async () => {
+    const pair = await keyPair();
+    const installationPath = "/app/installations/234/access_tokens";
+    const calls: string[] = [];
+    let currentRepository: object = repository;
+    const fake: typeof fetch = async (input, init) => {
+      const path = new URL(new Request(input, init).url).pathname;
+      calls.push(path);
+      if (path === installationPath) return tokenResponse();
+      if (path === repoPath) return Response.json(currentRepository);
+      if (path === issuePath) return Response.json(issue);
+      if (path === repoPath + "/issues/comments/444") return Response.json(comment());
+      throw Error("Unexpected fixture HTTP call");
+    };
+    const client = createGitHubInboxClient(binding, pair.privateKey, fake);
+    assert.equal(await client.verify("444", envelope), true);
+    assert.deepEqual(calls, [installationPath, repoPath, issuePath, repoPath + "/issues/comments/444"]);
+    for (const value of invalidRepositoryVisibility) {
+      currentRepository = value;
+      calls.length = 0;
+      await assert.rejects(client.publish(envelope), GitHubTransportUnavailable);
+      await assert.rejects(client.find(envelope, new Date("2026-11-28T12:00:00Z")), GitHubTransportUnavailable);
+      await assert.rejects(client.verify("444", envelope), GitHubTransportUnavailable);
+      assert.deepEqual(calls, [repoPath, repoPath, repoPath]);
     }
   });
 

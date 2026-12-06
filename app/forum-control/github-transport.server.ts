@@ -43,8 +43,9 @@ function repoPath(binding: GitHubInboxBinding): string { return "/repos/" + bind
 function issuePath(binding: GitHubInboxBinding): string { return repoPath(binding) + "/issues/" + binding.inboxNumber; }
 
 function matchesRepository(value: unknown, binding: GitHubInboxBinding): boolean {
+  // A non-public legacy flag is not proof of exact private visibility.
   return isRecord(value) && positiveId(value.id) === binding.repositoryId && value.private === true &&
-    isRecord(value.owner) && positiveId(value.owner.id) === binding.repositoryOwnerId;
+    value.visibility === "private" && isRecord(value.owner) && positiveId(value.owner.id) === binding.repositoryOwnerId;
 }
 
 function matchesIssue(value: unknown, binding: GitHubInboxBinding): boolean {

@@ -78,7 +78,7 @@ describe("Stage I closed Actions reserve and budget contract", () => {
         return Response.json({ token: "local-token", expires_at: new Date(Date.now() + 3600000).toISOString(), permissions: body.permissions, repositories: [{ id: 123 }] }, { status: 201 });
       }
       if (url.pathname.endsWith("/dispatches")) { bodies.push(JSON.parse(String(init?.body))); return Response.json({ workflow_run_id: 1234, run_url: "https://api.github.com/repos/local-owner/private-inbox/actions/runs/1234", html_url: "https://github.com/local-owner/private-inbox/actions/runs/1234" }); }
-      return Response.json(url.pathname.endsWith("/issues/7") ? { id: 345, number: 7, state: "open" } : { id: 123, private: true, owner: { id: 456 } });
+      return Response.json(url.pathname.endsWith("/issues/7") ? { id: 345, number: 7, state: "open" } : { id: 123, private: true, visibility: "private", owner: { id: 456 } });
     };
     const disabled = createGitHubInboxClient(inbox, f.keys.privateKey, fetcher);
     expect(disabled.dispatchRecovery).toBeUndefined();

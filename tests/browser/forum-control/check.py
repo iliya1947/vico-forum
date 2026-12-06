@@ -34,7 +34,7 @@ password = os.environ["FORUM_CONTROL_FIXTURE_PASSWORD"]
 # other than the two loopback ports is permitted here.
 repo_path = "/repos/local-owner/private-inbox"
 issue_path = repo_path + "/issues/7"
-repository = {"id": 123, "private": True, "owner": {"id": 456}}
+repository = {"id": 123, "private": True, "visibility": "private", "owner": {"id": 456}}
 issue = {"id": 345, "number": 7, "state": "open"}
 bot = {"id": 567, "type": "Bot"}
 comments = []
@@ -1901,7 +1901,9 @@ def run():
         reset_introspection_budget()
         def cost_snapshot():
             value = client.get(origin + "/_fixture/cost", headers={"X-Fixture-Secret": secret}).json()
-            assert set(value) == {"sql", "ingress", "github", "jwks", "fixture_sql", "fixture_ingress"} and all(isinstance(v, int) and v >= 0 for v in value.values())
+            assert set(value) == {"pg_query_calls", "outer_ingress", "logical_ingress", "in_process_ingress",
+                "github", "jwks", "fixture_pg_query_calls", "fixture_outer_ingress"}
+            assert all(isinstance(v, int) and v >= 0 for v in value.values())
             with fixture_lock:
                 value["runner_github"] = runner_github_requests
                 value["runner_oidc"] = runner_oidc_requests
@@ -1915,12 +1917,12 @@ def run():
             elapsed = int((monotonic() - start) * 1000)
             after = cost_snapshot()
             counts = {k: after[k] - before[k] for k in before}
-            assert counts["sql"] > 0 and counts["ingress"] > 0 and counts["github"] > 0 and all(v >= 0 for v in counts.values())
-            # github includes App API + the runner's original-comment GET;
-            # runner_oidc is the separate hosted-token endpoint class. Fixture
-            # mint/probe/control SQL and ingress are reported separately and
-            # excluded from the Vico SQL/ingress cost classes. No CPU/$0 proof.
-            print("FORUM_CONTROL_COST " + label + " " + " ".join(k + "=" + str(v) for k, v in counts.items()) + " wall_ms=" + str(elapsed), flush=True)
+            assert all(v >= 0 for v in counts.values())
+            assert counts["pg_query_calls"] > 0 and counts["outer_ingress"] > 0 and counts["github"] > 0
+            assert 0 < counts["in_process_ingress"] <= counts["logical_ingress"]
+            # Outer fetches and logical calls overlap. PG counts driver calls, not server statements.
+            # GitHub and runner OIDC are separate fixture observations. Wall time includes fixture overhead.
+            print("FORUM_CONTROL_COST " + label + " " + " ".join(k + "=" + str(v) for k, v in counts.items()) + " fixture_wall_ms=" + str(elapsed), flush=True)
             return result
         measured("ordinary-read", lambda: completed_tool("read_topic", {"topicId": "stage-i-topic"}))
         full_page = measured("full-read-page", lambda: completed_tool("list_users", {"search": "stage-i-cost-"}))
@@ -2034,9 +2036,11 @@ def run():
         with fixture_lock:
             assert sum(json.loads(item["body"])["requestId"] == unknown["requestId"] for item in deliveries) == 1
         print("FORUM_CONTROL_BROWSER r3-proven-budget-refusal-versus-lost-response", flush=True)
-        mixed = h_prepare("bulk", [[("unpin_topic", {"topicId": "stage-i-topic"}),
-            ("close_topic", {"topicId": "stage-i-topic"})], [("append_complaint_note", {"caseId": ha, "body": "stage-i-private-bulk-note"})]])
         def measured_bulk():
+            # Include inspections, task preparation and each observed terminal receipt.
+            # This is one small local sample, not CPU, billing or maximum-scope evidence.
+            mixed = h_prepare("bulk", [[("unpin_topic", {"topicId": "stage-i-topic"}),
+                ("close_topic", {"topicId": "stage-i-topic"})], [("append_complaint_note", {"caseId": ha, "body": "stage-i-private-bulk-note"})]])
             results = []
             for ti, group in enumerate(mixed["targets"]):
                 for si, step in enumerate(group["steps"]):

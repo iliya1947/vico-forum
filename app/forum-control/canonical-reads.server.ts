@@ -33,7 +33,8 @@ import { createHyperdriveComplaintQueue } from "../../db/hyperdrive-complaint-qu
 import { createHyperdriveComplaintReview } from "../../db/hyperdrive-complaint-review";
 import { createHyperdriveComplaintAppeal } from "../../db/hyperdrive-complaint-appeal";
 import { createHyperdriveRegistrationSettings } from "../../db/hyperdrive-registration-settings";
-import { createHyperdriveOwnerSystem } from "../../db/hyperdrive-owner-system";
+import { createHyperdriveOwnerSystem, OwnerSystemUnavailableError } from "../../db/hyperdrive-owner-system";
+import type { OwnerIntegrationsCurrent } from "../../db/owner-integration-catalog";
 import { createHyperdriveOwnerOverview } from "../../db/hyperdrive-owner-overview";
 import { createHyperdriveOwnerLocalization } from "../../db/hyperdrive-owner-localization";
 import { createHyperdriveOwnerFiles } from "../../db/hyperdrive-owner-files";
@@ -233,14 +234,14 @@ function searchCursor(value: unknown) {
   if (!isRecord(value) || (value.rank !== 1 && value.rank !== 2 && value.rank !== 3)) throw invalidCursor();
   return { id: key.id, activityAt: key.timestamp, rank: value.rank };
 }
-function flattenMonitors(area: string, value: unknown): Page {
+function flattenMonitors(area: string, value: unknown, qualifiers: readonly { path: string; value: boolean }[] = []): Page {
   const measures: Array<{ path: string; value: string | number | boolean | null }> = [];
   let partial = false;
   // Reserve recording qualifiers from the fixed current native DTO shapes.
   // Otherwise a large earlier monitor (e.g. Data application checks) can
   // consume the entire scalar budget before a later recording failure.
   const reserved = new Set<string>();
-  function reserve(path: string, node: string) {
+  function reserve(path: string, node: string | boolean) {
     if (measures.length >= 200) { partial = true; return; }
     measures.push({ path, value: node });
     reserved.add(path);
@@ -256,7 +257,9 @@ function flattenMonitors(area: string, value: unknown): Page {
     if (Array.isArray(value.monitors))
       value.monitors.forEach((monitor, index) => reserveRecording(monitor, area + ".monitors." + index, true));
     reserveRecording(value.database, area + ".database");
+    if (area === "background") reserveRecording(value.attachmentCleanup, area + ".attachmentCleanup", true);
   }
+  for (const qualifier of qualifiers) reserve(qualifier.path, qualifier.value);
   // Input comes only from server-owned, already bounded Super-admin DTOs.
   function visit(node: unknown, path: string, depth: number) {
     if (reserved.has(path)) return;
@@ -277,6 +280,23 @@ function flattenMonitors(area: string, value: unknown): Page {
   }
   visit(value, area, 0);
   return { value: { area, measures }, partial };
+}
+
+function flattenIntegrations(value: OwnerIntegrationsCurrent): Page {
+  const qualifiers: Array<{ path: string; value: boolean }> = [];
+  // Native fact slots carry a typed schema check, not the stored payload.
+  for (const slot of ["verificationMail", "passwordResetMail", "passwordCreateMail", "emailChangeOldMail", "emailChangeNewMail"] as const) {
+    const recognized = value.authentication[slot]?.values.payloadSchemaRecognized;
+    if (typeof recognized === "boolean")
+      qualifiers.push({ path: "integrations.authentication." + slot + ".values.payloadSchemaRecognized", value: recognized });
+  }
+  for (const slot of ["taskOutcome", "providerExecution"] as const) {
+    const recognized = value.translation[slot]?.values.payloadSchemaRecognized;
+    if (typeof recognized === "boolean")
+      qualifiers.push({ path: "integrations.translation." + slot + ".values.payloadSchemaRecognized", value: recognized });
+  }
+  const page = flattenMonitors("integrations", value, qualifiers);
+  return { ...page, partial: page.partial || qualifiers.some(qualifier => !qualifier.value) };
 }
 
 export interface ControlReadConfig {
@@ -521,12 +541,25 @@ export function createCanonicalReads(config: ControlReadConfig) {
       { value: {}, unavailable: true },
     read_monitor_administration: async () => flattenMonitors("administration", await system.readNativeCurrent("administration")),
     read_monitor_moderation: async () => flattenMonitors("moderation", await system.readNativeCurrent("moderation")),
-    read_monitor_background: async () => flattenMonitors("background", await system.readTaskCurrent()),
+    read_monitor_background: async () => {
+      const translation = await system.readTaskCurrent();
+      const cleanupUnavailable = () => ({ ...flattenMonitors("background", { ...translation,
+        attachmentCleanup: { key: "background.attachments", status: "unavailable" },
+      }), partial: true });
+      if (!config.integrationFacts) return cleanupUnavailable();
+      try {
+        const attachmentCleanup = await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCleanup();
+        return flattenMonitors("background", { ...translation, attachmentCleanup });
+      } catch (error) {
+        if (error instanceof OwnerSystemUnavailableError) return cleanupUnavailable();
+        throw error;
+      }
+    },
     read_monitor_data: async () => config.localizationConnectionString ?
       { ...flattenMonitors("data", await createHyperdriveOwnerData(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
       { value: {}, unavailable: true },
     read_monitor_integrations: async () => config.integrationFacts ?
-      flattenMonitors("integrations", await createHyperdriveOwnerIntegrations(db, owner, () => system.readSystem(), config.integrationFacts, () => null).readCurrent()) :
+      flattenIntegrations(await createHyperdriveOwnerIntegrations(db, owner, () => system.readSystem(), config.integrationFacts, () => null).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_infrastructure: async () => ({ value: { area: "infrastructure", state: "placeholder", measures: [] }, source: "placeholder", partial: true }),
     read_owner_history: async (_actor, args, position) => {

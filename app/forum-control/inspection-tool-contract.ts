@@ -32,6 +32,7 @@ function fields<P extends Record<string, Field>>(properties: P) {
 
 const topic = fields({ topicId: id });
 const post = { topicId: id, postId: id };
+const measureAppeal = { measureId: uuid, appealId: uuid, explanation: reason };
 const inspect = {
   pin_topic: topic,
   unpin_topic: topic,
@@ -68,7 +69,7 @@ const inspect = {
   change_measure: fields({ measureId: measureReference, restrictions, expiresAt, reason }),
   lift_measure: fields({ measureId: measureReference, reason }),
   resolve_measure_appeal: fields({
-    measureId: uuid, appealId: uuid, outcome: resolution, explanation: reason,
+    ...measureAppeal, outcome: resolution,
     remedy: nullable(enumString(["change", "lift"])), restrictions: nullable(restrictions), expiresAt,
   }),
   deactivate_account: fields({ userId: complaintId }),
@@ -84,8 +85,27 @@ const inspect = {
 export type InspectionToolName = `inspect_${WriteToolName}`;
 export const inspectionToolNames = Object.freeze(writeToolNames.map(name => `inspect_${name}` as const));
 
-export function inspectionInputSchema(operation: WriteToolName): InputSchema {
-  return inspect[operation];
+const nullValue = { type: "null" } as const;
+const noMeasureConfiguration = { restrictions: nullValue, expiresAt: nullValue } as const;
+const inspectionInputConditions = {
+  set_help_solution_moderation: { anyOf: [
+    fields({ topicId: id, status: enumString(["outdated"]),
+      outdatedReason: { ...reason, pattern: "^(?![\\s\\S]*\\u0000)\\s*\\S" } }),
+    fields({ topicId: id, status: nullable(enumString(["needs-review"])), outdatedReason: nullValue }),
+  ] },
+  resolve_measure_appeal: { anyOf: [
+    fields({ ...measureAppeal, outcome: enumString(["rejected"]), remedy: nullValue, ...noMeasureConfiguration }),
+    fields({ ...measureAppeal, outcome: enumString(["accepted"]), remedy: enumString(["lift"]), ...noMeasureConfiguration }),
+    fields({ ...measureAppeal, outcome: enumString(["accepted"]), remedy: enumString(["change"]), restrictions, expiresAt }),
+  ] },
+} as const satisfies Partial<Record<WriteToolName, Field>>;
+
+export function inspectionInputSchema(operation: WriteToolName): InputSchema & { readonly allOf?: readonly Field[] } {
+  const schema = inspect[operation];
+  if (operation === "set_help_solution_moderation" || operation === "resolve_measure_appeal") {
+    return { ...schema, allOf: [inspectionInputConditions[operation]] };
+  }
+  return schema;
 }
 
 /** Shape admission only. Stage C owns canonical domain filters, permission
@@ -117,6 +137,10 @@ export function createdIdReference(operation: WriteToolName, args: Record<string
     producer: key === "roleId" ? "create_custom_role" as const : "create_measure" as const };
 }
 
+const exactAffectedHelpSetOperations = new Set<WriteToolName>([
+  "set_topic_solved", "set_best_answer", "set_help_solution_moderation", "confirm_help_duplicate", "resolve_help_signal",
+]);
+
 /** A distinct inspection descriptor for every canonical write. The schema
  * is intentionally not a generic op + args object. Not registered in the
  * fixture until the canonical inspection implementation is connected. */
@@ -127,8 +151,11 @@ export function inspectionToolDescriptor(operation: WriteToolName) {
       writeToolDescriptor(operation).description.split(" Call only")[0] +
       (["rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role", "change_measure", "lift_measure"].includes(operation)
         ? " The target ID may instead be {createdBy: inspectionId} of an earlier matching create inspection in the same prepared goal; the actual ID comes only from its committed receipt." : "") +
+      (exactAffectedHelpSetOperations.has(operation)
+        ? " This connected operation cannot prepare an effect that would supersede more than 100 pending Help signals. The bound applies to the full effect of one operation. If inspection reports help-signal-set-too-large, do not request confirmation or split the action."
+        : "") +
       " This inspection never executes the domain write. The private transport records the inspection request.",
-    inputSchema: inspect[operation],
+    inputSchema: inspectionInputSchema(operation),
     outputSchema: inspectionResultSchema(operation),
     ...readToolSecurity,
   } as const;

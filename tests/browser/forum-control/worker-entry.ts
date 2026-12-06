@@ -16,15 +16,17 @@ import { topicFlagWriteTools } from "../../../app/forum-control/pin-command.serv
 import { writeToolDescriptor } from "../../../app/forum-control/write-tool-contract";
 import { decodeTransportJson, isRecord, readBoundedBody } from "../../../app/forum-control/transport-wire.server";
 
-// Aggregate-only local cost probe. Never retain SQL text, parameters or DTOs.
-const cost = { sql: 0, ingress: 0, github: 0, jwks: 0, fixture_sql: 0, fixture_ingress: 0 };
+// Aggregate-only local counters. Never retain SQL text, parameters or DTOs.
+// Outer Worker fetches and logical Forum Control calls overlap; do not add them.
+const cost = { pg_query_calls: 0, outer_ingress: 0, logical_ingress: 0, in_process_ingress: 0,
+  github: 0, jwks: 0, fixture_pg_query_calls: 0, fixture_outer_ingress: 0 };
 const fixtureCostScope = new AsyncLocalStorage<boolean>();
 // Request-scoped, disposable fixture only. Simulate loss of the canonical
 // category source without failing OAuth, receipt storage or GitHub delivery.
 const fixtureReadOutage = new AsyncLocalStorage<"category" | "retained" | null>();
 const nativeQuery = Client.prototype.query;
 Client.prototype.query = function(this: Client, ...args: unknown[]) {
-  if (fixtureCostScope.getStore()) cost.fixture_sql++; else cost.sql++;
+  if (fixtureCostScope.getStore()) cost.fixture_pg_query_calls++; else cost.pg_query_calls++;
   // pg.Pool.query delegates to Client.query(text, values, callback).
   // Direct Client/PoolClient callers can instead await the returned Promise.
   // Settle exactly the requested completion channel, including on failure.
@@ -104,7 +106,7 @@ export default {
   async fetch(request: Request, env: FixtureEnv, ctx: ExecutionContext): Promise<Response> {
     const fixtureRequest = new URL(request.url).pathname.startsWith("/_fixture/");
     return fixtureCostScope.run(fixtureRequest, async () => {
-    if (fixtureRequest) cost.fixture_ingress++; else cost.ingress++;
+    if (fixtureRequest) cost.fixture_outer_ingress++; else cost.outer_ingress++;
     const url = new URL(request.url);
     if (url.origin !== origin || env.BETTER_AUTH_URL !== origin || !env.FORUM_CONTROL_FIXTURE_CLIENT_SECRET) {
       return new Response(null, { status: 404, headers });
@@ -170,7 +172,7 @@ export default {
       const pair = await crypto.subtle.generateKey({ name: "RSASSA-PKCS1-v1_5", hash: "SHA-256",
         modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]) }, false, ["sign", "verify"]);
       if (!("privateKey" in pair)) throw new Error("Invalid fixture key pair");
-      const ingress = createOverviewIngress({ origin, oauth: config, inbox, requestLimitPerDay: localRequestLimit,
+      const rawIngress = createOverviewIngress({ origin, oauth: config, inbox, requestLimitPerDay: localRequestLimit,
         webhookSecret: secret, clientSecret: secret, connectionString: webConnectionString, auth: runtime,
         localizationConnectionString, mode: "local", integrationFacts: {
           webBindingPresent: true, localizationBindingPresent: true,
@@ -184,6 +186,14 @@ export default {
           const jwk = await crypto.subtle.exportKey("jwk", (await actionsKeys()).publicKey);
           return Response.json({ keys: [{ ...jwk, kid: "local-actions", use: "sig", alg: "RS256" }] });
         } } });
+      const ingress: typeof rawIngress = (incoming, defer) => {
+        cost.logical_ingress++;
+        return rawIngress(incoming, defer);
+      };
+      const inProcessIngress = (incoming: Request) => {
+        cost.in_process_ingress++;
+        return ingress(incoming);
+      };
       const readOutage = (source: Request) => source.headers.get("X-Fixture-Category-Outage") === secret
         ? "category" : source.headers.get("X-Fixture-Retained-Outage") === secret ? "retained" : null;
       if (isForumControlIngress(url.pathname))
@@ -191,7 +201,7 @@ export default {
 
       async function transport(source: Request, endpoint: "request" | "status", body: object) {
         const response = await fixtureReadOutage.run(readOutage(source), () =>
-          ingress(new Request(origin + "/api/forum-control/" + endpoint, {
+          inProcessIngress(new Request(origin + "/api/forum-control/" + endpoint, {
             method: "POST", headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
             body: JSON.stringify(body),
           })));
@@ -214,7 +224,7 @@ export default {
           return callConnectedForumControl({
             request: input => transport(source, "request", input),
             status: requestId => status(source, requestId),
-            recover: requestId => ingress(new Request(origin + "/api/forum-control/recover", { method: "POST",
+            recover: requestId => inProcessIngress(new Request(origin + "/api/forum-control/recover", { method: "POST",
               headers: { Authorization: source.headers.get("Authorization") ?? "", "Content-Type": "application/json" },
               body: JSON.stringify({ requestId }) })),
             afterInitial() {

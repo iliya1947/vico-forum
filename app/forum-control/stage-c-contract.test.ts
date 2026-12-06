@@ -603,6 +603,8 @@ describe("Stage C read and preparation contracts", () => {
     const at = "2026-12-03T00:00:00.000Z";
     let recording: "available" | "unavailable" = "available";
     let crowded = false;
+    let cleanupUnavailable = false;
+    let retainedSchemaFacts = false;
     const measured = () => ({ source: "database" as const, quality: "measured" as const,
       values: { count: "7" }, coverageFrom: null, lastObservedAt: null });
     const base = () => ({ ...measured(), schemaVersion: 1 as const, observedAt: at, recording });
@@ -623,7 +625,10 @@ describe("Stage C read and preparation contracts", () => {
     });
     const files = vi.spyOn(ownerFiles, "createHyperdriveOwnerFiles").mockReturnValue({
       readCurrent: async () => ({ monitors: [{ ...base(), key: "files.assets" }], storageSamples: [], bucketBound: false }),
-      readCleanup: async () => { throw Error("unexpected cleanup reader"); },
+      readCleanup: async () => {
+        if (cleanupUnavailable) throw new ownerSystem.OwnerSystemUnavailableError("cleanup unavailable");
+        return { ...base(), key: "background.attachments", values: { cleanupClaims: "3" } };
+      },
     });
     // Native Data has multiple fixed check groups and repeats the check metadata
     // in the monitor DTO. Build a crowded but code-catalog-shaped observation.
@@ -650,8 +655,15 @@ describe("Stage C read and preparation contracts", () => {
         recording: "available" }], database: { observedAt: at, source: "existing-system-dependency-reader",
         quality: "measured", values: { count: "7" }, recording, retainedSample: null },
       requiredLocalizationRead: null, authentication: { source: "database", observedAt: at,
-        values: {}, googleMethodLink: null, genericSession: null }, storageSamples: [],
-      translation: { taskOutcome: null, providerExecution: null } }),
+        values: { payloadSchemaRecognized: true }, googleMethodLink: null, genericSession: null,
+        verificationMail: retainedSchemaFacts ? { id: "mail", occurredAt: at, kind: "integration.authMailOutcome",
+          source: "owner_events.operation", values: { payloadSchemaRecognized: true } } : null }, storageSamples: [],
+      translation: retainedSchemaFacts ? {
+        taskOutcome: { id: "task", occurredAt: at, kind: "translationTaskOutcome", source: "owner_events.operation",
+          values: { payloadSchemaRecognized: true, payload: "excluded", succeeded: 2 } },
+        providerExecution: { id: "provider", occurredAt: at, kind: "translationCall", source: "owner_events.operation",
+          values: { payloadSchemaRecognized: false, payload: "excluded" } },
+      } : { taskOutcome: null, providerExecution: null } }),
     });
     try {
       const reader = createCanonicalReads({ connectionString: "postgres://localhost/unused",
@@ -681,6 +693,37 @@ describe("Stage C read and preparation contracts", () => {
           } });
         }
       }
+      recording = "available";
+      expect(await reader.read("read_monitor_background", {}, grant)).toMatchObject({ status: "read-ok", result: {
+        coverage: "complete", projection: { measures: expect.arrayContaining([
+          { path: "background.monitorKey", value: "background.translation" },
+          { path: "background.attachmentCleanup.key", value: "background.attachments" },
+          { path: "background.attachmentCleanup.values.cleanupClaims", value: "3" },
+        ]) },
+      } });
+      cleanupUnavailable = true;
+      for (const availableReader of [reader, createCanonicalReads({ connectionString: "postgres://localhost/unused",
+        ownerUserId: grant.userId, cursorSecret: "monitor-cleanup-binding-test" })]) {
+        expect(await availableReader.read("read_monitor_background", {}, grant)).toMatchObject({ status: "read-ok", result: {
+          coverage: "partial", projection: { measures: expect.arrayContaining([
+            { path: "background.values.count", value: "7" },
+            { path: "background.attachmentCleanup.status", value: "unavailable" },
+          ]) },
+        } });
+      }
+      retainedSchemaFacts = true;
+      const integration = await reader.read("read_monitor_integrations", {}, grant);
+      if (integration.status !== "read-ok") throw new Error("Expected retained Integration facts");
+      expect(integration.result.coverage).toBe("partial");
+      const integrationMeasures = (integration.result.projection as { measures: Array<{ path: string; value: unknown }> }).measures;
+      expect(integrationMeasures).toEqual(expect.arrayContaining([
+        { path: "integrations.authentication.verificationMail.values.payloadSchemaRecognized", value: true },
+        { path: "integrations.translation.taskOutcome.values.payloadSchemaRecognized", value: true },
+        { path: "integrations.translation.providerExecution.values.payloadSchemaRecognized", value: false },
+      ]));
+      expect(integrationMeasures.filter(measure => /payload/i.test(measure.path))).toHaveLength(3);
+      expect(integrationMeasures.some(measure => measure.value === "excluded")).toBe(false);
+
       crowded = true;
       for (const state of ["available", "unavailable"] as const) {
         recording = state;
