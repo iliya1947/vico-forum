@@ -146,3 +146,66 @@
 - [ ] `pnpm-lock.yaml` (modified)
 - [ ] `tsconfig.cloudflare.json` (modified)
 - [ ] `tsconfig.node.json` (modified)
+
+## Отдельный инвентарь кандидата `76413c2`
+
+Это не тот же набор, что исходный #399: относительно общего предка кандидат затрагивает **151 файл**. Все 128 исходных путей остались в его diff; добавились 23 пути, а 30 ранее внесённых путей изменены нашими правками. Для кандидата все 53 позиции открыты отдельно: даже доказанное состояние исходного файла не переносится на его изменившийся текст. Остальные 98 исходных строк могут переноситься только с проверкой идентичности и стыков. Текущий main отличается от общего предка двумя документами, не пересекающимися с этими 151 путём; это факт снимка, не итоговое доказательство совместимости.
+
+### 23 дополнительных пути кандидата
+
+- [ ] `.github/scripts/runtime-migration-evidence.mjs`
+- [ ] `.github/scripts/runtime-migration-evidence.test.mjs`
+- [ ] `.github/scripts/verify-runtime-migration-evidence.mjs`
+- [ ] `app/complaints/queue-directions.ts`
+- [ ] `app/complaints/queue-presentation.server.ts`
+- [ ] `app/forum-control/c03-revision-text.test.ts`
+- [ ] `app/forum-control/c04-read-parity.test.ts`
+- [ ] `app/forum-control/c08-preview-contract.test.ts`
+- [ ] `app/forum-control/c15-recovery-deadline.test.ts`
+- [ ] `app/forum-control/oauth-form.server.ts`
+- [ ] `app/forum-control/oauth-form.test.ts`
+- [ ] `app/forum-control/read-projections-admin-history.test.ts`
+- [ ] `app/forum-control/read-tool-contract.test.ts`
+- [ ] `app/forum-control/receipt-expiry.test.ts`
+- [ ] `app/forum-control/task-progress-status.test.ts`
+- [ ] `app/forum-control/task-progress-status.ts`
+- [ ] `app/forum-control/task-tool-contract.test.ts`
+- [ ] `app/forum-control/transport-telemetry.server.ts`
+- [ ] `app/forum-control/transport-telemetry.test.ts`
+- [ ] `db/private-visibility-queue.ts`
+- [ ] `docs/database/FORUM_CONTROL_RETENTION.md`
+- [ ] `tests/database/sa04-forum-solution-lifecycle.test.ts`
+- [ ] `tests/database/sa07-integration-monitoring.test.ts`
+
+### 30 изменённых исходных путей
+
+- [ ] `app/auth/auth.server.ts`
+- [ ] `app/forum-control/account-command.server.ts`
+- [ ] `app/forum-control/canonical-reads.server.ts`
+- [ ] `app/forum-control/complaint-command.server.ts`
+- [ ] `app/forum-control/github-transport.server.ts`
+- [ ] `app/forum-control/github-transport.test.ts`
+- [ ] `app/forum-control/inspection-tool-contract.test.ts`
+- [ ] `app/forum-control/inspection-tool-contract.ts`
+- [ ] `app/forum-control/overview-ingress.server.ts`
+- [ ] `app/forum-control/pin-command.server.ts`
+- [ ] `app/forum-control/preflight.server.ts`
+- [ ] `app/forum-control/read-projections.ts`
+- [ ] `app/forum-control/read-tool-contract.ts`
+- [ ] `app/forum-control/request-store.server.ts`
+- [ ] `app/forum-control/stage-c-contract.test.ts`
+- [ ] `app/forum-control/stage-e-contract.test.ts`
+- [ ] `app/forum-control/stage-i-contract.test.ts`
+- [ ] `app/forum-control/task-tool-contract.ts`
+- [ ] `app/forum-control/write-tool-contract.test.ts`
+- [ ] `app/forum-control/write-tool-contract.ts`
+- [ ] `db/forum-repository.ts`
+- [ ] `db/hyperdrive-forum.ts`
+- [ ] `db/hyperdrive-private-visibility-queue.ts`
+- [ ] `tests/browser/forum-control/check.py`
+- [ ] `tests/browser/forum-control/worker-entry.ts`
+- [ ] `tests/database/forum-admin-history.test.ts`
+- [ ] `tests/database/forum-post-history-lifecycle.test.ts`
+- [ ] `tests/fixtures/forum-control-wait.test.ts`
+- [ ] `tests/fixtures/forum-control-wait.ts`
+- [ ] `tsconfig.node.json`
