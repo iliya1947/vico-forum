@@ -216,7 +216,9 @@ export function readToolDescriptor(name: ReadToolName, description: string, proj
     name,
     description: description + (name === "read_post_revisions" || name === "read_hidden_post_revisions"
       ? " Without revisionId, nextCursor advances the revision list. If originalContentHasMore is true, read that item's id as revisionId without a cursor, then append originalContent chunks in originalContentOffset order by following nextCursor with the same arguments until null. Offsets count UTF-16 code units."
-      : "") + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
+      : name === "read_monitor_data"
+        ? " One native observation. To reconstruct an unflagged check’s aggregate, join source, id and each aggregateEntries.field with colons; use the same prefix for status and code. Monitor summary holds its four unprefixed totals. An omittedEntries count or aggregateMismatch marks incomplete aggregate coverage."
+        : "") + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
     inputSchema: readToolInputSchema(name),
     outputSchema: {
       type: "object", additionalProperties: false,

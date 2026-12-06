@@ -45,6 +45,27 @@ describe("forum control write-tool contract", () => {
     }
   });
 
+  it("allows only observation fields and a verified attempted target before commit", () => {
+    const observationFields = ["requestId", "taskId", "commandId", "op", "status", "code", "attemptedTarget"];
+    for (const name of writeToolNames) {
+      const schema = writeToolDescriptor(name).outputSchema;
+      const { else: noncommitted } = schema.allOf[0];
+      expect(noncommitted?.not.anyOf.map(entry => entry.required)).toEqual(
+        Object.keys(schema.properties).filter(field => !observationFields.includes(field)).map(field => [field]));
+      expect(schema.required).toEqual(["requestId", "taskId", "op", "status", "code"]);
+      expect(schema.allOf[1]).toMatchObject({
+        if: { required: ["attemptedTarget"] },
+        then: { required: ["commandId"], properties: {
+          status: { enum: ["not-committed", "denied", "conflict", "stale", "unavailable"] },
+        } },
+      });
+    }
+    for (const op of ["close_topic", "reopen_topic"] as const)
+      expect(writeToolDescriptor(op).outputSchema.allOf[0]).toMatchObject({
+        then: { required: expect.arrayContaining(["version"]) },
+      });
+  });
+
   it("declares individual OAuth-protected writes with no generic executor", () => {
     expect(new Set(writeToolNames).size).toBe(writeToolNames.length);
     for (const name of writeToolNames) {
@@ -61,6 +82,7 @@ describe("forum control write-tool contract", () => {
       const deactivation = name === "deactivate_account";
       const locale = name === "correct_topic_title_locale" || name === "correct_post_locale";
       const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
+      const closure = name === "close_topic" || name === "reopen_topic";
       const moderation = name === "set_help_solution_moderation";
       const solution = name === "set_best_answer" || name === "set_topic_solved";
       const signal = name === "resolve_help_signal";
@@ -69,7 +91,7 @@ describe("forum control write-tool contract", () => {
       const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
       expect(tool.outputSchema.allOf[0].then.required).toEqual(["commandId", "target", "changed", ...(complaint ? ["version", "notificationCount", ...(name !== "set_complaint_priority_weights" ? ["eventId"] : []),
         ...(name === "append_complaint_note" ? ["noteId"] : []), ...(name === "decide_complaint" ? ["decisionId", "decisionOutcome"] : []),
-        ...(name === "resolve_complaint_appeal" ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (moderation || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])]);
+        ...(name === "resolve_complaint_appeal" ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : locale ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (moderation || solution) ? ["version", "supersededSignalIds"] : visibility || closure ? ["version"] : [])]);
       expect(tool.outputSchema.properties.attemptedTarget.properties.kind.const).toBe(attemptedTargetKind(name));
       expect(attemptedTargetKind(name)).toBe(name === "create_custom_role" ? "role-slug" : name === "create_measure" ? "user" :
         name === "create_category" ? "category-collection" : name === "create_section" ? "category" : tool.outputSchema.properties.target.properties.kind.const);

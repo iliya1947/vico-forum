@@ -5,7 +5,7 @@ import { inspectionToolNames } from "./inspection-tool-contract";
 import { writeToolNames, writeToolDescriptor } from "./write-tool-contract";
 import { canonicalJson, isReadTransportRequest, readRequestDigest } from "./transport-wire.server";
 import { scopedReadCursor } from "./read-cursor.server";
-import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections, type projectMonitorData } from "./read-projections";
 import { requiresReadProjectionRevalidation, revalidateReadResult, sameReadResult, ReadRejected, createCanonicalReads } from "./canonical-reads.server";
 import * as registryAdapter from "../../db/hyperdrive-registry";
 import { InMemoryLocaleRegistry } from "../localization/registry";
@@ -16,7 +16,7 @@ import * as ownerLocalization from "../../db/hyperdrive-owner-localization";
 import * as ownerFiles from "../../db/hyperdrive-owner-files";
 import * as ownerIntegrations from "../../db/hyperdrive-owner-integrations";
 import { NATIVE_MONITORS } from "../../db/owner-monitor-catalog";
-import { DATA_COUNT_GROUPS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS } from "../../db/owner-data-catalog";
+import { DATA_COUNT_GROUPS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS, type DataCheck } from "../../db/owner-data-catalog";
 import * as attachmentStore from "../../db/hyperdrive-forum-attachments";
 import type { OwnerOverview } from "../../db/owner-overview-catalog";
 import { createPreflight } from "./preflight.server";
@@ -602,7 +602,6 @@ describe("Stage C read and preparation contracts", () => {
       repositoryId: "repo", scopes: [forumControlScopes.read], revokedAt: null };
     const at = "2026-12-03T00:00:00.000Z";
     let recording: "available" | "unavailable" = "available";
-    let crowded = false;
     let cleanupUnavailable = false;
     let retainedSchemaFacts = false;
     const measured = () => ({ source: "database" as const, quality: "measured" as const,
@@ -632,24 +631,48 @@ describe("Stage C read and preparation contracts", () => {
     });
     // Native Data has multiple fixed check groups and repeats the check metadata
     // in the monitor DTO. Build a crowded but code-catalog-shaped observation.
-    const applicationChecks = Object.entries(DATA_COUNT_GROUPS).map(([group, relations]) => ({
-      id: "counts." + group, source: "web-database" as const, observedAt: at, status: "measured" as const,
-      code: "none" as const, values: Object.fromEntries(relations.map(relation => [relation, "7"])),
-    }));
+    const dataCheck = (id: string, source: DataCheck["source"], values: DataCheck["values"] = {}): DataCheck =>
+      ({ id, source, observedAt: source === "web-database" ? at : "2026-12-03T00:00:01.000Z",
+        status: "measured", code: "none", values });
+    const applicationChecks = [
+      ...Object.entries(DATA_COUNT_GROUPS).map(([group, relations]) =>
+        dataCheck("counts." + group, "web-database", Object.fromEntries(relations.map(relation => [relation, "7"])))),
+      dataCheck("relationships", "web-database"),
+      dataCheck("counts.localization", "localization-database", { locales: "2" }),
+    ];
     const compatibilityChecks = [
-      ...Object.entries(DATA_COMPATIBILITY_COLUMNS).map(([id, columns]) => ({ id, columns, source: "web-database" as const })),
-      ...Object.entries(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).map(([id, columns]) => ({ id, columns, source: "localization-database" as const })),
-    ].map(({id, columns, source}) => ({
-      id, source, observedAt: at, status: "compatible" as const, code: "none" as const,
-      values: { columnsChecked: columns.length, mismatchedColumns: "0" },
-    }));
-    const data = vi.spyOn(ownerData, "createHyperdriveOwnerData").mockReturnValue({
-      readCurrent: async () => ({ monitors: [
-        { ...base(), key: "data.application", recording: "available", checks: crowded ? applicationChecks : [] },
-        { ...base(), key: "data.compatibility", recording: "available", checks: crowded ? compatibilityChecks : [] },
-        { ...base(), key: "data.retention", checks: [] },
-      ], compiledExpectedMigration: "0072", deployedMigration: "unchecked" }),
+      dataCheck("server", "web-database"),
+      ...Object.entries(DATA_COMPATIBILITY_COLUMNS).map(([id, columns]) =>
+        dataCheck(id, "web-database", { columnsChecked: columns.length, mismatchedColumns: "0" })),
+      dataCheck("server", "localization-database"),
+      ...Object.entries(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).map(([id, columns]) =>
+        dataCheck(id, "localization-database", { columnsChecked: columns.length, mismatchedColumns: "0" })),
+    ];
+    const retentionChecks = "ownerEvents observations administration attachmentEvidenceSource attemptPatterns attemptState titleRevisions postRevisions complaintEvents helpSignals measureAppeals notifications terminalCoverage sampleSchemas factSchemas lifecycle"
+      .split(" ").map(id => dataCheck(id, "web-database"));
+    let dataMode: "normal" | "oversized" | "mismatch" = "normal";
+    function dataValues(checks: DataCheck[]) {
+      const values: DataCheck["values"] = { checks: checks.length, successful: checks.length, incompatible: 0, unavailable: 0 };
+      for (const check of checks) {
+        const prefix = check.source + ":" + check.id + ":";
+        for (const [key, value] of Object.entries({ ...check.values, status: check.status, code: check.code }))
+          values[prefix + key] = value;
+      }
+      return values;
+    }
+    const readDataCurrent = vi.fn<ReturnType<typeof ownerData.createHyperdriveOwnerData>["readCurrent"]>(async () => {
+      const retention = retentionChecks.map(check => check.id === "factSchemas"
+        ? { ...check, values: { versionedFactRows: "8", factVersionsComplete: true,
+          factVersions: dataMode === "oversized" ? "界".repeat(30_000) : "1, 2", payload: "excluded" } } : check);
+      const retentionValues = dataValues(retention);
+      if (dataMode === "mismatch") retentionValues["web-database:factSchemas:versionedFactRows"] = "9";
+      return { monitors: [
+        { ...base(), key: "data.application", recording: "available", checks: applicationChecks, values: dataValues(applicationChecks) },
+        { ...base(), key: "data.compatibility", recording: "available", checks: compatibilityChecks, values: dataValues(compatibilityChecks) },
+        { ...base(), key: "data.retention", checks: retention, values: retentionValues },
+      ], compiledExpectedMigration: "0072", deployedMigration: "unchecked" };
     });
+    const data = vi.spyOn(ownerData, "createHyperdriveOwnerData").mockReturnValue({ readCurrent: readDataCurrent });
     const integrations = vi.spyOn(ownerIntegrations, "createHyperdriveOwnerIntegrations").mockReturnValue({
       readCurrent: async () => ({ monitors: [{ ...base(), key: "integrations.database", source: "application",
         recording: "available" }], database: { observedAt: at, source: "existing-system-dependency-reader",
@@ -677,7 +700,7 @@ describe("Stage C read and preparation contracts", () => {
         ["forum", "forum.monitors.0", "forum.monitors.0"], ["administration", "administration.monitors.0", "administration.monitors.0"],
         ["moderation", "moderation.monitors.0", "moderation.monitors.0"], ["notifications", "notifications.monitors.0", "notifications.monitors.0"],
         ["background", "background", "background"], ["localization", "localization.monitors.0", "localization.monitors.0"],
-        ["files", "files.monitors.0", "files.monitors.0"], ["data", "data.monitors.2", "data.monitors.2"],
+        ["files", "files.monitors.0", "files.monitors.0"],
         ["integrations", "integrations.database", "integrations.database"],
       ] as const;
       for (const state of ["available", "unavailable"] as const) {
@@ -724,20 +747,34 @@ describe("Stage C read and preparation contracts", () => {
       expect(integrationMeasures.filter(measure => /payload/i.test(measure.path))).toHaveLength(3);
       expect(integrationMeasures.some(measure => measure.value === "excluded")).toBe(false);
 
-      crowded = true;
-      for (const state of ["available", "unavailable"] as const) {
-        recording = state;
+      for (const mode of ["normal", "oversized", "mismatch", "recording"] as const) {
+        recording = mode === "recording" ? "unavailable" : "available";
+        dataMode = mode === "recording" ? "normal" : mode;
+        readDataCurrent.mockClear();
         const result = await reader.read("read_monitor_data", {}, grant);
-        if (result.status !== "read-ok") throw Error("Expected crowded native Data observation");
-        expect(result.result.coverage).toBe("partial");
-        const measures = (result.result.projection as { measures: Array<{ path: string; value: unknown }> }).measures;
-        expect(measures).toHaveLength(200);
-        expect(new Set(measures.map(m => m.path)).size).toBe(measures.length);
-        expect(measures).toEqual(expect.arrayContaining([
-          { path: "data.monitors.2.recording", value: state },
-          { path: "data.monitors.2.key", value: "data.retention" },
-          { path: "data.monitors.0.values.count", value: "7" },
+        expect(readDataCurrent).toHaveBeenCalledTimes(1);
+        if (result.status !== "read-ok") throw new Error("Expected single native Data observation");
+        expect(result.result).toMatchObject({ source: "combined", nextCursor: null, observedAt: at,
+          coverage: mode === "normal" ? "complete" : "partial" });
+        const projection = result.result.projection as ReturnType<typeof projectMonitorData>["value"];
+        expect(jsonByteLength(projection)).toBeLessThanOrEqual(48 * 1024);
+        expect(projection).toMatchObject({ compiledExpectedMigration: "0072", deployedMigration: "unchecked" });
+        expect(projection.monitors.map(monitor => [monitor.key, monitor.checks.length, monitor.summary.checks]))
+          .toEqual([["data.application", 10, 10], ["data.compatibility", 16, 16], ["data.retention", 16, 16]]);
+        expect(projection.monitors[2].recording).toBe(recording);
+        expect(projection.monitors[0].checks.find(check => check.id === "counts.localization")?.observedAt)
+          .toBe("2026-12-03T00:00:01.000Z");
+        const fact = projection.monitors[2].checks.find(check => check.id === "factSchemas")!;
+        expect(fact.omittedEntries).toBe(mode === "oversized" || mode === "mismatch" ? 1 : 0);
+        expect(fact.aggregateMismatch).toBe(mode === "mismatch");
+        expect(fact.aggregateEntries.some(entry => entry.field === "factVersions")).toBe(mode !== "oversized");
+        expect(fact.aggregateEntries).toContainEqual({ field: "factVersionsComplete", value: true });
+        const reconstructed = Object.fromEntries(fact.aggregateEntries.map(entry => [
+          [fact.source, fact.id, entry.field].join(":"), entry.value,
         ]));
+        expect(reconstructed["web-database:factSchemas:versionedFactRows"]).toBe(mode === "mismatch" ? undefined : "8");
+        expect(JSON.stringify(projection)).not.toContain("excluded");
+        expect(JSON.stringify(projection)).not.toContain("web-database:factSchemas:");
       }
     } finally {
       system.mockRestore(); localization.mockRestore(); files.mockRestore(); data.mockRestore(); integrations.mockRestore();

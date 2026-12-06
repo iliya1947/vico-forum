@@ -1,5 +1,6 @@
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
-import { DATA_COUNT_GROUPS, DATA_LOCALIZATION_COUNTS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS } from "../../db/owner-data-catalog";
+import { DATA_COUNT_GROUPS, DATA_LOCALIZATION_COUNTS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS,
+  DATA_MONITOR_KEYS, type DataCheck, type OwnerDataCurrent } from "../../db/owner-data-catalog";
 import { readResultByteLimit } from "./read-result-limits";
 
 type Scalar = "text" | "number" | "boolean" | "scalar";
@@ -28,6 +29,30 @@ const indexed = (size: number, names: (index: number) => string[]) =>
   Array.from({ length: size }, (_, index) => names(index)).flat();
 const dataFields = (source: string, check: string, fields: readonly string[]) =>
   ["status", "code", ...fields].map(field => source + ":" + check + ":" + field);
+const dataAggregateKeys = [
+  // Data monitoring stores fixed source/check/field combinations, not
+  // arbitrary prefixed payload keys. Reuse its code-owned relation catalog.
+  Object.entries(DATA_COUNT_GROUPS).flatMap(([group, fields]) => dataFields("web-database", "counts." + group, fields)),
+  dataFields("localization-database", "counts.localization", DATA_LOCALIZATION_COUNTS),
+  ...(["web-database", "localization-database"] as const).map(source => dataFields(source, "server", ["serverVersion", "requiredMajor", "supportedMajor"])),
+  Object.keys(DATA_COMPATIBILITY_COLUMNS).flatMap(check => dataFields("web-database", check, ["columnsChecked", "mismatchedColumns"])),
+  Object.keys(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).flatMap(check => dataFields("localization-database", check, ["columnsChecked", "mismatchedColumns"])),
+  dataFields("web-database", "relationships", ["topicCurrentTitle", "postCurrentBody", "postTopic", "notificationPost", "notificationDecision", "notificationAppeal", "notificationKind", "attachmentPublication", "attachmentDraft", "attachmentEvidence"]),
+  "ownerEvents observations administration attachmentEvidenceSource attemptPatterns attemptState titleRevisions postRevisions complaintEvents helpSignals measureAppeals notifications".split(" ").flatMap(check => dataFields("web-database", check, ["rows", "first", "last", "unprovenTime"])),
+  dataFields("web-database", "terminalCoverage", ["helpTerminalTime", "mootTerminalTime", "notificationReadTime", "complaintTerminalTime", "helpHumanAttribution", "measureHumanAttribution", "complaintHumanAttribution"]),
+  dataFields("web-database", "sampleSchemas", ["distinctVersions", "versions", "versionsComplete"]),
+  dataFields("web-database", "factSchemas", ["versionedFactRows", "unversionedFactRows", "unrecognizedFactRows", "factDistinctVersions", "factVersions", "factVersionsComplete"]),
+  dataFields("web-database", "lifecycle", ["deactivated", "minimumBoundaryFuture", "minimumBoundaryReached", "invalidTuple"]),
+].flat();
+const dataCheckFields = new Map<string, string[]>();
+for (const key of dataAggregateKeys) {
+  const separator = key.lastIndexOf(":");
+  const address = key.slice(0, separator), field = key.slice(separator + 1);
+  const fields = dataCheckFields.get(address) ?? [];
+  if (field !== "status" && field !== "code") fields.push(field);
+  dataCheckFields.set(address, fields);
+}
+
 const ownerHistoryFields = [
   // Original System, authentication, account, Admin and attachment facts.
   "state component version code count latencyMs build method linkContext context actorUserId targetUserId entityType entityId operationId retainAtLeastUntil targetType targetId uploadId uploadedByUserId detectedType reason declaredByteSize",
@@ -52,19 +77,7 @@ const ownerHistoryFields = [
   indexed(3, i => ["kind" + i, "currentTasks" + i, "staleRevisionTasks" + i, "missingSpecifications" + i, "headsWithoutTask" + i]),
   indexed(20, i => ["failure" + i + "Code", "failure" + i + "Disposition", "failure" + i + "Count", "reason" + i + "Code", "reason" + i + "Count"]),
   indexed(14, i => ["type" + i + "activeCount", "type" + i + "activeBytes", "type" + i + "deletingCount", "type" + i + "deletingBytes"]),
-  // Data monitoring stores fixed source/check/field combinations, not
-  // arbitrary prefixed payload keys. Reuse its code-owned relation catalog.
-  Object.entries(DATA_COUNT_GROUPS).flatMap(([group, fields]) => dataFields("web-database", "counts." + group, fields)),
-  dataFields("localization-database", "counts.localization", DATA_LOCALIZATION_COUNTS),
-  ...(["web-database", "localization-database"] as const).map(source => dataFields(source, "server", ["serverVersion", "requiredMajor", "supportedMajor"])),
-  Object.keys(DATA_COMPATIBILITY_COLUMNS).flatMap(check => dataFields("web-database", check, ["columnsChecked", "mismatchedColumns"])),
-  Object.keys(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).flatMap(check => dataFields("localization-database", check, ["columnsChecked", "mismatchedColumns"])),
-  dataFields("web-database", "relationships", ["topicCurrentTitle", "postCurrentBody", "postTopic", "notificationPost", "notificationDecision", "notificationAppeal", "notificationKind", "attachmentPublication", "attachmentDraft", "attachmentEvidence"]),
-  "ownerEvents observations administration attachmentEvidenceSource attemptPatterns attemptState titleRevisions postRevisions complaintEvents helpSignals measureAppeals notifications".split(" ").flatMap(check => dataFields("web-database", check, ["rows", "first", "last", "unprovenTime"])),
-  dataFields("web-database", "terminalCoverage", ["helpTerminalTime", "mootTerminalTime", "notificationReadTime", "complaintTerminalTime", "helpHumanAttribution", "measureHumanAttribution", "complaintHumanAttribution"]),
-  dataFields("web-database", "sampleSchemas", ["distinctVersions", "versions", "versionsComplete"]),
-  dataFields("web-database", "factSchemas", ["versionedFactRows", "unversionedFactRows", "unrecognizedFactRows", "factDistinctVersions", "factVersions", "factVersionsComplete"]),
-  dataFields("web-database", "lifecycle", ["deactivated", "minimumBoundaryFuture", "minimumBoundaryReached", "invalidTuple"]),
+  dataAggregateKeys,
 );
 const ownerValues: RecordShape = Object.fromEntries(ownerHistoryFields.map(key => [key, "scalar" as const]));
 const ownerEvent = record("id origin occurredAt recordedAt kind source quality", "", "", {
@@ -115,6 +128,16 @@ const hidden = record("id topicId kind parentPostId visibilityChangedAt currentR
 const monitors = record("area state", "", "", {
   measures: [record("path", "", "", { value: "scalar" })],
   areas: [record("area status", "", "", { sources: [record("id connection status observedAt code")] })],
+});
+
+const dataEntry = record("field", "", "", { value: "scalar" });
+const dataCheck = record("id source observedAt status code", "omittedEntries", "aggregateMismatch", {
+  aggregateEntries: [dataEntry],
+});
+const monitorData = record("area compiledExpectedMigration deployedMigration", "", "", {
+  monitors: [record("key source quality observedAt recording coverageFrom lastObservedAt", "schemaVersion", "", {
+    summary: record("", "checks successful incompatible unavailable"), checks: [dataCheck],
+  })],
 });
 
 export const readProjections = {
@@ -184,7 +207,7 @@ export const readProjections = {
   read_monitor_administration: monitors,
   read_monitor_moderation: monitors,
   read_monitor_background: monitors,
-  read_monitor_data: monitors,
+  read_monitor_data: monitorData,
   read_monitor_integrations: monitors,
   read_monitor_infrastructure: monitors,
   read_owner_history: ownerHistory,
@@ -228,6 +251,77 @@ export function boundedTextPrefix(value: string, length: number): string {
       value.charCodeAt(length - 1) >= 0xd800 && value.charCodeAt(length - 1) <= 0xdbff &&
       value.charCodeAt(length) >= 0xdc00 && value.charCodeAt(length) <= 0xdfff) length--;
   return value.slice(0, length);
+}
+
+const dataProjectionByteLimit = 48 * 1024;
+const dataCheckLimits = { "data.application": Object.keys(DATA_COUNT_GROUPS).length + 2,
+  "data.compatibility": Object.keys(DATA_COMPATIBILITY_COLUMNS).length + Object.keys(DATA_LOCALIZATION_COMPATIBILITY_COLUMNS).length + 2,
+  "data.retention": 16 };
+type DataEntry = { field: string; value: string | number | boolean | null };
+type ProjectedDataCheck = Omit<DataCheck, "values"> & {
+  aggregateEntries: DataEntry[]; omittedEntries: number; aggregateMismatch: boolean;
+};
+
+function isDataScalar(value: unknown): value is DataEntry["value"] {
+  return value === null || typeof value === "string" || typeof value === "boolean" ||
+    (typeof value === "number" && Number.isFinite(value));
+}
+
+export function projectMonitorData(current: OwnerDataCurrent) {
+  let partial = false;
+  const pending: Array<{ check: ProjectedDataCheck; entry: DataEntry }> = [];
+  if (current.monitors.length !== DATA_MONITOR_KEYS.length) throw new Error("Invalid native Data groups");
+  const projected = {
+    area: "data",
+    compiledExpectedMigration: current.compiledExpectedMigration,
+    deployedMigration: current.deployedMigration,
+    monitors: DATA_MONITOR_KEYS.map(key => {
+      const monitor = current.monitors.find(item => item.key === key);
+      if (!monitor || monitor.checks.length > dataCheckLimits[key]) throw new Error("Invalid native Data group");
+      if (monitor.recording === "unavailable" || monitor.checks.length !== dataCheckLimits[key]) partial = true;
+      const summary = Object.fromEntries(["checks", "successful", "incompatible", "unavailable"].flatMap(field => {
+        const metric = monitor.values[field];
+        if (typeof metric === "number" && Number.isSafeInteger(metric) && metric >= 0) return [[field, metric]];
+        partial = true;
+        return [];
+      }));
+      const seen = new Set<string>();
+      const checks = monitor.checks.map(native => {
+        const address = native.source + ":" + native.id;
+        const fields = dataCheckFields.get(address);
+        if (!fields || seen.has(address)) throw new Error("Invalid native Data check");
+        seen.add(address);
+        const check: ProjectedDataCheck = { id: native.id, source: native.source, observedAt: native.observedAt,
+          status: native.status, code: native.code, aggregateEntries: [], omittedEntries: 0,
+          aggregateMismatch: native.status !== monitor.values[address + ":status"] ||
+            native.code !== monitor.values[address + ":code"] };
+        if (native.status !== "measured" && native.status !== "compatible") partial = true;
+        for (const field of fields) {
+          const key = address + ":" + field;
+          if (!Object.hasOwn(native.values, field) && !Object.hasOwn(monitor.values, key)) continue;
+          const value = native.values[field];
+          check.omittedEntries++;
+          if (isDataScalar(value) && Object.is(value, monitor.values[key])) pending.push({ check, entry: { field, value } });
+          else check.aggregateMismatch = true;
+        }
+        if (check.aggregateMismatch) partial = true;
+        return check;
+      });
+      const { schemaVersion, source, quality, observedAt, recording, coverageFrom, lastObservedAt } = monitor;
+      return { key, schemaVersion, source, quality, observedAt, recording, coverageFrom, lastObservedAt, summary, checks };
+    }),
+  };
+  // Reserve complete identities and summaries. Omitted counts only decrease.
+  let bytes = jsonByteLength(projected);
+  if (bytes > dataProjectionByteLimit) throw new ProjectionTooLargeError();
+  for (const { check, entry } of pending) {
+    const cost = jsonByteLength(entry) + (check.aggregateEntries.length ? 1 : 0);
+    if (bytes + cost > dataProjectionByteLimit) { partial = true; continue; }
+    check.aggregateEntries.push(entry);
+    check.omittedEntries--;
+    bytes += cost;
+  }
+  return { value: projected, partial, source: "combined" as const, observedAt: projected.monitors[0].observedAt };
 }
 
 /** First reserve the complete addressable structure. Only then spend the

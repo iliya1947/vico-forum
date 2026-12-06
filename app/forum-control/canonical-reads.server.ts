@@ -49,7 +49,7 @@ import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationR
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { canonicalJson, exactKeys, isRecord } from "./transport-wire.server";
-import { boundedTextPrefix, jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { boundedTextPrefix, jsonByteLength, projectMonitorData, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
 import { readResultByteLimit } from "./read-result-limits";
 import type { ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
@@ -596,7 +596,7 @@ export function createCanonicalReads(config: ControlReadConfig) {
       }
     },
     read_monitor_data: async () => config.localizationConnectionString ?
-      { ...flattenMonitors("data", await createHyperdriveOwnerData(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
+      projectMonitorData(await createHyperdriveOwnerData(db, config.localizationConnectionString, owner).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_integrations: async () => config.integrationFacts ?
       flattenIntegrations(await createHyperdriveOwnerIntegrations(db, owner, () => system.readSystem(), config.integrationFacts, () => null).readCurrent()) :

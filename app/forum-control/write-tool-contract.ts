@@ -106,6 +106,10 @@ const statuses = [
   "unavailable", "outcome-unknown", "skipped",
 ] as const;
 
+// A noncommitted observation only carries identity and status, with an
+// attempted target when supported by an independently verified negative receipt.
+const writeObservationFields = new Set(["requestId", "taskId", "commandId", "op", "status", "code", "attemptedTarget"]);
+
 function writeResultSchema(name: WriteToolName) {
   const targetKind = writeOperations[name][1];
   const account = ["create_custom_role", "rename_custom_role", "delete_custom_role", "replace_role_grants", "assign_user_role",
@@ -127,7 +131,8 @@ function writeResultSchema(name: WriteToolName) {
     name === "create_section" || name === "rename_section" || name === "reorder_section" || name === "reparent_section";
   const duplicate = name === "confirm_help_duplicate" || name === "remove_help_duplicate" || name === "resolve_help_duplicate_appeal";
   const visibility = name === "hide_topic" || name === "restore_topic" || name === "hide_post" || name === "restore_post";
-  return {
+  const closure = name === "close_topic" || name === "reopen_topic";
+  const shape = {
     type: "object",
     additionalProperties: false,
     properties: {
@@ -182,12 +187,16 @@ function writeResultSchema(name: WriteToolName) {
         appealOutcome: { enum: ["accepted", "rejected", null] } } : {}),
     },
     required: ["requestId", "taskId", "op", "status", "code"],
+  } as const;
+  const effectFields = Object.keys(shape.properties).filter(field => !writeObservationFields.has(field));
+  return {
+    ...shape,
     allOf: [{
       if: { properties: { status: { const: "committed" } } },
       then: { required: ["commandId", "target", "changed", ...(complaint ? ["version", "notificationCount", ...(!complaintWeights ? ["eventId"] : []),
         ...(complaintNote ? ["noteId"] : []), ...(complaintDecision ? ["decisionId", "decisionOutcome"] : []),
-        ...(complaintAppeal ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility ? ["version"] : [])] },
-      else: { not: { required: ["changed"] } },
+        ...(complaintAppeal ? ["appealId", "appealOutcome", "effectiveOutcome"] : [])] : account ? ["version", ...(measureAppeal ? ["appealId", "appealOutcome"] : []), ...(deactivation ? ["deactivatedAt", "retainAtLeastUntil", "eventId"] : [])] : localeCorrection ? ["revisionId"] : move ? ["version", "structureVersion", "oldSectionId", "currentSectionId", "oldCategoryId", "targetCategoryId", "visibilityVersion", "isHidden"] : structure ? ["version", "sortPosition", "parentCategoryId", "neighborId", "neighborPosition"] : signal ? ["version", "supersededSignalIds", "signalKind", "signalOutcome", "signalEffect", "relationshipId", "eventId"] : duplicate ? ["version", "supersededSignalIds", "relationshipId", "appealId", "appealOutcome", "eventId"] : (helpModeration || solution) ? ["version", "supersededSignalIds"] : visibility || closure ? ["version"] : [])] },
+      else: { not: { anyOf: effectFields.map(field => ({ required: [field] })) } },
     }, {
       if: { required: ["attemptedTarget"] },
       then: { required: ["commandId"], properties: { status: { enum: ["not-committed", "denied", "conflict", "stale", "unavailable"] } },
