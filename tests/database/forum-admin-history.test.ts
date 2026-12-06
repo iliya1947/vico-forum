@@ -723,6 +723,74 @@ describe("Stage D durable single-step pin receipts on the native transaction",()
   expect((await client.query("select is_closed,closure_version from forum_topics where id=$1",[id])).rows[0]).toEqual({is_closed:false,closure_version:2});
   expect((await client.query("select action from admin_history where target_id=$1 order by position",[id])).rows).toEqual([{action:"topic.closed"},{action:"topic.reopened"}]);
  });
+ it("keeps the connected Help solution boundary exact at 100 and rejects 101 before dispatch",async()=>{
+  const actor=await grant(),scoped=new URL(url);
+  scoped.searchParams.set("options","-c search_path="+schema);
+  const secret="c09-local-help-boundary";
+  const plan=createPreflight(createCanonicalReads({connectionString:scoped.href,ownerUserId:actor.userId,cursorSecret:secret}),secret);
+  const planRequest=async(tool:string,args:Record<string,unknown>)=>{
+   const req:ReadTransportRequest={version:1,tool,requestId:crypto.randomUUID(),arguments:args};
+   const row=await store.register(req,actor);
+   expect(await store.accept(delivery(row))).not.toBeNull();
+   expect(await store.claim(row.id)).not.toBeNull();
+   const context=await store.readClaimed(row.id);
+   if(!context)throw Error("Missing claimed C09 planning request");
+   const outcome=await plan(context.request,context.grant,store.readArtifact.bind(store));
+   expect((await store.completeOverview(row.id,async()=>outcome))?.outcome).toBe(outcome.status);
+   expect(await store.recordReceiptPublication(row.id,actor,row.receiptRef,"43")).not.toBeNull();
+   return {row,outcome};
+  };
+  const users=Array.from({length:101},(_,i)=>`c09-help-submit-${i}`);
+  await client.query("insert into \"user\"(id,name,email) select id,id,id||'@test.invalid' from unnest($1::text[]) as seeds(id)",[users]);
+  const seed=async(id:string,count:number)=>{
+   const original=id+"-original",control=id+"-unaffected";
+   await topic(id);await topic(original);
+   const ids=Array.from({length:count},(_,i)=>`${id}-duplicate-${String(i).padStart(3,"0")}`);
+   await client.query("insert into forum_help_signals(id,kind,topic_id,proposed_original_topic_id,submitted_by_user_id) "+
+    "select seed.id,'duplicate',$2,$3,seed.submitter from unnest($1::text[],$4::text[]) as seed(id,submitter)",
+    [ids,id,original,users.slice(0,count)]);
+   await client.query("insert into forum_help_signals(id,kind,topic_id,submitted_by_user_id,explanation) values($1,'needs-details',$2,$3,'synthetic unrelated pending signal')",[control,id,users[0]]);
+   return {id,ids,control};
+  };
+  const snapshot=async(id:string)=>({
+   topic:(await client.query("select is_solved,solution_version,best_answer_post_id from forum_topics where id=$1",[id])).rows[0],
+   signals:(await client.query("select id,status,resolved_by_user_id,resolved_at from forum_help_signals where topic_id=$1 order by id",[id])).rows,
+   history:(await client.query("select id,action from admin_history where target_type='topic' and target_id=$1 order by position",[id])).rows,
+   notifications:(await client.query("select id,kind from forum_reply_notifications where topic_id=$1 order by id",[id])).rows,
+  });
+  const atLimit=await seed("c09-help-at-limit",100),overLimit=await seed("c09-help-over-limit",101);
+  const before=await snapshot(atLimit.id),beforeOver=await snapshot(overLimit.id);
+  expect(before.signals.filter(row=>row.status==="pending")).toHaveLength(101);
+  expect(beforeOver.signals.filter(row=>row.status==="pending")).toHaveLength(102);
+  const inspect=await planRequest("inspect_set_topic_solved",{topicId:atLimit.id});
+  if(inspect.outcome.status!=="read-ok"||!inspect.outcome.artifact)throw Error("Expected native 100-signal inspection");
+  expect(inspect.outcome.result).toMatchObject({target:{kind:"topic",id:atLimit.id},
+   preconditions:expect.arrayContaining([{name:"affectedSignalIds",value:JSON.stringify(atLimit.ids)}])});
+  const prepared=await planRequest("prepare_task",{mode:"single",targets:[{steps:[inspect.outcome.artifact.id]}]});
+  if(prepared.outcome.status!=="read-ok"||!prepared.outcome.artifact)throw Error("Expected native 100-signal preparation");
+  const write=await admitStep(actor,{version:1,tool:"set_topic_solved",requestId:crypto.randomUUID(),
+   arguments:{taskId:prepared.outcome.artifact.id,targetIndex:0,stepIndex:0}});
+  expect(await store.completeTopicFlag(write.claim,client)).toMatchObject({outcome:"committed"});
+  expect(await store.recordReceiptPublication(write.row.id,actor,write.row.receiptRef,"44")).not.toBeNull();
+  const receipt=await store.readPublishedWrite(write.row.id,actor,write.row.receiptRef,"44");
+  expect(receipt).toMatchObject({status:"committed",target:{kind:"topic",id:atLimit.id},changed:true,version:"1",supersededSignalIds:atLimit.ids});
+  const after=await snapshot(atLimit.id);
+  expect(after.topic).toEqual({...before.topic,is_solved:true,solution_version:1});
+  const terminal=after.signals.filter(row=>row.status==="superseded");
+  expect(terminal.map(row=>row.id)).toEqual(atLimit.ids);
+  expect(terminal.every(row=>row.resolved_by_user_id===actor.userId&&row.resolved_at instanceof Date)).toBe(true);
+  expect(after.signals.find(row=>row.id===atLimit.control)).toEqual(before.signals.find(row=>row.id===atLimit.control));
+  expect(after.history).toEqual([{id:receipt?.eventId,action:"topic.solved"}]);
+  expect(after.notifications).toEqual(before.notifications);
+  const refused=await planRequest("inspect_set_topic_solved",{topicId:overLimit.id});
+  expect(refused.outcome).toEqual({status:"conflict",code:"help-signal-set-too-large"});
+  expect(await store.readPublished(refused.row.id,actor,refused.row.receiptRef,"43",async()=>true))
+   .toEqual({status:"conflict",code:"help-signal-set-too-large"});
+  expect((await client.query("select id from forum_control_request where grant_id=$1 and command_id is not null order by id",[actor.id])).rows)
+   .toEqual([{id:write.row.id}]);
+  expect(await snapshot(overLimit.id)).toEqual(beforeOver);
+ });
+
  it("shares administrative solution semantics with the actual web route and preserves own history boundaries",async()=>{
   const web="stage-f-solution-web",connected="stage-f-solution-connected";
   await topic(web);await topic(connected);

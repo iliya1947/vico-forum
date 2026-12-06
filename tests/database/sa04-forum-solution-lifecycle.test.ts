@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import {
-  DrizzleForumRepository, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError,
+  applyBestAnswer, DrizzleForumRepository, ForumAuthorizationError, ForumEntityNotFoundError, ForumStateConflictError,
 } from "../../db/forum-repository";
 
 const url = process.env.DATABASE_URL;
@@ -192,6 +192,75 @@ describe("SA04-J8 solution authoritative AccountState lifecycle", () => {
     const repeated = await forum.selectBestAnswer(x.topicId, x.answer2, actor, "any");
     expect(repeated).toEqual({ topicAuthorId: x.actorId, isSolved: true });
     expect(await facts(x)).toEqual(after);
+  });
+
+  it("replaces the Help answer from the same prepared moderation baseline", async () => {
+    const x = await seed(), actor = await person();
+    await forum.selectBestAnswer(x.topicId, x.answer1, x.actorId);
+    await forum.markTopicSolved(x.topicId, x.actorId);
+    await forum.setHelpSolutionModeration(x.topicId, "outdated", "Previous example is obsolete", actor, x.answer1);
+    const frozen = (await forum.readTopicSolutionPreparation(x.topicId, x.answer2))!;
+    expect(frozen.previousAnswerModeration).toBe("outdated");
+    expect(frozen.previousAnswerModerationPosition).toMatch(/^[1-9][0-9]*$/);
+
+    const result = await drizzle(pool).transaction(tx => applyBestAnswer(tx, x.topicId, x.answer2, actor, "any", noMeasures,
+      { expected: frozen, admit: async () => frozen }));
+    expect(result).toMatchObject({ changed: true, version: String(frozen.solutionVersion + 1), historyEventId: expect.any(String) });
+    const after = await facts(x);
+    expect(after.topic).toEqual({ is_solved: true, best_answer_post_id: x.answer2 });
+    expect(after.posts.find(post => post.id === x.answer1)).toMatchObject({
+      solution_moderation_status: "outdated", solution_outdated_reason: null, solution_outdated_reason_kind: "best-answer-replaced",
+    });
+    expect(after.history.map(event => event.action)).toEqual(["help.solutionModerationChanged", "topic.bestAnswerChanged"]);
+  });
+
+  it("preserves a moderator's concurrent reason-only change against a stale Help replacement", async () => {
+    const x = await seed(), moderator = await person(), selectionActor = await person();
+    await forum.selectBestAnswer(x.topicId, x.answer1, x.actorId);
+    await forum.markTopicSolved(x.topicId, x.actorId);
+    await forum.setHelpSolutionModeration(x.topicId, "outdated", "Previous example is obsolete", moderator, x.answer1);
+    const frozen = (await forum.readTopicSolutionPreparation(x.topicId, x.answer2))!;
+
+    const moderation = new Client({ connectionString: url, options });
+    const selection = new Client({ connectionString: url, options, application_name: "j8-prepared-moderation-reason" });
+    await moderation.connect();
+    await selection.connect();
+    const paused = pauseQuery(moderation, sql => /^commit$/i.test(sql.trim()));
+    let ordering: Promise<void> | undefined;
+    let outcome: Promise<unknown> | undefined;
+    try {
+      ordering = isolated(moderation).setHelpSolutionModeration(x.topicId, "outdated", "Revised example is obsolete", moderator, x.answer1);
+      await Promise.race([paused.observed, ordering.then(() => { throw new Error("Expected paused moderator commit"); })]);
+      outcome = drizzle(selection).transaction(tx => applyBestAnswer(tx, x.topicId, x.answer2, selectionActor, "any", noMeasures,
+        { expected: frozen, admit: async () => frozen })).then(() => null, (error: unknown) => error);
+      await waitForLock("j8-prepared-moderation-reason");
+      paused.resume();
+      await ordering;
+      const rejected = await outcome;
+      expect(rejected).toBeInstanceOf(ForumStateConflictError);
+      expect(rejected).toMatchObject({ message: "topic solution baseline changed" });
+    } finally {
+      paused.resume();
+      paused.restore();
+      await Promise.allSettled([ordering, outcome]);
+      await Promise.all([moderation.end(), selection.end()]);
+    }
+
+    const current = (await forum.readTopicSolutionPreparation(x.topicId, x.answer2))!;
+    expect(current.previousAnswerModerationPosition).not.toBe(frozen.previousAnswerModerationPosition);
+    expect(current).toEqual({ ...frozen, previousAnswerModerationPosition: current.previousAnswerModerationPosition });
+    const after = await facts(x);
+    expect(after.topic).toEqual({ is_solved: true, best_answer_post_id: x.answer1 });
+    expect(after.posts.find(post => post.id === x.answer1)).toMatchObject({
+      solution_moderation_status: "outdated", solution_outdated_reason: "Revised example is obsolete", solution_outdated_reason_kind: null,
+    });
+    expect(after.posts.find(post => post.id === x.answer2)).toMatchObject({
+      solution_moderation_status: null, solution_outdated_reason: null, solution_outdated_reason_kind: null,
+    });
+    expect(after.history).toEqual([
+      { action: "help.solutionModerationChanged", actor_id: moderator },
+      { action: "help.solutionModerationChanged", actor_id: moderator },
+    ]);
   });
 
   it("active same-answer Own and Any are no-op without a new moderation, signal or History effect", async () => {

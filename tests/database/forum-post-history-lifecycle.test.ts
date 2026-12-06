@@ -3,6 +3,10 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { DrizzleForumRepository } from "../../db/forum-repository";
+import { ForumService } from "../../db/forum-service";
+import { createCanonicalReads } from "../../app/forum-control/canonical-reads.server";
+import type { ForumControlGrant } from "../../app/forum-control/delegation-admission.server";
+import { forumControlScopes } from "../../app/forum-control/write-tool-contract";
 import { historicalForumMeasureAdmission } from "./historical-forum-measure-admission";
 
 const databaseUrl = process.env.DATABASE_URL;
@@ -57,6 +61,71 @@ afterAll(async () => {
 });
 
 describe("native forum-control pagination", () => {
+  it("reassembles an older visible revision losslessly through bounded connected read chunks", async () => {
+    const ownerUserId = "h-active";
+    const topicId = "history-segments-topic";
+    const postId = "history-segments-post";
+    const revisionId = "history-segments-original";
+    const paragraph = "An ordinary paragraph with **Markdown**, distinct punctuation, and a line break.\n\n";
+    const prefix = paragraph.repeat(Math.ceil(4095 / paragraph.length)).slice(0, 4095);
+    const originalContent = prefix + "💜\n\n" + paragraph.repeat(120);
+    const service = new ForumService(forum);
+    await service.createTopicWithInitialPost({
+      id: topicId, sectionId: "h-section", authorId: ownerUserId,
+      titleRevision: { id: "history-segments-title", originalContent: "Visible revision text", sourceLocale: "en" },
+      initialPost: {
+        id: postId, topicId, authorId: ownerUserId,
+        bodyRevision: { id: revisionId, originalContent, sourceLocale: "en" },
+      },
+    });
+    await service.revisePostBody(postId, revisionId, {
+      id: "history-segments-current", originalContent: "A shorter current revision.", sourceLocale: "en",
+    }, ownerUserId);
+
+    const scopedUrl = new URL(url);
+    scopedUrl.searchParams.set("options", "-c search_path=" + schema);
+    const config = { connectionString: scopedUrl.href, ownerUserId, cursorSecret: "history-segments-fixture" };
+    const grant: ForumControlGrant = { id: "history-segments-grant", userId: ownerUserId,
+      sessionId: "history-segments-session", clientId: "fixture-client", issuer: "https://example.test",
+      resource: "https://example.test/mcp", repositoryId: "fixture", scopes: [forumControlScopes.read], revokedAt: null };
+    type Revision = { id: string; sourceLocale: string; createdAt: string; originalContent: string;
+      originalContentOffset: number; originalContentHasMore: boolean };
+    const read = async (filters: { revisionId?: string; cursor?: string } = {}) => {
+      const outcome = await createCanonicalReads(config).read("read_post_revisions", { topicId, postId, ...filters }, grant);
+      if (outcome.status !== "read-ok") throw new Error("Native revision read did not complete: " + outcome.code);
+      expect(Buffer.byteLength(JSON.stringify(outcome.result), "utf8")).toBeLessThanOrEqual(65_536);
+      return outcome.result as { coverage: "complete" | "partial"; nextCursor: string | null;
+        projection: { items: Revision[] } };
+    };
+
+    const listing = await read();
+    expect(listing.coverage).toBe("partial");
+    expect(listing.projection.items.map(item => item.id)).toHaveLength(2);
+    expect(listing.projection.items.some(item => item.id === "history-segments-current")).toBe(true);
+    const listed = listing.projection.items.find(item => item.id === revisionId);
+    if (!listed) throw new Error("Archived revision missing from visible history");
+    expect(listed).toMatchObject({ sourceLocale: "en", originalContentOffset: 0, originalContentHasMore: true });
+    expect(listed.originalContent).toBe(originalContent.slice(0, listed.originalContent.length));
+
+    let recovered = "";
+    let cursor: string | null = null;
+    for (let index = 0; index < 8; index++) {
+      const page = await read(cursor ? { revisionId, cursor } : { revisionId });
+      expect(page.projection.items).toHaveLength(1);
+      const [chunk] = page.projection.items;
+      expect(chunk).toMatchObject({ id: revisionId, sourceLocale: "en", createdAt: listed.createdAt,
+        originalContentOffset: recovered.length, originalContentHasMore: page.nextCursor !== null });
+      expect(chunk.originalContent.length).toBeGreaterThan(0);
+      if (index === 0) expect(chunk.originalContent.length).toBe(4095);
+      expect(page.coverage).toBe(page.nextCursor === null ? "complete" : "partial");
+      recovered += chunk.originalContent;
+      cursor = page.nextCursor;
+      if (cursor === null) break;
+    }
+    expect(cursor).toBeNull();
+    expect(recovered).toBe(originalContent);
+  });
+
   it("reaches every search match across the old 100-result ceiling and a microsecond boundary", async () => {
     await client.query(`
       with seed as (
