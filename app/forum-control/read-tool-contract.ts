@@ -51,12 +51,12 @@ const reads = {
   list_structure_destinations: object({ kind: { type: "string", maxLength: 12, enum: ["categories", "sections"] }, parent: id, search, cursor }),
   read_topic_move_context: object({ topicId: id }, ["topicId"]),
   read_topic: object({ topicId: id, cursor }, ["topicId"]),
-  read_post_revisions: object({ topicId: id, postId: id, cursor }, ["topicId", "postId"]),
+  read_post_revisions: object({ topicId: id, postId: id, revisionId: id, cursor }, ["topicId", "postId"]),
   list_hidden_topics: object({ cursor }),
   list_hidden_posts: object({ cursor }),
   inspect_hidden_topic: object({ topicId: id }, ["topicId"]),
   inspect_hidden_post: object({ topicId: id, postId: id }, ["topicId", "postId"]),
-  read_hidden_post_revisions: object({ topicId: id, postId: id, cursor }, ["topicId", "postId"]),
+  read_hidden_post_revisions: object({ topicId: id, postId: id, revisionId: id, cursor }, ["topicId", "postId"]),
   read_hidden_attachment: object({ topicId: id, postId: id, attachmentId: id }, ["topicId", "postId", "attachmentId"]),
   read_attention_signals: object({ cursor, group: { type: "string", maxLength: 32,
     enum: ["mixed", "needs-details", "duplicate", "solution-outdated", "appeals", "needs-review"] } }),
@@ -191,7 +191,9 @@ export function readToolDescriptor(name: ReadToolName, description: string, proj
   }
   return {
     name,
-    description: description + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
+    description: description + (name === "read_post_revisions" || name === "read_hidden_post_revisions"
+      ? " Without revisionId, nextCursor advances the revision list. If originalContentHasMore is true, read that item's id as revisionId without a cursor, then append originalContent chunks in originalContentOffset order by following nextCursor with the same arguments until null. Offsets count UTF-16 code units."
+      : "") + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
     inputSchema: readToolInputSchema(name),
     outputSchema: {
       type: "object", additionalProperties: false,

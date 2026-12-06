@@ -49,7 +49,7 @@ import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationR
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { canonicalJson, exactKeys, isRecord } from "./transport-wire.server";
-import { jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { boundedTextPrefix, jsonByteLength, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
 import { readResultByteLimit } from "./read-result-limits";
 import type { ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
@@ -148,8 +148,36 @@ interface Page {
   partial?: boolean;
   unavailable?: boolean;
   observedAt?: string;
+  revisionText?: { kind: "list"; originalLengths: readonly number[] } | { kind: "chunk" };
 }
 const resultPage = (value: unknown, next?: Page["next"]): Page => ({ value, next });
+
+type RevisionItem = { id: string; originalContent: string; sourceLocale: string; createdAt: Date | string };
+function revisionListing(items: readonly RevisionItem[], next: Page["next"]): Page {
+  return {
+    ...resultPage({ items: items.map(item => ({ ...item, originalContentOffset: 0, originalContentHasMore: false })) }, next),
+    revisionText: { kind: "list", originalLengths: items.map(item => item.originalContent.length) },
+  };
+}
+
+function revisionOffset(position: unknown): number {
+  if (position === undefined) return 0;
+  if (!exactKeys(position, ["revisionTextOffset"]) || typeof position.revisionTextOffset !== "number" ||
+      !Number.isSafeInteger(position.revisionTextOffset) || position.revisionTextOffset <= 0) throw invalidCursor();
+  return position.revisionTextOffset;
+}
+
+function revisionChunk(items: readonly RevisionItem[], revisionId: string, offset: number): Page {
+  const item = missing(items.find(candidate => candidate.id === revisionId));
+  if (offset > 0 && offset >= item.originalContent.length) throw invalidCursor();
+  // 4096 UTF-16 units stay below the text budget even with six-byte JSON escapes.
+  const originalContent = boundedTextPrefix(item.originalContent.slice(offset), 4096);
+  const nextOffset = offset + originalContent.length;
+  const originalContentHasMore = nextOffset < item.originalContent.length;
+  return { ...resultPage({ items: [{ ...item, originalContent, originalContentOffset: offset, originalContentHasMore }] },
+    originalContentHasMore ? { revisionTextOffset: nextOffset } : null),
+  revisionText: { kind: "chunk" }, partial: originalContentHasMore };
+}
 
 /** Native coverage metadata is present even when the proven gap is zero. */
 export function hasKnownHistoryGap(coverage: readonly OwnerSourceCoverage[] | undefined): boolean {
@@ -381,9 +409,15 @@ export function createCanonicalReads(config: ControlReadConfig) {
       await requirePermission(actor, "forum.post.history.read");
       const postId = String(args.postId);
       const topicId = String(args.topicId);
+      if (args.revisionId !== undefined) {
+        const revisionId = String(args.revisionId);
+        const offset = revisionOffset(position);
+        const page = await forum.readPostHistoryPage(postId, topicId, undefined, revisionId);
+        return revisionChunk(page.items, revisionId, offset);
+      }
       const page = await forum.readPostHistoryPage(postId, topicId, createdAtCursor(position));
       if (!page.items.length && (position === undefined || (await forum.readPostLocation(postId))?.topicId !== topicId)) throw denied();
-      return resultPage(page, page.next && { ...page.next });
+      return revisionListing(page.items, page.next && { ...page.next });
     },
     list_hidden_topics: (actor, _args, pos) => hiddenList(actor, "topic", pos),
     list_hidden_posts: (actor, _args, pos) => hiddenList(actor, "post", pos),
@@ -391,11 +425,17 @@ export function createCanonicalReads(config: ControlReadConfig) {
     inspect_hidden_post: async (actor, args) => resultPage(missing(await hidden.inspect(actor, {kind: "post", topicId: String(args.topicId), postId: String(args.postId)}))),
     read_hidden_post_revisions: async (actor, args, position) => {
       await requirePermission(actor, "forum.post.history.read");
-      const before = keyed(position, "createdAt");
       const target = { kind: "post", topicId: String(args.topicId), postId: String(args.postId) } as const;
       if (!await hidden.inspect(actor, target)) throw denied();
+      if (args.revisionId !== undefined) {
+        const revisionId = String(args.revisionId);
+        const offset = revisionOffset(position);
+        const page = await hidden.revisions(actor, target, undefined, revisionId);
+        return revisionChunk(page.items, revisionId, offset);
+      }
+      const before = keyed(position, "createdAt");
       const value = await hidden.revisions(actor, target, before && { createdAt: before.timestamp, id: before.id });
-      return resultPage(value, value.next ? {...value.next} : null);
+      return revisionListing(value.items, value.next ? { ...value.next } : null);
     },
     read_hidden_attachment: async (actor, args) => {
       const item = missing(await hidden.attachment(actor, String(args.topicId), String(args.postId), String(args.attachmentId)));
@@ -642,6 +682,16 @@ export function createCanonicalReads(config: ControlReadConfig) {
           try {
             const bytes = readResultByteLimit - jsonByteLength({ ...metadata, projection: {} }) + 2;
             const value = projectRead(readProjections[name], page.value, bytes);
+            if (page.revisionText?.kind === "chunk" && value.partial) throw new ProjectionTooLargeError();
+            if (page.revisionText?.kind === "list" && Array.isArray(value.projection.items)) {
+              const { originalLengths } = page.revisionText;
+              value.projection.items.forEach((item, index) => {
+                if (isRecord(item) && typeof item.originalContent === "string") {
+                  // Replacing false with true can't increase the serialized projection.
+                  item.originalContentHasMore = item.originalContent.length < originalLengths[index];
+                }
+              });
+            }
             return { status: "read-ok", code: name, result: { ...metadata, projection: value.projection,
               coverage: page.partial || value.partial ? "partial" : "complete" } };
           } catch (error) {

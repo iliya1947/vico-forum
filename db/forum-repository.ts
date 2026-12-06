@@ -5097,11 +5097,11 @@ export class DrizzleForumRepository {
     return (await this.readPostRevisions(postId, topicId)).items;
   }
 
-  readPostHistoryPage(postId: string, topicId: string, before?: TimedReadCursor) {
-    return this.readPostRevisions(postId, topicId, 15, before);
+  readPostHistoryPage(postId: string, topicId: string, before?: TimedReadCursor, revisionId?: string) {
+    return this.readPostRevisions(postId, topicId, revisionId === undefined ? 15 : 1, before, revisionId);
   }
 
-  private async readPostRevisions(postId: string, topicId: string, size?: number, before?: TimedReadCursor) {
+  private async readPostRevisions(postId: string, topicId: string, size?: number, before?: TimedReadCursor, revisionId?: string) {
     const historyQuery = this.database.select({
       id: forumPostRevisions.id,
       authorId: forumPostRevisions.authorId,
@@ -5120,6 +5120,7 @@ export class DrizzleForumRepository {
       .where(and(
         eq(forumPostRevisions.postId, postId), eq(forumPosts.topicId, topicId),
         eq(forumPosts.isHidden, false), eq(forumTopics.isHidden, false),
+        revisionId === undefined ? undefined : eq(forumPostRevisions.id, revisionId),
         before && sql`(${forumPostRevisions.createdAt}, ${forumPostRevisions.id})
           < (${before.createdAt}::timestamptz, ${before.id}::text)`,
       ))

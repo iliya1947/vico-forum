@@ -58,10 +58,10 @@ export function createHyperdriveHiddenQueue(
         bestEffortDiscardClient(pool);
       }
     },
-    async revisions(actorId, target, before) {
+    async revisions(actorId, target, before, revisionId) {
       const pool = createWebPool(connectionString);
       try {
-        return await new PostgresHiddenQueueReader(pool, authorization).revisions(actorId, target, before);
+        return await new PostgresHiddenQueueReader(pool, authorization).revisions(actorId, target, before, revisionId);
       } catch (error) {
         if (error instanceof HiddenQueueForbiddenError) throw error;
         throw new HiddenQueueUnavailableError();

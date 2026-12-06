@@ -19,6 +19,7 @@ const section = record("id name", "topicCount postCount", "service", { category:
 const topicSummary = record("id title sourceLocale", "postCount", "isSolved");
 const evidence = record("id fileName detectedType path", "byteSize");
 const revision = record("id revisionId originalContent sourceLocale createdAt");
+const historyRevision = { ...revision, originalContentOffset: "number", originalContentHasMore: "boolean" } as const;
 const user = record("id name");
 const role = record("id slug displayName", "", "isSystem", { grants: ["text"] });
 // Closed semantic fields from the existing Owner History sources and their
@@ -134,12 +135,12 @@ export const readProjections = {
       posts: [record("id kind parentPostId authorName authorIdentityKind createdAt editedAt solutionModerationStatus solutionOutdatedReason solutionOutdatedReasonKind",
         "visibilityVersion number", "", { body: revision, attachments: [evidence] })],
     }),
-  read_post_revisions: record("", "", "", { items: [revision] }),
+  read_post_revisions: record("", "", "", { items: [historyRevision] }),
   list_hidden_topics: record("", "", "", { items: [hidden] }),
   list_hidden_posts: record("", "", "", { items: [hidden] }),
   inspect_hidden_topic: hidden,
   inspect_hidden_post: hidden,
-  read_hidden_post_revisions: record("", "", "", { items: [revision] }),
+  read_hidden_post_revisions: record("", "", "", { items: [historyRevision] }),
   read_hidden_attachment: evidence,
   read_attention_signals: record("", "page", "hasMore pageLimitReached", { cases: [record("id type topicId kind createdAt submittedByName topicTitle title targetPostId", "", "topicUnavailable", {
     original: record("id title"), explanation: "text",
@@ -221,7 +222,7 @@ export class ProjectionTooLargeError extends Error {}
 const encoder = new TextEncoder();
 export const jsonByteLength = (value: unknown): number => encoder.encode(JSON.stringify(value)).byteLength;
 
-function prefix(value: string, length: number): string {
+export function boundedTextPrefix(value: string, length: number): string {
   // Never introduce a lone surrogate while shortening Unicode content.
   if (length > 0 && length < value.length &&
       value.charCodeAt(length - 1) >= 0xd800 && value.charCodeAt(length - 1) <= 0xdbff &&
@@ -281,10 +282,10 @@ export function projectRead(shape: RecordShape, input: unknown, maxBytes = readR
     let low = 0, high = Math.min(value.length, 10000, textBudget);
     while (low < high) {
       const mid = Math.ceil((low + high) / 2);
-      if (jsonByteLength(prefix(value, mid)) - 2 <= remaining) low = mid;
+      if (jsonByteLength(boundedTextPrefix(value, mid)) - 2 <= remaining) low = mid;
       else high = mid - 1;
     }
-    const kept = prefix(value, low);
+    const kept = boundedTextPrefix(value, low);
     target[key] = kept;
     remaining -= jsonByteLength(kept) - 2;
     textBudget -= kept.length;
