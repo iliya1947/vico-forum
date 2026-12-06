@@ -22,7 +22,7 @@ Exact #373 `9206ffe586479c1149f4409e4222490507a78136`; проверка отно
 | Published / все modes | N consumers / смена вкладки/простой rerender | Общий immutable cache одного текущего URL не ломает другого живого consumer. Новое разрешение проверяет текущую membership даже в случае cache hit. |
 | Published / все modes | Автоматически удалённая/заменённая membership, больше нет владельцев | Новая resolution закрывается, старый URL остаётся в карте до total dispose: R11-F01. |
 | Complaint evidence / download | Pending, clicked success, fail/scope lost, repeated distinct successful saves | Будущий/незавершённый запрос fenced перед fetch, а после bytes снова current actor/signal; unmount cancels still in-flight. Save failure revokes. Success URL растёт в Set до forced disposal: R11-F02. |
-| Any / lifecycle | Fresh iframe, stale generation, nonpersistent pagehide/teardown; persisted BFCache | `p3/controller.tsx:77–87`, `p3/runtime.ts:87–104,160–166` заменяют runtime, abort transport, unmounts and disposes all; BFCache persist intentionally avoids destroy. Existing P4 sources L455–506/585–609 support dispose/cancel and new state only, not browser proof here. |
+| Any / lifecycle | Fresh iframe, stale generation, nonpersistent pagehide/teardown; persisted BFCache | `app/ui-preview/controller.tsx:77–87`, `p3/runtime.ts:87–104,160–166` заменяют runtime, abort transport, unmounts and disposes all; BFCache persist intentionally avoids destroy. Existing P4 sources L455–506/585–609 support dispose/cancel and new state only, not browser proof here. |
 
 ## Подтверждённые пробелы
 
