@@ -239,4 +239,42 @@
 - `docs/SETTINGS.md`, `docs/auth/AUTHORIZATION.md`: авторитетные правила auth/AccountState, settings, session и Owner; тестовые outcome не заменяют server enforcement.
 - `docs/moderation/COMPLAINTS.md`, `TRANSLATION_ARCHITECTURE.md`: ролевые projections, evidence, status/appeals и локализация с исходным содержимым.
 
-Остаток R1: полностью разложить применимые предметные контракты, сверить реальные scopes/исключения, нормы negative outcomes и отсутствие пропущенных классов, затем замкнуть требования на plan blocks. R2 ещё не начат.
+
+## Предметные контрольные требования main — первый проход
+
+Контракты ниже относятся к видимым результатам, общему коду и типизированным исходам preview. Гарантии реального SQL, провайдеров и внешней среды не приписываются preview. Все строки пока не проверены против реализации.
+
+| ID | Источник | Проверяемое требование | Проверка и границы | Статус |
+|---|---|---|---|---|
+| CONTRACT-001 | PROJECT.md L28–43 | Watch только explicit own active user; не подписывать автоматически из авторства/ответа | Входы без сессии/inactive и no implicit change; независимо от bookmarks/read-state | UNREVIEWED |
+| CONTRACT-002 | PROJECT.md L35–43 | Watch future-event behavior: совпадение оснований не дублирует видимое уведомление | Представительный notification projection; production fanout/постоянное сохранение не входят | UNREVIEWED |
+| CONTRACT-003 | PROJECT.md L45–58 | Bookmarks own active user и существующая publicly-readable тема | Гость, чужая/непубличная тема, add/remove/re-add, cursor order | UNREVIEWED |
+| CONTRACT-004 | PROJECT.md L60–69 | Bookmarks canonical topic, актуальный title и own-only list | Смена аккаунта сбрасывает приватный cursor; операция не меняет watch/read-state | UNREVIEWED |
+| CONTRACT-005 | PROJECT.md L72–79 | Mute/Unmute suppress future обычные уведомления, не скрывают сообщения | Проверить own control; display продолжает показывать topic; нет ретроактивного поведения | UNREVIEWED |
+| CONTRACT-006 | PROJECT.md L81–96 | Block direction, self refusal, fold и Reveal без Unblock | Actor pair A→B vs B→A, own private filter, отсутствие влияния на Admin/Complaints | UNREVIEWED |
+| CONTRACT-007 | docs/EDITOR.md L144–157 | Quote whole/selection сохраняет автора, anchor и содержимое при переключении режима | Также короткое/длинное сворачивание по фактическим видимым строкам | UNREVIEWED |
+| CONTRACT-008 | docs/EDITOR.md L159–173 | Open editor buffer/undo/attachments переживают switch, validation и topicClosed | Closed блокирует submit/Ctrl+Enter, Cancel остаётся; reopen требует нового явного действия | UNREVIEWED |
+| CONTRACT-009 | docs/EDITOR.md L296–309 | Editor publication admission зависит от текста, завершённых вложений и прав/closure | Attachment-only success; pending/error блокируют, retry/remove восстанавливают; без confirmation | UNREVIEWED |
+| CONTRACT-010 | docs/EDITOR.md L301–304 | Отправка блокирует дубль; потеря ответа сохраняет ввод | Проверить реальные UI/typed outcomes и разрешённую границу simulated write, не SQL parity | UNREVIEWED |
+| CONTRACT-011 | docs/EDITOR.md L311–319 | Edit Save/Cancel и history отдельны; history открывается лишь effective permission | Arbitrary grants/denial, author without history, ordinary Edited timestamp | UNREVIEWED |
+| CONTRACT-012 | docs/SETTINGS.md L17–36 | Settings index не шестая область; пять независимо защищённых surfaces | Проверить прямой маршрут и navigation, locale/RTL, нет искусственной permission по видимости ссылки | UNREVIEWED |
+| CONTRACT-013 | docs/SETTINGS.md L21–25 | Forum & roles exact Owner; Administrator prefs только Admin/Attention | Отдельно user prefs, own account security и own privacy | UNREVIEWED |
+| CONTRACT-014 | docs/SETTINGS.md L238–259 | Guest signup/recovery: verification до login; explicit POST; нейтральные ответы | Нет сессии до sign-in, no terminal mutation on open; срок/замена proof и own/ambient isolation как видимые состояния | UNREVIEWED |
+| CONTRACT-015 | docs/SETTINGS.md L256–265 | Mail URL/return path локальны и приватны; fragment очищается, повторное открытие поддерживается | Проверить разные purpose и повторные native links; private/no-store/no-referrer | UNREVIEWED |
+| CONTRACT-016 | docs/SETTINGS.md L261–270 | Linked methods projection без credential/provider/session secrets | Own email/verification and pending state, explicit Google link отличен от новой регистрации | UNREVIEWED |
+| CONTRACT-017 | docs/SUPER_ADMIN.md L48–70 | Ровно 12 measured Owner areas, Infrastructure 13-я видимая unmeasured | Overview не дублирует readers и не выдумывает показатели; fixture не означает live integration | UNREVIEWED |
+| CONTRACT-018 | docs/SUPER_ADMIN.md L72–78 | Текущий статус, adjacent History и применимые действия для каждого monitor | Global Event log отдельно; только исходные защищённые операции, без фиктивного write | UNREVIEWED |
+| CONTRACT-019 | docs/SUPER_ADMIN.md L378–390 | Unavailable source не превращает соседние counts в false zeros или общий healthy | Локальная fault-презентация, честное current/freshness/coverage; реальные бюджеты SQL вне preview | UNREVIEWED |
+| CONTRACT-020 | docs/SUPER_ADMIN.md L392–401 | History filters/paging bind scope, сохраняют source identity и timestamp semantics | Проверить area/monitor/origin/kind/UTC; invalid/duplicate/incompatible и URL roundtrip | UNREVIEWED |
+| CONTRACT-021 | docs/SUPER_ADMIN.md L403–409 | Owner contextual links сохраняют canonical admission, no-store и stale-response isolation | Проверить sign-out/actor switch/late response, отдельно от наличия control | UNREVIEWED |
+| CONTRACT-022 | docs/moderation/COMPLAINTS.md L325–349 | Пять раздельных complaint permissions; Review не даёт identity; identity не даёт Case access | Representative effective grant/deny and fresh operation, не role name | UNREVIEWED |
+| CONTRACT-023 | docs/moderation/COMPLAINTS.md L344–357 | Case/Appeal identity и события имеют условные закрытые projections | Обычный reviewer не получает reporter/appellant identity; distinct content/comment authors | UNREVIEWED |
+| CONTRACT-024 | docs/moderation/COMPLAINTS.md L359–365 | Participant result только author/actual reporter, без чужих complaints/notes/identity/private history | Проверить deny и ограниченный result, bounded metadata/next page | UNREVIEWED |
+| CONTRACT-025 | TRANSLATION_ARCHITECTURE.md L29–41 | Generic canonical BCP-47 и registry, explicit invalid locale не negotiates | Отдельно no-segment user→cookie→header→en; technical /api non-localized; route switch вызывает loader | UNREVIEWED |
+| CONTRACT-026 | TRANSLATION_ARCHITECTURE.md L42–57 | Форматирование отдельно от locale ресурсов; source/fallback/freshness сохранены | Проверить locale-specific resources, source fingerprints, canonical en и общий request snapshot | UNREVIEWED |
+| CONTRACT-027 | TRANSLATION_ARCHITECTURE.md L58–66 | UI и content translation раздельны, missing/stale/unavailable content показывает original | Нет English UI fallback на пользовательское содержимое и нет реального provider в critical path | UNREVIEWED |
+| CONTRACT-028 | TRANSLATION_ARCHITECTURE.md L71–81 | Направление из registry metadata, independent UI/content lang/dir, Unicode, degraded en | Не ограничивать EN/RU/HE; варианты неизвестного/неготового registry и active publication | UNREVIEWED |
+| CONTRACT-029 | docs/UI_UX_PASS.md L46–62 | Pages только static representative UI; build key из текущего hashed asset | Не считать Pages доказательством runtime SSR/auth/DB; проверить cached/new bundle boundary | UNREVIEWED |
+| CONTRACT-030 | docs/UI_UX_PASS.md L84–109 | Сохранить модель форума, гостевое чтение, локальные ссылки и protected validation | Новые user strings через общий каталог; unfinished approved controls ведут в честный placeholder | UNREVIEWED |
+
+Остаток R1: проверить остаток канонических норм по Editor, Admin, Settings, Authorization, Complaints, Owner и Localization; разложить групповые controls на отдельные обязанности, подтвердить исключения и замкнуть crosswalk на план. R2 не начат.
