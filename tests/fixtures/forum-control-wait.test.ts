@@ -153,6 +153,39 @@ describe("R4-03 local MCP synchronous wait budget", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("only rechecks the same status after receipt verification is unavailable", async () => {
+    const transport = fixture();
+    transport.request.mockImplementation(async input => pending(input.requestId, "request-delivery-unconfirmed"));
+    transport.status.mockImplementationOnce(async requestId => ({
+      requestId, status: "unavailable", transport: "unavailable", code: "receipt-unavailable",
+    })).mockImplementationOnce(id => later(2100, pending(id)))
+      .mockImplementationOnce(async requestId => ({ requestId, status: "committed", transport: "published", receipt: {
+        requestId, taskId, commandId, op: "pin_topic", status: "committed", code: "applied", changed: true,
+        target: { kind: "topic", id: "topic" },
+      } }));
+    const call = callConnectedForumControl(transport, "pin_topic", step);
+    await vi.advanceTimersByTimeAsync(mcpWaitMs);
+    const id = transport.request.mock.calls[0][0].requestId;
+    expect(await call).toMatchObject({ requestId: id, taskId, commandId, status: "committed", code: "applied" });
+    expect(transport.status.mock.calls).toEqual([[id], [id], [id]]);
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(transport.recover).not.toHaveBeenCalled();
+  });
+
+  it("bounds unavailable verification without reporting a receipt or command outcome", async () => {
+    const transport = fixture();
+    transport.status.mockImplementation(async requestId => ({
+      requestId, status: "unavailable", transport: "unavailable", code: "receipt-unverified",
+    }));
+    const call = callConnectedForumControl(transport, "pin_topic", step);
+    await vi.advanceTimersByTimeAsync(mcpWaitMs);
+    const id = transport.request.mock.calls[0][0].requestId;
+    expect(await call).toEqual({ requestId: id, taskId, op: "pin_topic", status: "unavailable", code: "receipt-unverified" });
+    expect(transport.status.mock.calls).toEqual(Array.from({ length: 24 }, () => [id]));
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(transport.recover).not.toHaveBeenCalled();
+  });
+
   it("reports a proven initial write 401 as admission denied without a command receipt", async () => {
     const transport = fixture();
     transport.request.mockImplementation(async input => { throw fixtureTransportFailure("request", input, 401); });

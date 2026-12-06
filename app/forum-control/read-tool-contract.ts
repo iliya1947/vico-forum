@@ -218,7 +218,11 @@ export function readToolDescriptor(name: ReadToolName, description: string, proj
       ? " Without revisionId, nextCursor advances the revision list. If originalContentHasMore is true, read that item's id as revisionId without a cursor, then append originalContent chunks in originalContentOffset order by following nextCursor with the same arguments until null. Offsets count UTF-16 code units."
       : name === "read_monitor_data"
         ? " One native observation. To reconstruct an unflagged check’s aggregate, join source, id and each aggregateEntries.field with colons; use the same prefix for status and code. Monitor summary holds its four unprefixed totals. An omittedEntries count or aggregateMismatch marks incomplete aggregate coverage."
-        : "") + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
+        : name === "read_monitor_localization"
+          ? " One native observation. Detail coverage compares native rows with returned whole rows (maximum 20 budget windows, 32 active locales and 64 bundles; byte limits also apply). Native budget windowsTruncated is independent of this projection; no continuation."
+          : name === "read_monitor_files" || name === "read_monitor_integrations"
+            ? " Retained storage samples use fixed keys in storageSamples, with null denoting an unmeasured slot."
+            : "") + " Reads the requested protected projection through a private transport request; it never performs a domain mutation.",
     inputSchema: readToolInputSchema(name),
     outputSchema: {
       type: "object", additionalProperties: false,

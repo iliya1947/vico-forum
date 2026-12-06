@@ -16,7 +16,7 @@ import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTr
 import { forumControlScopes } from "./write-tool-contract";
 import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
 import { taskProgressPage } from "./task-progress.server";
-import { describeTargetProgress, observeTaskPageTransport, type TaskStepObservation } from "./task-progress-status";
+import { describeTargetProgress, observeTaskPageTransport, receiptCheckFailure, type TaskStepObservation } from "./task-progress-status";
 import { createTransportDiagnostics, transportHttpFailure, transportResultFailure, type TransportDiagnosticSink,
   type TransportFailure, type TransportPhase } from "./transport-telemetry.server";
 
@@ -193,9 +193,9 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
     try { commentId = await publishReceipt(row, grant, scope); }
     catch (error) {
       if (error instanceof ForumControlDenied) throw error;
-      return { status: "pending", code: "receipt-unavailable" };
+      return receiptCheckFailure(scope === forumControlScopes.read, "receipt-unavailable");
     }
-    if (!commentId) return { status: "pending", code: "receipt-unverified" };
+    if (!commentId) return receiptCheckFailure(scope === forumControlScopes.read, "receipt-unverified");
     const current = await admit(request, scope);
     const receipt = await storage(store => store.readPublishedWrite(row.id, current, row.receiptRef, commentId!, scope));
     if (!receipt) return { status: "outcome-unknown", code: "result-unavailable" };

@@ -37,6 +37,7 @@ import { createHyperdriveOwnerSystem, OwnerSystemUnavailableError } from "../../
 import type { OwnerIntegrationsCurrent } from "../../db/owner-integration-catalog";
 import { createHyperdriveOwnerOverview } from "../../db/hyperdrive-owner-overview";
 import { createHyperdriveOwnerLocalization } from "../../db/hyperdrive-owner-localization";
+import type { RetainedStorageSample } from "../../db/owner-file-monitoring";
 import { createHyperdriveOwnerFiles } from "../../db/hyperdrive-owner-files";
 import { createHyperdriveOwnerData } from "../../db/hyperdrive-owner-data";
 import { createHyperdriveOwnerIntegrations } from "../../db/hyperdrive-owner-integrations";
@@ -49,7 +50,7 @@ import { AuthorizationNotFoundError, AuthorizationForbiddenError, AuthorizationR
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { scopedReadCursor } from "./read-cursor.server";
 import { canonicalJson, exactKeys, isRecord } from "./transport-wire.server";
-import { boundedTextPrefix, jsonByteLength, projectMonitorData, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
+import { boundedTextPrefix, jsonByteLength, projectMonitorData, projectMonitorLocalization, projectRead, ProjectionTooLargeError, readProjections } from "./read-projections";
 import { readResultByteLimit } from "./read-result-limits";
 import type { ReadToolName } from "./read-tool-contract";
 import type { OverviewOutcome } from "./request-store.server";
@@ -310,6 +311,17 @@ function flattenMonitors(area: string, value: unknown, qualifiers: readonly { pa
   return { value: { area, measures }, partial };
 }
 
+function flattenStorageMonitor<T extends { storageSamples: RetainedStorageSample[] }>(
+  area: "files" | "integrations", value: T, qualifiers: readonly { path: string; value: boolean }[] = [],
+): Page {
+  const { storageSamples, ...facts } = value;
+  const page = flattenMonitors(area, facts, qualifiers);
+  if (!isRecord(page.value)) throw new ProjectionTooLargeError();
+  return { ...page, value: { ...page.value,
+    storageSamples: Object.fromEntries(storageSamples.map(({ scope, sample }) => [scope, sample])),
+  } };
+}
+
 function flattenIntegrations(value: OwnerIntegrationsCurrent): Page {
   const qualifiers: Array<{ path: string; value: boolean }> = [];
   // Native fact slots carry a typed schema check, not the stored payload.
@@ -323,7 +335,7 @@ function flattenIntegrations(value: OwnerIntegrationsCurrent): Page {
     if (typeof recognized === "boolean")
       qualifiers.push({ path: "integrations.translation." + slot + ".values.payloadSchemaRecognized", value: recognized });
   }
-  const page = flattenMonitors("integrations", value, qualifiers);
+  const page = flattenStorageMonitor("integrations", value, qualifiers);
   return { ...page, partial: page.partial || qualifiers.some(qualifier => !qualifier.value) };
 }
 
@@ -573,11 +585,11 @@ export function createCanonicalReads(config: ControlReadConfig) {
     },
     read_monitor_forum: async () => flattenMonitors("forum", await system.readNativeCurrent("forum")),
     read_monitor_localization: async () => config.localizationConnectionString ?
-      { ...flattenMonitors("localization", await createHyperdriveOwnerLocalization(db, config.localizationConnectionString, owner).readCurrent()), source: "combined" } :
+      projectMonitorLocalization(await createHyperdriveOwnerLocalization(db, config.localizationConnectionString, owner).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_notifications: async () => flattenMonitors("notifications", await system.readNativeCurrent("notifications")),
     read_monitor_files: async () => config.integrationFacts ?
-      flattenMonitors("files", await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCurrent()) :
+      flattenStorageMonitor("files", await createHyperdriveOwnerFiles(db, config.integrationFacts.bucketBound, owner).readCurrent()) :
       { value: {}, unavailable: true },
     read_monitor_administration: async () => flattenMonitors("administration", await system.readNativeCurrent("administration")),
     read_monitor_moderation: async () => flattenMonitors("moderation", await system.readNativeCurrent("moderation")),

@@ -13,6 +13,9 @@ import * as ownerOverview from "../../db/hyperdrive-owner-overview";
 import * as ownerSystem from "../../db/hyperdrive-owner-system";
 import * as ownerData from "../../db/hyperdrive-owner-data";
 import * as ownerLocalization from "../../db/hyperdrive-owner-localization";
+import type { OwnerLocalizationCurrent } from "../../db/owner-localization-monitoring";
+import type { RetainedStorageSample } from "../../db/owner-file-monitoring";
+import { STORAGE_SLOTS, type StorageOperation, type StorageResultClass } from "../observability/storage-observations";
 import * as ownerFiles from "../../db/hyperdrive-owner-files";
 import * as ownerIntegrations from "../../db/hyperdrive-owner-integrations";
 import { NATIVE_MONITORS } from "../../db/owner-monitor-catalog";
@@ -618,12 +621,33 @@ describe("Stage C read and preparation contracts", () => {
       ] }),
       readTaskCurrent: async () => ({ ...base(), monitorKey: "background.translation" }),
     }));
-    const localization = vi.spyOn(ownerLocalization, "createHyperdriveOwnerLocalization").mockReturnValue({
-      readCurrent: async () => ({ monitors: [{ ...base(), key: "localization.registry",
-        source: "localization-database" }], locales: [], bundles: [], budgetWindows: [] }),
+    let localizationMode: "normal" | "native-truncated" | "bounded" | "recording" = "normal";
+    const readLocalizationCurrent = vi.fn(async (): Promise<OwnerLocalizationCurrent> => {
+      const bounded = localizationMode === "bounded";
+      const budgetWindows = Array.from({ length: 20 }, (_, index) => ({ scope: "provider@model", pool: "requester" as const,
+        windowStart: new Date(Date.parse(at) - (index + 1) * 60_000).toISOString(), expiresAt: at,
+        usedUnits: "9007199254740993", counterCount: "2", subjectKey: "excluded" }));
+      return {
+        monitors: [
+          { ...base(), key: "localization.registry", source: "localization-database", values: { registryHealthy: true } },
+          { ...base(), key: "localization.ui", source: "localization-database", values: { machinePolicyConfigured: false, payload: "excluded" } },
+          { ...base(), key: "localization.content", source: "web-database", values: { currentTasks0: "1", providerCapabilityMeasured: false } },
+          { ...base(), key: "localization.budget", source: "web-database",
+            recording: localizationMode === "recording" ? "unavailable" : "available",
+            values: { windowsShown: "20", windowsTruncated: localizationMode === "native-truncated", limitsConfigured: false } },
+        ],
+        locales: Array.from({ length: bounded ? 33 : 1 }, (_, index) => ({ tag: "en-x-" + index, direction: "ltr" as const, translationStatus: "ready" })),
+        bundles: Array.from({ length: bounded ? 65 : 1 }, (_, index) => ({ locale: "en-x-0", namespace: "section" + index,
+          status: "current" as const, storedVersion: "1".repeat(64), servedVersion: bounded && index === 0 ? "界".repeat(400) : "1".repeat(64),
+          rowVersion: "2".repeat(64), servedMissing: "0", resources: "excluded" })),
+        budgetWindows,
+      };
     });
+    const localization = vi.spyOn(ownerLocalization, "createHyperdriveOwnerLocalization")
+      .mockReturnValue({ readCurrent: readLocalizationCurrent });
+    let storageSamples: RetainedStorageSample[] = [];
     const files = vi.spyOn(ownerFiles, "createHyperdriveOwnerFiles").mockReturnValue({
-      readCurrent: async () => ({ monitors: [{ ...base(), key: "files.assets" }], storageSamples: [], bucketBound: false }),
+      readCurrent: async () => ({ monitors: [{ ...base(), key: "files.assets" }], storageSamples, bucketBound: true }),
       readCleanup: async () => {
         if (cleanupUnavailable) throw new ownerSystem.OwnerSystemUnavailableError("cleanup unavailable");
         return { ...base(), key: "background.attachments", values: { cleanupClaims: "3" } };
@@ -680,7 +704,7 @@ describe("Stage C read and preparation contracts", () => {
       requiredLocalizationRead: null, authentication: { source: "database", observedAt: at,
         values: { payloadSchemaRecognized: true }, googleMethodLink: null, genericSession: null,
         verificationMail: retainedSchemaFacts ? { id: "mail", occurredAt: at, kind: "integration.authMailOutcome",
-          source: "owner_events.operation", values: { payloadSchemaRecognized: true } } : null }, storageSamples: [],
+          source: "owner_events.operation", values: { payloadSchemaRecognized: true } } : null }, storageSamples,
       translation: retainedSchemaFacts ? {
         taskOutcome: { id: "task", occurredAt: at, kind: "translationTaskOutcome", source: "owner_events.operation",
           values: { payloadSchemaRecognized: true, payload: "excluded", succeeded: 2 } },
@@ -699,7 +723,7 @@ describe("Stage C read and preparation contracts", () => {
         ["accounts", "accounts", "accounts.monitors.0"], ["security", "security", "security.monitors.0"],
         ["forum", "forum.monitors.0", "forum.monitors.0"], ["administration", "administration.monitors.0", "administration.monitors.0"],
         ["moderation", "moderation.monitors.0", "moderation.monitors.0"], ["notifications", "notifications.monitors.0", "notifications.monitors.0"],
-        ["background", "background", "background"], ["localization", "localization.monitors.0", "localization.monitors.0"],
+        ["background", "background", "background"],
         ["files", "files.monitors.0", "files.monitors.0"],
         ["integrations", "integrations.database", "integrations.database"],
       ] as const;
@@ -717,6 +741,51 @@ describe("Stage C read and preparation contracts", () => {
         }
       }
       recording = "available";
+      for (const mode of ["normal", "native-truncated", "bounded", "recording"] as const) {
+        localizationMode = mode;
+        readLocalizationCurrent.mockClear();
+        const result = await reader.read("read_monitor_localization", {}, grant);
+        expect(readLocalizationCurrent).toHaveBeenCalledTimes(1);
+        if (result.status !== "read-ok") throw new Error("Expected one Localization observation");
+        const bounded = mode === "bounded";
+        expect(result.result).toMatchObject({ source: "combined", nextCursor: null,
+          coverage: mode === "normal" ? "complete" : "partial",
+          projection: { area: "localization", detailCoverage: {
+            budgetWindows: { nativeCount: 20, returnedCount: 20 },
+            locales: { nativeCount: bounded ? 33 : 1, returnedCount: bounded ? 32 : 1 },
+            bundles: { nativeCount: bounded ? 65 : 1, returnedCount: bounded ? 63 : 1 },
+          }, monitors: [
+            { key: "localization.registry", source: "localization-database", values: { registryHealthy: true } },
+            { key: "localization.ui", values: { machinePolicyConfigured: false } },
+            { key: "localization.content", values: { currentTasks0: "1", providerCapabilityMeasured: false } },
+            { key: "localization.budget", recording: mode === "recording" ? "unavailable" : "available",
+              values: { windowsShown: "20", windowsTruncated: mode === "native-truncated", limitsConfigured: false } },
+          ], budgetWindows: expect.arrayContaining([expect.objectContaining({ usedUnits: "9007199254740993", pool: "requester" })]) },
+        });
+        expect(jsonByteLength(result.result.projection)).toBeLessThanOrEqual(48 * 1024);
+        expect(JSON.stringify(result.result.projection)).not.toContain("excluded");
+      }
+      storageSamples = STORAGE_SLOTS.map((scope, index) => {
+        const [, operation, resultClass] = scope.split(":") as [string, StorageOperation, StorageResultClass];
+        const value = { operation, resultClass, category: "list-error", phase: "rpc-error",
+          callReturnedAt: at, durationMs: index, objectKey: "excluded" } as const;
+        return { scope, sample: index === 0 ? null : { id: "sample-" + index, observedAt: at, ageMs: "9", value } };
+      });
+      for (const name of ["read_monitor_files", "read_monitor_integrations"] as const) {
+        const observed = await reader.read(name, {}, grant);
+        if (observed.status !== "read-ok") throw new Error("Expected retained storage samples");
+        const result = observed.result;
+        expect(result.coverage).toBe("complete");
+        const projection = result.projection as { storageSamples: Record<string, unknown>; measures: unknown[] };
+        expect(Object.keys(projection.storageSamples)).toEqual([...STORAGE_SLOTS]);
+        expect(projection.storageSamples["storage:reserve:returned"]).toBeNull();
+        expect(projection.storageSamples["storage:listReservations:threw"]).toMatchObject({
+          id: "sample-12", value: { operation: "listReservations", durationMs: 12 },
+        });
+        expect(JSON.stringify(result)).not.toContain("excluded");
+        expect(jsonByteLength(result)).toBeLessThanOrEqual(readResultByteLimit);
+        if (name === "read_monitor_files") expect(projection.measures).toContainEqual({ path: "files.bucketBound", value: true });
+      }
       expect(await reader.read("read_monitor_background", {}, grant)).toMatchObject({ status: "read-ok", result: {
         coverage: "complete", projection: { measures: expect.arrayContaining([
           { path: "background.monitorKey", value: "background.translation" },
@@ -746,6 +815,10 @@ describe("Stage C read and preparation contracts", () => {
       ]));
       expect(integrationMeasures.filter(measure => /payload/i.test(measure.path))).toHaveLength(3);
       expect(integrationMeasures.some(measure => measure.value === "excluded")).toBe(false);
+      expect(integrationMeasures).toContainEqual({ path: "integrations.translation.taskOutcome.values.succeeded", value: 2 });
+      expect(integration.result.projection).toMatchObject({
+        storageSamples: { "storage:listReservations:threw": { id: "sample-12" } },
+      });
 
       for (const mode of ["normal", "oversized", "mismatch", "recording"] as const) {
         recording = mode === "recording" ? "unavailable" : "available";

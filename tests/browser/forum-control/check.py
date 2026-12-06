@@ -438,14 +438,18 @@ def run():
             # genuinely undispatched steps (and terminal errors) are not
             # publication delays and must reach the original assertions.
             assert name in ("read_request_status", "read_task_status")
-            transient_codes = ("receipt-unavailable", "receipt-unverified", "receipt-state-changed")
+            receipt_check_codes = ("receipt-unavailable", "receipt-unverified")
+            transient_codes = (*receipt_check_codes, "receipt-state-changed")
+            def needs_receipt_check(value, verified):
+                return (value.get("status") == "pending" and value.get("code") in transient_codes
+                    or not verified and value.get("status") == "unavailable" and value.get("code") in receipt_check_codes)
             def publication_pending(value):
                 if value.get("code") == "status-unavailable" and "receipt" not in value:
                     return True
-                if value.get("status") == "pending" and value.get("code") in transient_codes:
+                if needs_receipt_check(value, "receipt" in value):
                     return True
                 page = value.get("taskProgress", value)
-                return any(step["status"] == "pending" and step["code"] in transient_codes
+                return any(needs_receipt_check(step, "requestId" in step)
                     for group in page.get("targets", []) for step in group["steps"])
 
             observation_tool, observation_args = name, arguments

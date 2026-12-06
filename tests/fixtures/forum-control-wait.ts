@@ -1,5 +1,6 @@
 import { isTopicFlagWriteRequest, isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
 import { inspectionOperation, isRecord } from "../../app/forum-control/transport-wire.server";
+import { isReceiptRecheckUnavailable } from "../../app/forum-control/task-progress-status";
 
 export class FixtureBudgetRefused extends Error {}
 class FixtureInitialWriteAdmissionDenied extends Error {}
@@ -88,25 +89,30 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       status: denied ? "denied" : refused ? "unavailable" : "outcome-unknown",
       code: denied ? "write-admission-denied" : refused ? "request-budget-exhausted" : "transport-unavailable" };
   }
-  let retriedDelivery = false, recoveryAttempted = false;
-  for (let attempt = 0; outcome.status === "pending" && attempt < 24 && budget.remaining() > 0; attempt++) {
+  let retriedDelivery = false, recoveryAttempted = false, receiptStatusOnly = false;
+  const shouldPoll = () => outcome.status === "pending" ||
+    (receiptStatusOnly && isReceiptRecheckUnavailable(outcome.status, outcome.code));
+  for (let attempt = 0; shouldPoll() && attempt < 24 && budget.remaining() > 0; attempt++) {
     const canonicalId = typeof outcome.requestId === "string" ? outcome.requestId : requestId;
     try {
       await budget.run(() => new Promise<void>(resolve => setTimeout(resolve, 200)));
       transport.beforePoll?.();
       const state = await budget.run(() => transport.status(canonicalId));
-      const retry = !retriedDelivery && canonicalId === requestId &&
+      const receipt = isRecord(state.receipt) ? state.receipt : null;
+      receiptStatusOnly ||= write && !receipt && isReceiptRecheckUnavailable(state.status, state.code);
+      const retry = !receiptStatusOnly && !retriedDelivery && canonicalId === requestId &&
         outcome.code === "request-delivery-unconfirmed" && state.status === "pending" && state.code === "registered";
-      // Record the latest observed state BEFORE awaiting optional recovery
-      // or same-ID delivery. Never discard it on an ambiguous timeout.
-      outcome = isRecord(state.receipt) ? state.receipt
-        : isRecord(state.taskProgress) ? state.taskProgress
+      // A receipt-only observation can poll, but cannot redeliver or recover.
+      if (!receiptStatusOnly || state.status !== "pending" || receipt) {
+        outcome = receipt ?? (isRecord(state.taskProgress) ? state.taskProgress
           : { requestId: canonicalId, ...operation,
             ...(write && isRecord(args) ? { taskId: args.taskId,
               ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
-            status: state.status, code: state.code };
-      if (outcome.status !== "pending") return outcome;
-      if (!recoveryAttempted && budget.elapsed() >= 2200 && (outcome.code === "registered" || outcome.code === "accepted")) {
+            status: state.status, code: state.code });
+      }
+      if ((receiptStatusOnly && receipt) || !shouldPoll()) return outcome;
+      if (!receiptStatusOnly && !recoveryAttempted && budget.elapsed() >= 2200 &&
+          (outcome.code === "registered" || outcome.code === "accepted")) {
         recoveryAttempted = true;
         await budget.run(() => transport.recover(canonicalId));
       }

@@ -1,6 +1,8 @@
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import { DATA_COUNT_GROUPS, DATA_LOCALIZATION_COUNTS, DATA_COMPATIBILITY_COLUMNS, DATA_LOCALIZATION_COMPATIBILITY_COLUMNS,
   DATA_MONITOR_KEYS, type DataCheck, type OwnerDataCurrent } from "../../db/owner-data-catalog";
+import type { OwnerLocalizationCurrent } from "../../db/owner-localization-monitoring";
+import { STORAGE_SLOTS } from "../observability/storage-observations";
 import { readResultByteLimit } from "./read-result-limits";
 
 type Scalar = "text" | "number" | "boolean" | "scalar";
@@ -140,6 +142,33 @@ const monitorData = record("area compiledExpectedMigration deployedMigration", "
   })],
 });
 
+const retainedStorageSample = record("id observedAt ageMs", "", "", {
+  value: record("operation resultClass category phase callReturnedAt", "durationMs"),
+});
+const storageMonitor = { ...monitors,
+  storageSamples: Object.fromEntries(STORAGE_SLOTS.map(scope => [scope, retainedStorageSample] as const)),
+} as const;
+const localizationValues = {
+  "localization.registry": "configuredLocales activeLocales registryHealthy defaultEnglishValid sourceStructuralValid".split(" "),
+  "localization.ui": "shippedKeys namespaces targetLocales expectedUnits localManual persistentManual machine retainedMachine missingUnits staleRows invalidRows approvedRows bundlesExpected bundlesRetained bundlesCurrent bundlesStale bundlesInvalid bundlesMissing bundlesDifferFromRows servedMissingUnits machinePolicyConfigured".split(" "),
+  "localization.content": "titleRevisions bodyRevisions eligiblePairs sameLocale sourceUnresolved noTranslatableContent currentManual currentMachine missingPairs invalidResults staleRetainedResults runtimeEnabled runtimeWired providerCapabilityMeasured".split(" ").concat(
+    indexed(3, index => ["currentTasks", "staleRevisionTasks", "missingSpecifications", "headsWithoutTask"].map(field => field + index))),
+  "localization.budget": "budgetCounters usedUnits activeUsedUnits expiredUsedUnits globalCounters requesterCounters scopeGroups windowGroups windowsShown windowsTruncated limitsConfigured".split(" "),
+} satisfies Record<OwnerLocalizationCurrent["monitors"][number]["key"], string[]>;
+const localizationSourceValues = ["sourceObservedAt", "sourceConnection"];
+const localizationDetailCount = record("", "nativeCount returnedCount");
+const monitorLocalization = record("area", "", "", {
+  monitors: [record("key source quality observedAt recording coverageFrom lastObservedAt", "schemaVersion", "", {
+    values: Object.fromEntries([...Object.values(localizationValues).flat(), ...localizationSourceValues].map(field => [field, "scalar" as const])),
+  })],
+  locales: [record("tag direction translationStatus")],
+  bundles: [record("locale namespace status storedVersion servedVersion rowVersion servedMissing")],
+  budgetWindows: [record("scope pool windowStart expiresAt usedUnits counterCount")],
+  detailCoverage: record("", "", "", {
+    locales: localizationDetailCount, bundles: localizationDetailCount, budgetWindows: localizationDetailCount,
+  }),
+});
+
 export const readProjections = {
   list_categories: record("structureVersion", "total", "", { items: [category] }),
   read_category: record("structureVersion", "", "", { category, sections: page(section) }),
@@ -201,14 +230,14 @@ export const readProjections = {
   read_monitor_accounts: monitors,
   read_monitor_security: monitors,
   read_monitor_forum: monitors,
-  read_monitor_localization: monitors,
+  read_monitor_localization: monitorLocalization,
   read_monitor_notifications: monitors,
-  read_monitor_files: monitors,
+  read_monitor_files: storageMonitor,
   read_monitor_administration: monitors,
   read_monitor_moderation: monitors,
   read_monitor_background: monitors,
   read_monitor_data: monitorData,
-  read_monitor_integrations: monitors,
+  read_monitor_integrations: storageMonitor,
   read_monitor_infrastructure: monitors,
   read_owner_history: ownerHistory,
   read_owner_event_log: ownerHistory,
@@ -322,6 +351,55 @@ export function projectMonitorData(current: OwnerDataCurrent) {
     bytes += cost;
   }
   return { value: projected, partial, source: "combined" as const, observedAt: projected.monitors[0].observedAt };
+}
+
+const localizationProjectionByteLimit = 48 * 1024;
+const localizationDetailRowByteLimit = 1024;
+
+export function projectMonitorLocalization(current: OwnerLocalizationCurrent) {
+  const keys = Object.keys(localizationValues) as Array<keyof typeof localizationValues>;
+  if (current.monitors.length !== keys.length) throw new Error("Invalid native Localization groups");
+  let partial = false;
+  const monitors = keys.map(key => {
+    const monitor = current.monitors.find(item => item.key === key);
+    if (!monitor) throw new Error("Missing native Localization group");
+    if (monitor.recording === "unavailable" || (key === "localization.budget" && monitor.values.windowsTruncated === true))
+      partial = true;
+    const values = Object.fromEntries([...localizationValues[key], ...localizationSourceValues].flatMap(field => {
+      const value = monitor.values[field];
+      return value === null || typeof value === "string" || typeof value === "boolean" ? [[field, value]] : [];
+    }));
+    const { schemaVersion, source, quality, observedAt, recording, coverageFrom, lastObservedAt } = monitor;
+    return { key, schemaVersion, source, quality, observedAt, recording, coverageFrom, lastObservedAt, values };
+  });
+  const count = (nativeCount: number) => ({ nativeCount, returnedCount: nativeCount });
+  const detailCoverage = { locales: count(current.locales.length), bundles: count(current.bundles.length),
+    budgetWindows: count(current.budgetWindows.length) };
+  const value = { area: "localization", monitors, detailCoverage, locales: [] as OwnerLocalizationCurrent["locales"],
+    bundles: [] as OwnerLocalizationCurrent["bundles"], budgetWindows: [] as OwnerLocalizationCurrent["budgetWindows"] };
+  // Reserve summaries and coverage metadata, then fit whole rows.
+  let bytes = jsonByteLength(value);
+  if (bytes > localizationProjectionByteLimit) throw new ProjectionTooLargeError();
+  function append<T>(target: T[], rows: T[], max: number, select: (row: T) => T) {
+    for (const source of rows.slice(0, max)) {
+      const row = select(source);
+      const rowBytes = jsonByteLength(row);
+      const cost = rowBytes + (target.length ? 1 : 0);
+      if (rowBytes > localizationDetailRowByteLimit || bytes + cost > localizationProjectionByteLimit) continue;
+      target.push(row);
+      bytes += cost;
+    }
+    if (target.length !== rows.length) partial = true;
+    return target.length;
+  }
+  detailCoverage.budgetWindows.returnedCount = append(value.budgetWindows, current.budgetWindows, 20,
+    ({ scope, pool, windowStart, expiresAt, usedUnits, counterCount }) => ({ scope, pool, windowStart, expiresAt, usedUnits, counterCount }));
+  detailCoverage.locales.returnedCount = append(value.locales, current.locales, 32,
+    ({ tag, direction, translationStatus }) => ({ tag, direction, translationStatus }));
+  detailCoverage.bundles.returnedCount = append(value.bundles, current.bundles, 64,
+    ({ locale, namespace, status, storedVersion, servedVersion, rowVersion, servedMissing }) =>
+      ({ locale, namespace, status, storedVersion, servedVersion, rowVersion, servedMissing }));
+  return { value, partial, source: "combined" as const, observedAt: monitors[0].observedAt };
 }
 
 /** First reserve the complete addressable structure. Only then spend the
