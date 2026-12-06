@@ -144,6 +144,7 @@
     "app/routes/complaint-submit.ts",
     "app/forum-control/complaint-native-read.server.ts",
     "db/forum-control-ingress-budget.ts",
+    "app/forum-control/complaint-release-authorization.server.ts",
     "app/forum-control/delegation-admission.server.ts",
     "app/forum-control/delegation-store.server.ts",
     "app/forum-control/oauth-bounded-body.server.ts",

@@ -148,6 +148,32 @@ interface BaselineRow {
   id: string; version: number; state: string; target_id: string; initial_decision_id: string | null;
   priority_override: number | null; has_appeals: boolean; recipient_count: number; reasons: unknown;
 }
+/** Caller must already own a checked native repeatable snapshot. No begin/commit
+ * or additional connection occurs here; the reader is used again at release. */
+export async function readNativeInitialComplaintInspection(client: Pick<Client, "query">, userId: string,
+  ownerUserId: string, input: unknown, fault: Fault) {
+  pick(input, ["caseId", "outcome", "reasoning"], ["caseId", "outcome", "reasoning"]);
+  const args = { caseId: complaintId(input.caseId), outcome: complaintOutcome(input.outcome),
+    reasoning: complaintText(input.reasoning, 10000)! };
+  if (!await effectivePermission(client, userId, "forum.complaint.review", ownerUserId))
+    throw new ComplaintForbiddenError();
+  const rows = (await client.query<BaselineRow>(baselineQuery, [args.caseId])).rows;
+  if (rows.length === 0) throw new ComplaintNotFoundError("case not found");
+  if (rows.length !== 1) throw new Error("Invalid native Complaint identity");
+  const row = rows[0];
+  if (row.state === "resolved") throw fault("stale", "case-no-longer-open");
+  if (row.id !== args.caseId || row.state !== "open" || row.initial_decision_id !== null ||
+      row.has_appeals !== false || typeof row.target_id !== "string" || !row.target_id || !Number.isSafeInteger(row.version) ||
+      row.version < 1 || ![null, 1, 2, 3].includes(row.priority_override) || !Number.isSafeInteger(row.recipient_count) ||
+      row.recipient_count < 1 || !Array.isArray(row.reasons) || row.reasons.length < 1 ||
+      row.reasons.length > COMPLAINT_REASONS.length || new Set(row.reasons).size !== row.reasons.length ||
+      row.reasons.some(reason => !COMPLAINT_REASONS.includes(reason)))
+    throw new Error("Invalid native Complaint baseline");
+  return { args, baseline: { caseId: row.id, caseVersion: row.version, caseState: "open", targetId: row.target_id,
+    initialDecisionId: null, initialOutcome: null, priorityOverride: row.priority_override, appeals: "[]",
+    reasons: JSON.stringify(row.reasons), recipientCount: row.recipient_count, settingsVersion: null, weights: null } };
+}
+
 function presentQueue(native: Awaited<ReturnType<ReturnType<typeof createHyperdriveComplaintQueue>["readQueue"]>>,
   registry: LocaleRegistry, degraded: boolean, fromCanonicalRegistry: boolean) {
   function decorate(item: ComplaintQueueCase) {
@@ -237,32 +263,13 @@ export function createNativeComplaintPlanningReaders(options: {
       },
       async inspect(input: unknown) {
         return translate(async () => {
-          pick(input, ["caseId", "outcome", "reasoning"], ["caseId", "outcome", "reasoning"]);
-          const args = { caseId: complaintId(input.caseId), outcome: complaintOutcome(input.outcome),
-            reasoning: complaintText(input.reasoning, 10000)! };
-          const baseline = await withClient(async client => {
+          const inspected = await withClient(async client => {
             await client.query("begin transaction isolation level repeatable read read only");
             try {
               await requireCurrent(client);
-              if (!await effectivePermission(client, userId, "forum.complaint.review", binding.ownerUserId))
-                throw new ComplaintForbiddenError();
-              const rows = (await client.query<BaselineRow>(baselineQuery, [args.caseId])).rows;
-              if (rows.length === 0) throw new ComplaintNotFoundError("case not found");
-              if (rows.length !== 1) throw new Error("Invalid native Complaint identity");
-              const row = rows[0];
-              if (row.state === "resolved") throw fault("stale", "case-no-longer-open");
-              if (row.id !== args.caseId || row.state !== "open" || row.initial_decision_id !== null ||
-                  row.has_appeals !== false || typeof row.target_id !== "string" || !row.target_id || !Number.isSafeInteger(row.version) || row.version < 1 ||
-                  ![null, 1, 2, 3].includes(row.priority_override) || !Number.isSafeInteger(row.recipient_count) ||
-                  row.recipient_count < 1 || !Array.isArray(row.reasons) || row.reasons.length < 1 ||
-                  row.reasons.length > COMPLAINT_REASONS.length || new Set(row.reasons).size !== row.reasons.length ||
-                  row.reasons.some(reason => !COMPLAINT_REASONS.includes(reason)))
-                throw new Error("Invalid native Complaint baseline");
+              const value = await readNativeInitialComplaintInspection(client, userId, binding.ownerUserId, input, fault);
               await client.query("commit");
-              return { caseId: row.id, caseVersion: row.version, caseState: "open", targetId: row.target_id,
-                initialDecisionId: null, initialOutcome: null, priorityOverride: row.priority_override,
-                appeals: "[]", reasons: JSON.stringify(row.reasons), recipientCount: row.recipient_count,
-                settingsVersion: null, weights: null };
+              return value;
             } catch (error) {
               try { await client.query("rollback"); } catch { /* preserve original failure */ }
               throw error;
@@ -270,9 +277,12 @@ export function createNativeComplaintPlanningReaders(options: {
           });
           // Recheck newer DB state after releasing the baseline snapshot.
           await withClient(requireCurrent);
-          return { args, baseline };
+          return inspected;
         });
       },
     });
   };
 }
+
+// Same-transaction release reconstruction reuses the exact original projector.
+export { presentQueue as projectNativeComplaintQueue, presentReview as projectNativeComplaintReview };

@@ -3,6 +3,8 @@ import type {NodePgDatabase} from "drizzle-orm/node-postgres";
 import {ComplaintNotFoundError} from "./complaints-domain";
 import {COMPLAINT_CONTEXT_PAGE_SIZE,COMPLAINT_REVIEW_PAGE_SIZE,type ReviewCase,type ReviewPages,type ReviewFullPost} from "../app/complaints/review-contract";
 type Tx = Parameters<Parameters<NodePgDatabase["transaction"]>[0]>[0];
+// The caller owns the snapshot; this reader can only execute SELECTs.
+type ReadSnapshot = Pick<Tx, "execute">;
 type Base = Record<string,unknown> & {
  id:string;targetId:string;previousCaseId:string|null;state:"open"|"resolved";version:number;
  kind:"post"|"topic-title";topicId:string;postId:string|null;
@@ -20,7 +22,7 @@ const source=(id:string,content:string,locale:string,at:Date)=>({
 const page=<T,>(rows:T[],total:number,index:number,size:number)=>({
  items:rows.slice(0,size),total,page:index,hasMore:rows.length>size,
 });
-async function base(tx:Tx,id:string,actor:string,help:boolean):Promise<Base>{
+async function base(tx:ReadSnapshot,id:string,actor:string,help:boolean):Promise<Base>{
  const query=await tx.execute<Base>(sql`select c.id,c.target_id as "targetId",c.previous_case_id as "previousCaseId",c.state,c.version,
   t.kind,t.topic_id as "topicId",t.post_id as "postId",
   coalesce(pr.id,tr.id) as "reportedId",coalesce(pr.original_content,tr.original_content) as "reportedText",
@@ -62,7 +64,7 @@ export async function readComplaintReview(db:NodePgDatabase,id:string,actor:stri
   {isolationLevel:"repeatable read",accessMode:"read only"});
 }
 /** Internal reuse for Appeal review: one repeatable-read snapshot for Appeal+Case. */
-export async function readComplaintReviewInTx(tx:Tx,id:string,actor:string,pages:ReviewPages,identity:boolean,help:boolean,
+export async function readComplaintReviewInTx(tx:ReadSnapshot,id:string,actor:string,pages:ReviewPages,identity:boolean,help:boolean,
  permissions:ReviewCase["permissions"]):Promise<ReviewCase>{
 
  const b=await base(tx,id,actor,help);
