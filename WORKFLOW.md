@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P15 CLOSED / P16 NOT STARTED / HOLD.** Frozen implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P15. P15 independently re-read 128/128 changed paths to EOF, classified 337/337 atomic requirements, closed RC01–RC33 after fresh 46/46 unchanged non-test code/workflow consumer reads plus P13's 121/121 material test-consumer inventory, and closed 13/13 cross-boundary seams / FC01–FC19 disposition. Merge-base→main drift remains 37 commits touching only `AGENTS.md` and `AGENT_LOGIC_ERRORS.md`; no code/test/schema/workflow drift. P15 found 0 new current-task finding classes. Fresh open set remains P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01, P10-F01, P13-F01/F02/F03/F04 and external current-stage process P14-F01; P10-D01 remains documentation drift. No correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P16 CLOSED / AGGREGATE CORRECTION 1 ASSIGNED / HOLD.** Frozen reviewed implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. P16 requalified the entire fresh P3–P15 set against current TASK/PLAN/product journey/main SOT and frozen source. Freeze: 12 current-task finding IDs = 8 product/runtime roots (P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01, P10-F01) + 4 test/quality findings (P13-F01/F02/F03/F04); P13-F01/F02 are test companions, not extra product roots. P14-F01 remains one external current-stage exact-head process constraint and is excluded from #399 correction because a bounded P18 fallback exists. Future/Stage-6 correction findings = 0. P10-D01 remains documentation drift. One indivisible package `stages/FULL-WHOLE-PR-CORRECTION-1.md` assigned to Lena under D-22. Independent review and CI/acceptance remain blocked.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P16 — aggregate qualification. Собрать только fresh P3–P15 observations, для каждого open finding повторно проверить причинную цепочку и current-task / external-current-Stage / future-Stage6-only / non-defect квалификацию, завершить final same-class census, проверить взаимные противоречия и заморозить единый aggregate finding set. Только после этого впервые разрешено открыть старую историю review/finding для сравнения и журналирования. Если current-task findings останутся — сформировать один aggregate correction package; если нет — SOURCE-CLEAN и маршрут к independent review. Не начинать correction, independent review или CI/acceptance до полного закрытия P16.
+**Следующий переход:** активировать Лену на `stages/FULL-WHOLE-PR-CORRECTION-1.md`. Она закрывает все 12 current-task finding IDs одним correction cycle и отдаёт один stable exact #399 head с full same-class/blast-radius census и локальным self-check. После её handoff Мира начинает P17 fresh correction verification; до P17 SOURCE-CLEAN independent review/CI/acceptance запрещены.
 
 ## Независимая финальная проверка
 
