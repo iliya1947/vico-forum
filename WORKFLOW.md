@@ -27,8 +27,9 @@ R11 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R11.md`.
 R12 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R12.md`.
 R13 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R13.md`.
 R14 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`.
+R15 canonical evidence: `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`.
 
-**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. STOP before R15.**
+**Mira — R0 COMPLETE. R1 COMPLETE. R2 COMPLETE. R3 COMPLETE / PASS. R4 COMPLETE / HOLD on R4-F01. R5 COMPLETE / HOLD on R5-F01 and R5-F02. R6 COMPLETE / HOLD on R6-F01. R7 COMPLETE / PASS. R8 COMPLETE / PASS. R9 COMPLETE / HOLD on R9-F01. R10 COMPLETE / HOLD on R10-F01. R11 COMPLETE / HOLD on R11-F01. R12 COMPLETE / HOLD on R12-F01. R13 COMPLETE / HOLD on R13-F01. R14 COMPLETE / PASS. R15 COMPLETE / PASS. STOP before R16.**
 
 Historical incomplete-pass records (NOT accepted as completed full-review evidence):
 - Block 1 baseline + finite B1–B13 coverage map.
@@ -88,17 +89,19 @@ The existing consolidated correction package is **not assigned and is not accept
 
 Execution rule: **Each R-block must be completed to 100% before moving to the next one.** If one response is insufficient, continue the same R-block in subsequent messages; intermediate checkpoints are not a completed verdict. After a block is fully closed, stop and wait for the developer's explicit command before starting the next block.
 
-R0–R14 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
+R0–R15 are fully closed on exact `9206ffe586479c1149f4409e4222490507a78136`.
 
 R12 remains **HOLD on R12-F01** for the incomplete shipped protected-administration negative-state profile; Stage-6 DB/provider/Owner-binding/deployment work remains future scope.
 
 R13 rebuilt the route/action/control census from current source: **87 route IDs, 29 action exports, 3 clientAction exports, 99 mutation variants, 21 resource-only endpoints**, with all 86 route modules and all 138 non-test product .tsx files outside preview scanned. **R13 is HOLD on R13-F01** because Owner Overview Refresh is clicked but only an already-idle router state is asserted; P4 has no independent Refresh exercise.
 
-R14 completed the dedicated test/fixture actuality audit. Audit set: **63 changed unit/script tests (including the removed legacy preview-app test as a deletion diff), 9 browser-harness files, 3 changed workflows**, plus unchanged regression suites affected by the shared production seams. No current changed test uses `.skip`, `.todo` or `.only`; no required P4 proof is conditionally omitted. Workflow exact-head/publication guards execute real success/failure cases rather than only matching source text. P0/P1 tests do not falsely close the known wildcard/file-shaped routing, post-Response abort or published/protected Blob-lifetime defects. P2 fixtures remain connected raw facts with fresh route/capability re-reads and baseline isolation; constructed proxy/failure tests are treated only as unit evidence and do not count as shipped controller scenarios. P3 same-class proof census checked 80 `clickSubmit`, 10 `pressSubmit` and 138 direct click sites: no second idle-only interaction was confirmed beyond R13-F01. The browser harness and anti-drift experiment use real controls/observable URL/DOM/bytes/cleanup outcomes. Changed shared-seam regression tests were rechecked; no stale or obsolete requirement was confirmed. A suspected editor regression gap around the #373 `insertTechnicalBlock` trailing-newline change was specifically disproved: the current P3 Paste-as-code → image-attachment flow would fail under the old faulty behavior.
+R14 completed the dedicated test/fixture actuality audit. Audit set: **63 changed unit/script tests, 9 browser-harness files, 3 changed workflows**, plus affected shared-seam regressions. **R14 PASS, zero new findings.** It records faulty-head discrimination requirements for every open finding.
 
-**R14 = PASS with zero new findings.** It records a faulty-head discrimination matrix for every open finding so future correction tests must fail on the current defect rather than merely pass after the fix. The open fresh-review set remains **R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01 and R13-F01**.
+R15 completed the production-default and reverse-dependency blast-radius audit from the exact #373 diff. Finite production census: **143 changed non-test production app/db files = 86 app + 57 db**. Browser address, root document, provider navigation, attachment URL, protected resource presentation, DB-neutral error/contract extraction and authorization/forum/measures/complaints service refactors were traced through all current production consumers. Without preview installation the shared browser seams retain native identity/HTTP behavior; all custom installers/providers are owned by `app/ui-preview`. Extracted DB-neutral modules contain no PostgreSQL/Drizzle/Hyperdrive/preview runtime dependency and old production modules re-export the same constructors, preserving error identity. Base-vs-head comparison confirmed existing production validation/repository semantics for Authorization, Forum, User Measures and Complaints. Production race/stale-state changes were separately reviewed and remain bounded to existing contracts. React Router version-sensitive behavior was checked against exact `react-router@8.3.1`: `useMatches().loaderData` and call-site `defaultShouldRevalidate` are supported. No migrations, route-registration change, dependency change, new permission, schema or Stage-6 external activation is introduced. **R15 PASS, zero new findings.**
 
-No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R15**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
+The open fresh-review set remains **R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01 and R13-F01**.
+
+No correction handoff is authorized until R18. Coordinator CI/Chromium execution is not claimed. Next block is **R16**, but it must not start until the developer explicitly continues. Previous B1–B13 remain historical pointers only. No implementer is READY.
 
 Mark remains STOP / not READY.
 No CI/acceptance, merge, deploy or P6.
