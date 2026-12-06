@@ -45,8 +45,10 @@ export function createHyperdriveRegistryLoader(
           !isPostgresConnectionTimeout(error) &&
           !isPostgresQueryTimeout(error)
         ) throw error;
-        bestEffortDiscardClient(client);
         throw new RegistryConnectionUnavailableError({ cause: error });
+      } finally {
+        // The registry is fully materialized; callers never retain the client.
+        bestEffortDiscardClient(client);
       }
     },
   });

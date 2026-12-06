@@ -127,7 +127,13 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
               ...(typeof outcome.commandId === "string" ? { commandId: outcome.commandId } : {}) } : {}),
             status: state.status, code: state.code, ...(plannedTarget ? { plannedTarget } : {}) };
       if (outcome.status !== "pending") return outcome;
-      if (!recoveryAttempted && budget.elapsed() >= 2200 && (outcome.code === "registered" || outcome.code === "accepted")) {
+      // Recovery is an observation-backed fallback, not republication. The
+      // server still needs to find and verify the existing inbox comment.
+      const canObserveRecovery = isTransportUuid(canonicalId) && state.requestId === canonicalId &&
+        state.status === "pending" &&
+        (state.code === "registered" || state.code === "accepted" ||
+          (state.transport === "pending" && state.code === "request-delivery-unconfirmed"));
+      if (!recoveryAttempted && budget.elapsed() >= 2200 && canObserveRecovery) {
         recoveryAttempted = true;
         await budget.run(() => transport.recover(canonicalId));
       }

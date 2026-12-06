@@ -145,47 +145,81 @@ export function isValidReadToolInput(name: ReadToolName, input: unknown): boolea
 
 // Preparation refers only to previously inspected, individual operations.
 // There is no field for free-form arguments or a model-selected actor here.
-const prepareTaskShapeSchema = object({
-  mode: { type: "string", maxLength: 16, enum: ["single", "compound", "bulk"] },
-  targets: {
-    type: "array", minItems: 1, maxItems: maxTaskSteps,
-    items: object({
-      steps: { type: "array", minItems: 1, maxItems: maxTaskSteps, items: uuid },
-    }, ["steps"]),
-  },
-}, ["mode", "targets"]);
+const prepareModes = ["single", "compound", "bulk"] as const;
+type PrepareMode = typeof prepareModes[number];
+const prepareMode = { type: "string", maxLength: 16, enum: prepareModes } as const;
+const inspectionIds = { type: "array", minItems: 1, maxItems: maxTaskSteps, uniqueItems: true, items: uuid } as const;
+const targetStarts = { type: "array", minItems: 0, maxItems: maxTaskSteps - 1, uniqueItems: true,
+  items: { type: "integer", minimum: 1, maximum: maxTaskSteps - 1 } } as const;
 
-function prepareTaskVariant(mode: typeof prepareTaskShapeSchema.properties.mode.enum[number],
-  maxTargets: number, minSteps: number, maxSteps: number) {
-  const { mode: modes, targets } = prepareTaskShapeSchema.properties;
-  const { steps } = targets.items.properties;
+function nestedPreparation(mode: PrepareMode, maxTargets: number, minSteps: number, maxSteps: number) {
   return object({
-    mode: { ...modes, enum: [mode] },
-    targets: {
-      ...targets, maxItems: maxTargets,
-      items: object({ steps: { ...steps, minItems: minSteps, maxItems: maxSteps, uniqueItems: true } }, ["steps"]),
-    },
+    mode: { ...prepareMode, enum: [mode] },
+    targets: { type: "array", minItems: 1, maxItems: maxTargets, items: object({
+      steps: { ...inspectionIds, minItems: minSteps, maxItems: maxSteps },
+    }, ["steps"]) },
   }, ["mode", "targets"]);
 }
+const singlePreparation = nestedPreparation("single", 1, 1, 1);
+const compoundPreparation = nestedPreparation("compound", 1, 2, maxTaskSteps);
+const bulkPreparation = object({
+  mode: { ...prepareMode, enum: ["bulk"] }, inspectionIds, targetStarts,
+}, ["mode", "inspectionIds", "targetStarts"]);
+
+// JSON Schema cannot count or compare IDs across nested target arrays.
+// A flat unique list makes both constraints structural. These implications
+// additionally enforce that each boundary refers to a nonempty target.
+const bulkBoundaryRules = Array.from({ length: maxTaskSteps - 1 }, (_, offset) => {
+  const boundary = offset + 1;
+  return {
+    if: { properties: { targetStarts: { contains: { const: boundary } } } },
+    then: { properties: { inspectionIds: { minItems: boundary + 1 } } },
+  };
+});
 
 export const prepareTaskInputSchema = {
-  ...prepareTaskShapeSchema,
-  description: "Single means one target with one step; compound means one target with at least two ordered steps; bulk groups one or more independent targets. Use at most 100 inspection IDs across all targets combined. Each inspection ID and each canonical operation with the same arguments may appear only once, even across different targets.",
-  allOf: [{ anyOf: [
-    prepareTaskVariant("single", 1, 1, 1),
-    prepareTaskVariant("compound", 1, 2, maxTaskSteps),
-    prepareTaskVariant("bulk", maxTaskSteps, 1, maxTaskSteps),
-  ] }],
+  ...object({ mode: prepareMode, targets: {
+    type: "array", minItems: 1, maxItems: 1, items: object({ steps: inspectionIds }, ["steps"]),
+  }, inspectionIds, targetStarts }, ["mode"]),
+  description: "Single: one target with one inspection ID. Compound: one target with at least two ordered inspection IDs. Bulk: one flat ordered list of 1–100 unique inspectionIds and targetStarts, the zero-based positions at which additional independent targets begin (omit position 0; use [] for one target). Positions are interpreted in ascending order. Canonical operation identity and independence are checked against the saved inspections.",
+  allOf: [{ anyOf: [singlePreparation, compoundPreparation, {
+    ...bulkPreparation, allOf: bulkBoundaryRules,
+  }] }],
 } as const;
 
 export const requestStatusInputSchema = object({ requestId: uuid }, ["requestId"]);
 export const taskStatusInputSchema = object({ taskId: uuid, cursor }, ["taskId"]);
 
+type NestedPreparation = { mode: PrepareMode; targets: Array<{ steps: string[] }> };
+
+export function hasValidPreparedGroups(mode: PrepareMode, targets: NestedPreparation["targets"]): boolean {
+  const schema = mode === "single" ? singlePreparation : mode === "compound" ? compoundPreparation
+    : nestedPreparation("bulk", maxTaskSteps, 1, maxTaskSteps);
+  if (!matchesInputSchema(schema, { mode, targets })) return false;
+  const ids = targets.flatMap(target => target.steps);
+  return ids.length <= maxTaskSteps && new Set(ids).size === ids.length;
+}
+
+export function parsePreparationInput(value: unknown): NestedPreparation | null {
+  if (matchesInputSchema(bulkPreparation, value)) {
+    const bulk = value as { inspectionIds: string[]; targetStarts: number[] };
+    if (bulk.targetStarts.some(start => start >= bulk.inspectionIds.length)) return null;
+    const starts = [0, ...bulk.targetStarts].sort((a, b) => a - b);
+    return { mode: "bulk", targets: starts.map((start, index) => ({
+      steps: bulk.inspectionIds.slice(start, starts[index + 1]),
+    })) };
+  }
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
+  const nested = value as NestedPreparation;
+  // Prior v1 callers, stored request envelopes, and stored manifest digests
+  // remain compatible. The MCP descriptor advertises the canonical form.
+  if (Object.keys(value).length !== 2 || !Object.hasOwn(value, "mode") || !Object.hasOwn(value, "targets") ||
+      !prepareModes.includes(nested.mode) || !hasValidPreparedGroups(nested.mode, nested.targets)) return null;
+  return nested;
+}
+
 export function isValidPrepareTaskInput(value: unknown): boolean {
-  if (!matchesInputSchema(prepareTaskInputSchema.allOf[0], value)) return false;
-  const task = value as { targets: Array<{ steps: string[] }> };
-  const inspections = task.targets.flatMap(target => target.steps);
-  return inspections.length <= maxTaskSteps && new Set(inspections).size === inspections.length;
+  return parsePreparationInput(value) !== null;
 }
 
 // These operations create/use private transport records; the MCP annotation

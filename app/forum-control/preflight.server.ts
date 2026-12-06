@@ -16,6 +16,7 @@ import { attemptedTargetKind, writeToolDescriptor, type WriteToolName } from "./
 import { classifyReadFailure, ReadRejected, type ReadFailure, type createCanonicalReads } from "./canonical-reads.server";
 import type { OverviewOutcome, PostgresOverviewRequests } from "./request-store.server";
 import { InvalidReadCursorError, scopedReadCursor } from "./read-cursor.server";
+import { parsePreparationInput } from "./read-tool-contract";
 import { preparedTargetByteLimit } from "./read-result-limits";
 import type { ForumControlGrant } from "./delegation-admission.server";
 import { hasIncompatibleOwnTaskEffects } from "./causal-preparation.server";
@@ -401,8 +402,9 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         return { status: "read-ok", code: "prepared", result: projection };
       }
       if (request.tool !== "prepare_task") throw denied("unsupported-planning-tool");
-      const groups = request.arguments.targets as { steps: string[] }[];
-      const mode = request.arguments.mode as Manifest["mode"];
+      const input = parsePreparationInput(request.arguments);
+      if (!input) throw conflict("invalid-filter-or-input");
+      const { targets: groups, mode } = input;
       const targets: Target[] = [];
       const priorGroupResources = new Set<string>();
       const priorSteps = new Set<string>();

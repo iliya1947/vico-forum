@@ -2,7 +2,7 @@ import { sha256Text } from "../localization/fingerprint";
 import { normalizeForumInspectionArguments } from "./forum-inspection-arguments.server";
 import { hasOverlappingHelpTerminalClaims } from "./help-terminal-preparation";
 import { createdIdReference, isValidInspectionInput } from "./inspection-tool-contract";
-import { isValidPrepareTaskInput } from "./read-tool-contract";
+import { hasValidPreparedGroups } from "./read-tool-contract";
 import { canonicalJson, exactKeys, isRecord, isTransportUuid } from "./transport-wire.server";
 import { isWriteToolName, type WriteToolName } from "./write-tool-contract";
 
@@ -108,9 +108,9 @@ export async function readPreparedTask(value: unknown, grantId: string, taskId: 
     groupResources.forEach(key => priorResources.add(key));
     targets.push({ targetIndex, steps });
   }
-  if (!isValidPrepareTaskInput({ mode: value.mode, targets: targets.map(group => ({
+  if (!hasValidPreparedGroups(value.mode, targets.map(group => ({
     steps: group.steps.map(step => step.inspectionId),
-  })) })) return null;
+  })))) return null;
   if (value.digest !== await sha256Text(canonicalJson({ version: 1, grantId, mode: value.mode, targets }))) return null;
   return { taskId, digest: value.digest, mode: value.mode, targets };
 }
