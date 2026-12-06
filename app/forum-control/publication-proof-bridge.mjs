@@ -1,7 +1,7 @@
 // Dormant composition bridge. No secret, GitHub client, route or credentials here.
 // Inject closures over the exact native GitHub App transport and binding.
 // Neither a POST/Webhook ACK, raw event object, nor a persisted comment ID is proof.
-const uuid = value => typeof value === "string" &&
+const uuid = value => typeof value === "string" && value.length === 36 &&
   /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value);
 const comment = value => typeof value === "string" &&
   /^[1-9][0-9]{0,19}$/u.test(value) && String(Number(value)) === value &&

@@ -6,19 +6,20 @@ import { pathToFileURL } from "node:url";
 
 // Test-only orchestration. Never install this as a Worker handler. Native
 // bearer introspection, persistence, private App/webhook proof, least privilege,
-// durable delivery scheduling, and real projection rechecks remain Stage 6 work.
+// production scheduling, and real projection rechecks remain Stage 6 work.
 const [privateRoot, boundaryFile, plannerFile, nativeFile, ledgerFile,
-  bridgeFile, domainFile, ajvFile, tsFile] = process.argv.slice(2);
-if (!tsFile || process.argv.length !== 11) throw new Error(
+  deliveryFile, bridgeFile, domainFile, ajvFile, tsFile] = process.argv.slice(2);
+if (!tsFile || process.argv.length !== 12) throw new Error(
   "Usage: node check-stage6-complaint-chain.mjs PRIVATE_ROOT WORKER_TS PLANNER_MJS " +
-  "NATIVE_TS LEDGER_MJS PROOF_BRIDGE_MJS DOMAIN_TS AJV_ENTRY TYPESCRIPT_ENTRY");
+  "NATIVE_TS LEDGER_MJS DELIVERY_MJS PROOF_BRIDGE_MJS DOMAIN_TS AJV_ENTRY TYPESCRIPT_ENTRY");
 const asModule = path => import(pathToFileURL(path).href);
 const [{ createReadMcpHttpHandler }, { complaintsFirstReadProfile }, { listToolsForScopes },
   { createSingleComplaintPlanning, PlanningError }, { createForumControlReadLedger, ForumControlLedgerRejected },
+  { createForumControlReadDelivery, readDeliveryReady, readDeliveryUncertain },
   { createForumControlPublicationBridge }, { default: Ajv }] = await Promise.all([
   asModule(privateRoot + "/src/mcp/read-http.mjs"), asModule(privateRoot + "/src/mcp/read-profile.mjs"),
   asModule(privateRoot + "/src/catalog/list-tools.mjs"), asModule(plannerFile), asModule(ledgerFile),
-  asModule(bridgeFile), asModule(ajvFile),
+  asModule(deliveryFile), asModule(bridgeFile), asModule(ajvFile),
 ]);
 const typescript = createRequire(import.meta.url)(tsFile);
 function loadTypescript(file, dependencies = {}) {
@@ -108,12 +109,26 @@ const reader = createNativeComplaintPlanningReaders({
 });
 
 let activeTransaction = false, currentScope, commentSequence = 100, claimSequence = 0;
+let webhookScopeReads = 0, postAttempts = 0, preflightAttempts = 0, loseNextPostAck = false;
 const rows = new Map(), requestEvents = new Map(), receipts = new Map(), trustedWebhooks = new WeakMap();
 const answer = (...resultRows) => ({ rows: resultRows });
 const view = row => ({ ...structuredClone(row), request_expired: false, artifact_expired: row.artifact_id ? false : null });
 const db = {
   async query(sql, params) {
-    assert.ok(activeTransaction && currentScope, "Ledger requires current scope in its transaction");
+    assert.ok(activeTransaction, "Ledger requires its own transaction");
+    const eligible = (row, allowed, state) => row && allowed.includes(row.tool) &&
+      row.outcome_code === state && !row.accepted_at && !row.claim_stamp && !row.finished_at &&
+      !row.request_comment_id && !row.receipt_comment_id && !row.outcome;
+    if (sql.startsWith('select grant_id as "grantId"')) {
+      assert.equal(currentScope, undefined, "Discovery must not acquire a row before native grant locks");
+      assert.match(sql, /where id=\$1 and request_ref=\$2 and outcome_code=\$3/u);
+      assert.ok(sql.includes("expires_at>clock_timestamp()"));
+      const [requestId, ref, state, allowed] = params, row = rows.get(requestId);
+      webhookScopeReads++;
+      if (!eligible(row, allowed, state) || row.request_ref !== ref) return answer();
+      return answer(structuredClone(row.scope));
+    }
+    assert.ok(currentScope, "Ledger requires current scope in its transaction");
     const [grantId, userId, sessionId, id, ...rest] = params;
     assert.ok(sameScope(currentScope, { grantId, userId, sessionId }));
     assert.match(sql, /grant_id(?:[=,]| )/u);
@@ -126,13 +141,28 @@ const db = {
       if (!row) rows.set(id, { scope: currentScope, id, request_ref: rest[0], receipt_ref: rest[1],
         digest: rest[2], tool: rest[3], input: JSON.parse(rest[4]), accepted_at: null,
         claim_stamp: null, finished_at: null, request_comment_id: null, receipt_comment_id: null,
-        outcome: null, outcome_code: null, result: null, artifact_id: null, artifact: null });
+        outcome: null, outcome_code: rest[5], result: null, artifact_id: null, artifact: null });
       return answer();
     }
     if (!row || !sameScope(row.scope, currentScope)) return answer();
+    if (sql.includes("tool=any")) {
+      assert.ok(sql.includes("started_at is null") && sql.includes("expires_at>clock_timestamp()"));
+      const reserve = sql.startsWith("update forum_control_request set outcome_code=$9");
+      const pinnedReceipt = sql.includes("receipt_ref=$6");
+      const [ref, receiptOrState, stateOrAllowed, allowed, next] = rest;
+      if (!eligible(row, pinnedReceipt ? allowed : stateOrAllowed, pinnedReceipt ? stateOrAllowed : receiptOrState) ||
+          row.request_ref !== ref || (pinnedReceipt && row.receipt_ref !== receiptOrState)) return answer();
+      if (reserve) {
+        assert.equal(row.outcome_code, readDeliveryReady);
+        assert.equal(next, readDeliveryUncertain);
+        row.outcome_code = next;
+      } else assert.ok(sql.startsWith("select id"));
+      return answer({ id });
+    }
     if (sql.startsWith("select")) return answer(view(row));
     if (sql.includes("set accepted_at")) {
-      if (row.accepted_at !== null) return answer();
+      assert.ok(sql.includes("outcome_code=$6"));
+      if (row.accepted_at !== null || row.outcome_code !== rest[1]) return answer();
       row.accepted_at = true; row.claim_stamp = "claimed-" + ++claimSequence; row.request_comment_id = rest[0];
       return answer({ claim_stamp: row.claim_stamp });
     }
@@ -163,7 +193,7 @@ const proof = createForumControlPublicationBridge({
     return Object.keys(envelope).every(k => envelope[k] === observed[k]);
   },
 });
-const ledger = createForumControlReadLedger({
+const ledgerDeps = {
   async transact(work) {
     assert.equal(activeTransaction, false);
     activeTransaction = true;
@@ -188,6 +218,29 @@ const ledger = createForumControlReadLedger({
     // implementation must re-query exact read fields under the same DB lock
     // and compare the immutable result, not accept a Boolean from the caller.
     return canReadCurrentProjection && !revoked;
+  },
+};
+const ledger = createForumControlReadLedger(ledgerDeps);
+const delivery = createForumControlReadDelivery({
+  ...ledgerDeps,
+  async prepareRequestPublication(envelope) {
+    assert.equal(activeTransaction, false);
+    assert.deepEqual(Object.keys(envelope).sort(), ["kind", "ref", "requestId", "version"]);
+    assert.equal(envelope.version, 1); assert.equal(envelope.kind, "request");
+    preflightAttempts++;
+    return async () => {
+      assert.equal(activeTransaction, false, "No request POST before the reservation has committed");
+      assert.equal(rows.get(envelope.requestId)?.outcome_code, readDeliveryUncertain);
+      postAttempts++;
+      assert.equal(requestEvents.has(envelope.requestId), false, "Request POST must never repeat");
+      const event = { deliveryId: randomUUID(), commentId: String(++commentSequence), envelope };
+      requestEvents.set(envelope.requestId, event);
+      if (loseNextPostAck) {
+        loseNextPostAck = false;
+        throw new Error("Synthetic POST accepted by App transport but acknowledgment lost");
+      }
+      return { status: 201, commentId: event.commentId }; // transport acknowledgment is not proof
+    };
   },
 });
 async function artifactFor(identity, artifactId) {
@@ -217,11 +270,8 @@ const site = async (route, request) => {
   if (route === "webhook") {
     const from = await proof.fromRequestWebhook(request);
     if (!from) return new Response(null, { status: 403 });
-    // In deployment this is a native authorized lookup of the registered
-    // identity by opaque request ref, not identity fields in the webhook.
-    const trustedRow = rows.get(from.publication.requestId);
-    if (!trustedRow || !grants.has(trustedRow.scope.grantId)) return new Response(null, { status: 404 });
-    const identity = trustedRow.scope;
+    const identity = await delivery.resolveVerifiedWebhookScope(from.publication, from.evidence);
+    if (!identity) return new Response(null, { status: 409 });
     try {
       const { request: admitted, claim } = await ledger.claimVerifiedRequest(identity, from.publication, from.evidence);
       const ctx = { ...reader(grants.get(identity.grantId)), artifact: id => artifactFor(identity, id) };
@@ -243,10 +293,8 @@ const site = async (route, request) => {
   try {
     if (route === "request") {
       const registered = await ledger.register(identity, body);
-      requestEvents.set(registered.requestId, {
-        deliveryId: randomUUID(), commentId: String(++commentSequence),
-        envelope: { version: 1, kind: "request", requestId: registered.requestId, ref: registered.requestRef },
-      });
+      const outcome = await delivery.postOnce(identity, registered);
+      assert.equal(outcome.state, "pending-or-unavailable");
       return Response.json(pending(body));
     }
     if (route === "status" && exact(body, ["requestId"])) {
@@ -317,11 +365,33 @@ assert.deepEqual(available.result.tools.map(t => t.name), complaintsFirstReadPro
 assert.equal((await tool("decide_complaint", {})).error.code, -32602);
 assert.equal(rows.size, 0);
 
+// Exercise the real one-shot reservation with a positive external effect
+// whose acknowledgment is lost. The same canonical wire request cannot
+// emit another POST, and only raw authenticated webhook proof can claim it.
+loseNextPostAck = true;
 const list = bodyOf(await tool("list_complaint_cases", {}));
 assert.equal(list.status, "pending"); assert.equal(nativeReads, 0);
+assert.equal(postAttempts, 1); assert.equal(preflightAttempts, 1);
+assert.equal(rows.get(list.requestId).outcome_code, readDeliveryUncertain);
+const replay = await fetchForum(siteRequest("request", {
+  version: 1, tool: "list_complaint_cases", requestId: list.requestId, arguments: {},
+}, { authorization: "Bearer fixture-native-owner" }));
+assert.equal(replay.status, 200);
+assert.deepEqual(await replay.json(), list);
+assert.equal(postAttempts, 1); assert.equal(preflightAttempts, 1);
 assert.equal((await status(list.requestId, "other")).status, "unavailable");
+const discoveryBeforeProof = webhookScopeReads;
+const notProof = requestEvents.get(list.requestId);
+assert.equal(await delivery.resolveVerifiedWebhookScope({
+  requestId: list.requestId, ref: notProof.envelope.ref, commentId: notProof.commentId,
+}, { status: 201, commentId: notProof.commentId }), null);
 assert.equal((await executeWebhook(list.requestId, false)).status, 403);
+assert.equal(webhookScopeReads, discoveryBeforeProof);
 assert.equal(nativeReads, 0);
+revoked = true;
+assert.equal((await executeWebhook(list.requestId)).status, 409);
+assert.equal(nativeReads, 0);
+revoked = false;
 assert.equal((await executeWebhook(list.requestId)).status, 202);
 assert.equal(nativeReads, 1);
 assert.equal((await executeWebhook(list.requestId)).status, 409);
@@ -370,4 +440,4 @@ assert.equal(stale.receipt.status, "stale");
 assert.equal(Object.hasOwn(stale.receipt, "task"), false);
 revoked = true;
 assert.equal((await tool("read_request_status", { requestId: prepare.requestId })).result.isError, true);
-console.log("MCP → dormant Worker → native complaint read/planning → durable-ledger behavior → fresh receipt proof passed with synthetic transport/DB/auth; no mount, production, or domain write.");
+console.log("MCP → dormant Worker → one-shot durable reservation → verified webhook scope → native complaint read/planning → fresh receipt proof passed with synthetic transport/DB/auth; lost POST ACK did not resend, no mount, production, or domain write.");

@@ -2,9 +2,8 @@
 // No SQL migrations, network client, command executor, or Worker mount.
 import { createHash, randomUUID } from "node:crypto";
 
-export const forumControlLedgerTools = Object.freeze([
-  "list_complaint_cases", "read_complaint_review", "inspect_decide_complaint", "prepare_task", "read_task_status",
-]);
+import { forumControlLedgerTools, readDeliveryReady, readDeliveryUncertain } from "./forum-control-read-delivery.mjs";
+export { forumControlLedgerTools };
 const tools = new Set(forumControlLedgerTools);
 const states = new Set(["read-ok", "denied", "conflict", "stale", "unavailable"]);
 const uuid = value => typeof value === "string" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u.test(value);
@@ -156,9 +155,9 @@ export function createForumControlReadLedger({ transact, lockGrant, verifyPublic
       const { requestId, tool } = request;
       return withGrant(expected, async (db, scope) => {
         await db.query("insert into forum_control_request(id, request_ref, receipt_ref, grant_id, owner_id, session_id, digest, " +
-          "created_at, expires_at, tool, input) select $4, $5, $6, $1, $2, $3, $7, t, t+interval '5 minutes', $8, $9::jsonb " +
+          "created_at, expires_at, tool, input, outcome_code) select $4, $5, $6, $1, $2, $3, $7, t, t+interval '5 minutes', $8, $9::jsonb, $10 " +
           "from (select clock_timestamp() t) time on conflict (id) do nothing",
-          [...restrict(scope, requestId), randomUUID(), randomUUID(), digestValue, tool, input]);
+          [...restrict(scope, requestId), randomUUID(), randomUUID(), digestValue, tool, input, readDeliveryReady]);
         const row = await scopedRow(db, scope, requestId, true);
         if (!row) return reject("denied");
         if (row.digest !== digestValue || row.tool !== tool) return reject("conflict");
@@ -172,13 +171,14 @@ export function createForumControlReadLedger({ transact, lockGrant, verifyPublic
       const proof = await prove(publication, evidence, "request");
       return withGrant(expected, async (db, scope) => {
         const row = await scopedRow(db, scope, proof.requestId, true);
-        if (!row || row.request_ref !== proof.ref || row.request_expired || row.claim_stamp ||
-            row.accepted_at || row.finished_at) return reject("unavailable");
+        if (!row || row.request_ref !== proof.ref || row.request_expired || row.claim_stamp || row.outcome_code !== readDeliveryUncertain ||
+            row.accepted_at || row.finished_at || row.outcome !== null || row.request_comment_id !== null ||
+            row.receipt_comment_id !== null) return reject("unavailable");
         const request = savedRequest(row);
         const result = await db.query("update forum_control_request set accepted_at=clock_timestamp(), " +
           "request_comment_id=$5, started_at=clock_timestamp() where " + scopeSql +
-          " and id=$4 and accepted_at is null and started_at is null and expires_at>clock_timestamp() " +
-          "returning started_at::text as claim_stamp", [...restrict(scope, row.id), proof.commentId]);
+          " and id=$4 and accepted_at is null and started_at is null and outcome_code=$6 and expires_at>clock_timestamp() " +
+          "returning started_at::text as claim_stamp", [...restrict(scope, row.id), proof.commentId, readDeliveryUncertain]);
         if (result.rows.length !== 1 || !field(result.rows[0]?.claim_stamp)) return reject("unavailable");
         return { request, claim: Object.freeze({ ...meta(row), digest: row.digest, stamp: result.rows[0].claim_stamp }) };
       });
