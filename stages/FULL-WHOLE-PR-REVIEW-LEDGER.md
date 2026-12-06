@@ -43,7 +43,7 @@ P0 не содержит проверки корректности реализ�
 | P5 Inspection/preparation | CLOSED | 43/43 operations audited through inspection→native snapshot→immutable manifest→dependency/coordinate/expiry boundary; 2 current-task findings (P5-F01 whole-manifest cap defeats valid paged fixed sets; P5-F02 false create-target identity) retained for aggregate P16 |
 | P6 Canonical writes | CLOSED | 43/43 registry writes traced through prepared coordinate → fresh locked admission → canonical writer → DB effect → native History/event/notification → canonical result/receipt; web/domain parity + CAS/no-op + rollback + target/result identity complete; new P6 findings 0 |
 | P7 Task/replay/receipts | CLOSED | 20/20 orchestration/replay/result checklist closed; compound/bulk ordering, causal advancement, stable command identity, single claim, unknown/reconciliation, expiry/retention and rebound reviewed; 1 current-task runtime result-identity finding P7-F01 retained for P16 |
-| P8 Auth/OAuth/delegation | OPEN | — |
+| P8 Auth/OAuth/delegation | CLOSED | 13/13 auth/OAuth/delegation checklist closed; exact Owner/source-session/AccountState, PKCE+client/resource/scope binding, refresh/revoke, read/write scope, fresh re-admission, revoked/stale blocking, bounded same-Owner receipt rebound and secret isolation source-clean; 0 new current-task findings; live Site/production activation remains explicit Stage-6 gate |
 | P9 GitHub transport/recovery | OPEN | — |
 | P10 Schema/migrations/transactions | OPEN | — |
 | P11 Security/privacy | OPEN | — |
@@ -980,6 +980,60 @@ P7 reviews the complete current orchestration surface on exact implementation he
 5. P5-F01 remains the already-recorded preparation-capacity defect for some otherwise valid large fixed sets. P7 does not duplicate it: for a manifest that was successfully prepared, target membership/order cannot expand during execution.
 6. P7 confirmed **1 new current-task defect (P7-F01), 0 external current-Stage blockers requiring repository correction beyond that finding, and 0 future/Stage-6-only findings**.
 7. P7 has no remaining mandatory unchecked orchestration/replay/result surface. P8 may begin only after the next explicit Owner command.
+
+
+
+## 6F. P8 OAuth / session / delegation / authorization lifecycle evidence
+
+P8 reviews the complete repository/local delegation authority chain on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Head/main remained stable through closure. Current P1 requirements and current source are evidence; historical review results are not evidence.
+
+The pinned external dependency was checked against the primary upstream repository `better-auth/better-auth` at exact tag `v1.7.7`: `packages/oauth-provider/package.json`, `packages/oauth-provider/src/token.ts` and `packages/oauth-provider/src/introspect.ts`. The local package/lock graph pins `better-auth`, `@better-auth/drizzle-adapter` and `@better-auth/oauth-provider` to 1.7.7.
+
+### P8 finite 13/13 checklist
+
+| # | P8 invariant | Fresh result |
+| ---: | --- | --- |
+| 1 | Better Auth integration + compatible pin | CLEAN — application and lockfile use exact 1.7.7 core/drizzle/oauth-provider; exact upstream 1.7.7 opaque-token/session/refresh behavior was checked rather than inferred from latest docs. |
+| 2 | Exact server-bound Owner | CLEAN — authority derives only from exact `user.id === VICO_OWNER_USER_ID`; OAuth consent/code/grant paths repeat that equality. Email, GitHub identity, role and model fields cannot bind Owner. |
+| 3 | Active AccountState | CLEAN — consent, code/token issuance, live grant admission and mutation admission require the canonical active-account readers; inactive/missing account is denied. |
+| 4 | Exact source session | CLEAN — consent stores the actual Better Auth session ID as reference; grant/token rows preserve it; every Vico admission requires the same unexpired persisted session, not merely another session of the same Owner. |
+| 5 | Authorization Code + PKCE / scopes / audience / resource | CLEAN — authorization code admission requires exact client, redirect, `response_type=code`, PKCE S256, fixed scopes and exactly one configured resource. Introspection must return exact issuer/audience/client/sub/sid/Bearer/expiry/scope facts. |
+| 6 | Persisted grant/client/integration binding | CLEAN — grant persists Owner user/session, client, issuer, resource, repository and scopes; current client↔resource rows must still exist and be enabled/PKCE/consent compatible. No tool/GitHub field can choose this binding. |
+| 7 | Refresh / revoke / sign-out / replacement session | CLEAN — refresh can only mint under the original live source session and existing unrevoked grant; it cannot create/revive a grant. Explicit/provider revocation marks the Vico grant revoked. Native session deletion makes session-bound access inactive and Vico refresh fail; replacement Owner session does not inherit the old grant. |
+| 8 | Read scope vs write scope | CLEAN — read descriptors advertise/read `forum.control.read`; write descriptors advertise `forum.control.write`. Write registration, command delivery and recovery of a write command require write scope; a read-only token cannot execute write. |
+| 9 | Fresh recheck at registration / execution / status-result | CLEAN — ingress introspection resolves a current access token/grant for each request; store operations then re-lock live account/session/grant. Result/status paths re-admit after external IO before protected payload release. |
+| 10 | Revoked/stale grant blocks unfinished work | CLEAN — grant matching requires `revoked_at is null`; source session and Owner binding are rechecked under execution locks, so revocation/sign-out/Owner change blocks an unfinished request before a new domain effect. |
+| 11 | Same-Owner rebind is receipt-only | CLEAN — rebound is allowed only for a finished unexpired write receipt belonging to the same exact Owner and same client/issuer/resource/repository integration. Private artifact/unfinished execution is not recovered or restarted. |
+| 12 | Foreign user/session/audience/client/repository denied | CLEAN — every corresponding identity is exact-matched across provider claims, persisted grant and server binding; replay alias/status paths retain original Owner/session/integration identity. |
+| 13 | Token/cookie/secret isolation | CLEAN — control ingress rejects Cookie headers, parses bearer only as local admission input, uses server-side client secret only for introspection, and GitHub serialization emits only `version/kind/ref/requestId`. Production diff census found no token/cookie/secret logging or model-facing transport field. |
+
+### P8 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P8-E01 | Exact dependency | `package.json` and `pnpm-lock.yaml` pin Better Auth core, Drizzle adapter and OAuth Provider to 1.7.7; exact upstream tag source was checked. |
+| P8-E02 | Native opaque introspection | Better Auth 1.7.7 opaque access validation checks persisted access row, expiry/revocation, current client and source session and emits `iss/aud/client_id/sub/sid/exp/scope/token_type`; Vico independently validates those claims against its persisted grant. |
+| P8-E03 | Native refresh seam + Vico narrowing | Better Auth refresh preserves `authorizationCodeId` and source `sessionId` while allowing only equal/narrower scopes. Vico intercepts every token create and requires the original live session plus existing locked grant; `initial=false` cannot insert a grant. |
+| P8-E04 | Authorization-code/consent seam | Adapter writes for OAuth verification code and consent pass through Vico checks before native persistence. Code admission requires PKCE S256/exact redirect/resource/scopes/Owner/session. |
+| P8-E05 | Grant revocation seam | Native OAuth delete/revoke selectors are mapped to matching grant IDs before token evidence is removed; explicit Vico revoke marks grant plus its access/refresh family revoked in one owned transaction. |
+| P8-E06 | Request admission | `overview-ingress.server.ts` accepts no Cookie, requires bounded Bearer, performs authenticated native introspection with server-owned client credentials, then resolves the same opaque token to its persisted Vico grant. |
+| P8-E07 | Write authority | Registration asks for write scope; command execution re-locks account/session/grant with write scope before canonical writer admission. The canonical actor is `grant.userId`, never a tool-supplied or fabricated browser session actor. |
+| P8-E08 | Status/result authority | Current bearer/grant admission is repeated for status and after network IO before payload release. Current operation-specific permission is also rechecked when a write receipt is read. |
+| P8-E09 | Rebind | `withStatusRequest` permits a different live grant/session only for a finished retained write receipt when exact Owner and integration client/issuer/resource/repository match the original; it does not expose old private task data. |
+| P8-E10 | Production activation boundary | Default `workers/app.ts` production composition calls `createHyperdriveAuthRuntime` without a forum-control config and default `createApplication()` returns private/no-store 404 for control ingress. The only control-enabled composition in the changed tree is disposable/local acceptance wiring. |
+| P8-E11 | Consumer census | Fresh PR-diff census plus unchanged-main consumer search found no alternate production caller supplying `forumControlConfig` or constructing a control ingress. Existing ordinary production auth consumer remains `workers/app.ts`. |
+| P8-E12 | Secret minimization | Bearer/client secret remain request-local server values; OAuth tokens are stored hashed by the configured provider. GitHub request/receipt body is a closed opaque envelope and contains no args, actor, bearer, cookie or secret. |
+
+### P8 same-class census and qualification
+
+1. Identity substitution was checked for Owner user, source session, OAuth subject, audience/resource, client, repository/integration and replacement-session cases. No second authority source was confirmed.
+2. Lifecycle was checked across initial authorization code, refresh rotation, explicit revoke, provider replay/revoke selection, sign-out/session deletion, stale grant, changed Owner binding, ordinary result/status and same-Owner rebound.
+3. Scope was checked at model descriptor, ingress registration, delivery/execution, recovery and status/result boundaries. Read-only delegation cannot be upgraded into write.
+4. Credential exposure was checked across ingress, auth runtime, GitHub envelope/client, model-facing projections and changed production logging surfaces. No current repository leak was confirmed.
+5. `requireRegisteredClientResource` intentionally relies on the native Better Auth provider for the registered client's token-endpoint authentication method; Vico independently requires the exact persisted client/resource/redirect/PKCE/consent binding. The disposable connected fixture provisions `client_secret_post`. Production client provisioning is Stage 6, not evidence of a current repository bypass.
+6. **External Stage-6 gates remain unverified:** live ChatGPT Site/tool OAuth behavior and account permission UI; real production OAuth client/resource registration, client secret storage, deployed Owner binding and external control ingress activation. **Информация не проверена.** These are not current repository corrections because the default production composition is deliberately disabled.
+7. P8 confirmed **0 new current-task defects, 0 external current-Stage blockers requiring repository correction, and 0 future-only findings requiring work now**.
+8. P8 has no remaining mandatory accessible auth/OAuth/delegation surface. P9 may begin only after the next explicit Owner command.
 
 
 ## 7. Findings
