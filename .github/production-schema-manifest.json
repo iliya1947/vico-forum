@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0081_forum_control_stage_c",
+  "targetMigration": "0082_forum_control_ingress_budget_v1",
   "tables": {
     "account": {
       "columns": [
@@ -3853,6 +3853,42 @@
           "predicateSha256": null
         }
       ]
+    },
+    "forum_control_ingress_budget": {
+      "columns": [
+        {
+          "name": "window_day",
+          "type": "date",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "used",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": null
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_control_ingress_budget_pkey",
+          "columns": [
+            "window_day"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [],
+      "checks": [
+        {
+          "name": "forum_control_ingress_budget_used_check",
+          "columns": [
+            "used"
+          ],
+          "definitionSha256": "1c98662e166aeef1b55b1192df84a2e661133414bca4c23aadab7840b254261d"
+        }
+      ],
+      "indexes": []
     },
     "forum_control_request": {
       "columns": [

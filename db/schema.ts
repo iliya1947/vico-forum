@@ -4,6 +4,7 @@ import {
   bigint,
   boolean,
   check,
+  date,
   foreignKey,
   index,
   inet,
@@ -2430,4 +2431,12 @@ export const forumControlRequest = pgTable("forum_control_request", {
 }, (table) => [
   index("forum_control_request_expires_at_idx").on(table.expiresAt),
   index("forum_control_request_artifact_expires_idx").on(table.artifactExpiresAt),
+]);
+
+/** A positive per-day counter; absence is zero. No seed or default grants quota. */
+export const forumControlIngressBudget = pgTable("forum_control_ingress_budget", {
+  windowDay: date("window_day", { mode: "string" }).primaryKey(),
+  used: integer("used").notNull(),
+}, (table) => [
+  check("forum_control_ingress_budget_used_check", sql`${table.used} between 1 and 10000`),
 ]);
