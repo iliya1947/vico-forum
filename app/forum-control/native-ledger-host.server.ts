@@ -9,7 +9,9 @@ import { requireLockedForumControlGrant } from "./delegation-admission.server";
 import { loadForumControlGrant, requireRegisteredClientResource } from "./delegation-store.server";
 import { forumControlReadScope } from "./oauth-read-scope";
 import { createComplaintReleaseAuthorization } from "./complaint-release-authorization.server";
+import { createNativeComplaintTaskReprojector } from "./complaint-task-reprojection.server";
 
+type PinnedComplaintTaskPlanner = Parameters<typeof createNativeComplaintTaskReprojector>[0]["planner"];
 export type NativeLedgerScope = Readonly<{ grantId: string; userId: string; sessionId: string }>;
 interface NativeLedgerHostOptions {
   readonly enabled?: boolean;
@@ -18,6 +20,8 @@ interface NativeLedgerHostOptions {
   readonly binding?: ForumControlOAuthConfig;
   /** Trusted originating native authorization only; never tool or header fields. */
   readonly admittedScope?: NativeLedgerScope;
+  /** Trusted closure of the pinned pure single-Complaint planner and exact validator. */
+  readonly pinnedComplaintTaskPlanner?: PinnedComplaintTaskPlanner;
   /** Trusted fresh unconnected native Client factory. Injection is only for checks. */
   readonly createClient?: typeof createWebClient;
 }
@@ -35,6 +39,7 @@ interface OwningFrame {
   readonly client: Client;
   readonly lifecycle: AuthLifecycleTransaction;
   readonly release: ReturnType<typeof createComplaintReleaseAuthorization>;
+  readonly task?: ReturnType<typeof createNativeComplaintTaskReprojector>;
   ready: boolean;
   granted: boolean;
 }
@@ -47,10 +52,11 @@ interface OwningFrame {
  */
 export function createForumControlNativeLedgerHost({
   enabled = false, connectionString, siteOrigin, binding: config, admittedScope,
-  createClient = createWebClient,
+  createClient = createWebClient, pinnedComplaintTaskPlanner,
 }: NativeLedgerHostOptions = {}) {
   if (enabled === false) return null;
-  if (enabled !== true || typeof createClient !== "function" || !identity(connectionString) ||
+  if (enabled !== true || typeof createClient !== "function" ||
+      (pinnedComplaintTaskPlanner !== undefined && typeof pinnedComplaintTaskPlanner !== "function") || !identity(connectionString) ||
       !identity(siteOrigin) || !config || !exactScope(admittedScope)) throw new TypeError("Incomplete native ledger configuration");
   const origin = new URL(siteOrigin);
   if (origin.protocol !== "https:" || origin.origin !== siteOrigin)
@@ -85,7 +91,9 @@ export function createForumControlNativeLedgerHost({
       issued.add(client);
       const lifecycle = new AuthLifecycleTransaction(client);
       const frame: OwningFrame = { client, lifecycle, ready: false, granted: false,
-        release: createComplaintReleaseAuthorization({ client, lifecycle, binding }) };
+        release: createComplaintReleaseAuthorization({ client, lifecycle, binding }),
+        ...(pinnedComplaintTaskPlanner ? { task: createNativeComplaintTaskReprojector({ client, lifecycle,
+          ownerUserId: binding.ownerUserId, planner: pinnedComplaintTaskPlanner }) } : {}) };
       try {
         return await frames.run(frame, async () => {
           await client.connect();
@@ -126,6 +134,14 @@ export function createForumControlNativeLedgerHost({
     // This assertion concerns this host lineage only. Trusted composition must
     // not wrap external proof routines inside an unrelated DB transaction.
     assertOutsideTransaction(): boolean { return frames.getStore() === undefined; },
+
+    // Only the verified dependency coordinator may call this. Ordinary direct
+    // authorization still uses the unchanged native direct release checker.
+    async reprojectCurrent(db: Client, expected: unknown, graph: unknown): Promise<boolean> {
+      const frame = owning(db, expected);
+      if (!frame?.granted || !frame.task) return false;
+      return await frame.task(db, scope, graph) === true && owning(db, scope) === frame && frame.granted;
+    },
 
     async authorizeProjection(db: Client, expected: unknown, snapshot: unknown): Promise<boolean> {
       const frame = owning(db, expected);
