@@ -42,7 +42,7 @@ P0 не содержит проверки корректности реализ�
 | P4 Reads | CLOSED | 57/57 read tools audited end-to-end; 2 systemic current-task findings (P4-F01 semantic projection loss; P4-F02 unrecoverable Data-monitor truncation) retained for aggregate P16 |
 | P5 Inspection/preparation | CLOSED | 43/43 operations audited through inspection→native snapshot→immutable manifest→dependency/coordinate/expiry boundary; 2 current-task findings (P5-F01 whole-manifest cap defeats valid paged fixed sets; P5-F02 false create-target identity) retained for aggregate P16 |
 | P6 Canonical writes | CLOSED | 43/43 registry writes traced through prepared coordinate → fresh locked admission → canonical writer → DB effect → native History/event/notification → canonical result/receipt; web/domain parity + CAS/no-op + rollback + target/result identity complete; new P6 findings 0 |
-| P7 Task/replay/receipts | OPEN | — |
+| P7 Task/replay/receipts | CLOSED | 20/20 orchestration/replay/result checklist closed; compound/bulk ordering, causal advancement, stable command identity, single claim, unknown/reconciliation, expiry/retention and rebound reviewed; 1 current-task runtime result-identity finding P7-F01 retained for P16 |
 | P8 Auth/OAuth/delegation | OPEN | — |
 | P9 GitHub transport/recovery | OPEN | — |
 | P10 Schema/migrations/transactions | OPEN | — |
@@ -922,6 +922,66 @@ Fresh registry result: **43 operations / 43 mapped family entries / 0 missing / 
 8. P6 has no remaining mandatory unchecked canonical-write surface. P7 must independently close compound/bulk ordering, replay, receipts and reconciliation before any transition to P8.
 
 
+
+## 6E. P7 task / replay / receipts / reconciliation evidence
+
+P7 reviews the complete current orchestration surface on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Head/main remained stable through closure. Source of truth for this phase is the fresh P1 requirement inventory plus `PLAN.md` task/result semantics; historical review results are not evidence.
+
+### P7 finite 20/20 checklist
+
+| # | P7 object | Fresh result |
+| ---: | --- | --- |
+| 1 | One-step task | CLEAN — same immutable task model; one target/one step; canonical command uses the task UUID and still passes the ordinary coordinate/claim/write path. |
+| 2 | Compound success | CLEAN — later step registration requires all earlier same-target steps committed; execution derives only declared predecessor effects and then repeats fresh native admission. |
+| 3 | Compound stop-on-first-failure | CLEAN — a finished non-committed predecessor, an expired unfinished attempt, or `write-unconfirmed` makes that target stopped; later same-target registration is `skipped/previous-step-failed`. |
+| 4 | Committed partial result without rollback | CLEAN — each command has its own canonical transaction; later failure never issues compensating rollback for an already committed prefix. |
+| 5 | Bulk independent targets continue | CLEAN — previous stopped target breaks only that target's sequence; later target remains eligible. Pending work anywhere still serializes dispatch to avoid cross-target races. |
+| 6 | Compound target inside bulk | CLEAN — stop is local to that target while independent later targets remain eligible. |
+| 7 | Immutable fixed target set | CLEAN — task digest binds grant/mode/full ordered targets/steps/args/preconditions/dependencies; executable call carries only fixed coordinates. |
+| 8 | No new target after confirmation | CLEAN — no execution API accepts a replacement target/args/new step; after artifact expiry a missing coordinate cannot be reconstructed from a fresh search. |
+| 9 | Causal postcondition links | CLEAN — Forum/Help, Structure/Move, Account and Complaint reducers accept only exact committed predecessor receipts declared by `after`/created-ID links. |
+| 10 | External interference between steps | CLEAN — own proven effects advance the frozen baseline; execution then compares it with fresh native preparation under domain locks, so unrelated web/domain changes become stale/conflict rather than an implicit rebase. |
+| 11 | Durable task progress | **FAIL: P7-F01 only for model-facing target identity.** Canonical command rows durably serialize progression; actual state/order mechanics are clean. |
+| 12 | Duplicate request/delivery/command | CLEAN — request digest conflicts on changed reuse; same task coordinate owns one canonical command; later transport UUID is an alias; webhook/recovery can wake only an unstarted row and `started_at` is claimed once. |
+| 13 | Stable command identity | CLEAN — unique task coordinate retains one `commandId`; replay aliases cannot allocate another command/effect while retained. |
+| 14 | Result status set | **FAIL: P7-F01 only for target identity.** Runtime distinguishes pending/committed/not-committed/denied/conflict/stale/unavailable/outcome-unknown/skipped; status classification itself is clean. |
+| 15 | Unknown after possible commit | CLEAN — uncertain transaction acknowledgement escapes terminal receipt creation, marks only `write-unconfirmed`, and cannot be converted to rollback while commit remains possible. |
+| 16 | Receipt publication independent from domain effect | CLEAN — domain effect/native evidence/control receipt commit first; GitHub receipt publication happens afterwards and publication failure never reruns the domain command. |
+| 17 | Status lookup / rebind / recovery | **FAIL: P7-F01 only for model-facing target identity.** Status/rebound/recovery are read/wake-only and cannot execute a second committed command. |
+| 18 | Expiry + retained minimal receipt | CLEAN — delivery TTL is 5 minutes; prepared artifact 24 hours; minimal command receipt/tombstone survives until the 30-day receipt window; cleanup does not grant execution. |
+| 19 | Replay after manifest/private-detail expiry | CLEAN — finished command can be reconciled from retained minimal state; an undispatched old task cannot be resumed once its private manifest is unavailable. |
+| 20 | Reconciliation must not create second effect | CLEAN — expired started reconciliation takes the same authority/request locks and records `not-committed` only when no earlier transaction can still commit; otherwise caller keeps `outcome-unknown`. |
+
+### P7 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P7-E01 | Fixed task identity | `prepare_task` produces one digest-closed manifest. `readPreparedTask` recomputes dependency links and rejects forged order/created-ID references. |
+| P7-E02 | Coordinate ownership | Database/runtime coordinate `taskId,targetIndex,stepIndex` selects one canonical command. Same request ID with changed digest conflicts; another request ID for the same coordinate becomes an alias, not a new delivery identity. |
+| P7-E03 | Compound/bulk ordering | `orderedCommands` scans prior steps in target order. Pending blocks progression; stopped blocks only the same target; a stopped previous bulk target does not block an independent later target. |
+| P7-E04 | Causal Forum/Help | Topic/Help reducer validates exact predecessor command/request/task identity plus canonical receipt fields, tracks only proven revision/visibility/location/solution/moderation/duplicate/signal effects and rejects unexplained cross-topic/new-terminal effects. |
+| P7-E05 | Causal Structure/Move | Structure/Move reducer advances frozen versions/positions/parents only from verified receipts; unknown neighbor/destination/append effects require new preparation. |
+| P7-E06 | Causal Account | Created Role/Measure references resolve only from the matching earlier committed receipt; authorization position, registration version, target state, measure version/configuration/appeal state advance only from verified own effects. |
+| P7-E07 | Causal Complaints | Case/settings state advances only from exact verified event/result receipts; decision/appeal terminal state and notification counts remain tied to the frozen Case preparation. |
+| P7-E08 | Single durable claim | Accepted delivery may set `started_at` once. Duplicate webhook/recovery deliveries cannot claim a started or finished row again. |
+| P7-E09 | Unknown/rollback distinction | Normal domain/query failure rolls back and may produce a proven negative receipt. Lost BEGIN/COMMIT/ROLLBACK acknowledgement makes the completing connection unusable; later status cannot claim rollback unless it acquires the same locks proving the old attempt cannot still commit. |
+| P7-E10 | Receipt publication | `ensureReceiptComment` verifies/finds/publishes the same opaque receipt envelope and records the verified comment ID. No receipt-publication path invokes a domain writer. |
+| P7-E11 | Status/rebound | Status reads existing rows only. Same exact Owner/integration rebound may read a finished retained write receipt after current permission checks; it cannot read the old private manifest or restart unfinished work. |
+| P7-E12 | Recovery | Optional recovery is reserved once for an existing unstarted request after exact GitHub comment verification; lost dispatch acknowledgement consumes the reservation and cannot schedule a second recovery. |
+| P7-E13 | Expiry/retention | Unfinished write input is reduced after delivery expiry to the attempted identity plus operation-specific admission metadata needed for safe negative closure. Private artifact expires separately; final command row is retained for the receipt window. |
+| P7-E14 | Model-facing identity | **FAIL: P7-F01.** The immutable preparation contains each step's canonical target, but runtime write/task-progress states without a verified receipt do not preserve that target in the model-facing result. |
+
+### P7 same-class census
+
+1. All three task modes were checked against the same registration/claim/progress machinery: single, one-target compound and independent-target bulk.
+2. All four causal writer families were checked: Forum/Help, Structure/Move, Account and Complaints. No family-specific second-effect, live-rebase or predecessor-jump defect was confirmed.
+3. Replay was checked across same request ID, new transport request ID for the same coordinate, duplicate webhook, recovery wake-up, lost completion acknowledgement, receipt publication loss, artifact expiry and same-Owner rebound. No second domain effect path was confirmed.
+4. Every model-facing runtime state was checked for operation and target identity. `op` remains available, but **P7-F01** affects pending/unpublished/unknown and skipped progress/result paths because canonical target identity is absent until a verified receipt can be read.
+5. P5-F01 remains the already-recorded preparation-capacity defect for some otherwise valid large fixed sets. P7 does not duplicate it: for a manifest that was successfully prepared, target membership/order cannot expand during execution.
+6. P7 confirmed **1 new current-task defect (P7-F01), 0 external current-Stage blockers requiring repository correction beyond that finding, and 0 future/Stage-6-only findings**.
+7. P7 has no remaining mandatory unchecked orchestration/replay/result surface. P8 may begin only after the next explicit Owner command.
+
+
 ## 7. Findings
 
 ### P3-F01 — CURRENT-TASK DEFECT — published input schemas are broader than protocol admission
@@ -1030,6 +1090,29 @@ The incorrect target is retained in the immutable prepared step and shown to the
 
 Результатов прошлой проверки не существует; P5 findings получены только текущим first proper P5 pass.
 
+
+
+
+### P7-F01 — CURRENT-TASK DEFECT — execution progress/result loses canonical target identity before a verified receipt and for skipped steps
+
+**Class:** current #399 repository runtime/result defect; not Stage-6 groundwork and not merely the P3 output-schema finding.
+
+**Contract:** `PLAN.md` requires a write tool result to carry `op, target, status`, requires task results to be states **by targets and their steps**, and requires compound/bulk reporting to identify each target. Product scope likewise requires the Owner result to identify the target and bulk output to be per-target. Fresh requirement rows RES-013 and RES-024 encode that same current-scope requirement.
+
+**Facts:**
+
+1. The immutable preparation does contain canonical target identity in every public step: `publicStep(...).target`.
+2. As soon as a task has any canonical command row, a new `read_task_status` request becomes a `task-progress-observation` instead of returning the prepared projection.
+3. `taskProgress(...)` groups output by `targetIndex` only. Its step object contains `stepIndex`, `op`, status/code, optional `commandId`, optional verified-receipt `requestId`, and optional committed `changed`; it contains no `target {kind,id}`.
+4. A missing later step after a stopped predecessor is emitted as `skipped/previous-step-failed` without a command row or receipt. Therefore it has neither target identity nor a step `requestId` that could be followed with `read_request_status`.
+5. The direct write path has the same class of loss. `writeReply` emits target identity only when a verified receipt object is present. Pending/unpublished/outcome-unknown observations return only request/task/command/op/status/code. A same-target step rejected as `skipped` during `registerWrite` is rejected before its command row/attemptedTarget is created and also returns no target identity.
+6. Consequently, after conversation context is lost — precisely when `read_task_status` is intended to recover the old result — a partial compound/bulk task can report target indices and statuses but cannot identify the actual target for skipped/non-receipt steps. A verified committed/negative step can recover its target through its receipt, but that does not repair skipped or non-published states.
+
+**Impact:** the channel cannot always produce the required honest per-target partial/unknown/skipped report from authoritative retained state. Internal numeric coordinates are not product target identity.
+
+**Same-class scope:** affects task-progress target groups and direct non-receipt write observations across all 43 operations; most visible for `pending`, `outcome-unknown` and `skipped`. Committed or published negative receipts already carry canonical `target` / `attemptedTarget` and are not defective in this class.
+
+**Current-stage qualification:** the defect is entirely in #399 repository runtime/result projection and is reproducible without live ChatGPT/GitHub/Cloudflare activation. It is not a future-only hardening item.
 
 
 ## 8. Closure rule
