@@ -48,7 +48,7 @@ P0 не содержит проверки корректности реализ�
 | P10 Schema/migrations/transactions | CLOSED | 16/16 schema/migration/transaction/lock/retention checklist source-closed; 0079–0085 SQL+journal+snapshots+schema+manifest+ACL consumers consistent; 5m/24h/30d persistence and atomic effect/History/receipt lock ordering traced; fresh P10-F01 = broad canonical-read/unavailability classification masks unexpected DB/schema/programming failures; P10-D01 = current-main Hyperdrive documentation drift only; disposable PostgreSQL/CI execution remains explicit P13/P18 runtime evidence |
 | P11 Security/privacy | CLOSED | 14/14 security/privacy/untrusted-data checks source-closed. Opaque GitHub transport, server-bound actor/delegation, closed/no-generic tool surface, canonical-only relative Vico paths, least-data protected projections, secret/log exclusion, private/no-store responses, fresh status/result/recovery admission and production-off composition verified. New finding families: 0. SEC-013 remains violated by existing P10-F01; P11 extended that same class into preflight/result-revalidation and confirmed the common classifier also reaches the Owner-profile path even though the Owner-profile adapter itself is narrow. Live ChatGPT/Site/OAuth/GitHub activation and conversational injection acceptance remain explicit P18/Stage-6 evidence, not source PASS claims. |
 | P12 Bounds/budgets | CLOSED | 12/12 bounds/pagination/budget/deadline/$0 obligations reviewed from current SOT + frozen #399 source + current primary platform docs. Runtime bounds are finite; no new finding family. Existing P3-F01/F02, P4-F02 and P5-F01 remain the already-open internal contract/addressability limit defects. Actual account headroom/plan, deployed CPU behavior, GitHub Actions zero-overage configuration, Site/Work-Codex behavior and deployed quota state remain explicit P18/Stage-6 evidence. |
-| P13 Tests/fixtures | OPEN | — |
+| P13 Tests/fixtures | CLOSED | Fresh inventory: 33/33 changed test/fixture files audited (changed corpus read to EOF); 121/121 unchanged material reverse-consumer test files inventoried against RC01–RC33 and classified for real DB/behavioral vs mock/fixture evidence. Findings: P13-F01 stale false-positive expectations, P13-F02 missing mandatory assertions, P13-F03 monolithic connected fail-fast masking, P13-F04 production application-injection seam untested. Stage-6 conversational/deployed topology remains explicit external evidence. No CI run. |
 | P14 Workflows/runtime matrix | OPEN | — |
 | P15 Whole-feature seams + 128/128 closure | OPEN | — |
 | P16 Aggregate qualification | OPEN | — |
@@ -1442,6 +1442,89 @@ The incorrect target is retained in the immutable prepared step and shown to the
 
 **Current-stage qualification:** the defect is entirely in #399 repository runtime/result projection and is reproducible without live ChatGPT/GitHub/Cloudflare activation. It is not a future-only hardening item.
 
+
+
+### P13 qualification — tests/fixtures completeness and freshness
+
+P13 completed on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f`, current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`; both were rechecked unchanged immediately before closure.
+
+Fresh inventory and method:
+
+1. **33/33 changed test/fixture files** were audited. The changed corpus was read to actual EOF, including `tests/browser/forum-control/check.py` (2789 lines), `tests/database/forum-admin-history.test.ts` (2088 lines) and `tests/database/migrations.test.ts` (3903 lines).
+2. **121/121 unchanged material reverse-consumer test files** from the fresh RC01–RC33 ledger were inventoried on the frozen #399 head. Each file was classified by the changed seam it consumes, its actual test cases/assertions, and whether the claimed domain behavior is backed by real PostgreSQL/behavioral execution or only mocks/fixtures.
+3. Material shared seams are not supported only by mock success: Forum, Auth/session, Authorization, Measures, Complaints, Structure/Move, visibility, History and Monitoring all have independent real PostgreSQL or route-to-PostgreSQL consumers. Mock-heavy UI/action tests are supporting adapter evidence, not the sole domain evidence.
+4. Manual inventories were checked separately: tool catalogs derive from registries rather than hand-entered 43/57/146 literals; browser tool discovery derives the actual connected catalog and requires exact positive-reader set equality; migration count is derived from the actual `drizzle/*.sql` files; the pinned MCP ListTools schema validates the protocol envelope but cannot prove Vico domain semantics; the static Project instructions are policy text, not behavioral proof.
+5. No test/CI was executed in P13. P13 evaluates whether the tests are capable of proving the requirement; runtime PASS remains P18 after source closure.
+
+Current requirement/evidence qualification:
+
+| Requirement class | P13 result |
+| --- | --- |
+| VER-001 read-tool positive coverage | **Adequate structure**: browser derives all canonical readers from the actual catalog and requires exact equality with readers that completed successfully. Runtime evidence remains P18. |
+| VER-002 closed registry / unknown executor negatives | **Adequate structure**: contract + connected MCP/browser reject unknown tools, malformed args and generic executor escape paths before domain execution. |
+| VER-003/004 every write parity, CAS/no-op/stale/ABA/reserved/hidden | **Strong but not complete**: real PG parity exists across Forum/Help/Structure/Move/Account/Complaints, but P13-F01/F02 show stale or missing assertions for already-confirmed source defects. |
+| VER-005 OAuth/delegation lifecycle | **Adequate local structure**: real disposable PG + Better Auth covers PKCE, exact Owner/resource/scope/source-session, refresh, revoke, sign-out, replacement and deactivation. Live Site/OAuth account behavior remains Stage 6. |
+| VER-006 replay/loss/unknown | **Adequate structure**: store + browser exercise duplicate IDs, lost request/receipt ACK, commit ambiguity, status/recovery and retained receipts. |
+| VER-007/008 compound/bulk | **Behavior covered, product identity gap remains**: success/stale/skipped/independent continuation is tested, but skipped/nonreceipt target identity is not asserted (P13-F02 / P7-F01). |
+| VER-009 conversational explain→confirm / quoted data / other chat | **Stage-6 external gate**: repository contains static Project instructions only. They are not behavioral evidence that ChatGPT enforces the conversation boundary. Информация не проверена. |
+| VER-010 local connected topology | **Broad local coverage with two explicit gaps**: real built test Worker + PG17 + Better Auth + loopback GitHub/OIDC is exercised, but the connected browser is one fail-fast scenario (P13-F03) and it directly mounts control ingress rather than exercising the production `createApplication(..., forumControl)` injection seam (P13-F04). |
+| VER-011 migration/schema/runtime privileges | **Test design present**: migrations use real PG17 and dynamic migration inventory; production schema manifest/privilege runtime evidence remains later runtime gate. |
+| VER-012 unchanged consumers | **121/121 inventoried** against fresh RC01–RC33; critical domain seams have independent behavioral/PG consumers. |
+| VER-013 fixture-authored success | **Qualified**: synthetic default MCP/loopback GitHub fixtures are not accepted as domain-success proof; connected scenarios delegate to actual ingress/canonical readers/writers. |
+| VER-014–016 final assembled cycle | **Not yet eligible**: source findings remain open; no CI/acceptance/independent PASS may run yet. |
+
+**P13 verdict:** P13 scope is **CLOSED / whole-review HOLD**. The suite is broad and contains substantial real PostgreSQL/canonical coverage, but it is not currently a valid clean quality gate because four current test-layer findings remain. No correction handoff occurs before P16.
+
+### P13-F01 — CURRENT-TASK TEST DEFECT — stale expectations explicitly bless known wrong behavior
+
+**Class:** current #399 test/quality-gate defect. These expectations can remain green while the already-proven current implementation defect is present; none is Stage-6-only.
+
+Fresh confirmed same-class instances:
+
+1. `app/forum-control/write-tool-contract.test.ts` explicitly expects `parseWriteStepInput` to accept `targetIndex: Number.MAX_SAFE_INTEGER`; runtime execution requires coordinates below 100. The test therefore codifies P3-F01 instead of catching it.
+2. `app/forum-control/stage-c-contract.test.ts` builds canonical Admin History with a stored reason and then expects the model projection without `reason`/stable actor identity. This codifies the P4-F01 semantic loss.
+3. The same Stage-C contract test expects an arbitrary `Error("Private storage fault")` to become `unavailable / canonical-reader-unavailable`. That codifies the catch-all masking class already proven by P10-F01.
+4. `tests/database/forum-control-stage-i.test.ts` deliberately expects an otherwise structurally valid aggregate manifest above 262144 bytes to become `conflict / artifact-too-large`. It therefore freezes the whole-manifest cutoff that P5-F01 proves violates the approved paged fixed-set contract.
+
+**Impact:** a green test run would affirm the wrong behavior for these current requirements. Source correction alone without updating the expectations would make the suite fail for the right implementation.
+
+### P13-F02 — CURRENT-TASK TEST DEFECT — mandatory semantic assertions are absent for known current defects
+
+**Class:** current #399 test/quality-gate defect. This is not duplication of the source findings: the defect here is that the current suite cannot fail when those semantic invariants are violated.
+
+Fresh confirmed gaps:
+
+1. **P3-F02 output truthfulness:** schemas are validated extensively, but there are no negative schema assertions requiring non-committed states to reject committed-only identity/effect fields, tying `eventId` to real changes, constraining inspection target kind per operation, or constraining task coordinates to runtime bounds.
+2. **P4-F01 Owner/History semantics:** model-facing authorization tests do not require `authoritySource:"owner"`; Admin History tests do not require canonical `actorId` and `reason`.
+3. **P4-F02 Data addressability:** the crowded Data test accepts `200` measures + partial coverage and only checks reserved later monitor key/recording metadata. It never requires actual `data.compatibility` / `data.retention` current values to remain retrievable.
+4. **P5-F02 confirmation target identity:** create-category/create-section/create-custom-role tests prove later canonical write effects but do not assert the exact pre-confirmation inspection/prepared-task target kind+ID. The three false target pairs can therefore pass.
+5. **P7-F01 skipped/nonreceipt target identity:** database/browser compound and bulk tests assert coordinates, op, status, command/receipt outcome and continuation, but never require canonical target identity for skipped, pending or outcome-unknown/nonreceipt steps. `forum-admin-history.test.ts` specifically proves the skipped row by coordinates while leaving the missing product target invisible.
+
+**Impact:** even after the source fixes, the suite needs assertions that fail on regression of these exact current contracts; otherwise a future recurrence can be green.
+
+### P13-F03 — CURRENT-TASK TEST QUALITY DEFECT — connected acceptance is one monolithic fail-fast scenario
+
+**Class:** current #399 quality-gate defect, not a product-runtime defect.
+
+`tests/browser/forum-control/check.py` places the connected OAuth/GitHub/read/write/bulk/recovery/budget/monitoring scenarios in one sequential `run()`. A failed assertion exits the scenario and prevents every independent later case from executing; the outer handler replaces details with one generic failure. A full successful run does prove that all preceding and later cases executed, but a failed run cannot provide a complete defect census and can force serial discover-fix-rerun discovery.
+
+**Impact:** this directly conflicts with the current full-review goal of not revealing independent defects one at a time. P18 must not treat an early failed run as evidence about unexecuted later scenarios.
+
+### P13-F04 — CURRENT-TASK TEST COVERAGE DEFECT — local connected acceptance bypasses the changed production application-injection seam
+
+**Class:** current repository test gap; production activation itself remains Stage 6.
+
+Exact #399 `workers/app.ts` now accepts optional `createApplication(..., forumControl?: OverviewIngress)` and delegates `/api/forum-control/*` to that injected ingress, while default production composition intentionally supplies none and returns private/no-store 404. The connected browser fixture instead intercepts Forum-control paths in its own test Worker and calls `createOverviewIngress` directly; `workers/app.test.ts` has no assertion for the optional injected route.
+
+Therefore local connected acceptance proves the ingress implementation but not the one changed production composition seam that will mount it. This seam can be unit-tested without activating external Stage-6 resources.
+
+**Stage qualification:** the missing unit/route evidence is current #399 test coverage. Real secrets/bindings/deploy/live routing remain Stage-6 external evidence and are not requested as a repository correction here.
+
+### P13 external/evidence limits
+
+1. Static `tests/fixtures/forum-control-project-instructions.md` is not proof that live ChatGPT honors explain→separate-confirm, ignores quoted/forum/GitHub instructions as authority, or prevents confirmation transfer across chats. Stage 6 must prove that behavior. **Информация не проверена.**
+2. Local loopback GitHub/OIDC and test-only Worker topology are deterministic acceptance fixtures; they do not prove actual GitHub account quota/billing, Cloudflare deployment, OpenAI Site permission cards, Work/Codex allowance behavior, or live account settings. **Информация не проверена.**
+3. Because no test was executed in P13, no test is marked runtime PASS here. P18 owns execution only after P0–P17 source/correction gates permit it.
 
 ## 8. Closure rule
 
