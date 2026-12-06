@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P7 CLOSED / P8 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P7. P7 closed the full **20/20** compound/bulk/causal/replay/receipt/progress/expiry/reconciliation checklist. Fresh P7 finding: **P7-F01** — runtime progress/direct non-receipt results lose canonical target identity for pending/outcome-unknown/skipped states, so authoritative per-target reporting is incomplete. Stable command identity, single claim, stop-on-first-failure, independent bulk continuation, causal own-effect advancement, unknown/rollback distinction, receipt publication separation, retention and no-second-effect reconciliation otherwise source-close clean. Fresh P3-F01/F02, P4-F01/F02, P5-F01/F02 and P7-F01 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P8 CLOSED / P9 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P8. P8 closed **13/13** Auth/OAuth/delegation invariants: Better Auth/OAuth Provider exact 1.7.7 pin and exact upstream behavior, exact Owner/source-session/AccountState, PKCE/client/resource/scope binding, refresh/revoke/session replacement, read/write scope, fresh registration/execution/status-result admission, stale/revoked blocking, same-Owner receipt-only rebound and secret isolation. **0 new P8 current-task defects.** Live Site/account OAuth behavior and production client/secrets/deployed activation remain explicit Stage-6 gates: Информация не проверена. Fresh P3-F01/F02, P4-F01/F02, P5-F01/F02 and P7-F01 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P8 — полный fresh review Auth/OAuth/delegation: exact Owner, session/grant lifecycle, active-account boundaries, OAuth scope/resource/client binding, revoke/refresh/rebind и отсутствие authority bypass. Не начинать P9, пока P8 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P9 — полный fresh review GitHub transport/webhook/recovery: private envelope, HMAC/identity checks, durable acceptance, duplicate delivery, receipt reconciliation, Actions OIDC recovery, failure/loss states и отсутствие command authority из GitHub content. Не начинать P10, пока P9 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
