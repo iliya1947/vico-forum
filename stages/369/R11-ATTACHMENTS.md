@@ -25,7 +25,7 @@ Fresh reads bind all 15 exact componentless HTTP modules to source outcomes; thi
 | attachment-upload | L139/155 canonical loader/action; pending upload matrix |
 | attachment-download | L27–96 canonical read and bytes; pending representation/Range qualification |
 | api | L1–7 deliberately fixed 404 loader/action, not an application stub substitution |
-| complaint-submit | L22–81 POST-only, same-origin, bounded body, typed receipt/errors incl retry; R13 for moderator policies |
+| complaint-submit | L22–81 POST-only, same-origin, bounded body, typed receipt/errors incl retry; R12 for complaint policies |
 | complaint-activity | L7–14 mutation only, native null-body 204 |
 | complaint-appeal-context | L9–24 exact case/appeal/post scope, typed private data with direction |
 | complaint-appeal-evidence | L8+ private bytes, exact case/appeal/evidence binding |

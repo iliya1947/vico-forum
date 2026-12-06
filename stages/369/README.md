@@ -16,7 +16,7 @@
 | Найти исходные маршруты и группу R3 | [R3: полное дерево и назначения](R3-ROUTES.md) |
 | Проверить публичные, личные, Help, Editor и locale цепочки | [R10: итог](R10-RESULT.md) и [карта контролов](R10-PUBLIC.md) |
 | Вложения и native resources | [R11: итог](R11-RESULT.md) и [native resource census](R11-ATTACHMENTS.md)
-| R12: Owner/Суперадминистратор | [R12: рабочая карта](R12-OWNER.md) |
+| R12: защищённые поверхности, Админ и Owner | [R12: рабочая карта](R12-OWNER.md) |
 | Восстановить личный контекст | [Искра](../../agents/iskra.md), [Вереск](../../agents/veresk.md), [Руна](../../agents/runa.md), [Север](../../agents/sever.md), [Такт](../../agents/takt.md), [Сито](../../agents/sito.md), [Клён](../../agents/klen.md) |
 
 ## Куда писать результат
