@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0–R12 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01. STOP before R13. No whole-feature verdict yet.**
+State: **R0–R13 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01. STOP before R14. No whole-feature verdict yet.**
 
 Canonical full-review plan:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`
@@ -25,6 +25,7 @@ Canonical current evidence:
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R10.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R11.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R12.md`
+- `stages/WHOLE-FEATURE-FULL-REVIEW-R13.md`
 
 Previous B1–B13 are historical artifacts only. They are not evidence for R0–R18.
 
@@ -37,6 +38,7 @@ Current findings confirmed by the new review:
 - **R10-F01** — Forum shipped negative-state fault profile is incomplete.
 - **R11-F01** — final-consumer Object URL lifetime is incomplete for published attachment presentation and successful protected one-shot downloads.
 - **R12-F01** — protected-administration shipped negative-state profile is incomplete: AP-10 privileged restriction states are not browser-reviewable through the controller and representative typed Admin/Measures/unified-profile/Owner-lifecycle outages are absent; Complaint shipped scenarios expose only submit conflict/unavailable, not submit rate-limit or reviewer-side operation faults.
+- **R13-F01** — Owner Overview Refresh has no valid observable proof: the current P3 test clicks it and waits only for an already-idle router; P4 has no Refresh exercise.
 
 R7 PASS:
 - fixture/domain integrity, identities, reference time, pagination, overlays and transient-state boundaries rechecked.
@@ -74,8 +76,15 @@ R12:
 - shared AuthorizationUnavailable stays tracked by R10-F01; existing Owner localization unavailable is already represented;
 - Stage-6 external infrastructure remains future scope.
 
+R13:
+- fresh exact-source census: 87 route IDs, 29 action exports, 3 clientAction exports, 99 mutation variants, 21 resource-only endpoints;
+- all 86 route modules and all 138 non-test product .tsx files outside preview were scanned;
+- 29 non-action/client-side semantic control families classified, unclassified interaction sites = 0;
+- every census class has representative proof except Owner Overview Refresh;
+- R13-F01 is current-task proof coverage, not future work; same-class scan found no second idle-only direct-click gap.
+
 No correction handoff until **all R0–R18** are complete. No coordinator CI/Chromium yet.
 
-Next block after explicit developer continuation: **R13 — route/action/control census**.
+Next block after explicit developer continuation: **R14 — full audit of current tests and fixtures**.
 
 Lena STOP. Leva STOP. Ada STOP. Mark STOP.
