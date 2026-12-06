@@ -12,6 +12,7 @@ import "../styles.css";
 import "./preview.css";
 
 const buildKey = previewBuildKey();
+const slowPreviewBootMs = 30_000;
 
 type Selection = Pick<ReturnType<typeof parseP3Bootstrap>, "actor" | "scenario" | "path">;
 type ActiveLocale = { tag: string; nativeName: string };
@@ -25,6 +26,7 @@ export function Controller({ initial }: { initial: Selection }) {
   const [pathError, setPathError] = useState("");
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const ready = status === "ready";
+  const [slowBootGeneration, setSlowBootGeneration] = useState<number | null>(null);
   const [viewport, setViewport] = useState("desktop");
   const [theme, setTheme] = useState<ThemePreference>(readThemePreference);
   const frame = useRef<HTMLIFrameElement>(null);
@@ -87,12 +89,21 @@ export function Controller({ initial }: { initial: Selection }) {
     frame.current?.contentWindow?.postMessage({ type: "vico-preview-theme", theme }, location.origin);
   }, [theme]);
 
+  useEffect(() => {
+    if (status !== "loading") return;
+    // A frame that never reaches its entry script cannot post a boot failure.
+    // Offer Retry without declaring a slow, still-progressing boot failed.
+    const timer = window.setTimeout(() => setSlowBootGeneration(boot.generation), slowPreviewBootMs);
+    return () => window.clearTimeout(timer);
+  }, [boot.generation, status]);
+
   const restart = (next = selection, { clearScroll = true } = {}) => {
     // pagehide runs the old generation's cancellation/Blob/transport cleanup
     // synchronously before its document is detached, including an unfinished boot.
     const retiring = activeFrame.current;
     activeFrame.current = null;
-    retiring?.dispatchEvent(new Event("pagehide"));
+    try { retiring?.dispatchEvent(new Event("pagehide")); }
+    catch { /* A frame on an external page is no longer ours to clean up. Still remount it. */ }
     if (clearScroll) {
       // Reset and fixture selection changes start a fresh scroll lifetime.
       // Clear after pagehide so the old frame cannot synchronously resave it.
@@ -167,7 +178,11 @@ export function Controller({ initial }: { initial: Selection }) {
         </li>)}
       </ul>}
     </details>}
-    {status === "loading" && <p role="status">Loading forum…</p>}
+    {status === "loading" && (slowBootGeneration === boot.generation
+      ? <div><p role="status">The preview is taking longer than expected.</p>
+        <button type="button" onClick={() => restart(selection, { clearScroll: false })}>Retry</button>
+      </div>
+      : <p role="status">Loading forum…</p>)}
     {status === "failed" && <div role="alert">
       <span>Cannot open the preview forum.</span>{" "}
       <button type="button" onClick={() => restart(selection, { clearScroll: false })}>Retry</button>
