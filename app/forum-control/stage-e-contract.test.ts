@@ -8,6 +8,7 @@ import { isTopicFlagWriteRequest, selectPreparedTopicFlag, type TopicFlagWriteTo
 import { isStructureControlId, hasStructureControlIdentities, selectPreparedStructure, structureReceipt, advanceStructurePreparation, verifyStructureReceipt } from "./structure-command.server";
 import { selectPreparedMove, moveReceipt, verifyMoveReceipt, moveRequiresVisibility } from "./move-command.server";
 import { taskProgressPage, taskProgressPageSize } from "./task-progress.server";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import type { TaskProgress } from "./request-store.server";
 
 const taskId = "d4864c65-9aa2-41ad-8db2-dc57d6df495c";
@@ -215,7 +216,7 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     initial.preconditions.push(...Object.entries({
       candidatePostId: "answer", candidateRevisionId: "revision-answer", candidateVisibilityVersion: 0,
       candidateModeration: null, previousAnswerRevisionId: null, previousAnswerVisibilityVersion: null,
-      previousAnswerModeration: null, affectedSignalIds: '["signal"]',
+      previousAnswerModeration: null, previousAnswerModerationPosition: null, affectedSignalIds: '["signal"]',
     }).map(([name, value]) => ({ name, value })));
     const value = await manifest("single", [{ targetIndex: 0, steps: [initial] }]);
     const parsed = await readPreparedTask(value, grantId, taskId);
@@ -227,6 +228,22 @@ describe("Stage E immutable manifest and task-step coordinates", () => {
     ] }] });
     expect(selectPreparedTopicFlag(changed("candidatePostId", "other"), coordinate, "set_best_answer")).toBeNull();
     expect(selectPreparedTopicFlag(changed("affectedSignalIds", '["signal","signal"]'), coordinate, "set_best_answer")).toBeNull();
+    expect(selectPreparedTopicFlag(changed("previousAnswerModerationPosition", "5"), coordinate, "set_best_answer")).toBeNull();
+
+    const replacement = (position: string | null) => {
+      const facts: Record<string, string | number | null> = { sectionId: HELP_SOLUTIONS_SERVICE_SECTION_ID,
+        bestAnswerPostId: "former", previousAnswerRevisionId: "revision-former", previousAnswerVisibilityVersion: 1,
+        previousAnswerModeration: "outdated", previousAnswerModerationPosition: position };
+      return { ...parsed, targets: [{ targetIndex: 0, steps: [{ ...initial,
+        preconditions: initial.preconditions.map(condition => Object.hasOwn(facts, condition.name)
+          ? { ...condition, value: facts[condition.name] } : condition),
+      }] }] };
+    };
+    expect(selectPreparedTopicFlag(replacement("5"), coordinate, "set_best_answer")).toMatchObject({
+      previousAnswerModeration: "outdated", previousAnswerModerationPosition: "5",
+    });
+    expect(selectPreparedTopicFlag(replacement(null), coordinate, "set_best_answer")).toBeNull();
+    expect(selectPreparedTopicFlag(replacement("05"), coordinate, "set_best_answer")).toBeNull();
   });
 
   it("binds source-locale preparation to the exact visible revision and post identity", async () => {

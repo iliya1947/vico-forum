@@ -682,8 +682,11 @@ export class PostgresOverviewRequests {
               expected = { ...expected, candidateModeration: status };
             }
             if (expected.bestAnswerPostId === answerId && expected.previousAnswerRevisionId !== null) {
-              if (expected.previousAnswerModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
-              expected = { ...expected, previousAnswerModeration: status };
+              const position = expected.previousAnswerModerationPosition;
+              if (expected.previousAnswerModeration !== previous.status || (position !== null && position !== previous.position))
+                throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+              expected = { ...expected, previousAnswerModeration: status,
+                previousAnswerModerationPosition: position === null ? null : effect.version };
             }
           }
           moderationEffect = { ...previous, status, reason, kind: null, position: effect.version };
@@ -957,8 +960,11 @@ export class PostgresOverviewRequests {
             expected = { ...expected, candidateModeration: status };
           }
           if (expected.bestAnswerPostId === original.answerPostId && expected.previousAnswerRevisionId !== null) {
-            if (expected.previousAnswerModeration !== previous.status) throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
-            expected = { ...expected, previousAnswerModeration: status };
+            const position = expected.previousAnswerModerationPosition;
+            if (expected.previousAnswerModeration !== previous.status || (position !== null && position !== previous.position))
+              throw new TopicFlagWriteRejected("stale", "causal-moderation-baseline-unavailable");
+            expected = { ...expected, previousAnswerModeration: status,
+              previousAnswerModerationPosition: position === null ? null : receipt.version };
           }
           expected = { ...expected, affectedSignalIds: JSON.stringify(parseAffectedSignals(expected.affectedSignalIds)!.filter(id => !ids.includes(id))) };
         }

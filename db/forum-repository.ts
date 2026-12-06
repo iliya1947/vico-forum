@@ -817,6 +817,7 @@ export interface TopicSolutionPreparation extends TopicFlagPreparation {
   previousAnswerRevisionId: string | null;
   previousAnswerVisibilityVersion: number | null;
   previousAnswerModeration: string | null;
+  previousAnswerModerationPosition: string | null;
   affectedSignalIds: string;
 }
 
@@ -862,10 +863,15 @@ async function readTopicSolutionPreparation(database: SolutionRead, topicId: str
         .where(affectedSolutionSignals(topicId, topic.bestAnswerPostId, postId)).orderBy(asc(forumHelpSignals.id)).limit(101)
     : [];
   if (signals.length > 100) throw new ForumStateConflictError("affected Help signal set too large");
+  // Keep the native moderation History position, not the former reason text.
+  const previousAnswerModerationPosition = topic.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
+    postId !== null && topic.bestAnswerPostId !== null && postId !== topic.bestAnswerPostId
+    ? await readHelpModerationPosition(database, topicId, topic.bestAnswerPostId) : null;
   return { ...topic, candidatePostId: postId, candidateRevisionId: candidate?.revisionId ?? null,
     candidateVisibilityVersion: candidate?.visibilityVersion ?? null, candidateModeration: candidate?.moderation ?? null,
     previousAnswerRevisionId: previous?.revisionId ?? null, previousAnswerVisibilityVersion: previous?.visibilityVersion ?? null,
-    previousAnswerModeration: previous?.moderation ?? null, affectedSignalIds: JSON.stringify(signals.map(signal => signal.id)) };
+    previousAnswerModeration: previous?.moderation ?? null, previousAnswerModerationPosition,
+    affectedSignalIds: JSON.stringify(signals.map(signal => signal.id)) };
 }
 
 async function assertPreparedSolution(tx: SolutionRead, topicId: string, postId: string | null, prepared: PreparedSolution) {

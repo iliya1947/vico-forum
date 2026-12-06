@@ -66,7 +66,9 @@ function capture(kind: string, id: string, values: Record<string, string | numbe
 function publicStep(step: Step) {
   const { inspectionId, op, args, summary, observedAt, target, preconditions, consequences, after } = step;
   return { inspectionId, op, args, summary, observedAt, target,
-    preconditions: isAccountWriteTool(op) ? publicAccountPreconditions(step, op) : isComplaintWriteTool(op) ? publicComplaintPreconditions(step, op) : preconditions, consequences,
+    preconditions: isAccountWriteTool(op) ? publicAccountPreconditions(step, op) : isComplaintWriteTool(op) ? publicComplaintPreconditions(step, op) :
+      op === "set_best_answer" || op === "set_topic_solved"
+        ? preconditions.filter(condition => condition.name !== "previousAnswerModerationPosition") : preconditions, consequences,
     ...(after?.length ? { after } : {}) };
 }
 export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, cursorSecret: string) {
@@ -185,7 +187,7 @@ export function createPreflight(reads: ReturnType<typeof createCanonicalReads>, 
         if (state.affectedSignalIds !== "[]") consequences.push("The listed pending Help signals will become superseded.");
         if (op === "set_best_answer" && state.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
             state.bestAnswerPostId && state.bestAnswerPostId !== postId)
-          consequences.push("The previous best answer becomes outdated; the selected answer's moderation is cleared.");
+          consequences.push("The previous best answer becomes outdated; any existing outdated explanation is cleared and replaced by the system reason. The selected answer's moderation is cleared.");
         return capture("topic", topicId, { ...state }, consequences, ["topic:" + topicId,
           ...parseAffectedSignals(state.affectedSignalIds)!.map(id => "help-signal:" + id)]);
       }

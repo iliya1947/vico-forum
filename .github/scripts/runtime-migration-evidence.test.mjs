@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   assertEvidenceJournalCoverage,
   assertMigrationWorkflowRun,
+  assertReleaseMigrationFloor,
   assertRuntimeMigrationEvidence,
 } from "./runtime-migration-evidence.mjs";
 
@@ -59,6 +60,21 @@ test("rejects evidence that does not cover the required migration exactly", () =
     () => assertEvidenceJournalCoverage({ entries: [{ ...entries[0], when: 9 }, entries[1]] }, { entries }, requiredIndex),
     /differs from the current journal/,
   );
+});
+
+test("historic evidence cannot set the release migration floor", () => {
+  const updated = [...entries, { idx: 2, tag: "0002_native", when: 3 }, { idx: 3, tag: "0003_optional", when: 4 }];
+  const journal = { entries: updated };
+  assert.equal(assertRuntimeMigrationEvidence(evidence, journal), 1);
+  const floor = assertReleaseMigrationFloor(journal, "0003_optional");
+  for (const prefix of [entries, updated.slice(0, 3)]) {
+    assert.throws(() => assertEvidenceJournalCoverage({ entries: prefix }, journal, floor), /does not cover required migration 0003_optional/);
+  }
+  assertEvidenceJournalCoverage(journal, journal, floor);
+  assert.throws(() => assertEvidenceJournalCoverage({ entries: [...updated.slice(0, 3), { ...updated[3], when: 5 }] }, journal, floor), /differs from the current journal/);
+  assert.throws(() => assertReleaseMigrationFloor(journal, "0002_native"), /newest checked-in migration/);
+  assert.throws(() => assertReleaseMigrationFloor(journal, undefined), /target migration is required/);
+  assert.throws(() => assertReleaseMigrationFloor({ entries: [] }, "0003_optional"), /must contain entries/);
 });
 
 test("rejects malformed evidence and unknown required migration tags", () => {

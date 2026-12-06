@@ -2,6 +2,7 @@ import { complaintWriteTools, isComplaintWriteTool, complaintWritePermission } f
 import { accountWriteTools, isAccountWriteTool, isAuthorizationWrite } from "../../db/account-command";
 import type { TopicFlagPreparation, TopicSolutionPreparation, SourceLocalePreparation, VisibilityPreparation, HelpModerationPreparation, HelpDuplicatePreparation, HelpDuplicateOperation, HelpSignalPreparation, HelpSignalKind, HelpSignalTerminalOutcome, HelpSignalReviewEffect } from "../../db/forum-repository";
 import { isHelpSignalKind, helpSignalReviewPermission } from "../../db/forum-repository";
+import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { structureOperations, isStructureOperation } from "../../db/forum-structure";
 import { exactKeys, isTransportUuid } from "./transport-wire.server";
 import type { PreparedManifest } from "./prepared-task.server";
@@ -90,7 +91,8 @@ export function isTopicFlagWriteRequest(value: unknown): value is TopicFlagWrite
 
 const flagFields = ["topicId", "titleRevisionId", "sectionId", "visibilityVersion", "locationVersion", "isPinned", "pinPosition", "isClosed", "closureVersion", "isSolved", "bestAnswerPostId", "solutionVersion"] as const;
 const solutionFields = ["candidatePostId", "candidateRevisionId", "candidateVisibilityVersion", "candidateModeration",
-  "previousAnswerRevisionId", "previousAnswerVisibilityVersion", "previousAnswerModeration", "affectedSignalIds"] as const;
+  "previousAnswerRevisionId", "previousAnswerVisibilityVersion", "previousAnswerModeration",
+  "previousAnswerModerationPosition", "affectedSignalIds"] as const;
 const nonblank = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const decimal = (value: unknown): value is string => typeof value === "string" &&
   /^(0|[1-9][0-9]{0,18})$/.test(value) && String(BigInt(value)) === value && BigInt(value) <= 9223372036854775807n;
@@ -250,10 +252,15 @@ function flagBaseline(value: unknown, solution: boolean, locale: boolean, visibi
         (flags.bestAnswerPostId === null
           ? [fields.previousAnswerRevisionId, fields.previousAnswerVisibilityVersion, fields.previousAnswerModeration].some(v => v !== null)
           : fields.previousAnswerRevisionId === null || fields.previousAnswerVisibilityVersion === null)) return null;
+  const replacesHelpAnswer = flags.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID &&
+    fields.candidatePostId !== null && flags.bestAnswerPostId !== null && fields.candidatePostId !== flags.bestAnswerPostId;
+  const previousAnswerModerationPosition = fields.previousAnswerModerationPosition;
+  if (!decimal(previousAnswerModerationPosition) && previousAnswerModerationPosition !== null) return null;
+  if (replacesHelpAnswer !== (previousAnswerModerationPosition !== null)) return null;
   return { ...flags, candidatePostId: fields.candidatePostId, candidateRevisionId: fields.candidateRevisionId,
     candidateVisibilityVersion: fields.candidateVisibilityVersion, candidateModeration: fields.candidateModeration,
     previousAnswerRevisionId: fields.previousAnswerRevisionId, previousAnswerVisibilityVersion: fields.previousAnswerVisibilityVersion,
-    previousAnswerModeration: fields.previousAnswerModeration, affectedSignalIds: fields.affectedSignalIds };
+    previousAnswerModeration: fields.previousAnswerModeration, previousAnswerModerationPosition, affectedSignalIds: fields.affectedSignalIds };
 }
 
 export function sameTopicState(a: TopicPreparation, b: TopicPreparation): boolean {
