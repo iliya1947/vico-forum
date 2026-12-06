@@ -18,7 +18,8 @@
 | Вложения и native resources | [R11: итог](R11-RESULT.md) и [native resource census](R11-ATTACHMENTS.md)
 | R12: защищённые поверхности, Админ и Owner | [R12: итог](R12-RESULT.md) и [карта](R12-OWNER.md) |
 | Полный census маршрутов, действий и контролов | [R13: итог](R13-RESULT.md), [маршруты](R13-ROUTE-EXPORTS.md), [команды](R13-ACTIONS.md) |
-| Актуальность тестов и сценариев | [R14: рабочая карта](R14-TESTS.md) |
+| Актуальность тестов и сценариев | [R14: итог](R14-RESULT.md), [кандидаты](R14-DEPENDENCY-CENSUS.md), [обратные тесты](R14-UNCHANGED-READ-MAP.md) |
+| Production-default и обратные зависимости | [R15: рабочая карта](R15-PRODUCTION.md) |
 | Восстановить личный контекст | [Искра](../../agents/iskra.md), [Вереск](../../agents/veresk.md), [Руна](../../agents/runa.md), [Север](../../agents/sever.md), [Такт](../../agents/takt.md), [Сито](../../agents/sito.md), [Клён](../../agents/klen.md) |
 
 ## Куда писать результат
