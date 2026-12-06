@@ -90,6 +90,9 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       code: denied ? "write-admission-denied" : refused ? "request-budget-exhausted" : "transport-unavailable" };
   }
   let retriedDelivery = false, recoveryAttempted = false, receiptStatusOnly = false;
+  const isRegistrationObserved = (value: Result) =>
+    value.status === "pending" && (value.code === "registered" || value.code === "accepted");
+  let registrationObservedAt: number | null = isRegistrationObserved(outcome) ? budget.elapsed() : null;
   const shouldPoll = () => outcome.status === "pending" ||
     (receiptStatusOnly && isReceiptRecheckUnavailable(outcome.status, outcome.code));
   for (let attempt = 0; shouldPoll() && attempt < 24 && budget.remaining() > 0; attempt++) {
@@ -99,8 +102,11 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
       transport.beforePoll?.();
       const state = await budget.run(() => transport.status(canonicalId));
       const receipt = isRecord(state.receipt) ? state.receipt : null;
+      if (registrationObservedAt === null && isRegistrationObserved(state))
+        registrationObservedAt = budget.elapsed();
       receiptStatusOnly ||= write && !receipt && isReceiptRecheckUnavailable(state.status, state.code);
-      const retry = !receiptStatusOnly && !retriedDelivery && canonicalId === requestId &&
+      // Delaying the optional reserve must not open a new late redelivery path.
+      const retry = !receiptStatusOnly && !retriedDelivery && canonicalId === requestId && budget.elapsed() < 2200 &&
         outcome.code === "request-delivery-unconfirmed" && state.status === "pending" && state.code === "registered";
       // A receipt-only observation can poll, but cannot redeliver or recover.
       if (!receiptStatusOnly || state.status !== "pending" || receipt) {
@@ -111,8 +117,10 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
             status: state.status, code: state.code });
       }
       if ((receiptStatusOnly && receipt) || !shouldPoll()) return outcome;
-      if (!receiptStatusOnly && !recoveryAttempted && budget.elapsed() >= 2200 &&
-          (outcome.code === "registered" || outcome.code === "accepted")) {
+      // This conservative fixture delay is not evidence of the database grace.
+      // A failed or uncertain attempt still consumes the only local attempt.
+      if (!receiptStatusOnly && !recoveryAttempted && registrationObservedAt !== null &&
+          budget.elapsed() - registrationObservedAt >= 2200 && isRegistrationObserved(outcome)) {
         recoveryAttempted = true;
         await budget.run(() => transport.recover(canonicalId));
       }

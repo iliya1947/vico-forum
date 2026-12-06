@@ -90,14 +90,17 @@ describe("R4-03 local MCP synchronous wait budget", () => {
     transport.status.mockImplementation(async id => pending(id, "registered"));
     transport.recover.mockImplementation(() => rejectLater(6000));
     const call = callConnectedForumControl(transport, "read_category", { categoryId: "category" });
-    await vi.advanceTimersByTimeAsync(2300);
+    await vi.advanceTimersByTimeAsync(4400);
     const id = transport.request.mock.calls[0][0].requestId;
+    expect(transport.recover).not.toHaveBeenCalled();
+    const pollsBeforeReserve = transport.status.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(100);
     expect(transport.recover).toHaveBeenCalledExactlyOnceWith(id);
-    await vi.advanceTimersByTimeAsync(5700);
+    await vi.advanceTimersByTimeAsync(3500);
     expect(await call).toEqual({ ...pending(id), op: "read_category" });
-    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(3000);
     expect(transport.request).toHaveBeenCalledTimes(1);
-    expect(transport.status).toHaveBeenCalledTimes(1);
+    expect(transport.status).toHaveBeenCalledTimes(pollsBeforeReserve + 1);
     expect(transport.recover).toHaveBeenCalledTimes(1);
   });
 
