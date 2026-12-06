@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0–R17 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01; R14 PASS; R15 PASS; R16 PASS; R17 PASS. STOP before R18. No whole-feature verdict yet.**
+State: **R0–R18 COMPLETE. Coordinator source verdict HOLD on 9 current-task findings: R4-F01, R5-F01, R5-F02, R6-F01, R9-F01, R10-F01, R11-F01, R12-F01, R13-F01. Unified correction package prepared, not assigned. No whole-feature PASS yet.**
 
 Canonical full-review plan:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`
@@ -30,6 +30,7 @@ Canonical current evidence:
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R16.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R17.md`
+- `stages/WHOLE-FEATURE-FULL-REVIEW-R18.md`
 
 Previous B1–B13 are historical artifacts only. They are not evidence for R0–R18.
 
@@ -128,8 +129,17 @@ R17:
 - known breadth gaps stay under existing R6/R9/R10/R11/R12/R13 findings;
 - **R17 PASS, zero new findings**.
 
-No correction handoff until **all R0–R18** are complete. No coordinator CI/Chromium yet.
+R18:
+- historical route/export, address/navigation, HTTP/error, async-race, fixture-cardinality, mail-consumer, Blob-lifetime, test-false-positive, lifecycle-cleanup and production-default classes re-censused;
+- no new R18 finding;
+- all 295 changed files have a substantive review block;
+- requirement without owner/evidence = 0; changed file without block = 0; shared seam without reverse review = 0;
+- only visible-control proof gap is R13-F01;
+- every open finding has same-class census and Stage classification;
+- all 9 open findings are current #373 defects; unrelated current-Stage defects = 0; Stage-6/P6/final real-runtime UI acceptance remain future/separate;
+- final coordinator source verdict **HOLD on 9 findings**;
+- canonical unified package: `stages/WHOLE-FEATURE-CORRECTION-PACKAGE.md`.
 
-Next block after explicit developer continuation: **R18**.
+No coordinator CI/Chromium, independent review, merge/deploy/P6. Correction package is prepared but not assigned. No implementer READY until explicit developer continuation.
 
 Lena STOP. Leva STOP. Ada STOP. Mark STOP.
