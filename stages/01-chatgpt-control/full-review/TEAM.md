@@ -28,10 +28,22 @@
 
 | ID | Владелец | Независимый участок | Checkpoint |
 |---|---|---|---|
-| P4-FORUM | Ива | Overview and public/native Forum structure/topic/revisions (first 10 reads) | READY |
-| P4-VIS | Кира | Hidden views/attachment + Attention/security (next 8 reads) | READY |
-| P4-USERS | Марта | Eight users/profile/roles/measures and two settings reads | READY |
-| P4-CASES | Руна | All twelve Complaint reads | READY |
-| P4-MON | Тая | Seventeen History, Overview, Monitoring, Infrastructure, Owner History/Log reads | READY |
-| P4-RETAIN | Сёма | Shared cursor/limits/revalidation and retained test evidence | READY |
-| P4-CENSUS | Нора | All-57 reconciliation, substantive field loss verification, adjudicate and publish | ACTIVE |
+| P4-FORUM | Ива | Overview and public/native Forum structure/topic/revisions (first 10 reads) | VERIFIED source |
+| P4-VIS | Кира | Hidden views/attachment + Attention/security (next 8 reads) | VERIFIED source |
+| P4-USERS | Марта | Eight users/profile/roles/measures and two settings reads | VERIFIED source |
+| P4-CASES | Руна | All twelve Complaint reads | VERIFIED source |
+| P4-MON | Тая | Seventeen History, Overview, Monitoring, Infrastructure, Owner History/Log reads | VERIFIED source |
+| P4-RETAIN | Сёма | Shared cursor/limits/revalidation and retained test evidence | VERIFIED source |
+| P4-CENSUS | Нора | All-57 reconciliation, substantive field loss verification, adjudicate and publish | VERIFIED source; findings linked |
+
+# P5 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P5-FORUM | Кира | 17 Forum/Help inspection commands | READY |
+| P5-STRUCTURE | Ива | Seven structure commands plus Move | READY |
+| P5-ACCOUNT | Марта | 13 authorization/measures/lifecycle/settings inspections | READY |
+| P5-COMPLAINTS | Руна | Five Complaint inspections | READY |
+| P5-PREPARE | Тая | Shared prepare, digest, causal binding and no-effect boundaries | READY |
+| P5-EVIDENCE | Сёма | Source fixture assertions and preflight invariant coverage | READY |
+| P5-CENSUS | Нора | Independent reconciliation, findings and handoff | ACTIVE |
