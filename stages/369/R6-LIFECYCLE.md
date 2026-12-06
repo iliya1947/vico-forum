@@ -1,6 +1,6 @@
 Этот файл хранит начало R6 и текущий обязательный объём lifecycle/controller.
 
-# R6 — в работе
+# R6 — COMPLETE / HOLD (5 source findings)
 
 Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. R5 завершён со статусом HOLD, без передачи исправлений. Проверить boot/runtime ownership, fixture generation/root request context, reset/actor/scenario changes, stale state, teardown and BFCache, preview-only storage keys, Blob/shared-resource/timer/subscription cleanup и parent/child controller boundaries; сопоставить original PLAN §12 и actual code/test oracle. Перенесённый open source candidate R2/R4: scroll restoration storage key не видно в списке сброса. Проверить всю ветку, не засчитывать прежние verdict. CI/acceptance не запускать.
 
@@ -12,7 +12,7 @@ The exact [React Router 8.3.1 ScrollRestoration source](https://raw.githubuserco
 
 Criterion later: remove only preview-owned persisted scroll state at the Reset boundary after relevant old-generation writes have stopped, preserve shared controls/preferences, and verify ordinary BFCache restore still works. Audit all related storage classes together; no correction handoff before full review.
 
-Other assigned source work remains open: installation and restoration, generation/late work, controller message authority, attachment Blob lifetime, and protected stale display. R7 not started.
+Отдельные контуры сведены ниже; runtime не запускался.
 
 ### R6-F02 — исключение из XHR callback может оборвать восстановление обёрток
 
@@ -37,4 +37,4 @@ Source finding по известному sign-out, не доказанный ing
 - Draft Blob leases in `p0/attachment-urls.ts:41–113` and `forum/attachment-url.tsx:79–95` release on final consumer or dispose. Published and successful private evidence download Blob URLs remain generation-owned to avoid killing ongoing native downloads; fixture actor/bytes admission checked before allocation, private read current session checked after body. Actual revocation for issued URLs on same-frame identity/visibility transition and native save/dispose ordering stays R11/R17, not proven by normal generation cleanup.
 - Class caveat: no deployment/CI/browser/test execution; retained-flow checks use exact source/tests as planned evidence, not a prior PASS.
 
-Остаток: закончить независимое чтение request-generation/observer states и проверку cross-cutting stale handlers. До закрытия R6 не переходить к R7.
+Остаток отсутствует в рамках полного source scope; тестовые и runtime границы зафиксированы в [итоге](R6-RESULT.md). R7 начат.
