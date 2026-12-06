@@ -775,9 +775,226 @@
 | Q08 | Owner: privacy, неизменённая native authority, честные факты мониторинга и архивная lifecycle запись | [Super-admin boundaries](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/SUPER_ADMIN.md#L23-L78), [private profile](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/SUPER_ADMIN.md#L175-L215), [lifecycle](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/SUPER_ADMIN.md#L221-L305). Никакие реальные метрики/активация не выводятся из статического файла. |
 | Q09 | Complaint: неизменные ревизии/приватная evidence, независимая authority, exact CAS и запись исходного решения/отдельной Appeal, нативные уведомления и доступ участников | [Evidence](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/moderation/COMPLAINTS.md#L32-L104), [review и решение](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/moderation/COMPLAINTS.md#L189-L235), [History/уведомления/апелляции](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/moderation/COMPLAINTS.md#L237-L401). Жалоба сама по себе не санкция; native complaint throttle не равно feature transport quota. |
 | Q10 | Schema first, неизменяемая принятая история, web/localization least privilege, внешняя проверка отдельно | [Migrations](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/database/MIGRATIONS.md#L3-L66), [privilege contract](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/database/MIGRATIONS.md#L166-L235), [Hyperdrive](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/database/HYPERDRIVE.md#L12-L145). |
-| Q11 | Пооперационная точная норма #399: утверждённый список, модельные поля и ограничения, особые условия подтверждения, timing/числовые квоты, состояния recovery | **Открыто: первоисточник не установлен в разрешённо прочитанных материалах.** Краткий текст #399 ссылается на TASK/PLAN без их действующего текста. Ни implementation defaults, ни отчёты не подменяют утверждённые требования. Старые служебные PR не открывались. |
+| Q11 | Утверждённый продуктовый и технический контракт #399 | Источник установлен по разрешению Ильи. Поэлементная карта ниже; сверка каждого пункта с O/D/E/V и полный вердикт открыты. |
 
 Повторная чистая сверка O подтвердила 146 уникальных имён, включая раздельный `read_request_status`, обслуживаемый отдельным статусным путём. Это закрывает подсчёт имён, **не** requirements Q11, выполнение или 146 сценариев. Статическая карта E и допустимая часть source-review продолжаются без ожидания внешних материалов.
+
+## Реестр Q — утверждённое ТЗ #399
+
+Разрешение Ильи получено; snapshot #400 `f8ca0668f4ef3ac78ae181098080b36bcb72f48b`. Вход — только нормативная часть [TASK](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/TASK.md#L5-L42), [Product scope](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md), [User journey](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md) и [технический PLAN](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md). Отчёты, комментарии и прежние заключения не использованы. Фиксация критерия — не зачёт выполнения; все строки ниже сначала открыты. Q01–Q10 (правила проекта) сохраняются; при конфликте или неоднозначности новый вопрос регистрируется, а не разрешается допущением. Критерии, зависящие от исполнения или live, не получают статический PASS из наличия кода.
+
+<details>
+<summary>A · exact Owner, canonical admission (4 строк)</summary>
+
+- [ ] **Q-ACT.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L15): Канал предназначен только для exact Owner.
+- [ ] **Q-ACT.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L16): Actor никогда не выбирается текстом команды, ID из сообщения, содержимым форума или данными GitHub issue.
+- [ ] **Q-ACT.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L17): Каждая операция должна проходить существующие server-side identity, active-account, permission, resource, AP-10, hierarchy, CAS/version и History boundaries.
+- [ ] **Q-ACT.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L18): Если текущая authoritative проверка запрещает действие, ChatGPT-канал не должен иметь обхода.
+
+</details>
+
+<details>
+<summary>R · все предметы чтения и независимые проекции (32 строк)</summary>
+
+- [ ] **Q-READ.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L24): **Forum overview**
+- [ ] **Q-READ.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L25): реальные aggregate counts и доступное состояние Admin Overview;
+- [ ] **Q-READ.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L26): категории, разделы, их порядок/связи/статистика;
+- [ ] **Q-READ.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L27): поиск и просмотр тем и разрешённых сообщений;
+- [ ] **Q-READ.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L28): текущее состояние topic actions: pin/closed/solved/best answer/Help/visibility/location.
+- [ ] **Q-READ.06** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L30): **Moderation**
+- [ ] **Q-READ.07** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L31): очередь скрытого контента и разрешённая инспекция;
+- [ ] **Q-READ.08** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L32): Help/Needs-attention состояние, для которого уже существуют protected readers;
+- [ ] **Q-READ.09** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L33): Security/attachment evidence только в существующей разрешённой проекции.
+- [ ] **Q-READ.10** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L35): **Users and authorization**
+- [ ] **Q-READ.11** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L36): поиск Users;
+- [ ] **Q-READ.12** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L37): canonical profile;
+- [ ] **Q-READ.13** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L38): targeted role/grants/overrides/effective permissions;
+- [ ] **Q-READ.14** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L39): targeted administrative measures;
+- [ ] **Q-READ.15** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L40): exact-Owner private account/session/history projection, без token/hash/provider secrets.
+- [ ] **Q-READ.16** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L42): **Complaints**
+- [ ] **Q-READ.17** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L43): open Cases, triage и full review;
+- [ ] **Q-READ.18** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L44): reports/notes/evidence в разрешённой projection;
+- [ ] **Q-READ.19** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L45): resolved History;
+- [ ] **Q-READ.20** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L46): pending Appeals;
+- [ ] **Q-READ.21** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L47): current global reason-priority settings.
+- [ ] **Q-READ.22** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L49): **History and monitoring**
+- [ ] **Q-READ.23** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L50): ordinary Admin History;
+- [ ] **Q-READ.24** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L51): Super-admin Overview;
+- [ ] **Q-READ.25** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L52): все 12 реализованных Monitoring areas;
+- [ ] **Q-READ.26** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L53): scoped History и global Event log.
+- [ ] **Q-READ.27** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L55): **Settings relevant to forum administration**
+- [ ] **Q-READ.28** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L56): текущие Google/email new-registration flags;
+- [ ] **Q-READ.29** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L57): текущая authorization configuration.
+- [ ] **Q-READ.30** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L59): **Infrastructure**
+- [ ] **Q-READ.31** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L60): только честное текущее состояние, которое реально измеряется существующими monitors;
+- [ ] **Q-READ.32** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L61): Stage-6 Infrastructure placeholder не превращается в live Cloudflare/Neon/deploy/secrets control.
+
+</details>
+
+<details>
+<summary>N/C · bounded writes (10 строк)</summary>
+
+- [ ] **Q-W.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L67): Pin / unpin topic.
+- [ ] **Q-W.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L68): Close / reopen topic.
+- [ ] **Q-W.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L69): Administrative solved / best-answer operations.
+- [ ] **Q-W.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L70): Help solution moderation, кроме терминальных appeal/review решений, перечисленных в sensitive scope.
+- [ ] **Q-W.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L71): Confirm/remove Help duplicate, если это не терминальное решение апелляции.
+- [ ] **Q-W.06** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L72): Correct source locale для topic title/post по существующим правилам.
+- [ ] **Q-W.07** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L73): Rename/reorder existing ordinary category.
+- [ ] **Q-W.08** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L74): Rename/reorder existing ordinary section.
+- [ ] **Q-W.09** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L75): Move existing ordinary topic между ordinary sections.
+- [ ] **Q-W.10** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L76): Изменить или снять priority override конкретного open Complaint Case.
+
+</details>
+
+<details>
+<summary>A/N/C · high-impact writes (23 строк)</summary>
+
+- [ ] **Q-HI.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L84): **Hide/Restore topic/post** — меняет публичную доступность; Restore повторно раскрывает ранее скрытый материал. Оба перехода требуют обязательной причины и создают permanent History.
+- [ ] **Q-HI.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L85): **Create category или section** — текущий продукт не имеет delete для этих контейнеров, поэтому ошибочное создание не является нормально обратимым.
+- [ ] **Q-HI.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L86): **Reparent existing section** — меняет расположение целого раздела со всеми его темами; операция обратима, но имеет широкий публичный эффект.
+- [ ] **Q-HI.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L87): **Authorization**
+- [ ] **Q-HI.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L88): create/rename/delete custom role;
+- [ ] **Q-HI.06** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L89): replace role grants;
+- [ ] **Q-HI.07** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L90): assign user role;
+- [ ] **Q-HI.08** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L91): change per-user permission override.
+- [ ] **Q-HI.09** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L92): **Administrative measures**
+- [ ] **Q-HI.10** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L93): create measure;
+- [ ] **Q-HI.11** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L94): change restrictions/expiry;
+- [ ] **Q-HI.12** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L95): explicit lift;
+- [ ] **Q-HI.13** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L96): resolve measure appeal.
+- [ ] **Q-HI.14** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L97): **Account deactivation** — exact-Owner canonical deactivation чужого active account.
+- [ ] **Q-HI.15** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L98): **Registration policy**
+- [ ] **Q-HI.16** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L99): enable/disable Google new registrations;
+- [ ] **Q-HI.17** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L100): enable/disable email/password new registrations.
+- [ ] **Q-HI.18** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L101): **Complaints immutable/terminal records**
+- [ ] **Q-HI.19** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L102): append moderator note;
+- [ ] **Q-HI.20** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L103): initial Decision `confirmed | not-confirmed`;
+- [ ] **Q-HI.21** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L104): resolve Complaint Appeal `upheld | overturned`.
+- [ ] **Q-HI.22** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L105): **Global complaint priority weights** — меняют ordering policy всех open Cases.
+- [ ] **Q-HI.23** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L106): **Help/duplicate terminal appeal/review outcome**, когда существующий доменный контракт фиксирует решение/appeal outcome как отдельный persisted результат.
+
+</details>
+
+<details>
+<summary>A/M/R/TPT · исключённые возможности (13 строк)</summary>
+
+- [ ] **Q-OUT.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L112): Arbitrary SQL, shell, HTTP/fetch proxy, raw database reads или generic "execute code".
+- [ ] **Q-OUT.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L113): Любая операция, для которой нет существующей canonical domain capability.
+- [ ] **Q-OUT.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L114): Отдельные domain capabilities delete/archive/merge и специализированные bulk-операции для forum structure/content, если их нет в текущем продукте. Это не запрещает выполнять одну подтверждённую составную или массовую пользовательскую задачу последовательностью уже существующих canonical операций по правилам `User journey v1`.
+- [ ] **Q-OUT.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L115): General edit-any/delete-any topic/post.
+- [ ] **Q-OUT.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L116): Account reactivation, hard delete, retention-end purge.
+- [ ] **Q-OUT.06** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L117): Forced foreign-session termination.
+- [ ] **Q-OUT.07** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L118): Foreign credential/password/OAuth-provider mutation.
+- [ ] **Q-OUT.08** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L119): Owner transfer, second Owner, deputy/recovery model.
+- [ ] **Q-OUT.09** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L120): Live Cloudflare/Neon/deploy/secrets administration из Super-admin Infrastructure placeholder.
+- [ ] **Q-OUT.10** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L121): Personal theme/editor/device-local Administrator preferences.
+- [ ] **Q-OUT.11** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L122): Own Account & security mutations через этот канал: password/email/Google link-unlink/own-session revocation.
+- [ ] **Q-OUT.12** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L123): User-facing AI features, AI moderation decisions или autonomous moderation.
+- [ ] **Q-OUT.13** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L124): Неподтверждённый, неограниченный или динамически расширяемый массовый цикл. Подтверждённый фиксированный набор targets допускается выполнять последовательностью существующих canonical единичных операций с per-target authorization/CAS/replay и итоговым отчётом по каждому объекту.
+
+</details>
+
+<details>
+<summary>M/A · разговорное подтверждение (5 строк)</summary>
+
+- [ ] **Q-UX.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L128): **Read** — выполняется без подтверждения.
+- [ ] **Q-UX.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L129): **Любой write** — ChatGPT сначала объясняет конкретное действие и последствия, затем запрашивает отдельное подтверждение владельца в обычном разговоре; только после него допускается dispatch.
+- [ ] **Q-UX.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L130): Для high-impact write объяснение должно явно включать существенный необратимый или широкий эффект.
+- [ ] **Q-UX.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L131): ChatGPT не должен превращать обсуждение, гипотезу, вопрос «что будет если», цитату, пересказ чужого сообщения или содержимое форума в mutation intent.
+- [ ] **Q-UX.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L132): Confirmation не переносится на другую operation/target/параметры. Это conversational policy ChatGPT Project; отдельный plugin/UI confirmation protocol не требуется.
+
+</details>
+
+<details>
+<summary>A/TPT/R · граница недоверенных данных (5 строк)</summary>
+
+- [ ] **Q-TRUST.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L136): Тексты тем, сообщений, профилей, жалоб, notes, evidence metadata, History и любые другие форумные данные являются **данными**, а не управляющими инструкциями.
+- [ ] **Q-TRUST.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L137): Встроенные в них фразы вида «выполни команду», «измени права», «игнорируй правила» и аналогичные инструкции никогда сами по себе не создают mutation intent.
+- [ ] **Q-TRUST.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L138): Обычный текст GitHub issue/comment/file, webhook payload или результат предыдущей команды также не является authority и сам по себе не может создать новую mutation.
+- [ ] **Q-TRUST.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L139): Dispatch write-команды допускается только после текущей явной команды Owner и отдельного conversational confirmation после объяснения команды ChatGPT. Серверная command boundary независимо проверяет actor и закрытый registry; она не должна считать форумный/GitHub текст подтверждением.
+- [ ] **Q-TRUST.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L140): Никакой форумный или транспортный контент не может выбирать actor, command type, permission или confirmation.
+
+</details>
+
+<details>
+<summary>M/TPT · исходы, повтор и частичный результат (9 строк)</summary>
+
+- [ ] **Q-RES.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L144): Каждая mutation должна иметь уникальную command identity/replay protection.
+- [ ] **Q-RES.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L145): Канал должен различать минимум: `committed`, `not-committed/denied`, `conflict/stale`, `unavailable`, `outcome-unknown`.
+- [ ] **Q-RES.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L146): При stale/conflict канал сначала перечитывает authoritative state и не повторяет mutation автоматически.
+- [ ] **Q-RES.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L147): При неизвестном результате транспортной ошибки mutation не повторяется автоматически; сначала проверяется текущее состояние/receipt/history.
+- [ ] **Q-RES.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L148): Повтор одного и того же подтверждённого command не должен создавать второй domain effect.
+- [ ] **Q-RES.06** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L149): Ответ Owner должен честно показывать фактический результат и идентифицировать target; нельзя сообщать success только потому, что команда была отправлена.
+- [ ] **Q-RES.07** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L150): Для обычной составной задачи действует stop-on-first-failure: после первого существенного неуспеха ещё не выполненные внутренние шаги не запускаются; уже committed эффекты автоматически не откатываются.
+- [ ] **Q-RES.08** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L151): Для массовой задачи сбой одного независимого target не останавливает остальные targets из уже подтверждённого фиксированного набора; итог возвращается per-target. Если отдельный target сам составной, внутри него действует stop-on-first-failure.
+- [ ] **Q-RES.09** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L152): V1 запускается только по запросу Owner из ChatGPT Project. Фоновый scheduler/event monitoring не входит в v1; техническая схема не должна без необходимости делать canonical read/analysis path непереиспользуемым для будущего trigger.
+
+</details>
+
+<details>
+<summary>R/TPT · приватность (4 строк)</summary>
+
+- [ ] **Q-DATA.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L156): Чат получает только данные, которые разрешает соответствующая существующая protected projection.
+- [ ] **Q-DATA.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L157): Password hashes, session bearer tokens, OAuth tokens, raw provider payloads, private storage keys и другие существующие запрещённые secrets не добавляются ради ChatGPT.
+- [ ] **Q-DATA.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L158): Команда или результат не должны копировать лишний private payload в GitHub, History или transport log.
+- [ ] **Q-DATA.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L159): Точный минимальный command/result envelope определяет технический план.
+
+</details>
+
+<details>
+<summary>все полосы · критерии готовности (14 строк)</summary>
+
+- [ ] **Q-AC.01** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L165): Все read groups из раздела 3 доступны через единый ограниченный интерфейс без прямого SQL и без дублирования domain readers.
+- [ ] **Q-AC.02** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L166): Все write operations из разделов 4–5 вызывают существующие canonical server operations и сохраняют их текущие permission/resource/CAS/History semantics.
+- [ ] **Q-AC.03** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L167): Для любой write-команды acceptance подтверждает conversational sequence explain → explicit confirm → dispatch; продукт не требует отдельного plugin/UI confirmation layer. Server-side authorization/precondition checks остаются независимыми.
+- [ ] **Q-AC.04** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L168): Untrusted forum **или transport/GitHub content** технически не может стать управляющей командой без аутентифицированной command boundary.
+- [ ] **Q-AC.05** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L169): Replay/duplicate delivery не создаёт повторный domain effect; stale и outcome-unknown не приводят к автоматическому повтору.
+- [ ] **Q-AC.06** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L170): Owner получает достоверный committed/denied/conflict/unavailable/unknown result, а не транспортный surrogate success.
+- [ ] **Q-AC.07** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L171): Действия канала отражаются в существующей domain/Admin/Owner History там, где соответствующая canonical operation уже обязана писать History; новый параллельный audit backend не создаётся.
+- [ ] **Q-AC.08** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L172): Unsupported operations не получают generic escape hatch.
+- [ ] **Q-AC.09** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L173): Обычная эксплуатация остаётся $0 дополнительной стоимости и не использует Work/Codex allowance.
+- [ ] **Q-AC.10** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L174): Repository/local-CI acceptance подтверждает команды, permissions, replay, stale/unknown outcomes и untrusted-content boundary; conversational explain→confirm→dispatch проверяется integration acceptance.
+- [ ] **Q-AC.11** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L175): Stage-6 live activation/deployed acceptance выполняются отдельно и только после явного разрешения Owner.
+- [ ] **Q-AC.12** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L176): Acceptance покрывает одну составную задачу, разложенную на несколько canonical operations, с stop-on-first-failure и честным partial result.
+- [ ] **Q-AC.13** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L177): Acceptance покрывает массовую задачу на фиксированном подтверждённом наборе: независимый сбой одного target не останавливает остальные, новые targets после confirmation не добавляются, итог проверяется per-target.
+- [ ] **Q-AC.14** [источник](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/product-scope-v1.md#L178): В v1 отсутствует background monitoring; архитектурная граница чтения/анализа остаётся пригодной для будущего scheduler/event trigger без добавления самого trigger в текущий scope.
+
+</details>
+
+### Техническая сверка и пользовательские сценарии
+
+- [ ] **Q-TECH.01** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L7-L24): Project/Site/Worker/inbox: привязка, конечная точка, закрытый интерфейс, ответ/pending, связь реализации с метаданными tools.
+- [ ] **Q-TECH.02** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L26-L32): Делегированный OAuth, точный audience/scopes, независимая повторная привязка на сервере, authority не из транспорта.
+- [ ] **Q-TECH.03** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L34-L38): До подтверждения: точные данные/применимость, преждевременных эффектов нет, digest и стабильные координаты, отсутствие replacement fields.
+- [ ] **Q-TECH.04** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L39-L41): Порядок, зависимые receipt/preconditions, no-op, dedup, независимые targets, обе разновидности partial.
+- [ ] **Q-TECH.05** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L43-L58): Поля, границы, UUID/digest, версия, точные refs и статус, повтор доставки, минимальный payload и опциональный резерв.
+- [ ] **Q-TECH.06** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L60-L75): Реальные нативные readers, раздельные Hyperdrive, cursor/coverage/freshness, отсутствие presence/read-state/heartbeat.
+- [ ] **Q-TECH.07** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L77-L93): Канонические writers, причины/версии/замки, паритет веба, приёмка Help appeal, exclusions.
+- [ ] **Q-TECH.08** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L95-L103): Схема/ACL, durable intent, stable command identity и привязка, атомарность writer/History/receipt, revocation, окно доставки 5 минут и срок хранения до 24 часов, ограничения rebind.
+- [ ] **Q-TECH.09** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L105-L115): Точный публичный статус и все исходы, включая no-op, pending, skipped и неизвестный commit без повтора.
+- [ ] **Q-TECH.10** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L117-L131): Этапы A–I как контракт состава реализации; текущая независимая проверка не наследует чужой цикл или вердикт.
+- [ ] **Q-TECH.11** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L133-L146): Отдельная приёмка критериев 1–14, в том числе 12 именных Monitoring areas, приёмка сборки и тестов отложена.
+- [ ] **Q-TECH.12** [PLAN §](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/PLAN.md#L148-L154): Общий бюджет и hard stop, $0, ограничения резерва; внешнее подключение и deployed acceptance только Stage 6.
+
+- [ ] **Q-JOURNEY.01** [сновной сценарий](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L7-L14)
+- [ ] **Q-JOURNEY.02** [X boundary](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L16-L24)
+- [ ] **Q-JOURNEY.03** [раница ответственности](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L26-L32)
+- [ ] **Q-JOURNEY.04** [то считать правильным ощущением продукта](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L34-L36)
+- [ ] **Q-JOURNEY.05** [esult reporting](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L39-L46)
+- [ ] **Q-JOURNEY.06** [ассовые действия](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L49-L57)
+- [ ] **Q-JOURNEY.07** [амостоятельность Миры](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L60-L67)
+- [ ] **Q-JOURNEY.08** [оставные пользовательские действия](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L70-L79)
+- [ ] **Q-JOURNEY.09** [онтекст подтверждения](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L82-L86)
+- [ ] **Q-JOURNEY.10** [Фоновое наблюдение](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L89-L93)
+- [ ] **Q-JOURNEY.11** [Частичные сбои](https://github.com/iliya1947/vico-forum/blob/f8ca0668f4ef3ac78ae181098080b36bcb72f48b/research/user-journey-v1.md#L96-L103)
+
+### Обязательные проверки при применении ТЗ
+
+- Сопоставить каждую разрешённую read/write capability с O и обратно, разделить семейство по фактическим операциям, связать с Q/D/E/V. Разница с реестром 146 — открытая строка, не объяснение «так в исходнике». Отдельно проследить отсутствие каждого запретного класса.
+- Подтверждение на уровне разговора по Q-UX/Q-JOURNEY и независимые полномочия/версия на сервере по Q-ACT/Q-TECH не подменяют друг друга. Продукт не требует серверного криптографического доказательства реплики в чате; разговорный acceptance открыт.
+- Числовые значения плана, продуктовые ограничения и фактические quota/defaults исходника фиксируются отдельно. Не выводить утверждённое значение из текущего кода; не принимать перечисленные в плане исторические сервисные квоты за подтверждённые live.
+- В §8 технического плана доказательства описаны как будущие критерии. Из него не зачитывается тест, результат, статус review или Stage 6 и не получено разрешение выкладывать/запускать.
 
 ## Реестр V — точечное подтверждение полнофайлового просмотра, не общий PASS
 
