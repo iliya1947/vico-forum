@@ -136,10 +136,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|
-| P13-UNIT | Кира | Nine changed app/forum-control unit test files | READY |
-| P13-BROWSER | Сёма | Seven tests/browser/forum-control files | READY |
-| P13-NATIVE | Ива | Eight native DB tests: admin-history, Help Attention, post History, structure, migrations, SA02/SA07 and measure-reader | READY |
-| P13-ACCOUNT | Марта | Two Stage G Account/Parity DB files | READY |
-| P13-BRIDGE | Руна | DB OAuth and Stage H/I files | READY |
-| P13-SHARED | Тая | Six tests/fixtures files and model-template vs real assertions | READY |
-| P13-SYNTHESIS | Нора | 35-path exact reconciliation and adequacy by requirement lanes | ACTIVE |
+| P13-UNIT | Кира | Nine changed app/forum-control unit test files | VERIFIED source |
+| P13-BROWSER | Сёма | Seven tests/browser/forum-control files | VERIFIED source |
+| P13-NATIVE | Ива | Eight native DB tests: admin-history, Help Attention, post History, structure, migrations, SA02/SA07 and measure-reader | VERIFIED source |
+| P13-ACCOUNT | Марта | Two Stage G Account/Parity DB files | VERIFIED source |
+| P13-BRIDGE | Руна | DB OAuth and Stage H/I files | VERIFIED source |
+| P13-SHARED | Тая | Six tests/fixtures files and model-template vs real assertions | VERIFIED source |
+| P13-SYNTHESIS | Нора | 35-path exact reconciliation and adequacy by requirement lanes | VERIFIED source with coverage gaps |
+
+# P14 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|
+| P14-FORUM-CI | Сёма | Main CI and changed Forum Control browser workflow, exact status/override/proof | READY |
+| P14-BROWSER-A | Ива | First ten other browser workflows in Git tree path order | READY |
+| P14-BROWSER-B | Кира | Last ten other browser workflows and concrete path applicability | READY |
+| P14-PROD | Тая | Eleven production workflows and condition/exact ref; recovery workflow | READY |
+| P14-BUILD | Марта | Package/lock/TS configs/Worker build dependencies and exact source integration | READY |
+| P14-ADJACENT | Руна | Manual label broker, Codex bridge and UI preview + ACL/schema scripts | READY |
+| P14-SYNTHESIS | Нора | Exact 37 workflow matrix from YAML and 128-path static filters | ACTIVE |
