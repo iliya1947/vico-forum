@@ -21,6 +21,12 @@ import {account} from "../../db/schema";
 import {canonicalEnglishCatalog} from "../../app/localization/catalog";
 import {sourceFingerprint} from "../../app/localization/fingerprint";
 import {uiTranslationJobIdentity} from "../../app/localization/ui-translation-service";
+import {createCanonicalReads} from "../../app/forum-control/canonical-reads.server";
+import type {ForumControlGrant} from "../../app/forum-control/delegation-admission.server";
+import {forumControlScopes} from "../../app/forum-control/write-tool-contract";
+import {jsonByteLength} from "../../app/forum-control/read-projections";
+import {readResultByteLimit} from "../../app/forum-control/read-result-limits";
+import {STORAGE_SLOTS} from "../../app/observability/storage-observations";
 
 const url=process.env.DATABASE_URL;
 if(!url||!['localhost','127.0.0.1'].includes(new URL(url).hostname)||!new URL(url).pathname.endsWith('_test'))throw Error('Local disposable PG17 required');
@@ -127,4 +133,58 @@ it('does not turn a generic recorded HTTP500 into an Integration database failur
 it('does not expose extra runtime fields or unrecognized operational payload fields',async()=>{
   await c.query("insert into owner_events(id,occurred_at,source,occurrence_key,kind,monitor_key,payload) values($1,clock_timestamp(),'operation',$2,'integration.translationCall','integrations.translation',$3)",[crypto.randomUUID(),'unknown-'+crypto.randomUUID(),{schemaVersion:2,taskKind:'SA07_I_PRIVATE_KIND',error:'SA07_I_PRIVATE_ERROR',endpoint:'SA07_I_PRIVATE_URL'}]);
   const s=await reader({...runtime,...{unexpectedSecret:'SA07_I_PRIVATE_ENV'}}).readCurrent();expect(s.translation.providerExecution?.values).toEqual({payloadSchemaRecognized:false});expect(JSON.stringify(s)).not.toContain('SA07_I_PRIVATE');
+});
+
+it("projects the four typed C05 reads from native PostgreSQL observations", async () => {
+  const requester = "C05_TEST_REQUESTER_".padEnd(43, "A");
+  await c.query(`insert into locales(tag,translation_status,publication_status,direction,fallback_chain,aliases,match_tags,native_name,presentation_metadata)
+    values('fr','draft','active','ltr','{en}','{}','{}','fr','{}') on conflict(tag) do nothing`);
+  await c.query(`insert into content_translation_request_budget_counters(scope,subject_key,window_start,expires_at,used_units)
+    values ('title@v1','_global',now(),now()+interval '1 hour',9007199254740991),
+      ('title@v1',$1,now(),now()+interval '1 hour',9007199254740991)`, [requester]);
+  const callReturnedAt = new Date().toISOString();
+  await new PostgresOwnerStorageObservations(pool).record([{scope:"storage:get:returned",value:{
+    operation:"get",resultClass:"returned",category:"object-returned",phase:"rpc-return",durationMs:5,callReturnedAt,
+  }}]);
+  const stored = (await c.query<{ id: string }>("select id from owner_monitor_observations where resource_scope='storage:get:returned'")).rows[0].id;
+  const scoped = new URL(url);
+  scoped.searchParams.set("options", options);
+  const canonical = createCanonicalReads({connectionString:scoped.href,localizationConnectionString:scoped.href,
+    ownerUserId:owner,cursorSecret:"sa07-c05-test",integrationFacts:runtime});
+  const grant: ForumControlGrant = {id:crypto.randomUUID(),sessionId:crypto.randomUUID(),userId:owner,
+    clientId:"sa07-fixture",issuer:"https://fixture.invalid/auth",resource:"https://fixture.invalid/mcp",
+    repositoryId:"fixture-only",scopes:[forumControlScopes.read],revokedAt:null};
+  const read = async (tool: "read_monitor_localization" | "read_monitor_data" | "read_monitor_files" | "read_monitor_integrations",
+    source: "combined" | "web") => {
+    const output = await canonical.read(tool, {}, grant);
+    if (output.status !== "read-ok") throw new Error(`Expected native ${tool} read: ${output.status}`);
+    expect(output.result).toMatchObject({source,nextCursor:null});
+    expect(jsonByteLength(output.result)).toBeLessThanOrEqual(readResultByteLimit);
+    expect(JSON.stringify(output.result)).not.toContain(requester);
+    return output.result.projection as Record<string, unknown>;
+  };
+  const localization = await read("read_monitor_localization", "combined");
+  expect(localization).toMatchObject({area:"localization",monitors:[
+    {key:"localization.registry",source:"localization-database"}, {key:"localization.ui",source:"localization-database"},
+    {key:"localization.content",source:"web-database"}, {key:"localization.budget",source:"web-database",values:{
+      usedUnits:"18014398509481982",windowsShown:"2",windowsTruncated:false,limitsConfigured:false,
+    }},
+  ],detailCoverage:{budgetWindows:{nativeCount:2,returnedCount:2}},budgetWindows:expect.arrayContaining([
+    expect.objectContaining({pool:"requester",usedUnits:"9007199254740991",counterCount:"1"}),
+  ])});
+  expect(jsonByteLength(localization)).toBeLessThanOrEqual(48 * 1024);
+  const data = await read("read_monitor_data", "combined");
+  expect(data).toMatchObject({area:"data",deployedMigration:"unchecked"});
+  const monitors = data.monitors as Array<{key:string;checks:Array<{id:string}>}>;
+  expect(monitors.map(m=>[m.key,m.checks.length])).toEqual([["data.application",10],["data.compatibility",16],["data.retention",16]]);
+  expect(monitors[0].checks).toContainEqual(expect.objectContaining({id:"counts.accounts",source:"web-database",
+    aggregateEntries:expect.arrayContaining([expect.objectContaining({field:"user",value:"1"})])}));
+  expect(jsonByteLength(data)).toBeLessThanOrEqual(48 * 1024);
+  for (const tool of ["read_monitor_files","read_monitor_integrations"] as const) {
+    const projection = await read(tool,"web");
+    const slots = projection.storageSamples as Record<string,unknown>;
+    expect(Object.keys(slots)).toEqual([...STORAGE_SLOTS]);
+    expect(slots["storage:get:returned"]).toMatchObject({id:stored,value:{category:"object-returned",durationMs:5,callReturnedAt}});
+    expect(Object.entries(slots).filter(([slot])=>slot!=="storage:get:returned").every(([,sample])=>sample===null)).toBe(true);
+  }
 });
