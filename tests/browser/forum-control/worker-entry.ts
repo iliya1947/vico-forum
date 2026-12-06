@@ -6,7 +6,7 @@ import { createApplication } from "../../../workers/app";
 import { createHyperdriveAuthRuntime, type BetterAuthEnvironment } from "../../../app/auth/auth.server";
 import { resolveRuntimeDatabaseConnectionStrings } from "../../../workers/database-bindings";
 import { createOAuthForumControlMcpFixture } from "../../fixtures/forum-control-oauth";
-import { callConnectedForumControl, observeConnectedStatus, FixtureBudgetRefused } from "../../fixtures/forum-control-wait";
+import { callConnectedForumControl, observeConnectedStatus, fixtureTransportFailure } from "../../fixtures/forum-control-wait";
 import { config, databaseName, origin, recoveryBinding } from "./config";
 import { createGitHubInboxClient, type GitHubInboxBinding } from "../../../app/forum-control/github-transport.server";
 import { createOverviewIngress, isForumControlIngress } from "../../../app/forum-control/overview-ingress.server";
@@ -207,8 +207,7 @@ export default {
           })));
         // This in-process ingress emits 429 only at its pre-dispatch budget
         // gate. Keep it distinct from a missing response or other failure.
-        if (response.status === 429) throw new FixtureBudgetRefused();
-        if (!response.ok) throw new Error("Fixture transport denied");
+        if (!response.ok) throw fixtureTransportFailure(endpoint, body, response.status);
         const value = decodeTransportJson(await readBoundedBody(response, 131072));
         if (!isRecord(value)) throw new Error("Invalid fixture transport response");
         return value;

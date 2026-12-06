@@ -837,7 +837,7 @@ def run():
         task_state = observe_publication(token, "read_task_status", pin_page_args)
         assert task_state["requestId"] != pin_page_before["requestId"]
         assert task_state["transport"] == "published"
-        assert task_state["targets"] == [{"targetIndex": 0, "steps": [{"stepIndex": 0, "op": "pin_topic",
+        assert task_state["targets"] == [{"targetIndex": 0, "status": "completed", "steps": [{"stepIndex": 0, "op": "pin_topic",
             "commandId": receipt["commandId"], "requestId": receipt["requestId"], "status": "committed", "code": receipt["code"], "changed": True}]}]
         assert completed_tool("read_topic", topic)["result"]["projection"]["isPinned"] is True
         events = pin_events()
@@ -886,7 +886,7 @@ def run():
             combined = None
             seen = set()
             observations = set()
-            priority = {"published": 0, "unavailable": 1, "pending": 2, "outcome-unknown": 3}
+            priority = {"not-required": 0, "published": 1, "unavailable": 2, "pending": 3, "outcome-unknown": 4}
             for _ in range(100):
                 value = observe_publication(bearer or token, "read_task_status", args)
                 assert value["taskId"] == task["taskId"]
@@ -908,7 +908,7 @@ def run():
                         assert coordinate not in seen
                         seen.add(coordinate)
                         if not combined["targets"] or combined["targets"][-1]["targetIndex"] != group["targetIndex"]:
-                            combined["targets"].append({"targetIndex": group["targetIndex"], "steps": []})
+                            combined["targets"].append({"targetIndex": group["targetIndex"], "status": group["status"], "steps": []})
                         combined["targets"][-1]["steps"].append(step)
                 combined["nextCursor"] = value["nextCursor"]
                 if not value["nextCursor"]:
@@ -931,7 +931,8 @@ def run():
         with fixture_lock:
             deliveries_before_status = len(deliveries)
         mid = progress(compound)
-        assert mid["mode"] == "compound" and states(mid) == [["committed", "pending"]]
+        assert mid["mode"] == "compound" and states(mid) == [["committed", "not-dispatched"]]
+        assert mid["transport"] == "published" and mid["targets"][0]["status"] == "awaiting-dispatch"
         assert mid["targets"][0]["steps"][1]["code"] == "not-dispatched"
         with fixture_lock:
             assert len(deliveries) == deliveries_before_status
@@ -941,6 +942,7 @@ def run():
         assert call_write("unpin_topic", coords(compound, 0, 1)) == second
         full = progress(compound)
         assert full["transport"] == "published" and states(full) == [["committed", "committed"]]
+        assert full["targets"][0]["status"] == "completed"
         assert not is_pinned(a)
         assert [e["eventId"] for e in events_for(a)] == [second["eventId"], first["eventId"]]
         print("FORUM_CONTROL_BROWSER stage-e-causal-compound", flush=True)
@@ -968,6 +970,7 @@ def run():
         summary = progress(bulk)
         assert summary["mode"] == "bulk" and summary["transport"] == "published"
         assert states(summary) == [["committed", "stale", "skipped"], ["committed"]]
+        assert [group["status"] for group in summary["targets"]] == ["partial", "completed"]
         assert summary["targets"][0]["steps"][0]["commandId"] == kept["commandId"]
         assert summary["targets"][0]["steps"][2]["code"] == "previous-step-failed"
         assert summary["targets"][1]["steps"][0]["commandId"] == independent["commandId"]

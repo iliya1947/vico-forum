@@ -5,6 +5,7 @@ import { adminOverviewDescriptor } from "./overview-tool-contract";
 import { projectionSchema, readProjections } from "./read-projections";
 import type { WriteToolName } from "./write-tool-contract";
 import type { ReadToolName } from "./read-tool-contract";
+import { targetProgressStatuses, taskPageTransportStatuses, taskStepProgressStatuses } from "./task-progress-status";
 
 const pagedComplaints = new Set<ReadToolName>([
   "list_complaint_cases", "list_resolved_complaints", "read_complaint_history", "list_pending_complaint_appeals",
@@ -28,6 +29,7 @@ const code = { type: "string", minLength: 1, maxLength: 128 } as const;
 const cursor = { anyOf: [{ type: "string", minLength: 1, maxLength: 8192 }, { type: "null" }] } as const;
 const mode = { enum: ["single", "compound", "bulk"] } as const;
 const transport = { enum: ["pending", "published", "unavailable", "outcome-unknown"] } as const;
+const taskPageTransport = { enum: taskPageTransportStatuses } as const;
 
 const preparedTarget = {
   type: "object", additionalProperties: false,
@@ -63,7 +65,7 @@ const stepStatus = {
   type: "object", additionalProperties: false,
   properties: {
     stepIndex: index, op: { enum: writeToolNames },
-    status: { enum: ["pending", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown", "skipped"] },
+    status: { enum: taskStepProgressStatuses },
     code, commandId: uuid, requestId: uuid, changed: { type: "boolean" },
   },
   required: ["stepIndex", "op", "status", "code"],
@@ -71,17 +73,23 @@ const stepStatus = {
     if: { properties: { status: { const: "committed" } } },
     then: { required: ["commandId", "requestId", "changed"] },
     else: { not: { required: ["changed"] } },
+  }, {
+    if: { properties: { status: { const: "not-dispatched" } } },
+    then: { properties: { code: { const: "not-dispatched" } },
+      not: { anyOf: [{ required: ["commandId"] }, { required: ["requestId"] }] } },
+    else: { properties: { code: { not: { const: "not-dispatched" } } } },
   }],
 } as const;
 
 const taskStatus = {
   type: "object", additionalProperties: false,
   properties: {
-    requestId: uuid, taskId: uuid, mode, transport, coverage: { const: "receipts-only" },
+    requestId: uuid, taskId: uuid, mode, transport: taskPageTransport, coverage: { const: "receipts-only" },
     targets: { type: "array", maxItems: 100, items: {
       type: "object", additionalProperties: false,
-      properties: { targetIndex: index, steps: { type: "array", maxItems: 100, items: stepStatus } },
-      required: ["targetIndex", "steps"],
+      properties: { targetIndex: index, status: { enum: targetProgressStatuses },
+        steps: { type: "array", maxItems: 100, items: stepStatus } },
+      required: ["targetIndex", "status", "steps"],
     } },
     nextCursor: cursor,
   },
@@ -91,7 +99,7 @@ const taskStatus = {
 const requestStatus = {
   type: "object", additionalProperties: false,
   properties: {
-    requestId: uuid, transport,
+    requestId: uuid, transport: taskPageTransport,
     status: { enum: ["read-ok", "pending", "committed", "not-committed", "denied", "conflict", "stale", "unavailable", "outcome-unknown", "skipped"] },
     code,
     taskProgress: taskStatus,
@@ -103,7 +111,7 @@ const requestStatus = {
     if: { required: ["taskProgress"] },
     then: { properties: { status: { const: "read-ok" }, code: { const: "task-progress" } },
       not: { required: ["receipt"] } },
-    else: { if: { properties: { status: { const: "read-ok" } } },
+    else: { properties: { transport }, if: { properties: { status: { const: "read-ok" } } },
       then: { required: ["receipt"], properties: { transport: { const: "published" } } } },
   }, {
     // Only an actually published write receipt can require attemptedTarget.
@@ -132,7 +140,7 @@ export const requestStatusDescriptor = {
 } as const;
 export const taskStatusDescriptor = {
   name: "read_task_status",
-  description: "Read the existing immutable preparation, including further pages, or ordered execution progress and permitted retained receipts. Follow nextCursor for remaining steps; transport describes the returned page. The page requestId identifies this read observation; use read_request_status with that ID to recover the page. Use a verified step's requestId with read_request_status for its permitted canonical target (attemptedTarget for a negative receipt) and receipt. A receipts-only result does not describe the whole original task. Never execute, retry or add a step.",
+  description: "Read the existing immutable preparation, including further pages, or ordered execution progress and permitted retained receipts. Follow nextCursor for remaining steps. Target status is partial if split across pages or only retained receipts are visible; it never infers unseen outcomes. Transport describes this page and is not-required when it contains only undispatched or skipped steps. The page requestId identifies this read observation; use read_request_status with that ID to recover the page. Use a verified step's requestId with read_request_status for its permitted canonical target (attemptedTarget for a negative receipt) and receipt. A receipts-only result does not describe the whole original task. Never execute, retry or add a step.",
   inputSchema: taskStatusInputSchema, outputSchema: { type: "object", anyOf: [preparation, taskStatus] },
   ...readToolSecurity,
 } as const;

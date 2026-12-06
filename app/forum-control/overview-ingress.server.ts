@@ -16,6 +16,7 @@ import { decodeTransportJson, exactKeys, InvalidTransportInput, isJsonPost, isTr
 import { forumControlScopes } from "./write-tool-contract";
 import { isTopicFlagWriteRequest, type TopicFlagWriteRequest } from "./pin-command.server";
 import { taskProgressPage } from "./task-progress.server";
+import { describeTargetProgress, observeTaskPageTransport, type TaskStepObservation } from "./task-progress-status";
 import { createTransportDiagnostics, transportHttpFailure, transportResultFailure, type TransportDiagnosticSink,
   type TransportFailure, type TransportPhase } from "./transport-telemetry.server";
 
@@ -209,14 +210,19 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       if (error instanceof InvalidTransportInput) throw new TopicFlagWriteRejected("conflict", "invalid-task-cursor");
       throw error;
     });
-    const targets: { targetIndex: number; steps: Record<string, unknown>[] }[] = [];
-    let transport: "published" | "pending" | "unavailable" | "outcome-unknown" = "published";
+    const targets: { targetIndex: number; steps: (Record<string, unknown> & TaskStepObservation)[] }[] = [];
+    const observations: TaskStepObservation[] = [];
+    const targetStepCounts = new Map<number, number>();
+    // Count off-page coordinates, never their outcomes.
+    for (const step of progress.steps)
+      targetStepCounts.set(step.targetIndex, (targetStepCounts.get(step.targetIndex) ?? 0) + 1);
     let phaseFailure: string | undefined;
     for (const step of page.steps) {
-      const state: WriteObservation = step.row
+      const state: WriteObservation | { status: "not-dispatched"; code: "not-dispatched"; receipt?: never } = step.row
         ? await observeWrite(request, step.row, grant, forumControlScopes.read)
         : step.skipped ? { status: "skipped", code: "previous-step-failed" }
-          : { status: "pending", code: "not-dispatched" };
+          : { status: "not-dispatched", code: "not-dispatched" };
+      observations.push(state);
       if (!phaseFailure && transportResultFailure(state.code)) phaseFailure = state.code;
       let group = targets.at(-1);
       if (!group || group.targetIndex !== step.targetIndex) {
@@ -228,12 +234,8 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
         ...(state.receipt ? { requestId: state.receipt.requestId } : {}),
         status: state.status, code: state.code,
         ...(state.status === "committed" && state.receipt ? { changed: state.receipt.changed } : {}) });
-      if (state.status === "outcome-unknown") transport = "outcome-unknown";
-      else if (transport !== "outcome-unknown") {
-        if (state.status === "pending") transport = "pending";
-        else if (transport !== "pending" && !state.receipt && state.status !== "skipped") transport = "unavailable";
-      }
     }
+    const transport = observeTaskPageTransport(observations);
     // Recheck current admission after network IO; if the manifest/grant
     // expired or changed during observation, do not issue the old page.
     const current = await admit(request);
@@ -251,7 +253,9 @@ export function createOverviewIngress(config: OverviewIngressConfig): OverviewIn
       return reply(observationId, "unavailable", "task-observation-unavailable", statusOnly, undefined, "read_task_status");
     const value = { requestId: observationId, taskId: progress.taskId, mode: progress.mode, transport,
       ...(progress.coverage === "receipts-only" && progress.mode !== "single" ? { coverage: progress.coverage } : {}),
-      targets, nextCursor: page.nextCursor };
+      targets: targets.map(group => ({ ...group,
+        status: describeTargetProgress(progress.coverage, targetStepCounts.get(group.targetIndex) ?? 0, group.steps),
+      })), nextCursor: page.nextCursor };
     const response = Response.json(statusOnly ? { requestId: observationId, status: "read-ok", code: "task-progress",
       transport, taskProgress: value } : value, { headers });
     return phaseFailure ? protocolResponse(response, phaseFailure) : response;

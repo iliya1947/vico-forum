@@ -1,7 +1,17 @@
-import { isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
+import { isTopicFlagWriteRequest, isTopicFlagWriteTool } from "../../app/forum-control/pin-command.server";
 import { inspectionOperation, isRecord } from "../../app/forum-control/transport-wire.server";
 
 export class FixtureBudgetRefused extends Error {}
+class FixtureInitialWriteAdmissionDenied extends Error {}
+
+export function fixtureTransportFailure(endpoint: "request" | "status", body: unknown, status: number): Error {
+  if (status === 429) return new FixtureBudgetRefused();
+  // Only a local initial write with an actual 401 proves this attempt was denied.
+  // Read or status failures do not establish a prior command outcome.
+  if (status === 401 && endpoint === "request" && isTopicFlagWriteRequest(body))
+    return new FixtureInitialWriteAdmissionDenied();
+  return new Error("Fixture transport denied");
+}
 class WaitDeadlineExceeded extends Error {}
 
 export const mcpWaitMs = 8000;
@@ -65,15 +75,18 @@ export async function callConnectedForumControl(transport: FixtureTransport, too
   const write = isTopicFlagWriteTool(tool);
   const operation = tool === "prepare_task" || tool === "read_task_status" ? {} : { op: inspectionOperation(tool) ?? tool };
   let outcome: Result;
+  let receivedInitialResponse = false;
   try {
     outcome = await budget.run(() => transport.request(input));
+    receivedInitialResponse = true;
     transport.afterInitial?.();
   } catch (error) {
     const refused = error instanceof FixtureBudgetRefused;
+    const denied = write && !receivedInitialResponse && error instanceof FixtureInitialWriteAdmissionDenied;
     if (write && (!isRecord(args) || typeof args.taskId !== "string")) throw new Error("Missing write task identity", { cause: error });
     return { requestId, ...operation, ...(write && isRecord(args) ? { taskId: args.taskId } : {}),
-      status: refused ? "unavailable" : "outcome-unknown",
-      code: refused ? "request-budget-exhausted" : "transport-unavailable" };
+      status: denied ? "denied" : refused ? "unavailable" : "outcome-unknown",
+      code: denied ? "write-admission-denied" : refused ? "request-budget-exhausted" : "transport-unavailable" };
   }
   let retriedDelivery = false, recoveryAttempted = false;
   for (let attempt = 0; outcome.status === "pending" && attempt < 24 && budget.remaining() > 0; attempt++) {

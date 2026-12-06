@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callConnectedForumControl, observeConnectedStatus, FixtureBudgetRefused, mcpWaitMs, type FixtureTransport } from "./forum-control-wait";
+import { callConnectedForumControl, observeConnectedStatus, fixtureTransportFailure, FixtureBudgetRefused, mcpWaitMs, type FixtureTransport } from "./forum-control-wait";
 
 const taskId = "e8a018dd-8428-45d0-8a39-95a2f9bbab01";
 const commandId = "fa3fe70d-71ce-4eaa-947f-056680735937";
@@ -153,6 +153,50 @@ describe("R4-03 local MCP synchronous wait budget", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("reports a proven initial write 401 as admission denied without a command receipt", async () => {
+    const transport = fixture();
+    transport.request.mockImplementation(async input => { throw fixtureTransportFailure("request", input, 401); });
+    expect(await callConnectedForumControl(transport, "pin_topic", step)).toEqual({
+      requestId: transport.request.mock.calls[0][0].requestId, taskId, op: "pin_topic",
+      status: "denied", code: "write-admission-denied",
+    });
+    expect(transport.request).toHaveBeenCalledTimes(1);
+    expect(transport.status).not.toHaveBeenCalled();
+    expect(transport.recover).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("does not turn an upstream failure, read 401, or lost response into a write admission denial", async () => {
+    const unavailable = fixture();
+    unavailable.request.mockImplementation(async input => { throw fixtureTransportFailure("request", input, 503); });
+    expect(await callConnectedForumControl(unavailable, "pin_topic", step)).toMatchObject({
+      status: "outcome-unknown", code: "transport-unavailable",
+    });
+    const read = fixture();
+    read.request.mockImplementation(async input => { throw fixtureTransportFailure("request", input, 401); });
+    expect(await callConnectedForumControl(read, "read_admin_overview", {})).toMatchObject({
+      status: "outcome-unknown", code: "transport-unavailable",
+    });
+    const lost = fixture();
+    const result = await callConnectedForumControl({ ...lost, afterInitial() {
+      throw fixtureTransportFailure("request", lost.request.mock.calls[0][0], 401);
+    } }, "pin_topic", step);
+    expect(result).toMatchObject({ status: "outcome-unknown", code: "transport-unavailable" });
+    for (const transport of [unavailable, read, lost]) {
+      expect(transport.status).not.toHaveBeenCalled();
+      expect(transport.recover).not.toHaveBeenCalled();
+    }
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("keeps standalone status 401 as an observation failure", async () => {
+    const transport = fixture();
+    transport.status.mockImplementation(async () => { throw fixtureTransportFailure("status", { requestId: taskId }, 401); });
+    await expect(observeConnectedStatus(transport, taskId)).rejects.toThrow("Fixture transport denied");
+    expect(transport.request).not.toHaveBeenCalled();
+    expect(transport.recover).not.toHaveBeenCalled();
+  });
+
   it("retains the existing initial loss and poll failure semantics for reads", async () => {
     const initial = fixture();
     const lost = await callConnectedForumControl({ ...initial, afterInitial() { throw new Error("Initial response lost"); } }, "prepare_task", {});
@@ -170,7 +214,7 @@ describe("R4-03 local MCP synchronous wait budget", () => {
   it("returns a task-progress page without interpreting its per-step pending transport as a new delivery", async () => {
     const transport = fixture();
     const page = (requestId: string) => ({ requestId, taskId, mode: "single", transport: "pending",
-      targets: [{ targetIndex: 0, steps: [{ stepIndex: 0, op: "pin_topic", status: "pending", code: "registered" }] }], nextCursor: null });
+      targets: [{ targetIndex: 0, status: "pending", steps: [{ stepIndex: 0, op: "pin_topic", status: "pending", code: "registered" }] }], nextCursor: null });
     transport.request.mockImplementation(async input => page(input.requestId));
     expect(await callConnectedForumControl(transport, "read_task_status", { taskId })).toEqual(page(transport.request.mock.calls[0][0].requestId));
     expect(transport.status).not.toHaveBeenCalled();
