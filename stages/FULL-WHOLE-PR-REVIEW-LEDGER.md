@@ -51,7 +51,7 @@ P0 не содержит проверки корректности реализ�
 | P13 Tests/fixtures | CLOSED | Fresh inventory: 33/33 changed test/fixture files audited (changed corpus read to EOF); 121/121 unchanged material reverse-consumer test files inventoried against RC01–RC33 and classified for real DB/behavioral vs mock/fixture evidence. Findings: P13-F01 stale false-positive expectations, P13-F02 missing mandatory assertions, P13-F03 monolithic connected fail-fast masking, P13-F04 production application-injection seam untested. Stage-6 conversational/deployed topology remains explicit external evidence. No CI run. |
 | P14 Workflows/runtime matrix | CLOSED | Fresh census: 37/37 repository workflows classified. P18 finite repository/local runtime set = main CI + 21 path-applicable acceptance workflows; 1 label-controller and 14 non-P18/Stage-6 or unrelated workflows excluded. Exact-head launch route established for every gate. Finding P14-F01: label-triggered CI + 17 applicable acceptance workflows default-checkout the PR merge ref, not #399 exact head; exact-head fallback exists via workflow_dispatch for CI and those 17 existing workflows, while 4 acceptance workflows explicitly checkout PR head under run:acceptance. No workflow executed. |
 | P15 Whole-feature seams + 128/128 closure | CLOSED | 128/128 exact-head files re-read to EOF; 337/337 requirements classified; 33/33 reverse-consumer groups closed with 46 unchanged non-test code/workflow consumers re-read on current main plus P13's 121/121 material test consumers; 13/13 cross-boundary seams closed; merge-base→main drift is 37 commits touching only AGENTS.md and AGENT_LOGIC_ERRORS.md; new P15 finding classes 0; existing P3–P14 findings retained for P16. |
-| P16 Aggregate qualification | OPEN | — |
+| P16 Aggregate qualification | CLOSED | Fresh P3–P15 set fully requalified against current TASK/PLAN/product journey/current main SOT and frozen #399 source. Aggregate freeze: 12 current-task finding IDs (8 product/runtime roots + 4 test/quality), 1 external current-stage process constraint P14-F01, 0 future/Stage-6 correction findings; P10-D01 remains separate docs drift. One correction package: `stages/FULL-WHOLE-PR-CORRECTION-1.md`. No historical review verdict used as evidence; no implementation/CI/acceptance action. |
 | P17 Correction verification | OPEN | — |
 | P18 Independent + CI + acceptance | OPEN | — |
 
@@ -1661,6 +1661,59 @@ P15 completed on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` an
 ### P15 verdict
 
 **P15 = CLOSED / whole-review HOLD.** Coverage completeness is now finite and explicit: 128/128 changed paths, 337/337 requirement dispositions, 33/33 reverse-consumer groups, 19/19 functional chains and 13/13 cross-boundary seams. The open fresh findings are unchanged from P3–P14. No correction package, independent review, CI or acceptance is authorized before P16.
+
+## 7B. P16 aggregate qualification / finding freeze
+
+P16 completed on frozen #399 exact `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Both refs were rechecked unchanged before qualification. Current `AGENTS.md`, service `RULES.md/TASK.md/PLAN.md/DECISIONS.md`, `PROJECT.md`, `PROJECT_STATE.md`, `ROADMAP.md`, approved product scope/user journey and fresh P3–P15 evidence were used. Historical review/finding/correction verdicts were not used as evidence.
+
+### Aggregate freeze
+
+- **12 current-task finding IDs**: P3-F01, P3-F02, P4-F01, P4-F02, P5-F01, P5-F02, P7-F01, P10-F01, P13-F01, P13-F02, P13-F03, P13-F04.
+- Of those, **8 are product/runtime root defects**: P3-F01/F02, P4-F01/F02, P5-F01/F02, P7-F01, P10-F01.
+- **P13-F01/F02 are current test-layer companions**, not new product roots: stale expectations and missing assertions would otherwise allow the eight source/runtime classes to regress or make a correct source fix fail for the wrong expectation.
+- **P13-F03/F04 are independent current quality/coverage defects** in the #399 acceptance/test surface.
+- **P14-F01 is one external current-stage process constraint**, not a #399 correction: the ordinary label route is not exact-head evidence for CI + 17 acceptance workflows, but an exact-head P18 route already exists.
+- **Future/Stage-6 correction findings: 0.** Live Site/Project/OAuth/account-permission/deployed GitHub/Cloudflare/DB state remains explicit external Stage-6 evidence, not a repository correction.
+- **P10-D01 is documentation drift**, not a #399 implementation finding; transaction-level advisory-lock usage remains valid under the current reviewed platform behavior.
+
+### Per-finding qualification
+
+| Finding | P16 class | Final qualification |
+| --- | --- | --- |
+| P3-F01 | product/protocol | **CURRENT-TASK / CORRECT** — model-facing input schemas admit shapes/coordinates that current runtime deterministically rejects. The defect is reproducible entirely in #399 and contradicts the closed-tool contract. |
+| P3-F02 | product/protocol | **CURRENT-TASK / CORRECT** — output schemas admit impossible/misleading identity/effect/bound states. Runtime currently emits narrower states, so this is schema truthfulness rather than P7 runtime identity. |
+| P4-F01 | product/read projection | **CURRENT-TASK / CORRECT** — `authoritySource` exists in the native authorization result but the closed `read_user_authorization` projection omits it; `read_admin_history` projection independently omits native stable `actorId` and stored `reason`. These are required protected semantics, not Stage-6 data. |
+| P4-F02 | product/read addressability | **CURRENT-TASK / CORRECT** — current Super-admin SOT explicitly names real `data.application`, `data.compatibility`, `data.retention` state and unchecked/coverage boundaries. The generic 200-scalar flattening limit has no continuation and can make required later current state permanently unreachable. |
+| P5-F01 | product/task preparation | **CURRENT-TASK / CORRECT** — a valid fixed set can satisfy advertised per-operation/page/count bounds yet fail solely on the uncoupled whole-manifest artifact cap. This contradicts the accepted one-manifest paged fixed-set contract. |
+| P5-F02 | product/pre-confirmation identity | **CURRENT-TASK / CORRECT** — create Category/Section/Role inspections label collection/parent/slug selectors as if they were IDs of resources that do not yet exist. The write protocol itself already has the correct intended-subject kinds. |
+| P7-F01 | product/runtime result | **CURRENT-TASK / CORRECT** — pending/outcome-unknown/skipped progress can lose canonical target identity, so retained status cannot always produce required per-target reporting after conversational context is absent. Distinct from P3-F02 schema looseness. |
+| P10-F01 | product/error semantics | **CURRENT-TASK / CORRECT** — common and directly consumed adapters convert unexpected schema/programming/configuration/DB classes into controlled availability. Current repository SOT requires narrow availability and unexpected-error semantics. |
+| P13-F01 | test freshness | **CURRENT-TASK / CORRECT** — current tests explicitly bless P3-F01/P4-F01/P5-F01/P10-F01 behavior; source corrections without expectation correction would fail for the correct implementation. |
+| P13-F02 | test semantic coverage | **CURRENT-TASK / CORRECT** — current tests omit regression assertions for P3-F02/P4-F01/P4-F02/P5-F02/P7-F01. It is a quality-gate defect, not another product root. |
+| P13-F03 | acceptance quality | **CURRENT-TASK / CORRECT** — the new connected acceptance is one monolithic fail-fast scenario. A first independent failure prevents unrelated later scenarios from producing evidence, exactly the serial-discovery class the fresh P13 review is required to detect. A green full run remains meaningful; the defect is incomplete failure census, not product runtime behavior. |
+| P13-F04 | test topology coverage | **CURRENT-TASK / CORRECT** — #399 changes `createApplication(..., forumControl)`, but local connected acceptance bypasses that branch and no unit/route test exercises the injected application route. This is locally testable now; live activation remains Stage 6. |
+| P14-F01 | review/process | **EXTERNAL CURRENT-STAGE / NO #399 CORRECTION** — exact-head evidence is mandatory, but the established mixed dispatch/head-safe route satisfies that gate without changing implementation. Preserve the constraint for P18. |
+
+### Root/companion and contradiction check
+
+1. P3-F02 vs P5-F02 are not duplicates: P3-F02 is what schemas permit; P5-F02 is what preparation actually publishes.
+2. P3-F02 vs P7-F01 are not duplicates: P3-F02 is model-facing schema truthfulness; P7-F01 is retained runtime result identity loss.
+3. P13-F01/F02 do not increase the product-root count. They remain separate current-task finding IDs because test freshness/ability-to-fail is itself part of the current repository quality gate.
+4. P13-F03 is not evidence that a green run is invalid. Its defect is masking independent later failures on a red run and thereby forcing serial runtime discovery.
+5. P13-F04 is not Stage-6 deployment work: the optional application-injection branch can be tested with a local supplied ingress while default production remains disabled.
+6. P14-F01 does not justify changing 17 workflows now because an exact-head route already exists; correcting workflow convenience would add scope without being necessary to complete #399.
+7. P10-D01 does not invalidate #399 transaction locking; it remains documentation closeout.
+8. No finding requires User AI/Admin AI work, new domain capability, production secrets, deployed migration, external provider activation or another Stage-6 action.
+
+### Final same-class census
+
+The fresh P3–P15 censuses were cross-checked as one system after P15 closed all 128 paths, 33 reverse-consumer groups, 19 functional chains and 13 cross-boundary seams. P16 found **no additional root class** and no hidden future-only item masquerading as a current defect. The aggregate correction therefore stays bounded to the 12 current-task finding IDs above.
+
+### P16 output
+
+One indivisible correction package is frozen at **`stages/FULL-WHOLE-PR-CORRECTION-1.md`** and assigned to Лена under D-22. It requires one stable author handoff and a same-class/blast-radius self-check; it explicitly excludes P14-F01, P10-D01 and Stage-6 external work.
+
+**P16 = CLOSED / whole-review HOLD.** P17 starts only after the correction author returns one stable exact #399 head. Independent review, CI and acceptance remain blocked.
 
 ## 8. Closure rule
 
