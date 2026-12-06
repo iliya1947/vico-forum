@@ -64,10 +64,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P7-ORDER | Ива | Compound and bulk fixed ordering/progress/skip/causal interference | READY |
-| P7-REPLAY | Марта | Original alias, command identity and durable deduplication | READY |
-| P7-RECONCILE | Тая | Unknown, observed loss and reconcile without second effect | READY |
-| P7-RETAIN | Руна | Retention, rebind, exact current authorization & progress pages | READY |
-| P7-RECEIPT | Кира | Receipt truth, field/target binding and all status semantics | READY |
-| P7-EVIDENCE | Сёма | Test-source evidence and boundary gaps | READY |
-| P7-SYNTHESIS | Нора | Independent invariant reconciliation, bounds and verdict | ACTIVE |
+| P7-ORDER | Ива | Compound and bulk fixed ordering/progress/skip/causal interference | VERIFIED source |
+| P7-REPLAY | Марта | Original alias, command identity and durable deduplication | VERIFIED source |
+| P7-RECONCILE | Тая | Unknown, observed loss and reconcile without second effect | VERIFIED source |
+| P7-RETAIN | Руна | Retention, rebind, exact current authorization & progress pages | VERIFIED source |
+| P7-RECEIPT | Кира | Receipt truth, field/target binding and all status semantics | VERIFIED source |
+| P7-EVIDENCE | Сёма | Test-source evidence and boundary gaps | VERIFIED source |
+| P7-SYNTHESIS | Нора | Independent invariant reconciliation, bounds and verdict | VERIFIED source with qualifications |
+
+# P8 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P8-OAUTH | Тая | Better Auth integration and optional OAuth/OIDC endpoints/claims | READY |
+| P8-GRANT | Марта | Server-side grant ownership, persistence/mint/refresh/revoke | READY |
+| P8-SESSION | Ива | Native session replace/sign-out/lifecycle + Actor AccountState servicing | READY |
+| P8-ADMISSION | Кира | Fresh write/read/recovery/status admission and live permission boundaries | READY |
+| P8-PRIVATE | Руна | Authority-related output/minimization, typed binding and credential handling | READY |
+| P8-EVID | Сёма | Exact source evidence for scope, revoke, binding, existing native regressions | READY |
+| P8-SYNTHESIS | Нора | Independent end-to-end roots, deployment limits and static verdict | ACTIVE |
