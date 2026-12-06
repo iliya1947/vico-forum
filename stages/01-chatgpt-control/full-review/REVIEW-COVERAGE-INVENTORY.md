@@ -1,5 +1,7 @@
 # #399 — инвентарь исходного diff для повторного ревью
 
+> **Указание Ильи: тесты не трогаем до отдельной проверки.** Набор тестов зафиксирован как **сломанный в известных местах и ненадёжный для вывода о готовности**. Выявленные проблемы включают неверные ожидания, пропущенные проверки и маскировку независимых сценариев. Это не утверждение, что каждый тест падает. Старые зелёные прогоны не засчитываем. Тесты, фикстуры и их запуск не читаем, не запускаем и не меняем в текущем проходе; связанные строки P13 остаются открытыми до отдельной проверки. Текущий объём — полноценное статическое ревью исходников и нетестовых потребителей.
+
 База сравнения `c49897181388b4a78f8e8248dc6508551df576c4`, [исходный #399](https://github.com/iliya1947/vico-forum/commit/da234a1461f83128f7df6f14dc0f0fc5fe7ba72f). GitHub вернул все 128 файлов без отметки усечения. Списки сгруппированы механически по пути; это **инвентарь**, а не проверка. «Открыт» означает, что свежий маршрут и обратные потребители ещё не зачтены. Прежние находки и тесты не закрывают строки автоматически. [Сверка находок](REVIEW-RECONCILIATION.md).
 
 Для закрытия строки: указать контракт, проверенный маршрут до публичного исхода, непосредственных потребителей и ограничение доказательства. Сквозные маршруты могут закрывать несколько файлов с одной проверяемой ссылкой; ни один файл не закрывается лишь по имени.
@@ -99,49 +101,49 @@
 
 ## Локальные проверки — 35
 
-- [ ] `app/forum-control/delegation-admission.test.ts` (added)
-- [ ] `app/forum-control/github-transport.test.ts` (added)
-- [ ] `app/forum-control/inspection-tool-contract.test.ts` (added)
-- [ ] `app/forum-control/stage-c-contract.test.ts` (added)
-- [ ] `app/forum-control/stage-e-contract.test.ts` (added)
-- [ ] `app/forum-control/stage-g-contract.test.ts` (added)
-- [ ] `app/forum-control/stage-h-contract.test.ts` (added)
-- [ ] `app/forum-control/stage-i-contract.test.ts` (added)
-- [ ] `app/forum-control/write-tool-contract.test.ts` (added)
-- [ ] `tests/browser/forum-control/MCP-SCHEMA-LICENSE.txt` (added)
-- [ ] `tests/browser/forum-control/check.py` (added)
-- [ ] `tests/browser/forum-control/config.ts` (added)
-- [ ] `tests/browser/forum-control/mcp-2025-11-25-list-tools.schema.json` (added)
-- [ ] `tests/browser/forum-control/reset-introspection-budget.ts` (added)
-- [ ] `tests/browser/forum-control/seed.ts` (added)
-- [ ] `tests/browser/forum-control/worker-entry.ts` (added)
-- [ ] `tests/database/forum-admin-history.test.ts` (modified)
-- [ ] `tests/database/forum-control-oauth.test.ts` (added)
-- [ ] `tests/database/forum-control-stage-g-parity.test.ts` (added)
-- [ ] `tests/database/forum-control-stage-g.test.ts` (added)
-- [ ] `tests/database/forum-control-stage-h.test.ts` (added)
-- [ ] `tests/database/forum-control-stage-i.test.ts` (added)
-- [ ] `tests/database/forum-help-attention.test.ts` (modified)
-- [ ] `tests/database/forum-post-history-lifecycle.test.ts` (modified)
-- [ ] `tests/database/forum-structure-foundation.test.ts` (modified)
-- [ ] `tests/database/migrations.test.ts` (modified)
-- [ ] `tests/database/sa02-owner-history.test.ts` (modified)
-- [ ] `tests/database/sa07-data-monitoring.test.ts` (modified)
-- [ ] `tests/database/user-measure-reader.test.ts` (modified)
-- [ ] `tests/fixtures/forum-control-mcp.test.ts` (added)
-- [ ] `tests/fixtures/forum-control-mcp.ts` (added)
-- [ ] `tests/fixtures/forum-control-oauth.ts` (added)
-- [ ] `tests/fixtures/forum-control-project-instructions.md` (added)
-- [ ] `tests/fixtures/forum-control-wait.test.ts` (added)
-- [ ] `tests/fixtures/forum-control-wait.ts` (added)
+- `app/forum-control/delegation-admission.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/github-transport.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/inspection-tool-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-c-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-e-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-g-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-h-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-i-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `app/forum-control/write-tool-contract.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/MCP-SCHEMA-LICENSE.txt` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/check.py` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/config.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/mcp-2025-11-25-list-tools.schema.json` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/reset-introspection-budget.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/seed.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/worker-entry.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-admin-history.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-control-oauth.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-control-stage-g-parity.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-control-stage-g.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-control-stage-h.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-control-stage-i.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-help-attention.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-post-history-lifecycle.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/forum-structure-foundation.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/migrations.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/sa02-owner-history.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/sa07-data-monitoring.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/database/user-measure-reader.test.ts` (modified) — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-mcp.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-mcp.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-oauth.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-project-instructions.md` (added) — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-wait.test.ts` (added) — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-wait.ts` (added) — **отложено: отдельная проверка тестов**
 
 ## Сборка и исходные границы — 9
 
 - [ ] `.github/production-schema-manifest.json` (modified)
 - [ ] `.github/scripts/runtime-privileges.mjs` (modified)
 - [ ] `.github/scripts/verify-runtime-privilege-probes.mjs` (modified)
-- [ ] `.github/workflows/forum-control-browser.yml` (added)
-- [ ] `.github/workflows/forum-control-recovery.yml` (added)
+- `.github/workflows/forum-control-browser.yml` (added) — **отложено: отдельная проверка тестов**
+- `.github/workflows/forum-control-recovery.yml` (added) — **отложено: отдельная проверка тестов**
 - [ ] `package.json` (modified)
 - [ ] `pnpm-lock.yaml` (modified)
 - [ ] `tsconfig.cloudflare.json` (modified)
@@ -154,28 +156,28 @@
 ### 23 дополнительных пути кандидата
 
 - [ ] `.github/scripts/runtime-migration-evidence.mjs`
-- [ ] `.github/scripts/runtime-migration-evidence.test.mjs`
+- `.github/scripts/runtime-migration-evidence.test.mjs` — **отложено: отдельная проверка тестов**
 - [ ] `.github/scripts/verify-runtime-migration-evidence.mjs`
 - [ ] `app/complaints/queue-directions.ts`
 - [ ] `app/complaints/queue-presentation.server.ts`
-- [ ] `app/forum-control/c03-revision-text.test.ts`
-- [ ] `app/forum-control/c04-read-parity.test.ts`
-- [ ] `app/forum-control/c08-preview-contract.test.ts`
-- [ ] `app/forum-control/c15-recovery-deadline.test.ts`
+- `app/forum-control/c03-revision-text.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/c04-read-parity.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/c08-preview-contract.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/c15-recovery-deadline.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `app/forum-control/oauth-form.server.ts`
-- [ ] `app/forum-control/oauth-form.test.ts`
-- [ ] `app/forum-control/read-projections-admin-history.test.ts`
-- [ ] `app/forum-control/read-tool-contract.test.ts`
-- [ ] `app/forum-control/receipt-expiry.test.ts`
-- [ ] `app/forum-control/task-progress-status.test.ts`
+- `app/forum-control/oauth-form.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/read-projections-admin-history.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/read-tool-contract.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/receipt-expiry.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/task-progress-status.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `app/forum-control/task-progress-status.ts`
-- [ ] `app/forum-control/task-tool-contract.test.ts`
+- `app/forum-control/task-tool-contract.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `app/forum-control/transport-telemetry.server.ts`
-- [ ] `app/forum-control/transport-telemetry.test.ts`
+- `app/forum-control/transport-telemetry.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `db/private-visibility-queue.ts`
 - [ ] `docs/database/FORUM_CONTROL_RETENTION.md`
-- [ ] `tests/database/sa04-forum-solution-lifecycle.test.ts`
-- [ ] `tests/database/sa07-integration-monitoring.test.ts`
+- `tests/database/sa04-forum-solution-lifecycle.test.ts` — **отложено: отдельная проверка тестов**
+- `tests/database/sa07-integration-monitoring.test.ts` — **отложено: отдельная проверка тестов**
 
 ### 30 изменённых исходных путей
 
@@ -184,8 +186,8 @@
 - [ ] `app/forum-control/canonical-reads.server.ts`
 - [ ] `app/forum-control/complaint-command.server.ts`
 - [ ] `app/forum-control/github-transport.server.ts`
-- [ ] `app/forum-control/github-transport.test.ts`
-- [ ] `app/forum-control/inspection-tool-contract.test.ts`
+- `app/forum-control/github-transport.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/inspection-tool-contract.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `app/forum-control/inspection-tool-contract.ts`
 - [ ] `app/forum-control/overview-ingress.server.ts`
 - [ ] `app/forum-control/pin-command.server.ts`
@@ -193,19 +195,19 @@
 - [ ] `app/forum-control/read-projections.ts`
 - [ ] `app/forum-control/read-tool-contract.ts`
 - [ ] `app/forum-control/request-store.server.ts`
-- [ ] `app/forum-control/stage-c-contract.test.ts`
-- [ ] `app/forum-control/stage-e-contract.test.ts`
-- [ ] `app/forum-control/stage-i-contract.test.ts`
+- `app/forum-control/stage-c-contract.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-e-contract.test.ts` — **отложено: отдельная проверка тестов**
+- `app/forum-control/stage-i-contract.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `app/forum-control/task-tool-contract.ts`
-- [ ] `app/forum-control/write-tool-contract.test.ts`
+- `app/forum-control/write-tool-contract.test.ts` — **отложено: отдельная проверка тестов**
 - [ ] `app/forum-control/write-tool-contract.ts`
 - [ ] `db/forum-repository.ts`
 - [ ] `db/hyperdrive-forum.ts`
 - [ ] `db/hyperdrive-private-visibility-queue.ts`
-- [ ] `tests/browser/forum-control/check.py`
-- [ ] `tests/browser/forum-control/worker-entry.ts`
-- [ ] `tests/database/forum-admin-history.test.ts`
-- [ ] `tests/database/forum-post-history-lifecycle.test.ts`
-- [ ] `tests/fixtures/forum-control-wait.test.ts`
-- [ ] `tests/fixtures/forum-control-wait.ts`
+- `tests/browser/forum-control/check.py` — **отложено: отдельная проверка тестов**
+- `tests/browser/forum-control/worker-entry.ts` — **отложено: отдельная проверка тестов**
+- `tests/database/forum-admin-history.test.ts` — **отложено: отдельная проверка тестов**
+- `tests/database/forum-post-history-lifecycle.test.ts` — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-wait.test.ts` — **отложено: отдельная проверка тестов**
+- `tests/fixtures/forum-control-wait.ts` — **отложено: отдельная проверка тестов**
 - [ ] `tsconfig.node.json`
