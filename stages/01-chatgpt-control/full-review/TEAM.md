@@ -148,10 +148,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|
-| P14-FORUM-CI | Сёма | Main CI and changed Forum Control browser workflow, exact status/override/proof | READY |
-| P14-BROWSER-A | Ива | First ten other browser workflows in Git tree path order | READY |
-| P14-BROWSER-B | Кира | Last ten other browser workflows and concrete path applicability | READY |
-| P14-PROD | Тая | Eleven production workflows and condition/exact ref; recovery workflow | READY |
-| P14-BUILD | Марта | Package/lock/TS configs/Worker build dependencies and exact source integration | READY |
-| P14-ADJACENT | Руна | Manual label broker, Codex bridge and UI preview + ACL/schema scripts | READY |
-| P14-SYNTHESIS | Нора | Exact 37 workflow matrix from YAML and 128-path static filters | ACTIVE |
+| P14-FORUM-CI | Сёма | Main CI and changed Forum Control browser workflow, exact status/override/proof | VERIFIED source |
+| P14-BROWSER-A | Ива | First ten other browser workflows in Git tree path order | VERIFIED source |
+| P14-BROWSER-B | Кира | Last ten other browser workflows and concrete path applicability | VERIFIED source |
+| P14-PROD | Тая | Eleven production workflows and condition/exact ref; recovery workflow | VERIFIED source |
+| P14-BUILD | Марта | Package/lock/TS configs/Worker build dependencies and exact source integration | VERIFIED source |
+| P14-ADJACENT | Руна | Manual label broker, Codex bridge and UI preview + ACL/schema scripts | VERIFIED source |
+| P14-SYNTHESIS | Нора | Exact 37 workflow matrix from YAML and 128-path static filters | VERIFIED source with qualifications |
+
+# P15 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок |
+|---|---|---|
+| P15-A | Ива | Sorted exact diff paths 1–22 |
+| P15-B | Кира | Sorted exact diff paths 23–44 |
+| P15-C | Марта | Sorted exact diff paths 45–66 |
+| P15-D | Руна | Sorted exact diff paths 67–87 |
+| P15-E | Тая | Sorted exact diff paths 88–108 |
+| P15-F | Сёма | Sorted exact diff paths 109–128 |
+| P15-SYNTHESIS | Нора | 13 seams and exact main/reverse impact closure |
