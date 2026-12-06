@@ -31,8 +31,8 @@ Target #373 `9206ffe586479c1149f4409e4222490507a78136`, merge-base `34ba66a583c1
 
 ## Остаток до закрытия R2
 
-1. R2 scope PATH-035 подтверждён source-цепочкой; отдельно закрыть production differences PATH-235/237 и architecture boundary PATH-271; не путать credible later behavior check с незамкнутой R2-границей.
-2. Дочитать на exact head и явно закрыть семантику неизменённых материальных частей production-файлов, которые Север подтвердил только механически; прежде всего PATH-243 (5443 строки), и собрать детальный список прочих недостаточно прочитанных файлов из DB-контура. История прежних PASS не используется.
+1. Shared PATH-035 source scope подтверждён выше. PATH-235 — Array.from делает дырки JS-массива явным undefined и раньше отбрасывает их через isPermissionKey; canonical app/routes/authorization-admin.tsx L72 берёт плотный FormData.getAll, known inputs/role/actor и typed delegation те же. Не расширяет полномочия и не изменяет обычный допустимый запрос. PATH-237 — `.at(0)` и `[0]` читают тот же первый элемент обычного массива Pg rows; SQL, порядок, остальные поля/guards не менялись. PATH-271 — value-import parser действительно достигает модуля, который строит фиксированную SQL-строку на верхнем уровне; `Pool` импортирован только как type, query вызывается только внутри неиспользуемого production repository method. Не считать это DB-вызовом или окончательным emitted-graph PASS; отдельный R15/R16 source+artifact check остаётся.
+2. PATH-243 дочитан смысловыми диапазонами [1–5443](R2-FORUM-REPOSITORY-EOF.md), никаких скрытых изменений его production procedures не обнаружено. Дождаться закрытия прочих семантических остатков DB (отдельный проход Севера), затем свести 295 значений в реестр.
 3. Принять/обновить текущий [R2 per-path ledger](R2-CLASSIFICATION.md), переклассифицировать test-only paths и повторно сверить counts/HEAD. Пока pending — не переходить к R3.
 
 Целостность патчей и source-наблюдения перенесены; тесты, CI/acceptance и исправления не запускались.
