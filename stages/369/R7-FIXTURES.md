@@ -1,6 +1,6 @@
 Этот файл хранит начало независимого source-аудита R7, не готовый verdict.
 
-# R7 — в работе
+# R7 — COMPLETE / HOLD (3 source findings)
 
 На exact #373 `9206ffe586479c1149f4409e4222490507a78136` проверить весь fixture baseline и все scenarios/overlays: raw domain inventory, stable IDs/references, authoritative fixture identity/Owner and current account/session, reads agree across routes, derived outcomes and fixture/public separation, deterministic clock and reset, denial/unavailable/malformed/empty/conflict states. Сверить PLAN §10 и принятые D-06–D-09; не требовать production persistence, external services or SQL parity. Все предыдущие PASS не засчитываются. CI и исправления не запускать.
 
@@ -24,6 +24,6 @@ Source finding по текущим сценариям. PLAN §10.1 требуе�
 
 `raw-baseline.ts:239–318` и `domain-facts.ts:258–507` проверяют stable IDs и основные reference/revision/owner/payload edges. Отрицательные malformed cases остаются R14/test design: дубликаты assignment/override или translation composite keys, невалидное Date у отдельных session facts, отсутствующие обратные связи или несогласованные raw `duplicateOf` pointer. Actual shipped seed не содержит доказанной malformed строки из этих классов; не требовать повторной реализации DB constraints в браузере. Положительная проверка assert function не доказывает неявные архитектурные инварианты сама по себе.
 
-## Рабочая матрица
+## Закрытие
 
-Все шесть предметных scopes продолжаются независимо; настоящий пользовательский результат результата R7 ещё не вынесен. Осталось свести cross-domain projections, complaint/measure/evidence/Owner identifiers и typed overlays/fault boundaries. Runtime, CI и исправления не запускались.
+Шесть независимых контуров и cross-domain source сверка записаны в [R7-RESULT](R7-RESULT.md). Runtime и проверки исправлений не запускались, R8 начат.
