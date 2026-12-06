@@ -27,12 +27,36 @@ export type HeaderAuthPresentationState = "idle" | "pending" | "error";
 
 const HeaderAuthContext = createContext<{
   user: HeaderAuthUser | null;
+  initialUserId: string | null;
   setUser(user: HeaderAuthUser | null): void;
   initialPresentationState: HeaderAuthPresentationState;
 } | null>(null);
 
 export function useHeaderAuthUser(): HeaderAuthUser | null {
   return useContext(HeaderAuthContext)?.user ?? null;
+}
+
+/** Present a private loader snapshot only for its currently admitted viewer. */
+export function usePrivateViewerSnapshot(snapshot: object, viewerId: string): boolean {
+  const auth = useContext(HeaderAuthContext);
+  const currentLoaderMatches = auth?.initialUserId === viewerId;
+  const matches = currentLoaderMatches && auth?.user?.id === viewerId;
+  const [binding, setBinding] = useState(() => ({
+    snapshot, viewerId, matched: matches, invalidated: !currentLoaderMatches,
+  }));
+  if (binding.snapshot !== snapshot || binding.viewerId !== viewerId) {
+    setBinding({ snapshot, viewerId, matched: matches, invalidated: !currentLoaderMatches });
+    return matches;
+  }
+  if (!binding.invalidated && (!currentLoaderMatches || (binding.matched && !matches))) {
+    // Never show the same loaded snapshot again after a viewer transition.
+    setBinding({ ...binding, invalidated: true });
+    return false;
+  }
+  if (matches && !binding.invalidated && !binding.matched) {
+    setBinding({ ...binding, matched: true });
+  }
+  return matches && !binding.invalidated;
 }
 
 export function HeaderAuthProvider({ initialUser, initialPresentationState = "idle", children }: {
@@ -45,7 +69,7 @@ export function HeaderAuthProvider({ initialUser, initialPresentationState = "id
     setUser(initialUser);
   }, [initialUser]);
   return (
-    <HeaderAuthContext value={{ user, setUser, initialPresentationState }}>
+    <HeaderAuthContext value={{ user, initialUserId: initialUser?.id ?? null, setUser, initialPresentationState }}>
       {children}
     </HeaderAuthContext>
   );

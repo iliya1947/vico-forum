@@ -23,5 +23,8 @@ export async function action({request,params,context}:{request:Request;params:{c
     return data({ok:true as const},{headers:complaintPrivateHeaders});
   }catch(error){return complaintCommandFailure(error);}
 }
-export default function ComplaintTriageRoute(){return <ComplaintTriageView {...useLoaderData<typeof loader>()}/>;}
+export default function ComplaintTriageRoute(){
+ const data=useLoaderData<typeof loader>();
+ return <ComplaintTriageView key={data.item.id} {...data}/>;
+}
 export const ErrorBoundary=ForumRouteError;

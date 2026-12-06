@@ -384,14 +384,24 @@ export function NotificationsView({
   notifications,
   page=0,
   hasMore=false,
+  pendingId,
+  actionError,
 }: {
   locale: string;
   notifications: readonly NotificationPresentation[];
   page?:number;
   hasMore?:boolean;
   total?:number;
+  pendingId?: string;
+  actionError?: ForumMutationError["error"];
 }) {
   const { t } = useTranslation("common");
+  const errorKey = actionError === "unauthenticated" ? "routeUnauthenticatedBody"
+    : actionError === "origin" ? "forumWriteError_origin"
+    : actionError === "forbidden" ? "routeForbiddenBody"
+    : actionError === "notFound" ? "notificationUnavailable"
+    : actionError === "unavailable" ? "routeUnavailableBody"
+    : "forumErrorBody";
   const formatter = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
     timeStyle: "short",
@@ -407,6 +417,9 @@ export function NotificationsView({
         <p>{t("notificationIntro")}</p>
       </header>
 
+      {pendingId !== undefined ? <p role="status">{t("authPending")}</p>
+        : actionError ? <p role="alert">{t(errorKey)}</p> : null}
+
       {notifications.length === 0 ? (
         <div className="notifications-empty">
           <EmptyState>{t("notificationEmpty")}</EmptyState>
@@ -415,6 +428,7 @@ export function NotificationsView({
         <section className="notifications-list-wrap" aria-label={t("notifications")}>
           <ul className="notifications-list">
             {notifications.map((notification) => {
+              const isPending = notification.id === pendingId;
               const unread = notification.readAt === null;
               const unavailable = notification.unavailable === true;
               const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
@@ -426,7 +440,7 @@ export function NotificationsView({
                     <input type="hidden" name="notificationId" value={notification.id} />
                     <button
                       className={[ "notification-card", unread?"is-unread":null, (notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result")?"is-system":null ].filter(Boolean).join(" ")}
-                      type="submit"
+                      type="submit" disabled={isPending} aria-busy={isPending || undefined}
                       aria-label={`${t("notificationOpen")}: ${unavailable?t("notificationUnavailable"):notification.kind==="complaint-decision"?t("notificationDecisionResult"):notification.kind==="complaint-appeal-result"?t("complaintAppealNotification"):notification.topicTitle??""}`}
                     >
                       {!unavailable && notification.kind!=="complaint-decision"&&notification.kind!=="complaint-appeal-result"?<span className="notification-avatar" aria-hidden="true">

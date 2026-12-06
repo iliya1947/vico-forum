@@ -35,7 +35,11 @@ export async function action({request,params,context}:{request:Request;params:{c
  }catch(error){return complaintCommandFailure(error);}
 }
 export default function ComplaintResultRoute(){
- const {locale,result}=useLoaderData<typeof loader>();const {t}=useTranslation("common");
+ const data=useLoaderData<typeof loader>();
+ return <ComplaintResultView key={JSON.stringify([data.result.caseId,data.result.decisionId])} {...data}/>;
+}
+function ComplaintResultView({locale,result}:Awaited<ReturnType<typeof loader>>){
+ const {t}=useTranslation("common");
  const appeal=useFetcher<{ok?:true;appealId?:string;operationId?:string;error?:AppealCommandError}>();
  const [argument,setArgument]=useState("");const nonce=useRef("");const ack=useRef("");
  useEffect(()=>{if(appeal.data?.ok&&appeal.data.operationId===nonce.current&&ack.current!==nonce.current){

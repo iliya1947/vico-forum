@@ -13,7 +13,8 @@ import {
   AuthorizationAdminView,
   type AuthorizationFailure,
 } from "../authorization/admin-view";
-import { ForumRouteError } from "../forum/ui";
+import { ForumRouteError, PrivateForumSnapshotUnavailable } from "../forum/ui";
+import { usePrivateViewerSnapshot } from "../auth/auth-controls";
 
 export { headers, meta } from "./admin";
 
@@ -96,5 +97,6 @@ export const ErrorBoundary = ForumRouteError;
 export default function AuthorizationAdmin() {
   const data = useLoaderData<typeof loader>();
   const result = useActionData<{ ok?: boolean; error?: Failure }>();
+  if (!usePrivateViewerSnapshot(data, data.access.actorId)) return <PrivateForumSnapshotUnavailable />;
   return <AuthorizationAdminView {...data} result={result} />;
 }
