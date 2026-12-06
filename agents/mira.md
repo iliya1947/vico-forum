@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0–R7 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS. STOP before R8. No whole-feature verdict yet.**
+State: **R0–R8 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS. STOP before R9. No whole-feature verdict yet.**
 
 Canonical full-review plan:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`
@@ -20,6 +20,7 @@ Canonical current evidence:
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R5.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R6.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R7.md`
+- `stages/WHOLE-FEATURE-FULL-REVIEW-R8.md`
 
 Previous B1–B13 are historical artifacts of incomplete/unreliable passes. They are not evidence for this R0–R18 and do not close any R-block.
 
@@ -40,8 +41,18 @@ R7 PASS:
 - scenario overlays preserve the seed and remain small/connected;
 - transient state is controller-local/reset-isolated and does not become a durable second backend.
 
+R8 PASS:
+- fresh production request-context census: 44 total;
+- 42 explicit/support preview bindings plus real locale middleware and intentional production administrative-routing default;
+- current ForumReader parity 44/44 and ForumWriter parity 30/30;
+- Auth/security, current Authorization consumers, Admin, Settings, Complaints, Measures, Attachments, Localization, Owner and Observability adapters checked against current contracts;
+- no broad TypeScript `any` in runtime adapters;
+- unsupported Authorization methods have no current application consumer and fail loudly;
+- no silent preview-required default or universal success adapter confirmed;
+- fault/delay profiles remain operation/capability keyed.
+
 No correction handoff until **all R0–R18** are complete and the full current-task finding package is established. No coordinator CI/Chromium yet.
 
-Next block after explicit developer continuation: **R8 — capability/context inventory**.
+Next block after explicit developer continuation: **R9 — Auth/session/account/settings end-to-end chains**.
 
 Lena STOP. Leva STOP. Ada STOP. Mark STOP.
