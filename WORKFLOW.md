@@ -4,7 +4,7 @@
 
 ## Активный этап
 
-**ChatGPT-control #399 — FULL REVIEW P0–P5 CLOSED / P6 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` remained stable through P5. P5 audited **43/43 write operations** through inspection → native read-only preparation → immutable manifest → dependency/causal graph → coordinate-only selector → expiry/progress boundary. Fresh P5 findings: P5-F01 valid paged fixed sets can exceed the uncoupled 262144-byte whole-manifest artifact cap; P5-F02 three create inspections publish semantically false target kind/ID pairs. Same-class P5 census is complete. No correction handoff before P16; independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
+**ChatGPT-control #399 — FULL REVIEW P0–P6 CLOSED / P7 NOT STARTED / HOLD.** Exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` and current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d` remained stable through P6. P6 audited **43/43 canonical writes** through prepared coordinate → fresh locked admission → canonical writer → DB effect → native History/event/notification → canonical result/receipt, including web/domain parity, active AccountState, Owner/AP-10/hierarchy, CAS/no-op, rollback and target/result identity. P6 findings: **0 new current-task defects, 0 external current-Stage blockers, 0 future/Stage-6 findings**. Fresh P3-F01/F02, P4-F01/F02 and P5-F01/F02 remain open for P16; no correction handoff before P16. Independent review and CI/acceptance remain blocked. Результатов прошлой проверки не существует.
 
 ## Назначение
 
@@ -43,7 +43,7 @@
 
 ## Следующий переход
 
-**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P6 — полный fresh review всех 43 canonical writes: prepared coordinate → fresh locked admission → canonical writer → DB effect → History/event/notification → result/receipt, включая no-op/CAS/rollback/identity и web/domain parity. Не начинать P7, пока P6 не закрыт на 100%. Результатов прошлой проверки не существует.
+**Следующая — Мира (ChatGPT-control), только после команды разработчика:** P7 — полный fresh review compound/bulk execution, causal ordering, replay, committed/negative receipts, task progress, expiry и reconciliation по конечному inventory плана. Не начинать P8, пока P7 не закрыт на 100%. Результатов прошлой проверки не существует.
 
 ## Независимая финальная проверка
 
