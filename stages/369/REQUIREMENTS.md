@@ -1,6 +1,6 @@
 Этот файл хранит новый реестр требований к реализации #373 и её будущую трассировку; ни одна строка не является PASS.
 
-# R1 — в работе
+# R1 — закрыт по инвентаризации и трассировке
 
 Точный #373: `9206ffe586479c1149f4409e4222490507a78136`. Источник: [PLAN #369, §§1–4](https://github.com/iliya1947/vico-forum/blob/be7926a5686f4646a8f34afe9d2afaf3fdb9ce8a/PLAN.md#L15-L81), TASK и DECISIONS. Независимая декомпозиция PLAN §§1–19. Профильные контракты main и атомарная декомпозиция каждой строки продуктовой матрицы ещё открыты. Ни один результат реализации не засчитан.
 
@@ -277,4 +277,4 @@
 | CONTRACT-029 | docs/UI_UX_PASS.md L46–62 | Pages только static representative UI; build key из текущего hashed asset | Не считать Pages доказательством runtime SSR/auth/DB; проверить cached/new bundle boundary | UNREVIEWED |
 | CONTRACT-030 | docs/UI_UX_PASS.md L84–109 | Сохранить модель форума, гостевое чтение, локальные ссылки и protected validation | Новые user strings через общий каталог; unfinished approved controls ведут в честный placeholder | UNREVIEWED |
 
-Остаток R1: проверить остаток канонических норм по Editor, Admin, Settings, Authorization, Complaints, Owner и Localization; разложить групповые controls на отдельные обязанности, подтвердить исключения и замкнуть crosswalk на план. R2 не начат.
+Итог: зафиксированы [предметные дополнения](DOMAIN-REQUIREMENTS.md) и [построчная перекрёстная матрица](R1-CROSSWALK.md). R1 закрыт только по требованиям и плану доказательств, не по проверке поведения реализации. Начат [R2](R2-CLASSIFICATION.md).
