@@ -93,7 +93,7 @@ export function SystemMonitorCards({locale,system}: {locale:string;system:System
 export function formatTime(value: string,locale:string) {
   return new Intl.DateTimeFormat(locale,{dateStyle:"medium",timeStyle:"medium",timeZone:"UTC"}).format(new Date(value));
 }
-export function Timeline({ page, locale, path,viewerId }: {page:OwnerTimelinePage|OwnerHistoryPage;locale:string;path:(before?:string)=>string;viewerId?:string}) {
+export function Timeline({ page, locale, path,viewerId }: {page:OwnerTimelinePage|OwnerHistoryPage;locale:string;path?:(before?:string)=>string;viewerId?:string}) {
   const {t} = useTranslation("common");
   const visible=useOwnerSnapshot(page,viewerId);
   if(!visible)return null;
@@ -104,10 +104,10 @@ export function Timeline({ page, locale, path,viewerId }: {page:OwnerTimelinePag
     {page.entries.length === 0 ? <p className="empty-state">{t("superAdminNoHistory")}</p>
       : <ol className="super-admin-timeline">{page.entries.map(entry=>
         <HistoryEntry key={entry.origin+":"+entry.id} entry={entry} locale={locale}/>)}</ol>}
-    <nav aria-label={t("historyPaging")} className="admin-history-paging">
+    {path ? <nav aria-label={t("historyPaging")} className="admin-history-paging">
       <Link to={path()}>{t("historyNewest")}</Link>
       {page.next ? <Link to={path(page.next)}>{t("historyOlder")}</Link> : null}
-    </nav>
+    </nav> : null}
   </section>;
 }
 export function SuperAdminMonitoringIndex({locale}: {locale:string}) {

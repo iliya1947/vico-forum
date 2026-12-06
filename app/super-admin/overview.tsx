@@ -74,7 +74,7 @@ export function SuperAdminOverview({locale,state,viewerId}:{locale:string;state:
           <Link to={withOwnerHistoryFilters(routing.superAdmin.events(locale),{area:area.area})}>{t("sa08AreaHistory")}</Link></nav>
       </>:null}
     </article>)}</div>
-    {state.recent?<Timeline locale={locale} page={state.recent} viewerId={viewerId} path={before=>routing.superAdmin.events(locale,before)}/>:<p role="status">{t("sa08RecentUnavailable")}</p>}
+    {state.recent?<Timeline locale={locale} page={state.recent} viewerId={viewerId}/>:<p role="status">{t("sa08RecentUnavailable")}</p>}
     <Link to={routing.superAdmin.events(locale)}>{t("superAdminAllEvents")}</Link>
   </section></SuperAdminShell>;
 }

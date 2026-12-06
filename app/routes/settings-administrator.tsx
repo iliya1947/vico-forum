@@ -2,7 +2,7 @@ import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Link, useLoaderData, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
 import { authSessionForRequest } from "../auth/request-context";
-import { useHeaderAuthUser } from "../auth/auth-controls";
+import { usePrivateViewerSnapshot } from "../auth/auth-controls";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
 import { isBoundOwner } from "../authorization/owner";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
@@ -18,7 +18,7 @@ import {
   selectAdminEntry, selectAttentionEntry,
 } from "../settings/administrator-preferences";
 import { SettingsShell } from "../settings/shell";
-import { ForumRouteError } from "../forum/ui";
+import { ForumRouteError, PrivateForumSnapshotUnavailable } from "../forum/ui";
 import { settingsPrivateHeaders } from "./settings";
 
 export function headers() { return settingsPrivateHeaders; }
@@ -89,10 +89,11 @@ export default function SettingsAdministratorRoute() {
   const state = useLoaderData<typeof loader>();
   const { t } = useTranslation("common");
   const routing = useAdministrativeRouting();
-  const headerAccountId = useHeaderAuthUser()?.id;
-  // A still-mounted route must never read/write account A's browser preferences for B.
-  const accountId = headerAccountId === state.accountId ? state.accountId : null;
+  const visible = usePrivateViewerSnapshot(state, state.accountId);
+  // Do not read or write browser preferences while the loader snapshot is withheld.
+  const accountId = visible ? state.accountId : null;
   const prefs = useAdministratorPreferences(accountId);
+  if (!visible) return <PrivateForumSnapshotUnavailable />;
   const save = (changes: Parameters<typeof updateAdministratorPreferences>[1]) =>
     updateAdministratorPreferences(accountId, changes);
   const modes = ATTENTION_MODES.filter(mode => state.attention[mode].length > 0);

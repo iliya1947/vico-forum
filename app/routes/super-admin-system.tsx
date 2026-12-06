@@ -6,12 +6,13 @@ import { ownerMonitoringForRequest } from "../super-admin/request-context";
 import { OwnerSystemUnavailableError } from "../../db/hyperdrive-owner-system";
 import { SuperAdminShell, SystemMonitorCards } from "../super-admin/view";
 import { superAdminMonitoringPath } from "../super-admin/paths";
-import { ForumRouteError } from "../forum/ui";
+import { ForumRouteError, PrivateForumSnapshotUnavailable } from "../forum/ui";
+import { usePrivateViewerSnapshot } from "../auth/auth-controls";
 export {headers,meta} from "./super-admin";
 export async function loader({params,context}:{params:{locale?:string};context:RouterContextProvider}) {
-  requireSuperAdmin(context);
+  const viewerId = requireSuperAdmin(context);
   try {
-    return data({locale:params.locale??"en",system:await ownerMonitoringForRequest(context).readSystem()},
+    return data({locale:params.locale??"en",viewerId,system:await ownerMonitoringForRequest(context).readSystem()},
       {headers:superAdminPrivateHeaders});
   } catch(error) {
     if(error instanceof OwnerSystemUnavailableError) throw new Response("Unavailable",{status:503,headers:superAdminPrivateHeaders});
@@ -19,9 +20,11 @@ export async function loader({params,context}:{params:{locale?:string};context:R
   }
 }
 export default function SuperAdminSystemRoute() {
-  const {locale,system}=useLoaderData<typeof loader>();
+  const snapshot=useLoaderData<typeof loader>();
+  const {locale,system}=snapshot;
   const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
+  if (!usePrivateViewerSnapshot(snapshot, snapshot.viewerId)) return <PrivateForumSnapshotUnavailable />;
   return <SuperAdminShell locale={locale} current="monitoring">
     <section className="admin-overview" aria-labelledby="super-admin-system-heading">
       <h2 id="super-admin-system-heading">{t("superAdminSystem")}</h2>

@@ -421,3 +421,8 @@ export function ForumRouteError({ recoveryAction }: { recoveryAction?: ReactNode
     </ForumShell>
   );
 }
+
+export function PrivateForumSnapshotUnavailable() {
+  const { t } = useTranslation("common");
+  return <main><p role="status">{t("profileSectionUnavailable")}</p></main>;
+}

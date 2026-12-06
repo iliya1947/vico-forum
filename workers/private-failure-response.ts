@@ -34,14 +34,34 @@ export function isOwnerAccountLifecyclePath(pathname: string): boolean {
   } catch { return false; }
 }
 
+/** Match only registered complaint evidence and hidden forum attachment reads. */
+function isPrivateEvidenceReadPath(pathname: string): boolean {
+  const parts = pathname.split("/");
+  while (parts.at(-1) === "") parts.pop();
+  if (!parts[1]) return false;
+  const matches = (index: number, value: string) =>
+    decodeURIComponent(parts[index] ?? "").toLowerCase() === value;
+  try {
+    if (parts.length === 10) {
+      return matches(2, "admin") && matches(3, "forum") && matches(4, "topics")
+        && !!parts[5] && matches(6, "posts") && !!parts[7]
+        && matches(8, "attachments") && !!parts[9];
+    }
+    if (!(matches(2, "attention") && matches(3, "complaints") && parts[4])) return false;
+    if (parts.length === 7) return matches(5, "evidence") && !!parts[6];
+    return parts.length === 9 && matches(5, "appeals") && !!parts[6]
+      && matches(7, "evidence") && !!parts[8];
+  } catch { return false; }
+}
+
 export function protectFrameworkFailure(request: Request, response: Response): Response {
-  const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
-    || isOwnerMonitoringPath(new URL(request.url).pathname)
-    || isPrivateForumReadPath(new URL(request.url).pathname);
+  const pathname = new URL(request.url).pathname;
+  const privateBoundary = isOwnerAccountLifecyclePath(pathname)
+    || isOwnerMonitoringPath(pathname)
+    || isPrivateForumReadPath(pathname);
   if (!privateBoundary && (response.status < 500 || response.status > 599)) return response;
-  const privateAttachmentRead = (request.method === "GET" || request.method === "HEAD")
-    && isPrivateAttachmentPath(new URL(request.url).pathname);
-  if (!privateBoundary && (request.method === "GET" || request.method === "HEAD") && !privateAttachmentRead) {
+  const read = request.method === "GET" || request.method === "HEAD";
+  if (!privateBoundary && read && !isPrivateAttachmentPath(pathname) && !isPrivateEvidenceReadPath(pathname)) {
     return response;
   }
   const protectedResponse = new Response(response.body, {

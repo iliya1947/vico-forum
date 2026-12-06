@@ -1,5 +1,6 @@
 import {
   forwardRef,
+  useCallback,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -196,7 +197,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const previewRef = useRef<HTMLElement>(null);
     const pendingSelectionRef = useRef<PendingSelection | null>(null);
     const historyRef = useRef(createEditorHistory(defaultValue));
-    const [value, setValue] = useState(defaultValue);
+    const clipboardGenerationRef = useRef(0);
+    const [value, setValueState] = useState(defaultValue);
+    const setValue = useCallback((next: string) => {
+      clipboardGenerationRef.current += 1;
+      setValueState(next);
+    }, []);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const previousScopeRef = useRef(editorScope);
     useEffect(() => {
@@ -214,7 +220,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       publicationPreparingRef.current = false;
       publicationPreparedRef.current = false;
       publicationPendingSeenRef.current = false;
-    }, [editorScope, defaultValue, initialPublishedRevisionId]);
+    }, [editorScope, defaultValue, initialPublishedRevisionId, setValue]);
 
     // Source insertion is synchronous with the paste/picker action. The stable
     // ID is inert Markdown until a verified attachment is present in this scope.
@@ -447,6 +453,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
+    useLayoutEffect(() => () => {
+      // Invalidate pending reads on committed context changes and unmount.
+      clipboardGenerationRef.current += 1;
+    }, [editorScope, initialPublishedRevisionId, authoringMode, mode, codeLanguage, disabled]);
 
     useEffect(() => {
       const selection = historyRef.current.current.selection;
@@ -622,12 +632,14 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current) return;
+      if (disabledRef.current || previousScopeRef.current !== editorScope
+        || historyRef.current.current.markdown !== value) return;
+      const generation = ++clipboardGenerationRef.current;
+      const isCurrent = () => !disabledRef.current && clipboardGenerationRef.current === generation;
       try {
         if (!navigator.clipboard?.readText) throw new Error("Clipboard unsupported");
         const text = await navigator.clipboard.readText();
-        // Clipboard completion retains the initiating render's props.
-        if (disabledRef.current) return;
+        if (!isCurrent()) return;
         if (format === "plain") {
           const selection = sourceSelection();
           if (!selection) { setPasteNotice("error"); return; }
@@ -646,7 +658,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         const fence = String.fromCharCode(96).repeat(Math.max(3, longestBacktickRun(text) + 1));
         insertTechnicalBlock(fence + normalizedCodeLanguage(codeLanguage) + "\n" + text + "\n" + fence);
-      } catch { if (!disabledRef.current) setPasteNotice("error"); }
+      } catch { if (isCurrent()) setPasteNotice("error"); }
     }
 
     function clearInlineFormatting() {

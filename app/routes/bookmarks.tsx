@@ -1,10 +1,11 @@
 import { useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
+import { usePrivateViewerSnapshot } from "../auth/auth-controls";
 import { forumReaderForRequest } from "../forum/request-context";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import type { ForumTopicBookmarkCursor } from "../../db/forum-repository";
-import { ForumRouteError } from "../forum/ui";
+import { ForumRouteError, PrivateForumSnapshotUnavailable } from "../forum/ui";
 import { BookmarksView } from "../forum/bookmarks-view";
 
 const PRIVATE_CACHE = "private, no-store";
@@ -80,6 +81,7 @@ export async function loader({ params, context, url }: {
 
 export default function BookmarksRoute() {
   const page = useLoaderData<typeof loader>();
+  if (!usePrivateViewerSnapshot(page, page.actorId)) return <PrivateForumSnapshotUnavailable />;
   return <BookmarksView {...page} />;
 }
 

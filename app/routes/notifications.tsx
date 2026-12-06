@@ -1,11 +1,12 @@
 import {strictPageQuery} from "../complaints/page-query";
-import { redirect, useLoaderData, type RouterContextProvider } from "react-router";
+import { redirect, useActionData, useFormAction, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
 
 import { authSessionForRequest } from "../auth/request-context";
+import { usePrivateViewerSnapshot } from "../auth/auth-controls";
 import { forumReaderForRequest } from "../forum/request-context";
 import { forumTopicPath } from "../forum/paths";
 import { forumMutationGuard, mutationFailure, runForumMutation } from "../forum/mutations.server";
-import { ForumRouteError } from "../forum/ui";
+import { ForumRouteError, PrivateForumSnapshotUnavailable } from "../forum/ui";
 import { NotificationsView } from "../forum/views";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
@@ -29,7 +30,7 @@ export async function loader({ params, context, url }: {
     const page=strictPageQuery(url?.searchParams??new URL("https://localhost/notifications").searchParams,["page"]);
     const result=await forumReaderForRequest(context).readNotifications(session.user.id,page);
     return {
-      locale:params.locale??"en",page:result.page,total:result.total,hasMore:result.hasMore,
+      locale:params.locale??"en",viewerId:session.user.id,page:result.page,total:result.total,hasMore:result.hasMore,
       notifications:result.items.map(notification=>{
         const unavailable=notification.unavailable===true;
         return {
@@ -107,7 +108,15 @@ export async function action({ request, params, context }: {
 
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
-  return <NotificationsView {...data} />;
+  const feedback = useActionData<typeof action>();
+  const navigation = useNavigation();
+  const formAction = useFormAction();
+  if (!usePrivateViewerSnapshot(data, data.viewerId)) return <PrivateForumSnapshotUnavailable />;
+  const id = navigation.formData?.get("notificationId");
+  const pendingId = navigation.state !== "idle" && navigation.formMethod?.toUpperCase() === "POST"
+    && navigation.formAction === formAction && navigation.formData?.get("intent") === "open"
+    && typeof id === "string" ? id : undefined;
+  return <NotificationsView {...data} pendingId={pendingId} actionError={feedback?.error} />;
 }
 
 export const ErrorBoundary = ForumRouteError;
