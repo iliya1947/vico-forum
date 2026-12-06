@@ -16,10 +16,10 @@
 
 | ID | Владелец | Независимый участок | Checkpoint |
 |---|---|---|---|
-| P3-READ-A | Ива | Read registry Forum/Admin/Help/visibility/Security | READY |
-| P3-READ-B | Руна | Read registry Users/Complaints/History/Monitoring/settings/Infrastructure | READY |
-| P3-WRITE-A | Кира | Write and derived inspection Forum/Help/structure/Move | READY |
-| P3-WRITE-B | Марта | Write and derived inspection account/settings/measures/Complaints | READY |
-| P3-PROTOCOL | Тая | Prepare/status and connected dispatch/discovery/negative boundaries | READY |
-| P3-EVID | Сёма | Schema/dispatch test references, no execution; diff test fixture coverage inventory | READY |
+| P3-READ-A | Ива | Read registry Forum/Admin/Help/visibility/Security | ACTIVE |
+| P3-READ-B | Руна | Read registry Users/Complaints/History/Monitoring/settings/Infrastructure | ACTIVE |
+| P3-WRITE-A | Кира | Write and derived inspection Forum/Help/structure/Move | ACTIVE |
+| P3-WRITE-B | Марта | Write and derived inspection account/settings/measures/Complaints | ACTIVE |
+| P3-PROTOCOL | Тая | Prepare/status and connected dispatch/discovery/negative boundaries | ACTIVE |
+| P3-EVID | Сёма | Schema/dispatch test references, no execution; diff test fixture coverage inventory | ACTIVE |
 | P3-CENSUS | Нора | Fresh extraction, exact totals, common invariant grid and independent reconciliation | ACTIVE |
