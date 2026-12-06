@@ -6,7 +6,7 @@ Implementation #373 whole-feature review exact:
 Current main:
 `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`
 
-State: **R0–R16 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01; R14 PASS; R15 PASS; R16 PASS. STOP before R17. No whole-feature verdict yet.**
+State: **R0–R17 COMPLETE. R3 PASS; R4 HOLD on R4-F01; R5 HOLD on R5-F01/R5-F02; R6 HOLD on R6-F01; R7 PASS; R8 PASS; R9 HOLD on R9-F01; R10 HOLD on R10-F01; R11 HOLD on R11-F01; R12 HOLD on R12-F01; R13 HOLD on R13-F01; R14 PASS; R15 PASS; R16 PASS; R17 PASS. STOP before R18. No whole-feature verdict yet.**
 
 Canonical full-review plan:
 `stages/WHOLE-FEATURE-FULL-REVIEW-PLAN.md`
@@ -29,6 +29,7 @@ Canonical current evidence:
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R14.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R15.md`
 - `stages/WHOLE-FEATURE-FULL-REVIEW-R16.md`
+- `stages/WHOLE-FEATURE-FULL-REVIEW-R17.md`
 
 Previous B1–B13 are historical artifacts only. They are not evidence for R0–R18.
 
@@ -117,8 +118,18 @@ R16:
 - failed builds cannot deploy; P6 deployed smoke remains post-merge;
 - **R16 PASS, zero new findings**.
 
+R17:
+- all nine canonical P4 cases were traced to actual controls/paths;
+- canonical HTTP/WebSocket boundary aborts unexpected traffic; the deliberate BFCache context observes all traffic and fails on any unexpected request/socket;
+- canonical locale options come from runtime activeLocales rather than an EN/RU/HE universe;
+- P4 covers desktop/mobile, while the responsive engineering harness retains 320/360/390/479/480/703/704/767/768/1280 across EN/RU/HE;
+- auth/private/Owner/editor/attachments/Complaints, success/error/pending lifecycle, navigation/new-tab/refresh/back/forward/hash and reset/abort/cleanup have valid browser source;
+- anti-drift changes only shared/product files plus a normal route, with unique markers absent from the unchanged exact head, so unchanged artifact replay cannot pass;
+- known breadth gaps stay under existing R6/R9/R10/R11/R12/R13 findings;
+- **R17 PASS, zero new findings**.
+
 No correction handoff until **all R0–R18** are complete. No coordinator CI/Chromium yet.
 
-Next block after explicit developer continuation: **R17**.
+Next block after explicit developer continuation: **R18**.
 
 Lena STOP. Leva STOP. Ada STOP. Mark STOP.
