@@ -1,6 +1,6 @@
 Этот файл определяет рабочие контуры R11 и границы доказательств по вложениям и native resources.
 
-# R11 — начат
+# R11 — рабочая карта
 
 Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. Источник: план #369, [R3 census](R3-ROUTES.md), исходники exact head; заново проверяем поведение и ownership. Ничего не запускаем и не меняем в проверяемом PR.
 
@@ -13,7 +13,7 @@ Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. Источник: пла�
 | URL lifetime | Reference kind × mode × consumer count × lifecycle transition. Active consumer stays valid, last consumer removed releases. Include replace/async generation and reset/dispose |
 | Completeness | Match every actual native resource in full R3 route census, cross-check production vs Pages, keep existing R4–R6 findings distinct and browser-only gaps explicit |
 
-State: source work started; matrix not yet verified. Browser/test/CI pending, not run.
+Сведённая матрица и границы — в [результате R11](R11-RESULT.md). Browser/test/CI not run.
 
 ## Resource coverage cross-check
 
