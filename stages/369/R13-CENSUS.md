@@ -20,3 +20,5 @@ Census counts должны сходиться с source. Никакого «пр
 
 
 Exact #373 `9206ffe586479c1149f4409e4222490507a78136`. Начат; существующие inventory и R3 census — перекрёстные проверки, не исходные доказательства R13. Связать route mutation/client-only/resource/alias, technique и prospective evidence. Не запускать приложение, тесты или CI.
+
+Свежее пересчитано корнем: [все 87 исходных маршрутов и exports](R13-ROUTE-EXPORTS.md), 29 actions / 3 clientActions. По ID расхождений с существующим P3 inventory нет; уникальность непустых command labels не делает их доказательством coverage. Уже подтверждённый пример недостающей естественной проверки: Complaint Activity source dispatch подтверждает серверный active heartbeat, но естественный hidden/unmount release (active=false) не засчитывается. Шесть раздельных карт control+commands ещё собираются; этап открыт.
