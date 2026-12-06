@@ -44,7 +44,7 @@ P0 не содержит проверки корректности реализ�
 | P6 Canonical writes | CLOSED | 43/43 registry writes traced through prepared coordinate → fresh locked admission → canonical writer → DB effect → native History/event/notification → canonical result/receipt; web/domain parity + CAS/no-op + rollback + target/result identity complete; new P6 findings 0 |
 | P7 Task/replay/receipts | CLOSED | 20/20 orchestration/replay/result checklist closed; compound/bulk ordering, causal advancement, stable command identity, single claim, unknown/reconciliation, expiry/retention and rebound reviewed; 1 current-task runtime result-identity finding P7-F01 retained for P16 |
 | P8 Auth/OAuth/delegation | CLOSED | 13/13 auth/OAuth/delegation checklist closed; exact Owner/source-session/AccountState, PKCE+client/resource/scope binding, refresh/revoke, read/write scope, fresh re-admission, revoked/stale blocking, bounded same-Owner receipt rebound and secret isolation source-clean; 0 new current-task findings; live Site/production activation remains explicit Stage-6 gate |
-| P9 GitHub transport/recovery | OPEN | — |
+| P9 GitHub transport/recovery | CLOSED | 18/18 GitHub transport/webhook/recovery checklist closed; opaque envelope, private inbox/App identity, raw-HMAC, registered-ref acceptance, create-comment race, duplicate/replay, receipt search/republication, optional OIDC Actions recovery, least-privilege runner and single-claim/no-retry semantics source-clean; 0 new current-task findings; live Vico GitHub App/inbox/workflow activation remains explicit Stage-6 gate |
 | P10 Schema/migrations/transactions | OPEN | — |
 | P11 Security/privacy | OPEN | — |
 | P12 Bounds/budgets | OPEN | — |
@@ -1034,6 +1034,68 @@ The pinned external dependency was checked against the primary upstream reposito
 6. **External Stage-6 gates remain unverified:** live ChatGPT Site/tool OAuth behavior and account permission UI; real production OAuth client/resource registration, client secret storage, deployed Owner binding and external control ingress activation. **Информация не проверена.** These are not current repository corrections because the default production composition is deliberately disabled.
 7. P8 confirmed **0 new current-task defects, 0 external current-Stage blockers requiring repository correction, and 0 future-only findings requiring work now**.
 8. P8 has no remaining mandatory accessible auth/OAuth/delegation surface. P9 may begin only after the next explicit Owner command.
+
+
+
+## 6G. P9 GitHub transport / webhook / recovery evidence
+
+P9 reviews the complete repository/local GitHub delivery and optional recovery authority chain on exact implementation head `da234a1461f83128f7df6f14dc0f0fc5fe7ba72f` against current main `a990bff7d1f41933733c8d6cbcee2d66f7286b6d`. Head/main remained stable through closure. Current P1 requirements, current source and current official GitHub behavior are evidence; historical transport reviews are not evidence.
+
+Current GitHub documentation/API behavior was rechecked on 2026-12-06 for API version `2026-03-10`: workflow dispatch returns 200 with run metadata; installation-token issuance supports repository/permission narrowing; webhook signatures use HMAC-SHA256 over the raw payload; OIDC exposes the issuer/audience/repository/ref/workflow/event/run claims consumed by this verifier. Current GitHub REST schema and a current public App-authored issue comment also confirm `performed_via_github_app` attribution exists on App-created comments. Live Vico production App/inbox configuration is not inferred from those public facts.
+
+### P9 finite 18/18 checklist
+
+| # | P9 invariant | Fresh result |
+| ---: | --- | --- |
+| 1 | Request/receipt envelope minimization | CLEAN — GitHub receives only canonical JSON `{version,kind,ref,requestId}`; serializer projects those fields explicitly and parser rejects extra/duplicate/noncanonical content. Domain args, actor, permissions, targets, receipts and private payload stay in PostgreSQL. |
+| 2 | Private repository/issue identity | CLEAN — every App API operation rechecks exact numeric repository/owner identity, `private=true`, exact open inbox issue ID/number and non-PR state before using the installation token. |
+| 3 | Numeric App/repository/installation/author checks | CLEAN — webhook requires exact numeric repository, owner, installation, sender bot and comment bot plus exact `performed_via_github_app.id` and issue URL. Usernames are not authority. |
+| 4 | Raw-body HMAC verification | CLEAN — bounded raw bytes are read first and verified with HMAC-SHA256 against `X-Hub-Signature-256` before JSON decoding or payload trust. |
+| 5 | Accepted event type | CLEAN — only JSON POST `issue_comment`, action `created`, valid delivery UUID and a request-kind envelope are admitted; edited/deleted/reply-shaped content cannot enter this path. |
+| 6 | Registered ref before execution | CLEAN — tool ingress durably allocates request/receipt refs before GitHub POST. Webhook acceptance resolves only an already-existing non-alias row and exact stored requestRef under live grant locks. |
+| 7 | No command/args/actor from issue text | CLEAN — webhook/recovery consume only opaque requestId/ref/commentId correlation. The executable tool, immutable input, canonical actor/grant and command coordinate are loaded from server-owned storage. |
+| 8 | Create-comment ↔ webhook race | CLEAN — the durable row/ref exists before comment creation; therefore a webhook arriving before the GitHub POST response can accept the same stored request. A lost POST acknowledgement is later searched by the same envelope. |
+| 9 | Duplicate/comment replay | CLEAN — repeated webhook delivery can only observe/accept the same row; `accepted_at` is one-way and the atomic claim only succeeds when `started_at is null`. Replay aliases are tombstones and are never delivered. |
+| 10 | Receipt publication | CLEAN — canonical domain/read outcome is persisted first; only then is an opaque receipt comment verified/found/published and its exact comment ID recorded. GitHub publication is not evidence of domain commit by itself. |
+| 11 | Lost response/search recovery | CLEAN — an ambiguous receipt/request POST is reconciled by exact trusted App/issue identity and exact `ref + canonical requestId`; the unique durable row owns the server-side commandId. Search/republish never invokes the domain writer. |
+| 12 | Optional Actions recovery admission | CLEAN — recovery is absent unless trusted composition enables it; caller must have current grant, exact original App comment, an unexpired unstarted request, elapsed grace, one unused reservation and remaining recovery budget. Reservation commits before dispatch. |
+| 13 | OIDC issuer/audience/repo/workflow/ref/event | CLEAN — fixed GitHub issuer/JWKS plus signature, exact audience, private repository numeric IDs/name, protected ref, pinned SHA/workflow SHA, exact workflow ref, `workflow_dispatch`, GitHub-hosted runner, first attempt and bounded token lifetime are required. |
+| 14 | Runner permissions | CLEAN — workflow default permissions are empty; recovery job grants only `issues: read` and `id-token: write`. GitHub App installation token adds `actions: write` only when recovery is configured. |
+| 15 | No DB/forum credential in runner | CLEAN — workflow receives only comment correlation, GitHub token, inbox number, Vico origin and GitHub's OIDC request capability. It has no checkout, DB/Hyperdrive credential, forum OAuth token, GitHub App private key or webhook secret. |
+| 16 | Single-claim execution | CLEAN — both normal webhook and recovery converge on the same `claim`: atomic `accepted && !started && !finished && !expired` transition to started. No path resets started. |
+| 17 | Delivery loss before vs after start | CLEAN — pre-start delivery uncertainty remains the same registered request and may use one reserved wake-up; once started, recovery is refused. Lost/uncertain completion acknowledgement preserves started/unknown state instead of creating another executor. |
+| 18 | Recovery cannot retry possible committed mutation | CLEAN — `/recover`, reserve and Actions admission all reject started/finished requests. Expired started work is reconciled only under the same locks; unless no-effect is provable it remains outcome-unknown. No new command identity is minted. |
+
+### P9 cross-cutting evidence
+
+| Evidence | Object | Factual result |
+| --- | --- | --- |
+| P9-E01 | Closed GitHub envelope | `transport-wire.server.ts` bounds bytes, rejects duplicate JSON keys at every object depth and canonically serializes only version/kind/ref/requestId. |
+| P9-E02 | Webhook authenticity | `github-transport.server.ts` verifies raw HMAC before decode, exact event/action and numeric repository/owner/installation/bot/App/inbox identities before returning a delivery. |
+| P9-E03 | Current GitHub attribution | Current REST schema exposes `performed_via_github_app`; a current public App-authored issue comment fetched through GitHub REST contains a non-null integration ID and Bot user, matching the authority shape used by `trustedComment`. |
+| P9-E04 | Durable-before-external ordering | `register/registerWrite` create the durable row and random refs in PostgreSQL before `find/publish`. All GitHub IO in ingress occurs after transaction acknowledgement. |
+| P9-E05 | Acceptance/claim | `accept/acceptRecovery` can only bind an existing exact ref; `claim` is the sole accepted→started transition and is conditional on started/finished remaining null. |
+| P9-E06 | Request publication loss | Initial tool delivery searches the same envelope before publishing; if the POST acknowledgement is lost, the durable request ID remains model-visible and subsequent status/recovery observes the same row rather than minting another command. |
+| P9-E07 | Receipt publication loss | `ensureReceiptComment` verifies an existing ID, searches the exact envelope, publishes only if absent, verifies the resulting comment and records one canonical ID; a publisher race verifies the already-recorded ID rather than treating a second comment as a second effect. |
+| P9-E08 | Fixed GitHub API authority | App client destination is fixed to `https://api.github.com`; installation token request is narrowed to the exact repository and Issues write, optionally Actions write, with no arbitrary URL or permission input. |
+| P9-E09 | Recovery reservation | `reserveRecovery` requires an unexpired unstarted unfinished row, two-second grace, one unused reservation and a bounded daily recovery budget; reservation/comment ID commit before external workflow dispatch. |
+| P9-E10 | Actions callback | Runner can only relay original commentId + opaque envelope. Vico first verifies OIDC, then independently fetches/verifies the exact App comment, then matches the prior reservation/ref before it can wake the same request. |
+| P9-E11 | OIDC boundary | `recovery.server.ts` uses a fixed GitHub issuer/JWKS and validates exact audience/repository IDs/ref/SHA/workflow/event/runner/run attempt/time window before signature acceptance. |
+| P9-E12 | Least-privilege runner | Recovery workflow has no checkout or forum credentials and job permissions are exactly Issues read + OIDC token write. The runner cannot reconstruct op/args/actor from the comment. |
+| P9-E13 | Accepted-but-unstarted recovery | Recovery may wake a request whose webhook already durably set `accepted_at` but whose executor did not claim it. This does not create a second authority/effect: both normal and reserve paths converge on the same one-way claim, and any observed `started_at` blocks recovery. This satisfies the current invariant “proven not started”. |
+| P9-E14 | Server-side command correlation | GitHub intentionally omits commandId to minimize disclosure. Unique receiptRef + canonical requestId resolve the one durable command row; commandId remains server-side and replay aliases never publish another delivery. Lost-response reconciliation is therefore unambiguous without expanding the envelope. |
+| P9-E15 | Consumer census | Fresh #399 production diff census found the transport/recovery authority surface only in `transport-wire.server.ts`, `github-transport.server.ts`, `recovery.server.ts`, `overview-ingress.server.ts` and the recovery workflow. The browser workflow is a disposable acceptance harness, not a production authority path. |
+
+### P9 same-class census and qualification
+
+1. GitHub-controlled text was traced at webhook, App REST comment, initial-delivery search, receipt search and Actions recovery. In every case only the closed opaque envelope is consumed; issue/comment text cannot introduce op, args, actor, permission, target or confirmation.
+2. Identity substitution was checked for repository, repository owner, issue, installation, sender bot, comment bot, App integration, workflow repository/ref/SHA and OIDC audience. No name-only authority path was confirmed.
+3. Duplicate/loss behavior was checked for webhook duplicate, duplicate comment, lost initial POST response, lost receipt POST response, publisher race, accepted-but-unstarted wake-up, started execution, lost/uncertain commit acknowledgement and expired started reconciliation. No second domain-effect path was confirmed.
+4. Recovery authority was checked at enablement, current grant, exact original App comment, reservation, budget, OIDC, workflow body, callback and single claim. The workflow cannot create an unregistered request or change stored command parameters.
+5. Current official GitHub behavior required by repository code was checked for API version 2026-03-10, installation-token narrowing, issue-comment App attribution, workflow-dispatch 200/run metadata, raw-payload webhook HMAC and Actions OIDC claims. No current API incompatibility was confirmed.
+6. **External Stage-6 gates remain unverified:** actual Vico private inbox repository, real GitHub App installation/permissions/private key/webhook secret, protected recovery ref and live Actions/OIDC delivery. **Информация не проверена.** These do not justify a current repository correction because production activation is explicitly deferred and default production control ingress remains disabled.
+7. P9 confirmed **0 new current-task defects, 0 external current-Stage blockers requiring repository correction, and 0 future-only findings requiring work now**.
+8. P9 has no remaining mandatory accessible GitHub transport/webhook/recovery surface. P10 may begin only after the next explicit Owner command.
 
 
 ## 7. Findings
