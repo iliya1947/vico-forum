@@ -130,3 +130,7 @@
 - [ ] `tsconfig.cloudflare.json`
 - [ ] `tsconfig.node.json`
 - [ ] `workers/app.ts`
+
+## Частичное покрытие первого прохода
+
+Подтверждения по конкретным строкам и границы — в [REVIEW.md](REVIEW.md). Галочка означает полный обзор диффа пути с проверкой связанных требований, поэтому выборочный просмотр не закрывает строку целиком. Частично проверены read tool contract/DTO, ordinary Admin History, data catalogs, compound/bulk task progress и порядок шагов, критерии test evidence Attention и bulk, CI provenance и метаданные цепочки миграций. Остаток не закрыт.
