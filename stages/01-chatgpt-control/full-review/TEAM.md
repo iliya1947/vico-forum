@@ -88,10 +88,22 @@
 
 | ID | Владелец | Участок | Checkpoint |
 |---|---|---|---|
-| P9-IN | Кира | Raw webhook authenticity and closed inbound envelope/allowlist | READY |
-| P9-OUT | Марта | Outbound private App comments, receipt verification and lost-response search | READY |
-| P9-RECOVERY | Тая | Optional Actions/OIDC/reservation/runner scope and callback evidence | READY |
-| P9-PRIV | Руна | Payload/log/data minimization and repository/App configuration isolation | READY |
-| P9-RACE | Ива | Register-first, one claim, race/duplicate and receipt/public readability | READY |
-| P9-EVID | Сёма | Exact authored GitHub/Actions defensive test-source coverage | READY |
-| P9-SYNTHESIS | Нора | Independent proof and qualified verdict | ACTIVE |
+| P9-IN | Кира | Raw webhook authenticity and closed inbound envelope/allowlist | VERIFIED source |
+| P9-OUT | Марта | Outbound private App comments, receipt verification and lost-response search | VERIFIED source |
+| P9-RECOVERY | Тая | Optional Actions/OIDC/reservation/runner scope and callback evidence | VERIFIED source |
+| P9-PRIV | Руна | Payload/log/data minimization and repository/App configuration isolation | VERIFIED source |
+| P9-RACE | Ива | Register-first, one claim, race/duplicate and receipt/public readability | VERIFIED source |
+| P9-EVID | Сёма | Exact authored GitHub/Actions defensive test-source coverage | VERIFIED source |
+| P9-SYNTHESIS | Нора | Independent proof and qualified verdict | VERIFIED source with qualifications |
+
+# P10 / exact da234a1461f83128f7df6f14dc0f0fc5fe7ba72f
+
+| ID | Владелец | Участок | Checkpoint |
+|---|---|---|---|
+| P10-0079 | Руна | OAuth/grant schema, 0079 tables and constraints | READY |
+| P10-REQUEST | Марта | 0080–0083 request/task/receipt schemas and staged upgrade | READY |
+| P10-0084-85 | Ива | 0084 topic version and 0085 budget/recovery fields | READY |
+| P10-MANIFEST | Тая | Journal/snapshots, exact production manifest and privilege paths | READY |
+| P10-TX | Кира | Native lock ordering, effect+receipt transaction and physical retention | READY |
+| P10-EVID | Сёма | Source-only migration, rollback/concurrency test evidence | READY |
+| P10-SYNTHESIS | Нора | Exact 7 migration closure and accepted-main/native schema reconciliation | ACTIVE |
