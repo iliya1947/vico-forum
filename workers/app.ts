@@ -84,6 +84,7 @@ import { ownerAccountLifecycleContext, ownerProfileContext } from "../app/profil
 import { createHyperdriveOwnerProfile } from "../db/hyperdrive-owner-profile";
 import { createHyperdriveOwnerAccountLifecycle } from "../db/hyperdrive-owner-account-lifecycle";
 import { isOwnerAccountLifecyclePath, isOwnerMonitoringPath, isPrivateForumReadPath, protectFrameworkFailure } from "./private-failure-response";
+import { dispatchForumControl, type ForumControlBoundary } from "./forum-control-boundary";
 
 const requestHandler = createRequestHandler(
   () => import("virtual:react-router/server-build"),
@@ -213,9 +214,12 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
 /** The default entrypoint never supplies local mail fixtures. A separate CI-only
  * entrypoint can inject the existing request-local mail boundary. */
 export function createApplication(createMailRuntime: RequestMailFactory = createRequestAuthMailRuntime,
-  createChallengeRuntime?: RequestChallengeFactory) {
+  createChallengeRuntime?: RequestChallengeFactory, forumControl?: ForumControlBoundary<Env>) {
   return {
     async fetch(request: Request, env: Env, executionContext?: ExecutionContext) {
+      const controlResponse = await dispatchForumControl(request, env, forumControl,
+        executionContext ? task => executionContext.waitUntil(task) : undefined);
+      if (controlResponse) return controlResponse;
       const privateBoundary = isOwnerAccountLifecyclePath(new URL(request.url).pathname)
         || isOwnerMonitoringPath(new URL(request.url).pathname)
         || isPrivateForumReadPath(new URL(request.url).pathname);
