@@ -1184,3 +1184,7 @@ SA-051/052: заранее сохранены два bounded synthetic facts р�
 ### 08:14 UTC — Accounts Current связанные канонические назначения
 
 В EN/RU/HE четырьмя реальными ссылками переходили Users → Admin Users, Methods/Sessions → existing own Account & security, Registration → canonical owner Forum & roles. Целевые реальные формы/секции видны в правильной локали; нет дублирующего mutation endpoint. Security scope отдельно Anora; новых провайдеров и авторизационных проб не было.
+
+### 08:14 UTC — независимые native microsecond boundaries
+
+Отдельно от System timestamp(3), native forum_post_revisions реально сохраняет три точных значения .123455/.123456/.123458. Публичные изменения продукта не выполнялись, это scoped synthetic historical revision rows. Реальный Global History form forum/forum.content/forum-post-revision/forum.postRevisionCreated и точные From .123456 / Until .123458 пропускает ровно 26 tied records на нижней границе, исключает оба соседних значения, ordinary Older сохраняет все шесть параметров и даёт 25+1 без дубликатов. Clear реально удаляет фильтры. Один ID в карточке может показываться как Original source identity и как Revision ID, но карточка одна; harness использует первый точный match внутри уже точно отдельной строки. Exact ordinary System form/milliseconds и scoped Earlier/Until контролировались независимо. Не исправляет Overview X04 pageSize=5 и не содержит попытки обходного cursor.
