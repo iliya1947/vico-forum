@@ -309,7 +309,7 @@ same-origin localized links and safe templates. Guest mail uses the validated ac
 locale; own password-create and email-change mail uses saved account locale with
 active-registry fallback, separately from the validated link locale/return path.
 Issuance commits before mail transport invocation; accepted transport does not
-prove inbox delivery. Resend/Brevo adapters are implemented with injected local/test
+prove inbox delivery. Resend/Brevo adapters are implemented with injected local
 transport; real external sends remain fenced off pending Stage 6. Native Better
 Auth HTTP limits are retained and supplemented by PostgreSQL-backed lifecycle budgets
 shared by canonical HTTP and direct server calls; explicit retry is rate-limited,

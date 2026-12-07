@@ -3,7 +3,7 @@
 ## Status and purpose
 
 Этот документ сохраняет утверждённые требования к рабочему интерфейсу Vico Forum.
-Отдельная косметическая доводка отложена и не является условием тестового запуска.
+Отдельная косметическая доводка отложена и не является условием пробного запуска.
 Это не отменяет функциональную проверку, проверку прав, данных, безопасности и готовности
 среды. Stage 6 начинается только по отдельному решению владельца.
 Профильные документы сохраняют приоритет в своих областях; исторические этапы ниже не
@@ -497,8 +497,8 @@ composition without changing the forum hierarchy or schema:
   Owner acceptance boundary 2026-10-09 — работающий механизм и reusable foundation, а не финальный
   вид: presentation тогда считалась предварительной. Визуальная доводка отложена и не была
   условием для PR #209;
-- owner visual acceptance of the implementation was confirmed on 2026-10-05; exact-head
-  automated verification remains a separate PR check.
+- owner visual acceptance of the implementation was confirmed on 2026-10-05. That acceptance
+  is historical and does not establish verification of a current PR.
 
 Section-page implementation in PR #160 passed owner visual acceptance in GitHub Pages on
 2026-10-01:
@@ -668,8 +668,8 @@ Useful checks for affected views:
 - verify reduced motion, target sizing, zoom/reflow and common contrast/focus states across the
   representative matrix;
 - remove only confirmed physical-direction or overflow defects found by that exercise;
-- run automated semantic/accessibility checks where repository tooling supports them, without
-  treating automation as a replacement for browser review.
+- check semantics and accessibility directly in the browser, including labels, keyboard focus and
+  reading order where applicable.
 
 ## Verification of the working forum
 

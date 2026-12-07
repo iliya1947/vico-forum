@@ -31,7 +31,7 @@ Vico Forum находится в pre-release разработке.
 - Stage 0–5 завершены в repository/local-CI path.
 - Управление обычной структурой форума и перенос тем (Task 6) реализованы и merged в `main` в repository/local-CI; production rollout не выполнялся.
 - Authentication lifecycle AUTH-01–AUTH-07 реализован и принят в repository/local-CI; внешняя активация остаётся Stage 6.
-- Отдельная визуальная доводка отложена владельцем и не является условием тестового запуска.
+- Отдельная визуальная доводка отложена владельцем и не является условием пробного запуска.
 - Ordinary Admin Panel AP-01–AP-11, owner/authorization redesign Stage 1–2, Settings SET-01–SET-06 и Super-admin SA-01–SA-08 реализованы в repository/local-CI. Super-admin включает AccountState enforcement, exact-Owner деактивацию аккаунта, все 12 измеряемых Monitoring-областей, общий source-aware History/Event log и финальный Overview; Infrastructure остаётся Stage-6 placeholder. Complaints ведутся отдельно.
 - Stage 6 external integration поставлен владельцем на паузу и не продолжается без отдельного указания.
 - Публичный production release не выполнен.
@@ -280,7 +280,7 @@ Package 5 добавляет resolved History и приватную timeline с�
 
 ## CI и migration state
 
-Мира запускает технический CI меткой `run:ci` или вручную для конкретного PR. Workflow сверяет SHA коммита, устанавливает зависимости по lockfile и выполняет:
+Если нужен отдельный технический прогон, Мира может запустить CI меткой `run:ci` или вручную для конкретного PR; прогон не является универсальным условием мержа. Workflow сверяет SHA коммита, устанавливает зависимости по lockfile и выполняет:
 
 - lint, TypeScript и сборку приложения;
 - проверку неизменности принятой истории миграций относительно актуальной базы PR;
@@ -334,7 +334,7 @@ External topology является mutable state и должна перепро�
 ## Ближайший маршрут
 
 1. После документационного closeout authentication lifecycle согласовать следующий product priority с владельцем.
-2. До тестового запуска закрыть подтверждённые функциональные и security defects; отдельная визуальная доводка не нужна для этого шага.
+2. До пробного запуска закрыть подтверждённые функциональные и security defects; отдельная визуальная доводка не нужна для этого шага.
 3. Сохранить реализованные Settings и Super-admin boundaries без расширения production authority; реальную Google OAuth / exact Owner binding acceptance оставить Stage 6.
 4. Возобновлять Stage 6 external integration только по отдельному указанию владельца и по `docs/database/*`: pending migrations/runtime grants, Hyperdrive, Google/Owner binding, auth-mail и anti-bot external acceptance, Queue/providers, preview isolation, deployed smoke и backup/restore.
-5. После завершения применимых pre-release product и external gates двигаться к тестовому запуску и Stage 7 по `ROADMAP.md`. Отдельная визуальная доводка по решению владельца.
+5. После завершения применимых pre-release product и external gates двигаться к пробному запуску и Stage 7 по `ROADMAP.md`. Отдельная визуальная доводка по решению владельца.
