@@ -25,7 +25,7 @@ export default function TopicMoveRoute(){
       <h1>{t("topicMoveTitle")}</h1>
       <p><Link to={context.isHidden
         ?hiddenInspectionPath(locale,{kind:"topic",topicId:context.topicId},routing)
-        :forumTopicPath(locale,context.topicId)}>{t("topicMoveCurrent")}</Link></p>
+        :forumTopicPath(locale,context.topicId)}>{t(context.isHidden?"topicMoveBackToInspector":"topicMoveBackToTopic")}</Link></p>
       <TopicMoveDirectForm key={JSON.stringify([context.actorId,context.topicId])}
         locale={locale} context={context}/>
     </section>

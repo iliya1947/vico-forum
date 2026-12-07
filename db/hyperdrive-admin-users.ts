@@ -6,10 +6,10 @@ export class AdminUsersUnavailableError extends Error {}
 
 export function createHyperdriveAdminUsers(connectionString: string): AdminUsersReader {
   return {
-    async listUsers(query) {
+    async listUsers(query, deletedNameAliases) {
       const pool = createWebPool(connectionString);
       try {
-        return await new PostgresAdminUsersReader(pool).listUsers(query);
+        return await new PostgresAdminUsersReader(pool).listUsers(query, deletedNameAliases);
       } catch (error) {
         if (isPostgresAvailabilityFailure(error) || isPostgresConnectionTimeout(error) || isPostgresQueryTimeout(error)) {
           throw new AdminUsersUnavailableError("Admin Users read unavailable", { cause: error });

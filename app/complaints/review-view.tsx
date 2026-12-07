@@ -3,7 +3,7 @@ import {Link,useFetcher} from "react-router";
 import {useTranslation} from "react-i18next";
 import {ForumShell} from "../forum/ui";
 import {TopicQuickActions} from "../admin/quick-actions";
-import {ComplaintActivity,complaintQueuePath,complaintReviewPath,complaintTriagePath} from "./queue-view";
+import {adminComplaintErrorKey,ComplaintActivity,complaintQueuePath,complaintReviewPath,complaintTriagePath} from "./queue-view";
 import type {ReviewCase,ReviewPages,ReviewPage,ReviewContextPost,ReviewSource,ReviewFullPost} from "./review-contract";
 
 const reviewUrl=(locale:string,id:string)=>complaintReviewPath(locale,id);
@@ -48,7 +48,7 @@ function CaseQuickActions({item,locale}:{item:ReviewCase;locale:string}){
    duplicateOf:q.duplicateOf,duplicateRelationshipId:q.duplicateRelationshipId,
    title:{id:q.title.revisionId,originalContent:q.title.originalContent,sourceLocale:q.title.sourceLocale},
    section:{id:q.sectionId},posts}}
-  postCandidates={item.context.items.map(x=>({id:x.id,number:x.number}))}
+  postCandidates={item.context.items.filter(x=>x.eligibleForBestAnswer===true).map(x=>({id:x.id,number:x.number}))}
   canManagePin={p.pin} canManageAnySolution={p.solution} canManageHelpDuplicate={p.duplicate}
   canCorrectAnySourceLocale={p.sourceLocale} canModerateHelpSolution={p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
@@ -61,6 +61,7 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
  const [reasoning,setReasoning]=useState("");
  const [outcome,setOutcome]=useState<"confirmed"|"not-confirmed">("confirmed");
  const [reviewedVersion,setReviewedVersion]=useState(item.version);
+ const [acknowledgedConflict,setAcknowledgedConflict]=useState<typeof decision.data>();
  const noteNonce=useRef(""),decisionNonce=useRef(""),lastAck=useRef("");
  useEffect(()=>{
   if(note.data?.ok&&note.data.intent==="note"&&note.data.operationId===noteNonce.current&&lastAck.current!==note.data.operationId){
@@ -69,6 +70,11 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
  },[note.data]);
  const pages:ReviewPages={reports:item.reports.page,notes:item.notes.page,evidence:item.evidence.page,context:item.context.page};
  const stale=item.version!==reviewedVersion;
+ const decisionError=decision.data?.error;
+ const showDecisionError=decisionError && (decisionError!=="conflict" ||
+   (!stale && item.state==="open" && decision.data!==acknowledgedConflict));
+ const noteErrorKey=adminComplaintErrorKey("note",note.data?.error);
+ const decisionErrorKey=showDecisionError?adminComplaintErrorKey("decision",decisionError):undefined;
  const onSubmitNonce=(ref:{current:string})=>(event:FormEvent<HTMLFormElement>)=>{
   const input=event.currentTarget.elements.namedItem("operationId") as HTMLInputElement;
   if(!ref.current)ref.current=crypto.randomUUID();
@@ -122,7 +128,7 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
     <button type="submit" disabled={note.state!=="idle"}>{t("complaintReviewNoteSave")}</button>
    </note.Form>
    {note.data?.ok?<p role="status">{t("complaintReviewNoteSaved")}</p>:null}
-   {note.data?.error?<p role="alert">{t(note.data.error==="conflict"?"complaintTriageConflict":note.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":("complaintError_"+note.data.error) as "complaintError_invalid")}</p>:null}
+   {noteErrorKey?<p role="alert">{t(noteErrorKey)}</p>:null}
   </section>
   <section>
    <h2>{t("complaintReviewDecision")}</h2>
@@ -137,10 +143,13 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
       </select></label>
       <p>{t("complaintResultPublicReasoningNotice")}</p>
       <label>{t("complaintReviewReasoning")}<textarea required name="reasoning" rows={5} value={reasoning} onChange={e=>setReasoning(e.currentTarget.value)}/></label>
-      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" onClick={()=>{setReviewedVersion(item.version);decisionNonce.current="";}}>{t("complaintReviewAcceptChanges")}</button></p>:null}
+      {stale?<p role="alert">{t("complaintReviewChanged")} <button type="button" disabled={decision.state!=="idle"} onClick={()=>{
+       if(decision.data?.error==="conflict")setAcknowledgedConflict(decision.data);
+       setReviewedVersion(item.version);decisionNonce.current="";
+      }}>{t("complaintReviewAcceptChanges")}</button></p>:null}
       <button type="submit" disabled={stale||decision.state!=="idle"}>{t("complaintReviewResolve")}</button>
      </decision.Form>}
-   {decision.data?.error?<p role="alert">{t(decision.data.error==="conflict"?"complaintReviewChanged":decision.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":("complaintError_"+decision.data.error) as "complaintError_invalid")}</p>:null}
+   {decisionErrorKey?<p role="alert">{t(decisionErrorKey)}</p>:null}
   </section>
  </section></ForumShell>;
 }

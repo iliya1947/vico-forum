@@ -6,6 +6,22 @@ import { forumTopicPath } from "../forum/paths";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ComplaintQueueCase, ComplaintQueuePage } from "./queue-contract";
 
+const adminComplaintFeedback = {
+  weights:{invalid:"complaintPrioritySettingsInvalid",unavailable:"complaintPrioritySettingsUnavailable",conflict:"complaintPrioritySettingsConflict"},
+  priority:{invalid:"complaintTriagePriorityInvalid",unavailable:"complaintTriagePriorityUnavailable",conflict:"complaintTriageConflict"},
+  note:{invalid:"complaintReviewNoteInvalid",unavailable:"complaintReviewNoteUnavailable",conflict:"complaintTriageConflict"},
+  decision:{invalid:"complaintReviewDecisionInvalid",unavailable:"complaintReviewDecisionUnavailable",conflict:"complaintReviewChanged"},
+} as const;
+
+export function adminComplaintErrorKey(action:keyof typeof adminComplaintFeedback,error?:string){
+  switch(error){
+    case "invalid":case "unavailable":case "conflict":return adminComplaintFeedback[action][error];
+    case "forbidden":return "complaintAdminActionForbidden";
+    case "notFound":return "complaintAdminActionNotFound";
+    case "unauthenticated":return "settingsSecurityUnauthenticated";
+  }
+}
+
 export const complaintQueuePath=(locale:string)=>`/${encodeURIComponent(locale)}/attention?mode=complaints&group=group1`;
 export const complaintReviewPath=(locale:string,id:string)=>`/${encodeURIComponent(locale)}/attention/complaints/${encodeURIComponent(id)}/review`;
 export const complaintTriagePath=(locale:string,id:string)=>`/${encodeURIComponent(locale)}/attention/complaints/${encodeURIComponent(id)}`;
@@ -52,18 +68,28 @@ export function ComplaintActivity({locale,caseId}:{locale:string;caseId:string})
   const {revalidate}=useRevalidator();
   useEffect(()=>{
     const url=complaintTriagePath(locale,caseId)+"/activity";
-    let stopped=false,busy=false;
+    let stopped=false,busy=false,terminal=false;
     const send=(active:boolean)=>fetch(url,{method:"POST",credentials:"same-origin",keepalive:!active,
       headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({active:String(active)})});
     const ping=()=>{
       if(stopped||busy||document.visibilityState!=="visible")return;
       busy=true;
-      void send(true).then(r=>{if(stopped)return;if([401,403,404].includes(r.status)){stopped=true;return;}
-        if(r.ok)void revalidate();}).catch(()=>{/* Supplemental presence expires without renewal. */}).finally(()=>{busy=false;});
+      void send(true).then(r=>{
+        if(stopped)return;
+        if(r.status===404){
+          // Review can now show the decision; open-only Triage can now end honestly.
+          // Stop the presence loop before requesting just one fresh loader read.
+          terminal=true;stopped=true;
+          void revalidate();
+          return;
+        }
+        if([401,403].includes(r.status)){stopped=true;return;}
+        if(r.ok)void revalidate();
+      }).catch(()=>{/* Supplemental presence expires without renewal. */}).finally(()=>{busy=false;});
     };
-    const visibility=()=>{if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
+    const visibility=()=>{if(stopped)return;if(document.visibilityState==="visible")ping();else void send(false).catch(()=>{});};
     const timer=window.setInterval(ping,30_000);ping();document.addEventListener("visibilitychange",visibility);
-    return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);void send(false).catch(()=>{});};
+    return()=>{stopped=true;window.clearInterval(timer);document.removeEventListener("visibilitychange",visibility);if(!terminal)void send(false).catch(()=>{});};
   },[locale,caseId,revalidate]);
   return null;
 }
@@ -71,6 +97,7 @@ export function ComplaintActivity({locale,caseId}:{locale:string;caseId:string})
 export function ComplaintTriageView({locale,item}:{locale:string;item:ComplaintQueueCase}) {
   const {t}=useTranslation("common");
   const fetcher=useFetcher<{ok?:true;error?:"invalid"|"conflict"|"forbidden"|"notFound"|"unavailable"|"unauthenticated"}>();
+  const errorKey=adminComplaintErrorKey("priority",fetcher.data?.error);
   const nonce=useRef("");
   // A rejected POST retains the same operation even after an earlier successful command.
   useEffect(()=>{nonce.current="";},[item.version]);
@@ -96,7 +123,7 @@ export function ComplaintTriageView({locale,item}:{locale:string;item:ComplaintQ
       </fieldset>
     </fetcher.Form>
     {fetcher.data?.ok&&<p role="status">{t("complaintPrioritySaved")}</p>}
-    {fetcher.data?.error&&<p role="alert">{t(fetcher.data.error==="conflict"?"complaintTriageConflict":fetcher.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":`complaintError_${fetcher.data.error}`)}</p>}
+    {errorKey&&<p role="alert">{t(errorKey)}</p>}
     <p>{t("complaintTriageBoundary")}</p>
   </section></ForumShell>;
 }

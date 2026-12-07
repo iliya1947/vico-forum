@@ -15,6 +15,8 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
   const refreshedDeniedResponse = useRef<unknown>(null);
   // The submission guard is synchronous: a second submit can overtake a React render.
   const submittedInCurrentSnapshot = useRef(false);
+  const previousAttemptReceipt = useRef<VisibilityActionResult | undefined>(undefined);
+  const [receiptBeforeSubmit, setReceiptBeforeSubmit] = useState<VisibilityActionResult>();
   // A stale CAS must be reviewed against a fresh loader; never resubmit it.
   const [submitted, setSubmitted] = useState(false);
   const [verified, setVerified] = useState(false);
@@ -33,13 +35,16 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
     && Number.isInteger(outcome.visibilityVersion) && outcome.visibilityVersion >= 0
     && outcome.visibilityVersion <= 2_147_483_647
     && (!isPost || ("postId" in outcome && outcome.postId === postId));
+  // Only the current attempt's typed rejection permits retry without readback.
+  const invalid = submitted && visibilityOutcome && "error" in outcome && outcome.error === "invalid"
+    && outcome !== receiptBeforeSubmit;
   const conflicted = visibilityOutcome && "error" in outcome && outcome.error === "conflict";
   const denied = visibilityOutcome && "error" in outcome
     && (outcome.error === "forbidden" || outcome.error === "unauthenticated" || outcome.error === "origin");
   // A 503, an unexpected clientAction failure or any unrecognized response does
   // not prove that the attempted mutation did not commit. Never replay it.
   const unconfirmed = fetcher.state === "idle" && submitted
-    && !confirmed && !conflicted && !denied && !verified;
+    && !confirmed && !conflicted && !denied && !invalid && !verified;
   // A denied action refreshes only authorization; it never resends the POST.
   useEffect(() => {
     if (!denied || refreshedDeniedResponse.current === fetcher.data) return;
@@ -64,11 +69,14 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
     className="topic-admin-form visibility-hide-form"
     aria-busy={fetcher.state !== "idle"}
     onSubmit={(event) => {
-      if (submittedInCurrentSnapshot.current || fetcher.state !== "idle"
+      const canCorrectInvalid = invalid && outcome !== previousAttemptReceipt.current;
+      if ((submittedInCurrentSnapshot.current && !canCorrectInvalid) || fetcher.state !== "idle"
         || revalidator.state !== "idle" || verifying || conflicted || denied || unconfirmed || confirmed) {
         event.preventDefault();
         return;
       }
+      previousAttemptReceipt.current = fetcher.data;
+      setReceiptBeforeSubmit(fetcher.data);
       submittedInCurrentSnapshot.current = true;
       setSubmitted(true);
       setVerified(false);
@@ -86,6 +94,7 @@ export function VisibilityHideForm({ locale, topicId, actorId, revisionId, visib
       {t(isPost ? "visibilityHidePost" : "visibilityHideTopic")}
     </button>
     {submitted && fetcher.state !== "idle" ? <p role="status" className="visibility-pending">{t("visibilityPending")}</p> : null}
+    {invalid ? <p role="alert">{t("visibilityInvalid")}</p> : null}
     {denied ? <p role="alert" className="visibility-denied">{t("visibilityDenied")}</p> : null}
     {conflicted ? <div className="visibility-conflict">
       <p role="alert">{t("visibilityConflict")}</p>

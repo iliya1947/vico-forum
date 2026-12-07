@@ -109,6 +109,15 @@ const requiredBaselineTables = new Map([
   ])],
 ]);
 
+const accountStateMigrationTag = "0065_sa04_account_state_foundation";
+// Only the authenticated inclusion of this migration changes the known column
+// set. These columns are all nullable, including when the table is populated.
+const accountStateColumns = new Map([
+  ["deactivated_at", "timestamptz"],
+  ["deactivated_by_user_id", "text"],
+  ["retain_at_least_until", "timestamptz"],
+]);
+
 const nullableBaselineColumns = new Set([
   "user.image",
   "user.locale",
@@ -160,7 +169,9 @@ try {
 
   let targetManifest;
   if (phase === "pre") {
-    await verifyKnownAppliedBaseline(client);
+    const accountStateIndex = journal.entries.findIndex(({ tag }) => tag === accountStateMigrationTag);
+    assert.notEqual(accountStateIndex, -1, `Checked-in journal must contain ${accountStateMigrationTag}`);
+    await verifyKnownAppliedBaseline(client, migrationHistory.rows.length > accountStateIndex);
   } else {
     targetManifest = await loadProductionSchemaManifest();
     assert.equal(
@@ -221,8 +232,10 @@ try {
   await client.end();
 }
 
-async function verifyKnownAppliedBaseline(database) {
-  for (const [tableName, requiredColumns] of requiredBaselineTables) {
+async function verifyKnownAppliedBaseline(database, accountStateApplied) {
+  for (const [tableName, baselineColumns] of requiredBaselineTables) {
+    const addedColumns = tableName === "user" && accountStateApplied ? accountStateColumns : undefined;
+    const requiredColumns = addedColumns ? new Map([...baselineColumns, ...addedColumns]) : baselineColumns;
     const tableColumns = await database.query(
       `SELECT column_name, udt_name, is_nullable
        FROM information_schema.columns
@@ -239,7 +252,8 @@ async function verifyKnownAppliedBaseline(database) {
       const column = columnsByName.get(columnName);
       assert.ok(column, `Expected public.${tableName}.${columnName} to exist`);
       assert.equal(column.udt_name, udtName, `Unexpected type for public.${tableName}.${columnName}`);
-      const expectedNullable = nullableBaselineColumns.has(`${tableName}.${columnName}`) ? "YES" : "NO";
+      const expectedNullable = addedColumns?.has(columnName) || nullableBaselineColumns.has(`${tableName}.${columnName}`)
+        ? "YES" : "NO";
       assert.equal(
         column.is_nullable,
         expectedNullable,

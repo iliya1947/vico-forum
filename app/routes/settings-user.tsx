@@ -1,7 +1,7 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation, Form, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
-import { useEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
+import { useEditorPreferenceSnapshot, writeEditorPreference } from "../settings/editor-preferences";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationOwnerContext } from "../authorization/request-context";
 import { isBoundOwner } from "../authorization/owner";
@@ -10,6 +10,7 @@ import { requireSameOrigin } from "../forum/mutations.server";
 import { UserLocaleUnavailableError } from "../../db/hyperdrive-user-locale";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { ForumRouteError } from "../forum/ui";
+import { useRedirectReceipt } from "../forum/use-redirect-receipt";
 import { SettingsShell } from "../settings/shell";
 import { settingsUserPath } from "../settings/paths";
 import { userLocaleWriterContext } from "../settings/user-locale-context";
@@ -98,8 +99,9 @@ export default function SettingsUserRoute() {
   const displayedUserId = useHeaderAuthUser()?.id;
   // A stale loader must never expose or change another account's browser preferences.
   const localAccountId = displayedUserId === state.accountId ? state.accountId : null;
-  const editor = useEditorPreferences(localAccountId);
+  const { values: editor, temporary: editorTemporary } = useEditorPreferenceSnapshot(localAccountId);
   const pending = navigation.state !== "idle";
+  const localeSaved = useRedirectReceipt("save-locale", state.localeSaved);
   const savedLocale = state.availableLocales.some(option => option.tag === state.preferredLocale)
     ? state.preferredLocale! : "";
 
@@ -142,11 +144,11 @@ export default function SettingsUserRoute() {
         </Form>
         {!state.localeAvailable ? <p role="alert">{t("settingsLocaleUnavailable")}</p> : null}
         {result?.error ? <p role="alert">{t(localeErrorKeys[result.error])}</p> : null}
-        {state.localeSaved ? <p role="status">{t("settingsLocaleSaved")}</p> : null}
+        {localeSaved ? <p role="status">{t("settingsLocaleSaved")}</p> : null}
       </section>
       <section className="settings-editor-section" aria-labelledby="settings-editor-heading">
         <h3 id="settings-editor-heading">{t("settingsEditorHeading")}</h3>
-        <p>{t("settingsEditorLocalHint")}</p>
+        {editorTemporary ? <p role="status">{t("settingsPreferenceTemporary")}</p> : <p>{t("settingsEditorLocalHint")}</p>}
         <div className="settings-editor-controls">
           <label className="settings-editor-select" htmlFor="settings-editor-mode">
             <span>{t("settingsEditorMode")}</span>

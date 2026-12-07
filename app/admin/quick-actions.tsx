@@ -9,7 +9,7 @@ type QuickPost =
 type QuickTopic=Pick<ForumTopicPage,"id"|"isPinned"|"isSolved"|"duplicateRelationshipId"|"bestAnswerPostId"|"title"> &
   Partial<Pick<ForumTopicPage,"visibilityVersion">> &
   Partial<Pick<ForumTopicPage,"isClosed"|"closureVersion">> & {
-  duplicateOf:{id:string;title?:string}|null;
+  duplicateOf:{id:string;title?:string;unavailable?:boolean}|null;
   section:Pick<ForumTopicPage["section"],"id">;
   posts:QuickPost[];
 };
@@ -59,7 +59,8 @@ export function topicQuickActionDescriptors(input:TopicQuickActionInput):TopicQu
   });
   if(input.canManageHelpDuplicate&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID){
     if(topic.duplicateOf){
-      add("removeHelpDuplicate","helpDuplicateRemove",{expectedRelationshipId:topic.duplicateRelationshipId??""});
+      if(topic.duplicateOf.id&&!topic.duplicateOf.unavailable&&topic.duplicateRelationshipId)
+        add("removeHelpDuplicate","helpDuplicateRemove",{expectedRelationshipId:topic.duplicateRelationshipId});
       if(pendingDuplicateAppeal){
         add("acceptHelpDuplicateAppeal","helpDuplicateAppealAccept",{expectedAppealId:pendingDuplicateAppeal.id});
         add("rejectHelpDuplicateAppeal","helpDuplicateAppealReject",{expectedAppealId:pendingDuplicateAppeal.id});
@@ -88,9 +89,26 @@ function TopicQuickActionForm({locale,topic,action,best,inline}:{locale:string;t
  action:TopicQuickActionDescriptor;best:Extract<QuickPost,{kind?:"visible"}>|undefined;inline:boolean}){
  const {t}=useTranslation("common");
  const fetcher=useFetcher<{ok?:boolean;error?:string}>();
+ const revalidator=useRevalidator();
+ const isTitleCorrection=action.intent==="correctTitleSourceLocale";
+ const usesFetcher=inline||isTitleCorrection;
+ const pending=usesFetcher&&fetcher.state!=="idle";
+ const receipt=usesFetcher&&!pending?fetcher.data:undefined;
+ const staleTitle=isTitleCorrection&&receipt?.error==="conflict";
+ const refreshingTitle=isTitleCorrection&&revalidator.state!=="idle";
  const FormComponent=inline?fetcher.Form:Form;
  return <div>
-  <FormComponent method="post" action={forumTopicPath(locale,topic.id)}
+  <FormComponent method="post" action={forumTopicPath(locale,topic.id)} aria-busy={pending||refreshingTitle}
+    onSubmit={event=>{
+      if(pending||refreshingTitle||staleTitle){event.preventDefault();return;}
+      if(isTitleCorrection&&!inline){
+        // Leave the non-hydrated form's canonical navigation fallback intact.
+        event.preventDefault();
+        const payload=new FormData(event.currentTarget);
+        payload.set("inlineQuickAction","1");
+        void fetcher.submit(payload,{method:"post",action:forumTopicPath(locale,topic.id)});
+      }
+    }}
     className={`topic-admin-form ${action.intent==="pinTopic"||action.intent==="unpinTopic"?"pin-topic-form":""} ${action.intent==="correctTitleSourceLocale"?"source-locale-form":""}`}>
    <input type="hidden" name="intent" value={action.intent}/>
    {inline?<input type="hidden" name="inlineQuickAction" value="1"/>:null}
@@ -102,10 +120,13 @@ function TopicQuickActionForm({locale,topic,action,best,inline}:{locale:string;t
      <label>{t("sourceLocaleCorrectionInput")}<input name="sourceLocale" required defaultValue={topic.title.sourceLocale==="und"?"":topic.title.sourceLocale} autoComplete="off"/></label>
    </>:null}
    {action.intent==="markSolutionOutdated"?<label>{t("helpSolutionOutdatedReasonInput")}<textarea name="outdatedReason" required maxLength={1000} rows={3} defaultValue={best?.solutionOutdatedReason??""}/></label>:null}
-   <button type="submit" disabled={inline&&fetcher.state!=="idle"}>{t(action.label,action.postNumber?{number:action.postNumber}:{})}</button>
+   <button type="submit" disabled={pending||refreshingTitle||staleTitle}>{t(action.label,action.postNumber?{number:action.postNumber}:{})}</button>
   </FormComponent>
-  {inline&&fetcher.data?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
-  {inline&&fetcher.data?.error?<p role="alert">{t("complaintReviewActionFailed")}</p>:null}
+  {receipt?.ok?<p role="status">{t("complaintReviewActionSaved")}</p>:null}
+  {receipt?.error?<p role="alert">{t(staleTitle?"sourceLocaleCorrectionError_conflict":"complaintReviewActionFailed")}</p>:null}
+  {staleTitle?<button type="button" disabled={refreshingTitle} onClick={()=>{
+   if(!refreshingTitle)void revalidator.revalidate();
+  }}>{t("sourceLocaleCorrectionReload")}</button>:null}
  </div>;
 }
 type ClosureResponse={ok?:boolean;error?:string};
@@ -142,6 +163,7 @@ function TopicClosureQuickActionForm({locale,topic,action}:{
 
 /** All forms retain the existing canonical topic action; closure uses an isolated inline fetcher. */
 export function TopicQuickActions({locale,inline=false,...input}:TopicQuickActionInput&{locale:string;inline?:boolean}){
+ const {t}=useTranslation("common");
  const headerActorId=useHeaderAuthUser()?.id??null;
  const loaderSnapshot=useMatches().at(-1)?.loaderData;
  // Returning to an earlier account cannot re-trust the same loader snapshot.
@@ -158,8 +180,12 @@ export function TopicQuickActions({locale,inline=false,...input}:TopicQuickActio
   && Number.isInteger(topic.visibilityVersion) && topic.visibilityVersion>=0
   && topic.visibilityVersion<=2_147_483_647;
  const canMove=Boolean(input.canMoveTopic&&actorId&&topic.section.id!==HELP_SOLUTIONS_SERVICE_SECTION_ID);
- if(!actions.length&&!canHide&&!canMove)return null;
- return <QuickActions>{canMove?<TopicMoveControl
+ const duplicateOriginalUnavailable=Boolean(input.canManageHelpDuplicate&&topic.section.id===HELP_SOLUTIONS_SERVICE_SECTION_ID
+  &&topic.duplicateOf&&(topic.duplicateOf.unavailable||!topic.duplicateOf.id));
+ if(!actions.length&&!canHide&&!canMove&&!duplicateOriginalUnavailable)return null;
+ return <QuickActions>
+  {duplicateOriginalUnavailable?<p>{t("helpDuplicateOriginalUnavailable")}</p>:null}
+  {canMove?<TopicMoveControl
    key={JSON.stringify([locale,topic.id,actorId])} locale={locale} topicId={topic.id} actorId={actorId!}/>:null}
   {canHide?<VisibilityHideForm
    key={JSON.stringify([locale,topic.id,actorId,topic.visibilityVersion,topic.title.id])}
@@ -170,7 +196,8 @@ export function TopicQuickActions({locale,inline=false,...input}:TopicQuickActio
       key={JSON.stringify([locale,topic.id,actorId,input.canManageClosure,topic.closureVersion])}
       locale={locale} topic={topic} action={action}/>
    : <TopicQuickActionForm
-      key={action.intent==="markSolutionOutdated"?[action.key,best?.id,best?.solutionModerationStatus,best?.solutionOutdatedReason].join("\u0000"):action.key}
+      key={JSON.stringify([locale,topic.id,actorId,action.key,action.fields,
+       action.intent==="markSolutionOutdated"?[best?.id,best?.solutionModerationStatus,best?.solutionOutdatedReason]:null])}
       locale={locale} topic={topic} action={action} best={best} inline={inline}/>
  )}</QuickActions>;
 }

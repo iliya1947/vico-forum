@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest } from "../forum/request-context";
@@ -16,8 +17,8 @@ export function headers({ parentHeaders }: HeadersArgs): Headers {
   return result;
 }
 
-export function meta() {
-  return [{ title: "Bookmarks · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "bookmarksHeading");
 }
 
 /** Parse only app-level URL params, not React Router's .data/_routes metadata. */

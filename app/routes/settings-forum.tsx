@@ -1,6 +1,6 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Form, useActionData, useFetcher, useLoaderData, useNavigation, useRevalidator, type RouterContextProvider } from "react-router";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationOwnerContext } from "../authorization/request-context";
@@ -99,39 +99,46 @@ function RegistrationControls({ registration }: {
   const result = useActionData<{ok: boolean; error?: RegistrationError}>();
   const navigation = useNavigation();
   const revalidator = useRevalidator();
+  const [submittedVersion, setSubmittedVersion] = useState<number | null>(null);
   const handledConflict = useRef<unknown>(null);
-  // RR does not automatically refresh loader data after an action's 409 response.
-  // Refresh exactly once per rejected version so the next submit uses current policy.
+  const needsFreshVersion = result?.error === "conflict" && submittedVersion === registration.version;
+  // One read after a rejected snapshot; a completed read with the same version
+  // does not permit a second POST against that snapshot.
   useEffect(() => {
-    if (navigation.state === "idle" && result?.error === "conflict"
-      && handledConflict.current !== result) {
+    if (navigation.state === "idle" && needsFreshVersion && handledConflict.current !== result) {
       handledConflict.current = result;
       void revalidator.revalidate();
     }
-  }, [navigation.state, result, revalidator]);
+  }, [navigation.state, needsFreshVersion, result, revalidator]);
   const { t } = useTranslation("common");
-  const pending = navigation.state !== "idle";
+  const pending = navigation.state !== "idle" || revalidator.state !== "idle";
+  const blocked = pending || needsFreshVersion;
   return <section className="settings-registration" aria-labelledby="settings-registration-heading">
     <h2 id="settings-registration-heading">{t("settingsRegistrationHeading")}</h2>
     <p>{t("settingsRegistrationIntro")}</p>
     {/* Match the sibling Settings forms: terminal 401 belongs to the route boundary. */}
     <Form key={registration.version} method="post" className="settings-registration-form"
-      aria-busy={pending || undefined}>
+      aria-busy={pending || undefined} onSubmit={event=>{
+        if(blocked){event.preventDefault();return;}
+        setSubmittedVersion(registration.version);
+      }}>
       <input type="hidden" name="expectedVersion" value={registration.version} />
       <label className="settings-registration-option">
         <input type="checkbox" name="googleRegistrationEnabled" defaultChecked={registration.googleRegistrationEnabled}
-          disabled={pending} />
+          disabled={blocked} />
         <span>{t("settingsRegistrationGoogle")}</span>
       </label>
       <label className="settings-registration-option">
         <input type="checkbox" name="emailRegistrationEnabled" defaultChecked={registration.emailRegistrationEnabled}
-          disabled={pending} />
+          disabled={blocked} />
         <span>{t("settingsRegistrationEmail")}</span>
       </label>
-      <button type="submit" disabled={pending}>{pending ? t("authPending") : t("settingsRegistrationSave")}</button>
+      <button type="submit" disabled={blocked}>{pending ? t("authPending") : t("settingsRegistrationSave")}</button>
     </Form>
     {result?.ok ? <p role="status">{t("settingsRegistrationSaved")}</p> : null}
     {result?.error ? <p role="alert">{t(registrationErrorMessages[result.error])}</p> : null}
+    {needsFreshVersion ? <button type="button" disabled={pending}
+      onClick={() => void revalidator.revalidate()}>{t("superAdminRefresh")}</button> : null}
   </section>;
 }
 
@@ -141,7 +148,7 @@ export default function SettingsForumRoute() {
   const fetcher = useFetcher<{ ok?: boolean; error?: AuthorizationFailure }>({ key: authorizationFetcherKey });
   return <SettingsShell locale={state.locale} canViewForum current="forum">
     <RegistrationControls registration={state.registration}/>
-    <AuthorizationManagementContent {...state} result={fetcher.data}
+    <AuthorizationManagementContent {...state} pending={fetcher.state !== "idle"} result={fetcher.data}
       inline={{ action: canonicalAuthorizationPath(state.locale,routing), fetcherKey: authorizationFetcherKey }} />
   </SettingsShell>;
 }

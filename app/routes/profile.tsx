@@ -1,3 +1,5 @@
+import { useRedirectReceipt } from "../forum/use-redirect-receipt";
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { data, redirect, useActionData, useLoaderData, useLocation, useNavigate, useRouteError, isRouteErrorResponse, type RouterContextProvider } from "react-router";
 import { useEffect, useRef } from "react";
 import { authSessionForRequest } from "../auth/request-context";
@@ -21,7 +23,9 @@ export interface ProfileDraft { bio: string; githubUrl: string; websiteUrl: stri
 export interface ProfileActionData { error: ProfileActionError; draft?: ProfileDraft }
 
 export function headers() { return { "Cache-Control": "private, no-store" }; }
-export function meta() { return [{ title: "Profile · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "profileHeading");
+}
 
 export async function loader({ request, params, context }: ProfileArgs) {
   if (!params.userId) throw new Response("Not Found", { status: 404, headers: { "Cache-Control": "private, no-store" } });
@@ -130,7 +134,9 @@ export async function action({ request, params, context }: ProfileArgs) {
 }
 
 export default function ProfileRoute() {
-  return <ProfileView {...useLoaderData<typeof loader>()} feedback={useActionData<ProfileActionData>()} />;
+  const state = useLoaderData<typeof loader>();
+  const saved = useRedirectReceipt("save-profile", state.saved);
+  return <ProfileView {...state} saved={saved} feedback={useActionData<ProfileActionData>()} />;
 }
 export function ErrorBoundary() {
   const error = useRouteError();

@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {complaintAppealContext} from "../complaints/appeal-context";
 import type {PendingAppealsPage} from "../../db/complaint-appeal-read";
 import {strictPageQuery} from "../complaints/page-query";
@@ -9,6 +10,7 @@ import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import type { ForumAttentionQueueGroup, ForumAttentionQueueCase, ForumAttentionQueueCounts, HelpSignalKind } from "../../db/forum-repository";
 import { forumReaderForRequest } from "../forum/request-context";
+import { forumAttentionPath } from "../forum/paths";
 import { attachmentStoreForRequest } from "../forum/attachment-request-context";
 import { ForumAttachmentStorageUnavailableError } from "../../db/hyperdrive-forum-attachments";
 import { forumMutationGuard, mutationFailure, requireForumPermission, requiredFormText, runForumMutation, type ForumMutationError } from "../forum/mutations.server";
@@ -30,8 +32,8 @@ const SIGNAL_GROUPS = new Set<AttentionGroup>([
 const COMPLAINT_GROUPS = new Set<AttentionGroup>(["group1", "group2", "group3"]);
 const SECURITY_GROUPS = new Set<AttentionGroup>(["attachments", "group2", "group3"]);
 
-export function meta() {
-  return [{ title: "Needs attention · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "helpSolutionsNeedsAttentionMode");
 }
 
 function signalPermission(kind: HelpSignalKind) {
@@ -42,9 +44,9 @@ function signalPermission(kind: HelpSignalKind) {
       : "forum.solution.manageAny" as const;
 }
 
-export async function loader({ request, params, context, url }: {
+export async function loader({ request, params = {}, context, url }: {
   request: Request;
-  params: { locale?: string };
+  params?: { locale?: string };
   context: RouterContextProvider;
   url?: URL;
 }) {
@@ -148,7 +150,15 @@ export async function loader({ request, params, context, url }: {
     }
   }
   if(mode==="complaints"&&group==="group3"){
-    try{complaintHistory=await context.get(complaintQueueContext).readResolvedHistory(session.user.id,pageIndex);}
+    try{
+      const history = await context.get(complaintQueueContext).readResolvedHistory(session.user.id,pageIndex);
+      const registry = history.cases.some(item => item.sourceLocale !== "und")
+        ? (await registryForRequest(context)).registry : null;
+      complaintHistory = { ...history, cases: history.cases.map(item => ({
+        ...item, sourceDirection: item.sourceLocale === "und"
+          ? "auto" : registry?.find(item.sourceLocale)?.locale.direction ?? "auto",
+      })) };
+    }
     catch(error){
       if(error instanceof ComplaintStorageUnavailableError||error instanceof AuthorizationUnavailableError)
         throw new Response("Unavailable",{status:503,headers:{"Cache-Control":"private, no-store"}});
@@ -203,8 +213,20 @@ export async function loader({ request, params, context, url }: {
     canViewHelpAttention, canReadSecurityAttachments, canReviewComplaints, canReviewAppeals,canManageComplaintPriorities, referenceTime: new Date().toISOString() };
 }
 
-export async function action({ request, context }: {
+function helpReviewReturnPath(locale:string,request:Request) {
+  const input=new URL(request.url).searchParams;
+  const query=new URLSearchParams();
+  if(input.get("mode")==="signals")query.set("mode","signals");
+  const group=input.get("group") as AttentionGroup|null;
+  if(group&&SIGNAL_GROUPS.has(group))query.set("group",group);
+  const page=input.get("page");
+  if(page&&/^(0|[1-9]\d{0,4})$/.test(page)&&Number(page)<=10000)query.set("page",page);
+  return forumAttentionPath(locale)+(query.size?"?"+query.toString():"");
+}
+
+export async function action({ request, params = {}, context }: {
   request: Request;
+  params?: { locale?: string };
   context: RouterContextProvider;
 }) {
   const denied = forumMutationGuard(request, context);
@@ -246,8 +268,7 @@ export async function action({ request, context }: {
         signalId: caseId, actorId,
         resolution: intent === "acceptHelpSignal" ? "accepted" : "rejected",
       });
-      const url = new URL(request.url);
-      return redirect(url.pathname + url.search);
+      return redirect(helpReviewReturnPath(params.locale??"en",request));
     });
   }
 
@@ -267,8 +288,7 @@ export async function action({ request, context }: {
         topicId, actorId, expectedAppealId: caseId,
         resolution: intent === "acceptHelpDuplicateAppeal" ? "accepted" : "rejected",
       });
-      const url = new URL(request.url);
-      return redirect(url.pathname + url.search);
+      return redirect(helpReviewReturnPath(params.locale??"en",request));
     });
   }
   return mutationFailure("invalid", 400);

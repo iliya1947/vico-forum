@@ -12,6 +12,7 @@ import {
   AttachmentUploadReadError,
   storePrivateAttachmentStream,
 } from "../forum/attachment-r2";
+import { attachmentUploadMaxBytesContext } from "../forum/attachment-settings";
 import { authorizeEditorWrite } from "../forum/editor-permission.server";
 import { requireSameOrigin } from "../forum/mutations.server";
 import {
@@ -195,6 +196,9 @@ export async function action({ request, context }: { request: Request; context: 
     throw error;
   }
 
+  const maxBytes = context.get(attachmentUploadMaxBytesContext);
+  if (maxBytes === null) return json({ error: "unavailable" }, 503);
+
   let bucket;
   try {
     bucket = attachmentBucketForRequest(context);
@@ -207,7 +211,7 @@ export async function action({ request, context }: { request: Request; context: 
   try {
     result = await storePrivateAttachmentStream(bucket, {
       fileName, declaredMime, size, body: request.body,
-    }, undefined, (objectKey) => store.recordUploadObject(scope.userId, objectKey),
+    }, maxBytes, (objectKey) => store.recordUploadObject(scope.userId, objectKey),
     (objectKey, etag) => store.activateUploadObject(scope.userId, objectKey, etag));
   } catch (error) {
     if (error instanceof AttachmentLengthMismatchError || error instanceof AttachmentUploadReadError) {

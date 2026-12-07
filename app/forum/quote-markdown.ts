@@ -12,6 +12,11 @@ function escapeLinkLabel(value: string): string {
     .join("");
 }
 
+/** A selection comes from visible text, not from the source Markdown. */
+export function escapeSelectedQuoteMarkdown(value: string): string {
+  return value.replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/gu, "\\$&");
+}
+
 export function attributedQuoteMarkdown({
   author,
   messageNumber,

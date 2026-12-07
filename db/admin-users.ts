@@ -13,7 +13,7 @@ export interface AdminUserSummary {
   identityKind?: "deleted";
 }
 export interface AdminUsersReader {
-  listUsers(query: AdminBrowseQuery): Promise<AdminBrowsePage<AdminUserSummary>>;
+  listUsers(query: AdminBrowseQuery, deletedNameAliases?: readonly string[]): Promise<AdminBrowsePage<AdminUserSummary>>;
 }
 
 interface AdminUserRow {
@@ -35,12 +35,13 @@ function literalPattern(search: string) {
 export class PostgresAdminUsersReader implements AdminUsersReader {
   constructor(private readonly database: Pick<Pool, "query">) {}
 
-  async listUsers(query: AdminBrowseQuery): Promise<AdminBrowsePage<AdminUserSummary>> {
+  async listUsers(query: AdminBrowseQuery, deletedNameAliases: readonly string[] = []): Promise<AdminBrowsePage<AdminUserSummary>> {
     const result = await this.database.query<{ items: AdminUserRow[]; total: number }>(`
       with matching as (
         select u.id from "user" u
         where $1::text = '' or
-          (case when u.deactivated_at is null then u.name else $4::text end) ilike $2 escape '\\'
+          (case when u.deactivated_at is null then u.name ilike $2 escape '\\'
+            else exists(select 1 from unnest($4::text[]) as alias(name) where alias.name ilike $2 escape '\\') end)
           or u.id ilike $2 escape '\\'
       ),
       paged as (
@@ -53,7 +54,7 @@ export class PostgresAdminUsersReader implements AdminUsersReader {
       )
       select coalesce((select json_agg(p order by p.id collate "C") from paged p), '[]') as items,
         (select count(*)::int from matching) as total
-    `, [query.search, literalPattern(query.search), query.after ?? null, DELETED_USER_NAME]);
+    `, [query.search, literalPattern(query.search), query.after ?? null, [DELETED_USER_NAME, ...deletedNameAliases]]);
     const row = result.rows[0];
     const items: AdminUserSummary[] = row.items.map((entry) => {
       const { id, name, image, joinedAt, deactivatedAt, deactivatedByUserId, retainAtLeastUntil } = entry;

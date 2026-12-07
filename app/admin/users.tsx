@@ -1,5 +1,5 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
-import { Form, Link } from "react-router";
+import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import type { AdminBrowsePage, AdminBrowseQuery } from "../../db/admin-forum";
 import type { AdminUserSummary } from "../../db/admin-users";
@@ -10,6 +10,7 @@ import { AdminShell } from "./shell";
 import { TechnicalDetails } from "../settings/technical-details";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { adminUsersPath, adminUsersBrowsePath } from "./users-paths";
+import { AdminBrowseSearch } from "./search-controls";
 
 function Joined({ date, locale }: { date: string; locale: string }) {
   const { t } = useTranslation("common");
@@ -29,11 +30,8 @@ export function AdminUsersIndex({ locale, access, query, page }: {
   return <AdminShell locale={locale} access={access} current="users">
     <section className="admin-forum" aria-labelledby="admin-users-heading">
       <h2 id="admin-users-heading">{t("adminUsers")}</h2>
-      <Form method="get" action={path} className="admin-forum-search">
-        <label htmlFor="admin-users-query">{t("adminUsersSearch")}</label>
-        <div><input id="admin-users-query" name="q" type="search" defaultValue={query.search}
-          key={query.search} maxLength={400}/><button type="submit">{t("adminUsersSearchSubmit")}</button></div>
-      </Form>
+      <AdminBrowseSearch key={query.search} path={path} id="admin-users-query" initialSearch={query.search}
+        label="adminUsersSearch" submitLabel="adminUsersSearchSubmit"/>
       <p>{t("adminUsersMatches")}: {new Intl.NumberFormat(locale).format(page.total)}</p>
       {page.items.length ? <ul className="admin-forum-objects">
         {page.items.map(user => {

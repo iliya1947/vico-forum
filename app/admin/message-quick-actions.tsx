@@ -24,17 +24,14 @@ type HistoryResponse = { operation: "postHistory"; postId: string; revisions: Ar
 }> } | { error: string };
 type CorrectionResponse = { ok?: boolean; error?: SourceLocaleCorrectionMutationError["error"] };
 
-function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: string }) {
+function MessageMutationsForRevision(props: MessageQuickActionsProps & { actorId: string }) {
   const { locale, topicId, postId, revisionId, sourceLocale, actorId,
-    canCorrectAnySourceLocale, canReadPostHistory, canHideVisibility, visibilityVersion } = props;
+    canCorrectAnySourceLocale, canHideVisibility, visibilityVersion } = props;
   const { t } = useTranslation("common");
   const correction = useFetcher<CorrectionResponse>();
-  const history = useFetcher<HistoryResponse>();
   const revalidator = useRevalidator();
   const lastRefreshedConflict = useRef<unknown>(null);
   const lastRefreshedDenial = useRef<unknown>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyRevision, setHistoryRevision] = useState<string | null>(null);
   const path = forumTopicPath(locale, topicId);
 
   // 409 does not revalidate framework loaders by default. Refresh the snapshot;
@@ -49,36 +46,15 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
   // A revoked capability also needs an explicit refresh: 401/403 actions do
   // not revalidate the protected loader automatically.
   useEffect(() => {
-    const sourceDenied = correction.state === "idle" &&
-      (correction.data?.error === "forbidden" || correction.data?.error === "unauthenticated");
-    const historyDenied = history.state === "idle" && history.data && "error" in history.data &&
-      (history.data.error === "forbidden" || history.data.error === "unauthenticated");
-    const response = sourceDenied ? correction.data : historyDenied ? history.data : null;
-    if (!response || lastRefreshedDenial.current === response) return;
+    const response = correction.data;
+    if (correction.state !== "idle" ||
+      (response?.error !== "forbidden" && response?.error !== "unauthenticated") ||
+      lastRefreshedDenial.current === response) return;
     lastRefreshedDenial.current = response;
     void revalidator.revalidate();
-  }, [correction.state, correction.data, history.state, history.data, revalidator]);
+  }, [correction.state, correction.data, revalidator]);
 
-  function toggleHistory() {
-    if (history.state !== "idle") return;
-    if (historyOpen && historyRevision === revisionId) {
-      setHistoryOpen(false);
-      history.reset();
-      return;
-    }
-    setHistoryOpen(true);
-    setHistoryRevision(revisionId);
-    void history.submit(
-      { intent: "readPostHistory", postId, editorActorId: actorId },
-      { action: path, method: "post" },
-    );
-  }
-
-  const currentHistory = historyOpen && historyRevision === revisionId;
-  const historyResult = currentHistory && history.state === "idle" ? history.data : undefined;
-  return <details className="message-admin-tools">
-    <summary>{t("quickActions")}</summary>
-    <div className="message-admin-panel">
+  return <>
       {canHideVisibility && typeof visibilityVersion==="number"
         && Number.isInteger(visibilityVersion) && visibilityVersion>=0
         && visibilityVersion<=2_147_483_647
@@ -104,11 +80,52 @@ function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: str
         {correction.state === "idle" && correction.data?.error
           ? <p role="alert">{t(`sourceLocaleCorrectionError_${correction.data.error}`)}</p> : null}
       </div> : null}
+  </>;
+}
+
+function MessageActionsForActor(props: MessageQuickActionsProps & { actorId: string }) {
+  const { locale, topicId, postId, revisionId, actorId, canReadPostHistory } = props;
+  const { t } = useTranslation("common");
+  const history = useFetcher<HistoryResponse>();
+  const revalidator = useRevalidator();
+  const lastRefreshedDenial = useRef<unknown>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const path = forumTopicPath(locale, topicId);
+
+  useEffect(() => {
+    const response = history.data;
+    if (history.state !== "idle" || !response || !("error" in response) ||
+      (response.error !== "forbidden" && response.error !== "unauthenticated") ||
+      lastRefreshedDenial.current === response) return;
+    lastRefreshedDenial.current = response;
+    void revalidator.revalidate();
+  }, [history.state, history.data, revalidator]);
+
+  function toggleHistory() {
+    if (history.state !== "idle") return;
+    if (historyOpen) {
+      setHistoryOpen(false);
+      history.reset();
+      return;
+    }
+    setHistoryOpen(true);
+    void history.submit(
+      { intent: "readPostHistory", postId, editorActorId: actorId },
+      { action: path, method: "post" },
+    );
+  }
+
+  const historyResult = historyOpen && history.state === "idle" ? history.data : undefined;
+  return <details className="message-admin-tools">
+    <summary>{t("quickActions")}</summary>
+    <div className="message-admin-panel">
+      {/* Writes are revision-scoped; history belongs to this post across revisions. */}
+      <MessageMutationsForRevision key={revisionId} {...props}/>
       {canReadPostHistory ? <div className="message-history-action">
         <button type="button" onClick={toggleHistory} disabled={history.state !== "idle"}>
           {t("postHistory")}
         </button>
-        {currentHistory ? <section className="topic-post-history" aria-label={t("postHistoryHeading")}>
+        {historyOpen ? <section className="topic-post-history" aria-label={t("postHistoryHeading")}>
           <h4>{t("postHistoryHeading")}</h4>
           {history.state !== "idle" ? <p role="status">{t("postHistoryLoading")}</p>
             : historyResult && "operation" in historyResult && historyResult.operation === "postHistory"
@@ -142,7 +159,7 @@ export function MessageQuickActions(props: MessageQuickActionsProps) {
     && props.visibilityVersion<=2_147_483_647;
   if (!actorId || (!props.canCorrectAnySourceLocale && !props.canReadPostHistory && !canHide)) return null;
   const key = JSON.stringify([
-    actorId, props.topicId, props.postId, props.revisionId, props.canCorrectAnySourceLocale,
+    actorId, props.topicId, props.postId, props.canCorrectAnySourceLocale,
     props.canReadPostHistory, canHide, props.visibilityVersion,
   ]);
   return <MessageActionsForActor key={key} {...props} actorId={actorId}/>;

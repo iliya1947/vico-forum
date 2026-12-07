@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest } from "../forum/request-context";
@@ -13,7 +14,9 @@ export function headers({ parentHeaders }: HeadersArgs) {
   result.set("Cache-Control", PRIVATE_CACHE);
   return result;
 }
-export function meta() { return [{ title: "Personal filters · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "personalFiltersHeading");
+}
 
 export function personalFiltersQuery(params: URLSearchParams): {
   tab: "topics" | "users"; before?: ForumPersonalFilterCursor;

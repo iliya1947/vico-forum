@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 
@@ -7,8 +8,8 @@ import { ForumRouteError } from "../forum/ui";
 import { UnreadView } from "../forum/views";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 
-export function meta() {
-  return [{ title: "Unread · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "unreadHeading");
 }
 
 /** User-specific unread positions must never enter shared or browser caches. */

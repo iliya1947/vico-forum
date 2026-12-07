@@ -7,7 +7,7 @@ import { AuthControls, useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, selectAttentionEntry } from "../settings/administrator-preferences";
 import { useThemePreference } from "../theme-preference";
 import { useLocaleNavigation } from "../localization/locale-navigation";
-import { credentialLocaleSearch, safeForumReturnPath } from "../auth/credential-path";
+import { credentialLocaleSearch, safeForumReturnPath, verificationReturnPath } from "../auth/credential-path";
 import vicoForumLogoLight from "../assets/vico-forum-logo-light.webp";
 import vicoForumLogoDark from "../assets/vico-forum-logo-dark.webp";
 
@@ -61,6 +61,18 @@ export function LanguageSwitcher({ locale }: { locale: string }) {
     const segments = location.pathname.split("/");
     if (segments.length < 2) return;
     segments[1] = targetLocale;
+    const recoveryPage = (segments[2] === "forgot-password" || segments[2] === "resend-verification")
+      && (segments.length === 3 || (segments.length === 4 && segments[3] === ""));
+    if (recoveryPage) {
+      const destinations = new URLSearchParams(location.search).getAll("returnTo");
+      if (destinations.length === 1) {
+        const acceptedPath = verificationReturnPath(locale, destinations[0]!);
+        const remappedPath = `/${encodeURIComponent(targetLocale)}${acceptedPath.slice(encodeURIComponent(locale).length + 1)}`;
+        const search = new URLSearchParams({ returnTo: verificationReturnPath(targetLocale, remappedPath) });
+        navigate(`${segments.join("/")}?${search}`);
+        return;
+      }
+    }
     const credentialPage = segments[2] === "sign-in" || segments[2] === "sign-up";
     const search = credentialPage ? credentialLocaleSearch(locale, targetLocale, location.search) : location.search;
     navigate(credentialPage ? `${segments.join("/")}${search}`

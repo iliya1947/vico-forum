@@ -47,16 +47,33 @@ export function createHyperdriveUiTranslationStore(
   createClient: PostgreSqlClientFactory = defaultClientFactory,
   reportDegraded: UiTranslationStoreDegradedReporter = defaultDegradedReporter,
 ): UiTranslationStore & TranslationBundleReader {
-  let storePromise: Promise<{ raw: DrizzleUiTranslationStore; bundles: DrizzleUiTranslationBundleStore }> | undefined;
-  let client: Client | undefined;
-  let circuitOpen = false;
+  type Connection = { client: Client; store: ReturnType<typeof connectStore> };
+  let connection: Connection | undefined;
+  let rawUnavailable = false;
+  let bundlesUnavailable = false;
+  let databaseUnavailable = false;
   let reportedDegraded = false;
   const reads = new Map<string, Promise<readonly PersistentUiTranslationRow[]>>();
   const bundleReads = new Map<string, Promise<CompiledNamespaceBundle | undefined>>();
 
-  const loadStore = () => (storePromise ??= connectStore(connectionString, createClient, (connected) => {
-    client = connected;
-  }));
+  const loadStore = () => {
+    if (!connection) {
+      const client = createClient(connectionString);
+      connection = { client, store: connectStore(client) };
+    }
+    return connection;
+  };
+  const handleReadFailure = (reason: UiTranslationStoreDegradedReason, failed?: Connection) => {
+    if (reason === "unavailable") databaseUnavailable = true;
+    // A schema error in one relation does not invalidate a connected client.
+    // A timed-out client may still have an in-flight query; the other source
+    // gets one fresh connection, never another query on the discarded one.
+    if (reason !== "schema-mismatch" && failed && connection === failed) {
+      connection = undefined;
+      bestEffortDiscardClient(failed.client);
+    }
+    reportOnce(reason);
+  };
   const reportOnce = (reason: UiTranslationStoreDegradedReason) => {
     if (reportedDegraded) return;
     reportedDegraded = true;
@@ -68,15 +85,18 @@ export function createHyperdriveUiTranslationStore(
     namespaces: readonly string[],
   ): Promise<readonly PersistentUiTranslationRow[]> => {
     if (locale === "en" || namespaces.length === 0) return [];
-    if (circuitOpen) return [];
+    if (rawUnavailable || databaseUnavailable) return [];
+    let current: Connection | undefined;
     try {
-      return await (await loadStore()).raw.readApproved(locale, namespaces);
+      current = loadStore();
+      const store = await current.store;
+      if (connection !== current || rawUnavailable || databaseUnavailable) return [];
+      return await store.raw.readApproved(locale, namespaces);
     } catch (error) {
       const reason = classifyReadFailure(error);
       if (!reason) throw error;
-      circuitOpen = true;
-      if (client) bestEffortDiscardClient(client);
-      reportOnce(reason);
+      rawUnavailable = true;
+      handleReadFailure(reason, current);
       return [];
     }
   };
@@ -98,9 +118,13 @@ export function createHyperdriveUiTranslationStore(
       let pending = bundleReads.get(key);
       if (!pending) {
         pending = (async () => {
-          if (circuitOpen) return undefined;
+          if (bundlesUnavailable || databaseUnavailable) return undefined;
+          let current: Connection | undefined;
           try {
-            return await (await loadStore()).bundles.read(locale, namespace, generationPolicyVersion);
+            current = loadStore();
+            const store = await current.store;
+            if (connection !== current || bundlesUnavailable || databaseUnavailable) return undefined;
+            return await store.bundles.read(locale, namespace, generationPolicyVersion);
           } catch (error) {
             if (error instanceof PersistentBundleIntegrityError) {
               reportOnce("invalid-bundle");
@@ -108,9 +132,8 @@ export function createHyperdriveUiTranslationStore(
             }
             const reason = classifyReadFailure(error);
             if (!reason) throw error;
-            circuitOpen = true;
-            if (client) bestEffortDiscardClient(client);
-            reportOnce(reason);
+            bundlesUnavailable = true;
+            handleReadFailure(reason, current);
             return undefined;
           }
         })();
@@ -121,13 +144,7 @@ export function createHyperdriveUiTranslationStore(
   };
 }
 
-async function connectStore(
-  connectionString: string,
-  createClient: PostgreSqlClientFactory,
-  connected: (client: Client) => void,
-) {
-  const client = createClient(connectionString);
-  connected(client);
+async function connectStore(client: Client) {
   try {
     await client.connect();
   } catch (error) {

@@ -3,6 +3,7 @@ import {appealReviewUrl} from "../complaints/appeal-review-view";
 import type { ComplaintResolvedHistoryPage } from "../../db/complaint-history-read";
 import { ComplaintResolvedHistoryList } from "../complaints/history-view";
 import type { ForumNotificationSummary } from "../../db/forum-repository";
+import type { NotificationOpenActionError } from "../routes/notifications";
 import {TopicQuickActions} from "../admin/quick-actions";
 import { TopicTitleEditor } from "./topic-title-editor";
 import { TopicWatchControl, type TopicWatchState } from "./topic-watch-control";
@@ -59,6 +60,7 @@ import type {
 } from "./mutations.server";
 import { ForumAvatar } from "./avatar";
 import { forumAttentionPath, forumProfilePath, forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath } from "./paths";
+import { forumSearchQueryTooLong, normalizeForumSearchQuery } from "./search-query";
 import type { HomepageCategoryOverview } from "./homepage";
 import {
   PostBodyContent,
@@ -71,7 +73,7 @@ import {
 } from "./content-generation-controls";
 import { Breadcrumbs, EmptyState, ForumShell } from "./ui";
 import { MarkdownEditor, type MarkdownEditorHandle } from "./markdown-editor";
-import { attributedQuoteMarkdown } from "./quote-markdown";
+import { attributedQuoteMarkdown, escapeSelectedQuoteMarkdown } from "./quote-markdown";
 
 export function HomeView({
   locale,
@@ -375,6 +377,7 @@ export function UnreadView({
 }
 
 type NotificationPresentation = Omit<ForumNotificationSummary, "createdAt" | "readAt"> & {
+  topicTitleDirection?: "ltr" | "rtl" | "auto";
   createdAt: string;
   readAt: string | null;
 };
@@ -384,12 +387,14 @@ export function NotificationsView({
   notifications,
   page=0,
   hasMore=false,
+  openError,
 }: {
   locale: string;
   notifications: readonly NotificationPresentation[];
   page?:number;
   hasMore?:boolean;
   total?:number;
+  openError?: NotificationOpenActionError;
 }) {
   const { t } = useTranslation("common");
   const formatter = new Intl.DateTimeFormat(locale, {
@@ -414,47 +419,9 @@ export function NotificationsView({
       ) : (
         <section className="notifications-list-wrap" aria-label={t("notifications")}>
           <ul className="notifications-list">
-            {notifications.map((notification) => {
-              const unread = notification.readAt === null;
-              const unavailable = notification.unavailable === true;
-              const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
-              const actorLabel = unavailable ? "" : deletedActor ? t("deletedUser") : notification.actorName ?? "";
-              return (
-                <li key={notification.id}>
-                  <Form method="post" className="notification-form">
-                    <input type="hidden" name="intent" value="open" />
-                    <input type="hidden" name="notificationId" value={notification.id} />
-                    <button
-                      className={[ "notification-card", unread?"is-unread":null, (notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result")?"is-system":null ].filter(Boolean).join(" ")}
-                      type="submit"
-                      aria-label={`${t("notificationOpen")}: ${unavailable?t("notificationUnavailable"):notification.kind==="complaint-decision"?t("notificationDecisionResult"):notification.kind==="complaint-appeal-result"?t("complaintAppealNotification"):notification.topicTitle??""}`}
-                    >
-                      {!unavailable && notification.kind!=="complaint-decision"&&notification.kind!=="complaint-appeal-result"?<span className="notification-avatar" aria-hidden="true">
-                        {deletedActor ? "" : actorLabel.trim().slice(0, 1).toUpperCase()}
-                      </span>:null}
-                      <span className="notification-copy">
-                        <span className="notification-summary">
-                          {unavailable ? <strong>{t("notificationUnavailable")}</strong> :
-                            notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result"?
-                            <strong>{t(notification.kind==="complaint-decision"?"notificationDecisionResult":"complaintAppealNotification")}</strong>:
-                            <><span>{t(notification.kind==="mention"?"notificationMentionBy":"notificationReplyBy",{actor:actorLabel})}</span>
-                            <strong dir="auto">{notification.topicTitle}</strong></>}
-                        </span>
-                        <time dateTime={notification.createdAt}>
-                          {formatter.format(new Date(notification.createdAt))}
-                        </time>
-                      </span>
-                      <span className={unread ? "notification-state is-unread" : "notification-state"}>
-                        {t(unread ? "notificationUnread" : "notificationRead")}
-                      </span>
-                      <span className="notification-enter" aria-hidden="true">
-                        <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
-                      </span>
-                    </button>
-                  </Form>
-                </li>
-              );
-            })}
+            {notifications.map((notification) => (
+              <NotificationRow key={notification.id} notification={notification} formatter={formatter} openError={openError} />
+            ))}
           </ul>
           {(page>0||hasMore)?<nav className="attention-case-pagination" aria-label={t("attentionCasePagination")}>
             {page>0?<Link to={page===1?"?page=0":`?page=${page-1}`}>{t("attentionCasePrevious")}</Link>:null}
@@ -464,6 +431,78 @@ export function NotificationsView({
       )}
     </ForumShell>
   );
+}
+
+function NotificationRow({ notification, formatter, openError }: {
+  notification: NotificationPresentation;
+  formatter: Intl.DateTimeFormat;
+  openError?: NotificationOpenActionError;
+}) {
+  const { t } = useTranslation("common");
+  const fetcher = useFetcher<NotificationOpenActionError>();
+  const pending = fetcher.state !== "idle";
+  const result = fetcher.data ?? openError;
+  const failed = result?.operation === "notificationOpen" && result.notificationId === notification.id;
+  const unread = notification.readAt === null;
+  const unavailable = notification.unavailable === true;
+  const deletedActor = !unavailable && notification.actorIdentityKind === "deleted";
+  const actorLabel = unavailable ? "" : deletedActor ? t("deletedUser") : notification.actorName ?? "";
+  return (
+    <li key={notification.id}>
+      <fetcher.Form method="post" className="notification-form" aria-busy={pending}>
+        <input type="hidden" name="intent" value="open" />
+        <input type="hidden" name="notificationId" value={notification.id} />
+        <button
+          className={[ "notification-card", unread?"is-unread":null, (notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result")?"is-system":null ].filter(Boolean).join(" ")}
+          type="submit" disabled={pending}
+          aria-label={`${t("notificationOpen")}: ${unavailable?t("notificationUnavailable"):notification.kind==="complaint-decision"?t("notificationDecisionResult"):notification.kind==="complaint-appeal-result"?t("complaintAppealNotification"):notification.topicTitle??""}`}
+        >
+          {!unavailable && notification.kind!=="complaint-decision"&&notification.kind!=="complaint-appeal-result"?<span className="notification-avatar" aria-hidden="true">
+            {deletedActor ? "" : actorLabel.trim().slice(0, 1).toUpperCase()}
+          </span>:null}
+          <span className="notification-copy">
+            <span className="notification-summary">
+              {unavailable ? <strong>{t("notificationUnavailable")}</strong> :
+                notification.kind==="complaint-decision"||notification.kind==="complaint-appeal-result"?
+                <strong>{t(notification.kind==="complaint-decision"?"notificationDecisionResult":"complaintAppealNotification")}</strong>:
+                <><span>{t(notification.kind==="mention"?"notificationMentionBy":"notificationReplyBy",{actor:actorLabel})}</span>
+                <strong lang={notification.topicSourceLocale && notification.topicSourceLocale !== "und" ? notification.topicSourceLocale : undefined}
+                  dir={notification.topicTitleDirection ?? "auto"}>{notification.topicTitle}</strong></>}
+            </span>
+            <time dateTime={notification.createdAt}>
+              {formatter.format(new Date(notification.createdAt))}
+            </time>
+          </span>
+          <span className={unread ? "notification-state is-unread" : "notification-state"}>
+            {t(unread ? "notificationUnread" : "notificationRead")}
+          </span>
+          <span className="notification-enter" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></svg>
+          </span>
+        </button>
+      </fetcher.Form>
+      {pending ? <p role="status">{t("notificationOpening")}</p>
+        : failed ? <p className="forum-write-alert" role="alert">{t("notificationOpenFailed")}</p> : null}
+    </li>
+  );
+}
+
+function ForumSearchForm({locale,initialQuery}:{locale:string;initialQuery:string}) {
+  const { t } = useTranslation("common");
+  const [query, setQuery] = useState(initialQuery);
+  const tooLong = forumSearchQueryTooLong(normalizeForumSearchQuery(query));
+  return <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search"
+    onSubmit={event=>{if(tooLong)event.preventDefault();}}>
+    <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
+    <div className="forum-search-row">
+      <input id="forum-search-query" name="q" type="search" value={query}
+        onChange={event=>setQuery(event.currentTarget.value)} aria-invalid={tooLong||undefined}
+        aria-describedby={tooLong?"forum-search-query-limit":undefined} autoComplete="off" dir="auto"
+        placeholder={t("searchInputPlaceholder")}/>
+      <button type="submit" disabled={tooLong}>{t("searchSubmit")}</button>
+    </div>
+    {tooLong?<p id="forum-search-query-limit" role="alert">{t("searchTooLong")}</p>:null}
+  </Form>;
 }
 
 export function SearchView({
@@ -489,27 +528,9 @@ export function SearchView({
         <p>{t("searchIntro")}</p>
       </header>
 
-      <Form className="forum-search-form" method="get" action={forumSearchPath(locale)} role="search">
-        <label htmlFor="forum-search-query">{t("searchInputLabel")}</label>
-        <div className="forum-search-row">
-          <input
-            id="forum-search-query"
-            name="q"
-            type="search"
-            key={location.key}
-            defaultValue={query}
-            maxLength={200}
-            autoComplete="off"
-            dir="auto"
-            placeholder={t("searchInputPlaceholder")}
-          />
-          <button type="submit">{t("searchSubmit")}</button>
-        </div>
-      </Form>
+      <ForumSearchForm key={location.key} locale={locale} initialQuery={query}/>
 
-      {queryTooLong ? (
-        <div className="search-empty"><EmptyState>{t("searchTooLong")}</EmptyState></div>
-      ) : !query ? (
+      {queryTooLong ? null : !query ? (
         <div className="search-empty"><EmptyState>{t("searchPrompt")}</EmptyState></div>
       ) : results.length === 0 ? (
         <div className="search-empty"><EmptyState>{t("searchNoResults", { query })}</EmptyState></div>
@@ -670,6 +691,7 @@ function HomepageCategoryCard({
   category: HomepageCategoryOverview;
 }) {
   const { t } = useTranslation("common");
+  const categoryLabel = category.id === HELP_SOLUTIONS_CATEGORY_ID ? t("helpSolutionsHeading") : category.name;
   const [expanded, setExpanded] = useState(false);
   const detailsId = `home-category-${category.id.replace(/[^a-zA-Z0-9_-]/g, "-")}-sections`;
   const hasMoreSections = category.sections.length > 3;
@@ -680,16 +702,16 @@ function HomepageCategoryCard({
     <article className="home-category-card">
       <header className="home-category-header">
         <div className="home-category-identity">
-          <HomepageCategoryIcon icon={category.icon} name={category.name} />
+          <HomepageCategoryIcon icon={category.icon} name={categoryLabel} />
           <div className="home-category-copy">
             <h2>
-              <Link to={forumCategoryPath(locale, category.id)}>{category.name}</Link>
+              <Link to={forumCategoryPath(locale, category.id)}>{categoryLabel}</Link>
             </h2>
             <p>{category.description ?? t("homepageSectionFallbackDescription")}</p>
           </div>
         </div>
 
-        <div className="home-category-summary" role="group" aria-label={category.name}>
+        <div className="home-category-summary" role="group" aria-label={categoryLabel}>
           <span>{t("sectionCount", { count: category.sectionCount })}</span>
           <span aria-hidden="true">·</span>
           <span>{t("topicCount", { count: category.topicCount })}</span>
@@ -801,6 +823,8 @@ function HomepageCategoryIcon({ icon, name }: { icon?: string; name: string }) {
 type CategoryTopicPresentation = {
   id: string;
   title: string;
+  sourceLocale?: string;
+  titleDirection?: "ltr" | "rtl" | "auto";
   authorName: string;
   authorIdentityKind?: "deleted";
   activityAt: string;
@@ -997,7 +1021,8 @@ function CategorySectionTopicList({
           <span className="home-topic-copy">
             <span className="home-topic-title">
               {pinned ? <span className="home-pinned-marker" aria-hidden="true" /> : null}
-              <Link to={forumTopicPath(locale, topic.id)}>{topic.title}</Link>
+              <Link to={forumTopicPath(locale, topic.id)} lang={topic.sourceLocale === "und" ? undefined : topic.sourceLocale}
+                dir={topic.titleDirection ?? "auto"}>{topic.title}</Link>
             </span>
             {showActivity ? (
               <span className="home-topic-meta">
@@ -1056,6 +1081,18 @@ function formatCategorySectionActivity(activityAt: string, referenceTime: string
   }
 }
 
+function useAttachmentCancellationNotice(scope: string) {
+  const currentScope = useRef(scope);
+  const [noticeScope, setNoticeScope] = useState<string | null>(null);
+  useEffect(() => { currentScope.current = scope; }, [scope]);
+  return {
+    unconfirmed: noticeScope === scope,
+    report: () => {
+      if (currentScope.current === scope) setNoticeScope(scope);
+    },
+  };
+}
+
 type HelpSolutionsQuestionPresentation = Omit<
   ForumHelpSolutionsPage["questions"][number],
   "createdAt" | "activityAt"
@@ -1095,14 +1132,17 @@ export function HelpSolutionsView({
 }) {
   const { t } = useTranslation("common");
   const navigation = useNavigation();
+  const [cancelledAction, setCancelledAction] = useState<HelpQuestionActionData>();
+  const currentAction = actionData === cancelledAction ? undefined : actionData;
   const similarAction: HelpSimilarQuestionsActionData | undefined =
-    actionData && "operation" in actionData && actionData.operation === "helpSimilarQuestions"
-      ? actionData
+    currentAction && "operation" in currentAction && currentAction.operation === "helpSimilarQuestions"
+      ? currentAction
       : undefined;
-  const mutationError = actionData && "error" in actionData ? actionData.error : undefined;
+  const mutationError = currentAction && "error" in currentAction ? currentAction.error : undefined;
   const [questionComposerOpen, setQuestionComposerOpen] = useState(Boolean(similarAction));
   const [questionReady, setQuestionReady] = useState(false);
   const questionScope = JSON.stringify([locale, useHeaderAuthUser()?.id ?? null]);
+  const questionCancelNotice = useAttachmentCancellationNotice(questionScope);
   const [retainedQuestionScope, setRetainedQuestionScope] = useState<string | null>(
     canAskQuestion && questionComposerOpen ? questionScope : null,
   );
@@ -1188,6 +1228,7 @@ export function HelpSolutionsView({
 
   return (
     <ForumShell locale={locale} variant="category">
+      {questionCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
       <div className="help-solutions-page">
         <Breadcrumbs locale={locale} items={[{ label: t("helpSolutionsHeading") }]} />
 
@@ -1355,13 +1396,14 @@ export function HelpSolutionsView({
                 <MarkdownEditor
                   id="help-question-body"
                   editorContextKey="help:new" editorLocale={locale}
+                  onAttachmentCancellationUnconfirmed={questionCancelNotice.report}
                   allowAttachmentUploads={canUploadAttachments}
                   publicationIntent="createHelpQuestion"
                   publicationPending={isQuestionSubmitting}
                   publicationDisabled={!canAskQuestion}
                   onPublicationReadyChange={setQuestionReady}
                   actions={<>
-                    <button type="button" data-editor-cancel disabled={isQuestionFormBusy} onClick={() => setQuestionComposerOpen(false)}>{t("postEditCancel")}</button>
+                    <button type="button" data-editor-cancel disabled={isQuestionFormBusy} onClick={() => { setCancelledAction(actionData); setQuestionComposerOpen(false); }}>{t("postEditCancel")}</button>
                     <button type="submit" name="intent" value="createHelpQuestion" disabled={isQuestionFormBusy || !questionReady || !canAskQuestion}>
                       {t(isQuestionSubmitting ? "helpSolutionsAskSubmitting" : "helpSolutionsAskSubmit")}
                     </button>
@@ -1454,7 +1496,7 @@ export function HelpSolutionsView({
         <section className="help-solutions-questions" aria-labelledby="help-solutions-mode-heading">
           <h2 id="help-solutions-mode-heading">{listHeading}</h2>
           {page.questions.length === 0 ? (
-            <EmptyState>{emptyCopy}</EmptyState>
+            <EmptyState>{hasHelpFilters ? t("helpSolutionsFilteredEmpty") : emptyCopy}</EmptyState>
           ) : (
             <HelpQuestionCards
               questions={page.questions}
@@ -1553,6 +1595,10 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
   ];
   const activeGroup = groups.find(item => item.id === group) ?? groups[0]!;
   const cases = queue?.cases ?? [];
+  const activeSignalCount = counts?.[activeGroup.id as keyof ForumAttentionQueueCounts];
+  const isEmptySignalSlice = activeSignalCount === undefined
+    ? !!queue && queue.page > 0
+    : activeSignalCount > 0;
   return (
     <ForumShell locale={locale} variant="attention">
       <div className="help-solutions-page attention-center-page" data-density={preferences.density}>
@@ -1589,8 +1635,8 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
           <h2 id="attention-group-heading">{activeGroup.label}</h2>
           {actionData?.error ? (
             <p className="attention-case-error" role="alert">
-              {t(actionData.error === "conflict" || actionData.error === "notFound"
-                ? "attentionCaseNoLongerPending" : "attentionCaseActionFailed")}
+              {t(actionData.error === "conflict" ? "attentionCaseNoLongerPending"
+                : actionData.error === "notFound" ? "attentionCaseUnavailableRefresh" : "attentionCaseActionFailed")}
             </p>
           ) : null}
           {mode === "complaints" && canManageComplaintPriorities && <Link to={`/${encodeURIComponent(locale)}/attention/complaints/settings`}>{t("complaintPrioritySettingsHeading")}</Link>}
@@ -1629,7 +1675,7 @@ export function AttentionCenterView({ locale, accountId = null, mode, group, que
           ) : mode !== "signals" ? (
             <EmptyState>{t("attentionPlaceholderEmpty")}</EmptyState>
           ) : cases.length === 0 ? (
-            <EmptyState>{t("helpSolutionsNeedsAttentionEmpty")}</EmptyState>
+            <EmptyState>{t(isEmptySignalSlice ? "attentionSignalsPageEmpty" : "helpSolutionsNeedsAttentionEmpty")}</EmptyState>
           ) : (
             <ul className="attention-case-list">
               {cases.map(item => <li key={item.type + ":" + item.id}>
@@ -1719,6 +1765,7 @@ function AttentionCaseCard({ item, locale, isPreview }: {
     : item.kind === "solution-outdated" ? t("helpSolutionOutdated")
     : t("helpDuplicateBadge");
   const url = forumTopicPath(locale, item.topicId);
+  const waitingForOriginal = item.type === "signal" && item.kind === "duplicate" && !item.original;
   const pending = useNavigation();
   const pendingThis = pending.state !== "idle" && pending.formData?.get("caseId") === item.id
     && pending.formData?.get("topicId") === item.topicId;
@@ -1759,13 +1806,15 @@ function AttentionCaseCard({ item, locale, isPreview }: {
             <bdi dir="auto">{item.original.title}</bdi>
           </Link>
         </p>
-      ) : item.type === "appeal" ? (
+      ) : item.type === "appeal" || waitingForOriginal ? (
         <p className="attention-case-original">
           {t("attentionCaseOriginal")}: {t("helpDuplicateOriginalUnavailable")}
         </p>
       ) : null}
       {item.type === "review-status" ? (
         <p className="attention-case-guidance">{t("attentionCaseReviewGuidance")}</p>
+      ) : waitingForOriginal ? (
+        <p className="attention-case-guidance">{t("attentionDuplicateSignalPendingUnavailable")}</p>
       ) : (
         <Form method="post" className="attention-case-actions">
           <input type="hidden" name="topicId" value={item.topicId} />
@@ -1811,6 +1860,9 @@ function HelpQuestionCards({
                         <span className={"help-question-status " + (question.isSolved ? "is-solved" : "is-open")}>
                           {t(question.isSolved ? "solved" : "helpSolutionsOpen")}
                         </span>
+                        {question.hasBestAnswer ? (
+                          <span className="help-question-status is-open">{t("bestAnswer")}</span>
+                        ) : null}
                         {question.solutionModerationStatus === "outdated"
                           || (canViewSolutionModeration && question.solutionModerationStatus === "needs-review") ? (
                           <span className={"help-question-solution-moderation is-" + question.solutionModerationStatus}>
@@ -1931,13 +1983,22 @@ export function CategoryView({
 export function SectionView({
   locale,
   section,
+  referenceTime,
   canCreateTopic,
   canUploadAttachments = true,
   topicReadStates,
   actionData,
 }: {
   locale: string;
-  section: ForumSectionPage;
+  section: Omit<ForumSectionPage, "topics"> & {
+    topics: Array<Omit<ForumSectionPage["topics"][number], "replyCount" | "isSolved" | "activityAt"> & {
+      replyCount?: number;
+      isSolved?: boolean;
+      activityAt?: string;
+      titleDirection?: "ltr" | "rtl" | "auto";
+    }>;
+  };
+  referenceTime?: string;
   canCreateTopic: boolean;
   canUploadAttachments?: boolean;
   topicReadStates: Readonly<Record<string, ForumTopicReadKind>> | null;
@@ -1955,7 +2016,8 @@ export function SectionView({
     setRetainedCreateScope(current => canCreateTopic && composerOpen
       ? createScope : composerOpen && current === createScope ? current : null);
   }, [canCreateTopic, composerOpen, createScope]);
-  const createEditorMounted = canCreateTopic || (composerOpen && retainedCreateScope === createScope);
+  const createEditorMounted = composerOpen && (canCreateTopic || retainedCreateScope === createScope);
+  const createCancelNotice = useAttachmentCancellationNotice(createScope);
   const isCreateTopicSubmitting =
     navigation.state !== "idle"
     && navigation.formData?.get("intent") === "createTopic";
@@ -1963,6 +2025,7 @@ export function SectionView({
 
   return (
     <ForumShell locale={locale} variant="section">
+      {createCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
       <Breadcrumbs locale={locale} items={[
         { label: section.category.name, to: forumCategoryPath(locale, section.category.id) },
         { label: section.name },
@@ -2007,10 +2070,22 @@ export function SectionView({
                     </span>
                     <span className="section-topic-copy">
                       <span className="section-topic-title-line">
-                        <strong>{topic.title.originalContent}</strong>
+                        <strong lang={topic.title.sourceLocale === "und" ? undefined : topic.title.sourceLocale}
+                          dir={topic.titleDirection ?? "auto"}>{topic.title.originalContent}</strong>
                         {topic.isPinned ? <span className="pinned-topic-badge">{t("pinnedHeading")}</span> : null}
                       </span>
                       <small>{t("startedBy", { author: topic.authorIdentityKind === "deleted" ? t("deletedUser") : topic.authorName })}</small>
+                      {topic.isSolved
+                        ? <small>{t("solved")}</small>
+                        : topic.replyCount === 0 ? <small>{t("unansweredNav")}</small> : null}
+                      {topic.replyCount !== undefined
+                        ? <small>{t("helpSolutionsReplyCount", { count: topic.replyCount })}</small>
+                        : null}
+                      {topic.activityAt && referenceTime ? (
+                        <small><time dateTime={topic.activityAt}>
+                          {t("helpSolutionsUpdated", { time: formatCategorySectionActivity(topic.activityAt, referenceTime, locale) })}
+                        </time></small>
+                      ) : null}
                       {topicReadStates?.[topic.id] ? (
                         <small className={`section-topic-read-state is-${topicReadStates[topic.id]}`}>
                           {topicReadStates[topic.id] === "new"
@@ -2105,6 +2180,7 @@ export function SectionView({
               <MarkdownEditor
                 id="create-topic-body"
                 editorContextKey={`section:${section.id}:new`} editorLocale={locale}
+                onAttachmentCancellationUnconfirmed={createCancelNotice.report}
                 allowAttachmentUploads={canUploadAttachments}
                 publicationIntent="createTopic"
                 publicationPending={isCreateTopicSubmitting}
@@ -2186,6 +2262,7 @@ export function TopicView({
   canReply,
   canUploadAttachments = true,
   editablePostIds = [],
+  correctablePostIds = [],
   canReadPostHistory = false,
   canEditOwnTitle = false,
   watchActorId = null,
@@ -2223,6 +2300,7 @@ export function TopicView({
   canReply: boolean;
   canUploadAttachments?: boolean;
   editablePostIds?: readonly string[];
+  correctablePostIds?: readonly string[];
   canReadPostHistory?: boolean;
   canEditOwnTitle?: boolean;
   watchActorId?: string | null;
@@ -2310,7 +2388,9 @@ export function TopicView({
       ]
     : [];
   const messageNumberById = new Map(topic.posts.map((post, index) => [post.id, index + 1]));
-  const selectableBestAnswerPosts = canManageSolution && !canManageAnySolution && !topic.duplicateOf
+  const ownBestAnswerBlocked = canManageSolution && !canManageAnySolution && !topic.duplicateOf
+    && bestAnswerPost?.kind === "hidden";
+  const selectableBestAnswerPosts = canManageSolution && !canManageAnySolution && !topic.duplicateOf && !ownBestAnswerBlocked
     ? topic.posts.slice(1).filter((post) => post.kind !== "hidden" && post.id !== topic.bestAnswerPostId)
     : [];
   const directRepliesByParent = new Map<string, string[]>();
@@ -2347,6 +2427,7 @@ export function TopicView({
   const [revealedBlockedPosts, setRevealedBlockedPosts] = useState<{ scope: string; ids: string[] }>({ scope: "", ids: [] });
   useEffect(() => { setRevealedBlockedPosts({ scope: blockScope, ids: [] }); }, [blockScope]);
   const replyScope = JSON.stringify([topic.id, headerActorId]);
+  const topicCancelNotice = useAttachmentCancellationNotice(replyScope);
   // Keep only an already-mounted composer across closure/revalidation, never across actor/topic.
   const [retainedReplyScope, setRetainedReplyScope] = useState<string | null>(canParticipate ? replyScope : null);
   useEffect(() => {
@@ -2364,6 +2445,14 @@ export function TopicView({
     && topic.bestAnswerPostId === solutionPromptPostId
       ? topic.bestAnswerPostId
       : null;
+  const ownBestAnswerMenu = useRef<HTMLDetailsElement>(null);
+  const solutionPrompt = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const menu = ownBestAnswerMenu.current;
+    if (!promptedBestAnswerPostId || !menu?.open) return;
+    menu.open = false;
+    solutionPrompt.current?.focus({ preventScroll: true });
+  }, [promptedBestAnswerPostId]);
   const [messageLinkFeedback, setMessageLinkFeedback] = useState<MessageLinkFeedback>(null);
   const [replyTargetPostId, setReplyTargetPostId] = useState<string | null>(null);
   const [replyReady, setReplyReady] = useState(false);
@@ -2456,9 +2545,10 @@ export function TopicView({
     setEditingPostScope(editScope);
   }
 
-  function closePostEditor() {
+  function closePostEditor(afterPublication = false) {
     setEditRecovery((current) => current ? { ...current, completedOperationId: undefined } : current);
-    editEditorRef.current?.cancelOperation();
+    if (afterPublication) editEditorRef.current?.resetAfterPublication();
+    else editEditorRef.current?.cancelOperation();
     setEditingPostId(null);
     setEditingPostScope(null);
     setEditBaseRevisionId(null);
@@ -2492,7 +2582,7 @@ export function TopicView({
     const updated = topic.posts.find((post) => post.id === submitted.postId);
     if (!updated || updated.kind === "hidden" || updated.body.id === submitted.expectedRevisionId) return;
     editPublicationRef.current = null;
-    closePostEditor();
+    closePostEditor(true);
   }, [navigation.state, forumWriteError, topic.posts]);
 
   useEffect(() => {
@@ -2523,7 +2613,7 @@ export function TopicView({
     if (!postId || pending.existingPostIds.has(postId) || !topic.posts.some((post) => post.id === postId)) return;
     setReplyTargetPostId(null);
     setQuoteSelectionErrorPostId(null);
-    replyEditorRef.current?.cancelOperation();
+    replyEditorRef.current?.resetAfterPublication();
     replyPublicationRef.current = null;
   }, [forumWriteError, location.hash, navigation.state, topic.id, topic.posts]);
 
@@ -2604,7 +2694,7 @@ export function TopicView({
     if (!source || source.kind === "hidden" || !editor) return;
     const permalink = forumTopicPath(locale, topic.id) + "#post-" + encodeURIComponent(postId);
     const quote = attributedQuoteMarkdown({
-      author: source.authorName,
+      author: source.authorIdentityKind === "deleted" ? t("deletedUser") : source.authorName,
       messageNumber: messageNumberById.get(postId)!,
       permalink,
       content,
@@ -2643,7 +2733,7 @@ export function TopicView({
       return;
     }
 
-    insertAttributedQuote(postId, selectedText);
+    insertAttributedQuote(postId, escapeSelectedQuoteMarkdown(selectedText));
   }
   return (
     <ContentGenerationNavigationBoundary
@@ -2651,6 +2741,7 @@ export function TopicView({
       units={generationUnits}
     >
       <ForumShell locale={locale} variant="topic">
+      {topicCancelNotice.unconfirmed && <p className="forum-write-alert" role="status">{t("editorAttachmentCancellationUnconfirmed")}</p>}
         <div className="topic-breadcrumb-row">
           <Breadcrumbs
             locale={locale}
@@ -2666,10 +2757,11 @@ export function TopicView({
                 ]}
           />
 
-          {(selectableBestAnswerPosts.length > 0 || canUseAdminPanel || canManageVisibility || canMoveTopic) ? (
+          {(selectableBestAnswerPosts.length > 0 || ownBestAnswerBlocked || canUseAdminPanel || canManageVisibility || canMoveTopic) ? (
             <div className="topic-breadcrumb-actions">
+              {ownBestAnswerBlocked && <p className="topic-best-answer-unavailable">{t("bestAnswerReplacementUnavailable")}</p>}
               {selectableBestAnswerPosts.length > 0 ? (
-                <details className="topic-best-answer-tools">
+                <details className="topic-best-answer-tools" ref={ownBestAnswerMenu}>
                   <summary>{t("selectBestAnswer")}</summary>
                   <div className="topic-best-answer-panel">
                     {selectableBestAnswerPosts.map((post) => (
@@ -2758,7 +2850,8 @@ export function TopicView({
         ) : null}
 
         {promptedBestAnswerPostId && (
-          <section id="solution-confirmation" className="solution-confirmation" aria-label={t("problemSolvedPrompt")}>
+          <section id="solution-confirmation" className="solution-confirmation" ref={solutionPrompt}
+            tabIndex={-1} aria-label={t("problemSolvedPrompt")}>
             <strong>{t("problemSolvedPrompt")}</strong>
             <div className="solution-confirmation-actions">
               <Form method="post" className="solution-form">
@@ -2838,6 +2931,10 @@ export function TopicView({
                 post.parentPostId ? messageNumberById.get(post.parentPostId) : undefined;
               const directReplyIds = directRepliesByParent.get(post.id) ?? [];
               const postPresentation = presentedPosts.get(post.id)!;
+              const inlineAttachments = (post.attachments ?? []).map(attachment => ({
+                ...attachment,
+                url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
+              }));
               const isBlockedAuthor = blockedAuthorSet.has(post.authorId);
               const isRevealed = !blockSnapshotIsStale && revealedBlockedPosts.scope === blockScope
                 && revealedBlockedPosts.ids.includes(post.id);
@@ -3020,10 +3117,7 @@ export function TopicView({
                         ? "topic-message-body has-translation"
                         : "topic-message-body"}
                     >
-                      <ForumInlineAttachmentProvider attachments={(post.attachments ?? []).map((attachment) => ({
-                        ...attachment,
-                        url: `/api/attachments/file/${encodeURIComponent(attachment.id)}?post=${encodeURIComponent(post.id)}`,
-                      }))}>
+                      <ForumInlineAttachmentProvider attachments={inlineAttachments}>
                         <PostBodyContent presentation={recoveredPost?.id === post.id ? {
                           ...postPresentation, selected: "original", content: post.body.originalContent,
                           originalContent: post.body.originalContent,
@@ -3037,7 +3131,7 @@ export function TopicView({
 
                     {!postCollapsed && post.editedAt ? (
                       <small className="topic-message-edited">
-                        {t("postEditedAt", { date: new Date(post.editedAt).toLocaleString(locale) })}
+                        {t("postEditedAt", { date: new Date(post.editedAt).toLocaleString(locale, { timeZone: "UTC" }) })}
                       </small>
                     ) : null}
 
@@ -3057,6 +3151,7 @@ export function TopicView({
                           defaultValue={post.body.originalContent}
                           initialPublishedRevisionId={post.body.id}
                           editorContextKey={`post:${post.id}:edit`}
+                          onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
                           editorLocale={locale}
                           allowAttachmentUploads={canUploadAttachments}
                           publicationIntent="editPost"
@@ -3064,7 +3159,7 @@ export function TopicView({
                           publicationDisabled={!editablePostIds.includes(post.id)}
                           onPublicationReadyChange={setEditReady}
                           actions={<>
-                            <button type="button" disabled={isEditSubmitting} onClick={closePostEditor}>{t("postEditCancel")}</button>
+                            <button type="button" disabled={isEditSubmitting} onClick={() => closePostEditor()}>{t("postEditCancel")}</button>
                             <button type="submit" name="intent" value="editPost"
                               disabled={!editReady || isEditSubmitting || !editablePostIds.includes(post.id) || !!completedEditOperationId || editBaseRevisionId !== post.body.id}>{t("postEditSave")}</button>
                           </>}
@@ -3133,13 +3228,37 @@ export function TopicView({
                         )}
                       </div>
 
-                      {!postCollapsed && <PostBodyTranslationControls presentation={postPresentation} />}
+                      {!postCollapsed && (
+                        <ForumInlineAttachmentProvider attachments={inlineAttachments}>
+                          <PostBodyTranslationControls presentation={postPresentation} />
+                        </ForumInlineAttachmentProvider>
+                      )}
                       <MessageQuickActions locale={locale} topicId={topic.id} postId={post.id}
                         revisionId={post.body.id} sourceLocale={post.body.sourceLocale}
                         actorId={watchActorId} canHideVisibility={canManageVisibility}
                         visibilityVersion={post.visibilityVersion}
                         canCorrectAnySourceLocale={canCorrectAnySourceLocale}
                         canReadPostHistory={canReadPostHistory}/>
+                      {!postCollapsed && headerActorId !== null && headerActorId === watchActorId
+                        && !inspectorLinkLifetime.current.invalidated && !canCorrectAnySourceLocale
+                        && correctablePostIds.includes(post.id) && (
+                        <details className="secondary-tools message-secondary-tools">
+                          <summary>{t("sourceLocaleCorrectionSubmit")}</summary>
+                          <Form method="post" className="source-locale-form secondary-tools-form">
+                            <input type="hidden" name="intent" value="correctPostSourceLocale" />
+                            <input type="hidden" name="operationScope" value="own" />
+                            <input type="hidden" name="postId" value={post.id} />
+                            <input type="hidden" name="expectedRevisionId" value={post.body.id} />
+                            <p>{t("sourceLocaleCurrent", { locale: post.body.sourceLocale })}</p>
+                            <label>
+                              {t("sourceLocaleCorrectionInput")}
+                              <input name="sourceLocale" required autoComplete="off" key={post.body.id}
+                                defaultValue={post.body.sourceLocale === "und" ? "" : post.body.sourceLocale} />
+                            </label>
+                            <button type="submit" disabled={navigation.state !== "idle"}>{t("sourceLocaleCorrectionSubmit")}</button>
+                          </Form>
+                        </details>
+                      )}
                       <div className="topic-message-desktop-actions">
                         <MessagePermalinkControl
                           postId={post.id}
@@ -3283,13 +3402,20 @@ export function TopicView({
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
+                  clipboardTargetKey={activeReplyTargetPostId}
+                  onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}
                   publicationDisabled={!replyPublicationAllowed}
                   onPublicationReadyChange={setReplyReady}
                   actions={<>
-                    <button type="button" disabled={isReplySubmitting} onClick={() => {replyEditorRef.current?.cancelOperation();setReplyComposerOpen(false);}}>{t("postEditCancel")}</button>
+                    <button type="button" disabled={isReplySubmitting} onClick={() => {
+                      replyEditorRef.current?.cancelOperation();
+                      setReplyTargetPostId(null);
+                      setQuoteSelectionErrorPostId(null);
+                      setReplyComposerOpen(false);
+                    }}>{t("postEditCancel")}</button>
                     <button type="submit" disabled={isReplySubmitting || !replyReady || !replyPublicationAllowed}>
                       {t(isReplySubmitting ? "replySubmitting" : "replySubmit")}
                     </button>

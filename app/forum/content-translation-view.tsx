@@ -43,7 +43,7 @@ function OriginalDisclosure({
     <details className="translation-original">
       <summary>
         <span className="translation-show-original">{t("showOriginal")}</span>
-        <span className="translation-show-translation">{t("showTranslation")}</span>
+        <span className="translation-show-translation">{t("hideOriginal")}</span>
       </summary>
       <div
         lang={presentation.originalLocale}

@@ -6,6 +6,7 @@ import { measureRestrictionsForPresentation } from "../measures/presentation.ser
 import { authorizationForRequest } from "../authorization/request-context";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { forumReaderForRequest } from "../forum/request-context";
+import { registryForRequest } from "../localization/request-context";
 import type {
   ForumHelpSolutionsFilters,
   HelpSolutionsAnswersFilter,
@@ -169,6 +170,9 @@ export const loader = forumReadLoader(async function loader({ request, params, c
 
   const category = await reader.readCategory(categoryId, 10);
   if (!category) throw new Response("Not Found", { status: 404 });
+  const registry = category.sections.some((section) => section.latestTopics.length || section.pinnedTopics.length)
+    ? (await registryForRequest(context)).registry
+    : null;
 
   return data({
     kind: "category" as const,
@@ -182,11 +186,17 @@ export const loader = forumReadLoader(async function loader({ request, params, c
           ...topic,
           ...(topic.authorIdentityKind === "deleted" ? { authorName: DELETED_USER_NAME } : {}),
           activityAt: topic.activityAt.toISOString(),
+          titleDirection: !topic.sourceLocale || topic.sourceLocale === "und"
+            ? "auto" as const
+            : (registry?.find(topic.sourceLocale)?.locale.direction ?? "auto"),
         })),
         latestTopics: section.latestTopics.map((topic) => ({
           ...topic,
           ...(topic.authorIdentityKind === "deleted" ? { authorName: DELETED_USER_NAME } : {}),
           activityAt: topic.activityAt.toISOString(),
+          titleDirection: !topic.sourceLocale || topic.sourceLocale === "und"
+            ? "auto" as const
+            : (registry?.find(topic.sourceLocale)?.locale.direction ?? "auto"),
         })),
       })),
     },

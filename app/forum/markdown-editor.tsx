@@ -51,6 +51,7 @@ import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreferenc
 export interface MarkdownEditorHandle {
   focus: () => void;
   cancelOperation: () => void;
+  resetAfterPublication: () => void;
   rebasePublishedAttachments: (completedOperationId?: string) => boolean;
   insertText: (text: string) => void;
 }
@@ -67,6 +68,8 @@ export interface MarkdownEditorProps {
   defaultPreviewOpen?: boolean;
   defaultAuthoringMode?: "simple" | "advanced";
   editorContextKey?: string;
+  clipboardTargetKey?: string | null;
+  onAttachmentCancellationUnconfirmed?: () => void;
   editorLocale?: string;
   initialPublishedRevisionId?: string;
   publicationIntent?: string;
@@ -104,6 +107,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       defaultPreviewOpen = false,
       defaultAuthoringMode = "simple",
       editorContextKey,
+      clipboardTargetKey,
+      onAttachmentCancellationUnconfirmed,
       editorLocale,
       initialPublishedRevisionId,
       publicationIntent,
@@ -199,6 +204,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const [value, setValue] = useState(defaultValue);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const previousScopeRef = useRef(editorScope);
+    const clipboardGenerationRef = useRef(0);
     useEffect(() => {
       if (previousScopeRef.current === editorScope) return;
       previousScopeRef.current = editorScope;
@@ -270,7 +276,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       contextKey: accountId ? editorContextKey : undefined,
       disabled: disabled || publicationPending,
       allowNewUploads: allowAttachmentUploads,
-      publishedEdit: publicationIntent === "editPost",
       publishedAttachments: existingInlineAttachments,
       insertImage,
       removeImage,
@@ -278,8 +283,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     });
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
-    function cancelEditing() {
-      attachments.cancel();
+    function cancelEditing(afterPublication = false) {
+      clipboardGenerationRef.current++;
+      if (afterPublication) attachments.reset();
+      else void attachments.cancel().then(outcome => {
+        if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
+      });
       historyRef.current = createEditorHistory(defaultValue);
       setValue(defaultValue);
       visualSelectionRef.current = null;
@@ -308,6 +317,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         if (!publicationIntent) return;
         if (publicationReplayRef.current) {
           publicationReplayRef.current = false;
+          if (!attachments.canReplayPublication()) event.preventDefault();
+          else attachments.markPublicationStarted();
           return;
         }
 
@@ -340,7 +351,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         // is ignored by the browser's firing-submission-events guard.
         window.setTimeout(() => {
           publicationPreparingRef.current = false;
-          if (previousScopeRef.current !== editorScope || !form.isConnected) return;
+          if (previousScopeRef.current !== editorScope || !form.isConnected || !attachments.canReplayPublication()) return;
           publicationPreparedRef.current = true;
           publicationReplayRef.current = true;
           form.requestSubmit(replaySubmitter);
@@ -447,6 +458,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
+    useLayoutEffect(() => {
+      // Invalidate on committed state changes and on unmount, not on moving the caret.
+      return () => { clipboardGenerationRef.current++; };
+    }, [value, editorScope, clipboardTargetKey, initialPublishedRevisionId, authoringMode,
+      mode, fullScreen, codeLanguage, disabled, publicationPending]);
 
     useEffect(() => {
       const selection = historyRef.current.current.selection;
@@ -536,6 +552,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function extendTable(table: MarkdownTable, dimension: "row" | "column") {
       const next = addTableDimension(value, table, dimension);
+      if (next === value) return;
       historyRef.current = recordEditorEdit(historyRef.current, next, table.span, table.span);
       setValue(next);
     }
@@ -622,12 +639,17 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current) return;
+      if (disabledRef.current || publicationPending || previousScopeRef.current !== editorScope
+        || historyRef.current.current.markdown !== value || authoringModeRef.current !== authoringMode) return;
+      const generation = ++clipboardGenerationRef.current;
+      const isCurrent = () => clipboardGenerationRef.current === generation
+        && !disabledRef.current && previousScopeRef.current === editorScope
+        && historyRef.current.current.markdown === value && authoringModeRef.current === authoringMode;
       try {
         if (!navigator.clipboard?.readText) throw new Error("Clipboard unsupported");
         const text = await navigator.clipboard.readText();
-        // Clipboard completion retains the initiating render's props.
-        if (disabledRef.current) return;
+        if (!isCurrent()) return;
+        // A caret/selection-only change keeps the same source and uses the live editor selection.
         if (format === "plain") {
           const selection = sourceSelection();
           if (!selection) { setPasteNotice("error"); return; }
@@ -646,7 +668,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         const fence = String.fromCharCode(96).repeat(Math.max(3, longestBacktickRun(text) + 1));
         insertTechnicalBlock(fence + normalizedCodeLanguage(codeLanguage) + "\n" + text + "\n" + fence);
-      } catch { if (!disabledRef.current) setPasteNotice("error"); }
+      } catch { if (isCurrent()) setPasteNotice("error"); }
     }
 
     function clearInlineFormatting() {
@@ -890,6 +912,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         commitSource(nextValue, selection, after);
       },
       cancelOperation() { cancelEditing(); },
+      resetAfterPublication() { cancelEditing(true); },
     }), [mode, value, authoringMode, attachments]);
 
     const basicTools = (<>
