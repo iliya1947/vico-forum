@@ -2,15 +2,15 @@
 .env.example	X	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
 .github/production-schema-manifest.json	X	STRUCTURE-CHECK	Механически разобраны все объекты; без утверждения о внешней БД.
 .github/runtime-migration-evidence.json	X	SOURCE-READ	Полный исходный проход 1–7; внешнее состояние и браузер отдельно; stages/REVIEW.md
-.github/scripts/bootstrap-production-web-credential.mjs	X	OPEN	
+.github/scripts/bootstrap-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/bootstrap-production-web-credential.test.mjs	E	HOLD-TESTS	
-.github/scripts/diagnose-production-web-credential.mjs	X	OPEN	
+.github/scripts/diagnose-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/diagnose-production-web-credential.test.mjs	E	HOLD-TESTS	
 .github/scripts/migration-history.mjs	X	OPEN	
 .github/scripts/migration-history.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-migration-contract.mjs	X	OPEN	
 .github/scripts/production-migration-contract.test.mjs	E	HOLD-TESTS	
-.github/scripts/production-privileges.mjs	X	OPEN	
+.github/scripts/production-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/production-privileges.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–330. Обычные цепочки; браузер и область Anora отдельно.
 .github/scripts/production-schema-manifest.test.mjs	E	HOLD-TESTS	
@@ -22,64 +22,64 @@
 .github/scripts/production-worker-rollout.test.mjs	E	HOLD-TESTS	
 .github/scripts/provision-production-web-relations.mjs	X	OPEN	
 .github/scripts/provision-production-web-relations.test.mjs	E	HOLD-TESTS	
-.github/scripts/recover-production-web-credential-v2.mjs	X	OPEN	
-.github/scripts/recover-production-web-credential.mjs	X	OPEN	
+.github/scripts/recover-production-web-credential-v2.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/recover-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/recover-production-web-credential.test.mjs	E	HOLD-TESTS	
 .github/scripts/runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–42; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/runtime-migration-evidence.test.mjs	E	HOLD-TESTS	
-.github/scripts/runtime-privileges.mjs	X	OPEN	
+.github/scripts/runtime-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/runtime-privileges.test.mjs	E	HOLD-TESTS	
-.github/scripts/validate-production-web-credential-input.mjs	X	OPEN	
+.github/scripts/validate-production-web-credential-input.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/validate-production-web-credential-input.test.mjs	E	HOLD-TESTS	
 .github/scripts/verify-migration-history.mjs	X	OPEN	
 .github/scripts/verify-production-migration-identity.mjs	X	OPEN	
 .github/scripts/verify-production-migration-identity.test.mjs	E	HOLD-TESTS	
 .github/scripts/verify-production-migration.mjs	X	OPEN	
-.github/scripts/verify-production-runtime-privileges.mjs	X	OPEN	
+.github/scripts/verify-production-runtime-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/verify-production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–34. Обычные цепочки; браузер и область Anora отдельно.
 .github/scripts/verify-recovery-v2-validation-run.mjs	X	OPEN	
 .github/scripts/verify-recovery-v2-validation-run.test.mjs	E	HOLD-TESTS	
 .github/scripts/verify-runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–39; внешнее состояние и браузер отдельно; stages/REVIEW.md
-.github/scripts/verify-runtime-privilege-probes.mjs	X	OPEN	
-.github/scripts/verify-web-credential-bootstrap-probes.mjs	X	OPEN	
-.github/scripts/verify-web-credential-diagnostic-probes.mjs	X	OPEN	
-.github/scripts/verify-web-credential-recovery-probes.mjs	X	OPEN	
-.github/scripts/verify-web-relation-provisioning-probes.mjs	X	OPEN	
-.github/workflows/ap10-browser.yml	D	OPEN	
-.github/workflows/auth-02b-browser.yml	D	OPEN	
-.github/workflows/auth-05-browser.yml	D	OPEN	
+.github/scripts/verify-runtime-privilege-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-credential-bootstrap-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-credential-diagnostic-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-credential-recovery-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/scripts/verify-web-relation-provisioning-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/ap10-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/auth-02b-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/auth-05-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 .github/workflows/ci.yml	D	OPEN	
 .github/workflows/codex-service-channel-bridge.yml	D	OPEN	
-.github/workflows/forum-structure-f5-browser.yml	D	OPEN	
-.github/workflows/manual-pr-test-controls.yml	D	OPEN	
-.github/workflows/personal-filters-browser.yml	D	OPEN	
+.github/workflows/forum-structure-f5-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/manual-pr-test-controls.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/personal-filters-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 .github/workflows/production-db-identity.yml	D	OPEN	
 .github/workflows/production-db-migrate.yml	D	OPEN	
-.github/workflows/production-runtime-privileges.yml	D	OPEN	
-.github/workflows/production-web-credential-bootstrap.yml	D	OPEN	
-.github/workflows/production-web-credential-input-validation.yml	D	OPEN	
-.github/workflows/production-web-credential-preflight-diagnostic.yml	D	OPEN	
-.github/workflows/production-web-credential-recovery-v2.yml	D	OPEN	
-.github/workflows/production-web-credential-recovery.yml	D	OPEN	
-.github/workflows/production-web-credential-rollback-probe.yml	D	OPEN	
-.github/workflows/production-web-relation-provision.yml	D	OPEN	
+.github/workflows/production-runtime-privileges.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-bootstrap.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-input-validation.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-preflight-diagnostic.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-recovery-v2.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-recovery.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-credential-rollback-probe.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
+.github/workflows/production-web-relation-provision.yml	D	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/workflows/production-worker-rollout.yml	D	SOURCE-READ	Полный исходный проход 1–322; внешнее состояние и браузер отдельно; stages/REVIEW.md
-.github/workflows/sa01-browser.yml	D	OPEN	
-.github/workflows/sa03-browser.yml	D	OPEN	
-.github/workflows/sa04-j12-browser.yml	D	OPEN	
-.github/workflows/sa04-k5-attachments-browser.yml	D	OPEN	
-.github/workflows/sa04-l3-authorization-browser.yml	D	OPEN	
-.github/workflows/sa04-m2-measures-browser.yml	D	OPEN	
-.github/workflows/sa04-n-complaints-browser.yml	D	OPEN	
-.github/workflows/sa04-s-completion-browser.yml	D	OPEN	
-.github/workflows/sa05-browser.yml	D	OPEN	
-.github/workflows/sa06-browser.yml	D	OPEN	
-.github/workflows/sa07-browser.yml	D	OPEN	
-.github/workflows/sa08-browser.yml	D	OPEN	
-.github/workflows/topic-bookmarks-browser.yml	D	OPEN	
-.github/workflows/topic-title-browser.yml	D	OPEN	
-.github/workflows/topic-watch-browser.yml	D	OPEN	
-.github/workflows/ui-preview-pages.yml	D	OPEN	
+.github/workflows/sa01-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa03-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-j12-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-k5-attachments-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-l3-authorization-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-m2-measures-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-n-complaints-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa04-s-completion-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa05-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa06-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa07-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/sa08-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/topic-bookmarks-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/topic-title-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/topic-watch-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+.github/workflows/ui-preview-pages.yml	E	EXCLUDE-STANDALONE-PREVIEW	Отменённая отдельная визуалка. Не использовать для релиза или PASS.
 .gitignore	X	SOURCE-READ	Прочитан полностью 1–19; конечный runtime и связи отражаются отдельно.
 .node-version	X	SOURCE-READ	Прочитан полностью 1–2; конечный runtime и связи отражаются отдельно.
 AGENTS.md	X	SOURCE-READ	Полное чтение 1–114. Обычные цепочки; браузер и область Anora отдельно.
@@ -627,7 +627,7 @@ app/settings/technical-details.tsx	A	SOURCE-READ	Пакет исходников
 app/settings/user-locale-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–5); стык/браузер отдельно; stages/REVIEW.md
 app/settings/user-privacy-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–5); стык/браузер отдельно; stages/REVIEW.md
 app/settings/workspace-access.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
-app/styles.css	X	OPEN	
+app/styles.css	X	SOURCE-READ	Полный исходный проход 1–10381; фактическое применение ещё отдельно.
 app/super-admin/access-attempt.test.ts	E	HOLD-TESTS	
 app/super-admin/access.server.ts	M	OPEN	
 app/super-admin/area-navigation.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
@@ -635,10 +635,10 @@ app/super-admin/current-loader.server.ts	M	SOURCE-READ	Полный исходн
 app/super-admin/current-route.tsx	M	SOURCE-READ	Полный исходный проход 1–160; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/super-admin/data-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/data-current.tsx	M	SOURCE-READ	Полный исходный проход 1–45; наблюдаемый результат и отдельные интеграции см. REVIEW.
-app/super-admin/data-labels.ts	M	OPEN	
+app/super-admin/data-labels.ts	M	SOURCE-READ	Полный исходный проход 1–104; фактическое применение ещё отдельно.
 app/super-admin/file-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/file-current.tsx	M	OPEN	
-app/super-admin/file-labels.ts	M	OPEN	
+app/super-admin/file-labels.ts	M	SOURCE-READ	Полный исходный проход 1–154; фактическое применение ещё отдельно.
 app/super-admin/history-entry.tsx	M	SOURCE-READ	Полное чтение 1–229; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/super-admin/history-filter-types.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/history-filters.server.ts	M	SOURCE-READ	Полное чтение 1–16; для каталогов структура/отпечатки, не все переводы; runtime отдельно
@@ -647,13 +647,13 @@ app/super-admin/history-query-links.ts	M	SOURCE-READ	Пакет исходник
 app/super-admin/history-query.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/integration-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/integration-current.tsx	M	SOURCE-READ	Полный исходный проход 1–75; наблюдаемый результат и отдельные интеграции см. REVIEW.
-app/super-admin/integration-labels.ts	M	OPEN	
+app/super-admin/integration-labels.ts	M	SOURCE-READ	Полный исходный проход 1–77; фактическое применение ещё отдельно.
 app/super-admin/localization-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/localization-current.tsx	M	SOURCE-READ	Полный исходный проход 1–41; наблюдаемый результат и отдельные интеграции см. REVIEW.
-app/super-admin/localization-labels.ts	M	OPEN	
+app/super-admin/localization-labels.ts	M	SOURCE-READ	Полный исходный проход 1–91; фактическое применение ещё отдельно.
 app/super-admin/native-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/native-current.tsx	M	OPEN	
-app/super-admin/native-labels.ts	M	OPEN	
+app/super-admin/native-labels.ts	M	SOURCE-READ	Полный исходный проход 1–154; фактическое применение ещё отдельно.
 app/super-admin/native-loader.server.ts	M	OPEN	
 app/super-admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–81); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/owner-snapshot.ts	M	SOURCE-READ	Полное чтение 1–18; для каталогов структура/отпечатки, не все переводы; runtime отдельно
@@ -662,7 +662,7 @@ app/super-admin/request-context.test.ts	E	HOLD-TESTS
 app/super-admin/request-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/task-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/task-current.tsx	M	OPEN	
-app/super-admin/task-labels.ts	M	OPEN	
+app/super-admin/task-labels.ts	M	SOURCE-READ	Полный исходный проход 1–177; фактическое применение ещё отдельно.
 app/super-admin/view.test.tsx	E	HOLD-TESTS	
 app/super-admin/view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
 app/theme-preference.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
@@ -812,18 +812,18 @@ db/user-measures.test.ts	E	HOLD-TESTS
 db/user-measures.ts	D	OPEN	
 db/user-privacy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–60); стык/браузер отдельно; stages/REVIEW.md
 db/web-runtime-wiring.test.ts	E	HOLD-TESTS	
-doc_old/PROJECT_HISTORY_old_22.9.26_1.md	X	OPEN	
-doc_old/PROJECT_HISTORY_old_22.9.26_2.md	X	OPEN	
-doc_old/PROJECT_STATE_old_22.9.26_1.md	X	OPEN	
-doc_old/PROJECT_STATE_old_22.9.26_2.md	X	OPEN	
-doc_old/PROJECT_STATE_old_22.9.26_3.md	X	OPEN	
-doc_old/PROJECT_STATE_old_22.9.26_4.md	X	OPEN	
-doc_old/PROJECT_STATE_old_22.9.26_5.md	X	OPEN	
-doc_old/PROJECT_STATE_old_22.9.26_6.md	X	OPEN	
-doc_old/PROJECT_STATE_old_23.9.26_1.md	X	OPEN	
-doc_old/docs/auth/AUTHORIZATION_old_22.9.26_1.md	X	OPEN	
-doc_old/docs/translation/PROVIDERS_AND_JOBS_old_22.9.26_1.md	X	OPEN	
-doc_old/docs/translation/STORAGE_AND_VERSIONING_old_22.9.26_1.md	X	OPEN	
+doc_old/PROJECT_HISTORY_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_HISTORY_old_22.9.26_2.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_2.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_3.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_4.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_5.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_22.9.26_6.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/PROJECT_STATE_old_23.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/docs/auth/AUTHORIZATION_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/docs/translation/PROVIDERS_AND_JOBS_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
+doc_old/docs/translation/STORAGE_AND_VERSIONING_old_22.9.26_1.md	H	REFERENCE-PENDING	Исторический источник по дереву, живой код не засчитан.
 docs/ADMIN_PANEL.md	X	SOURCE-READ	Прочитан полностью (1–995); критерии и исполнения сопоставляются отдельно
 docs/EDITOR.md	X	SOURCE-READ	Прочитан полностью (1–452); критерии и исполнения сопоставляются отдельно
 docs/PROJECT_HISTORY/PROJECT_HISTORY.md	H	REFERENCE-PENDING	
@@ -1042,15 +1042,15 @@ pnpm-workspace.yaml	D	SOURCE-READ	Прочитан полностью 1–11; к
 react-router.config.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
 scripts/configure-localization-deadlines.sql	X	OPEN	
 scripts/reconcile-ui-translation-bundles.ts	X	OPEN	
-scripts/smoke-complaints-local.ts	X	OPEN	
-scripts/smoke-complaints-ownership.probe.mjs	X	OPEN	
-scripts/smoke-forum-accountstate-local.ts	X	OPEN	
-scripts/smoke-owner-deactivation-local.ts	X	OPEN	
-scripts/smoke-production-worker.sh	X	OPEN	
-scripts/smoke-visibility-cache-transport.ts	X	OPEN	
-scripts/smoke-visibility-protected-transport.ts	X	OPEN	
-scripts/smoke-visibility-r2-local.ts	X	OPEN	
-scripts/smoke-workers.sh	X	OPEN	
+scripts/smoke-complaints-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-complaints-ownership.probe.mjs	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-forum-accountstate-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-owner-deactivation-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-production-worker.sh	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-visibility-cache-transport.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-visibility-protected-transport.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-visibility-r2-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+scripts/smoke-workers.sh	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 tests/browser/admin-forum/README.md	E	HOLD-TESTS	
 tests/browser/admin-forum/check.py	E	HOLD-TESTS	
 tests/browser/admin-history/README.md	E	HOLD-TESTS	
@@ -1248,8 +1248,8 @@ tsconfig.cloudflare.json	D	SOURCE-READ	Прочитан полностью 1–2
 tsconfig.json	D	SOURCE-READ	Прочитан полностью 1–15; конечный runtime и связи отражаются отдельно.
 tsconfig.node.json	D	SOURCE-READ	Прочитан полностью 1–161; конечный runtime и связи отражаются отдельно.
 vite.config.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
-vitest.config.ts	D	OPEN	
-vitest.database.config.ts	D	OPEN	
+vitest.config.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
+vitest.database.config.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 workers/app.test.ts	E	HOLD-TESTS	
 workers/app.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–245); стык/браузер отдельно; stages/REVIEW.md
 workers/attachment-storage.test.ts	E	HOLD-TESTS	
