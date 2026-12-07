@@ -35,7 +35,7 @@ export function createHyperdriveUserMeasures(connectionString: string, ownerUser
       if (unavailable(error)) throw new UserMeasuresUnavailableError("User measures unavailable", { cause: error });
       throw error;
     } finally {
-      bestEffortDiscardClient(pool);
+      await bestEffortDiscardClient(pool);
     }
   }
   return {

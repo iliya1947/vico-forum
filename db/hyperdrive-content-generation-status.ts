@@ -121,7 +121,7 @@ export function createHyperdriveContentGenerationStatusReader(
         }
         throw error;
       } finally {
-        bestEffortDiscardClient(client);
+        await bestEffortDiscardClient(client);
       }
     },
   };

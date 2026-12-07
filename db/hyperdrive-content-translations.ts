@@ -47,7 +47,7 @@ export function createHyperdriveContentTranslationBatchReader(
         }
         throw error;
       } finally {
-        bestEffortDiscardClient(client);
+        await bestEffortDiscardClient(client);
       }
     },
   };

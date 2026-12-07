@@ -35,7 +35,7 @@ export function createHyperdriveUserPrivacy(
       }
       throw error;
     } finally {
-      bestEffortDiscardClient(client);
+      await bestEffortDiscardClient(client);
     }
   }
 
