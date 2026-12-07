@@ -183,14 +183,14 @@ docs/moderation/COMPLAINTS.md	301	Transactions and replay	OPEN	Индекс ср
 docs/moderation/COMPLAINTS.md	325	Permissions and projections	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	367	Appeals: Package 6 workflow and policy	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	403	Verification and external boundary	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
-docs/translation/CONTENT_TRANSLATION.md	3	Scope	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	12	ContentTranslationService (`CNT-01`)	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	43	Revision-bound identity (`CNT-02`)	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	62	Source locale (`CNT-03`)	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	106	Markdown и technical fragments (`CNT-04`)	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	146	Topic titles (`CNT-05`)	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	156	Revision-bound persistence (`CNT-06`)	OPEN	
-docs/translation/CONTENT_TRANSLATION.md	165	Presentation	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	3	Scope	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	12	ContentTranslationService (`CNT-01`)	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	43	Revision-bound identity (`CNT-02`)	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	62	Source locale (`CNT-03`)	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	106	Markdown и technical fragments (`CNT-04`)	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	146	Topic titles (`CNT-05`)	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	156	Revision-bound persistence (`CNT-06`)	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
+docs/translation/CONTENT_TRANSLATION.md	165	Presentation	OPEN	CHECKS.tsv: CT-01..CT-17: чтение актуальных записей, оригинал и версии; не активировать генерацию. Не PASS.
 docs/translation/LOCALES.md	3	Scope	OPEN	Индекс среза: CHECKS.tsv, LOC-*. Раздел не закрыт целиком.
 docs/translation/LOCALES.md	8	Canonical locale identity (`LOC-01`)	OPEN	Индекс среза: CHECKS.tsv, LOC-*. Раздел не закрыт целиком.
 docs/translation/LOCALES.md	16	Translation locale vs formatting preferences (`LOC-06`)	OPEN	Индекс среза: CHECKS.tsv, LOC-*. Раздел не закрыт целиком.
@@ -223,28 +223,28 @@ docs/translation/PROVIDERS_AND_JOBS.md	247	Task reconciliation / observability (
 docs/translation/PROVIDERS_AND_JOBS.md	261	Future orchestration (`JOB-05`)	OPEN	
 docs/translation/PROVIDERS_AND_JOBS.md	274	Security / abuse (`SEC-02`, `SEC-04`)	OPEN	
 docs/translation/PROVIDERS_AND_JOBS.md	288	Provenance handoff	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	3	Scope	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	12	UiTranslationStore (`STO-01`)	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	39	sourceFingerprint (`STO-02`)	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	79	generationPolicyVersion (`STO-03`)	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	98	Origin, manual priority и stale lifecycle (`STO-04`)	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	117	Bundles и cache (`STO-05`)	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	135	Bundles и cache (`STO-05`) / Stage 3C / Stage 5 implementation boundary	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	198	Bundles и cache (`STO-05`) / Cache identity	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	216	Bundles и cache (`STO-05`) / LocaleRegistry semantic identity	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	293	Provider provenance (`STO-06`)	OPEN	
-docs/translation/STORAGE_AND_VERSIONING.md	311	PostgreSQL / Unicode / sorting (`STO-07`)	OPEN	
-docs/translation/UI_TRANSLATION.md	3	Scope	OPEN	
-docs/translation/UI_TRANSLATION.md	12	Canonical English catalog (`UI-01`, `UI-02`)	OPEN	
-docs/translation/UI_TRANSLATION.md	58	TranslationResourceLoader (`UI-03`)	OPEN	
-docs/translation/UI_TRANSLATION.md	99	Persistent translation sources (`UI-06`, `UI-07`)	OPEN	
-docs/translation/UI_TRANSLATION.md	106	Resource priority (`UI-04` — `UI-08`)	OPEN	
-docs/translation/UI_TRANSLATION.md	163	Local translation packs (`UI-05`)	OPEN	
-docs/translation/UI_TRANSLATION.md	225	Local translation packs (`UI-05`) / Validation local packs	OPEN	
-docs/translation/UI_TRANSLATION.md	257	i18next runtime (`UI-09`)	OPEN	
-docs/translation/UI_TRANSLATION.md	288	SSR и hydration (`UI-10`)	OPEN	
-docs/translation/UI_TRANSLATION.md	314	SSR и hydration (`UI-10`) / Read transport	OPEN	
-docs/translation/UI_TRANSLATION.md	335	UiTranslationService (`UI-11`)	OPEN	
-docs/translation/UI_TRANSLATION.md	370	TranslationValidator (`UI-12`, `SEC-03`)	OPEN	
-docs/translation/UI_TRANSLATION.md	399	Plural/select и structured messages (`UI-13`)	OPEN	
-docs/translation/UI_TRANSLATION.md	430	Compiled namespace bundles (`UI-14`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	3	Scope	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	12	UiTranslationStore (`STO-01`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	39	sourceFingerprint (`STO-02`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	79	generationPolicyVersion (`STO-03`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	98	Origin, manual priority и stale lifecycle (`STO-04`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	117	Bundles и cache (`STO-05`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	135	Bundles и cache (`STO-05`) / Stage 3C / Stage 5 implementation boundary	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	198	Bundles и cache (`STO-05`) / Cache identity	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	216	Bundles и cache (`STO-05`) / LocaleRegistry semantic identity	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	293	Provider provenance (`STO-06`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/STORAGE_AND_VERSIONING.md	311	PostgreSQL / Unicode / sorting (`STO-07`)	OPEN	CHECKS.tsv: CT-01..CT-17: стык с хранимыми версиями; фоновые задачи вне. Не PASS.
+docs/translation/UI_TRANSLATION.md	3	Scope	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	12	Canonical English catalog (`UI-01`, `UI-02`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	58	TranslationResourceLoader (`UI-03`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	99	Persistent translation sources (`UI-06`, `UI-07`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	106	Resource priority (`UI-04` — `UI-08`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	163	Local translation packs (`UI-05`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	225	Local translation packs (`UI-05`) / Validation local packs	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	257	i18next runtime (`UI-09`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	288	SSR и hydration (`UI-10`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	314	SSR и hydration (`UI-10`) / Read transport	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	335	UiTranslationService (`UI-11`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	370	TranslationValidator (`UI-12`, `SEC-03`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	399	Plural/select и structured messages (`UI-13`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
+docs/translation/UI_TRANSLATION.md	430	Compiled namespace bundles (`UI-14`)	OPEN	CHECKS.tsv: UT01..UT21: обычные ресурсы и SSR/hydration, внешняя генерация и Anora отдельно. Не PASS.
