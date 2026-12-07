@@ -1,17 +1,20 @@
 import { addOAuthServerContext, APIError, callbackOAuth, createAuthEndpoint, dispatchAuthEndpoint,
-  signInSocial, type AuthEndpoint } from "better-auth/api";
+  linkSocialAccount, signInSocial, type AuthEndpoint } from "better-auth/api";
+import { withCallbackSession, withDirectLinkSession } from "./oauth-link-authority.server";
 import type { AuthLifecycleBudget } from "./lifecycle-budget.server";
 import { LifecycleBudgetExceededError } from "./lifecycle-budget.server";
 import { REGISTRATION_CHALLENGE_CONTEXT, type RegistrationChallengeAdmission } from "./registration-challenge-admission.server";
 
 type Social = ReturnType<typeof signInSocial>;
 type Callback = typeof callbackOAuth;
+type Link = typeof linkSocialAccount;
+type LinkResult = Link extends AuthEndpoint<"/link-social", Link["options"], infer R> ? R : never;
 type SocialResult = Social extends AuthEndpoint<"/sign-in/social", Social["options"], infer R> ? R : never;
 const native = signInSocial();
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 
 export function registrationOAuthEndpoints(budget: AuthLifecycleBudget, challenge: RegistrationChallengeAdmission,
-  unavailable: (error: unknown) => boolean): { signInSocial: Social; callbackOAuth: Callback } {
+  unavailable: (error: unknown) => boolean): { signInSocial: Social; callbackOAuth: Callback; linkSocialAccount: Link } {
   function failure(error: unknown): never {
     if (error instanceof LifecycleBudgetExceededError) {
       const retry = String(error.retryAfterSeconds);
@@ -26,6 +29,22 @@ export function registrationOAuthEndpoints(budget: AuthLifecycleBudget, challeng
   }
 
   return {
+    linkSocialAccount: createAuthEndpoint<Link["path"], Link["options"], LinkResult>(linkSocialAccount.path,
+      linkSocialAccount.options, async ctx => {
+        const invoke = async () => {
+          const result = await dispatchAuthEndpoint(linkSocialAccount, {
+            ...ctx, asResponse: false, returnHeaders: true,
+          }) as { response: LinkResult; headers?: Headers };
+          result.headers?.forEach((value, key) => { if (key !== "set-cookie") ctx.responseHeaders.append(key, value); });
+          for (const cookie of result.headers?.getSetCookie() ?? []) ctx.responseHeaders.append("Set-Cookie", cookie);
+          return ctx.json(result.response);
+        };
+        if (!ctx.body.idToken) return invoke();
+        const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+        const actor = ctx.context.session;
+        return withDirectLinkSession({ owner: actor.user.id, id: actor.session.id },
+          typeof token === "string" ? token : null, invoke);
+      }),
     signInSocial: createAuthEndpoint<Social["path"], Social["options"], SocialResult>(native.path, native.options, async ctx => {
       for (const [key, value] of Object.entries(headers)) ctx.setHeader(key, value);
       const { registrationChallengeProof, ...additionalData } = ctx.body.additionalData ?? {};
@@ -67,8 +86,14 @@ export function registrationOAuthEndpoints(budget: AuthLifecycleBudget, challeng
         };
       } });
       try {
-        await dispatchAuthEndpoint(callbackOAuth, { ...ctx, context: { ...ctx.context, adapter: guarded },
-          asResponse: false, returnHeaders: true });
+        // The native POST handoff and failure redirect both serialize input to a URL.
+        // Preserve state/code, but never forward provider-supplied error text.
+        const publicInput = <T extends { error?: string; error_description?: string }>(input: T | undefined) =>
+          input && { ...input, ...(input.error ? { error: "oauth_failed" } : {}), error_description: undefined };
+        const sessionToken = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+        await withCallbackSession(typeof sessionToken === "string" ? sessionToken : null, () => dispatchAuthEndpoint(callbackOAuth, { ...ctx, query: publicInput(ctx.query), body: publicInput(ctx.body),
+          context: { ...ctx.context, adapter: guarded },
+          asResponse: false, returnHeaders: true }));
         if (admissionFailure) failure(admissionFailure.error);
         throw new Error("Native OAuth callback did not redirect");
       } catch (error) { return failure(admissionFailure?.error ?? error); }

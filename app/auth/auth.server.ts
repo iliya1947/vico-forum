@@ -1,7 +1,7 @@
 import type { CredentialTransition } from "./credential-lifecycle.server";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth, type BetterAuthOptions } from "better-auth";
-import { APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx, getSessionFromCtx, isAPIError } from "better-auth/api";
+import { addOAuthServerContext, APIError, createAuthMiddleware, getAuthoritativeSessionFromCtx, getSessionFromCtx, isAPIError } from "better-auth/api";
 import { and, eq, isNotNull, ne } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { Client } from "pg";
@@ -17,6 +17,9 @@ import {
   type AuthSession,
 } from "./request-context";
 import { createRegistrationAdmission, readRegistrationFlags } from "./registration-admission";
+import { projectPublicSessionResponse } from "./public-session-response.server";
+import { markStaleLinkIdentity } from "../observability/auth-http-reason.server";
+import { linkSessionStateKey } from "./oauth-link-authority.server";
 import { safeDeviceLabel } from "./session-label";
 import { guardBetterAuthSessionWrites, InactiveSessionWriteError } from "./session-write-guard";
 import { AuthLifecycleTransaction, AuthLifecycleTransactionError } from "./lifecycle-transaction.server";
@@ -24,7 +27,6 @@ import { authLifecyclePlugin, type AuthLifecycleDependencies } from "./lifecycle
 import { SignupVerificationEvidence } from "./signup-verification-evidence.server";
 import { registrationChallengeConfig } from "./registration-challenge.server";
 import type { RegistrationChallengeAdmission } from "./registration-challenge-admission.server";
-import { isGuestEmailVerificationRequest } from "./session-context";
 import {
   account,
   betterAuthUserAdditionalFields,
@@ -113,6 +115,13 @@ export function createBetterAuthRequestHooks(
               ctx.context.session = null;
               throw new APIError("UNAUTHORIZED", { message: "Unauthorized" }, { "Cache-Control": "private, no-store" });
             }
+            if (ctx.path && ["/revoke-session", "/revoke-sessions", "/revoke-other-sessions"].includes(ctx.path)) {
+              const age = Date.now() - new Date(current.session.createdAt).getTime();
+              const limit = ctx.context.sessionConfig.freshAge;
+              if (limit !== 0 && (!Number.isFinite(age) || age >= limit * 1000)) {
+                throw new APIError("FORBIDDEN", { code: "SESSION_NOT_FRESH", message: "Fresh session required" });
+              }
+            }
             // Reuse this authoritative read for ordinary operations. If the
             // active session is due, let the canonical endpoint perform its
             // original refresh and Set-Cookie after account-state admission.
@@ -134,10 +143,12 @@ export function createBetterAuthRequestHooks(
         if (!current) throw new APIError("UNAUTHORIZED", { message: "Unauthorized" });
         const expectedUserId = ctx.headers?.get("x-vico-link-user");
         if (!expectedUserId || expectedUserId !== current.user.id) {
+          markStaleLinkIdentity();
           throw new APIError("CONFLICT", {
             code: "VICO_LINK_IDENTITY_CHANGED", message: "Account changed. Refresh before connecting Google.",
           });
         }
+        await addOAuthServerContext({ [linkSessionStateKey]: current.session.id });
         return;
       }
       if (ctx.path !== "/sign-up/email") return;
@@ -247,7 +258,13 @@ export function betterAuthOptions(
     } },
     plugins: [authLifecyclePlugin(database.$client, lifecycle, env.BETTER_AUTH_SECRET,
       signupEvidence, error => error instanceof AccountStateUnavailableError || sessionStorageUnavailable(error),
-      () => lifecycle.runAdapterOperation(async () => (await readRegistrationFlags(database)).emailRegistrationEnabled),
+      () => lifecycle.runAdapterOperation(async () => {
+        const { emailRegistrationEnabled } = await readRegistrationFlags(database);
+        if (!emailRegistrationEnabled) {
+          try { dependencies?.observeClosedEmailSignup?.(); } catch { /* passive */ }
+        }
+        return emailRegistrationEnabled;
+      }),
       { ...dependencies, registrationChallenge: dependencies?.registrationChallenge ?? registrationChallengeConfig(env.AUTH_REGISTRATION_CHALLENGE_MODE),
         googleEnabled: !!env.GOOGLE_CLIENT_ID && !!env.GOOGLE_CLIENT_SECRET },
       onActorStateError)],
@@ -281,6 +298,7 @@ export function createAuth(
 ) {
   const options = betterAuthOptions(database, env, onActorStateError, preRoutingSessionLookup, lifecycle, {
     ...dependencies,
+    observeClosedEmailSignup: onAdmissionDenied ?? dependencies?.observeClosedEmailSignup,
     ...(onCreatedFact ? {
       observeAccount: transition => {
         const actorUserId = transition.userId;
@@ -749,8 +767,7 @@ export function createHyperdriveAuthRuntime(
       }
     },
     handle: async (request) => {
-      const protectGuestResponse = (response: Response): Response => {
-        if (!isGuestEmailVerificationRequest(request)) return response;
+      const protectAuthResponse = (response: Response): Response => {
         const headers = new Headers(response.headers);
         headers.set("Cache-Control", "private, no-store");
         headers.set("Referrer-Policy", "no-referrer");
@@ -758,9 +775,9 @@ export function createHyperdriveAuthRuntime(
       };
       const admission = { failure: undefined as { error: unknown } | undefined };
       try {
-        return protectGuestResponse(await useAuth(async (auth) => {
+        return protectAuthResponse(await useAuth(async (auth) => {
           const response = await auth.handler(request);
-          if (!admission.failure) return response;
+          if (!admission.failure) return projectPublicSessionResponse(request, response);
           if (sessionStorageUnavailable(admission.failure.error)) {
             return new Response("Service unavailable. Please try again.", {
               status: 503,
@@ -774,7 +791,7 @@ export function createHyperdriveAuthRuntime(
       } catch (error) {
         if (error instanceof AuthLifecycleTransactionError) {
           if (!sessionStorageUnavailable(error)) throw new AccountStateUnexpectedError({ cause: error });
-          return protectGuestResponse(new Response(error.code === "commit-uncertain"
+          return protectAuthResponse(new Response(error.code === "commit-uncertain"
             ? "Authentication outcome could not be confirmed."
             : "Service unavailable. Please try again.", {
             status: 503,
@@ -782,7 +799,7 @@ export function createHyperdriveAuthRuntime(
           }));
         }
         if (error instanceof AccountStateUnavailableError) {
-          return protectGuestResponse(new Response("Service unavailable. Please try again.", {
+          return protectAuthResponse(new Response("Service unavailable. Please try again.", {
             status: 503,
             headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" },
           }));
