@@ -1,3 +1,4 @@
+import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, useLoaderData, Link, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -9,9 +10,9 @@ import { superAdminMonitoringPath } from "../super-admin/paths";
 import { ForumRouteError } from "../forum/ui";
 export {headers,meta} from "./super-admin";
 export async function loader({params,context}:{params:{locale?:string};context:RouterContextProvider}) {
-  requireSuperAdmin(context);
+  const accountId=requireSuperAdmin(context);
   try {
-    return data({locale:params.locale??"en",system:await ownerMonitoringForRequest(context).readSystem()},
+    return data({accountId,locale:params.locale??"en",system:await ownerMonitoringForRequest(context).readSystem()},
       {headers:superAdminPrivateHeaders});
   } catch(error) {
     if(error instanceof OwnerSystemUnavailableError) throw new Response("Unavailable",{status:503,headers:superAdminPrivateHeaders});
@@ -19,9 +20,10 @@ export async function loader({params,context}:{params:{locale?:string};context:R
   }
 }
 export default function SuperAdminSystemRoute() {
-  const {locale,system}=useLoaderData<typeof loader>();
+  const {accountId,locale,system}=useLoaderData<typeof loader>();
   const {t}=useTranslation("common");
   const routing=useAdministrativeRouting();
+  if(!useOwnerSnapshot(system,accountId))return null;
   return <SuperAdminShell locale={locale} current="monitoring">
     <section className="admin-overview" aria-labelledby="super-admin-system-heading">
       <h2 id="super-admin-system-heading">{t("superAdminSystem")}</h2>

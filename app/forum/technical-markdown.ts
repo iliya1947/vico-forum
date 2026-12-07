@@ -112,7 +112,7 @@ function protectedTableAt(lines: Line[], index: number, source: string):
   const header = lines[index]?.text ?? "";
   const separator = lines[index + 1]?.text ?? "";
   if (!header.includes("|") || !separator.includes("|")
-    || !/^-?[ |:\t-]*-{3,}[ |:\t-]*$/u.test(separator.trim())) return null;
+    || (!separator.includes("---") || /[^ |:\t-]/u.test(separator.trim()))) return null;
   let next = index + 2;
   while (next < lines.length && lines[next]!.text.trim() && lines[next]!.text.includes("|")) next++;
   return {
