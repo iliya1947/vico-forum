@@ -20,7 +20,7 @@
 - [`docs/auth/AUTHORIZATION.md`](docs/auth/AUTHORIZATION.md) — dynamic authorization;
 - [`TRANSLATION_ARCHITECTURE.md`](TRANSLATION_ARCHITECTURE.md) и [`docs/translation/`](docs/translation/) — мультиязычность и переводы;
 - [`docs/database/`](docs/database/) — migrations, Hyperdrive и external rollout;
-- [`docs/UI_UX_PASS.md`](docs/UI_UX_PASS.md) — UI/UX product pass и acceptance.
+- [`docs/UI_UX_PASS.md`](docs/UI_UX_PASS.md) — статус отложенной визуальной доводки.
 
 Merge в `main` сам по себе не означает production rollout.
 
@@ -31,7 +31,7 @@ Vico Forum находится в pre-release разработке.
 - Stage 0–5 завершены в repository/local-CI path.
 - Управление обычной структурой форума и перенос тем (Task 6) реализованы и merged в `main` в repository/local-CI; production rollout не выполнялся.
 - Authentication lifecycle AUTH-01–AUTH-07 реализован и принят в repository/local-CI; внешняя активация остаётся Stage 6.
-- Текущий standalone product priority по `ROADMAP.md` — UI/UX product pass.
+- Отдельная визуальная доводка отложена владельцем и не является условием тестового запуска.
 - Ordinary Admin Panel AP-01–AP-11, owner/authorization redesign Stage 1–2, Settings SET-01–SET-06 и Super-admin SA-01–SA-08 реализованы в repository/local-CI. Super-admin включает AccountState enforcement, exact-Owner деактивацию аккаунта, все 12 измеряемых Monitoring-областей, общий source-aware History/Event log и финальный Overview; Infrastructure остаётся Stage-6 placeholder. Complaints ведутся отдельно.
 - Stage 6 external integration поставлен владельцем на паузу и не продолжается без отдельного указания.
 - Публичный production release не выполнен.
@@ -247,7 +247,7 @@ Admin/Settings/Attention/profile boundaries, а не создают второй
 там, где нужны внешние seams. Это **не** production/deployed acceptance и не подтверждение
 реальных Google OAuth, `VICO_OWNER_USER_ID`, Neon/Hyperdrive/R2/Queue/provider configuration.
 Infrastructure, отдельный Owner runtime isolation и production rollout остаются Stage 6;
-visual polish остаётся отдельным UI/UX этапом.
+отдельная визуальная доводка отложена.
 
 ### Admin/Super-admin outgoing routing foundation
 
@@ -276,22 +276,17 @@ Owner auth/session, database/deploy capabilities и route concealment
 
 Package 5 добавляет resolved History и приватную timeline событий, `review-started`, result notifications в общий inbox и member-only result. Package 6 добавляет participant Appeal flow, effective-outcome policy, Appeals review queue и уведомления о результатах Appeal. Подтверждение административных мер требует фактической связи Case→action.
 
-Package 7 добавляет integration/closeout coverage без новых domain capabilities: connected submission→Case→Decision→Appeal→History/inbox, immutable evidence, permission/identity/resource boundaries, pagination и независимость Admin Quick actions. В repository/local-CI path это проверяется на PostgreSQL 17 и через локальный Worker с настоящими Better Auth sessions и HTTP; real R2, browser и production acceptance из этого не следуют.
+Сквозной путь Complaints включает submission → Case → Decision → Appeal → History и inbox. При изменении этого пути проверяют неизменность evidence, изоляцию участников, пагинацию и независимость от Admin Quick actions. Проверка в рабочей среде остаётся отдельным шагом.
 
 ## CI и migration state
 
-При запуске на PR основной CI проверяет repository/local correctness без production rollout. PR CI и browser/connected acceptance запускаются агентом по требованию через одноразовые labels `run:ci` и `run:acceptance`; открытие PR и изменение его head не запускают эти проверки автоматически.
+Мира запускает технический CI меткой `run:ci` или вручную для конкретного PR. Workflow сверяет SHA коммита, устанавливает зависимости по lockfile и выполняет:
 
-Основной CI проверяет:
+- lint, TypeScript и сборку приложения;
+- проверку неизменности принятой истории миграций относительно актуальной базы PR;
+- проверку метаданных Drizzle и отсутствие незакоммиченного изменения схемы при генерации.
 
-- accepted migration history и Drizzle metadata;
-- lint и typecheck;
-- application/unit/route tests;
-- production/preview builds;
-- clean PostgreSQL 17 migration/integration suite;
-- full-schema manifest parity;
-- runtime privilege/provisioning boundaries;
-- Workers build и local Hyperdrive smoke, включая authenticated Complaints HTTP flow в disposable test database.
+Это не подтверждает поведение форума или состояние базы. Изменённые сценарии требуют самостоятельной и независимой проверки до наблюдаемого результата. При необходимости используют изолированную базу и собранное приложение; результаты, требующие реальных подключений, остаются открытыми для Stage 6. Production Worker rollout останавливается до доступа к Cloudflare, пока не восстановлена проверка PostgreSQL runtime. На Stage 6 отдельно подтверждаются применённая схема и права, а также поведение конкретной сборки до и после переключения трафика.
 
 Accepted migrations в `main` не переписываются; correction выполняется новой forward migration.
 
@@ -328,7 +323,7 @@ External topology является mutable state и должна перепро�
 
 ## Актуальные незавершённые продуктовые границы
 
-- UI/UX product pass ещё требует финального closeout и обязательной real-runtime product/visual acceptance по `docs/UI_UX_PASS.md`.
+- Отдельный UI/UX pass отложен. Это не означает, что функциональная, security или external acceptance выполнена.
 - В `main` ordinary Admin Panel AP-01–AP-11, owner/authorization redesign Stage 1–2, Settings SET-01–SET-06 и Super-admin SA-01–SA-08 реализованы в repository/local-CI. Все 12 измеряемых Super-admin Monitoring-областей доставлены; Infrastructure остаётся честным Stage-6 placeholder. Реальные Google/Owner binding, production runtime и external integrations не подтверждены.
 - Super-admin не добавляет reactivation, physical delete/retention-end action, forced foreign-session termination, foreign credential/provider mutation, второго Owner или recovery/transfer model.
 - Complaints integration/closeout покрыт repository/local-CI проверками; external/deployed acceptance Complaints не выполнялась.
@@ -339,7 +334,7 @@ External topology является mutable state и должна перепро�
 ## Ближайший маршрут
 
 1. После документационного closeout authentication lifecycle согласовать следующий product priority с владельцем.
-2. Довести отдельный UI/UX product pass до финальной real-runtime acceptance; repository/local-CI завершение Super-admin не заменяет эту визуальную/продуктовую приёмку.
+2. До тестового запуска закрыть подтверждённые функциональные и security defects; отдельная визуальная доводка не нужна для этого шага.
 3. Сохранить реализованные Settings и Super-admin boundaries без расширения production authority; реальную Google OAuth / exact Owner binding acceptance оставить Stage 6.
 4. Возобновлять Stage 6 external integration только по отдельному указанию владельца и по `docs/database/*`: pending migrations/runtime grants, Hyperdrive, Google/Owner binding, auth-mail и anti-bot external acceptance, Queue/providers, preview isolation, deployed smoke и backup/restore.
-5. После завершения pre-release product и external gates перейти к финальному общепроектному refinement и Stage 7 production release по `ROADMAP.md`.
+5. После завершения применимых pre-release product и external gates двигаться к тестовому запуску и Stage 7 по `ROADMAP.md`. Отдельная визуальная доводка по решению владельца.

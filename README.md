@@ -3,8 +3,8 @@
 Классический веб-форум для обсуждения разработки с ChatGPT, Codex, Cursor, Claude и другими AI-инструментами.
 
 Проект находится на ранней стадии разработки. Stage 0–5 завершены в repository/local-CI path;
-текущий продуктовый приоритет — standalone UI/UX product pass, а Stage 6 external integration
-временно поставлен на паузу.
+отдельная визуальная доводка отложена. Stage 6 external integration требует отдельного
+решения владельца.
 
 ## Документация
 
@@ -16,17 +16,15 @@
 - [`SCAFFOLD_PLAN.md`](./SCAFFOLD_PLAN.md) — завершённый executable plan Stage 1 и зафиксированный toolchain.
 - [`TRANSLATION_ARCHITECTURE.md`](./TRANSLATION_ARCHITECTURE.md) — архитектурный контракт мультиязычности и переводов; detail documents находятся в [`docs/translation/`](./docs/translation/).
 - [`docs/database/`](./docs/database/) — migration/Hyperdrive contracts и operational runbooks.
-- [`docs/UI_UX_PASS.md`](./docs/UI_UX_PASS.md) — scope, план, GitHub Pages progress preview и обязательная real-runtime browser acceptance matrix текущего UI/UX pass.
+- [`docs/UI_UX_PASS.md`](./docs/UI_UX_PASS.md) — статус отложенной визуальной доводки и ссылка на историю решений.
 - [`AGENTS.md`](./AGENTS.md) — правила работы Codex с репозиторием.
 
 ## Разработка
 
 Stage 0–5 завершены в текущем repository/local-CI path. Forum MVP включает public read, Better Auth session boundary, authenticated topic/reply participation, safe Markdown, anti-spam cooldown, solved/best-answer flow и dynamic PostgreSQL-backed authorization с management UI по [`docs/auth/AUTHORIZATION.md`](./docs/auth/AUTHORIZATION.md).
 
-Текущий следующий шаг — **UI/UX product pass** согласно [`PROJECT_STATE.md`](./PROJECT_STATE.md),
-[`ROADMAP.md`](./ROADMAP.md) и [`docs/UI_UX_PASS.md`](./docs/UI_UX_PASS.md): polished existing
-forum shell and flows, лёгкий GitHub Pages preview для просмотра прогресса и обязательная
-real-runtime browser acceptance. Pending Stage 6 infrastructure work остаётся на паузе.
+Подготовка к тестовому запуску идёт по [`ROADMAP.md`](./ROADMAP.md). Отдельная визуальная доводка не является условием запуска. Это не отменяет проверку
+рабочих сценариев, прав доступа и безопасности перед запуском.
 
 Обычная разработка до pre-release проверяется локально и в CI. Merge feature-кода сам по себе не должен означать production rollout. Реальные external environment migrations/deploy/smoke являются отдельным pre-release/release процессом.
 
@@ -44,7 +42,6 @@ pnpm install --frozen-lockfile
 pnpm dev
 pnpm lint
 pnpm typecheck
-pnpm test
 pnpm build
 pnpm preview
 ```

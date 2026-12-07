@@ -51,6 +51,8 @@ Git history и PR остаются первичными историческим
 
 35. [`PROJECT_HISTORY_35.md`](./PROJECT_HISTORY_35.md) — 2026-11-25 — 2026-11-27: authentication lifecycle AUTH-01–AUTH-07, stacked #388, corrections, final assigned technical review, exact-head CI/PG/Chromium и merge; Stage 6 paused.
 
+36. [`PROJECT_HISTORY_36.md`](./PROJECT_HISTORY_36.md) — 2026-12-07: архив #442, решение об удалении старых автоматизированных проверок в открытом #443 и сохранённые границы проверки/rollout.
+
 ## Архивные снимки
 
 Каталог [`doc_old/`](../../doc_old/) сохраняется отдельно как набор старых полных снимков документов. Он не входит в последовательность `PROJECT_HISTORY_##.md` и используется только когда нужен конкретный исторический snapshot.
