@@ -11,7 +11,7 @@
 13	/:locale/topics/:topicId	app/routes/topic.tsx	FLOW-OBSERVED	Guest:/en/topics/iskra-audit-topic Видимая тема, ответ, close/reopen, hide/restore, выбор лучшего ответа и несовпадение UI Own; редактирование и остальные варианты отдельно.
 14	/:locale/topics/:topicId/complaints	app/routes/complaint-submit.ts	ACTION-OBSERVED	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW. Из обычной формы 400, затем правильное сохранение и чек; не все причины.
 15	/:locale/attention/complaints/settings	app/routes/complaint-priority-settings.tsx	BOOTSTRAP-OBSERVED	Owner штатный экран веса причин, 200; сохранение отдельно.
-16	/:locale/attention/complaints/:caseId	app/routes/complaint-triage.tsx	BOOTSTRAP-OBSERVED	Открытое дело 200, то же после закрытия 404 по контракту.
+16	/:locale/attention/complaints/:caseId	app/routes/complaint-triage.tsx	FLOW-OBSERVED	Открытое дело 200, то же после закрытия 404 по контракту. Дополнено: Обычный open flow и terminal после чужого решения: stale форма после heartbeat и 409, свежий 404, Review ссылка. Другие ветки открыты.
 17	/:locale/attention/complaints/:caseId/activity	app/routes/complaint-activity.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 18	/:locale/attention/complaints/:caseId/review	app/routes/complaint-review.tsx	FLOW-OBSERVED	Штатное решение видит тот же проверяющий после чтения заново; одна фиктивная жалоба.
 19	/:locale/attention/complaints/:caseId/history	app/routes/complaint-history.tsx	BOOTSTRAP-OBSERVED	До решения 404 (resolved-only); после решения 200, видима история.
@@ -26,18 +26,18 @@
 28	/:locale/popular	app/routes/popular.tsx	BOOTSTRAP-OBSERVED	Guest:/en/popular
 29	/:locale/unanswered	app/routes/unanswered.tsx	BOOTSTRAP-OBSERVED	Guest:/en/unanswered
 30	/:locale/unread	app/routes/unread.tsx	FLOW-OBSERVED	Штатное открытие прочитанного состояния; после нового ответа число 1, точный якорь ответа и повторное исчезновение карточки.
-31	/:locale/bookmarks	app/routes/bookmarks.tsx	FLOW-OBSERVED	Две реальные записи: удаление и повторное сохранение меняет порядок, новая сессия подтверждает результат; курсоры пока отдельно.
-32	/:locale/filters	app/routes/filters.tsx	FLOW-OBSERVED	Темы/пользователи, клавиатура и возврат после открытия темы проверены на семи ширинах (EN); запись Block удалена через обычный список.
+31	/:locale/bookmarks	app/routes/bookmarks.tsx	FLOW-OBSERVED	Две реальные записи: удаление и повторное сохранение меняет порядок, новая сессия подтверждает результат; курсоры пока отдельно. Дополнено: Последняя запись first/Older, конечная пустота и reload; потерю ответа до/после commit различает явное новое чтение.
+32	/:locale/filters	app/routes/filters.tsx	FLOW-OBSERVED	Темы/пользователи, клавиатура и возврат после открытия темы проверены на семи ширинах (EN); запись Block удалена через обычный список. Дополнено: Mute: удалить единственную запись Older, reload/back, Newest и отдельный Blocked tab наблюдались; все ветки блока не закрыты.
 33	/:locale/users/:userId	app/routes/profile.tsx	BOOTSTRAP-OBSERVED	Guest:/en/users/iskra-audit-author, Member:/en/users/iskra-audit-reporter
 34	/:locale/users/:userId/owner/deactivate	app/routes/owner-deactivate.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 35	/:locale/account/measures	app/routes/account-measures.tsx	BOOTSTRAP-OBSERVED	Member:/en/account/measures
 36	/:locale/account/measures/:measureId	app/routes/account-measure.tsx	FLOW-OBSERVED	Синтетический участник видит созданную меру и объяснение; отдельная апелляция ожидается.
 37	/:locale/sign-in	app/routes/credential-sign-in.tsx	BOOTSTRAP-OBSERVED	Guest:/en/sign-in
 38	/:locale/sign-up	app/routes/credential-sign-up.tsx	BOOTSTRAP-OBSERVED	Guest:/en/sign-up
-39	/:locale/forgot-password	app/routes/forgot-password.tsx	BOOTSTRAP-OBSERVED	Guest:/en/forgot-password
+39	/:locale/forgot-password	app/routes/forgot-password.tsx	FLOW-OBSERVED	Guest:/en/forgot-password Дополнено: Штатная ссылка из Sign-in и смена локали в браузере без email; потерянный returnTo X01.
 40	/:locale/reset-password	app/routes/reset-password.tsx	BOOTSTRAP-OBSERVED	Guest:/en/reset-password
 41	/:locale/verify-email	app/routes/verify-email.tsx	BOOTSTRAP-OBSERVED	Guest:/en/verify-email
-42	/:locale/resend-verification	app/routes/resend-verification.tsx	BOOTSTRAP-OBSERVED	Guest:/en/resend-verification
+42	/:locale/resend-verification	app/routes/resend-verification.tsx	FLOW-OBSERVED	Guest:/en/resend-verification Дополнено: Штатная ссылка из Sign-in и смена локали в браузере без email; потерянный returnTo X01.
 43	/:locale/settings	app/routes/settings.tsx	BOOTSTRAP-OBSERVED	Member:/en/settings
 44	/:locale/settings/forum	app/routes/settings-forum.tsx	BOOTSTRAP-OBSERVED	Owner:/en/settings/forum
 45	/:locale/settings/user	app/routes/settings-user.tsx	FLOW-OBSERVED	Member:/en/settings/user Сохранение Hebrew, RTL, reload и явный EN отдельно; остальные опции формы открыты.
@@ -54,16 +54,16 @@
 56	/:locale/admin/measures	app/routes/admin-measures.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/measures
 57	/:locale/admin/measures/:measureId	app/routes/admin-measure.tsx	FLOW-OBSERVED	Результат штатного создания синтетической меры; изменение и снятие отдельно.
 58	/:locale/admin/users/:userId	app/routes/admin-user.tsx	BOOTSTRAP-OBSERVED	Старый админский URL ведёт на канонический профиль того же пользователя.
-59	/:locale/admin/forum	app/routes/admin-forum.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum
+59	/:locale/admin/forum	app/routes/admin-forum.tsx	FLOW-OBSERVED	Owner:/en/admin/forum Дополнено: Обычные create/search, 25→26 и обратно, legacy и Help readback; M05 отдельно. Не все формы.
 60	/:locale/admin/forum/destinations	app/routes/admin-forum-destinations.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 61	/:locale/admin/forum/topics/:topicId/move	app/routes/admin-topic-move.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 62	/:locale/admin/forum/content	app/routes/admin-forum-content.tsx	BOOTSTRAP-OBSERVED	Страница скрытого содержимого видима, 200; более глубокие операции отдельно.
-63	/:locale/admin/forum/categories/:categoryId	app/routes/admin-category.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum/categories/iskra-audit-category
-64	/:locale/admin/forum/sections/:sectionId	app/routes/admin-section.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum/sections/iskra-audit-section
+63	/:locale/admin/forum/categories/:categoryId	app/routes/admin-category.tsx	FLOW-OBSERVED	Owner:/en/admin/forum/categories/iskra-audit-category Дополнено: Обычное чтение, создание раздела, rename/порядок и конфликт, гостевое сопоставление; M03/M04/M19.
+64	/:locale/admin/forum/sections/:sectionId	app/routes/admin-section.tsx	FLOW-OBSERVED	Owner:/en/admin/forum/sections/iskra-audit-section Дополнено: Обычное чтение, empty/404, смена родителя, rename/порядок и конфликт; другие ветки не проверены.
 65	/:locale/admin/forum/topics/:topicId	app/routes/admin-topic.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum/topics/iskra-audit-topic
 66	/:locale/admin/forum/topics/:topicId/inspect	app/routes/admin-forum-inspect.ts	FLOW-OBSERVED	Синтетический Owner восстановил скрытую тему из инспектора; остальные варианты отдельно.
 67	/:locale/admin/forum/topics/:topicId/posts/:postId/attachments/:attachmentId	app/routes/admin-forum-hidden-attachment.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
-68	/:locale/admin/history	app/routes/admin-history.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/history
+68	/:locale/admin/history	app/routes/admin-history.tsx	FLOW-OBSERVED	Owner:/en/admin/history Дополнено: Две реальные смены имени, неизменные labels, 25/Older/Newest, отдельная ссылка с обычного Overview.
 69	/:locale/admin	app/routes/admin.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin
 70	/:locale/super-admin	app/routes/super-admin.tsx	FLOW-OBSERVED	Owner Overview штатно открылся; ссылка Older с пятой нативной записью не открыла журнал (X04).
 71	/:locale/super-admin/monitoring	app/routes/super-admin-monitoring.tsx	BOOTSTRAP-OBSERVED	Owner:/en/super-admin/monitoring
