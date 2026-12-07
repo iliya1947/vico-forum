@@ -1,7 +1,7 @@
 Путь	Первичная группа	Статус	Доказательство / связь с требованием или сценарием
 .env.example	X	OPEN	
 .github/production-schema-manifest.json	X	OPEN	
-.github/runtime-migration-evidence.json	X	OPEN	
+.github/runtime-migration-evidence.json	X	SOURCE-READ	Полный исходный проход 1–7; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/bootstrap-production-web-credential.mjs	X	OPEN	
 .github/scripts/bootstrap-production-web-credential.test.mjs	E	HOLD-TESTS	
 .github/scripts/diagnose-production-web-credential.mjs	X	OPEN	
@@ -18,14 +18,14 @@
 .github/scripts/production-web-credential-diagnostic-workflows.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-web-credential-recovery-v2-workflows.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-web-credential-recovery-workflow.test.mjs	E	HOLD-TESTS	
-.github/scripts/production-worker-rollout.mjs	X	OPEN	
+.github/scripts/production-worker-rollout.mjs	X	SOURCE-READ	Полный исходный проход 1–132; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/production-worker-rollout.test.mjs	E	HOLD-TESTS	
 .github/scripts/provision-production-web-relations.mjs	X	OPEN	
 .github/scripts/provision-production-web-relations.test.mjs	E	HOLD-TESTS	
 .github/scripts/recover-production-web-credential-v2.mjs	X	OPEN	
 .github/scripts/recover-production-web-credential.mjs	X	OPEN	
 .github/scripts/recover-production-web-credential.test.mjs	E	HOLD-TESTS	
-.github/scripts/runtime-migration-evidence.mjs	X	OPEN	
+.github/scripts/runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–42; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/runtime-migration-evidence.test.mjs	E	HOLD-TESTS	
 .github/scripts/runtime-privileges.mjs	X	OPEN	
 .github/scripts/runtime-privileges.test.mjs	E	HOLD-TESTS	
@@ -39,7 +39,7 @@
 .github/scripts/verify-production-schema-manifest.mjs	X	OPEN	
 .github/scripts/verify-recovery-v2-validation-run.mjs	X	OPEN	
 .github/scripts/verify-recovery-v2-validation-run.test.mjs	E	HOLD-TESTS	
-.github/scripts/verify-runtime-migration-evidence.mjs	X	OPEN	
+.github/scripts/verify-runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–39; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/verify-runtime-privilege-probes.mjs	X	OPEN	
 .github/scripts/verify-web-credential-bootstrap-probes.mjs	X	OPEN	
 .github/scripts/verify-web-credential-diagnostic-probes.mjs	X	OPEN	
@@ -63,7 +63,7 @@
 .github/workflows/production-web-credential-recovery.yml	D	OPEN	
 .github/workflows/production-web-credential-rollback-probe.yml	D	OPEN	
 .github/workflows/production-web-relation-provision.yml	D	OPEN	
-.github/workflows/production-worker-rollout.yml	D	OPEN	
+.github/workflows/production-worker-rollout.yml	D	SOURCE-READ	Полный исходный проход 1–322; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/workflows/sa01-browser.yml	D	OPEN	
 .github/workflows/sa03-browser.yml	D	OPEN	
 .github/workflows/sa04-j12-browser.yml	D	OPEN	
@@ -135,14 +135,14 @@ app/admin/users.tsx	M	OPEN
 app/admin/visibility-conflict.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-denial.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-hide-form.test.tsx	E	HOLD-TESTS	
-app/admin/visibility-hide-form.tsx	M	OPEN	
+app/admin/visibility-hide-form.tsx	M	SOURCE-READ	Полный исходный проход 1–102; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/admin/visibility-inspector.tsx	M	OPEN	
 app/admin/visibility-late-response.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-pending.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-queue-path.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–116); стык/браузер отдельно; stages/REVIEW.md
 app/admin/visibility-queue.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–75); стык/браузер отдельно; stages/REVIEW.md
 app/admin/visibility-restore-form.test.tsx	E	HOLD-TESTS	
-app/admin/visibility-restore-form.tsx	M	OPEN	
+app/admin/visibility-restore-form.tsx	M	SOURCE-READ	Полный исходный проход 1–102; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/admin/visibility-restore-revalidation.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-unconfirmed.test.tsx	E	HOLD-TESTS	
 app/administrative-routing/addresses.test.ts	E	HOLD-TESTS	
@@ -161,11 +161,11 @@ app/auth/auth-client.ts	A	SOURCE-READ	Пакет исходников, весь 
 app/auth/auth-controls.test.tsx	E	HOLD-TESTS	
 app/auth/auth-controls.tsx	A	SOURCE-READ	Пакет исходников 1–148; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/auth/auth-creation-evidence.ts	A	OPEN	
-app/auth/auth-mail-contract.server.ts	A	OPEN	
-app/auth/auth-mail-templates.server.ts	A	OPEN	
-app/auth/auth-mail-transports.server.ts	A	OPEN	
+app/auth/auth-mail-contract.server.ts	A	SOURCE-READ	Полный исходный проход 1–64; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail-templates.server.ts	A	SOURCE-READ	Полный исходный проход 1–41; внешнее состояние и браузер отдельно; stages/REVIEW.md
+app/auth/auth-mail-transports.server.ts	A	SOURCE-READ	Полный исходный проход 1–117; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail-transports.test.ts	E	HOLD-TESTS	
-app/auth/auth-mail-urls.server.ts	A	OPEN	
+app/auth/auth-mail-urls.server.ts	A	SOURCE-READ	Полный исходный проход 1–142; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–161); стык/браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail.test.ts	E	HOLD-TESTS	
 app/auth/auth.server.test.ts	E	HOLD-TESTS	
@@ -181,9 +181,9 @@ app/auth/credential-path.ts	A	SOURCE-READ	Пакет исходников, ве�
 app/auth/credential-recovery-client.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–35); стык/браузер отдельно; stages/REVIEW.md
 app/auth/credential-view.test.tsx	E	HOLD-TESTS	
 app/auth/credential-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–139); стык/браузер отдельно; stages/REVIEW.md
-app/auth/email-verification-endpoints.server.ts	A	OPEN	
+app/auth/email-verification-endpoints.server.ts	A	SOURCE-READ	Полный исходный проход 1–175; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/email-verification-proof.server.ts	A	OPEN	
-app/auth/email-verification.server.ts	A	OPEN	
+app/auth/email-verification.server.ts	A	SOURCE-READ	Полный исходный проход 1–167; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/google-account-link.test.tsx	E	HOLD-TESTS	
 app/auth/google-account-link.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
 app/auth/lifecycle-budget.server.ts	A	OPEN	
@@ -192,11 +192,11 @@ app/auth/lifecycle-state.server.ts	A	OPEN
 app/auth/lifecycle-transaction.server.ts	A	OPEN	
 app/auth/lifecycle-transaction.test.ts	E	HOLD-TESTS	
 app/auth/own-session.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
-app/auth/registration-admission.ts	A	OPEN	
+app/auth/registration-admission.ts	A	SOURCE-READ	Полный исходный проход 1–50; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/registration-challenge-admission.server.ts	A	OPEN	
 app/auth/registration-challenge.server.ts	A	OPEN	
 app/auth/registration-challenge.test.ts	E	HOLD-TESTS	
-app/auth/registration-oauth-endpoints.server.ts	A	OPEN	
+app/auth/registration-oauth-endpoints.server.ts	A	SOURCE-READ	Полный исходный проход 1–77; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/request-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–102); стык/браузер отдельно; stages/REVIEW.md
 app/auth/session-context.test.ts	E	HOLD-TESTS	
 app/auth/session-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–64); стык/браузер отдельно; stages/REVIEW.md
@@ -245,7 +245,7 @@ app/complaints/review-view.tsx	M	SOURCE-READ	Пакет исходников, в
 app/complaints/review.server.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/complaints/sa04-n3-errors.test.ts	E	HOLD-TESTS	
 app/complaints/submission-form.test.tsx	E	HOLD-TESTS	
-app/complaints/submission-form.tsx	M	OPEN	
+app/complaints/submission-form.tsx	M	SOURCE-READ	Полный исходный проход 1–47; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/entry.client.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
 app/entry.server.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–51); стык/браузер отдельно; stages/REVIEW.md
 app/forum/actions-attachment-publication.test.ts	E	HOLD-TESTS	
@@ -266,7 +266,7 @@ app/forum/attachment-validation.test.ts	E	HOLD-TESTS
 app/forum/attachment-validation.ts	C	OPEN	
 app/forum/attachment-zip-validation.test.ts	E	HOLD-TESTS	
 app/forum/attachment-zip-validation.ts	C	OPEN	
-app/forum/attachment-zip.test-fixtures.ts	C	OPEN	
+app/forum/attachment-zip.test-fixtures.ts	E	HOLD-TESTS	Отложенный тестовый материал; содержимое не использовалось.
 app/forum/avatar.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/forum/bookmarks-view.test.tsx	E	HOLD-TESTS	
 app/forum/bookmarks-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–158); стык/браузер отдельно; stages/REVIEW.md
@@ -332,7 +332,7 @@ app/forum/topic-move-control.tsx	C	SOURCE-READ	Пакет исходников, 
 app/forum/topic-move-direct.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
 app/forum/topic-move.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–107); стык/браузер отдельно; stages/REVIEW.md
 app/forum/topic-title-editor.test.tsx	E	HOLD-TESTS	
-app/forum/topic-title-editor.tsx	C	OPEN	
+app/forum/topic-title-editor.tsx	C	SOURCE-READ	Полный исходный проход 1–81; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/forum/topic-watch-control.test.tsx	E	HOLD-TESTS	
 app/forum/topic-watch-control.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–82); стык/браузер отдельно; stages/REVIEW.md
 app/forum/ui.test.tsx	E	HOLD-TESTS	
@@ -340,7 +340,7 @@ app/forum/ui.tsx	C	SOURCE-READ	Пакет исходников 1–424; брау
 app/forum/under-development-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–57); стык/браузер отдельно; stages/REVIEW.md
 app/forum/under-development.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
 app/forum/views.tsx	C	SOURCE-READ	Полное чтение 1–3312; конечные браузерные проверки и зависимости отдельно; stages/REVIEW.md
-app/forum/visibility-actions.server.ts	C	OPEN	
+app/forum/visibility-actions.server.ts	C	SOURCE-READ	Полный исходный проход 1–107; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/forum/visibility-actions.test.ts	E	HOLD-TESTS	
 app/forum/visual-markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–661; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/write-actions.test.ts	E	HOLD-TESTS	
@@ -353,7 +353,7 @@ app/localization/cloudflare-m2m100-provider.test.ts	E	HOLD-TESTS
 app/localization/cloudflare-m2m100-provider.ts	P	OPEN	
 app/localization/content-generation-action.server.test.ts	E	HOLD-TESTS	
 app/localization/content-generation-action.server.ts	P	OPEN	
-app/localization/content-generation-policy.ts	P	OPEN	
+app/localization/content-generation-policy.ts	P	SOURCE-READ	Полный исходный проход 1–2; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/content-generation-response.ts	P	OPEN	
 app/localization/content-generation-status.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-generation-view.test.ts	E	HOLD-TESTS	
@@ -373,14 +373,14 @@ app/localization/content-request-budget.server.ts	P	OPEN
 app/localization/content-source-locale.test.ts	E	HOLD-TESTS	
 app/localization/content-source-locale.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–397); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-execution.test.ts	E	HOLD-TESTS	
-app/localization/content-translation-execution.ts	P	OPEN	
+app/localization/content-translation-execution.ts	P	SOURCE-READ	Полный исходный проход 1–182; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-planning.test.ts	E	HOLD-TESTS	
-app/localization/content-translation-planning.ts	P	OPEN	
+app/localization/content-translation-planning.ts	P	SOURCE-READ	Полный исходный проход 1–366; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-presentation.test.ts	E	HOLD-TESTS	
 app/localization/content-translation-presentation.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–201); стык/браузер отдельно; stages/REVIEW.md
-app/localization/content-translation-provider.ts	P	OPEN	
+app/localization/content-translation-provider.ts	P	SOURCE-READ	Полный исходный проход 1–122; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-publication.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–98); стык/браузер отдельно; stages/REVIEW.md
-app/localization/content-translation-task-consumer.ts	P	OPEN	
+app/localization/content-translation-task-consumer.ts	P	SOURCE-READ	Полный исходный проход 1–212; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/content-translation.test.ts	E	HOLD-TESTS	
 app/localization/content-translation.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–290); стык/браузер отдельно; stages/REVIEW.md
 app/localization/fingerprint.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
@@ -411,11 +411,11 @@ app/localization/tinyld-source-locale-detector.test.ts	E	HOLD-TESTS
 app/localization/tinyld-source-locale-detector.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–187); стык/браузер отдельно; stages/REVIEW.md
 app/localization/translation-execution.test.ts	E	HOLD-TESTS	
 app/localization/translation-execution.ts	P	OPEN	
-app/localization/translation-failures.ts	P	OPEN	
+app/localization/translation-failures.ts	P	SOURCE-READ	Полный исходный проход 1–33; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/translation-provider-data-policy.test.ts	E	HOLD-TESTS	
-app/localization/translation-provider-data-policy.ts	P	OPEN	
+app/localization/translation-provider-data-policy.ts	P	SOURCE-READ	Полный исходный проход 1–95; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/translation-provider.test.ts	E	HOLD-TESTS	
-app/localization/translation-provider.ts	P	OPEN	
+app/localization/translation-provider.ts	P	SOURCE-READ	Полный исходный проход 1–217; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/translation-publication.test.ts	E	HOLD-TESTS	
 app/localization/translation-publication.ts	P	OPEN	
 app/localization/translation-task-consumer.test.ts	E	HOLD-TESTS	
@@ -524,7 +524,7 @@ app/routes/complaint-review-context.ts	M	SOURCE-READ	Пакет исходник
 app/routes/complaint-review-evidence.ts	M	SOURCE-READ	Полное чтение 1–30; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/complaint-review.tsx	M	SOURCE-READ	Пакет исходников 1–72; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/complaint-submit.test.ts	E	HOLD-TESTS	
-app/routes/complaint-submit.ts	M	OPEN	
+app/routes/complaint-submit.ts	M	SOURCE-READ	Полный исходный проход 1–84; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/routes/complaint-triage.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
 app/routes/credential-sign-in.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
 app/routes/credential-sign-up.test.ts	E	HOLD-TESTS	
@@ -683,19 +683,19 @@ db/authorization-repository.test.ts	E	HOLD-TESTS
 db/authorization-repository.ts	D	OPEN	
 db/authorization-service.ts	D	OPEN	
 db/complaint-appeal-policy.test.ts	E	HOLD-TESTS	
-db/complaint-appeal-policy.ts	D	OPEN	
+db/complaint-appeal-policy.ts	D	SOURCE-READ	Полный исходный проход 1–30; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/complaint-appeal-read.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
 db/complaint-history-read.ts	D	SOURCE-READ	Полное чтение 1–75; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/complaint-queue-read.ts	D	SOURCE-READ	Полное чтение 1–42; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/complaint-review-read.ts	D	OPEN	
-db/complaints-domain.ts	D	OPEN	
-db/complaints-repository.ts	D	OPEN	
-db/complaints-service.ts	D	OPEN	
+db/complaints-domain.ts	D	SOURCE-READ	Полный исходный проход 1–47; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/complaints-repository.ts	D	SOURCE-READ	Полный исходный проход 1–430; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/complaints-service.ts	D	SOURCE-READ	Полный исходный проход 1–168; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/content-post-body-execution-store.ts	D	OPEN	
 db/content-post-body-task-store.ts	D	OPEN	
 db/content-request-budget-store.ts	D	OPEN	
-db/content-topic-title-execution-store.ts	D	OPEN	
-db/content-topic-title-task-store.ts	D	OPEN	
+db/content-topic-title-execution-store.ts	D	SOURCE-READ	Полный исходный проход 1–361; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/content-topic-title-task-store.ts	D	SOURCE-READ	Полный исходный проход 1–518; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/content-translation-store.test.ts	E	HOLD-TESTS	
 db/content-translation-store.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–534); стык/браузер отдельно; stages/REVIEW.md
 db/editor-draft-context.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
@@ -718,10 +718,10 @@ db/hyperdrive-attempt-telemetry.ts	D	SOURCE-READ	Пакет исходников
 db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-authorization.test.ts	E	HOLD-TESTS	
 db/hyperdrive-authorization.ts	D	OPEN	
-db/hyperdrive-complaint-appeal.ts	D	OPEN	
+db/hyperdrive-complaint-appeal.ts	D	SOURCE-READ	Полный исходный проход 1–32; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/hyperdrive-complaint-queue.ts	D	SOURCE-READ	Полное чтение 1–33; для каталогов структура/отпечатки, не все переводы; runtime отдельно
-db/hyperdrive-complaint-review.ts	D	OPEN	
-db/hyperdrive-complaints.ts	D	OPEN	
+db/hyperdrive-complaint-review.ts	D	SOURCE-READ	Полный исходный проход 1–31; внешнее состояние и браузер отдельно; stages/REVIEW.md
+db/hyperdrive-complaints.ts	D	SOURCE-READ	Полный исходный проход 1–41; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/hyperdrive-content-generation-admission.ts	D	OPEN	
 db/hyperdrive-content-generation-status.test.ts	E	HOLD-TESTS	
 db/hyperdrive-content-generation-status.ts	D	OPEN	
@@ -916,20 +916,20 @@ drizzle/0036_forum_attachment_security_events.sql	D	SOURCE-READ	Полное ч�
 drizzle/0037_forum_attachment_draft_generations.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0038_forum_attachment_cleanup_claims.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–49); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0039_forum_publication_receipts.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0040_post_edit_history_permissions.sql	D	OPEN	
+drizzle/0040_post_edit_history_permissions.sql	D	SOURCE-READ	Полный исходный проход 1–23; внешнее состояние и браузер отдельно; stages/REVIEW.md
 drizzle/0041_published_mentions.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0042_attachment_edit_snapshots.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–12); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0043_attachment_security_read_permission.sql	D	OPEN	
+drizzle/0043_attachment_security_read_permission.sql	D	SOURCE-READ	Полный исходный проход 1–15; внешнее состояние и браузер отдельно; stages/REVIEW.md
 drizzle/0044_attachment_draft_conflict_boundaries.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–26); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0045_audit_database_notifications_read_state.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0046_attachment_upload_fences.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0047_complaints_domain_foundation.sql	D	OPEN	
-drizzle/0048_complaint_case_links.sql	D	OPEN	
-drizzle/0049_admin_history.sql	D	OPEN	
-drizzle/0050_complaint_submission.sql	D	OPEN	
-drizzle/0051_forum_admin_history.sql	D	OPEN	
-drizzle/0052_complaints_queue.sql	D	OPEN	
-drizzle/0053_complaint_priority_settings.sql	D	OPEN	
+drizzle/0047_complaints_domain_foundation.sql	D	SOURCE-READ	Полный исходный проход 1–220; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0048_complaint_case_links.sql	D	SOURCE-READ	Полный исходный проход 1–28; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0049_admin_history.sql	D	SOURCE-READ	Полный исходный проход 1–36; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0050_complaint_submission.sql	D	SOURCE-READ	Полный исходный проход 1–29; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0051_forum_admin_history.sql	D	SOURCE-READ	Полный исходный проход 1–8; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0052_complaints_queue.sql	D	SOURCE-READ	Полный исходный проход 1–16; внешнее состояние и браузер отдельно; stages/REVIEW.md
+drizzle/0053_complaint_priority_settings.sql	D	SOURCE-READ	Полный исходный проход 1–36; внешнее состояние и браузер отдельно; stages/REVIEW.md
 drizzle/0054_complaint_history_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0055_complaint_appeal_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0056_topic_closure.sql	D	OPEN	
