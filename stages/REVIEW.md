@@ -1166,3 +1166,7 @@ SA-051/052: заранее сохранены два bounded synthetic facts р�
 ### 08:06 UTC — обычная сессия и её нативные факты
 
 Обычный synthetic password Sign in создаёт ровно один observed auth.sessionCreated; обычный Sign out создаёт ровно один auth.sessionDeleted по тому же native entity. Это отдельно проверили compared persisted count/IDs после фактического воспроизведения, а не по HTTP 200. Один и тот же original ID каждой записи виден однажды в proper Accounts Sessions History и Global по normal filters. Не выводили session tokens, не проверяли Security, сами старые password/link/create ветки не задевались, никаких provider requests. Оставшиеся ветки отмечены частично.
+
+### 08:08 UTC — SA-033 canonical Owner History и Sessions cursors
+
+Новый действительный isolated synthetic target без входа и отдельный unrelated fixture. Самодельные 26 retained auth facts одной и той же UTC даты и 26 уже истёкших native session rows той же даты, без использования таких tokens: точный sort by ID и обычный Older дают в каждой области 25+1 без повтора или пропуска, чужой контрольный ID не появляется в этом штатном target view. Сначала Older Events меняет только historyBefore и anchor, затем обычный Older Sessions удерживает тот же historyBefore и отдельно sessionsBefore. На каждой последней странице больше нет Earlier/Older для её набора. Cleanup удаляет только эти synthetic IDs. Native факт схематичен именно для проверки projection, отдельно настоящие logged-in/sign-out IDs в SA-026; не расширяем результат на security, X12 предупреждение не закрыто.
