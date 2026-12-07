@@ -23,7 +23,8 @@
 
 Stage 0–5 завершены в текущем repository/local-CI path. Forum MVP включает public read, Better Auth session boundary, authenticated topic/reply participation, safe Markdown, anti-spam cooldown, solved/best-answer flow и dynamic PostgreSQL-backed authorization с management UI по [`docs/auth/AUTHORIZATION.md`](./docs/auth/AUTHORIZATION.md).
 
-Подготовка к тестовому запуску идёт по [`ROADMAP.md`](./ROADMAP.md). Отдельная визуальная доводка не является условием запуска. Это не отменяет проверку
+Подготовка к тестовому запуску идёт по [`ROADMAP.md`](./ROADMAP.md). Отдельное
+статическое превью убрано, визуальная доводка отложена. Это не отменяет проверку
 рабочих сценариев, прав доступа и безопасности перед запуском.
 
 Обычная разработка до pre-release проверяется локально и в CI. Merge feature-кода сам по себе не должен означать production rollout. Реальные external environment migrations/deploy/smoke являются отдельным pre-release/release процессом.
