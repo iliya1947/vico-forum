@@ -20,7 +20,7 @@
 .github/scripts/production-web-credential-recovery-workflow.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-worker-rollout.mjs	X	SOURCE-READ	Полный исходный проход 1–132; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/production-worker-rollout.test.mjs	E	HOLD-TESTS	
-.github/scripts/provision-production-web-relations.mjs	X	OPEN	
+.github/scripts/provision-production-web-relations.mjs	X	STAGE6-SECURITY-PENDING	Внешнее восстановление credential/ролей prod. Не выполнялось, Stage 6 и защитный трек отдельно.
 .github/scripts/provision-production-web-relations.test.mjs	E	HOLD-TESTS	
 .github/scripts/recover-production-web-credential-v2.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/recover-production-web-credential.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
@@ -37,7 +37,7 @@
 .github/scripts/verify-production-migration.mjs	X	SOURCE-READ	Полностью 1–250, обычный путь; среда/защита отдельно.
 .github/scripts/verify-production-runtime-privileges.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
 .github/scripts/verify-production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–34. Обычные цепочки; браузер и область Anora отдельно.
-.github/scripts/verify-recovery-v2-validation-run.mjs	X	OPEN	
+.github/scripts/verify-recovery-v2-validation-run.mjs	X	STAGE6-SECURITY-PENDING	Внешнее восстановление credential/ролей prod. Не выполнялось, Stage 6 и защитный трек отдельно.
 .github/scripts/verify-recovery-v2-validation-run.test.mjs	E	HOLD-TESTS	
 .github/scripts/verify-runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–39; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/verify-runtime-privilege-probes.mjs	X	STAGE6-SECURITY-PENDING	Внешние роли, секреты и полномочия по названию; отдельный этап и безопасность Anora. Не выполнялось, не PASS.
@@ -48,8 +48,8 @@
 .github/workflows/ap10-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 .github/workflows/auth-02b-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 .github/workflows/auth-05-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
-.github/workflows/ci.yml	D	OPEN	
-.github/workflows/codex-service-channel-bridge.yml	D	OPEN	
+.github/workflows/ci.yml	E	HOLD-TESTS	Конфигурация штатного проектного набора, не использовалась и не менялась.
+.github/workflows/codex-service-channel-bridge.yml	D	SOURCE-READ	Полный исходный проход 1–77; обычные ветки, не проверка защиты и не внешний запуск.
 .github/workflows/forum-structure-f5-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 .github/workflows/manual-pr-test-controls.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 .github/workflows/personal-filters-browser.yml	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
@@ -83,17 +83,17 @@
 .gitignore	X	SOURCE-READ	Прочитан полностью 1–19; конечный runtime и связи отражаются отдельно.
 .node-version	X	SOURCE-READ	Прочитан полностью 1–2; конечный runtime и связи отражаются отдельно.
 AGENTS.md	X	SOURCE-READ	Полное чтение 1–114. Обычные цепочки; браузер и область Anora отдельно.
-AGENT_LOGIC_ERRORS.md	X	OPEN	
+AGENT_LOGIC_ERRORS.md	H	REFERENCE-PENDING	История ошибок агентов, не продуктовая функциональность и не доказательство проверки.
 PROJECT.md	X	SOURCE-READ	Прочитан полностью (1–308); критерии и исполнения сопоставляются отдельно
-PROJECT_STATE.md	X	OPEN	
+PROJECT_STATE.md	X	SOURCE-READ	Полный исходный проход 1–345; обычные ветки, не проверка защиты и не внешний запуск.
 README.md	X	SOURCE-READ	Прочитан полностью 1–51; конечный runtime и связи отражаются отдельно.
 ROADMAP.md	X	SOURCE-READ	Полное чтение 1–550. Обычные цепочки; браузер и область Anora отдельно.
-SCAFFOLD_PLAN.md	X	OPEN	
-SERVICE_PR_RULES.md	X	OPEN	
-SERVICE_PR_STRUCTURE.md	X	OPEN	
-TRANSLATION_ARCHITECTURE.md	X	OPEN	
-app/admin/access.server.ts	M	OPEN	
-app/admin/access.ts	M	OPEN	
+SCAFFOLD_PLAN.md	X	SOURCE-READ	Полный исходный проход 1–435; обычные ветки, не проверка защиты и не внешний запуск.
+SERVICE_PR_RULES.md	X	SOURCE-READ	Полный исходный проход 1–80; обычные ветки, не проверка защиты и не внешний запуск.
+SERVICE_PR_STRUCTURE.md	X	SOURCE-READ	Полный исходный проход 1–123; обычные ветки, не проверка защиты и не внешний запуск.
+TRANSLATION_ARCHITECTURE.md	X	SOURCE-READ	Полный исходный проход 1–250; обычные ветки, не проверка защиты и не внешний запуск.
+app/admin/access.server.ts	M	SOURCE-READ	Полный исходный проход 1–22; обычные ветки, не проверка защиты и не внешний запуск.
+app/admin/access.ts	M	SOURCE-READ	Полный исходный проход 1–36; обычные ветки, не проверка защиты и не внешний запуск.
 app/admin/category-create-uncertain.test.tsx	E	HOLD-TESTS	
 app/admin/forum-cursor-error.test.tsx	E	HOLD-TESTS	
 app/admin/forum-paths.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–20); стык/браузер отдельно; stages/REVIEW.md
@@ -173,7 +173,7 @@ app/auth/auth.server.ts	A	SOURCE-READ	Полное чтение 1–794: обы�
 app/auth/credential-auth-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–114); стык/браузер отдельно; stages/REVIEW.md
 app/auth/credential-creation-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–72); стык/браузер отдельно; stages/REVIEW.md
 app/auth/credential-lifecycle-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–151); стык/браузер отдельно; stages/REVIEW.md
-app/auth/credential-lifecycle-proof.server.ts	A	OPEN	
+app/auth/credential-lifecycle-proof.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
 app/auth/credential-lifecycle-proof.test.ts	E	HOLD-TESTS	
 app/auth/credential-lifecycle.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–236); стык/браузер отдельно; stages/REVIEW.md
 app/auth/credential-path.test.ts	E	HOLD-TESTS	
@@ -182,7 +182,7 @@ app/auth/credential-recovery-client.ts	A	SOURCE-READ	Пакет исходник
 app/auth/credential-view.test.tsx	E	HOLD-TESTS	
 app/auth/credential-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–139); стык/браузер отдельно; stages/REVIEW.md
 app/auth/email-verification-endpoints.server.ts	A	SOURCE-READ	Полный исходный проход 1–175; внешнее состояние и браузер отдельно; stages/REVIEW.md
-app/auth/email-verification-proof.server.ts	A	OPEN	
+app/auth/email-verification-proof.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
 app/auth/email-verification.server.ts	A	SOURCE-READ	Полный исходный проход 1–167; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/google-account-link.test.tsx	E	HOLD-TESTS	
 app/auth/google-account-link.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
@@ -193,8 +193,8 @@ app/auth/lifecycle-transaction.server.ts	A	SOURCE-READ	Полный исходн
 app/auth/lifecycle-transaction.test.ts	E	HOLD-TESTS	
 app/auth/own-session.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
 app/auth/registration-admission.ts	A	SOURCE-READ	Полный исходный проход 1–50; внешнее состояние и браузер отдельно; stages/REVIEW.md
-app/auth/registration-challenge-admission.server.ts	A	OPEN	
-app/auth/registration-challenge.server.ts	A	OPEN	
+app/auth/registration-challenge-admission.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
+app/auth/registration-challenge.server.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
 app/auth/registration-challenge.test.ts	E	HOLD-TESTS	
 app/auth/registration-oauth-endpoints.server.ts	A	SOURCE-READ	Полный исходный проход 1–77; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/request-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–102); стык/браузер отдельно; stages/REVIEW.md
@@ -202,14 +202,14 @@ app/auth/session-context.test.ts	E	HOLD-TESTS
 app/auth/session-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–64); стык/браузер отдельно; stages/REVIEW.md
 app/auth/session-deletion-evidence.ts	A	SOURCE-READ	Полный исходный проход 1–211; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/auth/session-label.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
-app/auth/session-write-guard.ts	A	OPEN	
+app/auth/session-write-guard.ts	A	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
 app/auth/signup-verification-evidence.server.ts	A	SOURCE-READ	Полный исходный проход 1–79; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/authorization/admin-view.test.tsx	E	HOLD-TESTS	
 app/authorization/admin-view.tsx	X	SOURCE-READ	Полностью 1–215, обычный путь; среда/защита отдельно.
 app/authorization/catalog.ts	X	SOURCE-READ	Полностью 1–82, обычный путь; среда/защита отдельно.
 app/authorization/management-policy.test.ts	E	HOLD-TESTS	
 app/authorization/owner.test.ts	E	HOLD-TESTS	
-app/authorization/owner.ts	X	OPEN	
+app/authorization/owner.ts	X	SOURCE-READ	Полный исходный проход 1–28; обычные ветки, не проверка защиты и не внешний запуск.
 app/authorization/request-context.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–11); стык/браузер отдельно; stages/REVIEW.md
 app/authorization/user-controls.tsx	X	SOURCE-READ	Полностью 1–83, обычный путь; среда/защита отдельно.
 app/complaints/appeal-context.ts	M	SOURCE-READ	Полное чтение 1–24; для каталогов структура/отпечатки, не все переводы; runtime отдельно
@@ -593,7 +593,7 @@ app/routes/super-admin-monitoring.tsx	M	SOURCE-READ	Пакет исходник�
 app/routes/super-admin-native.test.ts	E	HOLD-TESTS	
 app/routes/super-admin-notifications.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-sa02.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-security.tsx	M	OPEN	
+app/routes/super-admin-security.tsx	M	ANORA-SCOPE	Отдельный защитный слой/специальный монитор безопасности; передано в рамки независимого трека Anora, не PASS.
 app/routes/super-admin-system.test.tsx	E	HOLD-TESTS	
 app/routes/super-admin-system.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin.test.ts	E	HOLD-TESTS	
@@ -629,7 +629,7 @@ app/settings/user-privacy-context.ts	A	SOURCE-READ	Пакет исходнико
 app/settings/workspace-access.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
 app/styles.css	X	SOURCE-READ	Полный исходный проход 1–10381; фактическое применение ещё отдельно.
 app/super-admin/access-attempt.test.ts	E	HOLD-TESTS	
-app/super-admin/access.server.ts	M	OPEN	
+app/super-admin/access.server.ts	M	SOURCE-READ	Полный исходный проход 1–21; обычные ветки, не проверка защиты и не внешний запуск.
 app/super-admin/area-navigation.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/current-loader.server.ts	M	SOURCE-READ	Полный исходный проход 1–24; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/super-admin/current-route.tsx	M	SOURCE-READ	Полный исходный проход 1–160; наблюдаемый результат и отдельные интеграции см. REVIEW.
@@ -680,8 +680,8 @@ db/admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–175; �
 db/admin-users.ts	D	SOURCE-READ	Полное чтение 1–85. Обычные цепочки; браузер и область Anora отдельно.
 db/attachment-draft-generation.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–65); стык/браузер отдельно; stages/REVIEW.md
 db/authorization-repository.test.ts	E	HOLD-TESTS	
-db/authorization-repository.ts	D	OPEN	
-db/authorization-service.ts	D	OPEN	
+db/authorization-repository.ts	D	SOURCE-READ	Полный исходный проход 1–420; обычные ветки, не проверка защиты и не внешний запуск.
+db/authorization-service.ts	D	SOURCE-READ	Полный исходный проход 1–102; обычные ветки, не проверка защиты и не внешний запуск.
 db/complaint-appeal-policy.test.ts	E	HOLD-TESTS	
 db/complaint-appeal-policy.ts	D	SOURCE-READ	Полный исходный проход 1–30; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/complaint-appeal-read.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
@@ -717,7 +717,7 @@ db/hyperdrive-admin-users.ts	D	SOURCE-READ	Полное чтение 1–23. О�
 db/hyperdrive-attempt-telemetry.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-authorization.test.ts	E	HOLD-TESTS	
-db/hyperdrive-authorization.ts	D	OPEN	
+db/hyperdrive-authorization.ts	D	SOURCE-READ	Полный исходный проход 1–106; обычные ветки, не проверка защиты и не внешний запуск.
 db/hyperdrive-complaint-appeal.ts	D	SOURCE-READ	Полный исходный проход 1–32; внешнее состояние и браузер отдельно; stages/REVIEW.md
 db/hyperdrive-complaint-queue.ts	D	SOURCE-READ	Полное чтение 1–33; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/hyperdrive-complaint-review.ts	D	SOURCE-READ	Полный исходный проход 1–31; внешнее состояние и браузер отдельно; stages/REVIEW.md
@@ -743,7 +743,7 @@ db/hyperdrive-owner-localization.ts	D	SOURCE-READ	Полностью 1–31, о�
 db/hyperdrive-owner-overview.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-owner-profile.ts	D	SOURCE-READ	Полностью 1–43, обычный путь; среда/защита отдельно.
 db/hyperdrive-owner-system.ts	D	SOURCE-READ	Полное чтение 1–67; для каталогов структура/отпечатки, не все переводы; runtime отдельно
-db/hyperdrive-private-visibility-queue.ts	D	OPEN	
+db/hyperdrive-private-visibility-queue.ts	D	SOURCE-READ	Полный исходный проход 1–62; обычные ветки, не проверка защиты и не внешний запуск.
 db/hyperdrive-registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–39); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-registry.test.ts	E	HOLD-TESTS	
 db/hyperdrive-registry.ts	D	SOURCE-READ	Полностью 1–63, обычный путь; среда/защита отдельно.
@@ -759,8 +759,8 @@ db/locale-repository.test.ts	E	HOLD-TESTS
 db/locale-repository.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–159); стык/браузер отдельно; stages/REVIEW.md
 db/owner-account-history.ts	D	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-account-lifecycle.ts	D	SOURCE-READ	Полное чтение 1–195. Обычные цепочки; браузер и область Anora отдельно.
-db/owner-attempt-telemetry.ts	D	OPEN	
-db/owner-auth-facts.ts	D	OPEN	
+db/owner-attempt-telemetry.ts	D	SOURCE-READ	Полный исходный проход 1–270; обычные ветки, не проверка защиты и не внешний запуск.
+db/owner-auth-facts.ts	D	SOURCE-READ	Полный исходный проход 1–199; обычные ветки, не проверка защиты и не внешний запуск.
 db/owner-data-catalog.ts	D	SOURCE-READ	Полный исходный проход 1–40; наблюдаемый результат и отдельные интеграции см. REVIEW.
 db/owner-data-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–183; наблюдаемый результат и отдельные интеграции см. REVIEW.
 db/owner-file-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–129; наблюдаемый результат и отдельные интеграции см. REVIEW.
@@ -865,14 +865,14 @@ docs/PROJECT_HISTORY/PROJECT_HISTORY_35.md	H	REFERENCE-PENDING
 docs/SETTINGS.md	X	SOURCE-READ	Прочитан полностью (1–449); критерии и исполнения сопоставляются отдельно
 docs/SUPER_ADMIN.md	X	SOURCE-READ	Прочитан полностью (1–433); критерии и исполнения сопоставляются отдельно
 docs/UI_UX_PASS.md	X	SOURCE-READ	Прочитан полностью (1–741); критерии и исполнения сопоставляются отдельно
-docs/auth/AUTHORIZATION.md	X	OPEN	
+docs/auth/AUTHORIZATION.md	X	SOURCE-READ	Полный исходный проход 1–556; обычные ветки, не проверка защиты и не внешний запуск.
 docs/database/HYPERDRIVE.md	D	SOURCE-READ	Прочитан полностью (1–647); критерии и исполнения сопоставляются отдельно
 docs/database/MIGRATIONS.md	D	SOURCE-READ	Прочитан полностью (1–313); критерии и исполнения сопоставляются отдельно
 docs/moderation/COMPLAINTS.md	X	SOURCE-READ	Прочитан полностью (1–426); критерии и исполнения сопоставляются отдельно
 docs/translation/CONTENT_TRANSLATION.md	X	SOURCE-READ	Пакет исходников, весь файл (1–174); стык/браузер отдельно; stages/REVIEW.md
 docs/translation/LOCALES.md	X	SOURCE-READ	Прочитан полностью (1–571); критерии и исполнения сопоставляются отдельно
-docs/translation/PROVIDERS_AND_JOBS.md	X	OPEN	
-docs/translation/RESEARCH.md	X	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	X	SOURCE-SPLIT	Обычная/внешняя часть 1–273,288–295; защита 274–287 не рассматривается в этом аудите.
+docs/translation/RESEARCH.md	X	SOURCE-READ	Полный исходный проход 1–564; обычные ветки, не проверка защиты и не внешний запуск.
 docs/translation/STORAGE_AND_VERSIONING.md	X	SOURCE-READ	Полностью 1–320, обычный путь; среда/защита отдельно.
 docs/translation/UI_TRANSLATION.md	X	SOURCE-READ	Прочитан полностью (1–453); критерии и исполнения сопоставляются отдельно
 drizzle.config.ts	D	SOURCE-READ	Прочитан полностью 1–15; конечный runtime и связи отражаются отдельно.
@@ -1040,8 +1040,8 @@ package.json	D	SOURCE-READ	Полностью 1–62, обычный путь; �
 pnpm-lock.yaml	D	STRUCTURE-CHECK	Замороженный pnpm 12.3.4 применил lockfile без изменений и сверил 544 записи; рабочая сборка отдельно подтверждена.
 pnpm-workspace.yaml	D	SOURCE-READ	Прочитан полностью 1–11; конечный runtime и связи отражаются отдельно.
 react-router.config.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
-scripts/configure-localization-deadlines.sql	X	OPEN	
-scripts/reconcile-ui-translation-bundles.ts	X	OPEN	
+scripts/configure-localization-deadlines.sql	X	SOURCE-READ	Полный исходный проход 1–4; обычные ветки, не проверка защиты и не внешний запуск.
+scripts/reconcile-ui-translation-bundles.ts	X	SOURCE-READ	Полный исходный проход 1–79; обычные ветки, не проверка защиты и не внешний запуск.
 scripts/smoke-complaints-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 scripts/smoke-complaints-ownership.probe.mjs	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
 scripts/smoke-forum-accountstate-local.ts	E	HOLD-TESTS	Тестовый или smoke-артефакт по имени; содержимое не использовалось.
