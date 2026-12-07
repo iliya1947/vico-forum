@@ -159,7 +159,7 @@ app/auth/account-security-wire.server.ts	A	OPEN
 app/auth/auth-client.test.ts	E	HOLD-TESTS	
 app/auth/auth-client.ts	A	OPEN	
 app/auth/auth-controls.test.tsx	E	HOLD-TESTS	
-app/auth/auth-controls.tsx	A	OPEN	
+app/auth/auth-controls.tsx	A	SOURCE-READ	Пакет исходников 1–148; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/auth/auth-creation-evidence.ts	A	OPEN	
 app/auth/auth-mail-contract.server.ts	A	OPEN	
 app/auth/auth-mail-templates.server.ts	A	OPEN	
@@ -271,9 +271,9 @@ app/forum/avatar.tsx	C	OPEN
 app/forum/bookmarks-view.test.tsx	E	HOLD-TESTS	
 app/forum/bookmarks-view.tsx	C	OPEN	
 app/forum/clipboard-markdown.test.ts	E	HOLD-TESTS	
-app/forum/clipboard-markdown.ts	C	OPEN	
+app/forum/clipboard-markdown.ts	C	SOURCE-READ	Пакет исходников 1–201; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/code-plain-paste.test.ts	E	HOLD-TESTS	
-app/forum/code-plain-paste.ts	C	OPEN	
+app/forum/code-plain-paste.ts	C	SOURCE-READ	Пакет исходников 1–285; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/content-generation-controls.test.tsx	E	HOLD-TESTS	
 app/forum/content-generation-controls.tsx	C	OPEN	
 app/forum/content-generation-navigation.test.tsx	E	HOLD-TESTS	
@@ -282,27 +282,27 @@ app/forum/edit-recovery.test.tsx	E	HOLD-TESTS
 app/forum/editor-action.test.ts	E	HOLD-TESTS	
 app/forum/editor-action.ts	C	OPEN	
 app/forum/editor-attachments.test.tsx	E	HOLD-TESTS	
-app/forum/editor-attachments.tsx	C	OPEN	
+app/forum/editor-attachments.tsx	C	SOURCE-READ	Пакет исходников 1–390; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/editor-document.test.ts	E	HOLD-TESTS	
-app/forum/editor-document.ts	C	OPEN	
+app/forum/editor-document.ts	C	SOURCE-READ	Пакет исходников 1–888; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/editor-permission.server.ts	C	OPEN	
 app/forum/filters-view.test.tsx	E	HOLD-TESTS	
 app/forum/filters-view.tsx	C	OPEN	
 app/forum/homepage.test.tsx	E	HOLD-TESTS	
 app/forum/homepage.ts	C	OPEN	
-app/forum/inline-code.ts	C	OPEN	
+app/forum/inline-code.ts	C	SOURCE-READ	Пакет исходников 1–29; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/markdown-editor.test.tsx	E	HOLD-TESTS	
-app/forum/markdown-editor.tsx	C	OPEN	
+app/forum/markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–1256; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/markdown.test.tsx	E	HOLD-TESTS	
-app/forum/markdown.tsx	C	OPEN	
+app/forum/markdown.tsx	C	SOURCE-READ	Пакет исходников 1–404; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/mentions.test.ts	E	HOLD-TESTS	
-app/forum/mentions.ts	C	OPEN	
+app/forum/mentions.ts	C	SOURCE-READ	Пакет исходников 1–64; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/message-admin-action.test.ts	E	HOLD-TESTS	
 app/forum/mutations.server.ts	C	OPEN	
 app/forum/notifications-layout.test.tsx	E	HOLD-TESTS	
 app/forum/online-presence-heartbeat.test.tsx	E	HOLD-TESTS	
 app/forum/online-presence-heartbeat.tsx	C	OPEN	
-app/forum/paths.ts	C	OPEN	
+app/forum/paths.ts	C	SOURCE-READ	Пакет исходников 1–77; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/personal-filter-control.test.tsx	E	HOLD-TESTS	
 app/forum/personal-filter-control.tsx	C	OPEN	
 app/forum/profile-view.test.tsx	E	HOLD-TESTS	
@@ -313,7 +313,7 @@ app/forum/public-authz-degradation.test.ts	E	HOLD-TESTS
 app/forum/public-read.test.tsx	E	HOLD-TESTS	
 app/forum/quote-markdown.ts	C	OPEN	
 app/forum/quote-presentation.tsx	C	OPEN	
-app/forum/read-availability.server.ts	C	OPEN	
+app/forum/read-availability.server.ts	C	SOURCE-READ	Пакет исходников 1–16; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/read-availability.test.ts	E	HOLD-TESTS	
 app/forum/request-context.ts	C	OPEN	
 app/forum/route-error.test.tsx	E	HOLD-TESTS	
@@ -321,7 +321,7 @@ app/forum/semantic-markdown.test.ts	E	HOLD-TESTS
 app/forum/semantic-markdown.ts	C	OPEN	
 app/forum/table-code.ts	C	OPEN	
 app/forum/technical-markdown.test.ts	E	HOLD-TESTS	
-app/forum/technical-markdown.ts	C	OPEN	
+app/forum/technical-markdown.ts	C	SOURCE-READ	Пакет исходников 1–287; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/topic-bookmark-action.test.ts	E	HOLD-TESTS	
 app/forum/topic-bookmark-control.test.tsx	E	HOLD-TESTS	
 app/forum/topic-bookmark-control.tsx	C	OPEN	
@@ -336,13 +336,13 @@ app/forum/topic-title-editor.tsx	C	OPEN
 app/forum/topic-watch-control.test.tsx	E	HOLD-TESTS	
 app/forum/topic-watch-control.tsx	C	OPEN	
 app/forum/ui.test.tsx	E	HOLD-TESTS	
-app/forum/ui.tsx	C	OPEN	
+app/forum/ui.tsx	C	SOURCE-READ	Пакет исходников 1–424; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/under-development-view.tsx	C	OPEN	
 app/forum/under-development.ts	C	OPEN	
 app/forum/views.tsx	C	OPEN	
 app/forum/visibility-actions.server.ts	C	OPEN	
 app/forum/visibility-actions.test.ts	E	HOLD-TESTS	
-app/forum/visual-markdown-editor.tsx	C	OPEN	
+app/forum/visual-markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–661; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/write-actions.test.ts	E	HOLD-TESTS	
 app/i18next.d.ts	X	OPEN	
 app/localization/auth-mail-manual.ts	P	OPEN	
@@ -385,7 +385,7 @@ app/localization/content-translation.test.ts	E	HOLD-TESTS
 app/localization/content-translation.ts	P	OPEN	
 app/localization/fingerprint.ts	P	OPEN	
 app/localization/i18next-types.test.ts	E	HOLD-TESTS	
-app/localization/locale-navigation.tsx	P	OPEN	
+app/localization/locale-navigation.tsx	P	SOURCE-READ	Пакет исходников 1–38; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/localization/locale-rules.test.ts	E	HOLD-TESTS	
 app/localization/locale-rules.ts	P	OPEN	
 app/localization/locale.ts	P	OPEN	
@@ -459,7 +459,7 @@ app/profile/request-context.test.ts	E	HOLD-TESTS
 app/profile/request-context.ts	A	OPEN	
 app/profile/sections.server.ts	A	OPEN	
 app/profile/sections.ts	A	OPEN	
-app/root.tsx	X	OPEN	
+app/root.tsx	X	SOURCE-READ	Пакет исходников 1–56; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes.ts	X	OPEN	
 app/routes/account-measure.tsx	A	OPEN	
 app/routes/account-measures.tsx	A	OPEN	
@@ -507,13 +507,13 @@ app/routes/authorization-admin.test.ts	E	HOLD-TESTS
 app/routes/authorization-admin.tsx	A	OPEN	
 app/routes/bookmarks.test.ts	E	HOLD-TESTS	
 app/routes/bookmarks.tsx	C	OPEN	
-app/routes/category.tsx	P	OPEN	
+app/routes/category.tsx	P	SOURCE-READ	Пакет исходников 1–222; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/complaint-activity.ts	M	OPEN	
 app/routes/complaint-admin-restrictions.test.ts	E	HOLD-TESTS	
 app/routes/complaint-appeal-context.ts	M	OPEN	
 app/routes/complaint-appeal-evidence.ts	M	OPEN	
 app/routes/complaint-appeal-review.test.ts	E	HOLD-TESTS	
-app/routes/complaint-appeal-review.tsx	M	OPEN	
+app/routes/complaint-appeal-review.tsx	M	SOURCE-READ	Пакет исходников 1–50; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/complaint-history-navigation.test.tsx	E	HOLD-TESTS	
 app/routes/complaint-history.test.ts	E	HOLD-TESTS	
 app/routes/complaint-history.tsx	M	OPEN	
@@ -522,7 +522,7 @@ app/routes/complaint-result.test.ts	E	HOLD-TESTS
 app/routes/complaint-result.tsx	M	OPEN	
 app/routes/complaint-review-context.ts	M	OPEN	
 app/routes/complaint-review-evidence.ts	M	OPEN	
-app/routes/complaint-review.tsx	M	OPEN	
+app/routes/complaint-review.tsx	M	SOURCE-READ	Пакет исходников 1–72; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/complaint-submit.test.ts	E	HOLD-TESTS	
 app/routes/complaint-submit.ts	M	OPEN	
 app/routes/complaint-triage.tsx	M	OPEN	
@@ -532,11 +532,11 @@ app/routes/credential-sign-up.tsx	X	OPEN
 app/routes/filters.test.ts	E	HOLD-TESTS	
 app/routes/filters.tsx	X	OPEN	
 app/routes/forgot-password.tsx	X	OPEN	
-app/routes/home.tsx	P	OPEN	
+app/routes/home.tsx	P	SOURCE-READ	Пакет исходников 1–38; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/locale-boundary.test.ts	E	HOLD-TESTS	
-app/routes/locale-boundary.tsx	X	OPEN	
+app/routes/locale-boundary.tsx	X	SOURCE-READ	Пакет исходников 1–211; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/locale-negotiation.test.ts	E	HOLD-TESTS	
-app/routes/locale-negotiation.ts	X	OPEN	
+app/routes/locale-negotiation.ts	X	SOURCE-READ	Пакет исходников 1–19; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/mentions.test.ts	E	HOLD-TESTS	
 app/routes/mentions.ts	X	OPEN	
 app/routes/not-found.test.ts	E	HOLD-TESTS	
@@ -546,7 +546,7 @@ app/routes/notifications.tsx	X	OPEN
 app/routes/owner-deactivate.test.ts	E	HOLD-TESTS	
 app/routes/owner-deactivate.ts	X	OPEN	
 app/routes/personal-filter-actions.test.ts	E	HOLD-TESTS	
-app/routes/popular.tsx	X	OPEN	
+app/routes/popular.tsx	X	SOURCE-READ	Пакет исходников 1–54; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/post-edit.ts	C	OPEN	
 app/routes/presence.test.ts	E	HOLD-TESTS	
 app/routes/presence.ts	X	OPEN	
@@ -555,9 +555,9 @@ app/routes/profile.test.ts	E	HOLD-TESTS
 app/routes/profile.tsx	A	OPEN	
 app/routes/resend-verification.tsx	X	OPEN	
 app/routes/reset-password.tsx	X	OPEN	
-app/routes/search.tsx	P	OPEN	
+app/routes/search.tsx	P	SOURCE-READ	Пакет исходников 1–61; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/section-category-headers.test.ts	E	HOLD-TESTS	
-app/routes/section.tsx	P	OPEN	
+app/routes/section.tsx	P	SOURCE-READ	Пакет исходников 1–83; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/settings-account.test.tsx	E	HOLD-TESTS	
 app/routes/settings-account.tsx	A	OPEN	
 app/routes/settings-administrator.test.tsx	E	HOLD-TESTS	
@@ -598,14 +598,14 @@ app/routes/super-admin-system.test.tsx	E	HOLD-TESTS
 app/routes/super-admin-system.tsx	M	OPEN	
 app/routes/super-admin.test.ts	E	HOLD-TESTS	
 app/routes/super-admin.tsx	M	OPEN	
-app/routes/tag.tsx	X	OPEN	
-app/routes/tags.tsx	X	OPEN	
+app/routes/tag.tsx	X	SOURCE-READ	Пакет исходников 1–48; браузер и обратные зависимости отдельно; stages/REVIEW.md
+app/routes/tags.tsx	X	SOURCE-READ	Пакет исходников 1–35; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/topic-headers.test.ts	E	HOLD-TESTS	
 app/routes/topic-move-editor-revalidation.test.tsx	E	HOLD-TESTS	
 app/routes/topic-visibility-post-revalidation.test.tsx	E	HOLD-TESTS	
 app/routes/topic-visibility-redirect.test.tsx	E	HOLD-TESTS	
 app/routes/topic.tsx	C	OPEN	
-app/routes/unanswered.tsx	X	OPEN	
+app/routes/unanswered.tsx	X	SOURCE-READ	Пакет исходников 1–50; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/under-development.tsx	X	OPEN	
 app/routes/unread.test.ts	E	HOLD-TESTS	
 app/routes/unread.tsx	X	OPEN	
@@ -618,7 +618,7 @@ app/server-logging.ts	X	OPEN
 app/settings/administrator-preferences.test.tsx	E	HOLD-TESTS	
 app/settings/administrator-preferences.ts	A	OPEN	
 app/settings/editor-preferences.test.ts	E	HOLD-TESTS	
-app/settings/editor-preferences.ts	A	OPEN	
+app/settings/editor-preferences.ts	A	SOURCE-READ	Пакет исходников 1–116; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/settings/paths.ts	A	OPEN	
 app/settings/request-context.ts	A	OPEN	
 app/settings/shell.test.tsx	E	HOLD-TESTS	
