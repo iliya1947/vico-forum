@@ -1,3 +1,4 @@
+import { bestEffortDiscardClient } from "./postgres-deadlines";
 import { createWebPool, isPostgresConnectionTimeout, isPostgresQueryTimeout } from "./postgres-deadlines";
 import { PostgresOwnerSa02Current, type Sa02CurrentState } from "./owner-sa02-current";
 import {
@@ -44,7 +45,7 @@ export function createHyperdriveOwnerSystem(connectionString: string, mode: stri
       if (isStorageUnavailable(error)) throw new OwnerSystemUnavailableError("Owner monitoring unavailable", { cause: error });
       throw error;
     } finally {
-      await pool.end().catch(() => undefined);
+      await bestEffortDiscardClient(pool);
     }
   }
   return {

@@ -1,3 +1,4 @@
+import { bestEffortDiscardClient } from "./postgres-deadlines";
 import {createWebPool,createLocalizationClient,isPostgresConnectionTimeout,isPostgresQueryTimeout} from "./postgres-deadlines";
 import {isPostgresAvailabilityFailure} from "../app/localization/persistent-registry";
 import {OwnerSystemUnavailableError} from "./hyperdrive-owner-system";
@@ -17,6 +18,6 @@ export function createHyperdriveOwnerData(webConnectionString:string,localizatio
         current=(current as {cause?:unknown}).cause;
       }
       throw error;
-    }finally{await Promise.allSettled([web.end(),localization.end()]);}
+    }finally{await Promise.all([bestEffortDiscardClient(web),bestEffortDiscardClient(localization)]);}
   }};
 }

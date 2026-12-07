@@ -1,3 +1,4 @@
+import { withPostgresCleanup } from "../db/postgres-deadlines";
 import {createHyperdriveOwnerOverview} from "../db/hyperdrive-owner-overview";
 import {ownerOverviewMonitoringContext} from "../app/super-admin/request-context";
 import {createHyperdriveOwnerIntegrations} from "../db/hyperdrive-owner-integrations";
@@ -227,7 +228,10 @@ export function createApplication(createMailRuntime: RequestMailFactory = create
         return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
       };
       try {
-        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime));
+        return protect(await withPostgresCleanup(
+          executionContext?.waitUntil ? (task) => executionContext.waitUntil(task) : undefined,
+          () => applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime),
+        ));
       } catch (error) {
         if (!privateBoundary && !guestVerification) throw error;
         if (error instanceof Response && error.status < 500) return protect(error);

@@ -15,7 +15,7 @@ export function createHyperdriveForumStructureWriter(
       if(isPostgresAvailabilityFailure(error)||isPostgresConnectionTimeout(error)||isPostgresQueryTimeout(error))
         throw new StructureWriteUnavailableError("Structure write unavailable",{cause:error});
       throw error;
-    }finally{bestEffortDiscardClient(pool);}
+    }finally{await bestEffortDiscardClient(pool);}
   }
   return {
     createCategory:(actor,input)=>write(w=>w.createCategory(actor,input)),

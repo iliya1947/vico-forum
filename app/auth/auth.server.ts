@@ -604,7 +604,7 @@ export function createHyperdriveAuthRuntime(
         // unflushed receipts. Do not silently claim complete recording.
         try { onCreatedFact?.recordGap?.(1); } catch { /* best effort */ }
       }
-      bestEffortDiscardClient(client);
+      await bestEffortDiscardClient(client);
     }
   }
 

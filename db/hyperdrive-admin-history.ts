@@ -11,6 +11,6 @@ export function createHyperdriveAdminHistory(connectionString: string): AdminHis
         throw new AdminHistoryUnavailableError("History unavailable", { cause: error });
       }
       throw error;
-    } finally { bestEffortDiscardClient(pool); }
+    } finally { await bestEffortDiscardClient(pool); }
   } };
 }
