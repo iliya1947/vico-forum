@@ -188,7 +188,7 @@ SET-62	docs/SETTINGS.md:351–353	DEFERRED	Удаление/реактиваци
 SET-63	docs/SETTINGS.md:357–363	BROWSER-PARTIAL	Privacy — Switch Show me online и Save, не public privacy policy	app/routes/settings-privacy.tsx; root локально сохранила и перечитала	Пользователь
 SET-64	docs/SETTINGS.md:365–372	BROWSER-PARTIAL	Default ON без записи, сбой не ON; account-wide, не в Admin History	app/routes/settings-privacy.tsx; сохранение и readback есть, второе устройство/History отдельно	Пользователь
 SET-65	docs/SETTINGS.md:373–375	ANORA	Ограничения runtime DB	Не проверять в этом проходе	Anora
-SET-66	docs/SETTINGS.md:377–387	SOURCE	OFF убирает presence, heartbeat не возвращает скрытого; ON — лишь после нового heartbeat	Сверить публичный список, отдельно интервалы; app/routes/settings-privacy.tsx	Пользователь
+SET-66	docs/SETTINGS.md:377–387	BROWSER CONTROL VERIFIED	OFF убирает presence, heartbeat не возвращает скрытого; ON — лишь после нового heartbeat	Сверить публичный список, отдельно интервалы; app/routes/settings-privacy.tsx	Ordinary real OFF/ON and dedicated accepted heartbeat: OFF removes and remains hidden after a real heartbeat; ON without accepted heartbeat remains 0, next accepted 204 restores 1. Public profile remains open.
 SET-67	docs/SETTINGS.md:389–396	SOURCE	Hidden исключается до count/12, не влияет на профиль и посты	Карточка и отдельный профиль; app/routes/home.tsx; db/hyperdrive-forum.ts	Посетитель
 SET-68	docs/SETTINGS.md:398–417	SOURCE	Недоступность не говорит «сохранено», нет replay; draft account-scoped	Изолированный controlled unavailable; app/routes/settings-privacy.tsx	Пользователь
 SET-69	docs/SETTINGS.md:398–422	ANORA	Поля, Origin, приватные headers, identity	Контракт защиты отдельно	Anora
@@ -220,7 +220,7 @@ UX-A22	docs/UI_UX_PASS.md:217–219	OPEN	First three actual section rows with me
 UX-A23	docs/UI_UX_PASS.md:220–222	PARTIAL	Extra section disclosure in place; zero produces no fake rows		Home раскрыл и снова скрыл четвёртый реальный раздел без смены адреса. Категории с 0 и ровно 3 открыты для отдельной проверки.
 UX-A24	docs/UI_UX_PASS.md:223–229	PARTIAL	Real pins/latest/stats on category; truthful nonlink empty pins		Один широкий кейс: 3/2 и 10/6, равный pin timestamp → ID; незакреплённая свежая тема отдельно в Latest, пустой сосед без ложной ссылки.
 UX-A25	docs/UI_UX_PASS.md:230–233	PARTIAL	Wide more rows / narrow secondary content disclosure		Compact/expanded 3/2→10/6 доказано на 1100 px. Наблюдение на мобильном отдельно.
-UX-A26	docs/UI_UX_PASS.md:234–240	OPEN	Real stats and visible authenticated five-minute presence, 12 profile-linked members max		OPEN
+UX-A26	docs/UI_UX_PASS.md:234–240	PARTIAL BROWSER + OPEN	Real stats and visible authenticated five-minute presence, 12 profile-linked members max		Local fresh control 0/1 link and ordinary presence preference before/after real heartbeats. Five-minute expiry, max 12 and additional external states separate.
 UX-A27	docs/UI_UX_PASS.md:244–246	OPEN	Question first; selected answer promoted while anchor unchanged; linear rest		OPEN
 UX-A28	docs/UI_UX_PASS.md:247–250	OPEN, RF1 specific replacement only	Selected best answer independent of explicit solved confirmation		OPEN, RF1 specific replacement only
 UX-A29	docs/UI_UX_PASS.md:251–253	PARTIAL ordinary reply/quote and C02	Stable link, reply/selection quote and parent/direct links		PARTIAL ordinary reply/quote and C02
@@ -228,7 +228,7 @@ UX-A30	docs/UI_UX_PASS.md:254–255	OPEN	Scan statuses, tags, relative activity,
 UX-A31	docs/UI_UX_PASS.md:256–257	OPEN	Full code editor semantics and LTR code under RTL		OPEN; EDIT area
 UX-A32	docs/UI_UX_PASS.md:258–259	PARTIAL_BROWSER	Unread anchor, drafts, notifications and persisted theme	Обычная цепочка read→два новых ответа→якорь первого→подтверждённый маркер последнего→Back/Reload→новый третий; счётчик 2→0→1.	Не покрывает быстрый Back до ACK или весь контур черновиков и уведомлений.
 UX-A33	docs/UI_UX_PASS.md:260–268,275	OPEN	Canonical forum profile identity fields/links and derived actual totals		OPEN
-UX-A34	docs/UI_UX_PASS.md:269–270	OPEN	Own profile update validates bio+links; real readback		OPEN
+UX-A34	docs/UI_UX_PASS.md:269–270	BROWSER CONTROL VERIFIED	Own profile update validates bio+links; real readback		Current exact a990bff Own Profile readback recorded in REVIEW: Cancel no POST; 400 retains three edits, guest unchanged; 500 emoji, normalized GitHub and Website persisted, clearing all removes links. Stale A06 separately.
 UX-A35	docs/UI_UX_PASS.md:281–292	FAIL P04 stale Settings	Localized unfinished helper lists only actual unfinished items before launch		FAIL P04 stale Settings
 UX-B01	docs/UI_UX_PASS.md:296–324,327–343	OPEN	Shared shell without another presentation system; old preview not runtime evidence		OPEN
 UX-B02	docs/UI_UX_PASS.md:331–334	PARTIAL	Derived counts and true full section destination		Home и категория независимо показали 4/3/6; открытие раздела ведёт к штатному 2/4. Остальные ширины, RTL и карточки остаются.
