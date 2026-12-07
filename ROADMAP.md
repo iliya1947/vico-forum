@@ -115,21 +115,17 @@ Stage 4A был выполнен до reprioritization roadmap и сохраня
 
 Stage 4A **не задаёт следующий infrastructure шаг**. Forum-core работа 4B–4E и Stage 5 translation
 implementation впоследствии завершены в local/CI path; следующим этапом общей release sequence
-остаётся Stage 6, но его orchestration сейчас поставлен на паузу отдельным UI/UX priority.
+остаётся Stage 6; внешние действия выполняются только по отдельному решению владельца.
 
 ---
 
 # Active product-first roadmap
 
-## Текущий standalone priority — UI/UX product pass
+## Подготовка к тестовому запуску
 
-По решению владельца Stage 6 external-integration orchestration временно поставлен на паузу.
-До его явного возобновления активна отдельная UI/UX-задача для уже существующего forum core.
-Она не меняет нумерацию или архитектурный scope завершённых Stage 0–5 и не объявляет выполненными
-оставшиеся Stage 6 gates.
-
-Scope, порядок реализации, GitHub Pages progress preview, обязательная real-runtime browser
-acceptance matrix и definition of done зафиксированы в [`docs/UI_UX_PASS.md`](docs/UI_UX_PASS.md).
+Отдельная [визуальная доводка](docs/UI_UX_PASS.md) отложена и не является условием тестового
+запуска. Рабочие сценарии, права доступа и безопасность остаются обязательными. Stage 6
+external integration всё ещё требует отдельного решения владельца; это изменение его не запускает.
 
 Отдельная Settings-последовательность идёт после завершённых AP-01–AP-11 и
 owner/authorization redesign. **SET-01–SET-06 реализованы в repository/local-CI**:
@@ -186,12 +182,11 @@ best-effort recording, disabled/unwired capabilities и неизвестное �
 credential/provider mutation, forced foreign-session termination и второй Owner
 не включены в эти пакеты. Реальные Google OAuth/Owner binding, отдельная
 Owner runtime isolation, infrastructure/deployment, external/production
-acceptance остаются **Stage 6** (paused). Финальная визуальная/продуктовая
-приёмка остаётся в отдельном UI/UX pass и не являлась gate merge SA-08.
+acceptance остаются **Stage 6** (paused). Отдельная визуальная доводка отложена и не являлась gate merge SA-08.
 
-Владелец отдельно утвердил target-product подход: UI проектируется как целевой Vico Forum, а не
-только как косметика поверх текущего MVP. Небольшое self-contained frontend behavior может
-закрываться внутри UI/UX pass, если это естественно и дёшево; тяжёлые ещё отсутствующие
+Владелец утвердил target-product подход: интерфейс отражает целевой Vico Forum, а не только
+косметику поверх MVP. Необходимое для сценариев frontend behavior делается в соответствующих
+задачах; тяжёлые ещё отсутствующие
 backend/domain функции остаются отдельными bounded задачами. В owner-only pre-release их целевые
 entry points могут вести на общую локализованную страницу `Under development` со списком
 незавершённых approved функций. Публичный запуск не выполняется до завершения и acceptance
@@ -427,10 +422,10 @@ Stage 6 впервые собирает локально готовый прод
 
 ---
 
-## Финальный общепроектный UI/UX refinement — перед Stage 7
+## Отложенная визуальная доводка
 
-После завершения основной функциональной работы и Stage 6 external integration выполнить
-отдельный финальный refinement-pass существующих интерфейсов перед первым публичным релизом.
+Владелец может вернуться к ней после тестового запуска на работающем форуме. Отдельный визуальный
+проход не является условием тестового запуска.
 
 В этот pass явно входит **визуальная/UX-доработка Editor 2.0**, отложенная владельцем
 2026-10-16. Она не является условием завершения PR #215: текущий Editor закрывается после
@@ -438,7 +433,7 @@ Stage 6 впервые собирает локально готовый прод
 
 Refinement не должен заново открывать уже работающие механизмы без подтверждённой причины.
 Его цель — финальная согласованность presentation, удобство, плотность, адаптивность и
-визуальная полировка перед публичным запуском; функциональные/security/data/authz defects,
+визуальная полировка; функциональные/security/data/authz defects,
 если обнаружены раньше, не откладываются до этого этапа.
 
 ---
