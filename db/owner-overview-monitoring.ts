@@ -129,11 +129,12 @@ export class PostgresOwnerOverview {
       const terminal=await group("terminal-coverage",()=>readDataTerminalCoverage(read));
       if(terminal)terminalCoverage={status:Object.values(terminal).some(n=>BigInt(n)>0n)?"limited":"measured",observedAt:at,values:terminal};
       const slots=await group("storage",()=>readRetainedStorageSamples(read,at));
-      if(slots)retainedSlots=String(slots.filter(s=>s.sample!==null).length);
+      const pendingRetainedSlots=slots?String(slots.filter(s=>s.sample!==null).length):undefined;
       const history=await group("recent",()=>new PostgresOwnerSa02History(read).readTimeline({limit:5}));if(history)recent=history;
       const sampleRows=await group("sample-coverage",async()=>(await read.query<{key:OwnerMonitorKey;first:Date|null;last:Date|null}>("select monitor_key key,min(observed_at) first,max(observed_at) last from owner_monitor_observations where resource_scope='global' group by monitor_key")).rows);
       if(sampleRows)samples=sampleRows.filter(r=>Object.values(OWNER_MONITORS).some(keys=>(keys as readonly string[]).includes(r.key))).map(r=>({key:r.key,first:r.first?instant(r.first):null,last:r.last?instant(r.last):null}));else coverageUnavailable=true;
       await c.query("commit");begun=false;webReadable=true;
+      retainedSlots=pendingRetainedSlots;
     }catch(error){
       if(begun)try{await c?.query("rollback");}catch{/* Preserve source cause. */}
       const code=unavailable(error);if(!code)throw error;

@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { data, redirect, useActionData, useLoaderData, useNavigation, Form, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
@@ -27,7 +28,7 @@ const localeErrorKeys = {
 
 export function headers() { return settingsPrivateHeaders; }
 
-export async function loader({ request, params, context }: Args) {
+export async function loader({ params, context }: Args) {
   const session = authSessionForRequest(context);
   if (!session) throw new Response("Unauthenticated", { status: 401, headers: settingsPrivateHeaders });
   const loaded = await registryForRequest(context);
@@ -40,7 +41,6 @@ export async function loader({ request, params, context }: Args) {
       .map(({ tag, nativeName, direction }) => ({ tag, nativeName, direction }))
       .sort((a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
     localeAvailable: loaded.health.status === "healthy",
-    localeSaved: new URL(request.url).searchParams.get("localeSaved") === "1",
   }, { headers: settingsPrivateHeaders });
 }
 
@@ -56,7 +56,7 @@ export async function action({ request, context }: Args) {
   });
   if (!requireSameOrigin(request)) return failure("origin", 403);
   let form: FormData;
-  try { form = await request.formData(); } catch { return failure("invalid", 400); }
+  try { form = await readBoundedFormData(request); } catch { return failure("invalid", 400); }
   const allowed = new Set(["intent", "locale", "expectedUserId"]);
   if ([...form.keys()].some(key => !allowed.has(key))) return failure("invalid", 400);
   const intent = form.getAll("intent");
@@ -82,7 +82,7 @@ export async function action({ request, context }: Args) {
   }
   // The explicit route changes to the selected locale; ordinary unprefixed navigation
   // separately uses the fresh saved user.locale from Better Auth on subsequent requests.
-  return redirect(`${settingsUserPath(locale[0])}?localeSaved=1`, {
+  return redirect(settingsUserPath(locale[0]), {
     status: 303, headers: settingsPrivateHeaders,
   });
 }
@@ -103,7 +103,7 @@ export default function SettingsUserRoute() {
   const savedLocale = state.availableLocales.some(option => option.tag === state.preferredLocale)
     ? state.preferredLocale! : "";
 
-  return <SettingsShell locale={state.locale} canViewForum={state.canViewForum} current="user">
+  return <SettingsShell locale={state.locale} canViewForum={!!localAccountId && state.canViewForum} current="user">
     <section className="admin-overview settings-overview">
       <h2>{t("settingsUser")}</h2>
       <fieldset className="settings-theme-fieldset">
@@ -123,7 +123,7 @@ export default function SettingsUserRoute() {
           </label>)}
         </div>
       </fieldset>
-      <section className="settings-locale-section" aria-labelledby="settings-locale-heading">
+      {localAccountId && <section className="settings-locale-section" aria-labelledby="settings-locale-heading">
         <h3 id="settings-locale-heading">{t("settingsPreferredLocale")}</h3>
         <p>{t("settingsPreferredLocaleIntro")}</p>
         <Form key={state.accountId} method="post" className="settings-locale-form" aria-busy={pending || undefined}>
@@ -142,8 +142,7 @@ export default function SettingsUserRoute() {
         </Form>
         {!state.localeAvailable ? <p role="alert">{t("settingsLocaleUnavailable")}</p> : null}
         {result?.error ? <p role="alert">{t(localeErrorKeys[result.error])}</p> : null}
-        {state.localeSaved ? <p role="status">{t("settingsLocaleSaved")}</p> : null}
-      </section>
+      </section>}
       <section className="settings-editor-section" aria-labelledby="settings-editor-heading">
         <h3 id="settings-editor-heading">{t("settingsEditorHeading")}</h3>
         <p>{t("settingsEditorLocalHint")}</p>

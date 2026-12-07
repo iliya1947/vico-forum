@@ -96,19 +96,20 @@ export class ProtectedMarkdownTranslationDocument {
     const segmentMarkerNamespace = `VICOSEGMENT${namespaceSalt}X`;
     const tokenMarkerNamespace = `⟦VICOPROTECTED${namespaceSalt}X`;
     const tree = parseMarkdown(sourceMarkdown);
-    const attributedTextNodes = new Set(collectAttributedMarkdownQuoteHeaders(tree).map((header) => header.labelTextNode));
+    const attributedTextNodes = quoteLabelNodes(tree);
     const recordsWithoutPaths: Array<Omit<SegmentRecord, "canonicalPath">> = [];
     const segments: MarkdownTranslationSegment[] = [];
 
     walk(tree, "root", (node, path) => {
-      if (node.type !== "text" || typeof node.value !== "string" || attributedTextNodes.has(node)) return;
+      const candidate = eligibleTranslationText(node, attributedTextNodes);
+      if (!candidate) return;
 
       const protectedResult = protectTechnicalFragments(
-        node.value,
+        candidate.value,
+        candidate.spans,
         tokenMarkerNamespace,
         recordsWithoutPaths.length,
       );
-      if (!HUMAN_LANGUAGE_LETTER.test(protectedResult.humanText)) return;
 
       const id = `segment:${path}`;
       const marker = `${segmentMarkerNamespace}${recordsWithoutPaths.length}END`;
@@ -216,6 +217,35 @@ export function protectMarkdownForTranslation(
   sourceMarkdown: string,
 ): ProtectedMarkdownTranslationDocument {
   return ProtectedMarkdownTranslationDocument.create(sourceMarkdown);
+}
+
+// Monitoring needs the existence of a segment, not markers, translated records,
+// or a serialize/reparse cycle. Use the same node eligibility rule as creation.
+export function hasMarkdownTranslationSegments(sourceMarkdown: string): boolean {
+  const tree = parseMarkdown(sourceMarkdown);
+  const labels = quoteLabelNodes(tree);
+  const pending = [tree];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (eligibleTranslationText(node, labels)) return true;
+    const children = node.children;
+    if (children) {
+      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+    }
+  }
+  return false;
+}
+
+function quoteLabelNodes(tree: MarkdownNode): ReadonlySet<object> {
+  return new Set(collectAttributedMarkdownQuoteHeaders(tree).map(header => header.labelTextNode));
+}
+
+function eligibleTranslationText(node: MarkdownNode, labels: ReadonlySet<object>) {
+  if (node.type !== "text" || typeof node.value !== "string" || labels.has(node)) return undefined;
+  const spans = technicalSpans(node.value);
+  return HUMAN_LANGUAGE_LETTER.test(humanTextOutsideTechnicalSpans(node.value, spans))
+    ? { value: node.value, spans }
+    : undefined;
 }
 
 export function countMarkdownTranslationSemanticCharacters(sourceMarkdown: string): number {
@@ -342,11 +372,11 @@ function restoreProtectedTokens(
     );
   }
 
-  let restored = translated;
-  for (const token of record.protectedTokens) {
-    restored = restored.replace(token.marker, token.value);
-  }
-  return restored;
+  let index = 0;
+  // The exact marker sequence has already been validated. A callback returns
+  // author text literally and does not reinterpret replacement metacharacters.
+  return translated.replace(markerPattern(tokenMarkerNamespace),
+    () => record.protectedTokens[index++]!.value);
 }
 
 function tokenSequenceMatches(
@@ -354,21 +384,19 @@ function tokenSequenceMatches(
   translated: string,
   tokenMarkerNamespace: string,
 ): boolean {
-  const expected = record.protectedTokens.map((token) => token.marker);
-  const observed = translated.match(
-    new RegExp(`${escapeRegExp(tokenMarkerNamespace)}\\d+X\\d+⟧`, "gu"),
-  ) ?? [];
-
-  if (
-    observed.length !== expected.length
-    || observed.some((marker, index) => marker !== expected[index])
-  ) {
-    return false;
+  let index = 0;
+  let cursor = 0;
+  for (const match of translated.matchAll(markerPattern(tokenMarkerNamespace))) {
+    if (translated.slice(cursor, match.index).includes(tokenMarkerNamespace)
+      || match[0] !== record.protectedTokens[index++]?.marker) return false;
+    cursor = match.index + match[0].length;
   }
+  return index === record.protectedTokens.length
+    && !translated.slice(cursor).includes(tokenMarkerNamespace);
+}
 
-  let remainder = translated;
-  for (const marker of observed) remainder = remainder.replace(marker, "");
-  return !remainder.includes(tokenMarkerNamespace);
+function markerPattern(namespace: string): RegExp {
+  return new RegExp(`${escapeRegExp(namespace)}\\d+X\\d+⟧`, "gu");
 }
 
 function hasForbiddenControlCharacters(value: string): boolean {
@@ -389,16 +417,15 @@ function hasForbiddenControlCharacters(value: string): boolean {
 
 function protectTechnicalFragments(
   value: string,
+  spans: readonly TechnicalSpan[],
   tokenMarkerNamespace: string,
   segmentIndex: number,
 ): {
   readonly text: string;
-  readonly humanText: string;
   readonly tokens: readonly ProtectedToken[];
 } {
-  const spans = technicalSpans(value);
   if (spans.length === 0) {
-    return { text: value, humanText: value, tokens: [] };
+    return { text: value, tokens: [] };
   }
 
   const tokens: ProtectedToken[] = [];
@@ -415,7 +442,6 @@ function protectTechnicalFragments(
 
   return {
     text: pieces.join(""),
-    humanText: humanTextOutsideTechnicalSpans(value, spans),
     tokens,
   };
 }
@@ -491,18 +517,21 @@ function technicalSpans(value: string): readonly TechnicalSpan[] {
 
 function hasCliOptionBoundary(value: string, optionStart: number): boolean {
   if (optionStart === 0) return true;
-  const previous = Array.from(value.slice(0, optionStart)).at(-1);
-  return previous === undefined || !/[\p{L}\p{N}\p{M}_-]/u.test(previous);
+  const tail = value.charCodeAt(optionStart - 1);
+  const head = value.charCodeAt(optionStart - 2);
+  const width = tail >= 0xdc00 && tail <= 0xdfff && head >= 0xd800 && head <= 0xdbff ? 2 : 1;
+  const previous = value.slice(optionStart - width, optionStart);
+  return !/[\p{L}\p{N}\p{M}_-]/u.test(previous);
 }
 
 function chooseNamespaceSalt(sourceMarkdown: string): number {
-  for (let salt = 0; salt < Number.MAX_SAFE_INTEGER; salt++) {
-    if (
-      !sourceMarkdown.includes(`VICOSEGMENT${salt}X`)
-      && !sourceMarkdown.includes(`⟦VICOPROTECTED${salt}X`)
-    ) {
-      return salt;
-    }
+  // Only canonical decimal spellings can collide with an emitted salt.
+  const occupied = new Set<string>();
+  for (const match of sourceMarkdown.matchAll(/(?:VICOSEGMENT|⟦VICOPROTECTED)(0|[1-9][0-9]*)X/gu)) {
+    occupied.add(match[1]!);
+  }
+  for (let salt = 0; salt <= occupied.size; salt++) {
+    if (!occupied.has(String(salt))) return salt;
   }
   throw new MarkdownTranslationValidationError(
     "protected-structure-mismatch",
