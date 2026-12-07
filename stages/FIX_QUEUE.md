@@ -115,3 +115,5 @@ P15 — reverse acceptance расширена на семь настоящих �
 P02 — живое расширение на Search и Tags: при обычной ссылке и после получения локализованного route content в RU/HE title вкладки остаётся English; Popular уже был подтверждён. Не ломать маршруты/выбор культуры. Unanswered пока соседний hardcoded source, проверить отдельно. Принимать eventual route output, а не промежуточный кадр до отрисовки.
 
 P02 — Unanswered теперь также native confirmed RU/HE при живой шапке. Обратные проверки для реальной правки: direct SSR и устоявшаяся soft navigation, текущая локаль, корректный title отдельно от heading, и уже рабочие destination/URL. Остальные static meta consumers отдельно по замерам.
+
+P02 — native canonical metadata census RU/HE: Unanswered, Search, Popular, Tags list, Tag detail, public Profile, Unread, Bookmarks, Notifications, personal Filters, personal Privacy, Attention. Использовать уже имеющиеся переведённые route labels там, где они подходят; не изменять авторские имена/теги и бренд. Повторить прямой вход и устоявшуюся навигацию в обеих культурах.
