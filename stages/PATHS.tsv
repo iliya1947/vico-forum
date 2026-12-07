@@ -166,7 +166,7 @@ app/auth/auth-mail-templates.server.ts	A	OPEN
 app/auth/auth-mail-transports.server.ts	A	OPEN	
 app/auth/auth-mail-transports.test.ts	E	HOLD-TESTS	
 app/auth/auth-mail-urls.server.ts	A	OPEN	
-app/auth/auth-mail.server.ts	A	OPEN	
+app/auth/auth-mail.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–161); стык/браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail.test.ts	E	HOLD-TESTS	
 app/auth/auth.server.test.ts	E	HOLD-TESTS	
 app/auth/auth.server.ts	A	OPEN	
@@ -267,7 +267,7 @@ app/forum/attachment-validation.ts	C	OPEN
 app/forum/attachment-zip-validation.test.ts	E	HOLD-TESTS	
 app/forum/attachment-zip-validation.ts	C	OPEN	
 app/forum/attachment-zip.test-fixtures.ts	C	OPEN	
-app/forum/avatar.tsx	C	OPEN	
+app/forum/avatar.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/forum/bookmarks-view.test.tsx	E	HOLD-TESTS	
 app/forum/bookmarks-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–158); стык/браузер отдельно; stages/REVIEW.md
 app/forum/clipboard-markdown.test.ts	E	HOLD-TESTS	
@@ -289,7 +289,7 @@ app/forum/editor-permission.server.ts	C	OPEN
 app/forum/filters-view.test.tsx	E	HOLD-TESTS	
 app/forum/filters-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–154); стык/браузер отдельно; stages/REVIEW.md
 app/forum/homepage.test.tsx	E	HOLD-TESTS	
-app/forum/homepage.ts	C	OPEN	
+app/forum/homepage.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
 app/forum/inline-code.ts	C	SOURCE-READ	Пакет исходников 1–29; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/markdown-editor.test.tsx	E	HOLD-TESTS	
 app/forum/markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–1256; браузер и обратные зависимости отдельно; stages/REVIEW.md
@@ -371,7 +371,7 @@ app/localization/content-provider-allowance.ts	P	OPEN
 app/localization/content-request-budget.server.test.ts	E	HOLD-TESTS	
 app/localization/content-request-budget.server.ts	P	OPEN	
 app/localization/content-source-locale.test.ts	E	HOLD-TESTS	
-app/localization/content-source-locale.ts	P	OPEN	
+app/localization/content-source-locale.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–397); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-execution.test.ts	E	HOLD-TESTS	
 app/localization/content-translation-execution.ts	P	OPEN	
 app/localization/content-translation-planning.test.ts	E	HOLD-TESTS	
@@ -379,7 +379,7 @@ app/localization/content-translation-planning.ts	P	OPEN
 app/localization/content-translation-presentation.test.ts	E	HOLD-TESTS	
 app/localization/content-translation-presentation.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–201); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-provider.ts	P	OPEN	
-app/localization/content-translation-publication.ts	P	OPEN	
+app/localization/content-translation-publication.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–98); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-task-consumer.ts	P	OPEN	
 app/localization/content-translation.test.ts	E	HOLD-TESTS	
 app/localization/content-translation.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–290); стык/браузер отдельно; stages/REVIEW.md
@@ -408,7 +408,7 @@ app/localization/resources.test.ts	E	HOLD-TESTS
 app/localization/runtime.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–19); стык/браузер отдельно; stages/REVIEW.md
 app/localization/sources.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–151); стык/браузер отдельно; stages/REVIEW.md
 app/localization/tinyld-source-locale-detector.test.ts	E	HOLD-TESTS	
-app/localization/tinyld-source-locale-detector.ts	P	OPEN	
+app/localization/tinyld-source-locale-detector.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–187); стык/браузер отдельно; stages/REVIEW.md
 app/localization/translation-execution.test.ts	E	HOLD-TESTS	
 app/localization/translation-execution.ts	P	OPEN	
 app/localization/translation-failures.ts	P	OPEN	
@@ -431,18 +431,18 @@ app/localization/translation-validation.ts	P	OPEN
 app/localization/ui-translation-service.test.ts	E	HOLD-TESTS	
 app/localization/ui-translation-service.ts	P	OPEN	
 app/markdown-syntax.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–103); стык/браузер отдельно; stages/REVIEW.md
-app/measures/paths.ts	C	OPEN	
-app/measures/presentation.server.ts	C	OPEN	
-app/measures/request-context.ts	C	OPEN	
-app/measures/revalidation.ts	C	OPEN	
-app/measures/routes.server.ts	C	OPEN	
+app/measures/paths.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
+app/measures/presentation.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–20); стык/браузер отдельно; stages/REVIEW.md
+app/measures/request-context.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–27); стык/браузер отдельно; stages/REVIEW.md
+app/measures/revalidation.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
+app/measures/routes.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–101); стык/браузер отдельно; stages/REVIEW.md
 app/measures/views.test.tsx	E	HOLD-TESTS	
-app/measures/views.tsx	C	OPEN	
-app/observability/attempt-collector.server.ts	X	OPEN	
+app/measures/views.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–464); стык/браузер отдельно; stages/REVIEW.md
+app/observability/attempt-collector.server.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–215); стык/браузер отдельно; stages/REVIEW.md
 app/observability/attempt-collector.test.ts	E	HOLD-TESTS	
 app/observability/attempt-source.test.ts	E	HOLD-TESTS	
-app/observability/attempt-source.ts	X	OPEN	
-app/observability/auth-fact-collector.server.ts	X	OPEN	
+app/observability/attempt-source.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
+app/observability/auth-fact-collector.server.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–74); стык/браузер отдельно; stages/REVIEW.md
 app/observability/auth-fact-collector.test.ts	E	HOLD-TESTS	
 app/observability/integration-runtime.test.ts	E	HOLD-TESTS	
 app/observability/integration-runtime.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
@@ -461,8 +461,8 @@ app/profile/sections.server.ts	A	OPEN
 app/profile/sections.ts	A	OPEN	
 app/root.tsx	X	SOURCE-READ	Пакет исходников 1–56; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–92); стык/браузер отдельно; stages/REVIEW.md
-app/routes/account-measure.tsx	A	OPEN	
-app/routes/account-measures.tsx	A	OPEN	
+app/routes/account-measure.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
+app/routes/account-measures.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-category.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-forum-content.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum-content.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–83); стык/браузер отдельно; stages/REVIEW.md
@@ -477,8 +477,8 @@ app/routes/admin-forum.test.ts	E	HOLD-TESTS
 app/routes/admin-forum.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-history.test.tsx	E	HOLD-TESTS	
 app/routes/admin-history.tsx	M	OPEN	
-app/routes/admin-measure.tsx	M	OPEN	
-app/routes/admin-measures.tsx	M	OPEN	
+app/routes/admin-measure.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–70); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-measures.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-section.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-structure-actions.test.ts	E	HOLD-TESTS	
 app/routes/admin-structure.test.ts	E	HOLD-TESTS	
@@ -502,7 +502,7 @@ app/routes/attention-history.test.ts	E	HOLD-TESTS
 app/routes/attention-security.test.ts	E	HOLD-TESTS	
 app/routes/attention.tsx	X	OPEN	
 app/routes/auth-api.test.ts	E	HOLD-TESTS	
-app/routes/auth-api.ts	A	OPEN	
+app/routes/auth-api.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/routes/authorization-admin.test.ts	E	HOLD-TESTS	
 app/routes/authorization-admin.tsx	A	OPEN	
 app/routes/bookmarks.test.ts	E	HOLD-TESTS	
@@ -549,7 +549,7 @@ app/routes/personal-filter-actions.test.ts	E	HOLD-TESTS
 app/routes/popular.tsx	X	SOURCE-READ	Пакет исходников 1–54; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/post-edit.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
 app/routes/presence.test.ts	E	HOLD-TESTS	
-app/routes/presence.ts	X	OPEN	
+app/routes/presence.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–35); стык/браузер отдельно; stages/REVIEW.md
 app/routes/profile-privileged.test.ts	E	HOLD-TESTS	
 app/routes/profile.test.ts	E	HOLD-TESTS	
 app/routes/profile.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–148); стык/браузер отдельно; stages/REVIEW.md
@@ -577,7 +577,7 @@ app/routes/super-admin-background.tsx	M	OPEN
 app/routes/super-admin-current.test.tsx	E	HOLD-TESTS	
 app/routes/super-admin-data.test.ts	E	HOLD-TESTS	
 app/routes/super-admin-data.tsx	M	OPEN	
-app/routes/super-admin-events.tsx	M	OPEN	
+app/routes/super-admin-events.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin-files.test.ts	E	HOLD-TESTS	
 app/routes/super-admin-files.tsx	M	OPEN	
 app/routes/super-admin-forum.tsx	M	OPEN	
@@ -588,7 +588,7 @@ app/routes/super-admin-integrations.tsx	M	OPEN
 app/routes/super-admin-localization.test.ts	E	HOLD-TESTS	
 app/routes/super-admin-localization.tsx	M	OPEN	
 app/routes/super-admin-moderation.tsx	M	OPEN	
-app/routes/super-admin-monitor-history.tsx	M	OPEN	
+app/routes/super-admin-monitor-history.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–59); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin-monitoring.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin-native.test.ts	E	HOLD-TESTS	
 app/routes/super-admin-notifications.tsx	M	OPEN	
@@ -630,7 +630,7 @@ app/settings/workspace-access.ts	A	SOURCE-READ	Пакет исходников, 
 app/styles.css	X	OPEN	
 app/super-admin/access-attempt.test.ts	E	HOLD-TESTS	
 app/super-admin/access.server.ts	M	OPEN	
-app/super-admin/area-navigation.ts	M	OPEN	
+app/super-admin/area-navigation.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/current-loader.server.ts	M	OPEN	
 app/super-admin/current-route.tsx	M	OPEN	
 app/super-admin/data-current.test.tsx	E	HOLD-TESTS	
@@ -640,11 +640,11 @@ app/super-admin/file-current.test.tsx	E	HOLD-TESTS
 app/super-admin/file-current.tsx	M	OPEN	
 app/super-admin/file-labels.ts	M	OPEN	
 app/super-admin/history-entry.tsx	M	OPEN	
-app/super-admin/history-filter-types.ts	M	OPEN	
+app/super-admin/history-filter-types.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/history-filters.server.ts	M	OPEN	
 app/super-admin/history-filters.tsx	M	OPEN	
-app/super-admin/history-query-links.ts	M	OPEN	
-app/super-admin/history-query.server.ts	M	OPEN	
+app/super-admin/history-query-links.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+app/super-admin/history-query.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/integration-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/integration-current.tsx	M	OPEN	
 app/super-admin/integration-labels.ts	M	OPEN	
@@ -657,7 +657,7 @@ app/super-admin/native-labels.ts	M	OPEN
 app/super-admin/native-loader.server.ts	M	OPEN	
 app/super-admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–81); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/owner-snapshot.ts	M	OPEN	
-app/super-admin/paths.ts	M	OPEN	
+app/super-admin/paths.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–28); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/request-context.test.ts	E	HOLD-TESTS	
 app/super-admin/request-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/task-current.test.tsx	E	HOLD-TESTS	
@@ -697,12 +697,12 @@ db/content-request-budget-store.ts	D	OPEN
 db/content-topic-title-execution-store.ts	D	OPEN	
 db/content-topic-title-task-store.ts	D	OPEN	
 db/content-translation-store.test.ts	E	HOLD-TESTS	
-db/content-translation-store.ts	D	OPEN	
+db/content-translation-store.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–534); стык/браузер отдельно; stages/REVIEW.md
 db/editor-draft-context.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
 db/forum-attachment-cleanup.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–254); стык/браузер отдельно; stages/REVIEW.md
 db/forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–382); стык/браузер отдельно; stages/REVIEW.md
 db/forum-history.ts	D	OPEN	
-db/forum-identifiers.ts	D	OPEN	
+db/forum-identifiers.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
 db/forum-notifications.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
 db/forum-repository.ts	D	OPEN	
 db/forum-service.test.ts	E	HOLD-TESTS	
@@ -714,8 +714,8 @@ db/forum-write-policy.ts	D	OPEN
 db/hyperdrive-admin-forum.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-admin-history.ts	D	OPEN	
 db/hyperdrive-admin-users.ts	D	OPEN	
-db/hyperdrive-attempt-telemetry.ts	D	OPEN	
-db/hyperdrive-auth-facts.ts	D	OPEN	
+db/hyperdrive-attempt-telemetry.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
+db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-authorization.test.ts	E	HOLD-TESTS	
 db/hyperdrive-authorization.ts	D	OPEN	
 db/hyperdrive-complaint-appeal.ts	D	OPEN	
@@ -726,7 +726,7 @@ db/hyperdrive-content-generation-admission.ts	D	OPEN
 db/hyperdrive-content-generation-status.test.ts	E	HOLD-TESTS	
 db/hyperdrive-content-generation-status.ts	D	OPEN	
 db/hyperdrive-content-translations.test.ts	E	HOLD-TESTS	
-db/hyperdrive-content-translations.ts	D	OPEN	
+db/hyperdrive-content-translations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–55); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–99); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-forum-structure-reader.ts	D	OPEN	
 db/hyperdrive-forum-structure-writer.ts	D	OPEN	
@@ -752,11 +752,11 @@ db/hyperdrive-ui-translations.test.ts	E	HOLD-TESTS
 db/hyperdrive-ui-translations.ts	D	OPEN	
 db/hyperdrive-user-locale.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–62); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-user-measures.test.ts	E	HOLD-TESTS	
-db/hyperdrive-user-measures.ts	D	OPEN	
+db/hyperdrive-user-measures.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-user-privacy.test.ts	E	HOLD-TESTS	
 db/hyperdrive-user-privacy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–59); стык/браузер отдельно; stages/REVIEW.md
 db/locale-repository.test.ts	E	HOLD-TESTS	
-db/locale-repository.ts	D	OPEN	
+db/locale-repository.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–159); стык/браузер отдельно; stages/REVIEW.md
 db/owner-account-history.ts	D	OPEN	
 db/owner-account-lifecycle.ts	D	OPEN	
 db/owner-attempt-telemetry.ts	D	OPEN	
@@ -778,7 +778,7 @@ db/owner-overview-observations.ts	D	SOURCE-READ	Пакет исходников,
 db/owner-sa02-catalog.test.ts	E	HOLD-TESTS	
 db/owner-sa02-catalog.ts	D	OPEN	
 db/owner-sa02-current.ts	D	OPEN	
-db/owner-sa02-history.ts	D	OPEN	
+db/owner-sa02-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–447); стык/браузер отдельно; stages/REVIEW.md
 db/owner-storage-observations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
 db/owner-structure-history.ts	D	OPEN	
 db/owner-system-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–219); стык/браузер отдельно; stages/REVIEW.md
@@ -788,10 +788,10 @@ db/owner-user-history.ts	D	OPEN
 db/owner-user-profile.ts	D	OPEN	
 db/personal-notification-policy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–61); стык/браузер отдельно; stages/REVIEW.md
 db/postgres-deadlines.test.ts	E	HOLD-TESTS	
-db/postgres-deadlines.ts	D	OPEN	
+db/postgres-deadlines.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–86); стык/браузер отдельно; stages/REVIEW.md
 db/private-visibility-queue.ts	D	OPEN	
 db/public-identity.test.ts	E	HOLD-TESTS	
-db/public-identity.ts	D	OPEN	
+db/public-identity.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–120); стык/браузер отдельно; stages/REVIEW.md
 db/registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–105); стык/браузер отдельно; stages/REVIEW.md
 db/sa04-settings-availability.test.ts	E	HOLD-TESTS	
 db/schema.ts	D	OPEN	
@@ -889,17 +889,17 @@ drizzle/0009_translation_task_completion.sql	D	SOURCE-READ	Пакет исход
 drizzle/0010_translation_task_generation_order.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0011_persistent_translation_locale_invariant.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0012_translation_task_retry_dlq.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–48); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0013_translation_task_reconciliation.sql	D	OPEN	
-drizzle/0014_content_translation_persistence.sql	D	OPEN	
-drizzle/0015_content_topic_title_tasks.sql	D	OPEN	
-drizzle/0016_content_post_body_tasks.sql	D	OPEN	
-drizzle/0017_content_translation_request_budget.sql	D	OPEN	
-drizzle/0018_source_locale_correction_permissions.sql	D	OPEN	
-drizzle/0019_content_provider_allowance_admission.sql	D	OPEN	
-drizzle/0020_translation_generation_permission.sql	D	OPEN	
-drizzle/0021_forum_tags.sql	D	OPEN	
-drizzle/0022_forum_reply_relationships.sql	D	OPEN	
-drizzle/0023_forum_topic_read_states.sql	D	OPEN	
+drizzle/0013_translation_task_reconciliation.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–3); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0014_content_translation_persistence.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–72); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0015_content_topic_title_tasks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–84); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0016_content_post_body_tasks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–84); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0017_content_translation_request_budget.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0018_source_locale_correction_permissions.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0019_content_provider_allowance_admission.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0020_translation_generation_permission.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0021_forum_tags.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–19); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0022_forum_reply_relationships.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–7); стык/браузер отдельно; stages/REVIEW.md
+drizzle/0023_forum_topic_read_states.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0024_forum_reply_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0025_forum_topic_pins.sql	D	OPEN	
 drizzle/0026_best_answer_independent_from_solved.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–1); стык/браузер отдельно; stages/REVIEW.md
@@ -1254,9 +1254,9 @@ workers/app.test.ts	E	HOLD-TESTS
 workers/app.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–245); стык/браузер отдельно; stages/REVIEW.md
 workers/attachment-storage.test.ts	E	HOLD-TESTS	
 workers/attachment-storage.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–95); стык/браузер отдельно; stages/REVIEW.md
-workers/auth-mail.ts	X	OPEN	
+workers/auth-mail.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
 workers/database-bindings.test.ts	E	HOLD-TESTS	
 workers/database-bindings.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–43); стык/браузер отдельно; stages/REVIEW.md
 workers/private-failure-response.test.ts	E	HOLD-TESTS	
-workers/private-failure-response.ts	X	OPEN	
+workers/private-failure-response.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–77); стык/браузер отдельно; stages/REVIEW.md
 wrangler.jsonc	D	SOURCE-READ	Пакет исходников, весь файл (1–22); стык/браузер отдельно; stages/REVIEW.md
