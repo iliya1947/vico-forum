@@ -20,10 +20,11 @@ export function discoveryWindow(page:number): ForumDiscoveryWindow {
 export function DiscoveryPager({page,more}: {page:number;more:boolean}) {
   const {t}=useTranslation("common");
   const {locale="en"}=useParams();
-  return page || more ? <nav aria-label={t("attentionCasePagination")}>
+  return page || more ? <nav aria-label={t("forumDiscoveryPages")}>
     {page>0 && <Link to={page===1?"?":"?page="+(page-1)}>{t("attentionCasePrevious")}</Link>}
     {" "}
     {more && page < MAX_DISCOVERY_PAGE && <Link to={"?page="+(page+1)}>{t("attentionCaseNext")}</Link>}
-    {more && page === MAX_DISCOVERY_PAGE && <p role="status" lang="en">Browsing shows at most 10,050 items. More items exist beyond this limit. Open a specific category, section or tag, or use <Link to={`/${encodeURIComponent(locale)}/search`}>search for public topics</Link>.</p>}
+    {more && page === MAX_DISCOVERY_PAGE && <p role="status">{t("forumDiscoveryCap", { limit: new Intl.NumberFormat(locale).format((MAX_DISCOVERY_PAGE + 1) * DISCOVERY_PAGE_SIZE) })}
+      {" "}<Link to={`/${encodeURIComponent(locale)}/search`}>{t("forumDiscoverySearch")}</Link></p>}
   </nav>:null;
 }

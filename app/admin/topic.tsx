@@ -39,16 +39,25 @@ export function AdminTopicView({
 }: AdminTopicViewProps) {
   const { t } = useTranslation("common");
   const routing = useAdministrativeRouting();
-  const numbers = new Map(topic.posts.map((post, index) => [post.id, index + 1]));
+  const window = topic.window;
+  const numbers = window
+    ? new Map([...Object.entries(window.externalOrdinals),
+        ...window.pagePostIds.map((id, index) => [id, window.firstOrdinal + index] as const)])
+    : new Map(topic.posts.map((post, index) => [post.id, index + 1]));
+  const delivered = new Set(topic.posts.map(post => post.id));
+  const adminPostTarget = (id: string) => {
+    const fragment = `#post-${encodeURIComponent(id)}`;
+    return delivered.has(id) ? fragment : `?post=${encodeURIComponent(id)}${fragment}`;
+  };
   const byId = new Map(postPresentations.map((presentation) => [presentation.contentId, presentation]));
-  const original = topic.posts[0];
+  const original = window ? topic.posts.find(post => post.id === window.firstPostId) : topic.posts[0];
   const selected = topic.bestAnswerPostId
     ? topic.posts.find((post) => post.id === topic.bestAnswerPostId) : undefined;
-  const ordered = original ? [
-    original,
-    ...(selected && selected.id !== original.id ? [selected] : []),
-    ...topic.posts.slice(1).filter((post) => post.id !== selected?.id),
-  ] : [];
+  const ordered = [
+    ...(original ? [original] : []),
+    ...(selected && selected.id !== original?.id ? [selected] : []),
+    ...topic.posts.filter((post) => post.id !== original?.id && post.id !== selected?.id),
+  ];
   const publicTopic = forumTopicPath(locale, topic.id);
   const timestamp = (iso: string) => new Date(iso).toLocaleString(locale, { timeZone: "UTC" });
 
@@ -76,10 +85,15 @@ export function AdminTopicView({
         canManageAnySolution={canManageAnySolution} canManageHelpDuplicate={canManageHelpDuplicate}
         canCorrectAnySourceLocale={canCorrectAnySourceLocale} canModerateHelpSolution={canModerateHelpSolution}
         pendingDuplicateAppeal={pendingDuplicateAppeal}
-        postCandidates={topic.posts.slice(1).filter((post) => post.kind !== "hidden")
+        postCandidates={topic.posts.filter((post) => post.id !== original?.id && post.kind !== "hidden")
           .map((post) => ({ id: post.id, number: numbers.get(post.id)! }))}
       />
       <h3>{t("postsColumn")}</h3>
+      {window && (window.previous || window.next) && <nav aria-label={t("postsColumn")}>
+        {window.previous && <Link to={`?before=${encodeURIComponent(window.previous)}`}>{t("attentionCasePrevious")}</Link>}
+        {" "}
+        {window.next && <Link to={`?after=${encodeURIComponent(window.next)}`}>{t("attentionCaseNext")}</Link>}
+      </nav>}
       {!ordered.length ? <p>{t("postsEmpty")}</p> :
         <ol className="post-list topic-message-list">
           {ordered.map((post) => {
@@ -101,7 +115,7 @@ export function AdminTopicView({
               <div className="forum-post-content topic-message-filtered" role="note">
                 <p>{t("moderationHiddenPostNotice")}</p>
                 {post.parentPostId && numbers.has(post.parentPostId) ? <a
-                  className="topic-message-parent-link" href={`#post-${encodeURIComponent(post.parentPostId)}`}>
+                  className="topic-message-parent-link" href={adminPostTarget(post.parentPostId)}>
                   {t("replyToMessageNumberCompact", { number: numbers.get(post.parentPostId)! })}
                 </a> : null}
               </div>
@@ -155,7 +169,7 @@ export function AdminTopicView({
                   revisionId={post.body.id} sourceLocale={post.body.sourceLocale} actorId={actorId}
                   canCorrectAnySourceLocale={canCorrectAnySourceLocale} canReadPostHistory={canReadPostHistory}/>
                 {post.parentPostId && numbers.has(post.parentPostId) ? <a
-                  className="topic-message-parent-link" href={`#post-${encodeURIComponent(post.parentPostId)}`}>
+                  className="topic-message-parent-link" href={adminPostTarget(post.parentPostId)}>
                   {t("replyToMessageNumberCompact", { number: numbers.get(post.parentPostId)! })}
                 </a> : null}
               </div>

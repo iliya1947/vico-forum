@@ -19,6 +19,7 @@ import { ForumRouteError } from "../forum/ui";
 import { HELP_SOLUTIONS_CATEGORY_ID } from "../../db/forum-identifiers";
 import { forumAttentionPath } from "../forum/paths";
 import { CategoryView, HelpSolutionsView } from "../forum/views";
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 
 export { helpSolutionsCategoryAction as action } from "../forum/actions.server";
 /** Public category/Help discovery changes on Hide/Restore; signed-in Help is private.
@@ -141,6 +142,7 @@ export const loader = forumReadLoader(async function loader({ request, params, c
       mode,
       filters,
       isAuthenticated: Boolean(session),
+      viewerId: session?.user.id ?? null,
       canAskQuestion,
       canUploadAttachments,
       canViewSolutionModeration,
@@ -199,9 +201,15 @@ export const loader = forumReadLoader(async function loader({ request, params, c
 export default function CategoryRoute() {
   const data = useLoaderData<typeof loader>();
   const actionData = useActionData<HelpQuestionActionData>();
+  const canShowSnapshot = useOwnerSnapshot(data, data.kind === "help-solutions" ? data.viewerId ?? undefined : undefined);
   if (data.kind === "help-solutions") {
+    if (!canShowSnapshot) return null;
+    const scopedActionData = actionData && "operation" in actionData
+      && actionData.operation === "helpSimilarQuestions"
+      && actionData.actorId !== data.viewerId ? undefined : actionData;
     return (
       <HelpSolutionsView
+        key={JSON.stringify([data.viewerId])}
         locale={data.locale}
         mode={data.mode}
         filters={data.filters}
@@ -212,7 +220,7 @@ export default function CategoryRoute() {
         canUploadAttachments={data.canUploadAttachments}
         canViewSolutionModeration={data.canViewSolutionModeration}
         canViewDuplicateDispute={data.canViewDuplicateDispute}
-        actionData={actionData}
+        actionData={scopedActionData}
       />
     );
   }

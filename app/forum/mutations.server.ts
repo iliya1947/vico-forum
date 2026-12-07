@@ -66,6 +66,7 @@ export interface HelpSimilarQuestionResult {
 
 export type HelpSimilarQuestionsActionData = {
   operation: "helpSimilarQuestions";
+  actorId: string;
   outcome: "results" | "empty" | "invalid" | "unavailable";
   draft: HelpQuestionDraft;
   results: readonly HelpSimilarQuestionResult[];
@@ -250,9 +251,17 @@ export async function solutionScope(context: RouterContextProvider, form?: FormD
   }
 }
 
+export interface PostEditSuccessData {
+  operation: "postEdit";
+  ok: true;
+  topicId: string;
+  postId: string;
+  operationId: string;
+}
+
 export interface PostEditConflictData {
   operation: "postEdit";
   error: "conflict";
-  post: import("../../db/forum-repository").ForumVisibleThreadPost;
+  post: Pick<import("../../db/forum-repository").ForumVisibleThreadPost, "id" | "body" | "attachments" | "editedAt">;
   completedOperationId?: string;
 }

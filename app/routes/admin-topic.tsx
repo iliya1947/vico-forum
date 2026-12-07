@@ -3,6 +3,7 @@ import { authSessionForRequest } from "../auth/request-context";
 import { authorizationForRequest } from "../authorization/request-context";
 import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
+import type { ForumTopicWindowRequest } from "../../db/forum-repository";
 import { HELP_SOLUTIONS_SERVICE_SECTION_ID } from "../../db/forum-identifiers";
 import { forumReaderForRequest } from "../forum/request-context";
 import { ForumRouteError } from "../forum/ui";
@@ -11,10 +12,12 @@ import { contentTranslationPresentationForRequest, localeContext, registryForReq
 import { adminObjectId, adminPrivateHeaders, requireAdminForumAccess } from "../admin/forum.server";
 import { projectAdminTopic } from "../admin/topic-model";
 import { AdminTopicView } from "../admin/topic";
+import { useOwnerSnapshot } from "../super-admin/owner-snapshot";
 
 export { headers, meta } from "./admin";
 
-export async function loader({ params, context }: {
+export async function loader({ params, context, request }: {
+  request?: Request;
   params: { locale?: string; topicId?: string };
   context: RouterContextProvider;
 }) {
@@ -47,10 +50,20 @@ export async function loader({ params, context }: {
     throw error;
   }
 
+  const query = request ? new URL(request.url).searchParams : new URLSearchParams();
+  const keys = (["before", "after", "post"] as const).filter(key => query.has(key));
+  const key = keys[0];
+  const anchor = key ? query.get(key) : null;
+  if (keys.length > 1 || (key && (query.getAll(key).length !== 1 || !anchor || anchor.length > 1024 || anchor.includes("\u0000")))) {
+    throw new Response("Not found", { status: 404, headers: adminPrivateHeaders });
+  }
+  const window: ForumTopicWindowRequest = key && anchor
+    ? { direction: key === "post" ? "at" : key, anchor }
+    : { direction: "first" };
   const reader = forumReaderForRequest(context);
   let loaded;
   try {
-    loaded = await reader.readTopicPage(topicId);
+    loaded = await reader.readTopicPage(topicId, { window });
   } catch (error) {
     if (error instanceof ForumStorageUnavailableError) {
       throw new Response("Unavailable", { status: 503, headers: adminPrivateHeaders });
@@ -59,6 +72,7 @@ export async function loader({ params, context }: {
   }
   if (!loaded) throw new Response("Not found", { status: 404, headers: adminPrivateHeaders });
 
+  const canModerateHelpSolution = canManageAnySolution && loaded.section.id === HELP_SOLUTIONS_SERVICE_SECTION_ID;
   const canManageHelp = canManageHelpDuplicate && loaded.section.id === HELP_SOLUTIONS_SERVICE_SECTION_ID;
   let pendingDuplicateAppeal: { id: string } | null = null;
   if (canManageHelp && loaded.duplicateOf) {
@@ -107,7 +121,7 @@ export async function loader({ params, context }: {
   return data({
     locale: resolved.translationLocale,
     access,
-    topic: projectAdminTopic(loaded, canManageHelp),
+    topic: projectAdminTopic(loaded, { canManageHelpDuplicate: canManageHelp, canModerateHelpSolution }),
     titlePresentation,
     postPresentations,
     canManagePin,
@@ -118,12 +132,14 @@ export async function loader({ params, context }: {
     canCorrectAnySourceLocale,
     canReadPostHistory,
     actorId: session.user.id,
-    canModerateHelpSolution: canManageAnySolution && loaded.section.id === HELP_SOLUTIONS_SERVICE_SECTION_ID,
+    canModerateHelpSolution,
     pendingDuplicateAppeal,
   }, { headers: adminPrivateHeaders });
 }
 
 export default function AdminTopicRoute() {
-  return <AdminTopicView {...useLoaderData<typeof loader>()} />;
+  const snapshot = useLoaderData<typeof loader>();
+  if (!useOwnerSnapshot(snapshot, snapshot.actorId)) return null;
+  return <AdminTopicView key={JSON.stringify([snapshot.actorId, snapshot.topic.id])} {...snapshot} />;
 }
 export const ErrorBoundary = ForumRouteError;

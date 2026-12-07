@@ -16,6 +16,7 @@ import {
   sourceLocaleCorrectionScope,
   type HelpQuestionDraft,
   type PostEditConflictData,
+  type PostEditSuccessData,
   type HelpSimilarQuestionsActionData,
   type TopicWatchActionResult,
   type TopicBookmarkActionResult,
@@ -91,9 +92,11 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
   const draft = helpQuestionDraft(formData);
 
   if (intent === "checkSimilarHelpQuestions") {
+    const actor = authSessionForRequest(context)?.user.id;
+    if (!actor) return mutationFailure("unauthenticated", 401);
     const normalizedTitle = draft.title.normalize("NFKC").trim().replace(/\s+/gu, " ");
     if (!normalizedTitle || normalizedTitle.length > 200) {
-      return helpSimilarQuestionsResult("invalid", draft, [], 400);
+      return helpSimilarQuestionsResult(actor, "invalid", draft, [], 400);
     }
     try {
       const results = await forumReaderForRequest(context).searchHelpSolutionsSimilar({
@@ -101,13 +104,13 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
         body: draft.body,
         tags: draft.tags.split(",").map((tag) => tag.trim()).filter(Boolean),
       }, 5);
-      return helpSimilarQuestionsResult(results.length > 0 ? "results" : "empty", draft, results, 200);
+      return helpSimilarQuestionsResult(actor, results.length > 0 ? "results" : "empty", draft, results, 200);
     } catch (error) {
       if (error instanceof ForumStorageUnavailableError) {
-        return helpSimilarQuestionsResult("unavailable", draft, [], 503);
+        return helpSimilarQuestionsResult(actor, "unavailable", draft, [], 503);
       }
       if (error instanceof RangeError) {
-        return helpSimilarQuestionsResult("invalid", draft, [], 400);
+        return helpSimilarQuestionsResult(actor, "invalid", draft, [], 400);
       }
       throw error;
     }
@@ -149,14 +152,15 @@ function helpQuestionDraft(formData: FormData): HelpQuestionDraft {
 }
 
 function helpSimilarQuestionsResult(
+  actorId: string,
   outcome: HelpSimilarQuestionsActionData["outcome"],
   draft: HelpQuestionDraft,
   results: HelpSimilarQuestionsActionData["results"],
   status: number,
 ) {
   return data<HelpSimilarQuestionsActionData>(
-    { operation: "helpSimilarQuestions", outcome, draft, results },
-    { status },
+    { operation: "helpSimilarQuestions", actorId, outcome, draft, results },
+    { status, headers: { "Cache-Control": "private, no-store" } },
   );
 }
 
@@ -737,9 +741,14 @@ export async function topicAction({ request, params, context }: {
         const current = await forumReaderForRequest(context).readTopicPage(topicId, { postId });
         const post = current?.posts.find((post): post is ForumVisibleThreadPost => post.kind !== "hidden" && post.id === postId && post.authorId === actorId);
         if (!post) return mutationFailure("notFound", 404);
-        return data<PostEditConflictData>({ operation: "postEdit", error: "conflict", post,
+        return data<PostEditConflictData>({ operation: "postEdit", error: "conflict",
+          post: { id: post.id, body: post.body, attachments: post.attachments, editedAt: post.editedAt },
           ...(error instanceof ForumPublicationReplayConflictError ? { completedOperationId: draftFence.draftId } : {}),
         }, { status: 409 });
+      }
+      if (formData.get("editResponse") === "receipt") {
+        return data<PostEditSuccessData>({ operation: "postEdit", ok: true, topicId, postId,
+          operationId: draftFence.draftId }, { headers: { "Cache-Control": "private, no-store" } });
       }
       return redirect(forumPostPath(locale, topicId, postId));
     });

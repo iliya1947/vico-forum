@@ -42,9 +42,13 @@ export interface AdminTopic {
   duplicateOf: ForumTopicPage["duplicateOf"];
   duplicateRelationshipId: string | null;
   posts: AdminTopicPost[];
+  window?: ForumTopicPage["window"];
 }
 
-export function projectAdminTopic(topic: ForumTopicPage, canManageHelpDuplicate: boolean): AdminTopic {
+export function projectAdminTopic(topic: ForumTopicPage, permissions: {
+  canManageHelpDuplicate: boolean;
+  canModerateHelpSolution: boolean;
+}): AdminTopic {
   return {
     id: topic.id,
     title: topic.title,
@@ -57,7 +61,8 @@ export function projectAdminTopic(topic: ForumTopicPage, canManageHelpDuplicate:
     bestAnswerPostId: topic.bestAnswerPostId,
     needsDetails: topic.needsDetails,
     duplicateOf: topic.duplicateOf,
-    duplicateRelationshipId: canManageHelpDuplicate ? topic.duplicateRelationshipId ?? null : null,
+    duplicateRelationshipId: permissions.canManageHelpDuplicate ? topic.duplicateRelationshipId ?? null : null,
+    window: topic.window,
     posts: topic.posts.map((post) => post.kind === "hidden" ? ({
       kind: "hidden" as const,
       id: post.id,
@@ -73,7 +78,8 @@ export function projectAdminTopic(topic: ForumTopicPage, canManageHelpDuplicate:
       createdAt: new Date(post.createdAt).toISOString(),
       editedAt: post.editedAt ? new Date(post.editedAt).toISOString() : null,
       body: post.body,
-      solutionModerationStatus: post.solutionModerationStatus,
+      solutionModerationStatus: post.solutionModerationStatus === "needs-review" && !permissions.canModerateHelpSolution
+        ? null : post.solutionModerationStatus,
       solutionOutdatedReason: post.solutionOutdatedReason,
       solutionOutdatedReasonKind: post.solutionOutdatedReasonKind,
       attachments: post.attachments ?? [],

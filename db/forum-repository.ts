@@ -600,7 +600,7 @@ export interface ForumReader {
   readHelpSignal(id: string): Promise<ForumHelpSignal | undefined>;
   readCategory(id: string, pinnedTopicsPerSection?: number, window?: ForumDiscoveryWindow): Promise<ForumCategoryPage | undefined>;
   readSection(id: string, window?: ForumDiscoveryWindow): Promise<ForumSectionPage | undefined>;
-  readTopicPage(id: string, projection?: ForumTopicReadProjection): Promise<ForumTopicPage | undefined>;
+  readTopicPage(id: string, projection: ForumTopicReadProjection): Promise<ForumTopicPage | undefined>;
   readPostLocation(postId: string): Promise<{ topicId: string; authorId: string } | undefined>;
   readPostHistory(postId: string, topicId: string): Promise<Array<{
     id: string; authorId: string; authorName: string; authorIdentityKind?: "deleted";
@@ -3659,8 +3659,9 @@ export class DrizzleForumRepository {
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 
-  async readTopicPage(id: string, projection?: ForumTopicReadProjection): Promise<ForumTopicPage | undefined> {
+  async readTopicPage(id: string, projection: ForumTopicReadProjection): Promise<ForumTopicPage | undefined> {
     return this.database.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('statement_timeout', '5s', true)`);
     const [topic] = await tx
       .select({
         id: forumTopics.id, sectionId: forumSections.id, sectionName: forumSections.name,
@@ -3690,13 +3691,13 @@ export class DrizzleForumRepository {
     const topicAuthor = projectForumPublicAuthor(topic);
     const tags = await this.readTagsForTopics([id], tx);
     const duplicatePresentation = (await this.readHelpDuplicatePresentations([id], tx)).get(id);
-    const window = projection && "window" in projection
+    const window = "window" in projection
       ? await this.topicWindow(tx, id, projection.window, topic.bestAnswerPostId) : undefined;
     if (window === null) return undefined;
     const windowIds = window ? [...new Set([...window.pagePostIds,
       ...(window.firstPostId ? [window.firstPostId] : []),
       ...(topic.bestAnswerPostId ? [topic.bestAnswerPostId] : [])])] : undefined;
-    const point = projection && "postId" in projection ? projection.postId : undefined;
+    const point = "postId" in projection ? projection.postId : undefined;
     const posts = point === null || windowIds?.length === 0 ? [] : await tx
       .select({
         id: forumPosts.id, topicId: forumPosts.topicId, authorId: forumPosts.authorId,
@@ -3832,16 +3833,32 @@ export class DrizzleForumRepository {
     }
     const ordinals: Record<string, number> = Object.create(null);
     const external = new Set(page.map((p) => p.parent).filter((id): id is string => !!id && !pagePostIds.includes(id)));
-    if (bestAnswerPostId && !pagePostIds.includes(bestAnswerPostId)) external.add(bestAnswerPostId);
+    if (bestAnswerPostId && !pagePostIds.includes(bestAnswerPostId)) {
+      external.add(bestAnswerPostId);
+      const [best] = await tx.select({ parentId: forumPosts.parentPostId }).from(forumPosts)
+        .where(and(inTopic, eq(forumPosts.id, bestAnswerPostId))).limit(1);
+      if (best?.parentId && !pagePostIds.includes(best.parentId)) external.add(best.parentId);
+    }
     if (root) { ordinals[root] = 1; external.delete(root); }
     for (const id of replyList?.ids ?? []) if (!pagePostIds.includes(id)) external.add(id);
     if (first && first !== root) external.add(first);
     if (external.size) {
-      const ranks = await tx.select({ id: forumPosts.id, ordinal: sql<number>`(select count(*) from forum_posts preceding
-        where preceding.topic_id = ${forumPosts}.topic_id and (preceding.created_at, preceding.id)
-        <= (${forumPosts}.created_at, ${forumPosts}.id))`.mapWith(Number) }).from(forumPosts)
-        .where(and(inTopic, inArray(forumPosts.id, [...external])));
-      for (const row of ranks) ordinals[row.id] = row.ordinal;
+      // Resolve all requested ordinals in one ordered prefix scan. Index
+      // seeks still select the small page; numbering never does N prefix scans.
+      const ids = [...external];
+      const ranks = await tx.execute<{id: string; ordinal: string}>(sql`
+        select ranked.id, ranked.ordinal::text ordinal
+        from (
+          select id, row_number() over(order by created_at, id) ordinal
+          from forum_posts
+          where topic_id = ${topicId} and (created_at, id) <= (
+            select created_at, id from forum_posts
+            where topic_id = ${topicId} and id in (${sql.join(ids.map(id => sql`${id}`), sql`,`)})
+            order by created_at desc, id desc limit 1
+          )
+        ) ranked
+        where ranked.id in (${sql.join(ids.map(id => sql`${id}`), sql`,`)})`);
+      for (const row of ranks.rows) ordinals[row.id] = Number(row.ordinal);
     }
     const firstOrdinal = first ? ordinals[first] ?? 1 : 0;
     return { firstPostId: root, pagePostIds, firstOrdinal, externalOrdinals: ordinals,

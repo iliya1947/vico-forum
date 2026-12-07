@@ -21,6 +21,7 @@ import type { ContentTranslationPresentation } from "../localization/content-tra
 import type {
   ForumMutationError,
   PostEditConflictData,
+  PostEditSuccessData,
   SourceLocaleCorrectionMutationError,
 } from "../forum/mutations.server";
 import type { ContentGenerationActionResponse } from "../localization/content-generation-response";
@@ -67,12 +68,12 @@ export const loader = forumReadLoader(async function loader({ params, context, r
     throw new Response("Not Found", { status: 404 });
   const cursor = keys[0];
   const anchor = cursor ? search.get(cursor) : search.get("editPost");
-  if ((cursor || search.has("editPost")) && (!anchor || anchor.length > 1024))
+  if ((cursor || search.has("editPost")) && (!anchor || anchor.length > 1024 || anchor.includes("\u0000")))
     throw new Response("Not Found", { status: 404 });
   const showReplies = search.has("replies");
   const afterReply = search.get("afterReply");
   if ((showReplies && (cursor !== "post" || search.get("replies") !== "1" || search.getAll("replies").length !== 1))
-      || (afterReply !== null && (!showReplies || !afterReply || afterReply.length > 1024 || search.getAll("afterReply").length !== 1)))
+      || (afterReply !== null && (!showReplies || !afterReply || afterReply.length > 1024 || afterReply.includes("\u0000") || search.getAll("afterReply").length !== 1)))
     throw new Response("Not Found", { status: 404 });
   const loaded = await forumReaderForRequest(context).readTopicPage(params.topicId ?? "", {
     window: anchor ? { direction: cursor === "before" || cursor === "after" ? cursor : "at", anchor,
@@ -338,7 +339,7 @@ export const loader = forumReadLoader(async function loader({ params, context, r
 
 export default function TopicRoute() {
   const data = useLoaderData<typeof loader>();
-  const actionData = useActionData<PostEditConflictData | ForumMutationError | SourceLocaleCorrectionMutationError | ContentGenerationActionResponse>();
+  const actionData = useActionData<PostEditConflictData | PostEditSuccessData | ForumMutationError | SourceLocaleCorrectionMutationError | ContentGenerationActionResponse>();
   return <TopicView {...data} actionData={actionData} />;
 }
 
