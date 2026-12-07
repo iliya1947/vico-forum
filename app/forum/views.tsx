@@ -3412,8 +3412,6 @@ export function TopicView({
                   actions={<>
                     <button type="button" disabled={isReplySubmitting} onClick={() => {
                       replyEditorRef.current?.cancelOperation();
-                      setReplyTargetPostId(null);
-                      setQuoteSelectionErrorPostId(null);
                       setReplyComposerOpen(false);
                     }}>{t("postEditCancel")}</button>
                     <button type="submit" disabled={isReplySubmitting || !replyReady || !replyPublicationAllowed}>
