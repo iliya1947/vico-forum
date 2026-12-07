@@ -131,7 +131,7 @@ app/admin/users-authorization.test.tsx	E	HOLD-TESTS
 app/admin/users-paths.ts	M	SOURCE-READ	Полное чтение 1–15. Обычные цепочки; браузер и область Anora отдельно.
 app/admin/users.server.ts	M	SOURCE-READ	Полное чтение 1–24. Обычные цепочки; браузер и область Anora отдельно.
 app/admin/users.test.tsx	E	HOLD-TESTS	
-app/admin/users.tsx	M	SOURCE-READ	Полное чтение 1–61. Обычные цепочки; браузер и область Anora отдельно.
+app/admin/users.tsx	M	SOURCE-READ	Полное чтение 1–62. Обычные цепочки; браузер и область Anora отдельно. Хвост перепроверен на exact SHA.
 app/admin/visibility-conflict.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-denial.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-hide-form.test.tsx	E	HOLD-TESTS	
@@ -467,7 +467,7 @@ app/routes/admin-category.tsx	M	SOURCE-READ	Пакет исходников, в�
 app/routes/admin-forum-content.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum-content.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–83); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-forum-create.test.ts	E	HOLD-TESTS	
-app/routes/admin-forum-destinations.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
+app/routes/admin-forum-destinations.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–19); стык/браузер отдельно; stages/REVIEW.md Хвост перепроверен на exact SHA.
 app/routes/admin-forum-hidden-attachment.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum-hidden-attachment.ts	M	SOURCE-READ	Полное чтение 1–49; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/admin-forum-inspect.test.ts	E	HOLD-TESTS	
@@ -678,7 +678,7 @@ db/account-state.ts	D	SOURCE-READ	Полное чтение 1–199. Обычн�
 db/admin-forum.ts	D	SOURCE-READ	Полностью 1–115, обычный путь; среда/защита отдельно.
 db/admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–175; конечный runtime и связи отражаются отдельно.
 db/admin-users.ts	D	SOURCE-READ	Полное чтение 1–85. Обычные цепочки; браузер и область Anora отдельно.
-db/attachment-draft-generation.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–65); стык/браузер отдельно; stages/REVIEW.md
+db/attachment-draft-generation.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–66); стык/браузер отдельно; stages/REVIEW.md Хвост перепроверен на exact SHA.
 db/authorization-repository.test.ts	E	HOLD-TESTS	
 db/authorization-repository.ts	D	SOURCE-READ	Полный исходный проход 1–420; обычные ветки, не проверка защиты и не внешний запуск.
 db/authorization-service.ts	D	SOURCE-READ	Полный исходный проход 1–102; обычные ветки, не проверка защиты и не внешний запуск.
@@ -786,7 +786,7 @@ db/owner-system-monitoring.ts	D	SOURCE-READ	Пакет исходников, в�
 db/owner-task-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–104; наблюдаемый результат и отдельные интеграции см. REVIEW.
 db/owner-user-history.ts	D	SOURCE-READ	Полностью 1–225, обычный путь; среда/защита отдельно.
 db/owner-user-profile.ts	D	SOURCE-READ	Полностью 1–212, обычный путь; среда/защита отдельно.
-db/personal-notification-policy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–61); стык/браузер отдельно; stages/REVIEW.md
+db/personal-notification-policy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–65); стык/браузер отдельно; stages/REVIEW.md Хвост перепроверен на exact SHA.
 db/postgres-deadlines.test.ts	E	HOLD-TESTS	
 db/postgres-deadlines.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–86); стык/браузер отдельно; stages/REVIEW.md
 db/private-visibility-queue.ts	D	SOURCE-READ	Полное чтение 1–268. Обычные цепочки; браузер и область Anora отдельно.
