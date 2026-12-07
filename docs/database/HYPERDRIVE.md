@@ -463,6 +463,10 @@ traffic promotion. Migration evidence и техническая сборка н�
   behavior на изолированной среде; до снятия HOLD external шаги недоступны;
 - pinned Wrangler `4.130.0` собирает exact revision и выполняет `versions upload` без
   traffic promotion; versioned workers.dev URL относится именно к возвращённому version ID;
+- до promotion подтвердить поведение именно загруженной версии ограниченными по времени
+  read-only запросами `GET` к публичным и авторизованным маршрутам, включая чтение из runtime БД;
+  после promotion проверить рабочий URL в тех же read-only границах; сценарии с изменением
+  состояния требуют отдельного разрешения и сюда не входят;
 - promotion требует отдельного confirmation input и допускается только для version,
   созданной тем же authorized run;
 - baseline prefix `78f87645` разрешается в единственный полный version ID до mutation и

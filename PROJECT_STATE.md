@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-Последнее обновление: 2026-11-27
+Последнее обновление: 2026-12-07
 
 ## Назначение
 
@@ -20,7 +20,7 @@
 - [`docs/auth/AUTHORIZATION.md`](docs/auth/AUTHORIZATION.md) — dynamic authorization;
 - [`TRANSLATION_ARCHITECTURE.md`](TRANSLATION_ARCHITECTURE.md) и [`docs/translation/`](docs/translation/) — мультиязычность и переводы;
 - [`docs/database/`](docs/database/) — migrations, Hyperdrive и external rollout;
-- [`docs/UI_UX_PASS.md`](docs/UI_UX_PASS.md) — статус отложенной визуальной доводки.
+- [`docs/UI_UX_PASS.md`](docs/UI_UX_PASS.md) — действующие требования к интерфейсу и рабочим сценариям.
 
 Merge в `main` сам по себе не означает production rollout.
 
