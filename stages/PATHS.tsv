@@ -186,7 +186,7 @@ app/auth/email-verification-proof.server.ts	A	OPEN
 app/auth/email-verification.server.ts	A	SOURCE-READ	Полный исходный проход 1–167; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/google-account-link.test.tsx	E	HOLD-TESTS	
 app/auth/google-account-link.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
-app/auth/lifecycle-budget.server.ts	A	OPEN	
+app/auth/lifecycle-budget.server.ts	A	SOURCE-READ	Весь исходник 1–181; clean apply проверен для SQL, поведение и upgrade отдельно.
 app/auth/lifecycle-plugin.server.ts	A	OPEN	
 app/auth/lifecycle-state.server.ts	A	OPEN	
 app/auth/lifecycle-transaction.server.ts	A	OPEN	
@@ -948,13 +948,13 @@ drizzle/0068_topic_watch.sql	D	SOURCE-READ	Пакет исходников, ве
 drizzle/0069_topic_bookmarks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0070_personal_filters.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0071_moderation_visibility_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–62; конечный runtime и связи отражаются отдельно.
-drizzle/0072_forum_structure_foundation.sql	D	OPEN	
-drizzle/0073_auth_account_uniqueness.sql	D	OPEN	
-drizzle/0074_auth_lifecycle_budget.sql	D	OPEN	
-drizzle/0075_auth_verification_observation.sql	D	OPEN	
-drizzle/0076_auth_credential_observation.sql	D	OPEN	
-drizzle/0077_auth_account_security_observation.sql	D	OPEN	
-drizzle/0078_auth_registration_challenge_observation.sql	D	OPEN	
+drizzle/0072_forum_structure_foundation.sql	D	SOURCE-READ	Весь исходник 1–77; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0073_auth_account_uniqueness.sql	D	SOURCE-READ	Весь исходник 1–17; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0074_auth_lifecycle_budget.sql	D	SOURCE-READ	Весь исходник 1–10; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0075_auth_verification_observation.sql	D	SOURCE-READ	Весь исходник 1–14; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0076_auth_credential_observation.sql	D	SOURCE-READ	Весь исходник 1–13; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0077_auth_account_security_observation.sql	D	SOURCE-READ	Весь исходник 1–13; clean apply проверен для SQL, поведение и upgrade отдельно.
+drizzle/0078_auth_registration_challenge_observation.sql	D	SOURCE-READ	Весь исходник 1–13; clean apply проверен для SQL, поведение и upgrade отдельно.
 drizzle/meta/0000_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
 drizzle/meta/0001_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
 drizzle/meta/0002_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
