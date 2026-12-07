@@ -1,5 +1,5 @@
 Путь	Первичная группа	Статус	Доказательство / связь с требованием или сценарием
-.env.example	X	OPEN	
+.env.example	X	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
 .github/production-schema-manifest.json	X	OPEN	
 .github/runtime-migration-evidence.json	X	SOURCE-READ	Полный исходный проход 1–7; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/bootstrap-production-web-credential.mjs	X	OPEN	
@@ -80,13 +80,13 @@
 .github/workflows/topic-title-browser.yml	D	OPEN	
 .github/workflows/topic-watch-browser.yml	D	OPEN	
 .github/workflows/ui-preview-pages.yml	D	OPEN	
-.gitignore	X	OPEN	
-.node-version	X	OPEN	
+.gitignore	X	SOURCE-READ	Прочитан полностью 1–19; конечный runtime и связи отражаются отдельно.
+.node-version	X	SOURCE-READ	Прочитан полностью 1–2; конечный runtime и связи отражаются отдельно.
 AGENTS.md	X	OPEN	
 AGENT_LOGIC_ERRORS.md	X	OPEN	
 PROJECT.md	X	SOURCE-READ	Прочитан полностью (1–308); критерии и исполнения сопоставляются отдельно
 PROJECT_STATE.md	X	OPEN	
-README.md	X	OPEN	
+README.md	X	SOURCE-READ	Прочитан полностью 1–51; конечный runtime и связи отражаются отдельно.
 ROADMAP.md	X	OPEN	
 SCAFFOLD_PLAN.md	X	OPEN	
 SERVICE_PR_RULES.md	X	OPEN	
@@ -100,24 +100,24 @@ app/admin/forum-paths.ts	M	SOURCE-READ	Пакет исходников, весь
 app/admin/forum.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
 app/admin/forum.test.tsx	E	HOLD-TESTS	
 app/admin/forum.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–190); стык/браузер отдельно; stages/REVIEW.md
-app/admin/history-labels.ts	M	OPEN	
-app/admin/history-path.ts	M	OPEN	
-app/admin/history.server.ts	M	OPEN	
+app/admin/history-labels.ts	M	SOURCE-READ	Прочитан полностью 1–28; конечный runtime и связи отражаются отдельно.
+app/admin/history-path.ts	M	SOURCE-READ	Прочитан полностью 1–6; конечный runtime и связи отражаются отдельно.
+app/admin/history.server.ts	M	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
 app/admin/history.test.tsx	E	HOLD-TESTS	
-app/admin/history.tsx	M	OPEN	
+app/admin/history.tsx	M	SOURCE-READ	Прочитан полностью 1–143; конечный runtime и связи отражаются отдельно.
 app/admin/message-quick-actions.test.tsx	E	HOLD-TESTS	
 app/admin/message-quick-actions.tsx	M	SOURCE-READ	Полное чтение 1–150; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/admin/overview.test.tsx	E	HOLD-TESTS	
 app/admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–39); стык/браузер отдельно; stages/REVIEW.md
 app/admin/quick-actions.test.tsx	E	HOLD-TESTS	
-app/admin/quick-actions.tsx	M	OPEN	
+app/admin/quick-actions.tsx	M	SOURCE-READ	Прочитан полностью 1–177; конечный runtime и связи отражаются отдельно.
 app/admin/shell-preferences.test.tsx	E	HOLD-TESTS	
 app/admin/shell.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–62); стык/браузер отдельно; stages/REVIEW.md
 app/admin/structure-access.test.ts	E	HOLD-TESTS	
 app/admin/structure-actions.server.ts	M	OPEN	
 app/admin/structure-forms.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–156); стык/браузер отдельно; stages/REVIEW.md
 app/admin/structure-history.test.tsx	E	HOLD-TESTS	
-app/admin/structure-history.tsx	M	OPEN	
+app/admin/structure-history.tsx	M	SOURCE-READ	Прочитан полностью 1–38; конечный runtime и связи отражаются отдельно.
 app/admin/structure-inline.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–29); стык/браузер отдельно; stages/REVIEW.md
 app/admin/structure-recovery.test.tsx	E	HOLD-TESTS	
 app/admin/structure.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–46); стык/браузер отдельно; stages/REVIEW.md
@@ -352,24 +352,24 @@ app/localization/catalog.ts	P	SOURCE-READ	Полное чтение 1–2117; д
 app/localization/cloudflare-m2m100-provider.test.ts	E	HOLD-TESTS	
 app/localization/cloudflare-m2m100-provider.ts	P	OPEN	
 app/localization/content-generation-action.server.test.ts	E	HOLD-TESTS	
-app/localization/content-generation-action.server.ts	P	OPEN	
+app/localization/content-generation-action.server.ts	P	SOURCE-READ	Прочитан полностью 1–244; конечный runtime и связи отражаются отдельно.
 app/localization/content-generation-policy.ts	P	SOURCE-READ	Полный исходный проход 1–2; внешнее состояние и браузер отдельно; stages/REVIEW.md
-app/localization/content-generation-response.ts	P	OPEN	
+app/localization/content-generation-response.ts	P	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
 app/localization/content-generation-status.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-generation-view.test.ts	E	HOLD-TESTS	
 app/localization/content-generation-view.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–155); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-markdown-translation.test.tsx	E	HOLD-TESTS	
-app/localization/content-markdown-translation.ts	P	OPEN	
+app/localization/content-markdown-translation.ts	P	SOURCE-READ	Прочитан полностью 1–599; конечный runtime и связи отражаются отдельно.
 app/localization/content-post-body-execution.test.tsx	E	HOLD-TESTS	
-app/localization/content-post-body-execution.ts	P	OPEN	
+app/localization/content-post-body-execution.ts	P	SOURCE-READ	Прочитан полностью 1–312; конечный runtime и связи отражаются отдельно.
 app/localization/content-post-body-planning.test.ts	E	HOLD-TESTS	
-app/localization/content-post-body-planning.ts	P	OPEN	
-app/localization/content-post-body-publication.ts	P	OPEN	
-app/localization/content-post-body-task-consumer.ts	P	OPEN	
+app/localization/content-post-body-planning.ts	P	SOURCE-READ	Прочитан полностью 1–398; конечный runtime и связи отражаются отдельно.
+app/localization/content-post-body-publication.ts	P	SOURCE-READ	Прочитан полностью 1–109; конечный runtime и связи отражаются отдельно.
+app/localization/content-post-body-task-consumer.ts	P	SOURCE-READ	Прочитан полностью 1–243; конечный runtime и связи отражаются отдельно.
 app/localization/content-provider-allowance.test.ts	E	HOLD-TESTS	
 app/localization/content-provider-allowance.ts	P	OPEN	
 app/localization/content-request-budget.server.test.ts	E	HOLD-TESTS	
-app/localization/content-request-budget.server.ts	P	OPEN	
+app/localization/content-request-budget.server.ts	P	SOURCE-READ	Прочитан полностью 1–339; конечный runtime и связи отражаются отдельно.
 app/localization/content-source-locale.test.ts	E	HOLD-TESTS	
 app/localization/content-source-locale.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–397); стык/браузер отдельно; stages/REVIEW.md
 app/localization/content-translation-execution.test.ts	E	HOLD-TESTS	
@@ -456,9 +456,9 @@ app/profile/lifecycle-control.test.tsx	E	HOLD-TESTS
 app/profile/lifecycle-control.tsx	A	OPEN	
 app/profile/owner-view.tsx	A	OPEN	
 app/profile/request-context.test.ts	E	HOLD-TESTS	
-app/profile/request-context.ts	A	OPEN	
+app/profile/request-context.ts	A	SOURCE-READ	Прочитан полностью 1–33; конечный runtime и связи отражаются отдельно.
 app/profile/sections.server.ts	A	OPEN	
-app/profile/sections.ts	A	OPEN	
+app/profile/sections.ts	A	SOURCE-READ	Прочитан полностью 1–25; конечный runtime и связи отражаются отдельно.
 app/root.tsx	X	SOURCE-READ	Пакет исходников 1–56; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–92); стык/браузер отдельно; stages/REVIEW.md
 app/routes/account-measure.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–54); стык/браузер отдельно; stages/REVIEW.md
@@ -476,7 +476,7 @@ app/routes/admin-forum-legacy.test.ts	E	HOLD-TESTS
 app/routes/admin-forum.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-history.test.tsx	E	HOLD-TESTS	
-app/routes/admin-history.tsx	M	OPEN	
+app/routes/admin-history.tsx	M	SOURCE-READ	Прочитан полностью 1–39; конечный runtime и связи отражаются отдельно.
 app/routes/admin-measure.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–70); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-measures.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–71); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-section.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
@@ -561,7 +561,7 @@ app/routes/section.tsx	P	SOURCE-READ	Пакет исходников 1–83; б�
 app/routes/settings-account.test.tsx	E	HOLD-TESTS	
 app/routes/settings-account.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–246); стык/браузер отдельно; stages/REVIEW.md
 app/routes/settings-administrator.test.tsx	E	HOLD-TESTS	
-app/routes/settings-administrator.tsx	A	OPEN	
+app/routes/settings-administrator.tsx	A	SOURCE-READ	Прочитан полностью 1–173; конечный runtime и связи отражаются отдельно.
 app/routes/settings-forum.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–149); стык/браузер отдельно; stages/REVIEW.md
 app/routes/settings-privacy.test.tsx	E	HOLD-TESTS	
 app/routes/settings-privacy.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
@@ -616,7 +616,7 @@ app/routes/verify-email.tsx	X	SOURCE-READ	Пакет исходников, ве�
 app/server-logging.test.ts	E	HOLD-TESTS	
 app/server-logging.ts	X	OPEN	
 app/settings/administrator-preferences.test.tsx	E	HOLD-TESTS	
-app/settings/administrator-preferences.ts	A	OPEN	
+app/settings/administrator-preferences.ts	A	SOURCE-READ	Прочитан полностью 1–179; конечный runtime и связи отражаются отдельно.
 app/settings/editor-preferences.test.ts	E	HOLD-TESTS	
 app/settings/editor-preferences.ts	A	SOURCE-READ	Пакет исходников 1–116; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/settings/paths.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–32); стык/браузер отдельно; stages/REVIEW.md
@@ -676,7 +676,7 @@ app/ui-preview/preview.css	E	EXCLUDE-STANDALONE-PREVIEW
 app/ui-preview/vite.config.ts	E	EXCLUDE-STANDALONE-PREVIEW	
 db/account-state.ts	D	OPEN	
 db/admin-forum.ts	D	OPEN	
-db/admin-history.ts	D	OPEN	
+db/admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–175; конечный runtime и связи отражаются отдельно.
 db/admin-users.ts	D	OPEN	
 db/attachment-draft-generation.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–65); стык/браузер отдельно; stages/REVIEW.md
 db/authorization-repository.test.ts	E	HOLD-TESTS	
@@ -706,13 +706,13 @@ db/forum-identifiers.ts	D	SOURCE-READ	Пакет исходников, весь 
 db/forum-notifications.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
 db/forum-repository.ts	D	OPEN	
 db/forum-service.test.ts	E	HOLD-TESTS	
-db/forum-service.ts	D	OPEN	
+db/forum-service.ts	D	SOURCE-READ	Прочитан полностью 1–578; конечный runtime и связи отражаются отдельно.
 db/forum-structure-reader.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–91); стык/браузер отдельно; stages/REVIEW.md
 db/forum-structure.test.ts	E	HOLD-TESTS	
 db/forum-structure.ts	D	OPEN	
 db/forum-write-policy.ts	D	OPEN	
 db/hyperdrive-admin-forum.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
-db/hyperdrive-admin-history.ts	D	OPEN	
+db/hyperdrive-admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–17; конечный runtime и связи отражаются отдельно.
 db/hyperdrive-admin-users.ts	D	OPEN	
 db/hyperdrive-attempt-telemetry.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
@@ -768,7 +768,7 @@ db/owner-integration-catalog.ts	D	OPEN
 db/owner-integration-monitoring.ts	D	OPEN	
 db/owner-localization-monitoring.ts	D	OPEN	
 db/owner-monitor-catalog.ts	D	SOURCE-READ	Полное чтение 1–57; для каталогов структура/отпечатки, не все переводы; runtime отдельно
-db/owner-monitor-observations.ts	D	OPEN	
+db/owner-monitor-observations.ts	D	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
 db/owner-native-current.ts	D	OPEN	
 db/owner-native-history.ts	D	SOURCE-READ	Полное чтение 1–86; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-operational-facts.ts	D	OPEN	
@@ -875,7 +875,7 @@ docs/translation/PROVIDERS_AND_JOBS.md	X	OPEN
 docs/translation/RESEARCH.md	X	OPEN	
 docs/translation/STORAGE_AND_VERSIONING.md	X	OPEN	
 docs/translation/UI_TRANSLATION.md	X	SOURCE-READ	Прочитан полностью (1–453); критерии и исполнения сопоставляются отдельно
-drizzle.config.ts	D	OPEN	
+drizzle.config.ts	D	SOURCE-READ	Прочитан полностью 1–15; конечный runtime и связи отражаются отдельно.
 drizzle/0000_tan_johnny_storm.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0001_seed-locales.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0002_ui_translation_storage.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–49); стык/браузер отдельно; stages/REVIEW.md
@@ -932,22 +932,22 @@ drizzle/0052_complaints_queue.sql	D	SOURCE-READ	Полный исходный п
 drizzle/0053_complaint_priority_settings.sql	D	SOURCE-READ	Полный исходный проход 1–36; внешнее состояние и браузер отдельно; stages/REVIEW.md
 drizzle/0054_complaint_history_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0055_complaint_appeal_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0056_topic_closure.sql	D	OPEN	
-drizzle/0057_admin_users_read.sql	D	OPEN	
-drizzle/0058_user_measures.sql	D	OPEN	
-drizzle/0059_remove_last_manager_flag.sql	D	OPEN	
-drizzle/0060_forum_registration_settings.sql	D	OPEN	
-drizzle/0061_user_privacy_preferences.sql	D	OPEN	
-drizzle/0062_owner_monitoring_foundation.sql	D	OPEN	
-drizzle/0063_owner_attempt_telemetry.sql	D	OPEN	
-drizzle/0064_sa03_profile_history_indexes.sql	D	OPEN	
-drizzle/0065_sa04_account_state_foundation.sql	D	OPEN	
+drizzle/0056_topic_closure.sql	D	SOURCE-READ	Прочитан полностью 1–26; конечный runtime и связи отражаются отдельно.
+drizzle/0057_admin_users_read.sql	D	SOURCE-READ	Прочитан полностью 1–13; конечный runtime и связи отражаются отдельно.
+drizzle/0058_user_measures.sql	D	SOURCE-READ	Прочитан полностью 1–108; конечный runtime и связи отражаются отдельно.
+drizzle/0059_remove_last_manager_flag.sql	D	SOURCE-READ	Прочитан полностью 1–1; конечный runtime и связи отражаются отдельно.
+drizzle/0060_forum_registration_settings.sql	D	SOURCE-READ	Прочитан полностью 1–25; конечный runtime и связи отражаются отдельно.
+drizzle/0061_user_privacy_preferences.sql	D	SOURCE-READ	Прочитан полностью 1–8; конечный runtime и связи отражаются отдельно.
+drizzle/0062_owner_monitoring_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–39; конечный runtime и связи отражаются отдельно.
+drizzle/0063_owner_attempt_telemetry.sql	D	SOURCE-READ	Прочитан полностью 1–96; конечный runtime и связи отражаются отдельно.
+drizzle/0064_sa03_profile_history_indexes.sql	D	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
+drizzle/0065_sa04_account_state_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
 drizzle/0066_sa06_native_monitor_indexes.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–28); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0067_topic_title_edit_own.sql	D	OPEN	
+drizzle/0067_topic_title_edit_own.sql	D	SOURCE-READ	Прочитан полностью 1–18; конечный runtime и связи отражаются отдельно.
 drizzle/0068_topic_watch.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0069_topic_bookmarks.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0070_personal_filters.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0071_moderation_visibility_foundation.sql	D	OPEN	
+drizzle/0071_moderation_visibility_foundation.sql	D	SOURCE-READ	Прочитан полностью 1–62; конечный runtime и связи отражаются отдельно.
 drizzle/0072_forum_structure_foundation.sql	D	OPEN	
 drizzle/0073_auth_account_uniqueness.sql	D	OPEN	
 drizzle/0074_auth_lifecycle_budget.sql	D	OPEN	
@@ -955,90 +955,90 @@ drizzle/0075_auth_verification_observation.sql	D	OPEN
 drizzle/0076_auth_credential_observation.sql	D	OPEN	
 drizzle/0077_auth_account_security_observation.sql	D	OPEN	
 drizzle/0078_auth_registration_challenge_observation.sql	D	OPEN	
-drizzle/meta/0000_snapshot.json	D	OPEN	
-drizzle/meta/0001_snapshot.json	D	OPEN	
-drizzle/meta/0002_snapshot.json	D	OPEN	
-drizzle/meta/0003_snapshot.json	D	OPEN	
-drizzle/meta/0004_snapshot.json	D	OPEN	
-drizzle/meta/0005_snapshot.json	D	OPEN	
-drizzle/meta/0006_snapshot.json	D	OPEN	
-drizzle/meta/0007_snapshot.json	D	OPEN	
-drizzle/meta/0008_snapshot.json	D	OPEN	
-drizzle/meta/0009_snapshot.json	D	OPEN	
-drizzle/meta/0010_snapshot.json	D	OPEN	
-drizzle/meta/0011_snapshot.json	D	OPEN	
-drizzle/meta/0012_snapshot.json	D	OPEN	
-drizzle/meta/0013_snapshot.json	D	OPEN	
-drizzle/meta/0014_snapshot.json	D	OPEN	
-drizzle/meta/0015_snapshot.json	D	OPEN	
-drizzle/meta/0016_snapshot.json	D	OPEN	
-drizzle/meta/0017_snapshot.json	D	OPEN	
-drizzle/meta/0018_snapshot.json	D	OPEN	
-drizzle/meta/0019_snapshot.json	D	OPEN	
-drizzle/meta/0020_snapshot.json	D	OPEN	
-drizzle/meta/0021_snapshot.json	D	OPEN	
-drizzle/meta/0022_snapshot.json	D	OPEN	
-drizzle/meta/0023_snapshot.json	D	OPEN	
-drizzle/meta/0024_snapshot.json	D	OPEN	
-drizzle/meta/0025_snapshot.json	D	OPEN	
-drizzle/meta/0026_snapshot.json	D	OPEN	
-drizzle/meta/0027_snapshot.json	D	OPEN	
-drizzle/meta/0028_snapshot.json	D	OPEN	
-drizzle/meta/0029_snapshot.json	D	OPEN	
-drizzle/meta/0030_snapshot.json	D	OPEN	
-drizzle/meta/0031_snapshot.json	D	OPEN	
-drizzle/meta/0032_snapshot.json	D	OPEN	
-drizzle/meta/0033_snapshot.json	D	OPEN	
-drizzle/meta/0034_snapshot.json	D	OPEN	
-drizzle/meta/0035_snapshot.json	D	OPEN	
-drizzle/meta/0036_snapshot.json	D	OPEN	
-drizzle/meta/0037_snapshot.json	D	OPEN	
-drizzle/meta/0038_snapshot.json	D	OPEN	
-drizzle/meta/0039_snapshot.json	D	OPEN	
-drizzle/meta/0040_snapshot.json	D	OPEN	
-drizzle/meta/0041_snapshot.json	D	OPEN	
-drizzle/meta/0042_snapshot.json	D	OPEN	
-drizzle/meta/0043_snapshot.json	D	OPEN	
-drizzle/meta/0044_snapshot.json	D	OPEN	
-drizzle/meta/0045_snapshot.json	D	OPEN	
-drizzle/meta/0046_snapshot.json	D	OPEN	
-drizzle/meta/0047_snapshot.json	D	OPEN	
-drizzle/meta/0048_snapshot.json	D	OPEN	
-drizzle/meta/0049_snapshot.json	D	OPEN	
-drizzle/meta/0050_snapshot.json	D	OPEN	
-drizzle/meta/0051_snapshot.json	D	OPEN	
-drizzle/meta/0052_snapshot.json	D	OPEN	
-drizzle/meta/0053_snapshot.json	D	OPEN	
-drizzle/meta/0054_snapshot.json	D	OPEN	
-drizzle/meta/0055_snapshot.json	D	OPEN	
-drizzle/meta/0056_snapshot.json	D	OPEN	
-drizzle/meta/0057_snapshot.json	D	OPEN	
-drizzle/meta/0058_snapshot.json	D	OPEN	
-drizzle/meta/0059_snapshot.json	D	OPEN	
-drizzle/meta/0060_snapshot.json	D	OPEN	
-drizzle/meta/0061_snapshot.json	D	OPEN	
-drizzle/meta/0062_snapshot.json	D	OPEN	
-drizzle/meta/0063_snapshot.json	D	OPEN	
-drizzle/meta/0064_snapshot.json	D	OPEN	
-drizzle/meta/0065_snapshot.json	D	OPEN	
-drizzle/meta/0066_snapshot.json	D	OPEN	
-drizzle/meta/0067_snapshot.json	D	OPEN	
-drizzle/meta/0068_snapshot.json	D	OPEN	
-drizzle/meta/0069_snapshot.json	D	OPEN	
-drizzle/meta/0070_snapshot.json	D	OPEN	
-drizzle/meta/0071_snapshot.json	D	OPEN	
-drizzle/meta/0072_snapshot.json	D	OPEN	
-drizzle/meta/0073_snapshot.json	D	OPEN	
-drizzle/meta/0074_snapshot.json	D	OPEN	
-drizzle/meta/0075_snapshot.json	D	OPEN	
-drizzle/meta/0076_snapshot.json	D	OPEN	
-drizzle/meta/0077_snapshot.json	D	OPEN	
-drizzle/meta/0078_snapshot.json	D	OPEN	
+drizzle/meta/0000_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0001_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0002_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0003_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0004_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0005_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0006_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0007_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0008_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0009_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0010_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0011_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0012_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0013_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0014_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0015_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0016_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0017_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0018_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0019_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0020_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0021_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0022_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0023_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0024_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0025_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0026_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0027_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0028_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0029_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0030_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0031_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0032_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0033_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0034_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0035_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0036_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0037_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0038_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0039_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0040_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0041_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0042_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0043_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0044_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0045_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0046_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0047_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0048_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0049_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0050_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0051_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0052_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0053_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0054_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0055_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0056_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0057_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0058_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0059_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0060_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0061_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0062_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0063_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0064_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0065_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0066_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0067_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0068_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0069_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0070_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0071_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0072_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0073_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0074_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0075_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0076_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0077_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
+drizzle/meta/0078_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
 drizzle/meta/_journal.json	D	SOURCE-READ	Пакет исходников, весь файл (1–559); стык/браузер отдельно; stages/REVIEW.md
 eslint.config.js	X	OPEN	
 package.json	D	OPEN	
 pnpm-lock.yaml	D	OPEN	
-pnpm-workspace.yaml	D	OPEN	
+pnpm-workspace.yaml	D	SOURCE-READ	Прочитан полностью 1–11; конечный runtime и связи отражаются отдельно.
 react-router.config.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
 scripts/configure-localization-deadlines.sql	X	OPEN	
 scripts/reconcile-ui-translation-bundles.ts	X	OPEN	
@@ -1244,9 +1244,9 @@ tests/database/verified-credential-fixture.ts	E	HOLD-TESTS
 tests/database/visibility-accepted-execution.test.ts	E	HOLD-TESTS	
 tests/database/visibility-history-append.test.ts	E	HOLD-TESTS	
 tests/production-migration-verifier.test.ts	E	HOLD-TESTS	
-tsconfig.cloudflare.json	D	OPEN	
-tsconfig.json	D	OPEN	
-tsconfig.node.json	D	OPEN	
+tsconfig.cloudflare.json	D	SOURCE-READ	Прочитан полностью 1–29; конечный runtime и связи отражаются отдельно.
+tsconfig.json	D	SOURCE-READ	Прочитан полностью 1–15; конечный runtime и связи отражаются отдельно.
+tsconfig.node.json	D	SOURCE-READ	Прочитан полностью 1–161; конечный runtime и связи отражаются отдельно.
 vite.config.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
 vitest.config.ts	D	OPEN	
 vitest.database.config.ts	D	OPEN	
