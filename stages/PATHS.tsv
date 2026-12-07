@@ -339,7 +339,7 @@ app/forum/ui.test.tsx	E	HOLD-TESTS
 app/forum/ui.tsx	C	SOURCE-READ	Пакет исходников 1–424; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/under-development-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–57); стык/браузер отдельно; stages/REVIEW.md
 app/forum/under-development.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
-app/forum/views.tsx	C	OPEN	
+app/forum/views.tsx	C	SOURCE-READ	Полное чтение 1–3312; конечные браузерные проверки и зависимости отдельно; stages/REVIEW.md
 app/forum/visibility-actions.server.ts	C	OPEN	
 app/forum/visibility-actions.test.ts	E	HOLD-TESTS	
 app/forum/visual-markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–661; браузер и обратные зависимости отдельно; stages/REVIEW.md
