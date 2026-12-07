@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/manual-pr-CI-controls.yml"
+      - ".github/workflows/manual-pr-test-controls.yml"
   pull_request:
     types:
       - labeled

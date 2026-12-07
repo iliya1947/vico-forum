@@ -219,14 +219,11 @@ jobs:
           set -euo pipefail
           test -n "$VERSION_ID"
           pnpm exec wrangler versions view "$VERSION_ID" --name "$WORKER_NAME" --json > /dev/null
-      - name: Pre-traffic smoke exact Version URL
+      - name: Require Stage 6 pre-traffic verification
         shell: bash
-        env:
-          VERSION_URL: ${{ steps.upload.outputs.preview_url }}
         run: |
-          set -euo pipefail
-          test -n "$VERSION_URL"
-          bash scripts/smoke-production-worker.sh "$VERSION_URL"
+          echo "::error::Define and verify the Stage 6 exact-Version acceptance before promotion."
+          exit 1
       - name: Record upload-only result
         if: ${{ !inputs.promote }}
         shell: bash
@@ -242,7 +239,13 @@ jobs:
             echo "- Version URL: `$VERSION_URL`"
             echo "- production traffic: unchanged"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Promote exact version, smoke, and rollback on failure
+      - name: Require Stage 6 post-promotion verification before changing traffic
+        if: ${{ inputs.promote }}
+        shell: bash
+        run: |
+          echo "::error::Configure Stage 6 post-promotion verification before changing production traffic."
+          exit 1
+      - name: Promote exact version and roll back on verification failure
         if: ${{ inputs.promote }}
         shell: bash
         env:
@@ -259,9 +262,8 @@ jobs:
           fi
 
           if [ "$rollout_failed" = "false" ]; then
-            if ! bash scripts/smoke-production-worker.sh "$PRODUCTION_BASE_URL"; then
-              rollout_failed=true
-            fi
+            echo "::error::Stage 6 post-promotion verification is not configured."
+            rollout_failed=true
           fi
 
           if [ "$rollout_failed" = "false" ]; then
@@ -292,6 +294,5 @@ jobs:
             echo "- exact SHA: `$GITHUB_SHA`"
             echo "- active version: `$VERSION_ID` at 100%"
             echo "- rollback baseline: `$BASELINE_VERSION_ID`"
-            echo "- automated public/auth/database-read smoke: passed"
             echo "- interactive Google sign-in/session/logout smoke: still required by operator"
           } >> "$GITHUB_STEP_SUMMARY"
