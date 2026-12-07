@@ -119,8 +119,7 @@ Repository verifier/provisioning preparation:
 - `.github/scripts/runtime-privileges.mjs` хранит named capability contracts и читает полный
   database ACL через `aclexplode(COALESCE(datacl, acldefault('d', datdba)))`, поэтому default
   `datacl IS NULL` и explicit runtime grants проверяются одной fail-closed границей;
-- `.github/scripts/verify-runtime-privilege-probes.mjs` применяет exact grants к disposable
-  PostgreSQL 17 и выполняет positive/negative SQL probes;
+- После #443 старые проверки runtime-привилегий на изолированном PostgreSQL отключаются и остаются в архиве #442. До этого действует прежний набор; новую проверку готовим на Stage 6.
 - manual main-only relation-provisioning workflow использует existing protected migration
   connection как exact `vico_forum_migrator`, проверяет observable owner-phase prerequisites и
   derive-ит все table GRANT statements только из `runtimeCapabilityContracts.web`;
@@ -128,7 +127,7 @@ Repository verifier/provisioning preparation:
   `PASSWORD NULL`, а provisioning workflow до DB connection требует reviewed confirmation token
   `owner-phase-password-null-confirmed`; token — operator evidence, не DB-derived password check;
 - relation GRANTs выполняются одной transaction и перед commit проходят shared full runtime
-  privilege assertion; CI отдельно моделирует successful split-authority path и rollback при
+  privilege assertion; до #443 CI отдельно моделирует successful split-authority path и rollback при
   prerequisite drift;
 - manual main-only `Production runtime privilege verification` после отдельного external
   provisioning выполняет read-only catalog verification обоих roles.
@@ -269,9 +268,10 @@ Recovery boundary:
 - неконтролируемое завершение после commit ограничено server-owned 30-minute expiry, как и в
   reviewed bootstrap safety model.
 
-Disposable PostgreSQL 17 CI покрывает successful recovery/login, finite-expiry rejection и
-post-commit forced-failure compensation; unit/contract tests покрывают каждый bounded recovery
-stage, secret-safe output и one-shot workflow boundary.
+До вливания #443 этот contract продолжают проверять существующие disposable PostgreSQL 17 и unit/contract suites:
+recovery/login, expiry, compensation, bounded output и одноразовый workflow. После #443 эти
+старые тесты не выполняются. Покрытие нужно восстановить на Stage 6; архивные результаты
+не подтверждают текущий head.
 
 Этот recovery workflow **не** создаёт Hyperdrive, не меняет Worker binding/routing и не deploy-ит.
 Новый recovery secret создаётся только в будущем непрерывном execution window после отдельного
@@ -390,40 +390,45 @@ local/disposable PostgreSQL 17
 └─ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE
    → web
 → Workers-compatible local runtime
-→ app/db integration tests
+→ local preview on a migrated disposable schema
 ```
 
 Этот path является default для Stage 4 forum development.
 
-Пример локальной integration среды:
+Пример локального preview с новой изолированной базой. Используйте локальный Docker, не удалённый Docker context:
 
-```sh
-docker run --rm --detach --name vico-forum-postgres \
-  --env POSTGRES_DB=vico_forum_test \
-  --env POSTGRES_PASSWORD=postgres \
-  --env POSTGRES_USER=postgres \
-  --publish 5432:5432 postgres:17
+```bash
+(
+  set -euo pipefail
+  password=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
+  db=$(docker run --rm --detach \
+    --env POSTGRES_DB=vico_forum_test \
+    --env POSTGRES_PASSWORD="$password" \
+    --env POSTGRES_USER=postgres \
+    --publish 127.0.0.1::5432 postgres:17)
+  trap 'docker stop "$db" >/dev/null' EXIT
 
-until docker exec vico-forum-postgres \
-  pg_isready --username postgres --dbname vico_forum_test; do sleep 1; done
+  for attempt in {1..30}; do
+    if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d vico_forum_test; then
+      break
+    fi
+    if [ "$attempt" -eq 30 ]; then exit 1; fi
+    sleep 1
+  done
 
-DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test' \
-  pnpm db:test
+  binding=$(docker port "$db" 5432/tcp)
+  [[ "$binding" =~ ^127[.]0[.]0[.]1:[0-9]+$ ]]
+  local_db="postgresql://postgres:${password}@${binding}/vico_forum_test"
+  DATABASE_URL="$local_db" pnpm db:migrate
 
-export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=\
-'postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test'
-export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE=\
-'postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test'
-pnpm build
-pnpm exec vite preview --host 127.0.0.1 --port 4173 \
-  > /tmp/vico-preview.log 2>&1 &
-preview_pid=$!
-trap 'kill "$preview_pid" 2>/dev/null || true; docker stop vico-forum-postgres' EXIT
-./scripts/smoke-workers.sh http://127.0.0.1:4173
+  export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$local_db"
+  export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE="$local_db"
+  pnpm build
+  pnpm exec vite preview --host 127.0.0.1 --port 4173
+)
 ```
 
-`pnpm db:test` нельзя запускать против Neon: test suite намеренно destructive и принимает
-только local DB с именем `_test`.
+Этот пример запускает локальный preview; он не выполняет проверку данных или приёмку. Используйте только изолированную локальную базу, не Neon.
 
 Official reference:
 
@@ -457,12 +462,14 @@ https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 Repository содержит отдельный manual workflow `.github/workflows/production-worker-rollout.yml`
 для Stage 6 runtime rollout без возврата к постоянному Git Builds auto-deploy.
 
-Preparation contract:
+После вливания #443 workflow технически блокируется до доступа к Cloudflare (**HOLD до Stage 6**). До #443 сохраняется прежняя реализация и требуется отдельный явный допуск владельца. Для снятия блокировки на Stage 6 следует вместе восстановить PostgreSQL runtime verification и проверки точной версии до и после переключения трафика.
+
+Требования к восстановленному процессу:
 
 - только `workflow_dispatch` на exact `main` SHA с explicit upload confirmation;
 - protected Environment `production-worker` передаёт Cloudflare account/token и четыре auth
   values; secret values не логируются и не сохраняются как artifacts;
-- до Cloudflare access выполняются accepted live migration→runtime evidence check для `0020`,
+- до Cloudflare access выполняются accepted live migration→runtime evidence check для точной целевой схемы (исторический минимум записан в evidence),
   disposable PostgreSQL contract, build и local split-Hyperdrive Workers smoke;
 - pinned repository Wrangler `4.130.0` выполняет `versions upload`, то есть создаёт version
   без production traffic promotion;
@@ -600,8 +607,9 @@ Hyperdrive path в pre-release production candidate.
    прекратил/cancelled backend statement.
 
 Diagnostic harness проверял `pg → Hyperdrive → PostgreSQL` infrastructure semantics, но не
-исполнял deployed application request-local circuit breaker. Application circuit-breaker
-behavior остаётся покрыт repository tests.
+исполнял deployed application request-local circuit breaker. До #443 поведение circuit breaker
+проверяет прежний repository suite; после #443 эти автоматизированные проверки архивированы
+до Stage 6. Исторический результат не засчитывается для нового head.
 
 Этого acceptance достаточно как evidence существующего localization foundation. Повторять
 его для обычных Stage 4 forum PR не нужно. Повторная real Hyperdrive calibration требуется,

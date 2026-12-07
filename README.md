@@ -44,7 +44,8 @@ pnpm install --frozen-lockfile
 pnpm dev
 pnpm lint
 pnpm typecheck
-pnpm test
 pnpm build
 pnpm preview
 ```
+
+До вливания #443 старый unit-набор можно запустить командой `pnpm test` по действующим правилам CI. После вливания #443 старые автоматизированные тесты отключаются. Они сохранены в [архиве #442](https://github.com/iliya1947/vico-forum/tree/c705828e8db86f118f884cad2ffecb3465c4ab0a/archive/ci-before-stage-6); новые сценарии готовятся на Stage 6.

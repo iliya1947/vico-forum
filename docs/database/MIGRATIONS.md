@@ -16,9 +16,8 @@
 - PostgreSQL schema changes коммитятся как reviewed forward SQL в `drizzle/` и применяются
   через Drizzle migration history. Production schema changes не используют `drizzle-kit push`.
 - `pnpm db:check` проверяет migration metadata.
-- `pnpm db:test` воспроизводит полную migration history на disposable PostgreSQL 17 и может
-  выполняться только против локальной test DB, имя которой заканчивается на `_test`.
-- Pull-request CI защищает accepted migration history и проверяет current schema/tests.
+- После вливания #443 старый интеграционный набор PostgreSQL отключается; он архивирован в PR #442 и исходном снимке `a990bff`; новый прогон готовится на Stage 6.
+- Pull-request CI защищает accepted migration history и проверяет метаданные и соответствие текущей схемы.
 - Во время active pre-release feature-разработки новая migration может быть merged вместе с
   runtime/domain code, если change не выкатывается автоматически во внешний runtime и local/CI
   проверки доказывают согласованность schema + code.
@@ -41,8 +40,9 @@ PR CI отклоняет:
 - non-monotonic/duplicate appended journal entries;
 - новый SQL без matching journal entry и наоборот.
 
-`drizzle-kit check` и clean-database integration suite остаются отдельными проверками:
-history guard защищает прошлое, а Drizzle/tests проверяют текущую итоговую schema.
+`drizzle-kit check` и schema parity остаются техническими проверками текущих метаданных;
+history guard защищает принятую историю. После #443 прежний clean-database integration suite
+архивирован до Stage 6 и не считается выполненным на новом head.
 
 ## External schema-dependent rollout
 
@@ -130,7 +130,9 @@ Prepared Stage 6 Worker rollout workflow
 `.github/workflows/production-worker-rollout.yml` consumes the existing migration→runtime
 evidence boundary before any Cloudflare Environment access or Worker version upload.
 
-For an authorized exact-main rollout it executes
+After #443 is merged, Worker rollout stops before Cloudflare access. Before #443, the existing protected workflow and separate owner-approval boundary remain in place. Stage 6 must restore the PostgreSQL runtime and exact-version pre/post-traffic verification before the new hold can be removed. Migration evidence is retained and does not replace these checks.
+
+For an authorized exact-main rollout the workflow checks evidence with
 `.github/scripts/verify-runtime-migration-evidence.mjs`, so the successful production migration
 run, exact migration SHA/journal hash and required `0020_translation_generation_permission`
 coverage must still be valid and ancestral to the exact runtime revision. Failure stops before
@@ -146,7 +148,7 @@ Target-environment verifier проверяет стабильные invariants, 
 
 - PostgreSQL 17 и UTF-8;
 - phase-aware migration ledger contract: exact `created_at + Drizzle SHA-256 hash` known-applied prefix до write и exact complete history после write;
-- repository-owned full target structural manifest для `0000`–`0020`, включая column defaults и correctness-critical triggers/functions, проверяемый CI против clean PostgreSQL 17;
+- repository-owned full target structural manifest для `0000`–`0020`, включая column defaults и correctness-critical triggers/functions, который сверяется target-environment verifier; новый локальный прогон на чистом PostgreSQL 17 готовится на Stage 6;
 - отсутствие persistent bootstrap/reserved locale rows (`en`, `api`, `assets`);
 - отсутствие persistent canonical-English UI translation rows;
 - current connection role, application owner и configured runtime role attributes/memberships;
@@ -188,11 +190,10 @@ Production role names environment-specific и не hard-code-ятся в migrati
 
 Runtime privilege acceptance отделена от production migration workflow:
 
-1. PR CI проверяет named capability contract и relation-provisioning unit tests;
-2. disposable PostgreSQL 17 получает exact proposed grants, выполняет representative positive
-   queries/row-locks плюс negative cross-domain, DELETE и DDL probes и отдельно моделирует
-   production split authority: database owner создаёт prerequisites, а exact object owner
-   `vico_forum_migrator` выполняет relation-grant transaction;
+1. До #443 PR CI проверяет named capability contract и relation-provisioning unit tests.
+   После #443 этот набор не запускается; его замена относится к Stage 6;
+2. До #443 прогон PostgreSQL 17 проверяет proposed grants и split authority. После #443
+   исторический результат этого прогона не является доказательством для нового head;
 3. external owner phase остаётся отдельной явно разрешаемой operation: passwordless
    `PASSWORD NULL` фиксируется как command/evidence invariant, потому что migrator не имеет и не
    должен получать доступ к password verifier catalogs;
@@ -257,9 +258,10 @@ target migration workflow run
 - SHA-256 Drizzle journal;
 - newest migration tag, от которой зависит внешний runtime rollout.
 
-Обычный pull-request CI проверяет repository-local migration history и unit/static evidence
-contract, но не обращается к GitHub Actions API и не требует актуальный external migration
-workflow run.
+Обычный pull-request CI проверяет repository-local migration history и метаданные.
+До #443 выполняется прежний unit-набор evidence contract, после #443 он архивирован до Stage 6. PR CI не требует
+external migration workflow run; проверка GitHub Actions evidence остаётся на границе
+реальной выкладки.
 
 Live verification workflow identity, `main`, successful completion, ancestry и journal coverage
 обязательна на границе фактического **external schema-dependent runtime rollout**.

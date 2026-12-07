@@ -693,8 +693,14 @@ Remaining work:
 
 ### 7. Product acceptance and closeout
 
-- Run the complete automated repository checks.
-- Perform and record the browser matrix below against representative populated data.
+- Run the retained technical CI on the exact PR head: lint, typecheck, application and preview
+  builds, migration history, metadata and schema parity. Until #443 is merged, the existing CI and test
+  gates remain in effect. After #443, the archived automated test suites are not a closeout
+  gate and will be replaced in Stage 6.
+- Perform and record the entire browser matrix below against representative populated data on
+  an isolated Worker/runtime. The matrix may be performed manually; static Pages or green
+  technical CI do not satisfy it. If a required case or runtime is unavailable, record it as
+  unverified and keep closeout on HOLD.
 - Re-run the whole acceptance matrix after confirmed fixes, update `PROJECT_STATE.md` only with
   results actually obtained, and leave Stage 6 infrastructure gates paused until the owner resumes
   them explicitly.
@@ -731,8 +737,9 @@ The task is complete only when:
   inaccessible controls or direction errors;
 - guest, user and manager experiences are visually and functionally accepted on representative
   populated data;
-- existing forum, authorization, localization and translation behavior remains covered and the
-  full required CI suite passes;
+- existing forum, authorization, localization and translation behavior is covered by the
+  recorded real-browser acceptance and independent review, and the retained technical CI passes
+  on the exact PR head;
 - browser evidence and remaining non-blocking limitations are recorded truthfully;
 - the lightweight Pages preview exposes representative visual progress without being cited as
   evidence for SSR/auth/database/permission/translation-runtime acceptance;

@@ -30,8 +30,12 @@ feature PR**.
    используемой версии.
 3. Все внешние/пользовательские данные валидировать runtime на соответствующей границе;
    authz для защищённых операций проверяется на сервере.
-4. В CI постоянно выполнять `lint`, `typecheck`, `test`, `build`; schema changes дополнительно
-   проходят migration metadata и disposable PostgreSQL integration checks.
+4. Доступные технические проверки CI — `lint`, `typecheck`, `build`, история и метаданные
+   миграций. До вливания #443 действующие CI/test gates сохраняются. После него прежние `test`, disposable PostgreSQL suites и browser
+   automation сняты до Stage 6. Это не отменяет проверки сценариев: для текущего UI/UX closeout
+   обязательны полный реальный browser matrix и независимая проверка по [UI/UX pass](docs/UI_UX_PASS.md).
+   Изменения схемы, требующие доказательства runtime-совместимости, проверяются отдельно
+   на изолированной базе либо остаются с зафиксированным непройденным блокером.
 5. До pre-release обычная feature-разработка не обязана применять новые migrations в Neon,
    выполнять deployed Hyperdrive smoke или настраивать production OAuth/provider resources,
    если задача полноценно проверяется локально и в CI.
