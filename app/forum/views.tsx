@@ -3283,6 +3283,7 @@ export function TopicView({
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
+                  clipboardTargetKey={activeReplyTargetPostId}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}

@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "schema": "public",
   "targetMigration": "0078_auth_registration_challenge_observation",
   "tables": {
@@ -392,6 +392,7 @@
           "columns": [
             {
               "name": null,
+              "expressionSha256": "05fd6a0e6c0f3379010b8bbc256c78731b62ae5550ff6788cda5d521f1b5d571",
               "nulls": "last",
               "order": "asc"
             },
