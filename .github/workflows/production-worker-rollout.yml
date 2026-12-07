@@ -234,9 +234,9 @@ jobs:
           {
             echo "## Production Worker version prepared"
             echo
-            echo "- exact SHA: `$GITHUB_SHA`"
-            echo "- version: `$VERSION_ID`"
-            echo "- Version URL: `$VERSION_URL`"
+            printf -- '- exact SHA: `%s`\n' "$GITHUB_SHA"
+            printf -- '- version: `%s`\n' "$VERSION_ID"
+            printf -- '- Version URL: `%s`\n' "$VERSION_URL"
             echo "- production traffic: unchanged"
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Require Stage 6 post-promotion verification before changing traffic
@@ -291,8 +291,8 @@ jobs:
           {
             echo "## Production Worker rollout"
             echo
-            echo "- exact SHA: `$GITHUB_SHA`"
-            echo "- active version: `$VERSION_ID` at 100%"
-            echo "- rollback baseline: `$BASELINE_VERSION_ID`"
+            printf -- '- exact SHA: `%s`\n' "$GITHUB_SHA"
+            printf -- '- active version: `%s` at 100%%\n' "$VERSION_ID"
+            printf -- '- rollback baseline: `%s`\n' "$BASELINE_VERSION_ID"
             echo "- interactive Google sign-in/session/logout smoke: still required by operator"
           } >> "$GITHUB_STEP_SUMMARY"
