@@ -5,7 +5,7 @@ on:
     branches:
       - main
     paths:
-      - ".github/workflows/manual-pr-test-controls.yml"
+      - ".github/workflows/manual-pr-CI-controls.yml"
   pull_request:
     types:
       - labeled
@@ -21,21 +21,20 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Ensure agent test-control labels
+      - name: Ensure agent CI-control labels
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           gh label create "run:ci" --repo "$GH_REPO" --color "0E8A16" --description "Agent-triggered main CI" --force
-          gh label create "run:acceptance" --repo "$GH_REPO" --color "5319E7" --description "Agent-triggered relevant acceptance checks" --force
 
   consume-label:
     if: >-
       github.event_name == 'pull_request' &&
-      (github.event.label.name == 'run:ci' || github.event.label.name == 'run:acceptance')
+      github.event.label.name == 'run:ci'
     runs-on: ubuntu-latest
     steps:
-      - name: Remove consumed test-control label
+      - name: Remove consumed CI-control label
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

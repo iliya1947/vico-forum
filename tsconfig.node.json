@@ -2,12 +2,9 @@
   "extends": "./tsconfig.json",
   "include": [
     "db/**/*.ts",
-    "tests/database/**/*.ts",
     "drizzle.config.ts",
     "react-router.config.ts",
     "vite.config.ts",
-    "vitest.config.ts",
-    "vitest.database.config.ts",
     "app/auth/auth.server.ts",
     "app/auth/session-write-guard.ts",
     "app/auth/lifecycle-transaction.server.ts",

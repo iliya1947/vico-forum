@@ -280,22 +280,11 @@ Package 7 добавляет integration/closeout coverage без новых dom
 
 ## CI и migration state
 
-При запуске на PR основной CI проверяет repository/local correctness без production rollout. PR CI и browser/connected acceptance запускаются агентом по требованию через одноразовые labels `run:ci` и `run:acceptance`; открытие PR и изменение его head не запускают эти проверки автоматически.
+PR CI запускается по одноразовой метке `run:ci` или через exact-head dispatch. Доступны lint, TypeScript, production и preview builds, проверка истории уже принятых миграций и проверка Drizzle metadata/parity. Открытие PR и изменение head не запускают основной CI автоматически.
 
-Основной CI проверяет:
+Старые unit, DB, browser и connected acceptance проверки сняты до Stage 6. Архив доступен в [PR #442](https://github.com/iliya1947/vico-forum/pull/442) и в исходном снимке `a990bff`. Production Worker rollout остаётся заблокирован до замены проверки PostgreSQL runtime contract на Stage 6.
 
-- accepted migration history и Drizzle metadata;
-- lint и typecheck;
-- application/unit/route tests;
-- production/preview builds;
-- clean PostgreSQL 17 migration/integration suite;
-- full-schema manifest parity;
-- runtime privilege/provisioning boundaries;
-- Workers build и local Hyperdrive smoke, включая authenticated Complaints HTTP flow в disposable test database.
-
-Accepted migrations в `main` не переписываются; correction выполняется новой forward migration.
-
-Обычный PR CI не выполняет live production migration/runtime acceptance.
+Accepted migrations в `main` не переписываются; correction выполняется новой forward migration. PR CI не выполняет live production migration/runtime acceptance.
 
 ## External / deployed state
 
