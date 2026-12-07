@@ -17,8 +17,8 @@ docs/ADMIN_PANEL.md	3	Status and source-of-truth boundary	OPEN	Индекс ср
 docs/ADMIN_PANEL.md	64	Outgoing administration address boundary	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
 docs/ADMIN_PANEL.md	77	Product model and boundaries	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
 docs/ADMIN_PANEL.md	140	Implemented category/section browsing (AP-06)	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
-docs/ADMIN_PANEL.md	179	Управление структурой и перенос тем (Task 6)	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
-docs/ADMIN_PANEL.md	247	Управление структурой и перенос тем (Task 6) / Structural History	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
+docs/ADMIN_PANEL.md	179	Управление структурой и перенос тем (Task 6)	PARTIAL	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком. AD.Struct.07, AD.Rename.04, AD.Move.03: живой перенос, переименование и no-op; M03/M04/M19 открыты на исправление; непроверенные формы отдельны.
+docs/ADMIN_PANEL.md	247	Управление структурой и перенос тем (Task 6) / Structural History	PARTIAL	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком. AD.Struct.07, AD.Rename.04, AD.Move.03: History на подтверждённых действиях; остальная история структуры и различия ролей открыты.
 docs/ADMIN_PANEL.md	269	Topic detail and message actions (AP-07)	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
 docs/ADMIN_PANEL.md	323	Authorization and admission matrix	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
 docs/ADMIN_PANEL.md	363	Authorization and admission matrix / Object/action matrix	OPEN	Индекс среза: CHECKS.tsv, AD.*. Раздел не закрыт целиком.
@@ -48,8 +48,8 @@ docs/EDITOR.md	105	3. Форматирование и панели инстру�
 docs/EDITOR.md	116	3. Форматирование и панели инструментов / Diff — согласовано владельцем (пункт №3.2, 2026-10-10)	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
 docs/EDITOR.md	123	3. Форматирование и панели инструментов / Таблицы — согласовано владельцем (пункт №3.3, 2026-10-10)	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
 docs/EDITOR.md	134	3. Форматирование и панели инструментов / Спойлеры — согласовано владельцем (пункт №3.4, 2026-10-10)	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
-docs/EDITOR.md	144	4. Предпросмотр, цитаты, ответы	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
-docs/EDITOR.md	159	5. Состояние открытого редактора	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
+docs/EDITOR.md	144	4. Предпросмотр, цитаты, ответы	PARTIAL	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком. C04, ATTR+Preview: узкие наблюдения и подтверждённый defect; редактор/цитаты не приняты целиком.
+docs/EDITOR.md	159	5. Состояние открытого редактора	PARTIAL	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком. AD.Move.03, AD.Close.02–03: открытые сообщения редактора подтверждены в отдельных однодокументных цепочках; Help locale, вложения и другие виды переходов открыты.
 docs/EDITOR.md	203	5. Состояние открытого редактора / Возможные будущие функции	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
 docs/EDITOR.md	210	6. Вложения и изображения	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
 docs/EDITOR.md	224	6. Вложения и изображения / Загрузка вложений — согласовано владельцем (пункт №4.1, 2026-10-10)	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
@@ -72,11 +72,11 @@ docs/EDITOR.md	378	11. Клавиатура и мобильные устройс
 docs/EDITOR.md	389	11. Клавиатура и мобильные устройства / Адаптивность	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
 docs/EDITOR.md	399	Границы реализации и проверки	OPEN	Индекс среза: CHECKS.tsv, ED-*. Раздел не закрыт целиком.
 docs/SETTINGS.md	3	Status and source-of-truth boundaries	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
-docs/SETTINGS.md	17	Five surfaces and current access	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
+docs/SETTINGS.md	17	Five surfaces and current access	PARTIAL	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком. SET-04: общие настройки из шапки и Admin, browser Back; остальная матрица поверхностей открыта.
 docs/SETTINGS.md	38	Forum & roles: authorization management (SET-01 + SET-02)	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
 docs/SETTINGS.md	61	Independent new-registration policy (SET-02)	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
 docs/SETTINGS.md	89	Authoritative Better Auth admission	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
-docs/SETTINGS.md	141	User preferences (SET-03)	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
+docs/SETTINGS.md	141	User preferences (SET-03)	PARTIAL	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком. SET-27/33: браузерная синхронизация темы/кода, denial темы; соседние варианты и отдельные настройки открыты.
 docs/SETTINGS.md	187	Administrator preferences (SET-04)	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
 docs/SETTINGS.md	236	Authentication lifecycle and Account & security (SET-05)	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
 docs/SETTINGS.md	355	Privacy: public online visibility (SET-06)	OPEN	Индекс среза: CHECKS.tsv, SET-*. Раздел не закрыт целиком.
@@ -115,7 +115,7 @@ docs/UI_UX_PASS.md	281	Owner-approved target UI contract / Unfinished-function p
 docs/UI_UX_PASS.md	294	Delivery plan	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
 docs/UI_UX_PASS.md	296	Delivery plan / 1. Reproducible visual baseline — preview foundation merged	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
 docs/UI_UX_PASS.md	304	Delivery plan / 2. Foundations, shell and approved homepage frame — owner visual acceptance complete	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
-docs/UI_UX_PASS.md	325	Delivery plan / 3. Forum discovery beyond the homepage	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
+docs/UI_UX_PASS.md	325	Delivery plan / 3. Forum discovery beyond the homepage	PARTIAL	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком. UX-B09/B11/B12/B21/B22: отдельные публичные переходы и границы, C09; весь объём discovery не закрыт.
 docs/UI_UX_PASS.md	543	Delivery plan / 4. Topics, messages and participation	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
 docs/UI_UX_PASS.md	602	Delivery plan / 5. Auth, administration and system states	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
 docs/UI_UX_PASS.md	652	Delivery plan / 6. Responsive, bidirectional and accessibility hardening	OPEN	Индекс среза: CHECKS.tsv, UX-*. Раздел не закрыт целиком.
@@ -177,8 +177,8 @@ docs/moderation/COMPLAINTS.md	9	Domain and boundaries	OPEN	Индекс срез
 docs/moderation/COMPLAINTS.md	32	Reported target and evidence	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	60	Validation and grouping	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	106	Open Queue and triage (Package 3)	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
-docs/moderation/COMPLAINTS.md	189	Full Case review, notes and initial Decision (Package 4)	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
-docs/moderation/COMPLAINTS.md	237	Resolved History and notifications (Package 5)	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
+docs/moderation/COMPLAINTS.md	189	Full Case review, notes and initial Decision (Package 4)	PARTIAL	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком. M-C20: двухвкладочный исход с heartbeat/409; остальной жизненный цикл жалобы открыт.
+docs/moderation/COMPLAINTS.md	237	Resolved History and notifications (Package 5)	PARTIAL	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком. M-C20 и REVIEW X04/A03, независимый readback; специальные ветки списка и History остаются.
 docs/moderation/COMPLAINTS.md	301	Transactions and replay	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	325	Permissions and projections	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	367	Appeals: Package 6 workflow and policy	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
