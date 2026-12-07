@@ -1,0 +1,250 @@
+Документ	Строка	Раздел для разбора	Статус	Критерии, сценарии, доказательства
+PROJECT.md	3	Проект	OPEN	
+PROJECT.md	9	Для кого	OPEN	
+PROJECT.md	18	Продуктовые принципы	OPEN	
+PROJECT.md	28	Подписка на темы (Watch)	OPEN	
+PROJECT.md	45	Закладки тем (Bookmarks)	OPEN	
+PROJECT.md	72	Персональные фильтры (Mute/Block)	OPEN	
+PROJECT.md	98	Модерация видимости опубликованного контента (Hide/Restore)	OPEN	
+PROJECT.md	130	Управление структурой форума и перенос тем	OPEN	
+PROJECT.md	164	Авторизация и права доступа	OPEN	
+PROJECT.md	248	Техническая основа	OPEN	
+PROJECT.md	258	Мультиязычность и переводы	OPEN	
+PROJECT.md	284	Принцип разработки	OPEN	
+PROJECT.md	301	Редактор сообщений	OPEN	
+PROJECT.md	305	Разработка	OPEN	
+docs/ADMIN_PANEL.md	3	Status and source-of-truth boundary	OPEN	
+docs/ADMIN_PANEL.md	64	Outgoing administration address boundary	OPEN	
+docs/ADMIN_PANEL.md	77	Product model and boundaries	OPEN	
+docs/ADMIN_PANEL.md	140	Implemented category/section browsing (AP-06)	OPEN	
+docs/ADMIN_PANEL.md	179	Управление структурой и перенос тем (Task 6)	OPEN	
+docs/ADMIN_PANEL.md	247	Управление структурой и перенос тем (Task 6) / Structural History	OPEN	
+docs/ADMIN_PANEL.md	269	Topic detail and message actions (AP-07)	OPEN	
+docs/ADMIN_PANEL.md	323	Authorization and admission matrix	OPEN	
+docs/ADMIN_PANEL.md	363	Authorization and admission matrix / Object/action matrix	OPEN	
+docs/ADMIN_PANEL.md	396	Overview foundation (AP-02)	OPEN	
+docs/ADMIN_PANEL.md	421	History implementation (AP-03)	OPEN	
+docs/ADMIN_PANEL.md	462	Roles & permissions composition (AP-04)	OPEN	
+docs/ADMIN_PANEL.md	504	Shared Quick actions contract	OPEN	
+docs/ADMIN_PANEL.md	549	Significant administrative actions and reasons	OPEN	
+docs/ADMIN_PANEL.md	630	Topic closure and reopening (AP-08)	OPEN	
+docs/ADMIN_PANEL.md	695	Moderation visibility: topic/post Hide/Restore	OPEN	
+docs/ADMIN_PANEL.md	746	Users index, canonical profile and existing authorization controls (AP-09 / SA-03)	OPEN	
+docs/ADMIN_PANEL.md	800	User administrative measures and appeals (AP-10)	OPEN	
+docs/ADMIN_PANEL.md	938	Integration closeout (AP-11)	OPEN	
+docs/ADMIN_PANEL.md	960	Delivery and acceptance	OPEN	
+docs/EDITOR.md	9	1. Назначение и исходная основа	OPEN	
+docs/EDITOR.md	16	2. Два режима одного редактора	OPEN	
+docs/EDITOR.md	18	2. Два режима одного редактора / Простой	OPEN	
+docs/EDITOR.md	25	2. Два режима одного редактора / Расширенный	OPEN	
+docs/EDITOR.md	31	2. Два режима одного редактора / Общее поведение — согласовано владельцем (пункт №1, 2026-10-10)	OPEN	
+docs/EDITOR.md	45	3. Форматирование и панели инструментов	OPEN	
+docs/EDITOR.md	47	3. Форматирование и панели инструментов / Компоновка desktop — уточнения владельца 2026-10-10	OPEN	
+docs/EDITOR.md	57	3. Форматирование и панели инструментов / Переключение представлений — согласовано владельцем (пункт №3.5, 2026-10-11)	OPEN	
+docs/EDITOR.md	64	3. Форматирование и панели инструментов / Меню дополнительных инструментов «•••» — согласовано владельцем (пункт №3.6, 2026-10-11)	OPEN	
+docs/EDITOR.md	73	3. Форматирование и панели инструментов / Инструменты Простого режима	OPEN	
+docs/EDITOR.md	88	3. Форматирование и панели инструментов / Инструменты Расширенного режима	OPEN	
+docs/EDITOR.md	105	3. Форматирование и панели инструментов / Блоки программного кода — согласовано владельцем (пункт №3.1, 2026-10-10)	OPEN	
+docs/EDITOR.md	116	3. Форматирование и панели инструментов / Diff — согласовано владельцем (пункт №3.2, 2026-10-10)	OPEN	
+docs/EDITOR.md	123	3. Форматирование и панели инструментов / Таблицы — согласовано владельцем (пункт №3.3, 2026-10-10)	OPEN	
+docs/EDITOR.md	134	3. Форматирование и панели инструментов / Спойлеры — согласовано владельцем (пункт №3.4, 2026-10-10)	OPEN	
+docs/EDITOR.md	144	4. Предпросмотр, цитаты, ответы	OPEN	
+docs/EDITOR.md	159	5. Состояние открытого редактора	OPEN	
+docs/EDITOR.md	203	5. Состояние открытого редактора / Возможные будущие функции	OPEN	
+docs/EDITOR.md	210	6. Вложения и изображения	OPEN	
+docs/EDITOR.md	224	6. Вложения и изображения / Загрузка вложений — согласовано владельцем (пункт №4.1, 2026-10-10)	OPEN	
+docs/EDITOR.md	233	6. Вложения и изображения / Доступ и удаление вложений — согласовано владельцем (пункт №4.2, 2026-10-10)	OPEN	
+docs/EDITOR.md	243	6. Вложения и изображения / Хранилище и размер — согласовано владельцем (пункт №4.3, 2026-10-10)	OPEN	
+docs/EDITOR.md	252	6. Вложения и изображения / Безопасность файлов и готовность к антивирусу — согласовано владельцем (пункт №4.4, 2026-10-10)	OPEN	
+docs/EDITOR.md	266	6. Вложения и изображения / Системные сигналы о подозрительных вложениях — согласовано владельцем (дополнение к пункту №4.4, 2026-10-10)	OPEN	
+docs/EDITOR.md	276	7. Упоминания и уведомления	OPEN	
+docs/EDITOR.md	286	7. Упоминания и уведомления / Упоминания при редактировании опубликованного сообщения — согласовано владельцем (пункт №7.1, 2026-10-10)	OPEN	
+docs/EDITOR.md	294	8. Публикация, ошибки и редактирование	OPEN	
+docs/EDITOR.md	296	8. Публикация, ошибки и редактирование / Публикация	OPEN	
+docs/EDITOR.md	305	8. Публикация, ошибки и редактирование / Публикация без текста — согласовано владельцем (пункт №8.1, 2026-10-10)	OPEN	
+docs/EDITOR.md	311	8. Публикация, ошибки и редактирование / Редактирование опубликованных сообщений	OPEN	
+docs/EDITOR.md	322	9. Языки, направление, орфография	OPEN	
+docs/EDITOR.md	331	9. Языки, направление, орфография / Проверка орфографии: принято поэтапное решение	OPEN	
+docs/EDITOR.md	340	9. Языки, направление, орфография / Локальные настройки редактора — согласовано владельцем (пункт №9.1, 2026-10-10)	OPEN	
+docs/EDITOR.md	348	10. Вставка содержимого из других приложений	OPEN	
+docs/EDITOR.md	376	11. Клавиатура и мобильные устройства	OPEN	
+docs/EDITOR.md	378	11. Клавиатура и мобильные устройства / Горячие клавиши	OPEN	
+docs/EDITOR.md	389	11. Клавиатура и мобильные устройства / Адаптивность	OPEN	
+docs/EDITOR.md	399	Границы реализации и проверки	OPEN	
+docs/SETTINGS.md	3	Status and source-of-truth boundaries	OPEN	
+docs/SETTINGS.md	17	Five surfaces and current access	OPEN	
+docs/SETTINGS.md	38	Forum & roles: authorization management (SET-01 + SET-02)	OPEN	
+docs/SETTINGS.md	61	Independent new-registration policy (SET-02)	OPEN	
+docs/SETTINGS.md	89	Authoritative Better Auth admission	OPEN	
+docs/SETTINGS.md	141	User preferences (SET-03)	OPEN	
+docs/SETTINGS.md	187	Administrator preferences (SET-04)	OPEN	
+docs/SETTINGS.md	236	Authentication lifecycle and Account & security (SET-05)	OPEN	
+docs/SETTINGS.md	355	Privacy: public online visibility (SET-06)	OPEN	
+docs/SETTINGS.md	433	Verification boundary	OPEN	
+docs/SUPER_ADMIN.md	3	Scope and delivery status	OPEN	
+docs/SUPER_ADMIN.md	23	Authority and separation of concerns	OPEN	
+docs/SUPER_ADMIN.md	31	Outgoing address routing boundary	OPEN	
+docs/SUPER_ADMIN.md	48	Approved information architecture	OPEN	
+docs/SUPER_ADMIN.md	80	SA-01 — implemented System Monitoring and event foundation	OPEN	
+docs/SUPER_ADMIN.md	82	SA-01 — implemented System Monitoring and event foundation / Current state and Overview	OPEN	
+docs/SUPER_ADMIN.md	96	SA-01 — implemented System Monitoring and event foundation / Adjacent History and global Event log	OPEN	
+docs/SUPER_ADMIN.md	104	SA-01 — implemented System Monitoring and event foundation / Storage, retention and safety	OPEN	
+docs/SUPER_ADMIN.md	112	SA-02 — implemented Accounts & authentication + Security Monitoring	OPEN	
+docs/SUPER_ADMIN.md	114	SA-02 — implemented Accounts & authentication + Security Monitoring / Current state and Overview	OPEN	
+docs/SUPER_ADMIN.md	130	SA-02 — implemented Accounts & authentication + Security Monitoring / Exact auth facts and bounded attempt telemetry	OPEN	
+docs/SUPER_ADMIN.md	157	SA-02 — implemented Accounts & authentication + Security Monitoring / Adjacent History and global Event log	OPEN	
+docs/SUPER_ADMIN.md	175	SA-03 — implemented canonical unified user profile	OPEN	
+docs/SUPER_ADMIN.md	221	SA-04 — implemented AccountState foundation and enforcement	OPEN	
+docs/SUPER_ADMIN.md	276	SA-05 — implemented canonical Owner account deactivation	OPEN	
+docs/SUPER_ADMIN.md	307	SA-06 — implemented native Forum, Administration, Moderation and Notifications	OPEN	
+docs/SUPER_ADMIN.md	340	SA-07 — implemented Background, Localization, Files, Data and Integrations	OPEN	
+docs/SUPER_ADMIN.md	376	SA-08 — implemented complete Overview and closed History controls	OPEN	
+docs/SUPER_ADMIN.md	411	Infrastructure and acceptance boundary	OPEN	
+docs/UI_UX_PASS.md	3	Status and purpose	OPEN	
+docs/UI_UX_PASS.md	17	MVP-first acceptance priority (owner decision, 2026-10-10)	OPEN	
+docs/UI_UX_PASS.md	26	Email/password registration and authentication lifecycle (MVP contract updated)	OPEN	
+docs/UI_UX_PASS.md	46	GitHub Pages visual progress preview	OPEN	
+docs/UI_UX_PASS.md	64	Source-of-truth boundaries	OPEN	
+docs/UI_UX_PASS.md	113	Baseline findings	OPEN	
+docs/UI_UX_PASS.md	142	Design direction	OPEN	
+docs/UI_UX_PASS.md	164	Owner-approved target UI contract	OPEN	
+docs/UI_UX_PASS.md	166	Owner-approved target UI contract / Visual foundation and theme	OPEN	
+docs/UI_UX_PASS.md	185	Owner-approved target UI contract / Homepage contract	OPEN	
+docs/UI_UX_PASS.md	242	Owner-approved target UI contract / Topic, message and authoring target	OPEN	
+docs/UI_UX_PASS.md	281	Owner-approved target UI contract / Unfinished-function pre-release behavior	OPEN	
+docs/UI_UX_PASS.md	294	Delivery plan	OPEN	
+docs/UI_UX_PASS.md	296	Delivery plan / 1. Reproducible visual baseline — preview foundation merged	OPEN	
+docs/UI_UX_PASS.md	304	Delivery plan / 2. Foundations, shell and approved homepage frame — owner visual acceptance complete	OPEN	
+docs/UI_UX_PASS.md	325	Delivery plan / 3. Forum discovery beyond the homepage	OPEN	
+docs/UI_UX_PASS.md	543	Delivery plan / 4. Topics, messages and participation	OPEN	
+docs/UI_UX_PASS.md	602	Delivery plan / 5. Auth, administration and system states	OPEN	
+docs/UI_UX_PASS.md	652	Delivery plan / 6. Responsive, bidirectional and accessibility hardening	OPEN	
+docs/UI_UX_PASS.md	694	Delivery plan / 7. Product acceptance and closeout	OPEN	
+docs/UI_UX_PASS.md	702	Required browser acceptance matrix	OPEN	
+docs/UI_UX_PASS.md	724	Definition of done	OPEN	
+docs/auth/AUTHORIZATION.md	3	Назначение	OPEN	
+docs/auth/AUTHORIZATION.md	16	Базовая модель	OPEN	
+docs/auth/AUTHORIZATION.md	32	Server-bound Owner authority (redesign Stage 2)	OPEN	
+docs/auth/AUTHORIZATION.md	57	Server-bound Owner authority (redesign Stage 2) / Единственный Owner — bootstrap identity	OPEN	
+docs/auth/AUTHORIZATION.md	77	Permission catalog	OPEN	
+docs/auth/AUTHORIZATION.md	215	Initial role defaults	OPEN	
+docs/auth/AUTHORIZATION.md	220	Initial role defaults / `user`	OPEN	
+docs/auth/AUTHORIZATION.md	232	Initial role defaults / `moderator`	OPEN	
+docs/auth/AUTHORIZATION.md	256	Initial role defaults / `admin`	OPEN	
+docs/auth/AUTHORIZATION.md	332	Per-user overrides	OPEN	
+docs/auth/AUTHORIZATION.md	350	Persistence contract	OPEN	
+docs/auth/AUTHORIZATION.md	366	Runtime resolution	OPEN	
+docs/auth/AUTHORIZATION.md	386	Failure semantics	OPEN	
+docs/auth/AUTHORIZATION.md	414	Authorization management UI	OPEN	
+docs/auth/AUTHORIZATION.md	447	Authorization mutation serialization	OPEN	
+docs/auth/AUTHORIZATION.md	471	Better Auth boundary	OPEN	
+docs/auth/AUTHORIZATION.md	482	Better Auth boundary / Local email and Google linking	OPEN	
+docs/auth/AUTHORIZATION.md	501	Better Auth boundary / Own authentication lifecycle and authorization isolation	OPEN	
+docs/auth/AUTHORIZATION.md	524	Better Auth boundary / Session and stale editor failures	OPEN	
+docs/auth/AUTHORIZATION.md	538	Stage 4E2 scope	OPEN	
+docs/database/HYPERDRIVE.md	3	Назначение	OPEN	
+docs/database/HYPERDRIVE.md	12	Current localization capability boundary	OPEN	
+docs/database/HYPERDRIVE.md	35	Stage 6 reviewed web capability contract	OPEN	
+docs/database/HYPERDRIVE.md	148	Stage 6 reviewed web capability contract / One-time web credential bootstrap preparation	OPEN	
+docs/database/HYPERDRIVE.md	206	Stage 6 reviewed web capability contract / Web credential failure diagnostics	OPEN	
+docs/database/HYPERDRIVE.md	240	Stage 6 reviewed web capability contract / Production web credential recovery preparation	OPEN	
+docs/database/HYPERDRIVE.md	288	Stage 6 reviewed web capability contract / Validated-input recovery v2 preparation	OPEN	
+docs/database/HYPERDRIVE.md	345	Accepted web credential and unbound Hyperdrive — 2026-09-28	OPEN	
+docs/database/HYPERDRIVE.md	376	Development path	OPEN	
+docs/database/HYPERDRIVE.md	434	External deployment policy	OPEN	
+docs/database/HYPERDRIVE.md	455	Protected production Worker rollout preparation	OPEN	
+docs/database/HYPERDRIVE.md	490	External schema/runtime ordering	OPEN	
+docs/database/HYPERDRIVE.md	503	Pre-release lifecycle	OPEN	
+docs/database/HYPERDRIVE.md	519	Preview/private-data boundary	OPEN	
+docs/database/HYPERDRIVE.md	532	PostgreSQL deadlines	OPEN	
+docs/database/HYPERDRIVE.md	582	Real Hyperdrive deadline acceptance — 2026-09-13	OPEN	
+docs/database/HYPERDRIVE.md	611	Controlled locale writer	OPEN	
+docs/database/HYPERDRIVE.md	640	Recovery	OPEN	
+docs/database/MIGRATIONS.md	3	Назначение	OPEN	
+docs/database/MIGRATIONS.md	14	Development baseline	OPEN	
+docs/database/MIGRATIONS.md	31	Immutable accepted history	OPEN	
+docs/database/MIGRATIONS.md	47	External schema-dependent rollout	OPEN	
+docs/database/MIGRATIONS.md	68	Current production migration workflow state	OPEN	
+docs/database/MIGRATIONS.md	127	Runtime rollout workflow evidence gate	OPEN	
+docs/database/MIGRATIONS.md	142	Production verification contract	OPEN	
+docs/database/MIGRATIONS.md	166	Runtime privilege model	OPEN	
+docs/database/MIGRATIONS.md	237	Migration → runtime evidence	OPEN	
+docs/database/MIGRATIONS.md	277	Исторические rollout checkpoints	OPEN	
+docs/database/MIGRATIONS.md	279	Исторические rollout checkpoints / Stage 3A	OPEN	
+docs/database/MIGRATIONS.md	286	Исторические rollout checkpoints / Stage 4A	OPEN	
+docs/database/MIGRATIONS.md	300	Исторические rollout checkpoints / Stage 6 migration bootstrap capability	OPEN	
+docs/moderation/COMPLAINTS.md	9	Domain and boundaries	OPEN	
+docs/moderation/COMPLAINTS.md	32	Reported target and evidence	OPEN	
+docs/moderation/COMPLAINTS.md	60	Validation and grouping	OPEN	
+docs/moderation/COMPLAINTS.md	106	Open Queue and triage (Package 3)	OPEN	
+docs/moderation/COMPLAINTS.md	189	Full Case review, notes and initial Decision (Package 4)	OPEN	
+docs/moderation/COMPLAINTS.md	237	Resolved History and notifications (Package 5)	OPEN	
+docs/moderation/COMPLAINTS.md	301	Transactions and replay	OPEN	
+docs/moderation/COMPLAINTS.md	325	Permissions and projections	OPEN	
+docs/moderation/COMPLAINTS.md	367	Appeals: Package 6 workflow and policy	OPEN	
+docs/moderation/COMPLAINTS.md	403	Verification and external boundary	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	3	Scope	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	12	ContentTranslationService (`CNT-01`)	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	43	Revision-bound identity (`CNT-02`)	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	62	Source locale (`CNT-03`)	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	106	Markdown и technical fragments (`CNT-04`)	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	146	Topic titles (`CNT-05`)	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	156	Revision-bound persistence (`CNT-06`)	OPEN	
+docs/translation/CONTENT_TRANSLATION.md	165	Presentation	OPEN	
+docs/translation/LOCALES.md	3	Scope	OPEN	
+docs/translation/LOCALES.md	8	Canonical locale identity (`LOC-01`)	OPEN	
+docs/translation/LOCALES.md	16	Translation locale vs formatting preferences (`LOC-06`)	OPEN	
+docs/translation/LOCALES.md	32	Translation locale vs formatting preferences (`LOC-06`) / Locale-aware formatting boundary	OPEN	
+docs/translation/LOCALES.md	55	LocaleRegistry (`LOC-02`)	OPEN	
+docs/translation/LOCALES.md	105	LocaleRegistry (`LOC-02`) / Reserved top-level route segments	OPEN	
+docs/translation/LOCALES.md	122	LocaleRegistry (`LOC-02`) / Bootstrap English	OPEN	
+docs/translation/LOCALES.md	144	LocaleRegistry (`LOC-02`) / Persistent LocaleRegistry Stage 2	OPEN	
+docs/translation/LOCALES.md	239	LocaleRegistry (`LOC-02`) / Persistent LocaleRegistry Stage 2 / Request-scoped composition	OPEN	
+docs/translation/LOCALES.md	258	LocaleRegistry (`LOC-02`) / Persistent LocaleRegistry Stage 2 / Registry load health и degraded mode	OPEN	
+docs/translation/LOCALES.md	285	LocaleRegistry (`LOC-02`) / Persistent LocaleRegistry Stage 2 / Controlled lifecycle writes	OPEN	
+docs/translation/LOCALES.md	318	LocaleResolver (`LOC-03`, `LOC-05`)	OPEN	
+docs/translation/LOCALES.md	332	LocaleResolver (`LOC-03`, `LOC-05`) / Явный locale в URL	OPEN	
+docs/translation/LOCALES.md	389	LocaleResolver (`LOC-03`, `LOC-05`) / Negotiation без locale segment	OPEN	
+docs/translation/LOCALES.md	431	Routing и locale boundary (`LOC-04`)	OPEN	
+docs/translation/LOCALES.md	480	Direction и writing systems (`LOC-07`)	OPEN	
+docs/translation/LOCALES.md	509	HTTP negotiation и caching (`LOC-08`)	OPEN	
+docs/translation/LOCALES.md	520	Locale lifecycle / activation (`LOC-09`)	OPEN	
+docs/translation/LOCALES.md	540	Unknown locale и abuse (`SEC-01`)	OPEN	
+docs/translation/LOCALES.md	564	Unicode, scripts и fonts (`LOC-10`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	3	Scope	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	8	TranslationProviderRouter (`PRV-01`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	40	Provider adapters (`PRV-02`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	72	TranslationJobDispatcher (`JOB-01`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	91	TranslationJobDispatcher (`JOB-01`) / Persistent task before enqueue	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	110	Translation task identity (`JOB-02`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	125	Idempotency и stale-task guards (`JOB-03`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	229	Retry и DLQ (`JOB-04`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	247	Task reconciliation / observability (`JOB-06`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	261	Future orchestration (`JOB-05`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	274	Security / abuse (`SEC-02`, `SEC-04`)	OPEN	
+docs/translation/PROVIDERS_AND_JOBS.md	288	Provenance handoff	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	3	Scope	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	12	UiTranslationStore (`STO-01`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	39	sourceFingerprint (`STO-02`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	79	generationPolicyVersion (`STO-03`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	98	Origin, manual priority и stale lifecycle (`STO-04`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	117	Bundles и cache (`STO-05`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	135	Bundles и cache (`STO-05`) / Stage 3C / Stage 5 implementation boundary	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	198	Bundles и cache (`STO-05`) / Cache identity	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	216	Bundles и cache (`STO-05`) / LocaleRegistry semantic identity	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	293	Provider provenance (`STO-06`)	OPEN	
+docs/translation/STORAGE_AND_VERSIONING.md	311	PostgreSQL / Unicode / sorting (`STO-07`)	OPEN	
+docs/translation/UI_TRANSLATION.md	3	Scope	OPEN	
+docs/translation/UI_TRANSLATION.md	12	Canonical English catalog (`UI-01`, `UI-02`)	OPEN	
+docs/translation/UI_TRANSLATION.md	58	TranslationResourceLoader (`UI-03`)	OPEN	
+docs/translation/UI_TRANSLATION.md	99	Persistent translation sources (`UI-06`, `UI-07`)	OPEN	
+docs/translation/UI_TRANSLATION.md	106	Resource priority (`UI-04` — `UI-08`)	OPEN	
+docs/translation/UI_TRANSLATION.md	163	Local translation packs (`UI-05`)	OPEN	
+docs/translation/UI_TRANSLATION.md	225	Local translation packs (`UI-05`) / Validation local packs	OPEN	
+docs/translation/UI_TRANSLATION.md	257	i18next runtime (`UI-09`)	OPEN	
+docs/translation/UI_TRANSLATION.md	288	SSR и hydration (`UI-10`)	OPEN	
+docs/translation/UI_TRANSLATION.md	314	SSR и hydration (`UI-10`) / Read transport	OPEN	
+docs/translation/UI_TRANSLATION.md	335	UiTranslationService (`UI-11`)	OPEN	
+docs/translation/UI_TRANSLATION.md	370	TranslationValidator (`UI-12`, `SEC-03`)	OPEN	
+docs/translation/UI_TRANSLATION.md	399	Plural/select и structured messages (`UI-13`)	OPEN	
+docs/translation/UI_TRANSLATION.md	430	Compiled namespace bundles (`UI-14`)	OPEN	
