@@ -50,7 +50,7 @@ Related sources of truth:
 - [AUTHORIZATION.md](auth/AUTHORIZATION.md) — authoritative application authorization;
 - [SETTINGS.md](SETTINGS.md) — Settings surfaces, Owner-only Forum & roles and registration policy;
 - [SUPER_ADMIN.md](SUPER_ADMIN.md) — separate exact-Owner-only Super-admin and delivered SA-01–SA-08 boundaries;
-- [UI_UX_PASS.md](UI_UX_PASS.md) — shared presentation, localization and acceptance;
+- [UI_UX_PASS.md](UI_UX_PASS.md) — requirements for the working interface and applicable browser checks;
 - [PROJECT_STATE.md](../PROJECT_STATE.md) — factual implementation state;
 - [ROADMAP.md](../ROADMAP.md) — development and release boundaries.
 

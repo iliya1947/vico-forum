@@ -16,7 +16,7 @@
 - [`SCAFFOLD_PLAN.md`](./SCAFFOLD_PLAN.md) — завершённый executable plan Stage 1 и зафиксированный toolchain.
 - [`TRANSLATION_ARCHITECTURE.md`](./TRANSLATION_ARCHITECTURE.md) — архитектурный контракт мультиязычности и переводов; detail documents находятся в [`docs/translation/`](./docs/translation/).
 - [`docs/database/`](./docs/database/) — migration/Hyperdrive contracts и operational runbooks.
-- [`docs/UI_UX_PASS.md`](./docs/UI_UX_PASS.md) — статус отложенной визуальной доводки и ссылка на историю решений.
+- [`docs/UI_UX_PASS.md`](./docs/UI_UX_PASS.md) — действующие требования к интерфейсу и рабочим сценариям, история визуальной доводки.
 - [`AGENTS.md`](./AGENTS.md) — правила работы Codex с репозиторием.
 
 ## Разработка
