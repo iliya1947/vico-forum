@@ -781,14 +781,15 @@ select {
   margin-block-end: .4rem;
 }
 .post-body .forum-quote-attribution > :first-child,
-.post-body .forum-quote-content > :first-child {
+.post-body .forum-quote-measure > :first-child {
   margin-block-start: 0;
 }
 .post-body .forum-quote-attribution > :last-child,
-.post-body .forum-quote-content > :last-child {
+.post-body .forum-quote-measure > :last-child {
   margin-block-end: 0;
 }
-.post-body .forum-quote-content {
+.post-body .forum-quote-content,
+.post-body .forum-quote-measure {
   display: flow-root;
   min-width: 0;
 }

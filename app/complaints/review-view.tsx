@@ -53,7 +53,7 @@ function CaseQuickActions({item,locale}:{item:ReviewCase;locale:string}){
   canCorrectAnySourceLocale={p.sourceLocale} canModerateHelpSolution={p.solutionModeration}
   pendingDuplicateAppeal={q.pendingHelpDuplicateAppeal}/>;
 }
-export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase}){
+export function ComplaintReviewView({accountId,locale,item}:{accountId:string;locale:string;item:ReviewCase}){
  const {t}=useTranslation("common");
  const note=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
  const decision=useFetcher<{ok?:true;intent?:string;operationId?:string;error?:string}>();
@@ -80,7 +80,7 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
   <h1>{t("complaintReviewHeading")}</h1>
   {item.previousCaseId?<Link to={reviewUrl(locale,item.previousCaseId)}>{t("complaintReviewPrevious")}</Link>:null}
   <p>{item.state==="resolved"?t("complaintReviewResolved"):t("complaintCaseOpen")} · {t(("complaintPriority"+item.priority) as "complaintPriority1")} · {t("complaintReportCount")}: {item.independentReporterCount}</p>
-  {item.state==="open"?<><Link to={complaintTriagePath(locale,item.id)}>{t("complaintPriorityLabel")}</Link><ComplaintActivity locale={locale} caseId={item.id}/>
+  {item.state==="open"?<><Link to={complaintTriagePath(locale,item.id)}>{t("complaintPriorityLabel")}</Link><ComplaintActivity accountId={accountId} locale={locale} caseId={item.id}/>
     <p className="complaint-activity" role="status">{t(item.activeElsewhere?"complaintActivityOther":"complaintActivityNone")}</p></>:null}
   <section>
    <h2>{t("complaintReviewEvidence")}</h2>
@@ -117,6 +117,7 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
    <ul>{item.notes.items.map(n=><li key={n.id}><strong>{n.author.name}</strong> · <time dateTime={n.createdAt}>{moment(n.createdAt)}</time><p dir="auto">{n.body}</p></li>)}</ul>
    <PageLinks locale={locale} id={item.id} kind="notes" pages={pages} value={item.notes}/>
    <note.Form method="post" onSubmit={onSubmitNonce(noteNonce)}>
+    <input type="hidden" name="expectedUserId" value={accountId}/>
     <input type="hidden" name="intent" value="note"/><input type="hidden" name="operationId" defaultValue=""/>
     <label>{t("complaintReviewNoteInput")}<textarea required rows={4} name="body" value={noteDraft} onChange={e=>setNoteDraft(e.currentTarget.value)}/></label>
     <button type="submit" disabled={note.state!=="idle"}>{t("complaintReviewNoteSave")}</button>
@@ -129,6 +130,7 @@ export function ComplaintReviewView({locale,item}:{locale:string;item:ReviewCase
    {item.decision?<article><strong>{item.decision.outcome==="confirmed"?t("complaintReviewConfirmed"):t("complaintReviewNotConfirmed")}</strong>
      <p dir="auto">{item.decision.reasoning}</p><p>{item.decision.reviewerName} · {moment(item.decision.createdAt)}</p></article>
     :<decision.Form method="post" onSubmit={onSubmitNonce(decisionNonce)}>
+      <input type="hidden" name="expectedUserId" value={accountId}/>
       <input type="hidden" name="intent" value="decision"/><input type="hidden" name="operationId" defaultValue=""/>
       <input type="hidden" name="expectedVersion" value={reviewedVersion}/>
       <label>{t("complaintReviewOutcome")}<select name="outcome" value={outcome} onChange={e=>setOutcome(e.currentTarget.value as "confirmed"|"not-confirmed")}>

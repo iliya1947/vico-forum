@@ -1,7 +1,7 @@
 import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { complaintQueueContext } from "../complaints/queue-context";
-import { complaintCommand, complaintCommandFailure, complaintHttpError, complaintReviewer, complaintPrivateHeaders } from "../complaints/queue.server";
+import { complaintCommand, complaintCommandFailure, complaintHttpError, complaintReviewer, complaintPrivateHeaders, requireComplaintViewAccount } from "../complaints/queue.server";
 import { complaintId, ComplaintInputError } from "../../db/complaints-domain";
 import { ComplaintTriageView } from "../complaints/queue-view";
 import { ForumRouteError } from "../forum/ui";
@@ -17,6 +17,7 @@ export async function loader({params,context}:{params:{locale?:string;caseId?:st
 export async function action({request,params,context}:{request:Request;params:{caseId?:string};context:RouterContextProvider}): Promise<ReturnType<typeof data<{ok:true}>>|ReturnType<typeof complaintCommandFailure>> {
   try{
     const {actor,form}=await complaintCommand(request,context);
+    requireComplaintViewAccount(form,actor);
     const priority=form.get("priority"), version=form.get("expectedVersion");
     if(!["auto","1","2","3"].includes(priority??"")||!version||!/^[1-9]\d{0,9}$/.test(version)||Number(version)>2147483647)throw new ComplaintInputError();
     await context.get(complaintQueueContext).changePriority(actor,{caseId:complaintId(params.caseId),
