@@ -441,11 +441,12 @@ Drafts and autosave остаётся в `Under development` как возмож�
   streaming boundary; FixedLengthStream сохраняется для Workers R2. Антивирус не имитируется.
 - Native submit replay выполняется в следующей event-loop task, сохраняя validation и
   submitter. Loading и pending upload блокируют повторную отправку во всех четырёх flows.
-- Applicable regressions используют components, настоящий PostgreSQL и Chromium с
-  Worker/local private R2. Проверять отсутствие text storage/requests после >60s, reload,
-  in-memory history, attachment-only/subset/text-only publish, retry/lost ACK, Cancel,
-  terminal/cleanup races, post revision conflict, downloads и F7 whitespace/focus/IME.
-  Старый CI не заменяет проверки нового exact head. Отдельная owner visual acceptance
-  выполняется только по прямому запросу владельца.
+- На изменённом коммите проверять результат напрямую в применимой среде. Проверить
+  отсутствие text storage/requests после >60s, reload, in-memory history,
+  attachment-only/subset/text-only publish, retry/lost ACK, Cancel, terminal/cleanup
+  races, post revision conflict, downloads и F7 whitespace/focus/IME. Для сценариев с
+  PostgreSQL, браузером или private R2 использовать подходящую изолированную среду;
+  если она ещё недоступна, явно оставить соответствующий результат неподтверждённым.
+  Отдельная owner visual acceptance выполняется только по прямому запросу владельца.
 - Production migration/deployment, external R2/Neon, scheduling и AV provider не входят
   в этот PR. Отдельная косметическая доводка отложена.

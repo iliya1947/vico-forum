@@ -233,7 +233,7 @@ ka  draft / inactive / ltr / fallback [en]
 ```
 
 Persistent read выполняется одним explicit-column query полного registry dataset. DB row
-order может быть deterministic для диагностики/tests, но не является UX order или semantic
+order может быть deterministic для диагностики, но не является UX order или semantic
 identity.
 
 #### Request-scoped composition
@@ -285,7 +285,7 @@ fallback и `Cache-Control: no-store`; degraded state не превращает�
 #### Controlled lifecycle writes
 
 Stage 2 production Worker имеет read-only registry DB capability. Runtime DML добавляется
-только вместе с реальным protected server-side write flow. Controlled test/admin writer
+только вместе с реальным protected server-side write flow. A controlled local or administrative writer
 может существовать за отдельной narrowly-scoped DML boundary.
 
 Writer принимает desired-state mutation и использует короткую `SERIALIZABLE` transaction.
