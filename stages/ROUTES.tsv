@@ -1,12 +1,12 @@
 Строка декларации	Шаблон URL	Модуль	Первичная отметка	Роль/наблюдение/граница
 4	/	app/routes/locale-negotiation.ts	FLOW-OBSERVED	Бесприставочный адрес с сохранённым Hebrew выбрал /he; остальные приоритеты отдельно.
 5	/api/auth/*	app/routes/auth-api.ts	ACTION-OBSERVED	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW. Обычный локальный вход/выход, не выдаётся за реальный Google или почту.
-6	/api/attachments	app/routes/attachment-upload.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
-7	/api/attachments/file/:attachmentId	app/routes/attachment-download.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
+6	/api/attachments	app/routes/attachment-upload.ts	FLOW-OBSERVED	Штатный upload CSV: 201; MIME Excel для CSV: 422; отмена при 503 записана в REVIEW.
+7	/api/attachments/file/:attachmentId	app/routes/attachment-download.ts	FLOW-OBSERVED	Гость скачал реально опубликованный CSV, байты идентичны; не все классы файлов и режимы.
 8	/api/*	app/routes/api.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 9	/:locale	app/routes/locale-boundary.tsx	PARENT	Косвенно участвовал в вызовах, требования редиректа/SSR остаются отдельно.
 10	/:locale	app/routes/home.tsx	BOOTSTRAP-OBSERVED	Guest:/en, Guest:/he, Guest:/ru
-11	/:locale/categories/:categoryId	app/routes/category.tsx	BOOTSTRAP-OBSERVED	Guest:/en/categories/iskra-audit-category
+11	/:locale/categories/:categoryId	app/routes/category.tsx	FLOW-OBSERVED	Категория открылась; Help: опубликован вопрос, проверены Мои, Есть/Нет ответов и сохранение режима при сбросе.
 12	/:locale/sections/:sectionId	app/routes/section.tsx	BOOTSTRAP-OBSERVED	Guest:/en/sections/iskra-audit-section
 13	/:locale/topics/:topicId	app/routes/topic.tsx	FLOW-OBSERVED	Guest:/en/topics/iskra-audit-topic Видимая тема, ответ, close/reopen, hide/restore, выбор лучшего ответа и несовпадение UI Own; редактирование и остальные варианты отдельно.
 14	/:locale/topics/:topicId/complaints	app/routes/complaint-submit.ts	ACTION-OBSERVED	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW. Из обычной формы 400, затем правильное сохранение и чек; не все причины.
@@ -22,10 +22,10 @@
 24	/:locale/attention/complaints/:caseId/context/:postId	app/routes/complaint-review-context.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 25	/:locale/attention/complaints/:caseId/evidence/:attachmentId	app/routes/complaint-review-evidence.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 26	/:locale/posts/:postId/edit	app/routes/post-edit.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
-27	/:locale/search	app/routes/search.tsx	BOOTSTRAP-OBSERVED	Guest:/en/search
+27	/:locale/search	app/routes/search.tsx	FLOW-OBSERVED	Иврит: нормализация запроса, реальная карточка, открытие темы и восстановление поискового состояния через Назад.
 28	/:locale/popular	app/routes/popular.tsx	BOOTSTRAP-OBSERVED	Guest:/en/popular
 29	/:locale/unanswered	app/routes/unanswered.tsx	BOOTSTRAP-OBSERVED	Guest:/en/unanswered
-30	/:locale/unread	app/routes/unread.tsx	BOOTSTRAP-OBSERVED	Member:/en/unread
+30	/:locale/unread	app/routes/unread.tsx	FLOW-OBSERVED	Штатное открытие прочитанного состояния; после нового ответа число 1, точный якорь ответа и повторное исчезновение карточки.
 31	/:locale/bookmarks	app/routes/bookmarks.tsx	BOOTSTRAP-OBSERVED	Member:/en/bookmarks
 32	/:locale/filters	app/routes/filters.tsx	BOOTSTRAP-OBSERVED	Member:/en/filters
 33	/:locale/users/:userId	app/routes/profile.tsx	BOOTSTRAP-OBSERVED	Guest:/en/users/iskra-audit-author, Member:/en/users/iskra-audit-reporter
@@ -45,7 +45,7 @@
 47	/:locale/settings/privacy	app/routes/settings-privacy.tsx	FLOW-OBSERVED	Member:/en/settings/privacy Сохранение OFF, переживает reload, исчезновение из гостевого списка; ON и отказные ветви отдельно.
 48	/:locale/settings/administrator	app/routes/settings-administrator.tsx	BOOTSTRAP-OBSERVED	Owner:/en/settings/administrator
 49	/:locale/presence	app/routes/presence.ts	ACTION-OBSERVED	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW. Обычный heartbeat 204, затем пользователь пропадает с гостевой страницы после сохранения OFF.
-50	/:locale/notifications	app/routes/notifications.tsx	BOOTSTRAP-OBSERVED	Member:/en/notifications
+50	/:locale/notifications	app/routes/notifications.tsx	FLOW-OBSERVED	Форма отметки о прочтении прошла на настоящем локальном сохранении; при синтетическом 503 main скрывает ошибку, отдельный кандидат #427 её показывает.
 51	/:locale/mentions	app/routes/mentions.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 52	/:locale/attention	app/routes/attention.tsx	BOOTSTRAP-OBSERVED	Owner:/en/attention
 53	/:locale/tags	app/routes/tags.tsx	BOOTSTRAP-OBSERVED	Guest:/en/tags
