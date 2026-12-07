@@ -1521,3 +1521,7 @@ First-render local Chromium: при штатном видимом SSR и зад�
 ### 10:33 UTC — Сведение текущих exact локализационных результатов
 
 SET-30/LOC-011: сохранение HE через реальный Settings переводило на HE Settings и сохраняло canonical preference. Следующее unprefixed чтение в том же обычном браузере аккуратно давало 307 на HE с тем же query, хотя RU cookie и weighted RU Accept-Language заявляли другое; /en/popular оставался EN. В отдельном actual guest контроле q выбирает доступный язык по весу. LOC-004: approved persistent Georgian translation не активирует inactive ka; active draft fr-CA, напротив, доступен и входит в список с резервным текстом RU, сохраняя lang=fr-CA/LTR. Real HE остаётся RTL. Здесь использованы raw успешные прогоны этого же exact main, не прошлые release gates.
+
+### 10:33 UTC — Closure of ordinary Bookmark singleton tests from same exact raw
+
+Оба нативных варианта подтверждены: обычное удаление единственной записи First и Older, reload после удаления, честное состояние empty без исчезновения темы. При утрате ответа до реального действия и после него UI оставляет «not confirmed» и блокирует повтор. Только штатный Refresh читает факт: в первом случае запись осталась, во втором исчезла. Оба сырых лога получены в нынешнем прогоне exact main, не из старого PASS.
