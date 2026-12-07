@@ -403,24 +403,16 @@ because the same moderator is the only eligible reviewer.
 ## Verification and external boundary
 
 New migrations are forward-only and update schema/journal/snapshot, structural manifest
-and repository web ACL contracts. Tests use disposable local PostgreSQL 17, including
-native concurrency, rollback, permission freshness, evidence retention and privacy.
-Repository ACL changes are not external GRANTs. No production migration, credential,
-bucket, provider, deployment, shared Quick actions or public rollout is implied.
+and repository web ACL contracts. For affected behavior, verify the path from submission
+and Case grouping through Decision, Appeals, History and inbox. Include fresh permissions,
+reporter identity and retained attachment access, evidence after edits, independent
+pagination/counts, and separation from canonical Admin Quick actions and History.
 
-Package 7 integration verification connects actual route actions/loaders, the
-Complaints service and disposable PostgreSQL 17 through submission, Case grouping,
-immutable evidence across edits, initial Decision, three Appeal slots, History and
-the existing unified notifications inbox. Native tests additionally verify fresh
-permission resolution and identity projection, retained-resource membership,
-independent bounded pagination/counts and the separation of canonical Admin Quick
-actions/History from Complaint outcomes.
-
-A local built-Worker HTTP smoke checks Better Auth session issuance, authorization
-revalidation on subsequent requests, the same lifecycle, protected resources and
-EN/RU/HE SSR including source direction for `und`. Its database and credentials
-are disposable test resources. Retained attachment bytes are tested with an
-in-memory bucket; local Worker HTTP without an R2 binding verifies the controlled
-unavailable response, not successful real R2 delivery. Browser acceptance,
-external OAuth/provider calls, production deployment and external database/GRANT
-acceptance remain outside this repository/local-CI evidence.
+Use an isolated PostgreSQL 17 and a local Worker for the cases that depend on persistence
+or HTTP. Verify session and authorization revalidation, protected-resource responses,
+and applicable EN/RU/HE rendering; record any required case that cannot be completed.
+A local unavailable response without an R2 binding does not establish real R2 delivery.
+Repository ACL changes are not external GRANTs. External DB/GRANTs, OAuth, providers,
+buckets, and deployment require their own authorization and environment evidence.
+[Historical Package 7 verification](../PROJECT_HISTORY/PROJECT_HISTORY_09.md)
+does not count as evidence for the current revision.
