@@ -1,3 +1,4 @@
+import { bestEffortDiscardClient } from "./postgres-deadlines";
 import {createWebPool,isPostgresConnectionTimeout,isPostgresQueryTimeout} from "./postgres-deadlines";
 import {isPostgresAvailabilityFailure} from "../app/localization/persistent-registry";
 import {OwnerSystemUnavailableError} from "./hyperdrive-owner-system";
@@ -18,7 +19,7 @@ export function createHyperdriveOwnerFiles(connectionString:string,bucketBound:b
         current=(current as {cause?:unknown}).cause;
       }
       throw error;
-    }finally{await pool.end().catch(()=>undefined);}
+    }finally{await bestEffortDiscardClient(pool);}
   }
   return {readCurrent:()=>run(r=>r.readCurrent()),readCleanup:()=>run(r=>r.readCleanup())};
 }

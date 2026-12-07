@@ -49,6 +49,7 @@ import { useEditorAttachments } from "./editor-attachments";
 import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreference } from "../settings/editor-preferences";
 
 export interface MarkdownEditorHandle {
+  hasUncommittedChanges: () => boolean;
   focus: () => void;
   cancelOperation: () => void;
   rebasePublishedAttachments: (completedOperationId?: string) => boolean;
@@ -199,7 +200,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const [value, setValue] = useState(defaultValue);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const previousScopeRef = useRef(editorScope);
-    useEffect(() => {
+    const asyncGeneration = useRef(0);
+    // Layout cleanup fences old promises on committed scope/revision changes,
+    // unmount, or a temporary disable, without discarding an unsaved edit.
+    useLayoutEffect(() => () => { asyncGeneration.current++; publicationPreparingRef.current = false; },
+      [editorScope, defaultValue, initialPublishedRevisionId, disabled, publicationPending]);
+    useLayoutEffect(() => {
       if (previousScopeRef.current === editorScope) return;
       previousScopeRef.current = editorScope;
       visualSelectionRef.current = null;
@@ -279,6 +285,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
     function cancelEditing() {
+      asyncGeneration.current++;
+      publicationPreparingRef.current = false;
       attachments.cancel();
       historyRef.current = createEditorHistory(defaultValue);
       setValue(defaultValue);
@@ -338,9 +346,13 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
         // Replay in a later task: requestSubmit inside the original submit event
         // is ignored by the browser's firing-submission-events guard.
+        const submittedGeneration = asyncGeneration.current;
         window.setTimeout(() => {
+          if (asyncGeneration.current !== submittedGeneration || previousScopeRef.current !== editorScope || !form.isConnected) {
+            if (asyncGeneration.current === submittedGeneration) publicationPreparingRef.current = false;
+            return;
+          }
           publicationPreparingRef.current = false;
-          if (previousScopeRef.current !== editorScope || !form.isConnected) return;
           publicationPreparedRef.current = true;
           publicationReplayRef.current = true;
           form.requestSubmit(replaySubmitter);
@@ -460,6 +472,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     useEffect(() => {
       setMentionCandidates([]);
       if (!accountId || !editorLocale || !mentionQuery || disabled) return;
+      const generation = asyncGeneration.current;
       const controller = new AbortController();
       const timer = window.setTimeout(() => {
         void fetch(`/${encodeURIComponent(editorLocale)}/mentions?q=${encodeURIComponent(mentionQuery)}`, {
@@ -467,7 +480,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           credentials: "same-origin",
         }).then((result) => result.ok ? result.json() : null)
           .then((payload: unknown) => {
-            if (controller.signal.aborted || !payload || typeof payload !== "object") return;
+            if (generation !== asyncGeneration.current || controller.signal.aborted || !payload || typeof payload !== "object") return;
             const users = (payload as { users?: unknown }).users;
             if (!Array.isArray(users)) return;
             setMentionCandidates(users.filter((entry): entry is { id: string; name: string } =>
@@ -475,7 +488,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
           }).catch(() => { /* Offline editor remains usable without suggestions. */ });
       }, 120);
       return () => { window.clearTimeout(timer); controller.abort(); };
-    }, [accountId, editorLocale, mentionQuery, disabled]);
+    }, [accountId, editorContextKey, editorLocale, mentionQuery, disabled, initialPublishedRevisionId, defaultValue, publicationPending]);
 
     function chooseMention(user: { id: string; name: string }) {
       const token = mentionToken;
@@ -622,12 +635,15 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current) return;
+      if (disabledRef.current || publicationPending) return;
+      const generation = asyncGeneration.current;
+      const initiatingHistory = historyRef.current.current;
+      const current = () => generation === asyncGeneration.current && !disabledRef.current
+        && historyRef.current.current === initiatingHistory && authoringModeRef.current === authoringMode;
       try {
         if (!navigator.clipboard?.readText) throw new Error("Clipboard unsupported");
         const text = await navigator.clipboard.readText();
-        // Clipboard completion retains the initiating render's props.
-        if (disabledRef.current) return;
+        if (!current()) return;
         if (format === "plain") {
           const selection = sourceSelection();
           if (!selection) { setPasteNotice("error"); return; }
@@ -646,7 +662,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         const fence = String.fromCharCode(96).repeat(Math.max(3, longestBacktickRun(text) + 1));
         insertTechnicalBlock(fence + normalizedCodeLanguage(codeLanguage) + "\n" + text + "\n" + fence);
-      } catch { if (!disabledRef.current) setPasteNotice("error"); }
+      } catch { if (current()) setPasteNotice("error"); }
     }
 
     function clearInlineFormatting() {
@@ -854,6 +870,10 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     useImperativeHandle(forwardedRef, () => ({
+      hasUncommittedChanges: () => historyRef.current.current.markdown !== defaultValue
+        || attachments.blocking || attachments.selectedAttachmentIds.length > 0
+        || attachments.retainedAttachmentIds.length !== existingInlineAttachments.length
+        || publicationPending || publicationPreparingRef.current,
       rebasePublishedAttachments: attachments.rebasePublishedAttachments,
       focus() {
         const selection = sourceSelection() ?? historyRef.current.current.selection;

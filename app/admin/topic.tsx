@@ -11,7 +11,7 @@ import { MessageQuickActions } from "./message-quick-actions";
 import { TopicTitlePresentation, PostBodyPresentation } from "../forum/content-translation-view";
 import { ForumAttachmentDisplay } from "../forum/attachment-presentation";
 import { ForumInlineAttachmentProvider } from "../forum/markdown";
-import { forumTopicPath, forumProfilePath } from "../forum/paths";
+import { forumTopicPath, forumProfilePath, forumPostPath } from "../forum/paths";
 
 interface AdminTopicViewProps {
   locale: string;
@@ -93,7 +93,7 @@ export function AdminTopicView({
               <header className="topic-message-author">
                 {post.id === original?.id ? <strong className="original-question-label">{t("originalQuestion")}</strong> : null}
                 {post.id === topic.bestAnswerPostId ? <strong className="best-answer-label">{t("bestAnswer")}</strong> : null}
-                <a className="topic-message-anchor" href={`${publicTopic}#post-${encodeURIComponent(post.id)}`}>
+                <a className="topic-message-anchor" href={forumPostPath(locale, topic.id, post.id)}>
                   {t("postNumber", { number })}
                 </a>
                 <time dateTime={post.createdAt}>{timestamp(post.createdAt)}</time>
@@ -122,7 +122,7 @@ export function AdminTopicView({
                   ? <strong className="solution-moderation-badge is-needs-review">{t("helpSolutionNeedsReview")}</strong> : null}
                 {post.solutionModerationStatus === "outdated"
                   ? <strong className="solution-moderation-badge is-outdated">{t("helpSolutionOutdated")}</strong> : null}
-                <a className="topic-message-anchor" href={`${publicTopic}#post-${encodeURIComponent(post.id)}`}>
+                <a className="topic-message-anchor" href={forumPostPath(locale, topic.id, post.id)}>
                   {t("postNumber", { number })}
                 </a>
                 <time dateTime={post.createdAt}>{timestamp(post.createdAt)}</time>

@@ -95,7 +95,7 @@ export function createHyperdriveForumReader(
       }
       throw error;
     } finally {
-      bestEffortDiscardClient(client);
+      await bestEffortDiscardClient(client);
     }
   }
 
@@ -107,18 +107,18 @@ export function createHyperdriveForumReader(
     readAdminOverviewCounts: () => read((repository) => repository.readAdminOverviewCounts()),
     readHomepage: () => read((repository) => repository.readHomepage()),
     readPopular: (referenceTime, limitPerPeriod) => read((repository) => repository.readPopular(referenceTime, limitPerPeriod)),
-    readUnanswered: () => read((repository) => repository.readUnanswered()),
-    readTags: () => read((repository) => repository.readTags()),
-    readTag: (key) => read((repository) => repository.readTag(key)),
+    readUnanswered: (window) => read((repository) => repository.readUnanswered(window)),
+    readTags: (window) => read((repository) => repository.readTags(window)),
+    readTag: (key, window) => read((repository) => repository.readTag(key, window)),
     search: (query, limit) => read((repository) => repository.search(query, limit)),
-    readUnreadForUser: (userId) => read((repository) => repository.readUnreadForUser(userId)),
+    readUnreadForUser: (userId, window, topicIds) => read((repository) => repository.readUnreadForUser(userId, window, topicIds)),
     readTopicReadState: (userId, topicId) => read((repository) => repository.readTopicReadState(userId, topicId)),
     readTopicWatch: (userId, topicId) => read((repository) => repository.readTopicWatch(userId, topicId)),
     readTopicMute: (userId, topicId) => read((repository) => repository.readTopicMute(userId, topicId)),
     readMutedTopics: (userId, before) => read((repository) => repository.readMutedTopics(userId, before)),
     readBlockedUsers: (userId, before) => read((repository) => repository.readBlockedUsers(userId, before)),
     readUserBlock: (userId, blockedUserId) => read((repository) => repository.readUserBlock(userId, blockedUserId)),
-    readTopicBlockedAuthors: (userId, topicId) => read((repository) => repository.readTopicBlockedAuthors(userId, topicId)),
+    readTopicBlockedAuthors: (userId, topicId, postIds) => read((repository) => repository.readTopicBlockedAuthors(userId, topicId, postIds)),
     readTopicBookmark: (userId, topicId) => read((repository) => repository.readTopicBookmark(userId, topicId)),
     readTopicBookmarks: (userId, before) => read((repository) => repository.readTopicBookmarks(userId, before)),
     readNotifications:(userId,page)=>read(repo=>repo.readNotifications(userId,page)),
@@ -139,9 +139,9 @@ export function createHyperdriveForumReader(
     searchHelpSolutionsSimilar: (query, limit) => read((repository) => repository.searchHelpSolutionsSimilar(query, limit)),
     readPendingHelpDuplicateAppeal: (topicId) => read((repository) => repository.readPendingHelpDuplicateAppeal(topicId)),
     readHelpSignal: (id) => read((repository) => repository.readHelpSignal(id)),
-    readCategory: (id, pinnedTopicsPerSection) => read((repository) => repository.readCategory(id, pinnedTopicsPerSection)),
-    readSection: (id) => read((repository) => repository.readSection(id)),
-    readTopicPage: (id) => read((repository) => repository.readTopicPage(id)),
+    readCategory: (id, pinnedTopicsPerSection, window) => read((repository) => repository.readCategory(id, pinnedTopicsPerSection, window)),
+    readSection: (id, window) => read((repository) => repository.readSection(id, window)),
+    readTopicPage: (id, projection) => read((repository) => repository.readTopicPage(id, projection)),
     readPostHistory: (postId, topicId) => read((repository) => repository.readPostHistory(postId, topicId)),
     readPostLocation: (postId) => read((repository) => repository.readPostLocation(postId)),
   };
@@ -165,7 +165,7 @@ export function createHyperdriveForumWriter(
       if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
       throw error;
     } finally {
-      bestEffortDiscardClient(client);
+      await bestEffortDiscardClient(client);
     }
   }
 
@@ -191,7 +191,7 @@ export function createHyperdriveForumWriter(
       } catch (error) {
         if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
         throw error;
-      } finally { bestEffortDiscardClient(client); }
+      } finally { await bestEffortDiscardClient(client); }
     },
     editOwnTopicTitle: (input) => writeCorrection((forum) => forum.editOwnTopicTitle(input)),
     setTopicWatch: (input) => write((forum) => forum.setTopicWatch(input)),
@@ -206,7 +206,7 @@ export function createHyperdriveForumWriter(
       } catch (error) {
         if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
         throw error;
-      } finally { bestEffortDiscardClient(client); }
+      } finally { await bestEffortDiscardClient(client); }
     },
     createTopic: ({ sectionId, authorId, title, body, tags = [], draftId, attachmentIds }) => write(async (forum) => {
       const topicId = crypto.randomUUID();

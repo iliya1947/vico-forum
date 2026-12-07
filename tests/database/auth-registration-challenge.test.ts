@@ -272,8 +272,8 @@ describe("AUTH-05 actual fresh-create challenge admission", () => {
       body: { provider: "google", idToken: { token: "synthetic-id-token" } }, asResponse: true });
     expect(linked.status).toBe(200);
     const duplicate = await r.signup("existing@example.test", "client-boolean-is-not-proof");
-    expect(duplicate.status).toBe(200);
-    expect(await duplicate.json()).toEqual({ status: true, token: null });
+    expect(duplicate.status).toBe(403);
+    expect(await duplicate.json()).toMatchObject({ code: "vico_email_registration_closed" });
     const beforeClosedSignup = await snapshot();
     const closed = await r.signup("fresh-while-closed@example.test", "client-boolean-is-not-proof");
     expect(closed.status).toBe(403);

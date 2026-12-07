@@ -29,7 +29,7 @@ export function createHyperdriveRegistrationSettings(
     } catch (error) {
       if (classifiedAvailability(error)) throw new RegistrationSettingsUnavailableError("Registration settings unavailable", { cause: error });
       throw error;
-    } finally { bestEffortDiscardClient(pool); }
+    } finally { await bestEffortDiscardClient(pool); }
   };
   return {
     read: () => run(repository => repository.read()),

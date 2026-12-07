@@ -5,6 +5,7 @@ on:
     types:
       - labeled
     paths:
+      - ".github/workflows/playwright-requirements.txt"
       - "tests/database/auth-whole-lifecycle.test.ts"
       - ".github/workflows/sa06-browser.yml"
       - "tests/browser/sa06/**"
@@ -36,7 +37,7 @@ jobs:
     timeout-minutes: 35
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env:
           POSTGRES_DB: vico_sa06_browser_test
           POSTGRES_PASSWORD: postgres
@@ -78,8 +79,8 @@ jobs:
           '
       - name: Install pinned Python Playwright
         run: |
-          python3 -m venv "$RUNNER_TEMP/sa06-playwright"
-          "$RUNNER_TEMP/sa06-playwright/bin/pip" install playwright==1.62.0
+          /usr/bin/python3.12 -m venv "$RUNNER_TEMP/sa06-playwright"
+          "$RUNNER_TEMP/sa06-playwright/bin/pip" install -r .github/workflows/playwright-requirements.txt
       - name: Build real Worker with synthetic local Owner
         run: |
           umask 077

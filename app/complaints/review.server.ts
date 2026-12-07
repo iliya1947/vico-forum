@@ -1,5 +1,5 @@
 import {ComplaintInputError} from "../../db/complaints-domain";
-import type {ReviewPages} from "./review-contract";
+import type {ReviewCase, ReviewPages} from "./review-contract";
 export const reviewHeaders={"Cache-Control":"private, no-store"};
 export function reviewPages(url:string):ReviewPages {
  const query=new URL(url).searchParams;
@@ -12,4 +12,15 @@ export function reviewPages(url:string):ReviewPages {
   return Number(value);
  };
  return {reports:parse("reports"),notes:parse("notes"),evidence:parse("evidence"),context:parse("context")};
+}
+
+// The complaint role alone does not confer Help duplicate-review access.
+// Redact workflow identifiers before route data reaches the browser.
+export function presentReviewTopic(item: ReviewCase): ReviewCase["topic"] {
+ const topic=item.topic;
+ return {...topic,
+  bestAnswer:topic.bestAnswer?.solutionModerationStatus==="needs-review" && !item.permissions.solutionModeration
+    ? {...topic.bestAnswer,solutionModerationStatus:null}:topic.bestAnswer,
+  duplicateRelationshipId:item.permissions.duplicate?topic.duplicateRelationshipId:null,
+  pendingHelpDuplicateAppeal:item.permissions.duplicate?topic.pendingHelpDuplicateAppeal:null};
 }

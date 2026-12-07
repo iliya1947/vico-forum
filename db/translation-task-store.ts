@@ -153,12 +153,13 @@ export class DrizzleTranslationTaskStore implements
       ) {
         throw new TranslationTaskIntegrityError("provider allowance task kind changed unexpectedly");
       }
-      if (row.generation !== currentGeneration) {
-        const changed = await markRowStaleWithoutAttempt(transaction, row.id);
-        if(changed && row.status!=="stale")facts.captureTask("task.stale",changed,row.claimToken??row.allowanceClaimToken??"");
+      // A newer generation supersedes live work, not a recorded terminal outcome.
+      if (row.status === "stale" || row.status === "completed" || row.status === "failed") {
         return { outcome: "terminal" as const };
       }
-      if (row.status === "stale" || row.status === "completed" || row.status === "failed") {
+      if (row.generation !== currentGeneration) {
+        const changed = await markRowStaleWithoutAttempt(transaction, row.id);
+        if(changed)facts.captureTask("task.stale",changed,row.claimToken??row.allowanceClaimToken??"");
         return { outcome: "terminal" as const };
       }
 
@@ -1321,7 +1322,10 @@ async function markRowStaleWithoutAttempt(
       ...clearAllowanceState(),
       updatedAt: databaseNow,
     })
-    .where(eq(translationTasks.id, id)).returning(operationalTaskColumns);
+    .where(and(
+      eq(translationTasks.id, id),
+      or(eq(translationTasks.status, "pending"), eq(translationTasks.status, "processing")),
+    )).returning(operationalTaskColumns);
   return changed[0];
 }
 

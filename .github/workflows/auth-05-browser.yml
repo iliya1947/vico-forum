@@ -5,6 +5,7 @@ on:
     types:
       - labeled
     paths:
+      - ".github/workflows/playwright-requirements.txt"
       - "tests/database/auth-whole-lifecycle.test.ts"
       - "app/auth/**"
       - "app/routes/credential-*.tsx"
@@ -31,7 +32,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env:
           POSTGRES_DB: vico_auth02b_browser_test
           POSTGRES_USER: postgres
@@ -77,8 +78,8 @@ jobs:
               await c.query("create table auth05_test_proofs(digest text primary key,purpose text,method text,expires_at timestamptz,consumed boolean default false,outcome text)");
             } finally {await c.end();}
           '
-          python3 -m venv "$RUNNER_TEMP/auth02b-playwright"
-          "$RUNNER_TEMP/auth02b-playwright/bin/pip" install playwright==1.62.0
+          /usr/bin/python3.12 -m venv "$RUNNER_TEMP/auth02b-playwright"
+          "$RUNNER_TEMP/auth02b-playwright/bin/pip" install -r .github/workflows/playwright-requirements.txt
       - name: Build and run actual Worker with local-only mail capture
         run: |
           umask 077

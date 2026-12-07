@@ -90,7 +90,7 @@ describe("AP-07 admin topic presentation", () => {
       .toEqual(["Message #1", "Message #3", "Message #2"]);
     expect(posts[1]?.querySelector("a.topic-message-parent-link")?.getAttribute("href")).toBe("#post-p1");
     expect(posts[1]?.querySelector("a.topic-message-anchor")?.getAttribute("href"))
-      .toBe(forumTopicPath("en", topic.id) + "#post-p3");
+      .toBe(forumTopicPath("en", topic.id) + "?post=p3#post-p3");
     expect(node.querySelector("strong")).not.toBeNull();
   });
 

@@ -1,7 +1,7 @@
 import { AccountSecurityLifecycle, type AccountLifecycleTransition } from "./account-security-lifecycle.server";
 import { accountSecurityEndpoints, type AccountSecurityEndpoints } from "./account-security-endpoints.server";
 import { validateAccountSecurityWire, validateRegistrationWire } from "./account-security-wire.server";
-import { credentialChangePassword, credentialSignIn } from "./credential-auth-endpoints.server";
+import { confirmedSignOut, credentialChangePassword, credentialSignIn } from "./credential-auth-endpoints.server";
 import { AuthCredentialLifecycle, type CredentialTransition } from "./credential-lifecycle.server";
 import { credentialLifecycleEndpoints, type CredentialLifecycleEndpoints } from "./credential-lifecycle-endpoints.server";
 import type { BetterAuthPlugin } from "better-auth";
@@ -26,6 +26,7 @@ export type AuthLifecycleDependencies = Readonly<{
   observeAccount?: (transition: AccountLifecycleTransition) => void;
   observeResolvedAccountActor?: (userId: string) => void;
   registrationChallenge?: RegistrationChallengeConfig;
+  observeClosedEmailSignup?: () => void;
   observeRegistrationChallengeFailure?: (code: "invalid" | "unavailable") => void;
   mail?: AuthMailRuntime;
   observeVerified?: VerificationFactObserver;
@@ -38,6 +39,7 @@ type LifecyclePlugin = {
   id: "vico-auth-lifecycle";
   onRequest: NonNullable<BetterAuthPlugin["onRequest"]>;
   endpoints: EmailVerificationEndpoints & CredentialLifecycleEndpoints & AccountSecurityEndpoints & ReturnType<typeof registrationOAuthEndpoints> & {
+    signOut: ReturnType<typeof confirmedSignOut>;
     signInEmail: ReturnType<typeof credentialSignIn>;
     changePassword: ReturnType<typeof credentialChangePassword>;
   };
@@ -74,6 +76,7 @@ export function authLifecyclePlugin(client: Pick<Client, "query">,
       ...registrationOAuthEndpoints(budget, registration, unavailable),
       ...accountSecurityEndpoints(account, unavailable, dependencies?.mail, dependencies?.mailObservations, dependencies?.observeAccount,
         dependencies?.observeVerificationDirectFailure, dependencies?.observeResolvedAccountActor),
+      signOut: confirmedSignOut(client),
       signInEmail: credentialSignIn(client, transaction, onActorStateError),
       changePassword: credentialChangePassword(client, transaction, state, onActorStateError),
       ...emailVerificationEndpoints(emailVerification, budget, transaction, evidence, unavailable,

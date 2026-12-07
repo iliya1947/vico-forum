@@ -1,3 +1,4 @@
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -18,15 +19,18 @@ export function headers({ parentHeaders }: HeadersArgs): Headers {
   return result;
 }
 
-export const loader = forumReadLoader(async function loader({ params, context }: {
+export const loader = forumReadLoader(async function loader({ params, context, request }: {
   params: { locale?: string };
   context: RouterContextProvider;
+  request?: Request;
 }) {
-  const topics = await forumReaderForRequest(context).readUnanswered();
+  const routePage=discoveryPage(request);
+  const topics = await forumReaderForRequest(context).readUnanswered(discoveryWindow(routePage));
   const registry = topics.length > 0 ? (await registryForRequest(context)).registry : null;
   return data({
+    routePage,more:topics.length>DISCOVERY_PAGE_SIZE,
     locale: params.locale ?? "en",
-    topics: topics.map(({ id, title, sourceLocale, authorName, authorIdentityKind, section, category }) => ({
+    topics: topics.slice(0,DISCOVERY_PAGE_SIZE).map(({ id, title, sourceLocale, authorName, authorIdentityKind, section, category }) => ({
       id,
       title,
       sourceLocale,
@@ -43,7 +47,7 @@ export const loader = forumReadLoader(async function loader({ params, context }:
 
 export default function UnansweredRoute() {
   const data = useLoaderData<typeof loader>();
-  return <UnansweredView {...data} />;
+  return <UnansweredView {...data} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

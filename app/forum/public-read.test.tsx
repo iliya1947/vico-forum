@@ -2430,7 +2430,7 @@ describe("DISCOVERY-01 generic public topic location", () => {
     renderRoute(UnreadRoute, loaded, "/en/unread", "en", "ltr");
     const helpCard = await screen.findByRole("link", { name: /Why does my Worker lose auth state\?/u });
     const normalCard = screen.getByRole("link", { name: /How do I type an API\?/u });
-    expect(helpCard).toHaveAttribute("href", forumTopicPath("en", helpTopic.id) + "#post-help-question-post");
+    expect(helpCard).toHaveAttribute("href", forumTopicPath("en", helpTopic.id) + "?post=help-question-post#post-help-question-post");
     expect(within(helpCard).getByText("Help & solutions")).toBeInTheDocument();
     expect(within(helpCard).queryByText("Questions")).not.toBeInTheDocument();
     expect(within(normalCard).getByText("TypeScript")).toBeInTheDocument();
@@ -2794,6 +2794,34 @@ describe("published editing presentation permissions", () => {
 });
 
 describe("published edit resume navigation", () => {
+  it("keeps an edited message mounted when paging or going Back before Save or Cancel", async () => {
+    const input = { ...topic, window: { firstPostId: "answer", pagePostIds: ["answer"], firstOrdinal: 1,
+      previous: null, next: "answer", externalOrdinals: { answer: 1 }, moreReplyParents: [] } };
+    const path = "/en/topics/typed%2Fapi";
+    const router = createMemoryRouter([{ id: "page", path: "*", Component: TopicRoute,
+      loader: () => topicRenderData(input, { editablePostIds: ["answer"] }) }],
+      { initialEntries: [path + "?before=answer", path + "?view=compact"], initialIndex: 1 });
+    render(<I18nextProvider i18n={runtime("en","ltr")}><HeaderAuthProvider initialUser={{id:"lin",name:"Lin"}}>
+      <RouterProvider router={router}/></HeaderAuthProvider></I18nextProvider>);
+    fireEvent.click(await screen.findByRole("button", { name:"Edit" }));
+    const form = await screen.findByRole("form", { name:"Edit published message" });
+    const advanced = within(form).getByRole("button", { name: "Advanced" });
+    fireEvent.click(advanced);
+    const area = form.querySelector("textarea")!;
+    fireEvent.change(area, { target: { value:"My unpublished revision." } });
+    const next = document.querySelector<HTMLAnchorElement>('a[rel="next"]')!;
+    expect(next.getAttribute("href")).toContain("view=compact&after=answer");
+    fireEvent.click(next);
+    await waitFor(() => expect(within(form).getByRole("status")).toBeInTheDocument());
+    expect(router.state.location.search).toBe("?view=compact");
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location.search).toBe("?view=compact");
+    expect(area).toHaveValue("My unpublished revision.");
+    fireEvent.click(within(form).getByRole("button", { name:"Cancel" }));
+    await act(async () => { await router.navigate(-1); });
+    expect(router.state.location.search).toBe("?before=answer");
+  });
+
   it("consumes the resume URL on Cancel, stays closed after same-topic refresh, and permits explicit reentry", async () => {
     const ownerId = "edit-resume-owner";
     const args = { editablePostIds: ["answer"], canReadPostHistory: false };
@@ -3397,7 +3425,7 @@ describe("forum read states", () => {
     fireEvent.click(within(questionCard as HTMLElement).getByRole("button", { name: "Quote" }));
     expect(replyEditor).toHaveAttribute("data-mode", "write");
     expect(replyEditor).toHaveAttribute("data-authoring", "simple");
-    expect(replyBody).toHaveValue("> [↳ Ada · #1](/en/topics/typed%2Fapi#post-question)\n>\n> Selected words\n\n");
+    expect(replyBody).toHaveValue("> [↳ Ada · #1](/en/topics/typed%2Fapi?post=question#post-question)\n>\n> Selected words\n\n");
     fireEvent.click(within(questionCard as HTMLElement).getByRole("button", { name: "Quote entire message" }));
     expect((replyBody as HTMLTextAreaElement).value).toContain("> Selected words from the question.");
     expect(document.activeElement).toHaveAttribute("data-visual-text", "true");
@@ -3429,7 +3457,7 @@ describe("forum read states", () => {
     fireEvent.click(firstCopyButton);
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/en\/topics\/typed%2Fapi#post-answer$/));
+      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/en\/topics\/typed%2Fapi\?post=answer#post-answer$/));
     });
     expect(screen.getAllByText("Copied")).toHaveLength(1);
 
@@ -3437,7 +3465,7 @@ describe("forum read states", () => {
     fireEvent.click(secondCopyButton);
 
     await waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/en\/topics\/typed%2Fapi#post-follow-up$/));
+      expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/\/en\/topics\/typed%2Fapi\?post=follow-up#post-follow-up$/));
       expect(screen.getAllByText("Copied")).toHaveLength(1);
     });
 
@@ -3752,7 +3780,7 @@ describe("forum read states", () => {
     expect(screen.getByText("Problem solved?").closest("section")).toHaveAttribute("id", "solution-confirmation");
     expect(screen.getByRole("button", { name: "Yes, mark as solved" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "No, keep it unsolved" }))
-      .toHaveAttribute("href", "/en/topics/typed%2Fapi#post-answer");
+      .toHaveAttribute("href", "/en/topics/typed%2Fapi?post=answer#post-answer");
     authorView.unmount();
 
     renderRoute(
@@ -4843,7 +4871,7 @@ describe.each([
     })));
     ctx.set(forumReaderContext, { ...reader, readUnreadForUser });
     const loaded = await unreadLoader({ params: { locale }, context: ctx });
-    expect(readUnreadForUser).toHaveBeenCalledWith("c3c-reader");
+    expect(readUnreadForUser).toHaveBeenCalledWith("c3c-reader", {offset:0,limit:51});
     expect(loaded.locale).toBe(locale);
     expect(loaded.topics).toMatchObject([
       { id: "c3c/unread-deleted", authorName: "Deleted user", authorIdentityKind: "deleted",
@@ -4866,9 +4894,9 @@ describe.each([
     const unreadCard = await screen.findByRole("link", { name: /C3c unread deleted/u });
     const newCard = screen.getByRole("link", { name: /C3c new deleted/u });
     const activeCard = screen.getByRole("link", { name: /C3c active topic/u });
-    expect(unreadCard).toHaveAttribute("href", forumTopicPath(locale, "c3c/unread-deleted") + "#post-c3c-reply");
-    expect(newCard).toHaveAttribute("href", forumTopicPath(locale, "c3c/new-deleted") + "#post-c3c-start");
-    expect(activeCard).toHaveAttribute("href", forumTopicPath(locale, "c3c/active") + "#post-c3c-active-start");
+    expect(unreadCard).toHaveAttribute("href", forumTopicPath(locale, "c3c/unread-deleted") + "?post=c3c-reply#post-c3c-reply");
+    expect(newCard).toHaveAttribute("href", forumTopicPath(locale, "c3c/new-deleted") + "?post=c3c-start#post-c3c-start");
+    expect(activeCard).toHaveAttribute("href", forumTopicPath(locale, "c3c/active") + "?post=c3c-active-start#post-c3c-active-start");
     expect(within(unreadCard).getByText("2")).toBeInTheDocument();
     expect(within(newCard).getByText("3")).toBeInTheDocument();
     expect(within(unreadCard).getByText("C3c section")).toBeInTheDocument();
@@ -4935,11 +4963,11 @@ describe.each([
         id: "c3d1/deleted", title: "C3d1 private-author question",
         authorName: "Deleted user", authorIdentityKind: "deleted",
         isSolved: true, hasBestAnswer: true, replyCount: 4,
-        solutionModerationStatus: "needs-review",
-        needsDetails: true, duplicateDisputed: true,
-        attention: { totalSignals: 1, reviewRequired: true },
+        solutionModerationStatus: null,
+        needsDetails: true, duplicateDisputed: false,
         tags: [{ key: "c3d1", name: "C3d1 tag" }],
       });
+      expect(data.page.questions[0]).not.toHaveProperty("attention");
       expect(data.page.questions[0]!.createdAt).toBe(rawQuestions[0]!.createdAt.toISOString());
       expect(data.page.questions[0]!.activityAt).toBe(rawQuestions[0]!.activityAt.toISOString());
       if (mode === "all") {

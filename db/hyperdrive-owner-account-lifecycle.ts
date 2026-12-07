@@ -37,7 +37,7 @@ export function createHyperdriveOwnerAccountLifecycle(connectionString: string, 
         if (error instanceof OwnerAccountLifecycleCommitUncertainError) throw error;
         if (unavailable(error)) throw new OwnerAccountLifecycleUnavailableError({ cause: error });
         throw error;
-      } finally { bestEffortDiscardClient(pool); }
+      } finally { await bestEffortDiscardClient(pool); }
     },
   };
 }

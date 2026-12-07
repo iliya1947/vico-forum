@@ -1,3 +1,6 @@
+import { authorizationForRequest } from "../authorization/request-context";
+import { AuthorizationUnavailableError } from "../../db/authorization-service";
+import { readBoundedFormData } from "./bounded-form.server";
 import { ConcurrentRevisionError, ForumStateConflictError, ForumPublicationReplayConflictError, type ForumVisibleThreadPost } from "../../db/forum-repository";
 import { data, redirect, type RouterContextProvider } from "react-router";
 import {
@@ -19,7 +22,7 @@ import {
   type TopicMuteActionResult,
   type ForumMutationError,
 } from "./mutations.server";
-import { forumTopicPath } from "./paths";
+import { forumTopicPath, forumPostPath } from "./paths";
 import { visibilityActionFailure, visibilityTopicAction } from "./visibility-actions.server";
 import { topicMoveAction, topicMoveFailure } from "./topic-move.server";
 import { isForumAttachmentUuid } from "../../db/forum-attachments";
@@ -81,7 +84,7 @@ export async function helpSolutionsCategoryAction({ request, params, context }: 
   const forbidden = await requireForumPermission(context, "forum.topic.create");
   if (forbidden) return forbidden;
   let formData: FormData;
-  try { formData = await request.formData(); } catch { return mutationFailure("invalid", 400); }
+  try { formData = await readBoundedFormData(request); } catch { return mutationFailure("invalid", 400); }
   const changedIdentity = editorIdentityGuard(formData, context);
   if (changedIdentity) return changedIdentity;
   const intent = requiredFormText(formData, "intent");
@@ -171,7 +174,7 @@ export async function sectionAction({ request, params, context }: {
   const forbidden = await requireForumPermission(context, "forum.topic.create");
   if (forbidden) return forbidden;
   let formData: FormData;
-  try { formData = await request.formData(); } catch { return mutationFailure("invalid", 400); }
+  try { formData = await readBoundedFormData(request); } catch { return mutationFailure("invalid", 400); }
   const changedIdentity = editorIdentityGuard(formData, context);
   if (changedIdentity) return changedIdentity;
   const title = requiredFormText(formData, "title");
@@ -218,7 +221,7 @@ export async function topicAction({ request, params, context }: {
         ? visibilityActionFailure(denied.data.error, denied.init?.status ?? 403) : denied;
   }
   let formData: FormData;
-  try { formData = await request.formData(); } catch {
+  try { formData = await readBoundedFormData(request); } catch {
     return isMoveSubmission ? topicMoveFailure("invalid", 400)
       : isVisibilitySubmission ? visibilityActionFailure() : mutationFailure("invalid", 400);
   }
@@ -336,7 +339,7 @@ export async function topicAction({ request, params, context }: {
           { headers: { "Cache-Control": "private, no-store" } });
       } catch (error) {
         if (!(error instanceof ForumStateConflictError) && !(error instanceof ConcurrentRevisionError)) throw error;
-        const current = await forumReaderForRequest(context).readTopicPage(topicId);
+        const current = await forumReaderForRequest(context).readTopicPage(topicId, { postId: null });
         if (!current) return mutationFailure("notFound", 404);
         if (current.authorId !== actorId) return mutationFailure("forbidden", 403);
         return data({ operation: "topicTitleEdit" as const, error: "conflict" as const,
@@ -425,7 +428,9 @@ export async function topicAction({ request, params, context }: {
 
     let topic;
     try {
-      topic = await forumReaderForRequest(context).readTopicPage(topicId);
+      topic = await forumReaderForRequest(context).readTopicPage(topicId, {
+        postId: intent === "generateTopicTitleTranslation" ? null : requiredFormText(formData, "postId") || null,
+      });
     } catch (error) {
       if (error instanceof ForumStorageUnavailableError) {
         return generationFailure("unavailable", 503);
@@ -521,21 +526,25 @@ export async function topicAction({ request, params, context }: {
   if (intent === "acceptHelpSignal" || intent === "rejectHelpSignal") {
     const signalId = requiredFormText(formData, "signalId");
     if (!signalId) return mutationFailure("invalid", 400);
-    let signal;
+    const session = authSessionForRequest(context);
+    if (!session) return mutationFailure("unauthenticated", 401);
     try {
-      signal = await forumReaderForRequest(context).readHelpSignal(signalId);
+      const resolver = authorizationForRequest(context).forUser(session.user.id);
+      const [details, duplicate, solution] = await Promise.all([
+        resolver.has("forum.helpNeedsDetails.manage"),
+        resolver.has("forum.helpDuplicate.manage"),
+        resolver.has("forum.solution.manageAny"),
+      ]);
+      if (!details && !duplicate && !solution) return mutationFailure("forbidden", 403);
+      const signal = await forumReaderForRequest(context).readHelpSignal(signalId);
+      if (!signal || signal.topicId !== topicId ||
+          !(signal.kind === "needs-details" ? details : signal.kind === "duplicate" ? duplicate : solution))
+        return mutationFailure("notFound", 404);
     } catch (error) {
-      if (error instanceof ForumStorageUnavailableError) return mutationFailure("unavailable", 503);
+      if (error instanceof ForumStorageUnavailableError || error instanceof AuthorizationUnavailableError)
+        return mutationFailure("unavailable", 503);
       throw error;
     }
-    if (!signal || signal.topicId !== topicId) return mutationFailure("notFound", 404);
-    const permission = signal.kind === "needs-details"
-      ? "forum.helpNeedsDetails.manage"
-      : signal.kind === "duplicate"
-        ? "forum.helpDuplicate.manage"
-        : "forum.solution.manageAny";
-    const forbidden = await requireForumPermission(context, permission);
-    if (forbidden) return forbidden;
     return runForumMutation(request, context, async (writer, actorId) => {
       await writer.resolveHelpSignal({
         signalId,
@@ -637,7 +646,7 @@ export async function topicAction({ request, params, context }: {
       const selection = await writer.selectBestAnswer({ topicId, postId, actorId, scope: authorization.scope });
       const shouldPromptSolvedConfirmation = authorization.canConfirmOwn && !selection.isSolved && selection.topicAuthorId === actorId;
       if (!shouldPromptSolvedConfirmation) {
-        return completed(`${forumTopicPath(locale, topicId)}#post-${encodeURIComponent(postId)}`);
+        return completed(forumPostPath(locale, topicId, postId));
       }
       const solutionPrompt = new URLSearchParams({ solutionPrompt: postId });
       return completed(`${forumTopicPath(locale, topicId)}?${solutionPrompt.toString()}#solution-confirmation`);
@@ -676,7 +685,7 @@ export async function topicAction({ request, params, context }: {
         actorId,
         scope: authorization.scope,
       });
-      return completed(forumTopicPath(locale, topicId) + "#post-" + encodeURIComponent(postId));
+      return completed(forumPostPath(locale, topicId, postId));
     });
   }
   if (intent === "readPostHistory") {
@@ -725,14 +734,14 @@ export async function topicAction({ request, params, context }: {
         if (!(error instanceof ConcurrentRevisionError) && !(error instanceof ForumStateConflictError)) throw error;
         // Refresh only the conflicted public baseline. A failing refresh remains action
         // data/a client action failure, so the mounted editor is never replaced by a loader boundary.
-        const current = await forumReaderForRequest(context).readTopicPage(topicId);
+        const current = await forumReaderForRequest(context).readTopicPage(topicId, { postId });
         const post = current?.posts.find((post): post is ForumVisibleThreadPost => post.kind !== "hidden" && post.id === postId && post.authorId === actorId);
         if (!post) return mutationFailure("notFound", 404);
         return data<PostEditConflictData>({ operation: "postEdit", error: "conflict", post,
           ...(error instanceof ForumPublicationReplayConflictError ? { completedOperationId: draftFence.draftId } : {}),
         }, { status: 409 });
       }
-      return redirect(forumTopicPath(locale, topicId) + "#post-" + encodeURIComponent(postId));
+      return redirect(forumPostPath(locale, topicId, postId));
     });
   }
   if (intent !== "reply") return mutationFailure("invalid", 400);
@@ -750,7 +759,7 @@ export async function topicAction({ request, params, context }: {
   if (!body.trim() && (!attachmentIds?.length || !draftFence)) return mutationFailure("invalid", 400);
   return runForumMutation(request, context, async (writer, authorId) => {
     const created = await writer.createReply({ topicId, authorId, body, parentPostId, ...(draftFence ?? {}), ...(attachmentIds === undefined ? {} : { attachmentIds }) });
-    return redirect(forumTopicPath(locale, topicId) + "#post-" + encodeURIComponent(created.postId));
+    return redirect(forumPostPath(locale, topicId, created.postId));
   });
 }
 

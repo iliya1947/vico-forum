@@ -57,7 +57,7 @@ describe("AP-07 canonical message action transport", () => {
     const redirectResult = await run(e, request(normalFields));
     expect(redirectResult).toBeInstanceOf(Response);
     expect((redirectResult as Response).headers.get("Location"))
-      .toBe("/he/topics/topic%2F%D7%A2%D7%91%D7%A8%D7%99%D7%AA#post-post%2F%D7%A2%D7%91%D7%A8%D7%99%D7%AA");
+      .toBe("/he/topics/topic%2F%D7%A2%D7%91%D7%A8%D7%99%D7%AA?post=post%2F%D7%A2%D7%91%D7%A8%D7%99%D7%AA#post-post%2F%D7%A2%D7%91%D7%A8%D7%99%D7%AA");
   });
 
   it("requires Any independent of Own, same origin and current session identity before writing", async () => {

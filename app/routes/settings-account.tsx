@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { AccountLifecycleView } from "../auth/account-security-view";
 import { useEffect } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
@@ -88,7 +89,7 @@ export async function action({ request, context }: Args) {
   });
   if (!requireSameOrigin(request)) return failure("origin", 403);
   let form: FormData;
-  try { form = await request.formData(); }
+  try { form = await readBoundedFormData(request); }
   catch { return failure("invalid", 400); }
   const intent = exactlyOneString(form, "intent") as Intent | null;
   if (!intent || !["change-password", "revoke-one", "revoke-others"].includes(intent)) {

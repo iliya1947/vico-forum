@@ -9,30 +9,38 @@ interface QuoteGeometry {
 /** Count browser-laid-out text rows, including rows created by responsive wrapping. */
 export function measureVisibleQuoteLines(element: HTMLElement): QuoteGeometry | null {
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
-  const rects: DOMRect[] = [];
   const range = document.createRange();
   if (typeof range.getClientRects !== "function") return null;
-  let node: Node | null;
-  while ((node = walker.nextNode())) {
-    if (!node.textContent?.trim()) continue;
-    range.selectNodeContents(node);
-    for (const rect of range.getClientRects()) {
-      if (rect.width > 0 && rect.height > 0) rects.push(rect);
-    }
-  }
-  range.detach();
-  if (!rects.length) return null;
-  rects.sort((a, b) => a.top - b.top || a.left - b.left);
   const rows: DOMRect[] = [];
-  for (const rect of rects) {
-    const existing = rows.find((row) =>
-      Math.max(0, Math.min(row.bottom, rect.bottom) - Math.max(row.top, rect.top))
-      >= Math.min(row.height, rect.height) * 0.6);
-    if (!existing) rows.push(rect);
-  }
-  rows.sort((a, b) => a.top - b.top);
-  const top = element.getBoundingClientRect().top;
-  return { lines: rows.length, firstThreeHeight: Math.max(0, (rows[2] ?? rows.at(-1)!).bottom - top + 2) };
+  const geometry = () => {
+    if (!rows.length) return null;
+    rows.sort((a, b) => a.top - b.top);
+    const top = element.getBoundingClientRect().top;
+    return { lines: rows.length, firstThreeHeight: Math.max(0, (rows[2] ?? rows.at(-1)!).bottom - top + 2) };
+  };
+  // Six distinct rows are sufficient for the toggle. Cap synchronous layout
+  // samples too: if a decision is uncertain, keep all content readable.
+  let samples = 0;
+  try {
+    let node: Node | null;
+    while ((node = walker.nextNode())) {
+      const text = node as Text;
+      for (let start = 0; start < Math.max(1, text.length); start += 256) {
+        if (++samples > 256) return null;
+        const length = Math.min(256, text.length - start);
+        if (!text.substringData(start, length).trim()) continue;
+        range.setStart(text, start);
+        range.setEnd(text, start + length);
+        for (const rect of range.getClientRects()) {
+          if (rect.width <= 0 || rect.height <= 0) continue;
+          if (!rows.some((row) => Math.min(row.bottom, rect.bottom) - Math.max(row.top, rect.top)
+             >= Math.min(row.height, rect.height) * 0.6)) rows.push(rect);
+          if (rows.length >= 6) return geometry();
+        }
+      }
+    }
+    return geometry();
+  } finally { range.detach(); }
 }
 
 export function ForumQuotedBlock({

@@ -47,16 +47,28 @@ export function createHyperdriveUiTranslationStore(
   createClient: PostgreSqlClientFactory = defaultClientFactory,
   reportDegraded: UiTranslationStoreDegradedReporter = defaultDegradedReporter,
 ): UiTranslationStore & TranslationBundleReader {
-  let storePromise: Promise<{ raw: DrizzleUiTranslationStore; bundles: DrizzleUiTranslationBundleStore }> | undefined;
-  let client: Client | undefined;
   let circuitOpen = false;
   let reportedDegraded = false;
   const reads = new Map<string, Promise<readonly PersistentUiTranslationRow[]>>();
   const bundleReads = new Map<string, Promise<CompiledNamespaceBundle | undefined>>();
 
-  const loadStore = () => (storePromise ??= connectStore(connectionString, createClient, (connected) => {
-    client = connected;
-  }));
+  // Cache completed read promises, not an unbounded connection lifetime. Each distinct
+  // operation owns and closes its client, including failed connects and invalid bundles.
+  const withStore = async <T>(operation: (store: {
+    raw: DrizzleUiTranslationStore; bundles: DrizzleUiTranslationBundleStore;
+  }) => Promise<T>): Promise<T> => {
+    const client = createClient(connectionString);
+    try {
+      await connectClient(client);
+      const database = drizzle(client);
+      return await operation({
+        raw: new DrizzleUiTranslationStore(database),
+        bundles: new DrizzleUiTranslationBundleStore(database),
+      });
+    } finally {
+      await bestEffortDiscardClient(client);
+    }
+  };
   const reportOnce = (reason: UiTranslationStoreDegradedReason) => {
     if (reportedDegraded) return;
     reportedDegraded = true;
@@ -70,12 +82,11 @@ export function createHyperdriveUiTranslationStore(
     if (locale === "en" || namespaces.length === 0) return [];
     if (circuitOpen) return [];
     try {
-      return await (await loadStore()).raw.readApproved(locale, namespaces);
+      return await withStore((store) => store.raw.readApproved(locale, namespaces));
     } catch (error) {
       const reason = classifyReadFailure(error);
       if (!reason) throw error;
       circuitOpen = true;
-      if (client) bestEffortDiscardClient(client);
       reportOnce(reason);
       return [];
     }
@@ -100,7 +111,7 @@ export function createHyperdriveUiTranslationStore(
         pending = (async () => {
           if (circuitOpen) return undefined;
           try {
-            return await (await loadStore()).bundles.read(locale, namespace, generationPolicyVersion);
+            return await withStore((store) => store.bundles.read(locale, namespace, generationPolicyVersion));
           } catch (error) {
             if (error instanceof PersistentBundleIntegrityError) {
               reportOnce("invalid-bundle");
@@ -109,7 +120,6 @@ export function createHyperdriveUiTranslationStore(
             const reason = classifyReadFailure(error);
             if (!reason) throw error;
             circuitOpen = true;
-            if (client) bestEffortDiscardClient(client);
             reportOnce(reason);
             return undefined;
           }
@@ -121,24 +131,13 @@ export function createHyperdriveUiTranslationStore(
   };
 }
 
-async function connectStore(
-  connectionString: string,
-  createClient: PostgreSqlClientFactory,
-  connected: (client: Client) => void,
-) {
-  const client = createClient(connectionString);
-  connected(client);
+async function connectClient(client: Client): Promise<void> {
   try {
     await client.connect();
   } catch (error) {
     if (!isPostgresAvailabilityFailure(error) && !isPostgresConnectionTimeout(error)) throw error;
     throw new UiTranslationConnectionUnavailableError({ cause: error });
   }
-  const database = drizzle(client);
-  return {
-    raw: new DrizzleUiTranslationStore(database),
-    bundles: new DrizzleUiTranslationBundleStore(database),
-  };
 }
 
 function classifyReadFailure(error: unknown): UiTranslationStoreDegradedReason | undefined {

@@ -589,7 +589,10 @@ try:
             assert "recording" in degraded.text()
             assert "unavailable" in degraded.text(), degraded.text()[:250]
         recovered = request(owner_ctx, "/en/super-admin/monitoring/security.data")
-        assert "recording" in recovered.text() and "available" in recovered.text()
+        assert "recording" in recovered.text()
+        get(owner, "/en/super-admin/monitoring/security")
+        expect(owner.locator('[data-recording-state]')).to_have_attribute(
+            "data-recording-state", "available")
         record("sa02-observation-storage-degraded-read-200-then-recovered")
 
         # Simulate request identity change using only disposable session rows:

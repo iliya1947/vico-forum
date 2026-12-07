@@ -5,6 +5,7 @@ import type {
   AttemptTelemetryWriter,
 } from "../../db/owner-attempt-telemetry";
 import type { AttemptIngressSource } from "./attempt-source";
+import { observeAuthHttpReason } from "./auth-http-reason.server";
 
 const MAX_REQUEST_ATTEMPTS = 4;
 type DirectOperation = "password-change" | "session-revoke" | "session-revoke-all";
@@ -58,14 +59,15 @@ export class RequestAttemptCollector {
       outcome: code === "invalid" ? "denied" : "unavailable" });
   }
 
-  recordHttpFailure(operation: AttemptOperation, status: number): void {
+  recordHttpFailure(operation: AttemptOperation, status: number, staleLinkIdentity = false): void {
     // Better Auth may turn the same registration-policy denial into HTTP 403.
     // Keep one canonical denial record, including OAuth redirect paths.
     if ((operation === "sign-up" || operation === "sign-in") && this.registrationDenied) return;
     if (!Number.isInteger(status) || status < 400 || status > 599) return;
+    const rejectedStaleLink = operation === "method-link" && status === 409 && staleLinkIdentity;
     const outcome: AttemptOutcome = status === 429 ? "rate-limited"
       : status === 503 ? "unavailable"
-        : status === 401 || status === 403 || status === 400 ? "denied" : "failed";
+        : status === 401 || status === 403 || status === 400 || rejectedStaleLink ? "denied" : "failed";
     this.add({ surface: "auth", operation, outcome, httpStatus: status });
   }
 
@@ -187,9 +189,9 @@ export function withAttemptObservation(
     async handle(request) {
       const operation = httpOperation(request);
       try {
-        const response = await runtime.handle(request);
-        if (operation) collector.recordHttpFailure(operation, response.status);
-        return response;
+        const { result, staleLinkIdentity } = await observeAuthHttpReason(() => runtime.handle(request));
+        if (operation) collector.recordHttpFailure(operation, result.status, staleLinkIdentity);
+        return result;
       } catch (error) {
         if (operation) collector.recordGap("auth");
         throw error;

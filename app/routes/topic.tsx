@@ -55,11 +55,30 @@ export function headers({ parentHeaders, loaderHeaders, actionHeaders, errorHead
   return result;
 }
 
-export const loader = forumReadLoader(async function loader({ params, context }: {
+export const loader = forumReadLoader(async function loader({ params, context, request }: {
+  request?: Request;
   params: { locale?: string; topicId?: string };
   context: RouterContextProvider;
 }) {
-  const loaded = await forumReaderForRequest(context).readTopicPage(params.topicId ?? "");
+  const search = request ? new URL(request.url).searchParams : new URLSearchParams();
+  const cursorKeys = ["before", "after", "post"] as const;
+  const keys = cursorKeys.filter(key => search.has(key));
+  if (keys.length > 1 || keys.some(key => search.getAll(key).length !== 1))
+    throw new Response("Not Found", { status: 404 });
+  const cursor = keys[0];
+  const anchor = cursor ? search.get(cursor) : search.get("editPost");
+  if ((cursor || search.has("editPost")) && (!anchor || anchor.length > 1024))
+    throw new Response("Not Found", { status: 404 });
+  const showReplies = search.has("replies");
+  const afterReply = search.get("afterReply");
+  if ((showReplies && (cursor !== "post" || search.get("replies") !== "1" || search.getAll("replies").length !== 1))
+      || (afterReply !== null && (!showReplies || !afterReply || afterReply.length > 1024 || search.getAll("afterReply").length !== 1)))
+    throw new Response("Not Found", { status: 404 });
+  const loaded = await forumReaderForRequest(context).readTopicPage(params.topicId ?? "", {
+    window: anchor ? { direction: cursor === "before" || cursor === "after" ? cursor : "at", anchor,
+        ...(showReplies ? { replyList: { after: afterReply } } : {}) }
+      : { direction: "first" },
+  });
   if (!loaded) throw new Response("Not Found", { status: 404 });
   // The repository already projects deleted authors; mask again at the public route boundary.
   const topic = loaded.authorIdentityKind === "deleted"
@@ -136,7 +155,7 @@ export const loader = forumReadLoader(async function loader({ params, context }:
   if (session) {
     // Block matches are mandatory private presentation state, not an optional control.
     try {
-      blockedAuthorIds = await forumReaderForRequest(context).readTopicBlockedAuthors(session.user.id, topic.id);
+      blockedAuthorIds = await forumReaderForRequest(context).readTopicBlockedAuthors(session.user.id, topic.id, visiblePosts.map(post => post.id));
     } catch (error) {
       if (!(error instanceof ForumStorageUnavailableError)) throw error;
       throw new Response("Personal filters unavailable", { status: 503,
@@ -279,9 +298,13 @@ export const loader = forumReadLoader(async function loader({ params, context }:
     topicMuteState,
     blockedActorId: session?.user.id ?? null,
     blockedAuthorIds,
-    topic: !canManageHelpDuplicate && topic.duplicateRelationshipId
-      ? { ...topic, duplicateRelationshipId: null }
-      : topic,
+    topic: {
+      ...topic,
+      duplicateRelationshipId: canManageHelpDuplicate ? topic.duplicateRelationshipId : null,
+      duplicateDisputed: (canManageHelpDuplicate || session?.user.id === topic.authorId) && topic.duplicateDisputed,
+      posts: canModerateHelpSolution ? topic.posts : topic.posts.map(post =>
+        post.kind !== "hidden" && post.solutionModerationStatus === "needs-review" ? {...post,solutionModerationStatus:null} : post),
+    },
     titlePresentation,
     postPresentations,
     generationUnits,

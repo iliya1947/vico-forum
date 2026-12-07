@@ -378,7 +378,11 @@ export class PostgresAuthorizationRepository {
       if (change) await appendAuthorizationHistory(client, actorId, change);
       await client.query("commit");
     } catch (error) {
-      await client.query("rollback");
+      try {
+        await client.query("rollback");
+      } catch {
+        // Preserve the authoritative mutation/COMMIT failure, not cleanup failure.
+      }
       throw error;
     } finally {
       client.release();

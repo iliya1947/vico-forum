@@ -16,8 +16,8 @@ import { ComplaintSubmissionForm } from "../complaints/submission-form";
 import { ComplaintQueueList } from "../complaints/queue-view";
 import type { ComplaintQueuePage } from "../complaints/queue-contract";
 import { ForumInlineAttachmentProvider } from "./markdown";
-import { useEffect, useRef, useState } from "react";
-import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useRevalidator } from "react-router";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Form, Link, useFetcher, useLocation, useMatches, useNavigate, useNavigation, useRevalidator, useBlocker } from "react-router";
 import { useTranslation } from "react-i18next";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { useAdministratorPreferences, recordAttentionIndex } from "../settings/administrator-preferences";
@@ -58,7 +58,7 @@ import type {
   SourceLocaleCorrectionMutationError,
 } from "./mutations.server";
 import { ForumAvatar } from "./avatar";
-import { forumAttentionPath, forumProfilePath, forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath } from "./paths";
+import { forumAttentionPath, forumProfilePath, forumCategoryPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath, forumPostPath } from "./paths";
 import type { HomepageCategoryOverview } from "./homepage";
 import {
   PostBodyContent,
@@ -213,9 +213,11 @@ type UnansweredTopicPresentation = Pick<
 
 export function UnansweredView({
   locale,
+  pagination,
   topics,
 }: {
   locale: string;
+  pagination?: ReactNode;
   topics: readonly UnansweredTopicPresentation[];
 }) {
   const { t } = useTranslation("common");
@@ -275,6 +277,7 @@ export function UnansweredView({
           </ul>
         </section>
       )}
+    {pagination}
     </ForumShell>
   );
 }
@@ -287,9 +290,11 @@ type UnreadTopicPresentation = Pick<
 
 export function UnreadView({
   locale,
+  pagination,
   topics,
 }: {
   locale: string;
+  pagination?: ReactNode;
   topics: readonly UnreadTopicPresentation[];
 }) {
   const { t } = useTranslation("common");
@@ -302,7 +307,7 @@ export function UnreadView({
         <li key={topic.id}>
           <Link
             className="unanswered-topic-card unread-topic-card"
-            to={`${forumTopicPath(locale, topic.id)}#post-${encodeURIComponent(topic.firstUnreadPostId)}`}
+            to={forumPostPath(locale, topic.id, topic.firstUnreadPostId)}
           >
             <span className="unanswered-topic-main">
               <span className="unanswered-topic-icon" aria-hidden="true">
@@ -370,6 +375,7 @@ export function UnreadView({
           ) : null}
         </div>
       )}
+    {pagination}
     </ForumShell>
   );
 }
@@ -566,9 +572,11 @@ export function SearchView({
 
 export function TagsView({
   locale,
+  pagination,
   tags,
 }: {
   locale: string;
+  pagination?: ReactNode;
   tags: readonly ForumTagSummary[];
 }) {
   const { t } = useTranslation("common");
@@ -592,15 +600,18 @@ export function TagsView({
           ))}
         </section>
       )}
+    {pagination}
     </ForumShell>
   );
 }
 
 export function TagView({
   locale,
+  pagination,
   page,
 }: {
   locale: string;
+  pagination?: ReactNode;
   page: ForumTagPage;
 }) {
   const { t } = useTranslation("common");
@@ -658,6 +669,7 @@ export function TagView({
           </ul>
         </section>
       )}
+    {pagination}
     </ForumShell>
   );
 }
@@ -816,6 +828,7 @@ type CategorySectionPresentation = {
 };
 
 type CategoryPagePresentation = {
+  totals?: {sections:number;topics:number;messages:number};
   id: string;
   name: string;
   sections: readonly CategorySectionPresentation[];
@@ -1742,7 +1755,7 @@ function AttentionCaseCard({ item, locale, isPreview }: {
           </Link></span>
         ) : <span>{t("attentionCaseModeratorStatus")}</span>}
         {item.targetPostId ? (
-          <Link to={`${url}#post-${encodeURIComponent(item.targetPostId)}`}>
+          <Link to={forumPostPath(locale, item.topicId, item.targetPostId)}>
             {t("attentionCaseTargetAnswer")}
           </Link>
         ) : null}
@@ -1871,15 +1884,17 @@ function HelpQuestionCards({
 
 export function CategoryView({
   locale,
+  pagination,
   category,
   referenceTime,
 }: {
   locale: string;
+  pagination?: ReactNode;
   category: CategoryPagePresentation;
   referenceTime: string;
 }) {
   const { t } = useTranslation("common");
-  const totals = category.sections.reduce(
+  const totals = category.totals ?? category.sections.reduce(
     (sum, section) => ({
       topics: sum.topics + section.topicCount,
       messages: sum.messages + section.postCount,
@@ -1897,7 +1912,7 @@ export function CategoryView({
           <h1>{category.name}</h1>
         </div>
         <div className="category-heading-stats" aria-label={category.name}>
-          <span>{t("sectionCount", { count: category.sections.length })}</span>
+          <span>{t("sectionCount", { count: category.totals?.sections ?? category.sections.length })}</span>
           <span aria-hidden="true">·</span>
           <span>{t("topicCount", { count: totals.topics })}</span>
           <span aria-hidden="true">·</span>
@@ -1924,12 +1939,14 @@ export function CategoryView({
           </ul>
         </section>
       )}
+    {pagination}
     </ForumShell>
   );
 }
 
 export function SectionView({
   locale,
+  pagination,
   section,
   canCreateTopic,
   canUploadAttachments = true,
@@ -1937,6 +1954,7 @@ export function SectionView({
   actionData,
 }: {
   locale: string;
+  pagination?: ReactNode;
   section: ForumSectionPage;
   canCreateTopic: boolean;
   canUploadAttachments?: boolean;
@@ -1976,7 +1994,7 @@ export function SectionView({
 
         <div className="section-heading-side">
           <div className="section-heading-stats" aria-label={section.name}>
-            <span>{t("topicCount", { count: section.topics.length })}</span>
+            <span>{t("topicCount", { count: section.totalTopics ?? section.topics.length })}</span>
             <span aria-hidden="true">·</span>
             <span>{t("messageCount", { count: messageTotal })}</span>
           </div>
@@ -2126,6 +2144,7 @@ export function SectionView({
           </div>
         </Form>
       )}
+    {pagination}
     </ForumShell>
   );
 }
@@ -2298,7 +2317,8 @@ export function TopicView({
   const canShowOwnTopicTools =
     (canManageSolution && !canManageAnySolution && !topic.isSolved && !topic.duplicateOf)
     || (canCorrectTitleSourceLocale && !canCorrectAnySourceLocale);
-  const originalPost = topic.posts[0];
+  const threadWindow = topic.window;
+  const originalPost = threadWindow ? topic.posts.find(post => post.id === threadWindow.firstPostId) : topic.posts[0];
   const bestAnswerPost = topic.bestAnswerPostId
     ? topic.posts.find((post) => post.id === topic.bestAnswerPostId)
     : undefined;
@@ -2309,7 +2329,31 @@ export function TopicView({
         ...topic.posts.slice(1).filter((post) => post.id !== bestAnswerPost?.id),
       ]
     : [];
-  const messageNumberById = new Map(topic.posts.map((post, index) => [post.id, index + 1]));
+  const messageNumberById = threadWindow
+    ? new Map([...Object.entries(threadWindow.externalOrdinals),
+        ...threadWindow.pagePostIds.map((id, index) => [id, threadWindow.firstOrdinal + index] as const)])
+    : new Map(topic.posts.map((post, index) => [post.id, index + 1]));
+  // A local anchor preserves the current source/view query and scrolls without
+  // reloading. Replies outside this rendered window need a server-visible target.
+  const postNavigationHref = (id: string) => topic.posts.some(post => post.id === id)
+    ? "#post-" + encodeURIComponent(id) : forumPostPath(locale, topic.id, id);
+  const replyListPath = (parent: string, after?: string) => {
+    const params = new URLSearchParams({ post: parent, replies: "1" });
+    if (after) params.set("afterReply", after);
+    return forumTopicPath(locale, topic.id) + "?" + params + "#replies-" + encodeURIComponent(parent);
+  };
+  const additionalReplyLinks = (id: string) => {
+    if (!threadWindow) return null;
+    const list = threadWindow.replyList;
+    if (list?.parent === id) return <nav id={"replies-" + id} aria-label={t("directReplies")}>
+      {list.ids.map(replyId => <Link key={replyId} to={forumPostPath(locale, topic.id, replyId)}>
+        {t("postNumber", { number: messageNumberById.get(replyId)! })}
+      </Link>)}
+      {list.next ? <Link rel="next" to={replyListPath(id, list.next)}>{t("attentionCaseNext")}</Link> : null}
+    </nav>;
+    return threadWindow.moreReplyParents.includes(id)
+      ? <Link to={replyListPath(id)}>{t("directReplies")}</Link> : null;
+  };
   const selectableBestAnswerPosts = canManageSolution && !canManageAnySolution && !topic.duplicateOf
     ? topic.posts.slice(1).filter((post) => post.kind !== "hidden" && post.id !== topic.bestAnswerPostId)
     : [];
@@ -2364,6 +2408,12 @@ export function TopicView({
     && topic.bestAnswerPostId === solutionPromptPostId
       ? topic.bestAnswerPostId
       : null;
+  const pageHref = (direction: "before" | "after", anchor: string) => {
+    const params = new URLSearchParams(location.search);
+    for (const key of ["before", "after", "post", "editPost", "solutionPrompt", "replies", "afterReply"]) params.delete(key);
+    params.set(direction, anchor);
+    return forumTopicPath(locale, topic.id) + "?" + params;
+  };
   const [messageLinkFeedback, setMessageLinkFeedback] = useState<MessageLinkFeedback>(null);
   const [replyTargetPostId, setReplyTargetPostId] = useState<string | null>(null);
   const [replyReady, setReplyReady] = useState(false);
@@ -2375,6 +2425,32 @@ export function TopicView({
   const [editBaseRevisionId, setEditBaseRevisionId] = useState<string | null>(null);
   const [editReady, setEditReady] = useState(false);
   const editEditorRef = useRef<MarkdownEditorHandle>(null);
+  const [editNavigationHeld, setEditNavigationHeld] = useState(false);
+  const releasingEdit = useRef(false);
+  const dirtyEditor = () => !releasingEdit.current && !!editingPostId && editingPostScope === editScope
+    && !!editEditorRef.current?.hasUncommittedChanges();
+  // Same-topic pagination changes which editor is mounted. Block link/history
+  // navigation with a dirty edit; the author keeps the actual editor state
+  // until selecting its ordinary Save or Cancel action.
+  const blocker = useBlocker(({ currentLocation, nextLocation }) =>
+    dirtyEditor() && currentLocation.pathname === nextLocation.pathname
+      && currentLocation.search !== nextLocation.search);
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    blocker.reset();
+    setEditNavigationHeld(true);
+    editEditorRef.current?.focus();
+  }, [blocker]);
+  useEffect(() => {
+    if (!editingPostId || editingPostScope !== editScope) return;
+    const protectUnload = (event: BeforeUnloadEvent) => {
+      if (!editEditorRef.current?.hasUncommittedChanges()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", protectUnload);
+    return () => window.removeEventListener("beforeunload", protectUnload);
+  }, [editingPostId, editingPostScope, editScope]);
   const editPublicationRef = useRef<{
     postId: string; expectedRevisionId: string;
   } | null>(null);
@@ -2440,6 +2516,7 @@ export function TopicView({
     const requested = new URLSearchParams(location.search).get("editPost");
     if (requested && editablePostIds.includes(requested)
       && (editingPostId !== requested || editingPostScope !== editScope)) {
+      releasingEdit.current = false;
       setEditBaseRevisionId(topic.posts.find((post): post is ForumVisibleThreadPost => post.kind !== "hidden" && post.id === requested)?.body.id ?? null);
       setEditReady(false);
       setEditingPostId(requested);
@@ -2449,6 +2526,9 @@ export function TopicView({
 
   function openPostEditor(postId: string, revisionId: string) {
     if (editingPostId === postId) { editEditorRef.current?.focus(); return; }
+    if (dirtyEditor()) { setEditNavigationHeld(true); editEditorRef.current?.focus(); return; }
+    releasingEdit.current = false;
+    setEditNavigationHeld(false);
     setEditRecovery((current) => current ? { ...current, completedOperationId: undefined } : current);
     setEditBaseRevisionId(revisionId);
     setEditReady(false);
@@ -2457,6 +2537,8 @@ export function TopicView({
   }
 
   function closePostEditor() {
+    releasingEdit.current = true;
+    setEditNavigationHeld(false);
     setEditRecovery((current) => current ? { ...current, completedOperationId: undefined } : current);
     editEditorRef.current?.cancelOperation();
     setEditingPostId(null);
@@ -2527,7 +2609,29 @@ export function TopicView({
     replyPublicationRef.current = null;
   }, [forumWriteError, location.hash, navigation.state, topic.id, topic.posts]);
 
-  const deliveredLatestPostId = topicReadState ? topic.posts.at(-1)?.id : undefined;
+  // Legacy external links only have a fragment, which SSR never receives.
+  // Rewrite only an off-window post. New links always carry an SSR query.
+  const legacyFragment = location.hash.startsWith("#post-") ? location.hash.slice(6) : null;
+  let legacyTarget: string | null = null;
+  if (threadWindow && legacyFragment && !new URLSearchParams(location.search).has("post")) {
+    try {
+      const candidate = decodeURIComponent(legacyFragment);
+      if (candidate && candidate.length <= 1024 && !threadWindow.pagePostIds.includes(candidate)) legacyTarget = candidate;
+    } catch { /* An invalid fragment does not alter what this page displays. */ }
+  }
+  useEffect(() => {
+    if (legacyTarget) {
+      const params = new URLSearchParams(location.search);
+      params.delete("before"); params.delete("after"); params.delete("replies"); params.delete("afterReply"); params.set("post", legacyTarget);
+      void navigate({ pathname: location.pathname, search: "?" + params, hash: location.hash }, { replace: true });
+    }
+  }, [legacyTarget, location.pathname, location.search, location.hash, navigate]);
+
+  const visiblePagePostIds = new Set(topic.posts.filter(post => post.kind !== "hidden").map(post => post.id));
+  const deliveredLatestPostId = topicReadState && !legacyTarget ? (threadWindow
+    ? (topicReadState.firstUnreadPostId && threadWindow.pagePostIds.includes(topicReadState.firstUnreadPostId)
+      ? threadWindow.pagePostIds.slice().reverse().find(id => visiblePagePostIds.has(id)) : undefined)
+    : topic.posts.at(-1)?.id) : undefined;
   useEffect(() => {
     // Never advance beyond the latest post actually delivered in this page
     // snapshot. A separate read-state query may already observe a concurrent post.
@@ -2557,8 +2661,7 @@ export function TopicView({
 
     try {
       if (!navigator.clipboard?.writeText) throw new Error("Clipboard API unavailable");
-      const topicUrl = new URL(forumTopicPath(locale, topic.id), window.location.origin);
-      const permanentUrl = `${topicUrl.origin}${topicUrl.pathname}#post-${encodeURIComponent(postId)}`;
+      const permanentUrl = new URL(forumPostPath(locale, topic.id, postId), window.location.origin).href;
       await navigator.clipboard.writeText(permanentUrl);
       if (requestId === messageLinkRequestId.current) {
         setMessageLinkFeedback({ postId, state: "copied" });
@@ -2602,7 +2705,7 @@ export function TopicView({
     const source = topic.posts.find((post) => post.kind !== "hidden" && post.id === postId);
     const editor = replyEditorRef.current;
     if (!source || source.kind === "hidden" || !editor) return;
-    const permalink = forumTopicPath(locale, topic.id) + "#post-" + encodeURIComponent(postId);
+    const permalink = forumPostPath(locale, topic.id, postId);
     const quote = attributedQuoteMarkdown({
       author: source.authorName,
       messageNumber: messageNumberById.get(postId)!,
@@ -2768,7 +2871,7 @@ export function TopicView({
               </Form>
               <Link
                 className="solution-confirmation-dismiss"
-                to={`${forumTopicPath(locale, topic.id)}#post-${encodeURIComponent(promptedBestAnswerPostId)}`}
+                to={forumPostPath(locale, topic.id, promptedBestAnswerPostId)}
               >
                 {t("problemSolvedNo")}
               </Link>
@@ -2776,6 +2879,12 @@ export function TopicView({
           </section>
         )}
 
+        {threadWindow && (threadWindow.previous || threadWindow.next) ? (
+          <nav aria-label={t("attentionCasePagination")} className="attention-case-pagination">
+            {threadWindow.previous ? <Link rel="prev" to={pageHref("before", threadWindow.previous)}>{t("attentionCasePrevious")}</Link> : null}
+            {threadWindow.next ? <Link rel="next" to={pageHref("after", threadWindow.next)}>{t("attentionCaseNext")}</Link> : null}
+          </nav>
+        ) : null}
         {orderedPosts.length === 0 ? (
           <div className="topic-empty">
             <EmptyState>{t("postsEmpty")}</EmptyState>
@@ -2795,7 +2904,7 @@ export function TopicView({
                     data-moderation-hidden-post>
                     <header className="topic-message-author">
                       <a className="topic-message-anchor topic-message-author-number"
-                        href={`#post-${encodeURIComponent(post.id)}`}>
+                        href={postNavigationHref(post.id)}>
                         {t("postNumber", { number: messageNumber })}
                       </a>
                     </header>
@@ -2818,12 +2927,13 @@ export function TopicView({
                     ) : null}
                     <div className="topic-message-relations">
                       {parentNumber !== undefined && (
-                        <a href={`#post-${encodeURIComponent(post.parentPostId!)}`}>
+                        <a href={postNavigationHref(post.parentPostId!)}>
                           {t("replyToMessageNumberCompact", { number: parentNumber })}
                         </a>
                       )}
+                      {additionalReplyLinks(post.id)}
                       {replyIds.map((id) => (
-                        <a key={id} href={`#post-${encodeURIComponent(id)}`}>
+                        <a key={id} href={postNavigationHref(id)}>
                           {t("postNumber", { number: messageNumberById.get(id)! })}
                         </a>
                       ))}
@@ -2886,7 +2996,7 @@ export function TopicView({
                     </span>
                     <a
                       className="topic-message-anchor topic-message-author-number"
-                      href={`#post-${encodeURIComponent(post.id)}`}
+                      href={postNavigationHref(post.id)}
                     >
                       {t("postNumber", { number: messageNumber })}
                     </a>
@@ -2897,7 +3007,7 @@ export function TopicView({
                       {parentMessageNumber !== undefined && (
                         <a
                           className="topic-message-mobile-parent-link"
-                          href={`#post-${encodeURIComponent(post.parentPostId!)}`}
+                          href={postNavigationHref(post.parentPostId!)}
                         >
                           {t("replyToMessageNumberCompact", { number: parentMessageNumber })}
                         </a>
@@ -2997,7 +3107,7 @@ export function TopicView({
                         </div>
 
                         {topic.bestAnswerPostId ? (
-                          <a className="topic-solution-link" href={`#post-${encodeURIComponent(topic.bestAnswerPostId)}`}>
+                          <a className="topic-solution-link" href={postNavigationHref(topic.bestAnswerPostId)}>
                             {t("goToSolution")}
                           </a>
                         ) : null}
@@ -3048,6 +3158,7 @@ export function TopicView({
                         <input type="hidden" name="postId" value={post.id} />
                         <input type="hidden" name="expectedRevisionId" value={editBaseRevisionId ?? ""} />
                         <h3>{t("postEditHeading")}</h3>
+                        {editNavigationHeld ? <p role="status">{t("postEditHeading")}: {t("postEditSave")} / {t("postEditCancel")}</p> : null}
                         <MarkdownEditor
                           key={post.id}
                           ref={editEditorRef}
@@ -3108,24 +3219,25 @@ export function TopicView({
                         {parentMessageNumber !== undefined && (
                           <a
                             className="topic-message-parent-link"
-                            href={`#post-${encodeURIComponent(post.parentPostId!)}`}
+                            href={postNavigationHref(post.parentPostId!)}
                           >
                             {t("replyToMessageNumberCompact", { number: parentMessageNumber })}
                           </a>
                         )}
                         <a
                           className="topic-message-mobile-number"
-                          href={`#post-${encodeURIComponent(post.id)}`}
+                          href={postNavigationHref(post.id)}
                           aria-label={t("postNumber", { number: messageNumber })}
                         >
                           #{messageNumber}
                         </a>
+                        {additionalReplyLinks(post.id)}
                         {directReplyIds.length > 0 && (
                           <nav className="topic-message-direct-replies" aria-label={t("directReplies")}>
                             <span className="topic-message-direct-replies-label-desktop">{t("directReplies")}:</span>
                             <span className="topic-message-direct-replies-label-mobile">{t("directRepliesCompact")}</span>
                             {directReplyIds.map((replyId) => (
-                              <a key={replyId} href={`#post-${encodeURIComponent(replyId)}`}>
+                              <a key={replyId} href={postNavigationHref(replyId)}>
                                 #{messageNumberById.get(replyId)}
                               </a>
                             ))}

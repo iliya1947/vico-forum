@@ -30,11 +30,14 @@ export class RegistrationChallengeAdmission {
   }
 
   async email<T>(email: string, raw: unknown, work: () => Promise<T>): Promise<T> {
-    // While SET-02 email registration is open, admit every signup request
-    // before native dispatch, independently of account existence. A denial
-    // must never reach the native duplicate acknowledgement path.
-    // Deliberate closure retains native duplicate/closed-create semantics.
-    const requiredOpen = this.challenge.required && await this.emailRegistrationOpen();
+    // Decide from shared policy before the native endpoint looks up an identity.
+    // Existing users retain the separate sign-in and recovery endpoints.
+    if (!await this.emailRegistrationOpen()) {
+      throw new APIError("FORBIDDEN", {
+        code: "vico_email_registration_closed", message: "New email registrations are closed.",
+      }, { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" });
+    }
+    const requiredOpen = this.challenge.required;
     const receipt = requiredOpen ? await this.prepare("email", raw) : undefined;
     return this.run({ open: true, email, receipt, observed: false }, async () => {
       if (requiredOpen) {

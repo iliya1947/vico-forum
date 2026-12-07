@@ -342,11 +342,11 @@ function restoreProtectedTokens(
     );
   }
 
-  let restored = translated;
-  for (const token of record.protectedTokens) {
-    restored = restored.replace(token.marker, token.value);
-  }
-  return restored;
+  let index = 0;
+  // The exact marker sequence has already been validated. A callback returns
+  // author text literally and does not reinterpret replacement metacharacters.
+  return translated.replace(markerPattern(tokenMarkerNamespace),
+    () => record.protectedTokens[index++]!.value);
 }
 
 function tokenSequenceMatches(
@@ -354,21 +354,19 @@ function tokenSequenceMatches(
   translated: string,
   tokenMarkerNamespace: string,
 ): boolean {
-  const expected = record.protectedTokens.map((token) => token.marker);
-  const observed = translated.match(
-    new RegExp(`${escapeRegExp(tokenMarkerNamespace)}\\d+X\\d+⟧`, "gu"),
-  ) ?? [];
-
-  if (
-    observed.length !== expected.length
-    || observed.some((marker, index) => marker !== expected[index])
-  ) {
-    return false;
+  let index = 0;
+  let cursor = 0;
+  for (const match of translated.matchAll(markerPattern(tokenMarkerNamespace))) {
+    if (translated.slice(cursor, match.index).includes(tokenMarkerNamespace)
+      || match[0] !== record.protectedTokens[index++]?.marker) return false;
+    cursor = match.index + match[0].length;
   }
+  return index === record.protectedTokens.length
+    && !translated.slice(cursor).includes(tokenMarkerNamespace);
+}
 
-  let remainder = translated;
-  for (const marker of observed) remainder = remainder.replace(marker, "");
-  return !remainder.includes(tokenMarkerNamespace);
+function markerPattern(namespace: string): RegExp {
+  return new RegExp(`${escapeRegExp(namespace)}\\d+X\\d+⟧`, "gu");
 }
 
 function hasForbiddenControlCharacters(value: string): boolean {
@@ -491,18 +489,21 @@ function technicalSpans(value: string): readonly TechnicalSpan[] {
 
 function hasCliOptionBoundary(value: string, optionStart: number): boolean {
   if (optionStart === 0) return true;
-  const previous = Array.from(value.slice(0, optionStart)).at(-1);
-  return previous === undefined || !/[\p{L}\p{N}\p{M}_-]/u.test(previous);
+  const tail = value.charCodeAt(optionStart - 1);
+  const head = value.charCodeAt(optionStart - 2);
+  const width = tail >= 0xdc00 && tail <= 0xdfff && head >= 0xd800 && head <= 0xdbff ? 2 : 1;
+  const previous = value.slice(optionStart - width, optionStart);
+  return !/[\p{L}\p{N}\p{M}_-]/u.test(previous);
 }
 
 function chooseNamespaceSalt(sourceMarkdown: string): number {
-  for (let salt = 0; salt < Number.MAX_SAFE_INTEGER; salt++) {
-    if (
-      !sourceMarkdown.includes(`VICOSEGMENT${salt}X`)
-      && !sourceMarkdown.includes(`⟦VICOPROTECTED${salt}X`)
-    ) {
-      return salt;
-    }
+  // Only canonical decimal spellings can collide with an emitted salt.
+  const occupied = new Set<string>();
+  for (const match of sourceMarkdown.matchAll(/(?:VICOSEGMENT|⟦VICOPROTECTED)(0|[1-9][0-9]*)X/gu)) {
+    occupied.add(match[1]!);
+  }
+  for (let salt = 0; salt <= occupied.size; salt++) {
+    if (!occupied.has(String(salt))) return salt;
   }
   throw new MarkdownTranslationValidationError(
     "protected-structure-mismatch",

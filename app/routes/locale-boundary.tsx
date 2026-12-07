@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { I18nextProvider } from "react-i18next";
-import { Outlet, redirect, useLoaderData, type RouterContextProvider } from "react-router";
+import { Outlet, redirect, useLoaderData, type HeadersArgs, type RouterContextProvider } from "react-router";
 import { manualTranslationPacks } from "../localization/manual-packs";
 import { parseLocaleCandidate } from "../localization/locale";
 import {
@@ -54,6 +54,13 @@ async function guardLocale({ request, params, context }: LocaleBoundaryArgs) {
       headers: { "Cache-Control": "no-store" },
     });
   }
+  // A bootstrap registry is sufficient to render a read-only fallback, not
+  // to authorize writes in the absence of the canonical registry.
+  if (loaded.health.status === "degraded" && request.method !== "GET" && request.method !== "HEAD") {
+    throw new Response("Locale registry unavailable", {
+      status: 503, headers: { "Cache-Control": "private, no-store", "Retry-After": "60" },
+    });
+  }
   if (resolution.type === "not-found") throw new Response("Not Found", { status: 404 });
   if (resolution.type === "redirect") throw redirect(resolution.location, resolution.status);
 
@@ -67,6 +74,16 @@ export const middleware = [
     return next();
   },
 ];
+
+// Parent loader data includes account identity, permission-derived navigation
+// and unread count. Cover both the document and framework data responses.
+export function headers({ parentHeaders, errorHeaders, loaderHeaders, actionHeaders }: HeadersArgs): Headers {
+  const result = new Headers(parentHeaders);
+  result.set("Cache-Control", "private, no-store");
+  const retry = errorHeaders?.get("Retry-After") ?? actionHeaders.get("Retry-After") ?? loaderHeaders.get("Retry-After");
+  if (retry !== null) result.set("Retry-After", retry);
+  return result;
+}
 
 const localSource = new LocalTranslationSource(manualTranslationPacks);
 const canonicalEnglishSource = new CanonicalEnglishSource();

@@ -61,7 +61,7 @@ describe("SET-03 authoritative account-locale action", () => {
     ]), params: { locale: "en" }, context });
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).status).toBe(303);
-    expect((response as Response).headers.get("Location")).toBe("/fr-CA/settings/user?localeSaved=1");
+    expect((response as Response).headers.get("Location")).toBe("/fr-CA/settings/user");
     expect((response as Response).headers.get("Cache-Control")).toBe("private, no-store");
     expect(save).toHaveBeenCalledExactlyOnceWith("user-one", "fr-CA");
   });
@@ -74,7 +74,7 @@ describe("SET-03 authoritative account-locale action", () => {
     });
     expect(result.data.locale).toBe("en");
     expect(result.data.preferredLocale).toBe("he");
-    expect(result.data.localeSaved).toBe(true);
+    expect(result.data).not.toHaveProperty("localeSaved");
     expect(result.data.availableLocales.map(option => option.tag)).toEqual(["en", "fr-CA", "he", "ru"]);
     expect(result.init?.headers).toMatchObject({ "Cache-Control": "private, no-store" });
   });

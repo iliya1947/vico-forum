@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import type { RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { requireSameOrigin } from "../forum/mutations.server";
@@ -19,7 +20,7 @@ export async function action({ request, context }: { request: Request; context: 
   if (!session) throw new Response("Unauthorized", { status: 401, headers: presencePrivateHeaders });
   if (!requireSameOrigin(request)) throw new Response("Forbidden", { status: 403, headers: presencePrivateHeaders });
   let form: FormData;
-  try { form = await request.formData(); } catch { throw new Response("Bad Request", { status: 400, headers: presencePrivateHeaders }); }
+  try { form = await readBoundedFormData(request); } catch { throw new Response("Bad Request", { status: 400, headers: presencePrivateHeaders }); }
   if (form.get("intent") !== "heartbeat") throw new Response("Bad Request", { status: 400, headers: presencePrivateHeaders });
   if (form.has("expectedUserId") && form.get("expectedUserId") !== session.user.id) {
     return new Response(null, { status: 409, headers: { "Cache-Control": "no-store" } });

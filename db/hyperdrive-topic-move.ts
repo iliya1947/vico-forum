@@ -19,7 +19,7 @@ export function createHyperdriveTopicMoveWriter(
           throw new TopicMoveWriteUnavailableError("Topic move unavailable", { cause: error });
         throw error;
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     },
   };

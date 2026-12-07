@@ -1,0 +1,1 @@
+CREATE INDEX "forum_posts_topic_timeline_idx" ON "forum_posts" USING btree ("topic_id","created_at","id");

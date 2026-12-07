@@ -9,7 +9,7 @@ export function createHyperdriveAdminForum(connectionString:string):AdminForumRe
     catch(error){
       if(isPostgresAvailabilityFailure(error)||isPostgresConnectionTimeout(error)||isPostgresQueryTimeout(error))throw new AdminForumUnavailableError("Forum administration unavailable",{cause:error});
       throw error;
-    }finally{bestEffortDiscardClient(pool);}
+    }finally{await bestEffortDiscardClient(pool);}
   }
   return {listCategories:query=>read(r=>r.listCategories(query)),readCategory:(id,query)=>read(r=>r.readCategory(id,query)),readSection:id=>read(r=>r.readSection(id)),readSectionTopics:(id,query)=>read(r=>r.readSectionTopics(id,query))};
 }

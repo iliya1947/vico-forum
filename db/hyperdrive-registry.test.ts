@@ -6,7 +6,8 @@ describe("Hyperdrive registry request factory", () => {
   it("is lazy and reuses one connection and snapshot inside a request", async () => {
     const query = vi.fn(async () => ({ rows: [], rowCount: 0 }));
     const connect = vi.fn(async () => undefined);
-    const createClient = vi.fn(() => ({ connect, query }) as unknown as Client);
+    const end = vi.fn(async () => undefined);
+    const createClient = vi.fn(() => ({ connect, query, end }) as unknown as Client);
     const reportDegraded = vi.fn();
     const load = createHyperdriveRegistryLoader(
       "postgres://runtime@hyperdrive/vico",
@@ -25,6 +26,7 @@ describe("Hyperdrive registry request factory", () => {
     expect(createClient).toHaveBeenCalledOnce();
     expect(connect).toHaveBeenCalledOnce();
     expect(query).toHaveBeenCalledOnce();
+    expect(end).toHaveBeenCalledOnce();
     expect(reportDegraded).not.toHaveBeenCalled();
   });
 
