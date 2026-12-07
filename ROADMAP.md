@@ -30,8 +30,7 @@ feature PR**.
    используемой версии.
 3. Все внешние/пользовательские данные валидировать runtime на соответствующей границе;
    authz для защищённых операций проверяется на сервере.
-4. В CI постоянно выполнять `lint`, `typecheck`, `test`, `build`; schema changes дополнительно
-   проходят migration metadata и disposable PostgreSQL integration checks.
+4. Для точного коммита PR технический CI проверяет lint, типы, сборку, принятую историю миграций, метаданные Drizzle и соответствие схемы снимкам в Git. Это не проверка работающего сервиса. Изменения схемы проверяют на изолированной PostgreSQL: применение миграций и работу затронутого сценария с данными.
 5. До pre-release обычная feature-разработка не обязана применять новые migrations в Neon,
    выполнять deployed Hyperdrive smoke или настраивать production OAuth/provider resources,
    если задача полноценно проверяется локально и в CI.
@@ -68,7 +67,7 @@ React Router/Cloudflare Workers приложения.
 - canonical English UI catalog, local translation packs и `sourceFingerprint`;
 - `TranslationResourceLoader`;
 - request-scoped `i18next` + SSR/hydration resource snapshot;
-- quality gates и Workers-compatible local smoke.
+- технические проверки и совместимость локальной сборки с Workers.
 
 **Translation components:** `LOC-01`–`LOC-10`, `UI-01`–`UI-05`, `UI-08`–`UI-10`,
 `UI-12` (initial validation), `STO-02` (contract), `SEC-01`, `SEC-03` (initial boundary).
@@ -82,7 +81,7 @@ React Router/Cloudflare Workers приложения.
 - request-scoped persistent registry load/validation/degraded behavior;
 - semantic registry identity;
 - Neon + cache-disabled Hyperdrive localization read path;
-- disposable PostgreSQL CI, production migration workflow и infrastructure acceptance.
+- production migration workflow и границы инфраструктурной приёмки.
 
 **Translation components:** `LOC-02` persistence, `LOC-09` lifecycle boundary, `STO-07`.
 
@@ -115,21 +114,17 @@ Stage 4A был выполнен до reprioritization roadmap и сохраня
 
 Stage 4A **не задаёт следующий infrastructure шаг**. Forum-core работа 4B–4E и Stage 5 translation
 implementation впоследствии завершены в local/CI path; следующим этапом общей release sequence
-остаётся Stage 6, но его orchestration сейчас поставлен на паузу отдельным UI/UX priority.
+остаётся Stage 6; внешние действия выполняются только по отдельному решению владельца.
 
 ---
 
 # Active product-first roadmap
 
-## Текущий standalone priority — UI/UX product pass
+## Подготовка к тестовому запуску
 
-По решению владельца Stage 6 external-integration orchestration временно поставлен на паузу.
-До его явного возобновления активна отдельная UI/UX-задача для уже существующего forum core.
-Она не меняет нумерацию или архитектурный scope завершённых Stage 0–5 и не объявляет выполненными
-оставшиеся Stage 6 gates.
-
-Scope, порядок реализации, GitHub Pages progress preview, обязательная real-runtime browser
-acceptance matrix и definition of done зафиксированы в [`docs/UI_UX_PASS.md`](docs/UI_UX_PASS.md).
+Отдельная [визуальная доводка](docs/UI_UX_PASS.md) отложена и не является условием тестового
+запуска. Рабочие сценарии, права доступа и безопасность остаются обязательными. Stage 6
+external integration всё ещё требует отдельного решения владельца; это изменение его не запускает.
 
 Отдельная Settings-последовательность идёт после завершённых AP-01–AP-11 и
 owner/authorization redesign. **SET-01–SET-06 реализованы в repository/local-CI**:
@@ -186,12 +181,11 @@ best-effort recording, disabled/unwired capabilities и неизвестное �
 credential/provider mutation, forced foreign-session termination и второй Owner
 не включены в эти пакеты. Реальные Google OAuth/Owner binding, отдельная
 Owner runtime isolation, infrastructure/deployment, external/production
-acceptance остаются **Stage 6** (paused). Финальная визуальная/продуктовая
-приёмка остаётся в отдельном UI/UX pass и не являлась gate merge SA-08.
+acceptance остаются **Stage 6** (paused). Отдельная визуальная доводка отложена и не являлась gate merge SA-08.
 
-Владелец отдельно утвердил target-product подход: UI проектируется как целевой Vico Forum, а не
-только как косметика поверх текущего MVP. Небольшое self-contained frontend behavior может
-закрываться внутри UI/UX pass, если это естественно и дёшево; тяжёлые ещё отсутствующие
+Владелец утвердил target-product подход: интерфейс отражает целевой Vico Forum, а не только
+косметику поверх MVP. Необходимое для сценариев frontend behavior делается в соответствующих
+задачах; тяжёлые ещё отсутствующие
 backend/domain функции остаются отдельными bounded задачами. В owner-only pre-release их целевые
 entry points могут вести на общую локализованную страницу `Under development` со списком
 незавершённых approved функций. Публичный запуск не выполняется до завершения и acceptance
@@ -223,8 +217,7 @@ production rollout не является критерием завершения
    сохраняющую `CNT-05` invariant.
 6. Source-locale metadata revision хранить независимо от UI locale; `und` допустим.
 7. Добавить repositories/services только для текущих forum use cases.
-8. Добавить clean-migration, constraint и repository integration tests на disposable
-   PostgreSQL 17.
+8. На изолированной PostgreSQL 17 проверить применение миграций, ограничения схемы и чтение/запись через репозиторий.
 9. Не добавлять production DB grants, new Hyperdrive, external OAuth/provider resources или
    deployed smoke только ради этой schema.
 
@@ -232,8 +225,8 @@ production rollout не является критерием завершения
 
 - schema поддерживает category → section → topic → post;
 - content/revision identity пригодна для будущего `CNT-*` без скрытой зависимости от UI locale;
-- migrations воспроизводимо проходят local/CI PostgreSQL 17;
-- forum domain не зависит от Neon/production rollout для разработки и tests;
+- миграции воспроизводимо применяются на локальной PostgreSQL 17;
+- forum domain не зависит от Neon/production rollout для разработки и проверки поведения;
 - нет незаявленных функций.
 
 ### Stage 4C — публичное чтение и классический forum UI
@@ -252,7 +245,7 @@ production rollout не является критерием завершения
 - гость проходит `категория → раздел → тема → сообщения`;
 - forum UI существует как реальный продукт, а не landing/scaffold page;
 - LTR/RTL и locale-aware rendering продолжают работать через существующий foundation;
-- public read path покрыт integration/E2E tests минимум для LTR и RTL fixtures.
+- путь гостя от раздела до сообщения работает в LTR- и RTL-локалях.
 
 ### Stage 4D — auth/session и участие в обсуждениях
 
@@ -269,14 +262,13 @@ production rollout не является критерием завершения
 6. Реализовать safe Markdown/text/code input/output.
 7. Добавить runtime validation, server-side authz, применимую CSRF/origin protection и
    базовый anti-spam/rate limiting для write boundaries.
-8. Добавить automated session/authz/create-topic/reply tests без зависимости общего CI от
-   реального Google OAuth call.
+8. Проверить, что создание темы и ответа требует действующей сессии и полномочий; реальный Google OAuth проверяется отдельно на Stage 6.
 
 #### Критерий завершения
 
 - guest read остаётся публичным;
 - authenticated application session boundary существует и защищает write operations;
-- user может создать topic/reply в development/test environment;
+- user может создать topic/reply в изолированной среде разработки;
 - guest не может выполнить protected writes;
 - Markdown/code output безопасен от XSS;
 - real Google OAuth deployment smoke ещё не требуется для завершения 4D.
@@ -299,7 +291,7 @@ production rollout не является критерием завершения
 6. Покрыть state-changing solved/best-answer и authorization-management actions существующей
    security boundary.
 7. Провести core E2E: guest read → authenticated topic → reply → solved/best answer, а также
-   negative/effective-permission tests для role grants и user overrides.
+   отказ при недостаточных правах и результат применения role grants и user overrides.
 8. Не добавлять bans, impersonation, расширенную модерацию, репутацию, поиск, жалобы и т. п.
    без отдельного решения.
 
@@ -310,7 +302,7 @@ production rollout не является критерием завершения
 - roles и role permissions динамически управляются через сайт, custom roles создаются, а
   конкретному пользователю permission можно как выдать, так и явно запретить;
 - effective authorization определяется актуальным server-side DB state через единый resolver;
-- базовые authz/security invariants были покрыты negative tests; historical manager-count lockout
+- запрещённые операции отклоняются сервером; historical manager-count lockout
   позднее superseded и удалён отдельным owner/authorization redesign Stage 1;
 - translation foundation не сломан;
 - external production infrastructure всё ещё может оставаться выключенной/необновлённой.
@@ -336,8 +328,7 @@ publish/runtime consumption, `CNT-01`–`CNT-06`, `PRV-01`, `PRV-02`, `JOB-01`�
    stale-task guards, retry/DLQ/reconciliation semantics.
 4. Завершить generation → validation → publish → persisted compiled bundle → runtime read path.
 5. Provider calls не выполнять в SSR request path.
-6. Общий CI использует contract/fake adapters; реальные external provider calls не являются
-   обязательными для каждого PR.
+6. Поведение адаптера проверяется до подключения; реальный внешний провайдер и его ограничения проверяются на Stage 6.
 
 ### Stage 5B — user-content translation
 
@@ -356,7 +347,7 @@ publish/runtime consumption, `CNT-01`–`CNT-06`, `PRV-01`, `PRV-02`, `JOB-01`�
 - persisted compiled bundle может использоваться runtime без N-query-per-key path;
 - user-content translation revision-bound и original-safe;
 - Queue/provider failures не ломают public read/forum content;
-- contract/integration tests не требуют production secrets.
+- локальная проверка контрактов не требует production secrets.
 
 ---
 
@@ -427,10 +418,10 @@ Stage 6 впервые собирает локально готовый прод
 
 ---
 
-## Финальный общепроектный UI/UX refinement — перед Stage 7
+## Отложенная визуальная доводка
 
-После завершения основной функциональной работы и Stage 6 external integration выполнить
-отдельный финальный refinement-pass существующих интерфейсов перед первым публичным релизом.
+Владелец может вернуться к ней после тестового запуска на работающем форуме. Отдельный визуальный
+проход не является условием тестового запуска.
 
 В этот pass явно входит **визуальная/UX-доработка Editor 2.0**, отложенная владельцем
 2026-10-16. Она не является условием завершения PR #215: текущий Editor закрывается после
@@ -438,7 +429,7 @@ Stage 6 впервые собирает локально готовый прод
 
 Refinement не должен заново открывать уже работающие механизмы без подтверждённой причины.
 Его цель — финальная согласованность presentation, удобство, плотность, адаптивность и
-визуальная полировка перед публичным запуском; функциональные/security/data/authz defects,
+визуальная полировка; функциональные/security/data/authz defects,
 если обнаружены раньше, не откладываются до этого этапа.
 
 ---

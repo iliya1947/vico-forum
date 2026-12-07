@@ -541,8 +541,8 @@ permissions remain authoritative for every mutation.
 ordinary-admin пакеты описаны в [`../ADMIN_PANEL.md`](../ADMIN_PANEL.md); документационный
 контракт AP-01 не реализует блокировки или administrative History и не расширяет этот catalog.
 
-Stage 4E2 реализует этот authorization foundation, management UI, migration/integration tests,
-перевод solved/best-answer authorization на PermissionResolver и core Stage 4 E2E.
+Stage 4E2 реализовал этот authorization foundation и management UI, включая перевод
+solved/best-answer authorization на PermissionResolver.
 
 Не входят без отдельного решения:
 

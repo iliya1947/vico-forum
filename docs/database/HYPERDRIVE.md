@@ -5,7 +5,7 @@
 Этот документ описывает уже существующий Neon/Hyperdrive foundation и правила его
 использования. Он **не является обязательным gate для каждого feature PR**.
 
-До Stage 6 default development path — local/CI PostgreSQL. Реальный Hyperdrive используется
+До Stage 6 default development path — локальная изолированная PostgreSQL. Реальный Hyperdrive используется
 для задач, которым действительно нужны его pooling/caching/network semantics, и для
 pre-release/release external integration.
 
@@ -119,7 +119,6 @@ Repository verifier/provisioning preparation:
 - `.github/scripts/runtime-privileges.mjs` хранит named capability contracts и читает полный
   database ACL через `aclexplode(COALESCE(datacl, acldefault('d', datdba)))`, поэтому default
   `datacl IS NULL` и explicit runtime grants проверяются одной fail-closed границей;
-- Старые проверки runtime-привилегий на изолированном PostgreSQL архивированы в PR #442; новые входят в Stage 6.
 - manual main-only relation-provisioning workflow использует existing protected migration
   connection как exact `vico_forum_migrator`, проверяет observable owner-phase prerequisites и
   derive-ит все table GRANT statements только из `runtimeCapabilityContracts.web`;
@@ -127,8 +126,8 @@ Repository verifier/provisioning preparation:
   `PASSWORD NULL`, а provisioning workflow до DB connection требует reviewed confirmation token
   `owner-phase-password-null-confirmed`; token — operator evidence, не DB-derived password check;
 - relation GRANTs выполняются одной transaction и перед commit проходят shared full runtime
-  privilege assertion; CI отдельно моделирует successful split-authority path и rollback при
-  prerequisite drift;
+  privilege assertion; перед активацией на Stage 6 отдельно подтверждаются split-authority
+  path и rollback при prerequisite drift;
 - manual main-only `Production runtime privilege verification` после отдельного external
   provisioning выполняет read-only catalog verification обоих roles.
 
@@ -268,9 +267,10 @@ Recovery boundary:
 - неконтролируемое завершение после commit ограничено server-owned 30-minute expiry, как и в
   reviewed bootstrap safety model.
 
-Disposable PostgreSQL 17 CI покрывает successful recovery/login, finite-expiry rejection и
-post-commit forced-failure compensation; unit/contract tests покрывают каждый bounded recovery
-stage, secret-safe output и one-shot workflow boundary.
+Перед любым новым разрешённым recovery необходимо подтвердить successful login, finite-expiry
+rejection, post-commit compensation, bounded recovery stages, secret-safe output и one-shot
+workflow boundary для выбранной revision. Проверка выполняется без использования live
+credential для диагностики; новый external dispatch остаётся отдельным решением владельца.
 
 Этот recovery workflow **не** создаёт Hyperdrive, не меняет Worker binding/routing и не deploy-ит.
 Новый recovery secret создаётся только в будущем непрерывном execution window после отдельного
@@ -389,45 +389,32 @@ local/disposable PostgreSQL 17
 └─ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE
    → web
 → Workers-compatible local runtime
-→ local preview on a migrated disposable schema
+→ проверка фактических пользовательских и database-сценариев
 ```
 
 Этот path является default для Stage 4 forum development.
 
-Пример локального preview с новой изолированной базой. Используйте локальный Docker, не удалённый Docker context:
+Локальную PostgreSQL 17 создают отдельно от Neon/production с loopback-only доступом и
+одноразовыми credentials. Schema подготавливается reviewed migrations через `pnpm db:migrate`
+только при явно выбранном disposable `DATABASE_URL`. Для реалистичной проверки capabilities
+два overrides должны использовать разные least-privilege роли по соответствующим contracts,
+а не один superuser credential.
 
-```bash
-(
-  set -euo pipefail
-  password=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
-  db=$(docker run --rm --detach \
-    --env POSTGRES_DB=vico_forum_test \
-    --env POSTGRES_PASSWORD="$password" \
-    --env POSTGRES_USER=postgres \
-    --publish 127.0.0.1::5432 postgres:17)
-  trap 'docker stop "$db" >/dev/null' EXIT
+После подготовки локальной базы и её ролей:
 
-  for attempt in {1..30}; do
-    if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d vico_forum_test; then
-      break
-    fi
-    if [ "$attempt" -eq 30 ]; then exit 1; fi
-    sleep 1
-  done
-
-  binding=$(docker port "$db" 5432/tcp)
-  [[ "$binding" =~ ^127[.]0[.]0[.]1:[0-9]+$ ]]
-  local_db="postgresql://postgres:${password}@${binding}/vico_forum_test"
-  DATABASE_URL="$local_db" pnpm db:migrate
-
-  export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$local_db"
-  export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE="$local_db"
-  pnpm build
-  pnpm exec vite preview --host 127.0.0.1 --port 4173
-)
+```sh
+# Задайте локальные connection strings вне Git и не выводите их в журнал.
+: "${CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE:?Задайте локальную localization-read connection string}"
+: "${CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE:?Задайте локальную web connection string}"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE
+pnpm build
+pnpm exec vite preview --host 127.0.0.1 --port 4173
 ```
 
-Этот пример запускает локальный preview; он не выполняет проверку данных или приёмку. Используйте только изолированную локальную базу, не Neon.
+Сам запуск preview не подтверждает корректность сценариев, прав, данных или внешнего
+Hyperdrive. Фактические результаты записываются отдельно с exact revision, методом и
+непроверенными границами.
 
 Official reference:
 
@@ -461,28 +448,36 @@ https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 Repository содержит отдельный manual workflow `.github/workflows/production-worker-rollout.yml`
 для Stage 6 runtime rollout без возврата к постоянному Git Builds auto-deploy.
 
-Текущий статус: **HOLD до Stage 6**. Workflow завершается до доступа к Cloudflare. PostgreSQL runtime verification, проверку точной версии до трафика и проверку после переключения нужно восстановить вместе.
+Текущее состояние: workflow fail closed останавливается до доступа к Cloudflare.
+Stage 6 должен подготовить проверку PostgreSQL runtime и результата exact version до и после
+traffic promotion. Migration evidence и техническая сборка не снимают этот HOLD.
 
-Требования к восстановленному процессу:
+Сохраняемые границы для будущего разрешённого rollout:
 
 - только `workflow_dispatch` на exact `main` SHA с explicit upload confirmation;
-- protected Environment `production-worker` передаёт Cloudflare account/token и четыре auth
-  values; secret values не логируются и не сохраняются как artifacts;
-- до Cloudflare access выполняются accepted live migration→runtime evidence check для точной целевой схемы (исторический минимум записан в evidence),
-  disposable PostgreSQL contract, build и local split-Hyperdrive Workers smoke;
-- pinned repository Wrangler `4.130.0` выполняет `versions upload`, то есть создаёт version
-  без production traffic promotion;
-- versioned workers.dev URL используется для bounded GET-only public/auth/database-read smoke;
-- production promotion требует отдельного confirmation input и допускается только для version,
+- protected Environment `production-worker` передаёт Cloudflare account/token и четыре auth values;
+  secret values не логируются и не сохраняются как artifacts;
+- accepted migration→runtime evidence должно соответствовать schema dependency выбранной
+  runtime revision; historical coverage до `0020` не принимается за новые migrations;
+- до Cloudflare access подтверждаются build, schema/runtime compatibility и split-capability
+  behavior на изолированной среде; до снятия HOLD external шаги недоступны;
+- pinned Wrangler `4.130.0` собирает exact revision и выполняет `versions upload` без
+  traffic promotion; versioned workers.dev URL относится именно к возвращённому version ID;
+- до promotion подтвердить поведение именно загруженной версии ограниченными по времени
+  read-only запросами `GET` к публичным и авторизованным маршрутам, включая чтение из runtime БД;
+  после promotion проверить рабочий URL в тех же read-only границах; сценарии с изменением
+  состояния требуют отдельного разрешения и сюда не входят;
+- promotion требует отдельного confirmation input и допускается только для version,
   созданной тем же authorized run;
-- baseline production version prefix `78f87645` разрешается в полный version ID перед upload и
-  обязан обслуживать 100% traffic; automated promotion/smoke failure возвращает 100% traffic на
-  этот exact baseline и проверяет rollback;
-- interactive Google sign-in/session/logout остаётся отдельным owner post-deploy smoke.
+- baseline prefix `78f87645` разрешается в единственный полный version ID до mutation и
+  должен обслуживать 100% traffic; при failure выполняется rollback на этот exact baseline
+  с повторной проверкой распределения traffic;
+- interactive Google sign-in/session/logout остаётся отдельной проверкой после разрешённого
+  подключения соответствующей среды.
 
-Сам preparation PR не создаёт GitHub Environment/secrets, Google OAuth client, Cloudflare API token,
-Worker version/deployment и не меняет traffic/bindings. Dispatch и external provisioning требуют
-отдельного explicit authorization после merge и review.
+Merge не создаёт GitHub Environment/secrets, Google OAuth client, Cloudflare API token,
+Worker version/deployment и не меняет traffic/bindings. Dispatch и external provisioning
+требуют отдельного explicit authorization после merge и review.
 
 Official references:
 
@@ -605,9 +600,10 @@ Hyperdrive path в pre-release production candidate.
    не был найден в `pg_stat_activity`. Из этого **не делается вывод**, какой компонент именно
    прекратил/cancelled backend statement.
 
-Diagnostic harness проверял `pg → Hyperdrive → PostgreSQL` infrastructure semantics, но не
-исполнял deployed application request-local circuit breaker. Application circuit-breaker
-behavior остаётся покрыт repository tests.
+Эти наблюдения подтверждали `pg → Hyperdrive → PostgreSQL` infrastructure semantics, но не
+исполнение deployed application request-local circuit breaker. Его поведение требуется
+подтвердить отдельно для фактического runtime candidate; инфраструктурный результат этого
+не доказывает.
 
 Этого acceptance достаточно как evidence существующего localization foundation. Повторять
 его для обычных Stage 4 forum PR не нужно. Повторная real Hyperdrive calibration требуется,
