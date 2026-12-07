@@ -1292,3 +1292,8 @@ Complaint priority в EN/RU/HE открывается реальной ссыл�
 ### 08:51 UTC — три поля lifecycle и UTC календарный минимум
 
 Дополнительно к живой synthetic деактивации и обычному активному initial state, exact PG17 pg_catalog показывает применённый validated CHECK с тремя NULL либо тремя заполненными значениями, непустым actor и UTC calendar-year bound. В локальной read-only транзакции применено точное выражение writer к девяти комбинациям leap-day, DST-sensitive и обычной даты в UTC/Asia/Jerusalem/America/New_York; микросекунды сохраняются, 29 февраля даёт 28 февраля календарного следующего года. Никаких изменений identities, расписаний, реального retention или заявлений об авторизации.
+
+### 08:52 UTC — locale request independence и клиентский wire
+
+- Реальные 18 fresh публичных документов: Home, Search, Topic, Help, Tags, Sign in × EN/RU/HE. Snapshots содержат только common для выбранной локали и явного fallback. 39 реально загруженных JS modules и все 138 exact client assets отдельно проверены против 144 длинных distinctive RU/HE manual-resource fixtures: совпадений нет. Это bounded census точных маркеров, не утверждение о любой будущей упаковке. Отдельные вживую fr-CA -> RU/EN snapshots уже подтверждены.
+- Два одновременных независимых захода по 8 вкладок в **одном** Chromium browser context, чередуя EN/RU/HE/fr-CA: точные heading, локаль, dir, common/fallback и version sets. Штатный soft переключатель и Back в одной вкладке не меняют остальные. fr-CA с явной RU ветвью и реальным RU fallback помнит canonical scope, дополнительно независимы уже выполненные plural 1/2/5. Временная synthetic fr-CA удалена. Без generation, provider, CI, реальной инфраструктуры.
