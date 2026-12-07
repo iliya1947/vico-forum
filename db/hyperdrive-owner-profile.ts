@@ -31,7 +31,7 @@ export function createHyperdriveOwnerProfile(connectionString: string): OwnerUse
       }
       throw error;
     } finally {
-      bestEffortDiscardClient(pool);
+      await bestEffortDiscardClient(pool);
     }
   }
   return {

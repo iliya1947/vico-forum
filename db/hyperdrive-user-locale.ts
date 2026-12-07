@@ -55,7 +55,7 @@ export function createHyperdriveUserLocale(
         }
         throw error;
       } finally {
-        bestEffortDiscardClient(client);
+        await bestEffortDiscardClient(client);
       }
     },
   };

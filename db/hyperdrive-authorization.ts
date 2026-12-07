@@ -32,7 +32,7 @@ export function createHyperdriveAuthorization(
       try {
         return await operation(new AuthorizationService(new PostgresAuthorizationRepository(pool, ownerUserId)));
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     });
 
@@ -46,7 +46,7 @@ export function createHyperdriveAuthorization(
             try {
               return await new PostgresAuthorizationRepository(pool, ownerUserId).resolveUser(userId);
             } finally {
-              bestEffortDiscardClient(pool);
+              await bestEffortDiscardClient(pool);
             }
           });
           cache.set(userId, value);

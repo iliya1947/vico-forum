@@ -18,7 +18,7 @@ export function createHyperdriveComplaintAppeal(connectionString:string,authoriz
   }catch(error){
    if(isComplaintStorageUnavailable(error))throw new ComplaintStorageUnavailableError("complaint Appeal unavailable",{cause:error});
    throw error;
-  }finally{bestEffortDiscardClient(client);}
+  }finally{await bestEffortDiscardClient(client);}
  }
  return {
   ownResult:(actor,caseId)=>run(s=>s.readOwnResult(actor,caseId)),
