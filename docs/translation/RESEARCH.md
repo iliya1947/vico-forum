@@ -95,9 +95,9 @@ https://node-postgres.com/apis/client
   Edge connection lifecycle управляется Worker/Hyperdrive; обычные Node test/admin tools
   закрывают свои clients явно.
 - Local Hyperdrive connection override идёт напрямую в локальную PostgreSQL и не
-  воспроизводит настоящий Hyperdrive pooling/query-cache service. Поэтому local
-  `vite preview`/workerd является Workers integration test, а настоящий Hyperdrive
-  acceptance выполняется через deployed Worker с real binding.
+  воспроизводит настоящий Hyperdrive pooling/query-cache service. Локальный
+  `vite preview`/workerd позволяет проверять поведение приложения; Hyperdrive acceptance
+  требует deployed Worker с реальным binding.
 - PostgreSQL `SERIALIZABLE` требует retry всей transaction после `40001`; `40P01` является
   deadlock и может классифицироваться для whole-unit retry. `40003` означает unknown
   statement completion и не должен превращаться в blind retry вокруг ambiguous commit.

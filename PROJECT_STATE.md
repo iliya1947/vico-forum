@@ -1,6 +1,6 @@
 # PROJECT_STATE.md
 
-Последнее обновление: 2026-11-27
+Последнее обновление: 2026-12-07
 
 ## Назначение
 
@@ -276,22 +276,17 @@ Owner auth/session, database/deploy capabilities и route concealment
 
 Package 5 добавляет resolved History и приватную timeline событий, `review-started`, result notifications в общий inbox и member-only result. Package 6 добавляет participant Appeal flow, effective-outcome policy, Appeals review queue и уведомления о результатах Appeal. Подтверждение административных мер требует фактической связи Case→action.
 
-Package 7 добавляет integration/closeout coverage без новых domain capabilities: connected submission→Case→Decision→Appeal→History/inbox, immutable evidence, permission/identity/resource boundaries, pagination и независимость Admin Quick actions. В repository/local-CI path это проверяется на PostgreSQL 17 и через локальный Worker с настоящими Better Auth sessions и HTTP; real R2, browser и production acceptance из этого не следуют.
+Сквозной путь Complaints включает submission → Case → Decision → Appeal → History и inbox. При изменении этого пути проверяют неизменность evidence, изоляцию участников, пагинацию и независимость от Admin Quick actions. Проверка в рабочей среде остаётся отдельным шагом.
 
 ## CI и migration state
 
-При запуске на PR основной CI проверяет repository/local correctness без production rollout. PR CI и browser/connected acceptance запускаются агентом по требованию через одноразовые labels `run:ci` и `run:acceptance`; открытие PR и изменение его head не запускают эти проверки автоматически.
+Мира запускает технический CI меткой `run:ci` или вручную для конкретного PR. Workflow сверяет SHA коммита, устанавливает зависимости по lockfile и выполняет:
 
-Основной CI проверяет:
+- lint, TypeScript и сборку приложения;
+- проверку неизменности принятой истории миграций относительно актуальной базы PR;
+- проверку метаданных Drizzle и отсутствие незакоммиченного изменения схемы при генерации.
 
-- accepted migration history и Drizzle metadata;
-- lint и typecheck;
-- application/unit/route tests;
-- production build;
-- clean PostgreSQL 17 migration/integration suite;
-- full-schema manifest parity;
-- runtime privilege/provisioning boundaries;
-- Workers build и local Hyperdrive smoke, включая authenticated Complaints HTTP flow в disposable test database.
+Это не подтверждает поведение форума или состояние базы. Изменённые сценарии требуют самостоятельной и независимой проверки до наблюдаемого результата. При необходимости используют изолированную базу и собранное приложение; результаты, требующие реальных подключений, остаются открытыми для Stage 6. Production Worker rollout останавливается до доступа к Cloudflare, пока не восстановлена проверка PostgreSQL runtime. На Stage 6 отдельно подтверждаются применённая схема и права, а также поведение конкретной сборки до и после переключения трафика.
 
 Accepted migrations в `main` не переписываются; correction выполняется новой forward migration.
 

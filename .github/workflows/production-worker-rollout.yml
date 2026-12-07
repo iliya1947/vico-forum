@@ -70,24 +70,6 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.run_attempt == 1
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres:17
-        env:
-          POSTGRES_DB: vico_forum_test
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_USER: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d vico_forum_test"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
-    env:
-      DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE: postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -110,17 +92,11 @@ jobs:
         run: node .github/scripts/verify-runtime-migration-evidence.mjs
         env:
           GITHUB_TOKEN: ${{ github.token }}
-      - name: Verify disposable PostgreSQL runtime contract
-        run: pnpm db:test
-      - name: Build exact Worker artifact
-        run: pnpm build
-      - name: Run repository Workers smoke
+      - name: Hold rollout until Stage 6 runtime verification is restored
         shell: bash
         run: |
-          pnpm exec vite preview --host 127.0.0.1 --port 4173 > /tmp/vico-preview.log 2>&1 &
-          preview_pid=$!
-          trap 'kill "$preview_pid" 2>/dev/null || true' EXIT
-          ./scripts/smoke-workers.sh http://127.0.0.1:4173
+          echo "::error::Production Worker rollout is on hold until Stage 6 supplies a replacement for the archived PostgreSQL runtime verification."
+          exit 1
 
   rollout:
     name: Upload and optionally promote exact Worker version
@@ -243,14 +219,11 @@ jobs:
           set -euo pipefail
           test -n "$VERSION_ID"
           pnpm exec wrangler versions view "$VERSION_ID" --name "$WORKER_NAME" --json > /dev/null
-      - name: Pre-traffic smoke exact Version URL
+      - name: Require Stage 6 pre-traffic verification
         shell: bash
-        env:
-          VERSION_URL: ${{ steps.upload.outputs.preview_url }}
         run: |
-          set -euo pipefail
-          test -n "$VERSION_URL"
-          bash scripts/smoke-production-worker.sh "$VERSION_URL"
+          echo "::error::Define and verify the Stage 6 exact-Version acceptance before promotion."
+          exit 1
       - name: Record upload-only result
         if: ${{ !inputs.promote }}
         shell: bash
@@ -266,7 +239,13 @@ jobs:
             echo "- Version URL: `$VERSION_URL`"
             echo "- production traffic: unchanged"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Promote exact version, smoke, and rollback on failure
+      - name: Require Stage 6 post-promotion verification before changing traffic
+        if: ${{ inputs.promote }}
+        shell: bash
+        run: |
+          echo "::error::Configure Stage 6 post-promotion verification before changing production traffic."
+          exit 1
+      - name: Promote exact version and roll back on verification failure
         if: ${{ inputs.promote }}
         shell: bash
         env:
@@ -283,9 +262,8 @@ jobs:
           fi
 
           if [ "$rollout_failed" = "false" ]; then
-            if ! bash scripts/smoke-production-worker.sh "$PRODUCTION_BASE_URL"; then
-              rollout_failed=true
-            fi
+            echo "::error::Stage 6 post-promotion verification is not configured."
+            rollout_failed=true
           fi
 
           if [ "$rollout_failed" = "false" ]; then
@@ -316,6 +294,5 @@ jobs:
             echo "- exact SHA: `$GITHUB_SHA`"
             echo "- active version: `$VERSION_ID` at 100%"
             echo "- rollback baseline: `$BASELINE_VERSION_ID`"
-            echo "- automated public/auth/database-read smoke: passed"
             echo "- interactive Google sign-in/session/logout smoke: still required by operator"
           } >> "$GITHUB_STEP_SUMMARY"

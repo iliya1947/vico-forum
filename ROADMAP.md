@@ -30,8 +30,7 @@ feature PR**.
    используемой версии.
 3. Все внешние/пользовательские данные валидировать runtime на соответствующей границе;
    authz для защищённых операций проверяется на сервере.
-4. В CI постоянно выполнять `lint`, `typecheck`, `test`, `build`; schema changes дополнительно
-   проходят migration metadata и disposable PostgreSQL integration checks.
+4. Для точного коммита PR технический CI проверяет lint, типы, сборку, принятую историю миграций, метаданные Drizzle и соответствие схемы снимкам в Git. Это не проверка работающего сервиса. Изменения схемы проверяют на изолированной PostgreSQL: применение миграций и работу затронутого сценария с данными.
 5. До pre-release обычная feature-разработка не обязана применять новые migrations в Neon,
    выполнять deployed Hyperdrive smoke или настраивать production OAuth/provider resources,
    если задача полноценно проверяется локально и в CI.
@@ -68,7 +67,7 @@ React Router/Cloudflare Workers приложения.
 - canonical English UI catalog, local translation packs и `sourceFingerprint`;
 - `TranslationResourceLoader`;
 - request-scoped `i18next` + SSR/hydration resource snapshot;
-- quality gates и Workers-compatible local smoke.
+- технические проверки и совместимость локальной сборки с Workers.
 
 **Translation components:** `LOC-01`–`LOC-10`, `UI-01`–`UI-05`, `UI-08`–`UI-10`,
 `UI-12` (initial validation), `STO-02` (contract), `SEC-01`, `SEC-03` (initial boundary).
@@ -82,7 +81,7 @@ React Router/Cloudflare Workers приложения.
 - request-scoped persistent registry load/validation/degraded behavior;
 - semantic registry identity;
 - Neon + cache-disabled Hyperdrive localization read path;
-- disposable PostgreSQL CI, production migration workflow и infrastructure acceptance.
+- production migration workflow и границы инфраструктурной приёмки.
 
 **Translation components:** `LOC-02` persistence, `LOC-09` lifecycle boundary, `STO-07`.
 
@@ -218,8 +217,7 @@ production rollout не является критерием завершения
    сохраняющую `CNT-05` invariant.
 6. Source-locale metadata revision хранить независимо от UI locale; `und` допустим.
 7. Добавить repositories/services только для текущих forum use cases.
-8. Добавить clean-migration, constraint и repository integration tests на disposable
-   PostgreSQL 17.
+8. На изолированной PostgreSQL 17 проверить применение миграций, ограничения схемы и чтение/запись через репозиторий.
 9. Не добавлять production DB grants, new Hyperdrive, external OAuth/provider resources или
    deployed smoke только ради этой schema.
 
@@ -227,8 +225,8 @@ production rollout не является критерием завершения
 
 - schema поддерживает category → section → topic → post;
 - content/revision identity пригодна для будущего `CNT-*` без скрытой зависимости от UI locale;
-- migrations воспроизводимо проходят local/CI PostgreSQL 17;
-- forum domain не зависит от Neon/production rollout для разработки и tests;
+- миграции воспроизводимо применяются на локальной PostgreSQL 17;
+- forum domain не зависит от Neon/production rollout для разработки и проверки поведения;
 - нет незаявленных функций.
 
 ### Stage 4C — публичное чтение и классический forum UI
@@ -247,7 +245,7 @@ production rollout не является критерием завершения
 - гость проходит `категория → раздел → тема → сообщения`;
 - forum UI существует как реальный продукт, а не landing/scaffold page;
 - LTR/RTL и locale-aware rendering продолжают работать через существующий foundation;
-- public read path покрыт integration/E2E tests минимум для LTR и RTL fixtures.
+- путь гостя от раздела до сообщения работает в LTR- и RTL-локалях.
 
 ### Stage 4D — auth/session и участие в обсуждениях
 
@@ -264,14 +262,13 @@ production rollout не является критерием завершения
 6. Реализовать safe Markdown/text/code input/output.
 7. Добавить runtime validation, server-side authz, применимую CSRF/origin protection и
    базовый anti-spam/rate limiting для write boundaries.
-8. Добавить automated session/authz/create-topic/reply tests без зависимости общего CI от
-   реального Google OAuth call.
+8. Проверить, что создание темы и ответа требует действующей сессии и полномочий; реальный Google OAuth проверяется отдельно на Stage 6.
 
 #### Критерий завершения
 
 - guest read остаётся публичным;
 - authenticated application session boundary существует и защищает write operations;
-- user может создать topic/reply в development/test environment;
+- user может создать topic/reply в изолированной среде разработки;
 - guest не может выполнить protected writes;
 - Markdown/code output безопасен от XSS;
 - real Google OAuth deployment smoke ещё не требуется для завершения 4D.
@@ -294,7 +291,7 @@ production rollout не является критерием завершения
 6. Покрыть state-changing solved/best-answer и authorization-management actions существующей
    security boundary.
 7. Провести core E2E: guest read → authenticated topic → reply → solved/best answer, а также
-   negative/effective-permission tests для role grants и user overrides.
+   отказ при недостаточных правах и результат применения role grants и user overrides.
 8. Не добавлять bans, impersonation, расширенную модерацию, репутацию, поиск, жалобы и т. п.
    без отдельного решения.
 
@@ -305,7 +302,7 @@ production rollout не является критерием завершения
 - roles и role permissions динамически управляются через сайт, custom roles создаются, а
   конкретному пользователю permission можно как выдать, так и явно запретить;
 - effective authorization определяется актуальным server-side DB state через единый resolver;
-- базовые authz/security invariants были покрыты negative tests; historical manager-count lockout
+- запрещённые операции отклоняются сервером; historical manager-count lockout
   позднее superseded и удалён отдельным owner/authorization redesign Stage 1;
 - translation foundation не сломан;
 - external production infrastructure всё ещё может оставаться выключенной/необновлённой.
@@ -331,8 +328,7 @@ publish/runtime consumption, `CNT-01`–`CNT-06`, `PRV-01`, `PRV-02`, `JOB-01`�
    stale-task guards, retry/DLQ/reconciliation semantics.
 4. Завершить generation → validation → publish → persisted compiled bundle → runtime read path.
 5. Provider calls не выполнять в SSR request path.
-6. Общий CI использует contract/fake adapters; реальные external provider calls не являются
-   обязательными для каждого PR.
+6. Поведение адаптера проверяется до подключения; реальный внешний провайдер и его ограничения проверяются на Stage 6.
 
 ### Stage 5B — user-content translation
 
@@ -351,7 +347,7 @@ publish/runtime consumption, `CNT-01`–`CNT-06`, `PRV-01`, `PRV-02`, `JOB-01`�
 - persisted compiled bundle может использоваться runtime без N-query-per-key path;
 - user-content translation revision-bound и original-safe;
 - Queue/provider failures не ломают public read/forum content;
-- contract/integration tests не требуют production secrets.
+- локальная проверка контрактов не требует production secrets.
 
 ---
 
