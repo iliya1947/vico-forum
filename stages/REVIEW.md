@@ -1517,3 +1517,7 @@ First-render local Chromium: при штатном видимом SSR и зад�
 ### 10:32 UTC — Help Active и Want to help до лимита, exact native
 
 Проверен реальный Chromium с более чем 105 штатно возможными локальными темами. В обеих выдачах 100 самых свежих *после* фильтров; более свежий non-matching quality не выталкивает 100-ю подходящую карточку. Active допускает Solved и own, если есть видимый ответ; root-only и один скрытый ответ не считаются. Want to help исключает Solved и own, при этом обычные чужие открытые без видимого ответа остаются корректными кандидатами. Штатный переход Active → Want to help сохраняет quality. Прежняя неточная фраза на filtered empty остаётся в реестре.
+
+### 10:33 UTC — Сведение текущих exact локализационных результатов
+
+SET-30/LOC-011: сохранение HE через реальный Settings переводило на HE Settings и сохраняло canonical preference. Следующее unprefixed чтение в том же обычном браузере аккуратно давало 307 на HE с тем же query, хотя RU cookie и weighted RU Accept-Language заявляли другое; /en/popular оставался EN. В отдельном actual guest контроле q выбирает доступный язык по весу. LOC-004: approved persistent Georgian translation не активирует inactive ka; active draft fr-CA, напротив, доступен и входит в список с резервным текстом RU, сохраняя lang=fr-CA/LTR. Real HE остаётся RTL. Здесь использованы raw успешные прогоны этого же exact main, не прошлые release gates.
