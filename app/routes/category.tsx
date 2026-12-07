@@ -1,3 +1,4 @@
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, redirect, useActionData, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -150,15 +151,16 @@ export const loader = forumReadLoader(async function loader({ request, params, c
         questions: helpSolutions.questions.map(({
           id, title, authorName, authorIdentityKind, replyCount, isSolved, hasBestAnswer,
           solutionModerationStatus, solutionOutdatedReason, solutionOutdatedReasonKind,
-          needsDetails, duplicateOf, duplicateDisputed, attention, createdAt, activityAt, tags,
+          needsDetails, duplicateOf, duplicateDisputed, createdAt, activityAt, tags,
         }) => ({
           id, title,
           authorName: authorIdentityKind === "deleted" ? DELETED_USER_NAME : authorName,
           ...(authorIdentityKind === "deleted" ? { authorIdentityKind } : {}),
           replyCount, isSolved, hasBestAnswer,
-          solutionModerationStatus, solutionOutdatedReason, solutionOutdatedReasonKind,
-          needsDetails, duplicateOf, duplicateDisputed,
-          ...(attention ? { attention } : {}),
+          solutionModerationStatus: !canViewSolutionModeration && solutionModerationStatus==="needs-review"
+            ? null : solutionModerationStatus,
+          solutionOutdatedReason, solutionOutdatedReasonKind,
+          needsDetails, duplicateOf, duplicateDisputed: canViewDuplicateDispute && duplicateDisputed,
           createdAt: createdAt.toISOString(),
           activityAt: activityAt.toISOString(),
           tags,
@@ -167,16 +169,17 @@ export const loader = forumReadLoader(async function loader({ request, params, c
     }, { headers: { "Cache-Control": session ? "private, no-store" : "no-store" } });
   }
 
-  const category = await reader.readCategory(categoryId, 10);
+  const routePage=discoveryPage(request);
+  const category = await reader.readCategory(categoryId, 10, discoveryWindow(routePage));
   if (!category) throw new Response("Not Found", { status: 404 });
 
   return data({
-    kind: "category" as const,
+    kind: "category" as const,routePage,more:category.sections.length>DISCOVERY_PAGE_SIZE,
     locale,
     referenceTime,
     category: {
       ...category,
-      sections: category.sections.map((section) => ({
+      sections: category.sections.slice(0,DISCOVERY_PAGE_SIZE).map((section) => ({
         ...section,
         pinnedTopics: section.pinnedTopics.map((topic) => ({
           ...topic,
@@ -213,7 +216,7 @@ export default function CategoryRoute() {
       />
     );
   }
-  return <CategoryView locale={data.locale} category={data.category} referenceTime={data.referenceTime} />;
+  return <CategoryView locale={data.locale} category={data.category} referenceTime={data.referenceTime} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

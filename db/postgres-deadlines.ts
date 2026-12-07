@@ -1,4 +1,14 @@
 import { Client, Pool } from "pg";
+import { AsyncLocalStorage } from "node:async_hooks";
+
+type CleanupScheduler = (completion: Promise<void>) => void;
+const cleanupScheduler = new AsyncLocalStorage<CleanupScheduler | undefined>();
+const poolCompletions = new WeakMap<object, Set<Promise<void>>>();
+
+/** Bind background cleanup to this invocation, never a global/current request. */
+export function withPostgresCleanup<T>(schedule: CleanupScheduler | undefined, operation: () => T): T {
+  return cleanupScheduler.run(schedule, operation);
+}
 
 /** Initial values; keep the server deadlines below the caller deadline and calibrate in staging. */
 export const LOCALIZATION_DB_DEADLINES = {
@@ -30,12 +40,22 @@ export function createWebClient(connectionString: string): Client {
 }
 
 export function createWebPool(connectionString: string): Pool {
-  return new Pool({
+  const pool = new Pool({
     connectionString,
     max: 1,
     connectionTimeoutMillis: WEB_DB_CALLER_DEADLINES.connectionTimeoutMillis,
     query_timeout: WEB_DB_CALLER_DEADLINES.queryTimeoutMillis,
   });
+  // pg-pool resolves end() before its removed sockets emit end. Track each
+  // connected client's public end event so waitUntil covers actual teardown.
+  const completions = new Set<Promise<void>>();
+  poolCompletions.set(pool, completions);
+  pool.on("connect", (client) => {
+    const completion = new Promise<void>((resolve) => { client.once("end", resolve); });
+    completions.add(completion);
+    void completion.then(() => { completions.delete(completion); });
+  });
+  return pool;
 }
 
 export function isPostgresConnectionTimeout(error: unknown): boolean {
@@ -54,12 +74,27 @@ export function isPostgresStatementTimeout(error: unknown): boolean {
   return findError(error, ({ code, message }) => isStatementTimeoutShape(code, message));
 }
 
-export function bestEffortDiscardClient(client: Pick<Client, "end"> | Pick<Pool, "end">): void {
-  try {
-    void Promise.resolve(client.end()).catch(() => undefined);
-  } catch {
-    // Cleanup must not replace the classified database failure.
+/** Keep cleanup alive without delaying a Worker response or replacing its outcome. */
+export async function bestEffortDiscardClient(client: Pick<Client, "end"> | Pick<Pool, "end">): Promise<void> {
+  const completions = [...(poolCompletions.get(client) ?? [])];
+  const close = (async () => {
+    try {
+      await client.end();
+      await Promise.all(completions);
+    } catch {
+      // Cleanup must not replace the classified database failure.
+    }
+  })();
+  const schedule = cleanupScheduler.getStore();
+  if (schedule) {
+    try {
+      schedule(close);
+      return;
+    } catch {
+      // Without a usable invocation lifetime, local callers await completion.
+    }
   }
+  await close;
 }
 
 function findError(

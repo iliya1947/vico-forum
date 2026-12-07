@@ -8,12 +8,15 @@ type UserInfoValidator = NonNullable<NonNullable<BetterAuthOptions["user"]>["val
 
 /** Shared uncached SET-02 read. The preflight does not replace the actual
  * create-user check and never depends on the submitted identity. */
-export async function readRegistrationFlags(database: NodePgDatabase): Promise<RegistrationFlags> {
-  const rows = await database.select({
+export async function readRegistrationFlags(database: NodePgDatabase, lockForCreate = false): Promise<RegistrationFlags> {
+  const query = database.select({
     googleRegistrationEnabled: forumRegistrationSettings.googleRegistrationEnabled,
     emailRegistrationEnabled: forumRegistrationSettings.emailRegistrationEnabled,
   }).from(forumRegistrationSettings).where(eq(forumRegistrationSettings.id, 1));
 
+  // The native email and OAuth creation transactions own this connection.
+  // A shared row lock orders creation commits against the owner’s settings update.
+  const rows = await (lockForCreate ? query.for("share") : query);
   if (rows.length !== 1 || typeof rows[0].googleRegistrationEnabled !== "boolean"
     || typeof rows[0].emailRegistrationEnabled !== "boolean") {
     throw new RegistrationSettingsInvariantError("Registration settings singleton is missing or invalid");
@@ -38,7 +41,7 @@ export function createRegistrationAdmission(database: NodePgDatabase): UserInfoV
     }
 
     // Re-read at actual creation; the earlier email challenge preflight is not authority.
-    const flags = await readRegistrationFlags(database);
+    const flags = await readRegistrationFlags(database, true);
 
     if (method === "google" && !flags.googleRegistrationEnabled) {
       return { error: "vico_google_registration_closed", errorDescription: "New Google registrations are closed." };

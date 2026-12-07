@@ -343,7 +343,7 @@ describe("notifications route", () => {
     });
     expect(response).toBeInstanceOf(Response);
     expect((response as Response).status).toBe(302);
-    expect((response as Response).headers.get("Location")).toBe("/ru/topics/topic-1#post-post-2");
+    expect((response as Response).headers.get("Location")).toBe("/ru/topics/topic-1?post=post-2#post-post-2");
   });it("opens a complaint result through the same private notification action",async()=>{
     const value=context();
     const markNotificationRead=vi.fn(async()=>({kind:"complaint-decision" as const,caseId:"case-7"}));

@@ -5,6 +5,7 @@ import { assertNoActiveUserMeasureRestriction } from "./user-measure-policy";
 import { and, asc, desc, eq, isNull,sql,getTableColumns } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
+  forumAttachmentAdmission,
   forumAttachmentDraftRefs,
   forumAttachmentUploadObjects,
   forumAttachments,
@@ -71,6 +72,17 @@ export interface ForumAttachmentSecurityEventPage {
   events: ForumAttachmentSecurityEvent[];
   hasMore: boolean;
   page: number;
+}
+
+/** New uncommitted uploads share a per-account admission window. This is not
+ * a storage quota; exact committed replay is checked before admission. */
+export const ATTACHMENT_ADMISSION_LIMIT = 20;
+export const ATTACHMENT_ADMISSION_WINDOW_SECONDS = 60;
+export class ForumAttachmentRateLimitError extends Error {
+  constructor(readonly retryAfterSeconds: number) {
+    super("Attachment upload admission is rate limited");
+    this.name = "ForumAttachmentRateLimitError";
+  }
 }
 
 export class InvalidForumAttachmentError extends Error {
@@ -165,6 +177,47 @@ export class DrizzleForumAttachments {
         )).limit(1);
       if (committed) return toMetadata(committed.attachment);
       await this.measureAdmission(tx, ownerId, "attachments.upload");
+      // This actor row is already locked by active-account admission. Budget
+      // every new/uncommitted attempt before the request can stream bytes or
+      // reserve R2 state, including retries of an unsuccessful upload ID.
+      // A committed stable-ID replay returned above without consuming a slot.
+      const clock = await tx.execute<{ window_started_at_ms: number; retry_after_seconds: number }>(sql`
+        with moment as (select clock_timestamp() as observed),
+          admission_window as (select observed, date_trunc('minute', observed, 'UTC') as minute_start from moment)
+        -- Drizzle's raw node-postgres path leaves timestamptz text unchanged.
+        select (extract(epoch from minute_start) * 1000)::double precision as window_started_at_ms,
+          greatest(1, ceil(extract(epoch from minute_start + interval '1 minute' - observed)))::integer
+            as retry_after_seconds
+        from admission_window
+      `);
+      const observed = clock.rows[0];
+      if (!observed || !Number.isSafeInteger(observed.window_started_at_ms)
+        || !Number.isSafeInteger(observed.retry_after_seconds)
+        || observed.retry_after_seconds < 1 || observed.retry_after_seconds > ATTACHMENT_ADMISSION_WINDOW_SECONDS) {
+        throw new Error("Attachment admission clock is invalid");
+      }
+      const windowStartedAt = new Date(observed.window_started_at_ms);
+      if (!Number.isFinite(windowStartedAt.getTime())) throw new Error("Attachment admission clock is invalid");
+      const [budget] = await tx.select({
+        windowStartedAt: forumAttachmentAdmission.windowStartedAt,
+        count: forumAttachmentAdmission.count,
+      }).from(forumAttachmentAdmission).where(eq(forumAttachmentAdmission.actorId, ownerId));
+      if (budget && budget.windowStartedAt.getTime() > observed.window_started_at_ms) {
+        // Do not create an extra window when the authoritative clock retreats.
+        throw new ForumAttachmentRateLimitError(ATTACHMENT_ADMISSION_WINDOW_SECONDS);
+      }
+      const currentWindow = budget?.windowStartedAt.getTime() === observed.window_started_at_ms;
+      const count = currentWindow && budget ? budget.count : 0;
+      if (count >= ATTACHMENT_ADMISSION_LIMIT) {
+        throw new ForumAttachmentRateLimitError(observed.retry_after_seconds);
+      }
+      await tx.insert(forumAttachmentAdmission).values({
+        actorId: ownerId, windowStartedAt: windowStartedAt,
+        count: count + 1,
+      }).onConflictDoUpdate({
+        target: forumAttachmentAdmission.actorId,
+        set: { windowStartedAt: windowStartedAt, count: count + 1 },
+      });
       return null;
     });
   }

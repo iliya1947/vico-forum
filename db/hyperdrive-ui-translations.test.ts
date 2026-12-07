@@ -6,7 +6,8 @@ describe("Hyperdrive UI translation request store", () => {
   it("is lazy, reuses one client, and memoizes identical reads", async () => {
     const query = vi.fn(async () => ({ rows: [], rowCount: 0 }));
     const connect = vi.fn(async () => undefined);
-    const createClient = vi.fn(() => ({ connect, query }) as unknown as Client);
+    const end = vi.fn(async () => undefined);
+    const createClient = vi.fn(() => ({ connect, query, end }) as unknown as Client);
     const reportDegraded = vi.fn();
     const store = createHyperdriveUiTranslationStore(
       "postgres://runtime@hyperdrive/vico",
@@ -25,6 +26,7 @@ describe("Hyperdrive UI translation request store", () => {
     expect(createClient).toHaveBeenCalledOnce();
     expect(connect).toHaveBeenCalledOnce();
     expect(query).toHaveBeenCalledOnce();
+    expect(end).toHaveBeenCalledOnce();
     expect(reportDegraded).not.toHaveBeenCalled();
   });
 

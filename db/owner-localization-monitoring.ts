@@ -7,7 +7,7 @@ import {DatabaseManualTranslationSource, DatabaseMachineTranslationSource, type 
 import {compileNamespaceBundle, verifyCompiledNamespaceBundle, CompiledBundleValidationError} from "../app/localization/bundles";
 import {TranslationValidationError} from "../app/localization/translation-validation";
 import {selectCurrentContentTranslation, ContentTranslationInvalidRecordError, type ContentTranslationRevision} from "../app/localization/content-translation";
-import {protectMarkdownForTranslation} from "../app/localization/content-markdown-translation";
+import {hasMarkdownTranslationSegments} from "../app/localization/content-markdown-translation";
 import {storedRow} from "./content-translation-store";
 import {recordOwnerMonitorSnapshot} from "./owner-monitor-observations";
 import {TASK_FACT_MONITOR_SCOPES_SQL,ADMIN_MONITOR_SCOPES_SQL} from "./owner-monitor-catalog";
@@ -32,6 +32,11 @@ export interface OwnerLocalizationCurrent {
 export class OwnerLocalizationUnavailableError extends Error {}
 const exactTime=`to_char(transaction_timestamp() at time zone 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`;
 const ROW_LIMIT=10000;
+// Bounds for the monitor's synchronous Markdown work, not limits on stored or
+// translated content. Old revisions predate today's publication limits.
+// String.length is available without encoding/copying the historical body.
+const MAX_MARKDOWN_REVISION_UNITS=1024*1024;
+const MAX_MARKDOWN_SNAPSHOT_UNITS=8*MAX_MARKDOWN_REVISION_UNITS;
 type Reader=Pick<ClientBase,"query">;
 /** Complete input or explicit unavailability, never successful counts over a truncated prefix. */
 async function boundedRows<T extends QueryResultRow>(c:Reader,sql:string,args:unknown[]=[]):Promise<T[]>{
@@ -152,13 +157,30 @@ export async function readLocalizationWeb(c:Reader,active:readonly string[],unti
   const current=new Map(revisions.map(r=>[JSON.stringify([r.contentType,r.contentId]),r.revisionId]));
   v.staleRetainedResults=BigInt(translations.filter(r=>current.get(JSON.stringify([r.contentType,r.contentId]))!==r.revisionId).length);
   if(BigInt(revisions.length)*BigInt(active.length)>100000n)throw new OwnerLocalizationUnavailableError("Localization pair verification capacity unavailable");
+  let markdownUnitsRemaining=MAX_MARKDOWN_SNAPSHOT_UNITS;
+  // Account for every document that may be parsed, including revalidation of
+  // a stored translation, not just the first eligibility pass for each body.
+  const chargeMarkdown=(text:string)=>{
+    const units=text.length;
+    if(units>MAX_MARKDOWN_REVISION_UNITS||units>markdownUnitsRemaining){
+      throw new OwnerLocalizationUnavailableError("Localization Markdown verification capacity unavailable");
+    }
+    markdownUnitsRemaining-=units;
+  };
   for(const revision of revisions){
     deadlineCheck(until);
     if(!revision.sourceLocale||typeof revision.originalContent!=="string")throw new Error("Missing current content revision");
     v[revision.contentType==="topic-title"?"titleRevisions":"bodyRevisions"]++;
-    const translatable=revision.contentType!=="post-body"||protectMarkdownForTranslation(revision.originalContent).segments.length>0;
+    // Same-locale pairs do not need a translation. Do not prepare a document
+    // for them or for an empty set of targets. Reuse both true and false.
+    let translatable: boolean | undefined=revision.contentType==="post-body"?undefined:true;
     for(const locale of active){
       if(revision.sourceLocale===locale){v.sameLocale++;continue;}
+      if(translatable===undefined){
+        chargeMarkdown(revision.originalContent);
+        translatable=hasMarkdownTranslationSegments(revision.originalContent);
+        deadlineCheck(until);
+      }
       if(!translatable){v.noTranslatableContent++;continue;}
       // An unresolved source is not missing work; no detector is run from Monitoring.
       let sourceResolved=true;
@@ -170,11 +192,19 @@ export async function readLocalizationWeb(c:Reader,active:readonly string[],unti
       if(sourceResolved)v.eligiblePairs++;
       const raw=byIdentity.get(JSON.stringify([revision.contentType,revision.contentId,revision.revisionId,locale]));
       if(!raw){if(sourceResolved)v.missingPairs++;continue;}
+      deadlineCheck(until);
+      // Stored post-body verification may parse both documents to compare
+      // attributed quotes. Charge the potential work before attempting it.
+      if(revision.contentType==="post-body"){
+        chargeMarkdown(revision.originalContent);
+        chargeMarkdown(raw.translatedContent);
+      }
       try{
         const selected=selectCurrentContentTranslation(revision,locale,storedRow(raw.contentType,raw.contentId,raw));
         if(selected.selected==="translation")v[selected.translation.provenance.origin==="machine"?"currentMachine":"currentManual"]++;
         else v.invalidResults++;
       }catch(error){if(!(error instanceof ContentTranslationInvalidRecordError))throw error;v.invalidResults++;}
+      deadlineCheck(until);
     }
   }
   deadlineCheck(until);

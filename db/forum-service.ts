@@ -1,9 +1,6 @@
+import { FORUM_FORM_MAX_BYTES } from "../app/forum/publication-limits";
 import { canonicalizeTranslationLocale } from "../app/localization/locale";
 import {
-  ConcurrentRevisionError,
-  ForumAuthorizationError,
-  ForumEntityNotFoundError,
-  ForumStateConflictError,
   type CreatePostInput,
   type CreateTopicInput,
   type CreateTopicWithInitialPostInput,
@@ -133,8 +130,8 @@ export class ForumService {
   }) {
     validateEntity(input.topicId, input.actorId);
     requireText(input.expectedRevisionId, "expected revision id");
+    validatePublicationContent(input.title);
     requireText(input.title, "title");
-    if (input.title.includes("\u0000")) throw new InvalidForumContentError("title contains NUL");
     return this.repository.editOwnTopicTitle({ ...input, title: input.title.trim() });
   }
 
@@ -146,7 +143,7 @@ export class ForumService {
     validateEntity(input.postId, input.actorId);
     requireText(input.topicId, "topic id");
     requireText(input.expectedRevisionId, "revision id");
-    if (typeof input.body !== "string") throw new InvalidForumContentError("body must be text");
+    validatePublicationContent(input.body);
     return this.repository.editPublishedPost(input);
   }
 
@@ -167,33 +164,10 @@ export class ForumService {
     requireText(input.expectedRevisionId, "expected revision id");
     validateSourceLocaleCorrectionScope(input.scope);
     const sourceLocale = normalizeCorrectedSourceLocale(input.sourceLocale);
-    const topic = await this.repository.readTopic(input.topicId);
-    if (!topic) throw new ForumEntityNotFoundError("topic does not exist");
-    if (topic.title.id !== input.expectedRevisionId) {
-      throw new ForumStateConflictError("topic title current revision changed");
-    }
-    assertSourceLocaleCorrectionAuthorized(topic.authorId, input.actorId, input.scope);
-    if (topic.title.sourceLocale === sourceLocale) {
-      await this.repository.admitSourceLocaleNoop({
-        kind: "topic", contentId: input.topicId,
-        expectedRevisionId: input.expectedRevisionId, actorId: input.actorId, scope: input.scope,
-      });
-      return;
-    }
-    try {
-      return await this.repository.reviseTopicTitle(
-        input.topicId,
-        input.expectedRevisionId,
-        { id: crypto.randomUUID(), originalContent: topic.title.originalContent, sourceLocale },
-        input.actorId,
-        input.scope,
-      );
-    } catch (error) {
-      if (error instanceof ConcurrentRevisionError) {
-        throw new ForumStateConflictError("topic title current revision changed");
-      }
-      throw error;
-    }
+    return this.repository.applySourceLocaleCorrection({
+      kind: "topic", contentId: input.topicId, topicId: input.topicId,
+      expectedRevisionId: input.expectedRevisionId, actorId: input.actorId, scope: input.scope, sourceLocale,
+    });
   }
 
   async correctPostBodySourceLocale(input: {
@@ -209,35 +183,10 @@ export class ForumService {
     requireText(input.expectedRevisionId, "expected revision id");
     validateSourceLocaleCorrectionScope(input.scope);
     const sourceLocale = normalizeCorrectedSourceLocale(input.sourceLocale);
-    const post = await this.repository.readPost(input.postId);
-    if (!post || post.topicId !== input.topicId) {
-      throw new ForumEntityNotFoundError("post does not exist in topic");
-    }
-    if (post.body.id !== input.expectedRevisionId) {
-      throw new ForumStateConflictError("post body current revision changed");
-    }
-    assertSourceLocaleCorrectionAuthorized(post.authorId, input.actorId, input.scope);
-    if (post.body.sourceLocale === sourceLocale) {
-      await this.repository.admitSourceLocaleNoop({
-        kind: "post", contentId: input.postId,
-        expectedRevisionId: input.expectedRevisionId, actorId: input.actorId, scope: input.scope,
-      });
-      return;
-    }
-    try {
-      return await this.repository.revisePostBody(
-        input.postId,
-        input.expectedRevisionId,
-        { id: crypto.randomUUID(), originalContent: post.body.originalContent, sourceLocale },
-        input.actorId,
-        input.scope,
-      );
-    } catch (error) {
-      if (error instanceof ConcurrentRevisionError) {
-        throw new ForumStateConflictError("post body current revision changed");
-      }
-      throw error;
-    }
+    return this.repository.applySourceLocaleCorrection({
+      kind: "post", contentId: input.postId, topicId: input.topicId,
+      expectedRevisionId: input.expectedRevisionId, actorId: input.actorId, scope: input.scope, sourceLocale,
+    });
   }
 
   readUnreadForUser(userId: string) {
@@ -549,19 +498,21 @@ function normalizeCorrectedSourceLocale(value: string): string {
   return sourceLocale;
 }
 
-function assertSourceLocaleCorrectionAuthorized(authorId: string, actorId: string, scope: SourceLocaleCorrectionScope) {
-  if (scope === "own" && authorId !== actorId) {
-    throw new ForumAuthorizationError("actor cannot correct another author's source locale");
-  }
-}
-
 function validateEntity(id: string, authorId: string) {
   requireText(id, "entity id");
   requireText(authorId, "author id");
 }
 
+/** Same outer ceiling as control forms, also for non-HTTP writer callers. */
+function validatePublicationContent(value: string): void {
+  if (typeof value !== "string" || value.length > FORUM_FORM_MAX_BYTES ||
+      value.includes("\u0000") || new TextEncoder().encode(value).byteLength > FORUM_FORM_MAX_BYTES)
+    throw new InvalidForumContentError("publication must be valid bounded text");
+}
+
 function normalizeRevision(revision: ForumRevisionContent, allowBlankBody = false): ForumRevisionContent {
   requireText(revision.id, "revision id");
+  validatePublicationContent(revision.originalContent);
   if (!allowBlankBody) requireText(revision.originalContent, "original content");
   const sourceLocale = canonicalizeTranslationLocale(revision.sourceLocale);
   if (!sourceLocale) {

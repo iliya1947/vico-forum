@@ -103,6 +103,17 @@ describe("SET-06 independently guarded Privacy route", () => {
     expect(privacy.save).toHaveBeenLastCalledWith("member-a", true);
   });
 
+  it("saves the browser-native checked and unchecked checkbox values", async () => {
+    const intent: [string, string][]=[
+      ["intent","save-online-visibility"],["expectedUserId","member-a"],
+      ["onlineVisibilityControl","checkbox-v1"],
+    ];
+    expect((await run(post(intent))).data).toEqual({saved:true});
+    expect(privacy.save).toHaveBeenLastCalledWith("member-a",false);
+    expect((await run(post([...intent,["showOnline","true"]]))).data).toEqual({saved:true});
+    expect(privacy.save).toHaveBeenLastCalledWith("member-a",true);
+  });
+
   it("rejects guest, unsupported verb and wrong or missing Origin before writes", async () => {
     await expect(run(post(), environment(null))).rejects.toMatchObject({ status: 401 });
     await expect(run(post(undefined, "https://vico.test", "PUT"))).rejects.toMatchObject({ status: 405 });
@@ -184,7 +195,7 @@ describe("SET-06 account-isolated Privacy UI", () => {
       expect(new FormData(form).getAll("showOnline")).toEqual(["true"]);
       await userEvent.click(toggle);
       expect(toggle).not.toBeChecked();
-      expect(new FormData(form).getAll("showOnline")).toEqual(["false"]);
+      expect(new FormData(form).getAll("showOnline")).toEqual([]);
       expect(screen.getByText(messages.settingsPrivacyHidden)).toBeVisible();
       page.unmount(); router.dispose();
     },
@@ -208,10 +219,10 @@ describe("SET-06 account-isolated Privacy UI", () => {
     const initialToggle = await screen.findByRole("checkbox", { name: "Show me online" });
     const firstForm = page.container.querySelector<HTMLFormElement>(".settings-privacy-form")!;
     await userEvent.click(initialToggle);
-    expect(new FormData(firstForm).getAll("showOnline")).toEqual(["false"]);
+    expect(new FormData(firstForm).getAll("showOnline")).toEqual([]);
     await router.navigate("/ru/settings/privacy");
     expect(page.container.querySelector(".settings-privacy-form")).toBe(firstForm);
-    expect(new FormData(firstForm).getAll("showOnline")).toEqual(["false"]);
+    expect(new FormData(firstForm).getAll("showOnline")).toEqual([]);
 
     accountId = "member-b";
     showOnline = false;
@@ -221,7 +232,7 @@ describe("SET-06 account-isolated Privacy UI", () => {
       '.settings-privacy-form input[name="expectedUserId"]')).toHaveValue("member-b"));
     const secondForm = page.container.querySelector<HTMLFormElement>(".settings-privacy-form")!;
     expect(secondForm).not.toBe(firstForm);
-    expect(new FormData(secondForm).getAll("showOnline")).toEqual(["false"]);
+    expect(new FormData(secondForm).getAll("showOnline")).toEqual([]);
     expect(screen.getByRole("checkbox", { name: "Show me online" })).not.toBeChecked();
     page.unmount(); router.dispose();
   });

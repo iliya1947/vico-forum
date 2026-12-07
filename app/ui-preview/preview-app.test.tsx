@@ -100,7 +100,7 @@ describe("Preview confirmation and attention fixtures", () => {
     expect(screen.getByText("Best answer")).toBeInTheDocument();
     expect(document.querySelector(".solved-badge")).toBeNull();
     const no = within(prompt).getByRole("link", { name: "No, keep it unsolved" });
-    expect(no).toHaveAttribute("href", "/en/topics/typed-api#post-answer");
+    expect(no).toHaveAttribute("href", "/en/topics/typed-api?post=answer#post-answer");
     await userEvent.click(no);
     await waitFor(() => expect(document.querySelector("#solution-confirmation")).toBeNull());
     expect(screen.getByText("Best answer")).toBeInTheDocument();
@@ -115,7 +115,7 @@ describe("Preview confirmation and attention fixtures", () => {
     await waitFor(() => expect(document.documentElement.lang).toBe(locale));
     expect(document.querySelector("#solution-confirmation")).toBeInTheDocument();
     expect(document.querySelector(".solution-confirmation-dismiss"))
-      .toHaveAttribute("href", `/${locale}/topics/typed-api#post-answer`);
+      .toHaveAttribute("href", `/${locale}/topics/typed-api?post=answer#post-answer`);
     expect(document.querySelector(".solved-badge")).toBeNull();
     expect(document.querySelectorAll(".best-answer-label")).toHaveLength(1);
   });

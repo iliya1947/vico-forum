@@ -1,3 +1,4 @@
+import { bestEffortDiscardClient } from "./postgres-deadlines";
 import type {Client, Pool} from "pg";
 import {createLocalizationClient,createWebPool,isPostgresConnectionTimeout,isPostgresQueryTimeout} from "./postgres-deadlines";
 import {isPostgresAvailabilityFailure} from "../app/localization/persistent-registry";
@@ -25,6 +26,6 @@ export function createHyperdriveOwnerLocalization(webConnectionString:string,loc
         current=(current as {cause?:unknown}).cause;
       }
       throw error;
-    }finally{await local.end().catch(()=>undefined);await web.end().catch(()=>undefined);}
+    }finally{await bestEffortDiscardClient(local);await bestEffortDiscardClient(web);}
   }};
 }

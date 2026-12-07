@@ -1,4 +1,4 @@
-import { APIError, changePassword, createAuthEndpoint, dispatchAuthEndpoint, getSessionFromCtx, signInEmail, type AuthEndpoint } from "better-auth/api";
+import { APIError, changePassword, createAuthEndpoint, dispatchAuthEndpoint, getSessionFromCtx, signInEmail, signOut, type AuthEndpoint } from "better-auth/api";
 import type { Client } from "pg";
 import { AccountInactiveError, AccountMissingError, assertActiveAccountForMutation } from "../../db/account-state";
 import type { AuthLifecycleState } from "./lifecycle-state.server";
@@ -110,5 +110,27 @@ export function credentialChangePassword(
         }
         throw error;
       }
+    });
+}
+
+type NativeSignOutResult = typeof signOut extends AuthEndpoint<"/sign-out", typeof signOut.options, infer Result> ? Result : never;
+
+export function confirmedSignOut(client: Pick<Client, "query">): typeof signOut {
+  return createAuthEndpoint<"/sign-out", typeof signOut.options, NativeSignOutResult>(
+    signOut.path, signOut.options, async ctx => {
+      const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+      // Nested dispatch owns its headers. Forward the success body and clearing
+      // cookies only when actual deletion (or prior absence) is confirmed.
+      const result = await dispatchAuthEndpoint(signOut, { ...ctx, asResponse: false, returnHeaders: true }) as { response: NativeSignOutResult; headers?: Headers };
+      if (token) {
+        let confirmed = false;
+        try { confirmed = (await client.query('select 1 from "session" where token=$1 limit 1', [token])).rowCount === 0; }
+        catch { /* Unknown is not successful; keep the caller's cookie for retry. */ }
+        if (!confirmed) throw new APIError("SERVICE_UNAVAILABLE", { message: "Sign-out could not be confirmed" },
+          { "Cache-Control": "private, no-store" });
+      }
+      result.headers?.forEach((value, key) => { if (key !== "set-cookie") ctx.responseHeaders.append(key, value); });
+      for (const cookie of result.headers?.getSetCookie() ?? []) ctx.responseHeaders.append("Set-Cookie", cookie);
+      return ctx.json(result.response);
     });
 }

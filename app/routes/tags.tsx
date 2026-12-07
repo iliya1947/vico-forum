@@ -1,3 +1,4 @@
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 
@@ -16,19 +17,23 @@ export function headers({ parentHeaders }: HeadersArgs): Headers {
   return result;
 }
 
-export const loader = forumReadLoader(async function loader({ params, context }: {
+export const loader = forumReadLoader(async function loader({ params, context, request }: {
   params: { locale?: string };
   context: RouterContextProvider;
+  request?: Request;
 }) {
+  const routePage=discoveryPage(request);
+  const tags=await forumReaderForRequest(context).readTags(discoveryWindow(routePage));
   return data({
+    routePage,more:tags.length>DISCOVERY_PAGE_SIZE,
     locale: params.locale ?? "en",
-    tags: await forumReaderForRequest(context).readTags(),
+    tags: tags.slice(0,DISCOVERY_PAGE_SIZE),
   }, { headers: { "Cache-Control": "no-store" } });
 });
 
 export default function TagsRoute() {
   const data = useLoaderData<typeof loader>();
-  return <TagsView {...data} />;
+  return <TagsView {...data} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

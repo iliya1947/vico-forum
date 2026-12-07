@@ -12,7 +12,7 @@ function snapshotClient(predicate) {
       nullable: true, default_expression: null, ordinal: 1 }] },
     { rows: [] },
     { rows: [{ table_name: "relationships", name: "relationships_active_idx", unique: true,
-      method: "btree", predicate, columns: [{ name: "removed_at", order: "asc", nulls: "last" }] }] },
+      method: "btree", is_valid: true, is_ready: true, predicate, columns: [{ name: "removed_at", order: "asc", nulls: "last" }] }] },
     { rows: [] },
     { rows: [] },
   ];

@@ -24,7 +24,7 @@ export function createHyperdriveComplaintSubmission(connectionString: string, au
           throw new ComplaintStorageUnavailableError("complaint storage unavailable", { cause: error });
         }
         throw error;
-      } finally { bestEffortDiscardClient(client); }
+      } finally { await bestEffortDiscardClient(client); }
     },
   };
 }

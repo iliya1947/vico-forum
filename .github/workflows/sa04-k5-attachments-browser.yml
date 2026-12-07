@@ -5,6 +5,7 @@ on:
     types:
       - labeled
     paths:
+      - ".github/workflows/playwright-requirements.txt"
       - "tests/database/auth-whole-lifecycle.test.ts"
       - "tests/browser/sa04-completion/**"
       - ".github/workflows/sa04-k5-attachments-browser.yml"
@@ -35,7 +36,7 @@ jobs:
     timeout-minutes: 40
     services:
       postgres:
-        image: postgres:17
+        image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
         env:
           POSTGRES_DB: vico_sa04_k5_attachments_test
           POSTGRES_USER: postgres
@@ -77,8 +78,8 @@ jobs:
           '
       - name: Install isolated pinned Playwright
         run: |
-          python3 -m venv "$RUNNER_TEMP/sa04-k5-playwright"
-          "$RUNNER_TEMP/sa04-k5-playwright/bin/pip" install playwright==1.62.0
+          /usr/bin/python3.12 -m venv "$RUNNER_TEMP/sa04-k5-playwright"
+          "$RUNNER_TEMP/sa04-k5-playwright/bin/pip" install -r .github/workflows/playwright-requirements.txt
       - name: Build real Worker with CI-only local private R2
         run: |
           umask 077

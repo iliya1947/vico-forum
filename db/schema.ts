@@ -779,6 +779,31 @@ export const forumTopics = pgTable(
   ],
 );
 
+/** Trigger-owned exact counts, read-only to the web role. */
+export const forumSectionVisibleCounts = pgTable("forum_section_visible_counts", {
+  sectionId: text("section_id").primaryKey(),
+  visibleTopicCount: bigint("visible_topic_count", { mode: "bigint" }).notNull().default(sql`0`),
+  visiblePostCount: bigint("visible_post_count", { mode: "bigint" }).notNull().default(sql`0`),
+}, (table) => [
+  foreignKey({
+    name: "forum_section_visible_counts_section_fk",
+    columns: [table.sectionId], foreignColumns: [forumSections.id],
+  }).onDelete("cascade"),
+  check("forum_section_visible_counts_nonnegative", sql`${table.visibleTopicCount} >= 0 and ${table.visiblePostCount} >= 0`),
+]);
+
+/** Private trigger state includes visible posts of hidden topics, for exact restore. */
+export const forumTopicVisibleCounts = pgTable("forum_topic_visible_counts", {
+  topicId: text("topic_id").primaryKey(),
+  visiblePostCount: bigint("visible_post_count", { mode: "bigint" }).notNull().default(sql`0`),
+}, (table) => [
+  foreignKey({
+    name: "forum_topic_visible_counts_topic_fk",
+    columns: [table.topicId], foreignColumns: [forumTopics.id],
+  }).onDelete("cascade"),
+  check("forum_topic_visible_counts_nonnegative", sql`${table.visiblePostCount} >= 0`),
+]);
+
 export const forumTags = pgTable(
   "forum_tags",
   {
@@ -951,6 +976,7 @@ export const forumPosts = pgTable(
   },
   (table) => [
     index("forum_posts_topic_id_idx").on(table.topicId),
+    index("forum_posts_topic_timeline_idx").on(table.topicId, table.createdAt, table.id),
     index("forum_posts_author_id_idx").on(table.authorId),
     index("forum_posts_parent_post_id_idx").on(table.parentPostId),
     index("forum_posts_hidden_queue_idx").on(table.visibilityChangedAt.desc().nullsLast(), table.id.desc().nullsLast())
@@ -999,6 +1025,32 @@ export const forumPosts = pgTable(
   ],
 );
 
+
+/** Timestamp of the actor's last committed real edit, independent of publication history. */
+export const forumEditAdmission = pgTable("forum_edit_admission", {
+  actorId: text("actor_id").primaryKey(),
+  lastEditedAt: timestamp("last_edited_at", { withTimezone: true }).notNull().defaultNow(),
+}, (table) => [
+  foreignKey({
+    name: "forum_edit_admission_actor_fk",
+    columns: [table.actorId], foreignColumns: [user.id],
+  }).onDelete("cascade"),
+  check("forum_edit_admission_timestamp_check", sql`isfinite(${table.lastEditedAt})`),
+]);
+
+/** Fixed-window upload admission; one bounded state row per actor, not per attempt. */
+export const forumAttachmentAdmission = pgTable("forum_attachment_admission", {
+  actorId: text("actor_id").primaryKey(),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull().defaultNow(),
+  count: integer("count").notNull().default(1),
+}, (table) => [
+  foreignKey({
+    name: "forum_attachment_admission_actor_fk",
+    columns: [table.actorId], foreignColumns: [user.id],
+  }).onDelete("cascade"),
+  check("forum_attachment_admission_window_check", sql`isfinite(${table.windowStartedAt})`),
+  check("forum_attachment_admission_count_check", sql`${table.count} between 1 and 20`),
+]);
 
 // Written before private bytes, independently of metadata/publication commit.
 export const forumAttachmentUploadObjects = pgTable("forum_attachment_upload_objects", {
@@ -2078,8 +2130,8 @@ export const ownerAttemptPatterns = pgTable("owner_attempt_patterns", {
         'password-reset-request', 'password-reset', 'password-create', 'email-change', 'unlink-account'
       )
       and ${t.outcome} in ('denied', 'failed', 'rate-limited', 'unavailable')
-      and ((${t.httpStatus} between 400 and 599 and ${t.directCode} is null)
-        or (${t.httpStatus} is null and ${t.directCode} in (
+      and ((${t.httpStatus} is not null and ${t.httpStatus} between 400 and 599 and ${t.directCode} is null)
+        or (${t.httpStatus} is null and ${t.directCode} is not null and ${t.directCode} in (
           'unauthorized', 'forbidden', 'invalid', 'rate-limited', 'unavailable'
         )))`),
   check("owner_attempt_patterns_counter_check",
@@ -2112,7 +2164,7 @@ export const ownerAttemptTelemetryState = pgTable("owner_attempt_telemetry_state
   )`),
   check("owner_attempt_telemetry_state_quota_check",
     sql`(${t.slot} in ('quota.authenticated', 'quota.anonymous')
-      and ${t.capacity} = 256 and ${t.used} between 0 and ${t.capacity})
+      and ${t.capacity} is not null and ${t.capacity} = 256 and ${t.used} between 0 and ${t.capacity})
       or (${t.slot} not in ('quota.authenticated', 'quota.anonymous')
         and ${t.capacity} is null and ${t.used} = 0)`),
   check("owner_attempt_telemetry_state_counter_check",
@@ -2235,7 +2287,7 @@ export const userMeasureAppeals = pgTable("user_measure_appeals", {
       and ${t.reviewerExplanation} is not null and ${t.remedy} is null
   ) or (
     ${t.status} = 'accepted' and ${t.reviewerUserId} is not null and ${t.resolvedAt} is not null
-      and ${t.reviewerExplanation} is not null and ${t.remedy} in ('lift', 'change')
+      and ${t.reviewerExplanation} is not null and ${t.remedy} is not null and ${t.remedy} in ('lift', 'change')
   ) or (
     ${t.status} = 'moot' and ${t.reviewerUserId} is null and ${t.remedy} is null
   )`),

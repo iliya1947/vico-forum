@@ -1,7 +1,7 @@
 {
   "version": 1,
   "schema": "public",
-  "targetMigration": "0078_auth_registration_challenge_observation",
+  "targetMigration": "0083_homepage_visible_counts",
   "tables": {
     "account": {
       "columns": [
@@ -5358,6 +5358,29 @@
               "nulls": "last"
             }
           ]
+        },
+        {
+          "name": "forum_posts_topic_timeline_idx",
+          "unique": false,
+          "method": "btree",
+          "columns": [
+            {
+              "name": "topic_id",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "created_at",
+              "nulls": "last",
+              "order": "asc"
+            },
+            {
+              "name": "id",
+              "nulls": "last",
+              "order": "asc"
+            }
+          ],
+          "predicateSha256": null
         }
       ]
     },
@@ -7525,7 +7548,7 @@
             "outcome",
             "surface"
           ],
-          "definitionSha256": "83ef1dcb127098542ba05016e51205cd9461bb1d7908c127c9955b63d6f77e64"
+          "definitionSha256": "84e7ba33e02990de8aa9f915591dc3ec4d4196866746e740d670099e31869295"
         },
         {
           "name": "owner_attempt_patterns_network_check",
@@ -7699,7 +7722,7 @@
             "slot",
             "used"
           ],
-          "definitionSha256": "02ecc91ed8391f8b6085d2b739dea730189949287f432a9d696c754a0118b5d0"
+          "definitionSha256": "b496f3f51a75b17accdd137daf6ec8b13afb06e281129f25bf4bcfcaa447cf69"
         },
         {
           "name": "owner_attempt_telemetry_state_slot_check",
@@ -9477,7 +9500,7 @@
             "reviewer_user_id",
             "status"
           ],
-          "definitionSha256": "b4d5ceb02f679d4651bd5c327cf905d3895c694985fe6b8cae8f754ec0bffeac"
+          "definitionSha256": "01cd2fbb9f07e988b2cbd6b2aeb51d61cac7ba37c0d33226ec35300725c905ac"
         },
         {
           "name": "user_measure_appeals_status_check",
@@ -10076,6 +10099,230 @@
         }
       ],
       "indexes": []
+    },
+    "forum_attachment_admission": {
+      "columns": [
+        {
+          "name": "actor_id",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "window_started_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f"
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "nullable": false,
+          "defaultSha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_attachment_admission_pkey",
+          "columns": [
+            "actor_id"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "forum_attachment_admission_actor_fk",
+          "columns": [
+            "actor_id"
+          ],
+          "referencedTable": "user",
+          "referencedColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "forum_attachment_admission_count_check",
+          "columns": [
+            "count"
+          ],
+          "definitionSha256": "d5f22ca1a3f4363b96494161131bfe442248e3a59663c4cb117d9772cc163ddc"
+        },
+        {
+          "name": "forum_attachment_admission_window_check",
+          "columns": [
+            "window_started_at"
+          ],
+          "definitionSha256": "8f6b73e7e4f8be1d985071418c62139087293e6ceb0b28e726aa9e2e1127e870"
+        }
+      ],
+      "indexes": []
+    },
+    "forum_edit_admission": {
+      "columns": [
+        {
+          "name": "actor_id",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "last_edited_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "defaultSha256": "28a4dae0461e17af56e979c2095abfbe0bfc45fe9ca8abf3144338a518a1bb8f"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_edit_admission_pkey",
+          "columns": [
+            "actor_id"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "forum_edit_admission_actor_fk",
+          "columns": [
+            "actor_id"
+          ],
+          "referencedTable": "user",
+          "referencedColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "forum_edit_admission_timestamp_check",
+          "columns": [
+            "last_edited_at"
+          ],
+          "definitionSha256": "0055f417f537de138afd5490637d372ab7ba4bc26f18552f64cdc8a316b90ca5"
+        }
+      ],
+      "indexes": []
+    },
+    "forum_section_visible_counts": {
+      "columns": [
+        {
+          "name": "section_id",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "visible_topic_count",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        },
+        {
+          "name": "visible_post_count",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_section_visible_counts_pkey",
+          "columns": [
+            "section_id"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "forum_section_visible_counts_section_fk",
+          "columns": [
+            "section_id"
+          ],
+          "referencedTable": "forum_sections",
+          "referencedColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "forum_section_visible_counts_nonnegative",
+          "columns": [
+            "visible_post_count",
+            "visible_topic_count"
+          ],
+          "definitionSha256": "c4b936ff6456b9fd0ef3531ec362c1790fdde8f2a57fcd4c5662504b036c7fd2"
+        }
+      ],
+      "indexes": []
+    },
+    "forum_topic_visible_counts": {
+      "columns": [
+        {
+          "name": "topic_id",
+          "type": "text",
+          "nullable": false,
+          "defaultSha256": null
+        },
+        {
+          "name": "visible_post_count",
+          "type": "bigint",
+          "nullable": false,
+          "defaultSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9"
+        }
+      ],
+      "primaryKeys": [
+        {
+          "name": "forum_topic_visible_counts_pkey",
+          "columns": [
+            "topic_id"
+          ]
+        }
+      ],
+      "uniqueConstraints": [],
+      "foreignKeys": [
+        {
+          "name": "forum_topic_visible_counts_topic_fk",
+          "columns": [
+            "topic_id"
+          ],
+          "referencedTable": "forum_topics",
+          "referencedColumns": [
+            "id"
+          ],
+          "onDelete": "CASCADE",
+          "onUpdate": "NO ACTION",
+          "deferrable": false,
+          "initiallyDeferred": false
+        }
+      ],
+      "checks": [
+        {
+          "name": "forum_topic_visible_counts_nonnegative",
+          "columns": [
+            "visible_post_count"
+          ],
+          "definitionSha256": "296fa69adc85cca572cc7ffcd8b10b7f06396b7b4a3ccd84c38d7dfc3195b259"
+        }
+      ],
+      "indexes": []
     }
   },
   "triggerFunctions": [
@@ -10101,7 +10348,15 @@
     },
     {
       "name": "guard_complaint_case_identity",
-      "definitionSha256": "c277b9476a48dd22d453a4d7b624d8b02459301e8be48ca9b4d0507f4a5c2b99"
+      "definitionSha256": "fa3841f8fae8b65eb60ea7084b97634cb1ec7b348bf2bb2fc6bbfa3ac715a56a"
+    },
+    {
+      "name": "maintain_forum_post_visible_counts",
+      "definitionSha256": "e911392cf0622beaa84440b972f0b7feb5ee38810e371c871aa45fd062cc283d"
+    },
+    {
+      "name": "maintain_forum_topic_visible_counts",
+      "definitionSha256": "4c94ff753ffbdc920682a65053ef88db154d79ab640450ef4081d93c26eb7fc7"
     },
     {
       "name": "reject_complaint_evidence_change",
@@ -10114,6 +10369,10 @@
     {
       "name": "require_content_topic_title_task_binding",
       "definitionSha256": "e368431752bc50cdca96c3c81d1f11008765bf738fe2fbb13a956956ff0daca2"
+    },
+    {
+      "name": "seed_forum_section_visible_counts",
+      "definitionSha256": "e680509a4caf21b9765e2b6d2b25f8f0cfdeafe7af57334d34391268f341f2b7"
     }
   ],
   "triggers": [
@@ -10230,11 +10489,39 @@
       "definitionSha256": "63416e5755a28638b5c0fa34ca797170f246e378e64033101cd7aa8c7276b7d0"
     },
     {
+      "table": "forum_posts",
+      "name": "forum_post_visible_counts_write",
+      "function": "maintain_forum_post_visible_counts",
+      "enabled": "O",
+      "definitionSha256": "7e68585ad24421b739fd0b0b5a19ce5813c7c89e2b8234c5bd5ca9d2a716ab72"
+    },
+    {
+      "table": "forum_sections",
+      "name": "forum_section_visible_counts_insert",
+      "function": "seed_forum_section_visible_counts",
+      "enabled": "O",
+      "definitionSha256": "f81e081abe06057a571a13f4eee1d337a5995e4bb38dc6b110a2d162987af177"
+    },
+    {
       "table": "forum_topic_title_revisions",
       "name": "forum_topic_title_revisions_immutable",
       "function": "reject_forum_revision_update",
       "enabled": "O",
       "definitionSha256": "a96ebf0fc07ef7c401240c10ae352fd18809dddfd5cc5f4beb2c819a11d0f0e0"
+    },
+    {
+      "table": "forum_topics",
+      "name": "forum_topic_visible_counts_delete",
+      "function": "maintain_forum_topic_visible_counts",
+      "enabled": "O",
+      "definitionSha256": "6e1cdaddb5881769db151c38ae082c08c69422ddc1b1f96bd9e9f37d303c2ac9"
+    },
+    {
+      "table": "forum_topics",
+      "name": "forum_topic_visible_counts_insert_update",
+      "function": "maintain_forum_topic_visible_counts",
+      "enabled": "O",
+      "definitionSha256": "890cd0039919c5da036abca263e96dce43e9f8dedd570544db03ddb7c4d135e4"
     },
     {
       "table": "translation_tasks",

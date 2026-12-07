@@ -35,6 +35,10 @@ export function mentionProfileLink(name: string, profilePath: string): string {
   }).join("");
   return `[${escapedName}](${profilePath})`;
 }
+// One publication may notify at most this many distinct profile recipients.
+// This is a publication admission policy, not the autocomplete display limit.
+export const MAX_PUBLICATION_MENTION_RECIPIENTS = 32;
+
 /** Recipients must come from parsed profile links, not bare @words or displayed names. */
 export function publishedMentionRecipients(markdown: string): string[] {
   const recipients = new Set<string>();

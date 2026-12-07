@@ -1,3 +1,4 @@
+import { bestEffortDiscardClient } from "./postgres-deadlines";
 import { createWebPool } from "./postgres-deadlines";
 import {
   PostgresAttemptTelemetryWriter, type AttemptTelemetryWriter,
@@ -11,6 +12,6 @@ export function createHyperdriveAttemptTelemetry(connectionString: string):
   return {
     record: input => writer.record(input),
     recordGap: input => writer.recordGap(input),
-    close: () => pool.end(),
+    close: () => bestEffortDiscardClient(pool),
   };
 }

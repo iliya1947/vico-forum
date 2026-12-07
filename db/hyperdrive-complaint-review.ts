@@ -18,7 +18,7 @@ export function createHyperdriveComplaintReview(connectionString:string, authori
    } catch(error) {
      if(isComplaintStorageUnavailable(error))throw new ComplaintStorageUnavailableError("complaint review unavailable",{cause:error});
      throw error;
-   } finally {bestEffortDiscardClient(client);}
+   } finally {await bestEffortDiscardClient(client);}
  }
  return {
    read:(actor,id,pages)=>run(s=>s.readReview(actor,id,pages)),

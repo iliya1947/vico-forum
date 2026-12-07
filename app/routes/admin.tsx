@@ -4,7 +4,7 @@ import { AdminOverview } from "../admin/overview";
 import { ForumRouteError } from "../forum/ui";
 import { forumReaderForRequest } from "../forum/request-context";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
-import { historyForRequest } from "../admin/history.server";
+import { historyForRequest, presentAdminHistoryPage } from "../admin/history.server";
 import { AdminHistoryUnavailableError } from "../../db/hyperdrive-admin-history";
 import type { AdminHistoryPage } from "../../db/admin-history";
 import { canonicalEnglishCatalog } from "../localization/catalog";
@@ -36,7 +36,7 @@ export async function loader({params,context}: {params: {locale?: string}; conte
   }
   let recent: AdminHistoryPage | null = null;
   if (access.canReadHistory) {
-    try { recent = await historyForRequest(context).read(undefined, 5); }
+    try { recent = presentAdminHistoryPage(await historyForRequest(context).read(undefined, 5)); }
     catch (error) { if (!(error instanceof AdminHistoryUnavailableError)) throw error; }
   }
   return data({locale:params.locale ?? "en",access,counts,...(access.canReadHistory ? {recent} : {})},{headers:{"Cache-Control":"private, no-store"}});

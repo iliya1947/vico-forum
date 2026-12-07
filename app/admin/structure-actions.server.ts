@@ -2,6 +2,7 @@ import {createContext,data,type RouterContextProvider} from "react-router";
 import {authSessionForRequest} from "../auth/request-context";
 import {authorizationForRequest} from "../authorization/request-context";
 import {requireSameOrigin} from "../forum/mutations.server";
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import {structureIdentity} from "../../db/structure-browse";
 import {AuthorizationUnavailableError} from "../../db/authorization-service";
 import {AccountInactiveError,AccountMissingError,AccountStateUnavailableError} from "../../db/account-state";
@@ -72,7 +73,7 @@ async function mutate(request:Request,context:RouterContextProvider,scope:Scope)
     throw error;
   }
   let form:FormData;
-  try{form=await request.formData();}catch{return failure(fallback,"invalid",400);}
+  try{form=await readBoundedFormData(request);}catch{return failure(fallback,"invalid",400);}
   const candidate=form.get("intent");
   const operation=typeof candidate==="string"&&(permissions[scope.kind] as readonly string[]).includes(candidate)
     ? candidate as StructureIntent:null;

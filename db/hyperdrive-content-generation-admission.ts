@@ -41,7 +41,7 @@ export function createHyperdriveContentGenerationAdmission(
         }
         throw error;
       } finally {
-        bestEffortDiscardClient(client);
+        await bestEffortDiscardClient(client);
       }
     },
   };

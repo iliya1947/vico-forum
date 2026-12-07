@@ -4,6 +4,7 @@ import { AccountSecurityError } from "../auth/request-context";
 import type { AttemptTelemetryInput, AttemptTelemetryWriter } from "../../db/owner-attempt-telemetry";
 import { RequestAttemptCollector, withAttemptObservation } from "./attempt-collector.server";
 import { syntheticAttemptIngressSource } from "./attempt-source";
+import { markStaleLinkIdentity } from "./auth-http-reason.server";
 
 function fixture() {
   const records: AttemptTelemetryInput[] = [];
@@ -49,6 +50,28 @@ describe("SA02 request-local collector and canonical endpoint instrumentation", 
     });
     expect(f.make).toHaveBeenCalledOnce();
     expect(f.close).toHaveBeenCalledOnce();
+  });
+
+  it("separates a canonical policy denial from an unrelated conflict in telemetry", async () => {
+    const marked = fixture();
+    const unmarked = fixture();
+    const request = () => new Request("https://forum.test/api/auth/link-social", { method: "POST" });
+    const createRuntime = (deny: boolean): AuthRuntime => ({
+      getSession: async () => ({ session: null, headers: new Headers() }),
+      handle: async () => {
+        if (deny) markStaleLinkIdentity();
+        await Promise.resolve();
+        return new Response(null, { status: 409 });
+      },
+    });
+    const responses = await Promise.all([
+      withAttemptObservation(createRuntime(true), marked.collector).handle(request()),
+      withAttemptObservation(createRuntime(false), unmarked.collector).handle(request()),
+    ]);
+    expect(responses.map(response => response.status)).toEqual([409, 409]);
+    await Promise.all([marked.collector.flush(), unmarked.collector.flush()]);
+    expect(marked.records).toMatchObject([{ operation: "method-link", httpStatus: 409, outcome: "denied" }]);
+    expect(unmarked.records).toMatchObject([{ operation: "method-link", httpStatus: 409, outcome: "failed" }]);
   });
 
   it("records canonical registration denial once, including OAuth redirect or translated signup 403", async () => {

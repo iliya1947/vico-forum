@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { useActionData, useLoaderData, type RouterContextProvider } from "react-router";
 import { authSessionForRequest } from "../auth/request-context";
 import { authorizationForRequest, authorizationOwnerContext } from "../authorization/request-context";
@@ -61,7 +62,7 @@ export async function action({ request, context }: { request: Request; context: 
   }
   if (!requireSameOrigin(request)) return Response.json({ error: "forbidden" as Failure }, { status: 403 });
   let form: FormData;
-  try { form = await request.formData(); } catch { return Response.json({ error: "invalid" }, { status: 400 }); }
+  try { form = await readBoundedFormData(request); } catch { return Response.json({ error: "invalid" }, { status: 400 }); }
   const intent = requiredFormText(form, "intent");
   try {
     if (intent === "createRole") await capability.createCustomRole(actorId, { slug: required(form, "slug"), displayName: required(form, "displayName") });

@@ -4,6 +4,7 @@ import {
   LOCALIZATION_DB_DEADLINES,
   WEB_DB_CALLER_DEADLINES,
   bestEffortDiscardClient,
+  withPostgresCleanup,
   createLocalizationClient,
   createWebClient,
   createWebPool,
@@ -92,8 +93,29 @@ describe("PostgreSQL deadlines", () => {
   });
 
   it("swallows synchronous and asynchronous cleanup failures", async () => {
-    bestEffortDiscardClient({ end: vi.fn(() => { throw new Error("sync cleanup"); }) } as unknown as Client);
-    bestEffortDiscardClient({ end: vi.fn(async () => { throw new Error("async cleanup"); }) } as unknown as Client);
-    await Promise.resolve();
+    await bestEffortDiscardClient({ end: vi.fn(() => { throw new Error("sync cleanup"); }) } as unknown as Client);
+    await bestEffortDiscardClient({ end: vi.fn(async () => { throw new Error("async cleanup"); }) } as unknown as Client);
   });
+
+  it("completes normal connection teardown before returning", async () => {
+    const order: string[] = [];
+    await bestEffortDiscardClient({ end: async () => { order.push("closed"); } } as unknown as Client);
+    order.push("returned");
+    expect(order).toEqual(["closed", "returned"]);
+  });
+
+  it("attaches normal teardown to the current invocation without delaying its response", async () => {
+    const scheduled: Promise<void>[] = [];
+    let complete!: () => void;
+    const ending = new Promise<void>((resolve) => { complete = resolve; });
+    const end = vi.fn(() => ending);
+    await withPostgresCleanup((completion) => { scheduled.push(completion); }, async () => {
+      await bestEffortDiscardClient({ end } as unknown as Client);
+    });
+    expect(end).toHaveBeenCalledOnce();
+    expect(scheduled).toHaveLength(1);
+    complete();
+    await scheduled[0];
+  });
+
 });
