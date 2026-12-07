@@ -117,3 +117,5 @@ P02 — живое расширение на Search и Tags: при обычно
 P02 — Unanswered теперь также native confirmed RU/HE при живой шапке. Обратные проверки для реальной правки: direct SSR и устоявшаяся soft navigation, текущая локаль, корректный title отдельно от heading, и уже рабочие destination/URL. Остальные static meta consumers отдельно по замерам.
 
 P02 — native canonical metadata census RU/HE: Unanswered, Search, Popular, Tags list, Tag detail, public Profile, Unread, Bookmarks, Notifications, personal Filters, personal Privacy, Attention. Использовать уже имеющиеся переведённые route labels там, где они подходят; не изменять авторские имена/теги и бренд. Повторить прямой вход и устоявшуюся навигацию в обеих культурах.
+
+C06 — наблюдение на native Published Edit с локальным R2: реально 201 при 50 000 000 и 413 при 50 000 001. Это правильная работа исходного фиксированного default, не доказательство конфигурации. Последующая staged/published reference regression отделена от фактического изменения конфигурации.
