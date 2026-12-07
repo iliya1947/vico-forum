@@ -177,8 +177,8 @@ docs/moderation/COMPLAINTS.md	9	Domain and boundaries	OPEN	Индекс срез
 docs/moderation/COMPLAINTS.md	32	Reported target and evidence	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	60	Validation and grouping	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	106	Open Queue and triage (Package 3)	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
-docs/moderation/COMPLAINTS.md	189	Full Case review, notes and initial Decision (Package 4)	PARTIAL	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком. M-C20: двухвкладочный исход с heartbeat/409; остальной жизненный цикл жалобы открыт.
-docs/moderation/COMPLAINTS.md	237	Resolved History and notifications (Package 5)	PARTIAL	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком. M-C20, A03 и результаты Inbox в REVIEW; раздельные наблюдения; специальные ветки списка и History остаются.
+docs/moderation/COMPLAINTS.md	189	Full Case review, notes and initial Decision (Package 4)	PARTIAL	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком. M-Review.20: двухвкладочный исход с heartbeat/409; остальной жизненный цикл жалобы открыт.
+docs/moderation/COMPLAINTS.md	237	Resolved History and notifications (Package 5)	PARTIAL	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком. M-Review.20, A03 и результаты Inbox в REVIEW; раздельные наблюдения; специальные ветки списка и History остаются.
 docs/moderation/COMPLAINTS.md	301	Transactions and replay	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	325	Permissions and projections	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
 docs/moderation/COMPLAINTS.md	367	Appeals: Package 6 workflow and policy	OPEN	Индекс среза: CHECKS.tsv, M-C01..22 в SCENARIOS.md и CHECKS.tsv. Раздел не закрыт целиком.
