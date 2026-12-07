@@ -446,6 +446,6 @@ Drafts and autosave остаётся в `Under development` как возмож�
   in-memory history, attachment-only/subset/text-only publish, retry/lost ACK, Cancel,
   terminal/cleanup races, post revision conflict, downloads и F7 whitespace/focus/IME.
   Старый CI не заменяет проверки нового exact head. Отдельная owner visual acceptance
-  и Pages preview выполняются только по прямому запросу владельца.
+  выполняется только по прямому запросу владельца.
 - Production migration/deployment, external R2/Neon, scheduling и AV provider не входят
-  в этот PR. Финальная косметическая доводка остаётся общепроектным refinement-pass.
+  в этот PR. Отдельная косметическая доводка отложена.

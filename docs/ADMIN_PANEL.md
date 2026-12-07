@@ -120,7 +120,7 @@ Three boundaries remain distinct:
   Stage-6 placeholder. This does not add a second Admin mutation backend or
   let ordinary Admin permissions grant Owner access. Real Google/Owner binding,
   deployed infrastructure, providers, credentials and external acceptance
-  remain Stage 6; final visual/product polish is in the separate UI/UX pass.
+  remain Stage 6. Separate visual polish is deferred.
 
 Reserved Help & solutions category/service-section identities retain their existing rules.
 Administrative browsing must not turn the internal service section into an ordinary public
@@ -464,7 +464,7 @@ This is ordinary significant-action History, not complete owner audit or later a
 The existing `/:locale/admin/authorization` route renders its single management view inside
 AdminShell, with Roles marked current and capability-derived Overview/Forum/History navigation.
 There is one forum shell/main landmark and one admin-panel h1. Management headings nest below
-it without changing the forms, intents or field names. UI Preview reuses that same view.
+it without changing the forms, intents or field names.
 
 Direct loader and action retain independent `access.authorization.manage` checks;
 the action additionally rejects every non-Owner with private `403` before parsing mutation
@@ -982,8 +982,7 @@ No package silently authorizes external Stage 6 rollout, production data, resour
 
 New UI uses canonical English catalog/localization and registry-controlled locale/direction,
 shared logical CSS, responsive layouts and keyboard-accessible controls. Verify changed actual
-application flows and permission boundaries; static Pages is progress presentation, not
-evidence of authentication, database state or authoritative mutations. Owner visual acceptance
+application flows and permission boundaries on an actual runtime. Owner visual acceptance
 is initiated only when explicitly requested. Final product/runtime acceptance remains governed
 by the existing release requirements.
 
