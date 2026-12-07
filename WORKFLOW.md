@@ -101,3 +101,5 @@
 07:53 UTC: дополнены P14 range + exact three Home, независимый Complaint Review с real note при Hide темы, узкие разрешённые Attention-only/close-only settings, P10 EN/RU/HE с выключенным JavaScript, A→B→A local prefs + malformed fallback. 123 SOURCE/OPEN из 428 плюс partial. Продолжаю; no production/product changes/CI/deploy.
 
 07:54 UTC: normal Admin Overview EN/RU/HE canonical ordered destinations and no queues, retained Background task counters with no provider/worker operations confirmed. 122 explicit SOURCE/OPEN from 428 plus partial. Code/product/CI/deploy not touched; functional audit in progress.
+
+08:02 UTC: active preferred locale survives local deactivation without a fallback write; passive Cleanup facts same scope/global ID; System real recorder-only failure leaves good Current and explicit gap, release/dedup/native global match; Accounts retained positive Google + both+expired and four exact History routes. 116 SOURCE/OPEN of 428 plus partial. Functional audit ongoing, no product changes/production/CI/deploy.
