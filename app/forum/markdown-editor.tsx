@@ -68,6 +68,7 @@ export interface MarkdownEditorProps {
   defaultPreviewOpen?: boolean;
   defaultAuthoringMode?: "simple" | "advanced";
   editorContextKey?: string;
+  clipboardTargetKey?: string | null;
   editorLocale?: string;
   initialPublishedRevisionId?: string;
   publicationIntent?: string;
@@ -105,6 +106,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       defaultPreviewOpen = false,
       defaultAuthoringMode = "simple",
       editorContextKey,
+      clipboardTargetKey,
       editorLocale,
       initialPublishedRevisionId,
       publicationIntent,
@@ -201,6 +203,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const previousScopeRef = useRef(editorScope);
     const asyncGeneration = useRef(0);
+    const clipboardGeneration = useRef(0);
     // Layout cleanup fences old promises on committed scope/revision changes,
     // unmount, or a temporary disable, without discarding an unsaved edit.
     useLayoutEffect(() => () => { asyncGeneration.current++; publicationPreparingRef.current = false; },
@@ -285,6 +288,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
     function cancelEditing() {
+      clipboardGeneration.current++;
       asyncGeneration.current++;
       publicationPreparingRef.current = false;
       attachments.cancel();
@@ -459,6 +463,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
+    useLayoutEffect(() => () => { clipboardGeneration.current++; },
+      [value, clipboardTargetKey, authoringMode, mode, fullScreen, codeLanguage]);
 
     useEffect(() => {
       const selection = historyRef.current.current.selection;
@@ -635,11 +641,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current || publicationPending) return;
+      if (disabledRef.current || publicationPending || historyRef.current.current.markdown !== value) return;
       const generation = asyncGeneration.current;
-      const initiatingHistory = historyRef.current.current;
-      const current = () => generation === asyncGeneration.current && !disabledRef.current
-        && historyRef.current.current === initiatingHistory && authoringModeRef.current === authoringMode;
+      const attempt = ++clipboardGeneration.current;
+      const current = () => generation === asyncGeneration.current && attempt === clipboardGeneration.current
+        && !disabledRef.current && historyRef.current.current.markdown === value
+        && authoringModeRef.current === authoringMode;
       try {
         if (!navigator.clipboard?.readText) throw new Error("Clipboard unsupported");
         const text = await navigator.clipboard.readText();

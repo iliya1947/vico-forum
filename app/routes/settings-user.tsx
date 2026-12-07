@@ -10,6 +10,7 @@ import { registryForRequest } from "../localization/request-context";
 import { requireSameOrigin } from "../forum/mutations.server";
 import { UserLocaleUnavailableError } from "../../db/hyperdrive-user-locale";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
+import { useLocaleSaveReceipt } from "../settings/use-locale-save-receipt";
 import { ForumRouteError } from "../forum/ui";
 import { SettingsShell } from "../settings/shell";
 import { settingsUserPath } from "../settings/paths";
@@ -28,7 +29,7 @@ const localeErrorKeys = {
 
 export function headers() { return settingsPrivateHeaders; }
 
-export async function loader({ params, context }: Args) {
+export async function loader({ request, params, context }: Args) {
   const session = authSessionForRequest(context);
   if (!session) throw new Response("Unauthenticated", { status: 401, headers: settingsPrivateHeaders });
   const loaded = await registryForRequest(context);
@@ -41,6 +42,7 @@ export async function loader({ params, context }: Args) {
       .map(({ tag, nativeName, direction }) => ({ tag, nativeName, direction }))
       .sort((a, b) => a.tag < b.tag ? -1 : a.tag > b.tag ? 1 : 0),
     localeAvailable: loaded.health.status === "healthy",
+    localeReceipt: new URL(request.url).searchParams.get("localeSaved"),
   }, { headers: settingsPrivateHeaders });
 }
 
@@ -57,7 +59,7 @@ export async function action({ request, context }: Args) {
   if (!requireSameOrigin(request)) return failure("origin", 403);
   let form: FormData;
   try { form = await readBoundedFormData(request); } catch { return failure("invalid", 400); }
-  const allowed = new Set(["intent", "locale", "expectedUserId"]);
+  const allowed = new Set(["intent", "locale", "expectedUserId", "localeReceipt"]);
   if ([...form.keys()].some(key => !allowed.has(key))) return failure("invalid", 400);
   const intent = form.getAll("intent");
   const locale = form.getAll("locale");
@@ -66,6 +68,12 @@ export async function action({ request, context }: Args) {
     || locale.length !== 1 || typeof locale[0] !== "string"
     || expectedUserId.length !== 1 || typeof expectedUserId[0] !== "string") return failure("invalid", 400);
   if (expectedUserId[0] !== session.user.id) return failure("conflict", 409);
+  const receipts = form.getAll("localeReceipt");
+  const receipt = receipts[0];
+  if (receipts.length > 1 || (receipt !== undefined
+    && (typeof receipt !== "string" || (receipt !== "" && !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(receipt))))) {
+    return failure("invalid", 400);
+  }
 
   const registry = await registryForRequest(context);
   // A degraded registry exposes only bootstrap fallback. It is never a durable user choice.
@@ -82,7 +90,8 @@ export async function action({ request, context }: Args) {
   }
   // The explicit route changes to the selected locale; ordinary unprefixed navigation
   // separately uses the fresh saved user.locale from Better Auth on subsequent requests.
-  return redirect(settingsUserPath(locale[0]), {
+  const destination = settingsUserPath(locale[0]);
+  return redirect(receipt ? `${destination}?localeSaved=${encodeURIComponent(receipt)}` : destination, {
     status: 303, headers: settingsPrivateHeaders,
   });
 }
@@ -100,6 +109,7 @@ export default function SettingsUserRoute() {
   const localAccountId = displayedUserId === state.accountId ? state.accountId : null;
   const editor = useEditorPreferences(localAccountId);
   const pending = navigation.state !== "idle";
+  const localeReceipt = useLocaleSaveReceipt(state.localeReceipt, localAccountId);
   const savedLocale = state.availableLocales.some(option => option.tag === state.preferredLocale)
     ? state.preferredLocale! : "";
 
@@ -126,8 +136,17 @@ export default function SettingsUserRoute() {
       {localAccountId && <section className="settings-locale-section" aria-labelledby="settings-locale-heading">
         <h3 id="settings-locale-heading">{t("settingsPreferredLocale")}</h3>
         <p>{t("settingsPreferredLocaleIntro")}</p>
-        <Form key={state.accountId} method="post" className="settings-locale-form" aria-busy={pending || undefined}>
+        <Form key={state.accountId} method="post" action={settingsUserPath(state.locale)}
+          className="settings-locale-form" aria-busy={pending || undefined} onSubmit={(event) => {
+            if (event.defaultPrevented) return;
+            const input = event.currentTarget.elements.namedItem("localeReceipt");
+            if (input instanceof HTMLInputElement) {
+              input.value = globalThis.crypto?.randomUUID?.() ?? "";
+              localeReceipt.begin(input.value);
+            }
+          }}>
           <input type="hidden" name="intent" value="save-locale" />
+          <input type="hidden" name="localeReceipt" defaultValue="" />
           <input type="hidden" name="expectedUserId" value={state.accountId} />
           <label htmlFor="settings-preferred-locale">{t("settingsPreferredLocale")}</label>
           <select id="settings-preferred-locale" name="locale" defaultValue={savedLocale}
@@ -142,6 +161,7 @@ export default function SettingsUserRoute() {
         </Form>
         {!state.localeAvailable ? <p role="alert">{t("settingsLocaleUnavailable")}</p> : null}
         {result?.error ? <p role="alert">{t(localeErrorKeys[result.error])}</p> : null}
+        {localeReceipt.confirmed ? <p role="status">{t("settingsLocaleSaved")}</p> : null}
       </section>}
       <section className="settings-editor-section" aria-labelledby="settings-editor-heading">
         <h3 id="settings-editor-heading">{t("settingsEditorHeading")}</h3>
