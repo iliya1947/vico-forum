@@ -1,12 +1,12 @@
 Документ	Строка	Раздел для разбора	Статус	Критерии, сценарии, доказательства
 PROJECT.md	3	Проект	OPEN	
 PROJECT.md	9	Для кого	OPEN	
-PROJECT.md	18	Продуктовые принципы	OPEN	
-PROJECT.md	28	Подписка на темы (Watch)	OPEN	
-PROJECT.md	45	Закладки тем (Bookmarks)	OPEN	
-PROJECT.md	72	Персональные фильтры (Mute/Block)	OPEN	
-PROJECT.md	98	Модерация видимости опубликованного контента (Hide/Restore)	OPEN	
-PROJECT.md	130	Управление структурой форума и перенос тем	OPEN	
+PROJECT.md	18	Продуктовые принципы	PARTIAL	SCENARIOS.md: P-R01, P-R02, EDIT-01..05
+PROJECT.md	28	Подписка на темы (Watch)	PARTIAL	SCENARIOS.md: A-W01..04; включая подтверждённый обычный Watch через Inbox
+PROJECT.md	45	Закладки тем (Bookmarks)	PARTIAL	SCENARIOS.md: A-B01..02; позиция, новый вход и все зависимости остаются открыты
+PROJECT.md	72	Персональные фильтры (Mute/Block)	PARTIAL	SCENARIOS.md: A-F01..03; названные варианты под наблюдением и открытые
+PROJECT.md	98	Модерация видимости опубликованного контента (Hide/Restore)	PARTIAL	SCENARIOS.md: M-H01..02; независимые потребители и проверка Anora не закрыты
+PROJECT.md	130	Управление структурой форума и перенос тем	PARTIAL	SCENARIOS.md: M-S01; полный набор структурных переходов и побочных эффектов не закрыт
 PROJECT.md	164	Авторизация и права доступа	OPEN	
 PROJECT.md	248	Техническая основа	OPEN	
 PROJECT.md	258	Мультиязычность и переводы	OPEN	
