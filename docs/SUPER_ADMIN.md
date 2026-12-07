@@ -425,8 +425,8 @@ native source identity, multi-page filtered History, partial failures,
 privacy, keyboard/responsive and EN/RU/HE/RTL presentation. These checks
 do **not** establish deployed infrastructure, production migration/roles,
 live Google OAuth, real `VICO_OWNER_USER_ID`, active external
-provider/Queue operations or full security/event collection. The actual
-Owner visual/UI refinement and final product acceptance belong to a
-**later separate UI/UX pass** by explicit Developer decision, and did
-not block the SA-08 implementation merge. No other disabled capability
+provider/Queue operations or full security/event collection. Optional Owner visual polish
+is deferred and does not block the test launch. Functional and security acceptance for the
+working forum and external Stage 6 checks are still separate from the SA-08 implementation merge.
+No other disabled capability
 becomes implemented merely by documenting its approved destination.

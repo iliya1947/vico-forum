@@ -1,24 +1,19 @@
-# Vico Forum UI/UX product pass
+# Vico Forum: интерфейс и рабочие сценарии
 
 ## Status and purpose
 
-This document is the execution plan for the standalone UI/UX product pass started on
-2026-09-29. Stage 6 external-integration orchestration is paused while this task is active.
-The goal is to make Vico Forum look and behave like the approved target product rather than a
-technical scaffold or a cosmetic layer over the current MVP. Existing domain, authorization,
-localization, translation, security and persistence contracts remain authoritative.
-
-The owner has explicitly approved target-product UI decisions that include functionality not yet
-implemented in the current repository. The UI/UX pass may implement small self-contained frontend
-behavior when it is cheap and naturally belongs to the presentation layer. Heavier missing
-subsystems are represented in the target UI now but remain separate implementation tasks rather
-than being silently expanded inside a visual slice.
+Этот документ сохраняет утверждённые требования к рабочему интерфейсу Vico Forum.
+Отдельная косметическая доводка отложена и не является условием тестового запуска.
+Это не отменяет функциональную проверку, проверку прав, данных, безопасности и готовности
+среды. Stage 6 начинается только по отдельному решению владельца.
+Профильные документы сохраняют приоритет в своих областях; исторические этапы ниже не
+переопределяют более поздние решения и не считаются приёмкой текущего коммита.
 
 ## MVP-first acceptance priority (owner decision, 2026-10-10)
 
 Функционально завершённый usable MVP имеет приоритет перед polishing существующих экранов.
-Неблокирующие визуальные/UX недочёты сохраняются для отдельного последующего refinement
-pass, включая первоначальную presentation форумных профилей. Новые функциональные
+Неблокирующие визуальные/UX недочёты можно исправлять отдельно по решению владельца,
+включая первоначальную presentation форумных профилей. Новые функциональные
 срезы не задерживаются из-за косметики; подтверждённые функциональные, security,
 permissions и data-integrity дефекты текущего scope исправляются сейчас.
 Это не отменяет обязательную финальную real-runtime acceptance перед публичным запуском.
@@ -38,28 +33,8 @@ states; opening a mail link is not automatic confirmation or reset. Preserve saf
 locale-local return destinations: ordinary sign-in supports permitted query/message
 fragments, while mail links use the stricter validated path-only return contract.
 Never place passwords in URLs or retain mail proofs in the address bar after capture.
-The repository/local-CI authentication lifecycle and security gate are complete,
-not proof of final owner visual acceptance. GitHub Pages fixtures never use real
-credentials or demonstrate live database/OAuth/mail flows; actual external providers,
-anti-bot integration and production/deployed acceptance stay in authorized Stage 6.
-
-## GitHub Pages visual progress preview
-
-По решению владельца во время UI/UX pass используется отдельный лёгкий статический preview на
-GitHub Pages с representative/mock data. Его назначение — позволять владельцу быстро смотреть
-визуальный прогресс в обычном браузере без локального клона и полного backend/runtime.
-
-Pages-preview не является параллельным продуктом и не заменяет real-runtime acceptance. Он не
-служит доказательством SSR, authentication, database-backed flows, permissions или
-translation/runtime behavior. Эти границы и финальная product acceptance проверяются отдельно на
-настоящем Worker/runtime окружении.
-
-Preview-механизм должен оставаться минимальным, обратимым и переиспользовать ту же presentation
-реализацию, что и приложение. Он может показывать approved target UI states, но не должен
-становиться отдельной реализацией продукта или подменять отсутствующую backend/domain logic.
-Embedded iframe URL включает build-specific cache key, полученный из текущего hashed preview
-bundle, чтобы GitHub Pages не мог после deploy отдать iframe устаревший HTML со ссылкой на уже
-заменённый hashed asset.
+Repository/local verification does not establish actual provider, anti-bot, or deployed
+acceptance. Those checks remain in authorized Stage 6.
 
 ## Source-of-truth boundaries
 
@@ -74,14 +49,14 @@ delivered the actual canonical Owner-only deactivation command/UI**. SA-06/SA-07
 completed the remaining nine native Monitoring areas, and SA-08 composes
 all twelve measured areas plus the inert **Infrastructure / Stage 6** placeholder
 into Overview with original-source History and final filters.
-**Final Owner visual/product polish and real-runtime UI acceptance remain a
-separate later UI/UX pass**. These repository/local-CI deliveries do not claim
+Optional visual polish is deferred. Functional and security checks remain separate from
+cosmetic review. These repository/local-CI deliveries do not claim
 real Google OAuth, configured Owner binding or deployed external/production
 infrastructure. Earlier topic-level Admin panel wording here refers to contextual
 controls, not a substitute for the implemented ordinary Admin or Super-admin
 workspaces.
 
-The pass must preserve these existing constraints:
+The working forum preserves these existing constraints:
 
 - the information architecture remains `category → section → topic → messages`;
 - public reading remains available to guests, while existing permissions continue to control
@@ -96,7 +71,7 @@ The pass must preserve these existing constraints:
   the existing translation catalog;
 - translated user content retains its own `lang`/`dir`, provenance and original-content fallback;
 - approved target-product controls may be present before their heavier backend/domain subsystem is
-  implemented; small self-contained frontend behavior may be completed in the UI/UX pass, while
+  implemented; small self-contained frontend behavior belongs to its owning feature, while
   heavier missing functionality remains a separate bounded product task;
 - during the owner-only pre-release period, unfinished approved functions remain visible and route
   to one shared localized `Under development` page instead of pretending to work; that page also
@@ -105,12 +80,11 @@ The pass must preserve these existing constraints:
   release experience;
 - there is no public launch before the approved target product is complete and accepted by the
   owner;
-- GitHub Pages is only a static representative-data visual preview and never substitutes for
-  real-runtime functional or final product acceptance;
-- schema, dependencies, backend services and public contracts change only if a demonstrated UI
-  requirement cannot be met through presentation code.
+- cosmetic-only work does not change schema, dependencies, backend services or public contracts
+  merely to achieve the visual result; functional and infrastructure work follow their own scope
+  and authorization.
 
-## Baseline findings
+## Historical observations from the initial review
 
 The initial repository review found a complete functional route set and a deliberately small
 presentation layer:
@@ -133,11 +107,8 @@ presentation layer:
 - RTL foundations are correct at the document/content boundary and the CSS mostly uses logical
   properties, but the finished layouts and interaction states still require browser acceptance in
   both directions;
-- route and component tests cover functional semantics, but there is no representative populated
-  visual fixture or browser acceptance matrix for the finished product.
 
-These findings define presentation work only. They do not reopen the completed forum, auth,
-authorization or translation architecture.
+These observations describe the starting point, not current behavior or launch criteria.
 
 ## Design direction
 
@@ -236,8 +207,7 @@ composition:
     Online presence uses a five-minute recent-activity window for authenticated, visible
     visitors only, with a server-authoritative same-origin heartbeat; anonymous guests are
     explicitly excluded rather than assigned fake identities. The public list is bounded to
-    twelve members with stable-ID profile links. The preview uses representative mock data,
-    while the deployed Worker uses persisted server data.
+    twelve members with stable-ID profile links. The running forum uses persisted server data.
 
 ### Topic, message and authoring target
 
@@ -273,10 +243,9 @@ composition:
   server-authorized Admin measures/authorization sections plus an exact-Owner private
   account/session/target-History projection; protected fields are never merely client-hidden.
   Header identity and message-author links use the real route. EN/RU/HE and public/own/edit/error/
-  empty shared-presentation preview states are included. Migration `0032_forum_profiles` remains
+  empty states apply to the working interface. Migration `0032_forum_profiles` remains
   the public-profile storage foundation; SA-03 migration `0064` adds only target-history indexes.
-  Functional repository/browser acceptance exists for SA-03, while final owner visual-polish
-  acceptance remains separate; Pages submissions are blocked like the other static fixtures.
+  SA-03 repository/browser evidence does not replace acceptance of the current revision.
 
 ### Unfinished-function pre-release behavior
 
@@ -288,26 +257,39 @@ because their implementation is incomplete. Until a function exists:
   lists the approved functions still in development;
 - when a function is implemented, its temporary destination is replaced with the real behavior and
   it is removed from the unfinished list;
-- no extra feature-flag layer or duplicate preview-only presentation is introduced solely for this
+- no extra feature-flag layer or duplicate presentation is introduced solely for this
   workflow.
 
-## Delivery plan
+## Working-interface requirements and delivery history
 
-### 1. Reproducible visual baseline — preview foundation merged
+Owner-approved behavior recorded below remains a requirement unless explicitly superseded by
+a later owner decision or by its current domain contract. Dated implementation limits,
+then-unfinished work, PR status and former fixture results are historical context, not
+instructions, current acceptance or a required milestone. In particular:
 
-The first bounded baseline/preview slice is merged. It provides deterministic representative data,
-the reversible GitHub Pages visual-progress preview, client-safe presentation boundaries, real
-mobile-width previewing and representative LTR/RTL/identity/content states. The owner confirmed the
-deployed preview renders after the server/client boundary defect was fixed. This does not mark the
-full later browser acceptance matrix complete.
+- Preserve the authenticated Help modes: **Want to help** returns unsolved questions from other
+  authors; **For me** derives interest tags server-side from persisted questions the user
+  authored or participated in. It does not fall back to unrelated questions when there is no match. Keep the permission and empty-state
+  rules detailed below.
+- On Help lists and topic pages, render the **Disputed** badge only to users with effective
+  duplicate-management permission. The author can see their own pending appeal; authorship
+  alone does not grant the badge. A confirmed duplicate
+  cannot accept replies, a best answer or solved state while the relationship is active. When a
+  selected best answer is replaced in Help, the previous answer is marked outdated atomically
+  with the system reason; preserve the current authorization and status boundaries below.
+- Preserve the existing responsive, RTL and keyboard behavior, including visible topic/category
+  navigation and meaningful controls at narrow widths. Deferring cosmetic polish does not
+  permit regressions in working interactions or accessibility.
+
+The [original record](https://github.com/iliya1947/vico-forum/blob/a990bff7d1f41933733c8d6cbcee2d66f7286b6d/docs/UI_UX_PASS.md) includes the former standalone preview setup and all historical results.
 
 ### 2. Foundations, shell and approved homepage frame — owner visual acceptance complete
 
 The bounded implementation covers semantic tokens, persisted Light/Dark, the approved two-zone
 shell/header/footer composition, homepage block geometry and the shared localized
 `Under development` page/checklist. Repository CI and GitHub Pages checks pass, and the owner
-accepted the corrected homepage visual result on 2026-10-01. This acceptance is for the homepage
-slice only and does not replace the final real-runtime/browser acceptance matrix for the full pass.
+accepted the corrected homepage visual result on 2026-10-01. This historical result does
+not replace functional or runtime verification of the current revision.
 
 - Real application homepage category/section structure and aggregate counts come from the forum
   reader. Per-section latest-topic data is consumed by category pages; PR #181 adds repository-backed
@@ -316,9 +298,10 @@ slice only and does not replace the final real-runtime/browser acceptance matrix
 - The Pages fixture carries representative target-only data, including the approved six-category
   order, homepage section rows and category-page pinned/latest presentation, so visual work can be
   reviewed without inventing production persistence.
-- Search, notifications, unread state, drafts/autosave, profiles and other heavier missing
-  subsystems are still separate bounded work. Their approved pre-release entry points route to
-  `Under development` instead of pretending to work.
+- At this early delivery point, Search, notifications, unread state, profiles and other
+  unfinished work were tracked separately. For their current implementation status use
+  [PROJECT_STATE.md](../PROJECT_STATE.md); implemented functions do not route to
+  `Under development`.
 - `<html lang>`/`dir`, SSR/hydration, canonical locale-aware links and existing protected server
   boundaries remain unchanged.
 
@@ -401,10 +384,9 @@ composition without changing the forum hierarchy or schema:
   Case-level permission filtering remains;
   moderation cases are no longer constrained by the previous 100-question activity bound.
   **Owner acceptance 2026-10-11:** the new actionable case queue is visually
-  acceptable for the current MVP, but not final ("сойдёт"). A later dedicated
-  UX/refinement pass must revisit individual-case card composition, scanability,
-  visual hierarchy, information density and handling convenience. Do not
-  reopen the functioning mechanism or delay this PR solely for that polish.
+  acceptable for the current MVP, but not final ("сойдёт"). Card composition,
+  scanability, hierarchy, information density and handling convenience were noted as
+  optional later refinement; they do not reopen the functioning mechanism or block launch.
   Final real-runtime validation before public launch remains separate.
 
   PR #198 adds authenticated
@@ -467,8 +449,8 @@ composition without changing the forum hierarchy or schema:
   the dedicated `forum.helpDuplicate.manage` capability. The duplicate-question author can dispute
   only an already confirmed relationship with a required explanation. Pending dispute preserves
   the authoritative duplicate relationship. The pending `Disputed` badge is moderator-only in
-  both Help question lists and topic presentation; the appealing author sees their own pending
-  appeal message, but not that moderator-only badge. Help question lists keep public `Solved` and
+  both Help question lists and topic presentation. The author sees their own pending appeal
+  message; the badge separately requires duplicate-management permission. Help question lists keep public `Solved` and
   `Duplicate`, omit the redundant
   `Best answer` badge, keep `Solution outdated` public, and expose `Needs review` only to the
   relevant moderation actors. The appeal explanation remains private to the appealing author and
@@ -497,10 +479,8 @@ composition without changing the forum hierarchy or schema:
   filter inputs. This slice does not expand `Needs attention`, add schema/migrations/permissions,
   or change signal/admin presentation. EN/RU/HE and responsive representative Pages states are
   included. Exact-head CI/Pages pass and owner visual acceptance was confirmed on 2026-10-09 for
-  the current functional pass. The owner explicitly considers the current combined-filter
-  presentation provisional: after the main functional implementation pass is complete, this
-  filter UI should receive a separate usability/visual refinement pass; that deferred polish does
-  not block PR #208;
+  the functional pass in PR #208. The owner considered the combined-filter presentation
+  provisional. Any later visual refinement is optional and did not block PR #208;
   PR #209 выполняет отдельно отложенный после завершения основной functional surface
   refinement проверки похожих вопросов: explicit check использует bounded normalized terms из
   draft title/body/tags и current persisted Help title/post revisions/tags. Ranking остаётся
@@ -515,8 +495,8 @@ composition without changing the forum hierarchy or schema:
   fuzzy/vector/AI, schema/migrations, live search, automatic duplicate marking, signals/admin
   integration, Needs-attention aggregation и combined-filter visual polish не входят в этот slice.
   Owner acceptance boundary 2026-10-09 — работающий механизм и reusable foundation, а не финальный
-  вид: текущая presentation считается provisional и позже требует отдельный UX/visual refinement
-  pass; этот deferred polish не блокирует PR #209;
+  вид: presentation тогда считалась предварительной. Визуальная доводка отложена и не была
+  условием для PR #209;
 - owner visual acceptance of the implementation was confirmed on 2026-10-05; exact-head
   automated verification remains a separate PR check.
 
@@ -533,7 +513,7 @@ Section-page implementation in PR #160 passed owner visual acceptance in GitHub 
 - full create-topic form/editor redesign remains part of the later Topics/messages/participation
   slice rather than expanding this discovery task.
 
-Remaining discovery work:
+Discovery decisions and follow-up recorded at that time:
 
 - continue improving page headings and breadcrumbs where later slices expose edge cases;
 - make remaining empty discovery states useful without implying unavailable product features;
@@ -583,7 +563,7 @@ visual acceptance in GitHub Pages on 2026-10-01:
   State control, full desktop tagline, lower-row account controls and LTR VicoForum brand isolation
   inside RTL UI.
 
-Remaining participation work:
+Participation decisions and follow-up recorded at that time:
 
 - continue verifying long titles, long localized strings, code overflow and mixed-direction content;
 - permanent copy-link was implemented and owner-accepted through PR #172;
@@ -643,9 +623,9 @@ System/error-state presentation in PR #166 passed owner visual acceptance in Git
   surfaces rather than being converted into fake route errors;
 - EN/RU/HE packs contain reviewed current copy for the accepted route states.
 
-Remaining work:
+Historical follow-up:
 
-- responsive/bidirectional/accessibility hardening and the final full browser acceptance matrix;
+- responsive/bidirectional/accessibility hardening;
 - keep current server-side authorization, serialized mutation, origin and validation safeguards
   intact during closeout. The superseded manager-count/last-manager veto is no longer a requirement.
 
@@ -665,7 +645,7 @@ Shared-shell hardening is isolated in PR #167 for owner review:
   more compact card contract: section identity stays visible, `Pinned` + `Latest topics` +
   statistics are collapsed by default behind the circular control, and the orange section-entry
   action moves from the card footer to the inline-end edge of the identity row; this latest card
-  correction still requires owner visual acceptance;
+  correction was still awaiting visual feedback in that historical pass;
 - later owner mobile review found discovery-navigation overflow; narrow mobile now uses centered
   orange pill icon-only discovery controls with larger icons and localized accessible labels,
   while wider layouts retain the accepted icon-plus-text navigation; the owner visually accepted
@@ -681,7 +661,7 @@ Shared-shell hardening is isolated in PR #167 for owner review:
   with mandatory verification and the existing Google registration path; do not route
   these implemented functions to `Under development`.
 
-Remaining work:
+Useful checks for affected views:
 
 - exercise content-heavy phone/tablet/desktop states, long labels, mixed-direction content and code
   overflow;
@@ -691,21 +671,18 @@ Remaining work:
 - run automated semantic/accessibility checks where repository tooling supports them, without
   treating automation as a replacement for browser review.
 
-### 7. Product acceptance and closeout
+## Verification of the working forum
 
-- Run the complete automated repository checks.
-- Perform and record the browser matrix below against representative populated data.
-- Re-run the whole acceptance matrix after confirmed fixes, update `PROJECT_STATE.md` only with
-  results actually obtained, and leave Stage 6 infrastructure gates paused until the owner resumes
-  them explicitly.
+For a changed scenario, verify the observed result in the appropriate environment and record the
+revision, data, identity and outcome. Use the actual application in a browser where behavior
+depends on layout, interaction, locale/direction, or HTTP/session state. The matrix below is a
+coverage guide for applicable scenarios, not a separate cosmetic acceptance stage. Required
+functional, security, data or external evidence that is unavailable remains unverified. The
+release and Stage 6 decision boundaries remain in [ROADMAP.md](../ROADMAP.md).
 
-## Required browser acceptance matrix
-
-Product acceptance is blocking and must use a real browser rather than component markup alone.
-
-| Dimension | Required coverage |
+| Dimension | Coverage for applicable changes |
 | --- | --- |
-| Environment | GitHub Pages for progress viewing; actual Worker/runtime for functional and final acceptance |
+| Environment | Actual application; Worker/runtime when the scenario depends on it |
 | Viewports | Desktop, narrow mobile and at least one intermediate/tablet width |
 | Direction | Full LTR UI, full RTL UI, and mixed-direction topic content |
 | Identity | Guest, authenticated regular user and authorization manager |
@@ -717,24 +694,5 @@ Product acceptance is blocking and must use a real browser rather than component
 | System states | Route `404`, controlled unavailable/error state, auth failure and safe recovery path |
 | Interaction | Keyboard traversal, focus visibility, target sizing, overflow, zoom/reflow and reduced motion |
 
-For every acceptance run, record the revision, data/identity fixture, browser and viewport, locale
-and direction, routes/states checked, screenshots, defects found and re-test result. A green CI run
-without this evidence is insufficient.
-
-## Definition of done
-
-The task is complete only when:
-
-- the scoped shell, discovery pages, topic/message views, forms, auth/admin presentation and
-  empty/error states share a coherent finished visual language;
-- desktop/mobile and LTR/RTL layouts pass the browser matrix without material clipping, overlap,
-  inaccessible controls or direction errors;
-- guest, user and manager experiences are visually and functionally accepted on representative
-  populated data;
-- existing forum, authorization, localization and translation behavior remains covered and the
-  full required CI suite passes;
-- browser evidence and remaining non-blocking limitations are recorded truthfully;
-- the lightweight Pages preview exposes representative visual progress without being cited as
-  evidence for SSR/auth/database/permission/translation-runtime acceptance;
-- independent review reaches no outstanding confirmed defects within this task's scope;
-- `PROJECT_STATE.md` reflects the actual accepted result rather than planned work.
+Technical checks are not proof of product behavior. For applicable release checks, record defects,
+re-check corrections and do not report acceptance before evidence exists.
