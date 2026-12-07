@@ -1305,3 +1305,7 @@ Complaint priority в EN/RU/HE открывается реальной ссыл�
 ### 08:55 UTC — текущий адрес, способ входа и фазы в own Account
 
 Новая собственная synthetic учётка вошла обычным credential способом. В браузере EN/RU/HE правильно видны текущий проверенный адрес, Password и отдельно заранее сохранённый synthetic Google link, который служит только для отображения и не содержит credential/provider proof. Две отдельные пассивные fixture фазы email change (без кода, адреса назначения и live proof) дают точные для локали формулировку и UTC expiry; уже истёкшее состояние скрыто. После login не было auth POST, письмо/провайдер/link/change operation не запускались, записи временного показа убраны. Собственная Profile ссылка на тот же Account подтверждена отдельно. Это не прохождение workflow смены email или Google link в реальном сервисе.
+
+### 08:57 UTC — открытые canonical ссылки и произвольное направление registry
+
+В Chromium 320 фактически пройдены Home→Category→Section→Topic→Profile, локальные верхние ссылки и query Search для AR/HY/HE/RU. AR и HY были кратковременными synthetic registry only, их dir (RTL/LTR) действительно применён вне зашитой пары HE/RU. Typed `iw` redirect → `he` сохраняет `/search`, query и browser anchor. Независимая HE проверка LTR Code/Copy уже существовала в этом проходе. Первый вариант фикстуры взял существующий inactive ka, конфликт уникальности не засчитан; независимая HY вставлена и удалена явно. Визуальная приёмка и публикация реальной локали не утверждаются.
