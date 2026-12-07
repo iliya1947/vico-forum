@@ -247,4 +247,4 @@ provider-specific locale codes leaking into domain locale model
 - [`STORAGE_AND_VERSIONING.md`](docs/translation/STORAGE_AND_VERSIONING.md) — logical
   persistence contracts, fingerprints, stale lifecycle, bundles/cache и provenance.
 - [`RESEARCH.md`](docs/translation/RESEARCH.md) — проверенные факты exact versions,
-  официальные источники, ограничения внешних систем и stress-test архитектуры.
+  официальные источники, ограничения внешних систем и результаты проверки архитектуры на граничных сценариях.
