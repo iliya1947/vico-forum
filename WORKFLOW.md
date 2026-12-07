@@ -99,3 +99,5 @@
 07:45 UTC: P14 подтверждён обычным Section (нет real state/relative/reply information при корректных Messages) с позитивными Topic/Category/Unanswered readbacks. Реальный Home клавиатурно открывает четвёртый раздел и zero честен, HE mobile disclosure/entry работают. Штатный Hide/Restore сохраняет точную Bookmarks date/link and Watch. 123 статуса SOURCE/OPEN из 428 плюс частичные. Продолжаю ordinary exact main, code/CI/production/deploy нет.
 
 07:53 UTC: дополнены P14 range + exact three Home, независимый Complaint Review с real note при Hide темы, узкие разрешённые Attention-only/close-only settings, P10 EN/RU/HE с выключенным JavaScript, A→B→A local prefs + malformed fallback. 123 SOURCE/OPEN из 428 плюс partial. Продолжаю; no production/product changes/CI/deploy.
+
+07:54 UTC: normal Admin Overview EN/RU/HE canonical ordered destinations and no queues, retained Background task counters with no provider/worker operations confirmed. 122 explicit SOURCE/OPEN from 428 plus partial. Code/product/CI/deploy not touched; functional audit in progress.
