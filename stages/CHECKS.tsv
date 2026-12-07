@@ -236,12 +236,12 @@ UX-B03	docs/UI_UX_PASS.md:344–350	OPEN	Help All shows meaningful rows; direct 
 UX-B04	docs/UI_UX_PASS.md:350–351	OPEN	Solutions returns solved only		OPEN
 UX-B05	docs/UI_UX_PASS.md:351–355	PARTIAL actual new Help question	Compact separate Help create and actual question readback		PARTIAL actual new Help question
 UX-B06	docs/UI_UX_PASS.md:356–358	OPEN	Needs help returns unsolved only		OPEN
-UX-B07	docs/UI_UX_PASS.md:359–361	OPEN	Optional similar check preserves draft and never marks duplicate		OPEN
+UX-B07	docs/UI_UX_PASS.md:359–361	PARTIAL_BROWSER; C09 CONFIRMED	Optional similar check preserves draft and never marks duplicate	Help visible exact Why? потерян при пустых теле/тегах; с посторонним словом найден.	C02 и смена локали отдельны; использование всех вариантов пока не закрыто.
 UX-B08	docs/UI_UX_PASS.md:361–365	PARTIAL actual question→Mine	Mine returns author's own; guest ordinary denied state		PARTIAL actual question→Mine
 UX-B09	docs/UI_UX_PASS.md:365–368	OPEN	Active requires replies, includes solved/open, recent order, limit 100		OPEN
 UX-B10	docs/UI_UX_PASS.md:369–375	OPEN ordinary route only	Old Help Attention URL redirects to independent center		OPEN ordinary route only
-UX-B11	docs/UI_UX_PASS.md:410–417	OPEN	Want to help shows others' unsolved questions, ordered and bounded		OPEN
-UX-B12	docs/UI_UX_PASS.md:418–423	OPEN	For Me real own-activity tags, match ranking and honest empty		OPEN
+UX-B11	docs/UI_UX_PASS.md:410–417	PARTIAL_BROWSER	Want to help shows others' unsolved questions, ordered and bounded	Открытая чужая карточка по штатному переходу; свой вопрос исключён. Solved вернул пусто, сброс вернул карточку.	REVIEW: порядок, лимит, совместимые фильтры и другие причины пустоты открыты.
+UX-B12	docs/UI_UX_PASS.md:418–423	PARTIAL_BROWSER	For Me real own-activity tags, match ranking and honest empty	Своя опубликованная тема дала реальный интерес; чужой вопрос с тем же тегом попал в For me.	REVIEW: участие ответом, tie/100/101 и несовпадающие теги отдельно.
 UX-B13	docs/UI_UX_PASS.md:429–436	OPEN	Per-post status and reason; replacement marks old and clears new		OPEN
 UX-B14	docs/UI_UX_PASS.md:434–439	OPEN	Historical marker retained; question+title/tags unified, selected answer retains number		OPEN
 UX-B15	docs/UI_UX_PASS.md:444–446	OPEN	Revalidation resets stale outdated reason		OPEN
@@ -400,3 +400,4 @@ CT-15	docs/translation/STORAGE_AND_VERSIONING.md:119–151,162–183,200–214,2
 CT-16	docs/translation/STORAGE_AND_VERSIONING.md:79–96,153–160,184–196; docs/translation/CONTENT_TRANSLATION.md:40–41,102–104	DEFERRED/OUTSIDE	Excluded writer/automation	Generation, job publication, reconciliation, storage cleanup and external provider outcomes are not claimed by a stored-row browser proof.	No generation, transport, security tests or external writes run.
 CT-17	docs/translation/STORAGE_AND_VERSIONING.md:311–320; docs/translation/CONTENT_TRANSLATION.md:148–160	SOURCE / BROWSER OPEN	Unicode content roundtrip	Saved native-script source and translation display literally with proper per-block language/direction; global sort assumptions do not determine selection.	Use distinct Cyrillic and Hebrew fixture text with exact target identity; do not infer DB migration/production from this check.
 AD.Rename.04	docs/ADMIN_PANEL.md:192–198,247–263	PARTIAL_BROWSER; M03 M04 CONFIRMED	Переименование категории и раздела из двух вкладок, нетронутая форма после GET, затем no-op	Обычный поиск обновляет версию, но не поле; клик возвращает старое имя публично и пишет событие; чистый no-op ложно выглядит сохранённым и не пишет событие.	См. REVIEW M03/M04. Сохранение сознательной правки, 409 и RTL открыты.
+AD.Struct.07	docs/ADMIN_PANEL.md:247–263	PARTIAL_BROWSER; M04 VARIANT	Штатный перенос раздела и действие с текущим родителем	Между категориями меняются списки и крошка, URL/имя прежние; реальное событие одно. Текущий родитель даёт ложное «сохранено» без изменения и History.	REVIEW; устаревшая метка назначения и 409 открыты.
