@@ -198,7 +198,7 @@ SET-72	docs/SETTINGS.md:433–449	STAGE6	Реальные OAuth, mail/DNS, ан�
 UX-A01	docs/UI_UX_PASS.md:17–24,104–109	OPEN	Functional release gates, runtime and Owner acceptance		OPEN
 UX-A02	docs/UI_UX_PASS.md:46–62	EXCLUDED	Static Pages is not functional evidence		EXCLUDED: later owner cancellation
 UX-A03	docs/UI_UX_PASS.md:86–87,212–213	PARTIAL	Guest reads category→section→topic→messages		PARTIAL: one guest browser chain
-UX-A04	docs/UI_UX_PASS.md:91	OPEN	Canonical locale preserved in public links		OPEN
+UX-A04	docs/UI_UX_PASS.md:91	PARTIAL BROWSER + OPEN	Canonical locale preserved in public links		RU/HE guest visible path-prefix census, 12 real routes, 178 distinct relative link targets per locale and no wrong prefix. Auth/error/state/action/hidden controls separate.
 UX-A05	docs/UI_UX_PASS.md:92–94,182–183	OPEN	Registry direction, logical properties, arbitrary scripts and LTR code		OPEN; P01 and M17 fail narrower cases
 UX-A06	docs/UI_UX_PASS.md:95–96	FAIL P02 Russian Popular title	All user-facing strings use canonical catalog and translate		FAIL P02 Russian Popular title
 UX-A07	docs/UI_UX_PASS.md:97	OPEN	Translated content preserves language/direction, provenance and original		OPEN; source P03
