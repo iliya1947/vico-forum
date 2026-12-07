@@ -103,3 +103,5 @@
 07:54 UTC: normal Admin Overview EN/RU/HE canonical ordered destinations and no queues, retained Background task counters with no provider/worker operations confirmed. 122 explicit SOURCE/OPEN from 428 plus partial. Code/product/CI/deploy not touched; functional audit in progress.
 
 08:02 UTC: active preferred locale survives local deactivation without a fallback write; passive Cleanup facts same scope/global ID; System real recorder-only failure leaves good Current and explicit gap, release/dedup/native global match; Accounts retained positive Google + both+expired and four exact History routes. 116 SOURCE/OPEN of 428 plus partial. Functional audit ongoing, no product changes/production/CI/deploy.
+
+08:04 UTC: local System and Accounts recorder-only failure provides valid Current data with explicit unavailable recording, after release exact observations/dedup. Earlier native System event anchors exact Coverage and Overview value reuse; Accounts links/expired and stored-method counts complete within allowed read. 112 SOURCE/OPEN out of 428 plus partial. Current ordinary controls continue, no product changes, external deployment, CI or Anora work.
