@@ -212,14 +212,14 @@ UX-A14	docs/UI_UX_PASS.md:190–191	OPEN	Search upper, navigation lower, then ma
 UX-A15	docs/UI_UX_PASS.md:192–195	OPEN	Global nav omits Users/Rules/Help/Create; section-local create and footer destinations		OPEN
 UX-A16	docs/UI_UX_PASS.md:196–198	PARTIAL route reachability	Brand home and authenticated-only Unread plus public discovery		PARTIAL route reachability
 UX-A17	docs/UI_UX_PASS.md:198–200,672–675	FAIL P07 blank Filters at 320 and 375	Desktop label/icon and mobile accessible icon-only controls		FAIL P07 blank Filters at 320 and 375; remaining visited nav not broadly cleared
-UX-A18	docs/UI_UX_PASS.md:203–205	PARTIAL 200	Popular 24h/7d/30d actual bounded ranking		PARTIAL 200; order open
+UX-A18	docs/UI_UX_PASS.md:203–205	PARTIAL	Popular 24h/7d/30d actual bounded ranking		Chromium: шесть границ трёх периодов с запасом в 8 минут, исключение скрытого сообщения, топ‑10 и сортировка, переход и Back. Equality и пустые периоды всё ещё открыты.
 UX-A19	docs/UI_UX_PASS.md:206–207	PARTIAL discovery/inbox click visible	Global search, account/inbox and badge only for unread		PARTIAL discovery/inbox click visible; all count states open
 UX-A20	docs/UI_UX_PASS.md:208–213	OPEN	Six canonical categories localized and ordered		OPEN
-UX-A21	docs/UI_UX_PASS.md:214–216	PARTIAL chain reaches real category	Home category identity/counts and real locale links		PARTIAL chain reaches real category
+UX-A21	docs/UI_UX_PASS.md:214–216	PARTIAL	Home category identity/counts and real locale links		Одна категория 4 раздела, 3 темы, 6 сообщений на Home и своей странице; 2 темы/4 сообщения раздела. Отдельные пустые/локализованные варианты не покрыты.
 UX-A22	docs/UI_UX_PASS.md:217–219	OPEN	First three actual section rows with metadata/entry		OPEN
-UX-A23	docs/UI_UX_PASS.md:220–222	OPEN	Extra section disclosure in place; zero produces no fake rows		OPEN
-UX-A24	docs/UI_UX_PASS.md:223–229	OPEN	Real pins/latest/stats on category; truthful nonlink empty pins		OPEN
-UX-A25	docs/UI_UX_PASS.md:230–233	OPEN	Wide more rows / narrow secondary content disclosure		OPEN
+UX-A23	docs/UI_UX_PASS.md:220–222	PARTIAL	Extra section disclosure in place; zero produces no fake rows		Home раскрыл и снова скрыл четвёртый реальный раздел без смены адреса. Категории с 0 и ровно 3 открыты для отдельной проверки.
+UX-A24	docs/UI_UX_PASS.md:223–229	PARTIAL	Real pins/latest/stats on category; truthful nonlink empty pins		Один широкий кейс: 3/2 и 10/6, равный pin timestamp → ID; незакреплённая свежая тема отдельно в Latest, пустой сосед без ложной ссылки.
+UX-A25	docs/UI_UX_PASS.md:230–233	PARTIAL	Wide more rows / narrow secondary content disclosure		Compact/expanded 3/2→10/6 доказано на 1100 px. Наблюдение на мобильном отдельно.
 UX-A26	docs/UI_UX_PASS.md:234–240	OPEN	Real stats and visible authenticated five-minute presence, 12 profile-linked members max		OPEN
 UX-A27	docs/UI_UX_PASS.md:244–246	OPEN	Question first; selected answer promoted while anchor unchanged; linear rest		OPEN
 UX-A28	docs/UI_UX_PASS.md:247–250	OPEN, RF1 specific replacement only	Selected best answer independent of explicit solved confirmation		OPEN, RF1 specific replacement only
@@ -231,7 +231,7 @@ UX-A33	docs/UI_UX_PASS.md:260–268,275	OPEN	Canonical forum profile identity fi
 UX-A34	docs/UI_UX_PASS.md:269–270	OPEN	Own profile update validates bio+links; real readback		OPEN
 UX-A35	docs/UI_UX_PASS.md:281–292	FAIL P04 stale Settings	Localized unfinished helper lists only actual unfinished items before launch		FAIL P04 stale Settings
 UX-B01	docs/UI_UX_PASS.md:296–324,327–343	OPEN	Shared shell without another presentation system; old preview not runtime evidence		OPEN
-UX-B02	docs/UI_UX_PASS.md:331–334	PARTIAL guest traversal	Derived counts and true full section destination		PARTIAL guest traversal
+UX-B02	docs/UI_UX_PASS.md:331–334	PARTIAL	Derived counts and true full section destination		Home и категория независимо показали 4/3/6; открытие раздела ведёт к штатному 2/4. Остальные ширины, RTL и карточки остаются.
 UX-B03	docs/UI_UX_PASS.md:344–350	OPEN	Help All shows meaningful rows; direct breadcrumb to Help, not hidden section		OPEN
 UX-B04	docs/UI_UX_PASS.md:350–351	OPEN	Solutions returns solved only		OPEN
 UX-B05	docs/UI_UX_PASS.md:351–355	PARTIAL actual new Help question	Compact separate Help create and actual question readback		PARTIAL actual new Help question
@@ -250,10 +250,10 @@ UX-B17	docs/UI_UX_PASS.md:457–462	OPEN	Needs details boolean drives visible ba
 UX-B18	docs/UI_UX_PASS.md:465–476	OPEN	Canonical duplicate link until accepted dispute removes; ordinary state UX		OPEN
 UX-B19	docs/UI_UX_PASS.md:469–475	OPEN	Correct public badge set and own pending feedback		OPEN
 UX-B20	docs/UI_UX_PASS.md:476–478	OPEN	Solved/selected answer incompatible with duplicate; active duplicate prevents new participation		OPEN
-UX-B21	docs/UI_UX_PASS.md:489–497	PARTIAL real Help create→Mine→filters/reset	Four persisted filters precede limit/order, switch retains filters and reset retains mode		PARTIAL real Help create→Mine→filters/reset
+UX-B21	docs/UI_UX_PASS.md:489–497	PARTIAL	Four persisted filters precede limit/order, switch retains filters and reset retains mode		Обычная публикация в Help, список Мои, четыре комбинированных фильтра, переход в Активные сохраняет все параметры, reset сохраняет режим.
 UX-B22	docs/UI_UX_PASS.md:504–514	OPEN	Optional exact-source similar search ranking, reasons, tags and replies		OPEN
 UX-B23	docs/UI_UX_PASS.md:526–532	PARTIAL route through section	Real section heading totals and local Create, full real-topic cards		PARTIAL route through section
-UX-B24	docs/UI_UX_PASS.md:536–541	OPEN	Useful truthful empty states and exact headings/breadcrumbs		OPEN
+UX-B24	docs/UI_UX_PASS.md:536–541	PARTIAL	Useful truthful empty states and exact headings/breadcrumbs		Один существующий пустой раздел показал 200 и нули, неизвестный — отдельный 404. Не итог всех экранов.
 UX-C01	docs/UI_UX_PASS.md:548–558	PARTIAL guest read, P03 source counterexample	Shared shell, question/selected answer and safe Markdown/code linear reading		PARTIAL guest read, P03 source counterexample
 UX-C02	docs/UI_UX_PASS.md:562–571	PARTIAL posted reply	Accessible localized reply/create form, pending, required messaging and touch		PARTIAL posted reply; C02 negative
 UX-C03	docs/UI_UX_PASS.md:575–586	OPEN	Secondary controls localized and disclosed, Go to solution jumps accurately		OPEN
