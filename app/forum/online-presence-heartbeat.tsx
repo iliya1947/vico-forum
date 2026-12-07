@@ -3,7 +3,7 @@ import { useLocation, useParams, useRevalidator } from "react-router";
 import { useHeaderAuthUser } from "../auth/auth-controls";
 import { forumIndexPath, forumPresencePath } from "./paths";
 
-/** Only the routed app mounts this: static Pages fixtures never send heartbeats. */
+/** Mount only in the routed forum; isolated presentation must not send heartbeats. */
 export function OnlinePresenceHeartbeat() {
   const user = useHeaderAuthUser();
   const { locale = "en" } = useParams();
