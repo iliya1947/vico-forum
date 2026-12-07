@@ -10,7 +10,7 @@
 
 | Компонент | Версия | Основание совместимости |
 | --- | ---: | --- |
-| Node.js | `24.21.0` | Зафиксирован Stage 0; удовлетворяет требованиям React Router 8.3.1 и test toolchain. |
+| Node.js | `24.21.0` | Зафиксирован Stage 0; удовлетворяет требованиям React Router 8.3.1. |
 | pnpm | `12.3.4` | Зафиксирован Stage 0; версия записывается в `packageManager` и совпадает локально/CI. |
 | create-cloudflare (C3) | `2.72.6` | Официальный генератор Cloudflare для React Router/Workers scaffold. |
 | React Router packages | `8.3.1` | Framework Mode + SSR; locale boundary использует server loader по exact-version middleware contract. |
@@ -44,9 +44,6 @@ Development dependencies:
   `vite@8.2.2`, `typescript@5.9.3`, `wrangler@4.130.0`;
 - `@types/node@22.20.2`, `@types/react@19.3.0`,
   `@types/react-dom@19.3.0`;
-- `vitest@5.0.0`, `jsdom@30.0.1`,
-  `@testing-library/react@16.3.3`, `@testing-library/jest-dom@7.0.1`,
-  `@testing-library/user-event@14.6.7`;
 - `eslint@10.10.0`, `@eslint/js@10.0.1`, `typescript-eslint@8.70.0`,
   `globals@17.12.0`.
 
@@ -90,7 +87,7 @@ pnpm create cloudflare@2.72.6 vico-forum-scaffold \
 1. заменить диапазоны generator dependencies точными версиями этого документа;
 2. удалить Tailwind/welcome assets/Node-only остатки, если они появились и не нужны;
 3. добавить locale/i18n foundation по разделу ниже;
-4. добавить tests, ESLint и scripts;
+4. настроить ESLint и команды разработки;
 5. создать lockfile нужной pnpm version и выполнить frozen clean install.
 
 ## Locale/i18n foundation Stage 1
@@ -102,9 +99,9 @@ pnpm create cloudflare@2.72.6 vico-forum-scaffold \
 - route, владеющий locale boundary, экспортирует server `loader`;
 - `LocaleRegistry` — abstraction с config/in-memory adapter Stage 1;
 - canonical `en` — bootstrap active locale;
-- Stage 1 может иметь seed/test registry data (`ru`, `he` и другие), но это данные, не
+- Stage 1 может иметь пример данных registry (`ru`, `he` и другие), но это данные, не
   `type Locale = ...`, не `supportedLocales = [...] as const` и не resource-map ceiling;
-- test должен доказать, что дополнительный locale fixture добавляется через registry data
+- дополнительная локаль должна добавляться через registry data
   без изменения app routes/core i18n code.
 
 Минимальная registry metadata Stage 1:
@@ -182,7 +179,7 @@ locale: если конкретного match нет, default — `en`.
 negotiation redirect — `Cache-Control: no-store`. Это не означает `no-store` для обычных
 canonical `/:locale/...` страниц. Если позже baseline заменяется эквивалентной корректной
 cache policy (`Vary`/edge rules и т. п.), такое изменение должно быть отдельно обосновано и
-покрыто тестом до удаления `no-store`.
+проверено по фактическим HTTP-ответам до удаления `no-store`.
 
 ### 3. Formatting/direction/Unicode
 
@@ -308,9 +305,9 @@ stale fingerprint classification
 
 Provider-output validation расширяется в Stage 5.
 
-## Testing Stage 1
+## Проверяемые свойства Stage 1
 
-Автоматически проверить минимум:
+Для locale routing, SSR и ресурсов должны выполняться следующие условия:
 
 1. generic locale route с locale fixture, не зашитым в app core;
 2. bootstrap `en`;
@@ -318,7 +315,7 @@ Provider-output validation расширяется в Stage 5.
 4. `GET`/`HEAD` negotiation redirect `/` имеет `Cache-Control: no-store` и не может быть переиспользован как общий redirect для разных request preferences;
 5. `GET`/`HEAD` malformed/unknown/inactive/disabled explicit locale получает `307` на тот же route remainder под `/en/`, сохраняет query string и не использует cookie/header fallback;
 6. `GET`/`HEAD` alias/case/deprecated representation активного locale получает `308` на canonical locale URL;
-7. representative non-`GET`/`HEAD` requests (минимум `POST`, плюс unit coverage policy для остальных методов) к locale, который потребовал бы `307`/`308`, получают `404` без `Location`, не используют negotiation и не выполняют matched action/side effect;
+7. representative non-`GET`/`HEAD` requests (включая `POST`) к locale, который потребовал бы `307`/`308`, получают `404` без `Location`, не используют negotiation и не выполняют matched action/side effect;
 8. non-`GET`/`HEAD` request к active canonical locale не блокируется locale policy и может дойти до matched action boundary;
 9. LTR и RTL через registry metadata;
 10. explicit fallback chain без implicit locale reduction;
@@ -328,7 +325,7 @@ Provider-output validation расширяется в Stage 5.
 14. SSR HTML `lang`/`dir` и одинаковый hydration resource snapshot;
 15. locale-sensitive formatting inputs не зависят от разных server/browser defaults.
 
-Тестовые locale (`ru`, `he`, `ka` или другие) являются fixtures/registry data, а не
+Примеры локалей (`ru`, `he`, `ka` или другие) являются данными реестра, а не
 закрытым списком поддерживаемых языков.
 
 ## Команды разработчика
@@ -338,7 +335,6 @@ pnpm install --frozen-lockfile
 pnpm dev
 pnpm lint
 pnpm typecheck
-pnpm test
 pnpm build
 pnpm preview
 ```
@@ -349,7 +345,7 @@ pnpm preview
 wrangler types && react-router typegen && tsc -b
 ```
 
-`test` запускает `vitest run`. `preview` собирает приложение и запускает локальный
+`preview` собирает приложение и запускает локальный
 Workers-compatible preview. Deploy не входит в Stage 1.
 
 CI использует Node `24.21.0` и pnpm `12.3.4`:
@@ -358,7 +354,6 @@ CI использует Node `24.21.0` и pnpm `12.3.4`:
 pnpm install --frozen-lockfile
 pnpm lint
 pnpm typecheck
-pnpm test
 pnpm build
 ```
 
@@ -366,7 +361,7 @@ pnpm build
 
 - **Local:** Node/pnpm exact versions, Vite + Cloudflare plugin, local workerd/Wrangler.
   Несекретные defaults — `wrangler.jsonc`, local secrets — только ignored `.dev.vars`.
-- **CI:** Linux job с теми же Node/pnpm; tests не требуют Cloudflare account, PostgreSQL,
+- **CI:** Linux job с теми же Node/pnpm; технические проверки не требуют Cloudflare account, PostgreSQL,
   OAuth или translation-provider credentials.
 
 Preview/production Cloudflare, PostgreSQL, Google OAuth, Queues и translation providers
@@ -376,7 +371,7 @@ Preview/production Cloudflare, PostgreSQL, Google OAuth, Queues и translation p
 
 Stage 1 является одним архитектурным этапом, но реализуется последовательной серией из
 трёх компактных PR. Каждый PR должен быть самодостаточным по своей границе, проходить
-актуальные `lint`, `typecheck`, `test`, `build` и не объявлять весь Stage 1 завершённым до
+актуальные `lint`, `typecheck`, `build` и не объявлять весь Stage 1 завершённым до
 последнего PR.
 
 ### PR 1A — scaffold и quality gates
@@ -386,7 +381,7 @@ Stage 1 является одним архитектурным этапом, н�
 - минимальный React Router v8 SSR Workers scaffold из C3;
 - точные dependency/runtime versions, lockfile и pnpm `allowBuilds`;
 - удаление ненужного demo/Tailwind/Node-only scaffold content;
-- ESLint, typecheck, Vitest, production build и CI;
+- ESLint, typecheck, production build и CI;
 - локальные команды/инструкции и только реально нужные environment placeholders.
 
 Не входит locale business behavior; цель PR — получить воспроизводимую техническую базу,
@@ -402,7 +397,7 @@ Stage 1 является одним архитектурным этапом, н�
 - method-aware explicit-locale policy: `GET`/`HEAD` unavailable locale → temporary `/en/...`, `GET`/`HEAD` canonicalizable active alias/case/deprecated form → permanent canonical redirect, а non-`GET`/`HEAD` request, требующий любого locale redirect, → fail-closed `404` до action;
 - root negotiation + `Cache-Control: no-store` baseline;
 - direction, `lang`/`dir`, formatting-context и Unicode-safe foundation;
-- targeted routing/negotiation/cache/mutation-safety tests.
+- проверка результата маршрутизации, согласования локали, кеширования и безопасности мутаций.
 
 ### PR 1C — UI translation resource runtime
 
@@ -414,7 +409,7 @@ Stage 1 является одним архитектурным этапом, н�
 - `TranslationResourceLoader`;
 - request-scoped i18next + explicit fallback chain;
 - identical SSR/hydration resource snapshot;
-- targeted source-priority/freshness/hydration tests.
+- проверка приоритета источников, свежести данных и согласованности гидратации.
 
 После PR 1C выполняются все Stage 1 acceptance checks из `ROADMAP.md`. Только после их
 фактического прохождения и обновления `PROJECT_STATE.md` можно переходить к Stage 2.

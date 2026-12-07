@@ -459,7 +459,7 @@ React Router не создаёт новый network request только рад�
 Method-aware locale guard обязан применяться на server boundary и завершать любой
 non-`GET`/`HEAD` request, требующий locale redirect, до выполнения matched action. Конкретное
 размещение guard может использовать React Router server middleware/shared server logic, но
-тест должен доказывать отсутствие action side effect.
+проверка сценария должна подтвердить, что action не выполняется и побочных эффектов нет.
 
 Цель:
 

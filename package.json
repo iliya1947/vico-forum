@@ -15,8 +15,7 @@
     "dev": "react-router dev",
     "preview": "pnpm build && vite preview",
     "lint": "eslint .",
-    "typecheck": "wrangler types && react-router typegen && tsc -b",
-    "ui-preview:build": "vite build --config app/ui-preview/vite.config.ts"
+    "typecheck": "wrangler types && react-router typegen && tsc -b"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.7",
