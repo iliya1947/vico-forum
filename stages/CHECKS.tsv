@@ -208,8 +208,8 @@ UX-A10	docs/UI_UX_PASS.md:158–159	OPEN	State cues visible and not color-only		
 UX-A11	docs/UI_UX_PASS.md:168–175	OPEN	Theme-specific prominent marks and action contrast		OPEN
 UX-A12	docs/UI_UX_PASS.md:176–181	OPEN	Compact row composition, same geometry across themes		OPEN
 UX-A13	docs/UI_UX_PASS.md:180–181	PARTIAL theme persists, first/system open	Fresh system palette; explicit choice persists and overrides		PARTIAL theme persists, first/system open; permanent System wording superseded
-UX-A14	docs/UI_UX_PASS.md:190–191	OPEN	Search upper, navigation lower, then map and info		OPEN
-UX-A15	docs/UI_UX_PASS.md:192–195	OPEN	Global nav omits Users/Rules/Help/Create; section-local create and footer destinations		OPEN
+UX-A14	docs/UI_UX_PASS.md:190–191	PARTIAL BROWSER + OPEN	Search upper, navigation lower, then map and info		Real EN/RU/HE Home upper search and separate lower nav in DOM. Map/presence position across width & visual stage not run by this check.
+UX-A15	docs/UI_UX_PASS.md:192–195	BROWSER CONTROL VERIFIED	Global nav omits Users/Rules/Help/Create; section-local create and footer destinations		Home EN/RU/HE guest and signed-in header excludes listed global actions; five real pre-release footer hrefs; ordinary section has local Create, Home lacks it.
 UX-A16	docs/UI_UX_PASS.md:196–198	PARTIAL route reachability	Brand home and authenticated-only Unread plus public discovery		PARTIAL route reachability
 UX-A17	docs/UI_UX_PASS.md:198–200,672–675	FAIL P07 blank Filters at 320 and 375	Desktop label/icon and mobile accessible icon-only controls		FAIL P07 blank Filters at 320 and 375; remaining visited nav not broadly cleared
 UX-A18	docs/UI_UX_PASS.md:203–205	PARTIAL	Popular 24h/7d/30d actual bounded ranking		Chromium: шесть границ трёх периодов с запасом в 8 минут, исключение скрытого сообщения, топ‑10 и сортировка, переход и Back. Equality и пустые периоды всё ещё открыты.
@@ -232,14 +232,14 @@ UX-A34	docs/UI_UX_PASS.md:269–270	OPEN	Own profile update validates bio+links;
 UX-A35	docs/UI_UX_PASS.md:281–292	FAIL P04 stale Settings	Localized unfinished helper lists only actual unfinished items before launch		FAIL P04 stale Settings
 UX-B01	docs/UI_UX_PASS.md:296–324,327–343	OPEN	Shared shell without another presentation system; old preview not runtime evidence		OPEN
 UX-B02	docs/UI_UX_PASS.md:331–334	PARTIAL	Derived counts and true full section destination		Home и категория независимо показали 4/3/6; открытие раздела ведёт к штатному 2/4. Остальные ширины, RTL и карточки остаются.
-UX-B03	docs/UI_UX_PASS.md:344–350	OPEN	Help All shows meaningful rows; direct breadcrumb to Help, not hidden section		OPEN
-UX-B04	docs/UI_UX_PASS.md:350–351	OPEN	Solutions returns solved only		OPEN
+UX-B03	docs/UI_UX_PASS.md:344–350	PARTIAL BROWSER + OPEN	Help All shows meaningful rows; direct breadcrumb to Help, not hidden section		Two stored synthetic rows both appear in All. Direct topic breadcrumb is locale Help category, not hidden service section EN/RU/HE. Individual metadata completeness separate.
+UX-B04	docs/UI_UX_PASS.md:350–351	BROWSER CONTROL VERIFIED	Solutions returns solved only		Stored solved returned, stored unsolved excluded through real guest Solutions tab on EN/RU/HE.
 UX-B05	docs/UI_UX_PASS.md:351–355	PARTIAL actual new Help question	Compact separate Help create and actual question readback		PARTIAL actual new Help question
-UX-B06	docs/UI_UX_PASS.md:356–358	OPEN	Needs help returns unsolved only		OPEN
+UX-B06	docs/UI_UX_PASS.md:356–358	BROWSER CONTROL VERIFIED	Needs help returns unsolved only		Stored unsolved returned, stored solved excluded through real guest Needs help tab across EN/RU/HE.
 UX-B07	docs/UI_UX_PASS.md:359–361	PARTIAL_BROWSER; C09 CONFIRMED	Optional similar check preserves draft and never marks duplicate	Help visible exact Why? потерян при пустых теле/тегах; с посторонним словом найден.	C02 и смена локали отдельны; использование всех вариантов пока не закрыто.
 UX-B08	docs/UI_UX_PASS.md:361–365	PARTIAL actual question→Mine	Mine returns author's own; guest ordinary denied state		PARTIAL actual question→Mine
 UX-B09	docs/UI_UX_PASS.md:365–368	PARTIAL_BROWSER	Active requires replies, includes solved/open, recent order, limit 100	Гостевой Active: 100/101, корень и скрытый-only ответ исключены; tie ID; Needs details раскрыл 101-й.	Обычный Hide/Restore и прочие комбинации отдельно.
-UX-B10	docs/UI_UX_PASS.md:369–375	OPEN ordinary route only	Old Help Attention URL redirects to independent center		OPEN ordinary route only
+UX-B10	docs/UI_UX_PASS.md:369–375	BROWSER CONTROL VERIFIED	Old Help Attention URL redirects to independent center		Existing ordinary authorized locale category?mode=attention structurally redirected to canonical separate Attention center EN/RU/HE. No admission testing.
 UX-B11	docs/UI_UX_PASS.md:410–417	PARTIAL_BROWSER	Want to help shows others' unsolved questions, ordered and bounded	Открытая чужая карточка по штатному переходу; свой вопрос исключён. Solved вернул пусто, сброс вернул карточку.	REVIEW: порядок, лимит, совместимые фильтры и другие причины пустоты открыты.
 UX-B12	docs/UI_UX_PASS.md:418–423	PARTIAL_BROWSER	For Me real own-activity tags, match ranking and honest empty	Проверены собственный вопрос и реальный ответ на чужой решённый Help: двойное совпадение выше свежего одиночного; обычный ответ вне Help не влияет.	Не проверены скрытие единственного источника, предел интересов и все режимы.
 UX-B13	docs/UI_UX_PASS.md:429–436	OPEN	Per-post status and reason; replacement marks old and clears new		OPEN
