@@ -3283,13 +3283,19 @@ export function TopicView({
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
+                  clipboardTargetKey={activeReplyTargetPostId}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"
                   publicationPending={isReplySubmitting}
                   publicationDisabled={!replyPublicationAllowed}
                   onPublicationReadyChange={setReplyReady}
                   actions={<>
-                    <button type="button" disabled={isReplySubmitting} onClick={() => {replyEditorRef.current?.cancelOperation();setReplyComposerOpen(false);}}>{t("postEditCancel")}</button>
+                    <button type="button" disabled={isReplySubmitting} onClick={() => {
+                      replyEditorRef.current?.cancelOperation();
+                      setReplyTargetPostId(null);
+                      setQuoteSelectionErrorPostId(null);
+                      setReplyComposerOpen(false);
+                    }}>{t("postEditCancel")}</button>
                     <button type="submit" disabled={isReplySubmitting || !replyReady || !replyPublicationAllowed}>
                       {t(isReplySubmitting ? "replySubmitting" : "replySubmit")}
                     </button>

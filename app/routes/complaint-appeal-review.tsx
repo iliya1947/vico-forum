@@ -46,5 +46,9 @@ export async function action({request,params,context}:{request:Request;params:{c
   return data({ok:true,operationId:form.get("operationId")!},{headers:complaintPrivateHeaders});
  }catch(error){return complaintCommandFailure(error);}
 }
-export default function ComplaintAppealReviewRoute(){return <ComplaintAppealReviewView {...useLoaderData<typeof loader>()}/>;}
+export default function ComplaintAppealReviewRoute(){
+ const data=useLoaderData<typeof loader>();
+ const {caseReview,appeal}=data.result;
+ return <ComplaintAppealReviewView key={JSON.stringify([caseReview.id,appeal.id])} {...data}/>;
+}
 export const ErrorBoundary=ForumRouteError;
