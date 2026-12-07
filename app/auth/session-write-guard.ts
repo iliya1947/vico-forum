@@ -1,4 +1,5 @@
 import { AccountMethodConflictError, assertRemainingAccountMethod } from "./account-security-lifecycle.server";
+import { checkOAuthAccountWrite } from "./oauth-link-authority.server";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { APIError, type BetterAuthOptions } from "better-auth";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -94,6 +95,7 @@ export function guardBetterAuthSessionWrites(
                   // BA createAccount/linkAccount and both registration paths
                   // resolve the owner before canonical adapter persistence.
                   await assertActiveAccountForMutation(connection, command.data?.userId as string);
+                  await checkOAuthAccountWrite(connection, command.data?.userId as string);
                 } else {
                   // BA updateAccount/deleteAccount select by the persisted account
                   // primary key. updatePassword targets one owner's credential rows;
@@ -149,6 +151,7 @@ export function guardBetterAuthSessionWrites(
                     throw new AccountStateUnexpectedError();
                   }
                   await assertActiveAccountForMutation(connection, owner);
+                  await checkOAuthAccountWrite(connection, owner);
                   if (property === "delete" || property === "deleteMany") {
                     const deleted = idOnly
                       ? await query<{ id: string }>('select id from account where id=$1 and user_id=$2', [fields.get("id"), owner])
