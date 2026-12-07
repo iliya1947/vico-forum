@@ -309,7 +309,7 @@ Provider-output validation расширяется в Stage 5.
 
 Для locale routing, SSR и ресурсов должны выполняться следующие условия:
 
-1. generic locale route с locale fixture, не зашитым в app core;
+1. generic locale route с зарегистрированной локалью, не зашитой в app core;
 2. bootstrap `en`;
 3. root negotiation: cookie, `Accept-Language`, q-values, wildcard default;
 4. `GET`/`HEAD` negotiation redirect `/` имеет `Cache-Control: no-store` и не может быть переиспользован как общий redirect для разных request preferences;

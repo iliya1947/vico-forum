@@ -2,7 +2,7 @@
 
 ## Статус
 
-Этот файл хранит обоснования, exact-version facts, внешние ограничения и stress-test,
+Этот файл хранит обоснования, exact-version facts, внешние ограничения и результаты проверки граничных сценариев,
 которые поддерживают решения из [`TRANSLATION_ARCHITECTURE.md`](../../TRANSLATION_ARCHITECTURE.md).
 
 Он **не является отдельным списком требований для Codex**. Обязательные implementation
@@ -92,7 +92,7 @@ https://node-postgres.com/apis/client
 - При compatibility date Vico `2026-09-09` explicit positive `nodejs_compat` flag не нужен:
   current Workers Node compatibility включается по compatibility date начиная с 2026-08-04.
 - Hyperdrive client создаётся внутри Worker invocation/request path, а не module-global.
-  Edge connection lifecycle управляется Worker/Hyperdrive; обычные Node test/admin tools
+  Edge connection lifecycle управляется Worker/Hyperdrive; обычные Node diagnostic/admin tools
   закрывают свои clients явно.
 - Local Hyperdrive connection override идёт напрямую в локальную PostgreSQL и не
   воспроизводит настоящий Hyperdrive pooling/query-cache service. Локальный
@@ -107,7 +107,7 @@ https://node-postgres.com/apis/client
 - PostgreSQL `CHECK` не является безопасным механизмом cross-row graph validation. Fallback
   existence/cycles и alias ambiguity остаются TypeScript domain invariants.
 
-Архитектурные решения Stage 2 после stress-test:
+Архитектурные решения Stage 2 после проверки граничных сценариев:
 
 ```text
 Neon PostgreSQL 17
@@ -128,7 +128,7 @@ Neon PostgreSQL 17
 - `tag`/fallback хранят canonical translation identity, aliases/matchTags — validated declared
   form, а effective match identity вычисляется тем же runtime canonicalization boundary;
 - production Worker Stage 2 read-only; DML writer существует только как controlled
-  test/admin boundary до появления настоящего protected write flow;
+  local diagnostic/admin boundary до появления настоящего protected write flow;
 - registry content identity — versioned deterministic semantic SHA-256 effective validated
   graph, а не persisted monotonic revision; health/provenance load state хранится отдельно;
 - forward-only production schema evolution: migrations before deploy, application rollback,
@@ -506,7 +506,7 @@ PostgreSQL/ICU поддерживает locale-specific collations и BCP-47-sty
 - idempotent state без ложной exactly-once provider guarantee;
 - Component Registry + traceability rule.
 
-## Stress-test после исправлений
+## Граничные сценарии после исправлений
 
 | Сценарий | Ожидаемое поведение без смены архитектуры |
 | --- | --- |
