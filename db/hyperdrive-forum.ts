@@ -95,7 +95,7 @@ export function createHyperdriveForumReader(
       }
       throw error;
     } finally {
-      bestEffortDiscardClient(client);
+      await bestEffortDiscardClient(client);
     }
   }
 
@@ -165,7 +165,7 @@ export function createHyperdriveForumWriter(
       if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
       throw error;
     } finally {
-      bestEffortDiscardClient(client);
+      await bestEffortDiscardClient(client);
     }
   }
 
@@ -191,7 +191,7 @@ export function createHyperdriveForumWriter(
       } catch (error) {
         if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
         throw error;
-      } finally { bestEffortDiscardClient(client); }
+      } finally { await bestEffortDiscardClient(client); }
     },
     editOwnTopicTitle: (input) => writeCorrection((forum) => forum.editOwnTopicTitle(input)),
     setTopicWatch: (input) => write((forum) => forum.setTopicWatch(input)),
@@ -206,7 +206,7 @@ export function createHyperdriveForumWriter(
       } catch (error) {
         if (isForumStorageAvailabilityFailure(error)) throw new ForumStorageUnavailableError({ cause: error });
         throw error;
-      } finally { bestEffortDiscardClient(client); }
+      } finally { await bestEffortDiscardClient(client); }
     },
     createTopic: ({ sectionId, authorId, title, body, tags = [], draftId, attachmentIds }) => write(async (forum) => {
       const topicId = crypto.randomUUID();
