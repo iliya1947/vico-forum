@@ -3,7 +3,7 @@ import { redirect, useLoaderData, type RouterContextProvider } from "react-route
 
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest } from "../forum/request-context";
-import { forumTopicPath } from "../forum/paths";
+import { forumPostPath } from "../forum/paths";
 import { forumMutationGuard, mutationFailure, runForumMutation } from "../forum/mutations.server";
 import { ForumRouteError } from "../forum/ui";
 import { NotificationsView } from "../forum/views";
@@ -99,7 +99,7 @@ export async function action({ request, params, context }: {
   return runForumMutation(request, context, async (writer, userId) => {
     const target = await writer.markNotificationRead({ userId, notificationId });
     return target.kind==="unavailable" ? redirect(`/${encodeURIComponent(locale)}/notifications`,{headers:headers()}) : target.kind==="complaint-appeal-result" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result#appeal-${encodeURIComponent(target.appealId)}`,{headers:headers()}) : target.kind==="complaint-decision" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result`,{headers:headers()}) : redirect(
-      `${forumTopicPath(locale, target.topicId)}#post-${encodeURIComponent(target.postId)}`,
+      forumPostPath(locale, target.topicId, target.postId),
       {headers:headers()},
     );
   });

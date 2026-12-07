@@ -1,3 +1,4 @@
+import {readBoundedFormData} from "../forum/bounded-form.server";
 import { data, redirect, useActionData, useLoaderData, useLocation, useNavigate, useRouteError, isRouteErrorResponse, type RouterContextProvider } from "react-router";
 import { useEffect, useRef } from "react";
 import { authSessionForRequest } from "../auth/request-context";
@@ -70,7 +71,7 @@ export async function action({ request, params, context }: ProfileArgs) {
   if (!requireSameOrigin(request)) return failure("origin", 403);
   if (!params.locale) return failure("invalid", 400);
   let form: FormData;
-  try { form = await request.formData(); } catch { return failure("invalid", 400); }
+  try { form = await readBoundedFormData(request); } catch { return failure("invalid", 400); }
   // Personal Block targets the public profile route and must precede the own-profile save guard.
   const blockIntent = form.getAll("intent").includes("setUserBlock") || form.has("blocked");
   if (blockIntent) {

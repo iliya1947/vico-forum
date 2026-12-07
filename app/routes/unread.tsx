@@ -1,3 +1,5 @@
+import {useOwnerSnapshot} from "../super-admin/owner-snapshot";
+import {DiscoveryPager,DISCOVERY_PAGE_SIZE,discoveryPage,discoveryWindow} from "../forum/discovery-page";
 import { data, useLoaderData, type RouterContextProvider } from "react-router";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 
@@ -14,9 +16,10 @@ export function meta() {
 /** User-specific unread positions must never enter shared or browser caches. */
 export function headers() { return { "Cache-Control": "private, no-store" }; }
 
-export async function loader({ params, context }: {
+export async function loader({ params, context, request }: {
   params: { locale?: string };
   context: RouterContextProvider;
+  request?: Request;
 }) {
   const session = authSessionForRequest(context);
   if (!session) throw new Response("Unauthorized", {
@@ -24,10 +27,12 @@ export async function loader({ params, context }: {
   });
 
   try {
-    const topics = await forumReaderForRequest(context).readUnreadForUser(session.user.id);
+    const routePage=discoveryPage(request);
+    const topics = await forumReaderForRequest(context).readUnreadForUser(session.user.id, discoveryWindow(routePage));
     return data({
+    accountId:session.user.id,routePage,more:topics.length>DISCOVERY_PAGE_SIZE,
       locale: params.locale ?? "en",
-      topics: topics.map(({
+      topics: topics.slice(0,DISCOVERY_PAGE_SIZE).map(({
         id, title, authorName, authorIdentityKind, state, firstUnreadPostId, latestPostId,
         unreadCount, activityAt, section, category,
       }) => ({
@@ -49,7 +54,8 @@ export async function loader({ params, context }: {
 
 export default function UnreadRoute() {
   const data = useLoaderData<typeof loader>();
-  return <UnreadView {...data} />;
+  if (!useOwnerSnapshot(data,data.accountId)) return null;
+  return <UnreadView {...data} pagination={<DiscoveryPager page={data.routePage} more={data.more}/>} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

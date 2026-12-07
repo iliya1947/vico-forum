@@ -25,6 +25,11 @@ export const loader = forumReadLoader(async function loader({ request, params, c
 }) {
   const rawQuery = new URL(request.url).searchParams.get("q") ?? "";
   const normalizedQuery = rawQuery.normalize("NFKC").trim().replace(/\s+/gu, " ");
+  // Ordinary whitespace has already been folded; other control characters
+  // are not valid forum search text and must never reach the storage layer.
+  if (/\p{Cc}/u.test(normalizedQuery)) {
+    throw new Response("Invalid search query", {status:400,headers:{"Cache-Control":"no-store"}});
+  }
   const queryTooLong = normalizedQuery.length > 200;
   const query = queryTooLong ? normalizedQuery.slice(0, 200) : normalizedQuery;
 
