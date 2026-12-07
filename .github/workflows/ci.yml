@@ -53,17 +53,20 @@ jobs:
           fi
           echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
           echo "base_ref=$base_ref" >> "$GITHUB_OUTPUT"
-      - name: Checkout pull request event
-        if: github.event_name != 'workflow_dispatch'
+      - name: Checkout exact PR head
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           fetch-depth: 0
-      - name: Checkout dispatched PR head
-        if: github.event_name == 'workflow_dispatch'
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with:
-          fetch-depth: 0
-          ref: ${{ steps.dispatch-pr.outputs.head_sha }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && steps.dispatch-pr.outputs.head_sha || github.event.pull_request.head.sha }}
+      - name: Verify exact checkout
+        env:
+          EXPECTED_HEAD_SHA: ${{ github.event_name == 'workflow_dispatch' && steps.dispatch-pr.outputs.head_sha || github.event.pull_request.head.sha }}
+        run: |
+          if [[ ! "$EXPECTED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || [[ "$(git rev-parse HEAD)" != "$EXPECTED_HEAD_SHA" ]]; then
+            echo "::error::Checkout does not match the requested PR head."
+            exit 1
+          fi
+          printf 'Verified exact PR head: `%s`\n' "$EXPECTED_HEAD_SHA" >> "$GITHUB_STEP_SUMMARY"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 12.3.4
@@ -76,7 +79,15 @@ jobs:
         env:
           VICO_CI_BASE_REF: ${{ github.event_name == 'workflow_dispatch' && steps.dispatch-pr.outputs.base_ref || github.base_ref }}
         run: |
+          set -euo pipefail
+          base_tip="$(git rev-parse --verify "refs/remotes/origin/${VICO_CI_BASE_REF}^{commit}")"
+          common_base="$(git merge-base HEAD "$base_tip")"
+          if ! git diff --quiet "$common_base" "$base_tip" -- drizzle; then
+            echo "::error::The PR base has accepted migration changes missing from this head. Update the branch before checking it."
+            exit 1
+          fi
           GITHUB_BASE_REF="$VICO_CI_BASE_REF" node .github/scripts/verify-migration-history.mjs
+          printf 'Verified migration history against base: `%s`\n' "$base_tip" >> "$GITHUB_STEP_SUMMARY"
       - name: Lint
         run: pnpm lint
       - name: Typecheck

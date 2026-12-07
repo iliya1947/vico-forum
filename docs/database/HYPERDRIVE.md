@@ -119,7 +119,8 @@ Repository verifier/provisioning preparation:
 - `.github/scripts/runtime-privileges.mjs` хранит named capability contracts и читает полный
   database ACL через `aclexplode(COALESCE(datacl, acldefault('d', datdba)))`, поэтому default
   `datacl IS NULL` и explicit runtime grants проверяются одной fail-closed границей;
-- Старые проверки runtime-привилегий на изолированном PostgreSQL архивированы в PR #442; новые входят в Stage 6.
+- `.github/scripts/verify-runtime-privilege-probes.mjs` применяет exact grants к disposable
+  PostgreSQL 17 и выполняет positive/negative SQL probes;
 - manual main-only relation-provisioning workflow использует existing protected migration
   connection как exact `vico_forum_migrator`, проверяет observable owner-phase prerequisites и
   derive-ит все table GRANT statements только из `runtimeCapabilityContracts.web`;
@@ -389,45 +390,40 @@ local/disposable PostgreSQL 17
 └─ CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE
    → web
 → Workers-compatible local runtime
-→ local preview on a migrated disposable schema
+→ app/db integration tests
 ```
 
 Этот path является default для Stage 4 forum development.
 
-Пример локального preview с новой изолированной базой. Используйте локальный Docker, не удалённый Docker context:
+Пример локальной integration среды:
 
-```bash
-(
-  set -euo pipefail
-  password=$(node -p "require('node:crypto').randomBytes(24).toString('hex')")
-  db=$(docker run --rm --detach \
-    --env POSTGRES_DB=vico_forum_test \
-    --env POSTGRES_PASSWORD="$password" \
-    --env POSTGRES_USER=postgres \
-    --publish 127.0.0.1::5432 postgres:17)
-  trap 'docker stop "$db" >/dev/null' EXIT
+```sh
+docker run --rm --detach --name vico-forum-postgres \
+  --env POSTGRES_DB=vico_forum_test \
+  --env POSTGRES_PASSWORD=postgres \
+  --env POSTGRES_USER=postgres \
+  --publish 5432:5432 postgres:17
 
-  for attempt in {1..30}; do
-    if docker exec "$db" pg_isready -h 127.0.0.1 -U postgres -d vico_forum_test; then
-      break
-    fi
-    if [ "$attempt" -eq 30 ]; then exit 1; fi
-    sleep 1
-  done
+until docker exec vico-forum-postgres \
+  pg_isready --username postgres --dbname vico_forum_test; do sleep 1; done
 
-  binding=$(docker port "$db" 5432/tcp)
-  [[ "$binding" =~ ^127[.]0[.]0[.]1:[0-9]+$ ]]
-  local_db="postgresql://postgres:${password}@${binding}/vico_forum_test"
-  DATABASE_URL="$local_db" pnpm db:migrate
+DATABASE_URL='postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test' \
+  pnpm db:test
 
-  export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$local_db"
-  export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE="$local_db"
-  pnpm build
-  pnpm exec vite preview --host 127.0.0.1 --port 4173
-)
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE=\
+'postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test'
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_WEB_HYPERDRIVE=\
+'postgresql://postgres:postgres@127.0.0.1:5432/vico_forum_test'
+pnpm build
+pnpm exec vite preview --host 127.0.0.1 --port 4173 \
+  > /tmp/vico-preview.log 2>&1 &
+preview_pid=$!
+trap 'kill "$preview_pid" 2>/dev/null || true; docker stop vico-forum-postgres' EXIT
+./scripts/smoke-workers.sh http://127.0.0.1:4173
 ```
 
-Этот пример запускает локальный preview; он не выполняет проверку данных или приёмку. Используйте только изолированную локальную базу, не Neon.
+`pnpm db:test` нельзя запускать против Neon: test suite намеренно destructive и принимает
+только local DB с именем `_test`.
 
 Official reference:
 
@@ -461,14 +457,12 @@ https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/
 Repository содержит отдельный manual workflow `.github/workflows/production-worker-rollout.yml`
 для Stage 6 runtime rollout без возврата к постоянному Git Builds auto-deploy.
 
-Текущий статус: **HOLD до Stage 6**. Workflow завершается до доступа к Cloudflare. PostgreSQL runtime verification, проверку точной версии до трафика и проверку после переключения нужно восстановить вместе.
-
-Требования к восстановленному процессу:
+Preparation contract:
 
 - только `workflow_dispatch` на exact `main` SHA с explicit upload confirmation;
 - protected Environment `production-worker` передаёт Cloudflare account/token и четыре auth
   values; secret values не логируются и не сохраняются как artifacts;
-- до Cloudflare access выполняются accepted live migration→runtime evidence check для точной целевой схемы (исторический минимум записан в evidence),
+- до Cloudflare access выполняются accepted live migration→runtime evidence check для `0020`,
   disposable PostgreSQL contract, build и local split-Hyperdrive Workers smoke;
 - pinned repository Wrangler `4.130.0` выполняет `versions upload`, то есть создаёт version
   без production traffic promotion;
