@@ -8,6 +8,7 @@ import { AuthorizationUnavailableError } from "../../db/authorization-service";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import type { ForumTopicReadKind } from "../../db/forum-repository";
 import { forumReaderForRequest } from "../forum/request-context";
+import { registryForRequest } from "../localization/request-context";
 import type { ForumMutationError } from "../forum/mutations.server";
 import { ForumRouteError } from "../forum/ui";
 import { SectionView } from "../forum/views";
@@ -34,13 +35,19 @@ export const loader = forumReadLoader(async function loader({ params, context }:
 }) {
   const loadedSection = await forumReaderForRequest(context).readSection(params.sectionId ?? "");
   if (!loadedSection) throw new Response("Not Found", { status: 404 });
-  const section = loadedSection.topics.some((topic) => topic.authorIdentityKind === "deleted")
-    ? {
-        ...loadedSection,
-        topics: loadedSection.topics.map((topic) => topic.authorIdentityKind === "deleted"
-          ? { ...topic, authorName: DELETED_USER_NAME } : topic),
-      }
-    : loadedSection;
+  const referenceTime = new Date().toISOString();
+  const registry = loadedSection.topics.length ? (await registryForRequest(context)).registry : null;
+  const section = {
+    ...loadedSection,
+    topics: loadedSection.topics.map((topic) => ({
+      ...topic,
+      ...(topic.authorIdentityKind === "deleted" ? { authorName: DELETED_USER_NAME } : {}),
+      activityAt: topic.activityAt?.toISOString(),
+      titleDirection: topic.title.sourceLocale === "und"
+        ? "auto" as const
+        : (registry?.find(topic.title.sourceLocale)?.locale.direction ?? "auto"),
+    })),
+  };
   const session = authSessionForRequest(context);
   let canCreateTopic = false;
   let canUploadAttachments = false;
@@ -67,7 +74,7 @@ export const loader = forumReadLoader(async function loader({ params, context }:
       // Public section reads remain available when optional presentation authorization is unavailable.
     }
   }
-  return data({ locale: params.locale ?? "en", section, canCreateTopic, canUploadAttachments, topicReadStates },
+  return data({ locale: params.locale ?? "en", section, referenceTime, canCreateTopic, canUploadAttachments, topicReadStates },
     { headers: { "Cache-Control": session ? "private, no-store" : "no-store" } });
 });
 

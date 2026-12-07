@@ -15,11 +15,12 @@ export interface ReviewEvidence { id: string; fileName: string; byteSize: number
 export interface ReviewContextPost {
   id: string; number: number; author: { id: string; name: string };
   createdAt: string; excerpt: string; truncated: boolean; sourceLocale: string; direction?: "ltr" | "rtl" | "auto";
+  eligibleForBestAnswer?: boolean;
 }
 export interface ReviewTopic {
   id: string; title: ReviewSource; authorId: string; sectionId: string;
   isPinned: boolean; isSolved: boolean; bestAnswerPostId: string | null;
-  duplicateRelationshipId: string | null; duplicateOf: { id: string } | null;
+  duplicateRelationshipId: string | null; duplicateOf: { id: string; unavailable?: boolean } | null;
   bestAnswer: { id: string; solutionModerationStatus: "needs-review" | "outdated" | null; solutionOutdatedReason: string | null } | null;
   pendingHelpDuplicateAppeal: { id: string } | null;
 }

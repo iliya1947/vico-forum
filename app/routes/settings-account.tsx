@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { AccountLifecycleView } from "../auth/account-security-view";
 import { useEffect } from "react";
 import { takeCredentialProof } from "../auth/credential-recovery-client";
@@ -34,7 +35,9 @@ export function headers({ actionHeaders }: { actionHeaders?: Headers } = {}) {
   return { ...settingsPrivateHeaders, "Referrer-Policy": "no-referrer", ...(retryAfter
     ? { "Retry-After": retryAfter, "X-Retry-After": retryAfter } : {}) };
 }
-export function meta() { return [{ title: "Account & security · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "settingsAccount");
+}
 
 function identity(context: RouterContextProvider): AccountSecurityIdentity {
   const session = authSessionForRequest(context);
@@ -216,7 +219,7 @@ export default function SettingsAccountRoute() {
               <ul className="settings-account-sessions">
                 {state.sessions.map(session => <li key={session.id}>
                   <div className="settings-account-session-info">
-                    <strong><bdi dir="auto">{session.deviceLabel}</bdi></strong>
+                    <strong><bdi dir="auto">{session.deviceLabel ?? t("sessionDeviceUnknown")}</bdi></strong>
                     {session.current ? <span>{t("settingsSecurityThisSession")}</span> : null}
                     <span>{t("settingsSecuritySessionCreated")}: <time dateTime={session.createdAt}>
                       {formatDate(session.createdAt)}</time></span>

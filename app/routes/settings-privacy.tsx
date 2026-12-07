@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { useState } from "react";
 import { data, Form, useActionData, useLoaderData, useNavigation, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
@@ -19,7 +20,9 @@ type PrivacyError = "invalid" | "origin" | "conflict" | "unavailable";
 type PrivacyOutcome = { saved: true } | { error: PrivacyError };
 
 export function headers() { return settingsPrivateHeaders; }
-export function meta() { return [{ title: "Privacy · Vico Forum" }]; }
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "settingsPrivacy");
+}
 
 export async function loader({ params, context }: Args) {
   const session = authSessionForRequest(context);

@@ -3,12 +3,13 @@ import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { COMPLAINT_REASONS } from "../../db/complaints-domain";
 import type { ComplaintPrioritySettings } from "./queue-contract";
-import { complaintQueuePath } from "./queue-view";
+import { adminComplaintErrorKey, complaintQueuePath } from "./queue-view";
 
 export const complaintPrioritySettingsPath=(locale:string)=>`/${encodeURIComponent(locale)}/attention/complaints/settings`;
 export function ComplaintPrioritySettingsView({locale,settings,canReview}:{locale:string;settings:ComplaintPrioritySettings;canReview:boolean}) {
   const {t}=useTranslation("common");
   const fetcher=useFetcher<{ok?:true;error?:"invalid"|"conflict"|"forbidden"|"notFound"|"unavailable"|"unauthenticated"}>();
+  const errorKey=adminComplaintErrorKey("weights",fetcher.data?.error);
   return <ForumShell locale={locale} variant="attention"><section className="complaint-triage">
     {canReview&&<Link to={complaintQueuePath(locale)}>{t("complaintQueueHeading")}</Link>}
     <h1>{t("complaintPrioritySettingsHeading")}</h1>
@@ -26,7 +27,7 @@ export function ComplaintPrioritySettingsView({locale,settings,canReview}:{local
       </fieldset>
     </fetcher.Form>
     {fetcher.data?.ok&&<p role="status">{t("complaintPrioritySettingsSaved")}</p>}
-    {fetcher.data?.error&&<p role="alert">{t(fetcher.data.error==="conflict"?"complaintPrioritySettingsConflict":fetcher.data.error==="unauthenticated"?"settingsSecurityUnauthenticated":`complaintError_${fetcher.data.error}`)}</p>}
+    {errorKey&&<p role="alert">{t(errorKey)}</p>}
     <Link to={complaintPrioritySettingsPath(locale)}>{t("complaintPrioritySettingsReload")}</Link>
   </section></ForumShell>;
 }

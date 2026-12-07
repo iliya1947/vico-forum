@@ -1,6 +1,6 @@
 import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Form, Link, useNavigation, useRevalidator } from "react-router";
+import { Form, Link, useLocation, useNavigation, useRevalidator } from "react-router";
 import { useTranslation } from "react-i18next";
 import { ForumShell } from "../forum/ui";
 import { AdminShell } from "../admin/shell";
@@ -135,9 +135,16 @@ export function selectedMeasureExpiry(form: HTMLFormElement, now = Date.now()): 
   }
   let date:Date;
   if(mode==="date") {
-    const value=form.querySelector<HTMLInputElement>("[data-measure-expiry-date]")?.value;
+    const field=form.querySelector<HTMLInputElement>("[data-measure-expiry-date]");
+    const value=field?.value;
     if(!value || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(value))return;
     date=new Date(value+"Z");
+    const initial=field?.dataset.measureExpiryInitial;
+    if(initial) {
+      const exact=Date.parse(initial);
+      // The input shows whole seconds; retain the exact instant when untouched.
+      if(exact>now && Math.floor(exact/1000)*1000===date.getTime())return initial;
+    }
   } else {
     if(!Number.isFinite(hours) || !hours || hours<=0)return;
     date=new Date(now+hours*60*60*1000);
@@ -146,11 +153,20 @@ export function selectedMeasureExpiry(form: HTMLFormElement, now = Date.now()): 
   return date.toISOString();
 }
 
-function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>) {
-  const expiresAt=selectedMeasureExpiry(event.currentTarget);
-  const input=event.currentTarget.querySelector<HTMLInputElement>('input[name="expiresAt"]');
+function encodeMeasureExpiry(event:FormEvent<HTMLFormElement>,futureMessage:string) {
+  const form=event.currentTarget;
+  const input=form.querySelector<HTMLInputElement>('input[name="expiresAt"]');
   if(!input)return; // Rejected/lift decisions have no expiry field.
-  if(expiresAt===undefined) { event.preventDefault();return; }
+  const expiresAt=selectedMeasureExpiry(form);
+  if(expiresAt===undefined) {
+    event.preventDefault();
+    const date=form.querySelector<HTMLInputElement>("[data-measure-expiry-date]");
+    if(date) {
+      date.setCustomValidity(futureMessage);
+      date.reportValidity();
+    }
+    return;
+  }
   input.value=expiresAt;
 }
 
@@ -187,8 +203,12 @@ function MeasureExpiryField({initial=null}: {initial?:string|null}) {
       </label>
     </>}
     {mode==="date"&&<label>{t("measuresDurationEnd")}
-      <input data-measure-expiry-date type="datetime-local" step={1} required
-        defaultValue={initial?new Date(initial).toISOString().slice(0,19):""} dir="ltr"/>
+      <input data-measure-expiry-date data-measure-expiry-initial={initial??undefined}
+        type="datetime-local" step={1} required
+        defaultValue={initial?new Date(initial).toISOString().slice(0,19):""} dir="ltr"
+        onInput={event=>{
+          event.currentTarget.setCustomValidity("");
+        }}/>
     </label>}
     <input type="hidden" name="expiresAt" defaultValue={initial??""}/>
   </fieldset>;
@@ -286,6 +306,27 @@ export function OwnMeasuresIndex({locale,measures}: {locale:string;measures:User
     </section>
   </ForumShell>;
 }
+const OWN_MEASURE_APPEAL_LIMIT=2000;
+function OwnMeasureAppealForm({appealId,pending}:{appealId:string;pending:boolean}) {
+  const {t}=useTranslation("common");
+  const [body,setBody]=useState("");
+  const tooLong=Array.from(body.trim()).length>OWN_MEASURE_APPEAL_LIMIT;
+  return <Form method="post" className="profile-form" aria-busy={pending} onSubmit={event=>{
+    if(pending||tooLong)event.preventDefault();
+  }}>
+    <input type="hidden" name="intent" value="appeal"/>
+    <input type="hidden" name="appealId" value={appealId}/>
+    <label htmlFor="measure-appeal-body">{t("measuresAppealBody")}</label>
+    <textarea id="measure-appeal-body" name="body" rows={5} required dir="auto" value={body}
+      onChange={event=>setBody(event.currentTarget.value)} aria-invalid={tooLong||undefined}
+      aria-describedby="measure-appeal-length-limit"/>
+    <p id="measure-appeal-length-limit" role={tooLong?"alert":undefined}>
+      {t("measuresAppealLengthLimit",{max:OWN_MEASURE_APPEAL_LIMIT})}
+    </p>
+    <button type="submit" disabled={pending||tooLong}>{t("measuresAppealSubmit")}</button>
+  </Form>;
+}
+
 export function OwnMeasureDetail({locale,measure,appealId,feedback}:{
   locale:string;measure:UserMeasureDetail;appealId:string;feedback:Feedback;
 }) {
@@ -299,13 +340,7 @@ export function OwnMeasureDetail({locale,measure,appealId,feedback}:{
       <button type="button" disabled={pending} onClick={refresh}>{t("measuresRefresh")}</button>
       <FeedbackMessage feedback={feedback}/>
       <MeasureInfo measure={measure} locale={locale}/>
-      {canAppeal&&<Form method="post" className="profile-form" aria-busy={pending}>
-        <input type="hidden" name="intent" value="appeal"/>
-        <input type="hidden" name="appealId" value={appealId}/>
-        <label htmlFor="measure-appeal-body">{t("measuresAppealBody")}</label>
-        <textarea id="measure-appeal-body" name="body" rows={5} required maxLength={2000} dir="auto"/>
-        <button type="submit" disabled={pending}>{t("measuresAppealSubmit")}</button>
-      </Form>}
+      {canAppeal&&<OwnMeasureAppealForm key={measure.id} appealId={appealId} pending={pending} />}
       <AppealsAndTimeline measure={measure} locale={locale}/>
     </section>
   </ForumShell>;
@@ -319,6 +354,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,requestedTarget
 }) {
   const {t}=useTranslation("common");
   const routing = useAdministrativeRouting();
+  const laterAppealsPage=Number(new URLSearchParams(useLocation().search).get("page"))>1;
   const {pending,refresh}=useMeasurePageState();
   return <AdminShell locale={locale} access={access} current="measures">
     <section className="admin-forum">
@@ -340,7 +376,9 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,requestedTarget
               {t("measuresPendingOpen")} #{appeal.ordinal}
             </Link></p>
           </li>)}
-        </ol>:<p>{t("measuresPendingNone")}</p>}
+        </ol>:<p>{t(laterAppealsPage||pendingAppeals.nextPage!==null?"measuresPendingPageEmpty":"measuresPendingNone")}</p>}
+        {laterAppealsPage&&<p><Link to={adminMeasuresPath(locale,routing)}>
+          {t("adminForumFirst")}</Link></p>}
         {pendingAppeals.nextPage!==null&&<Link
           to={adminMeasuresPath(locale,routing)+"?page="+(pendingAppeals.nextPage+1)}>
           {t("measuresPendingMore")}</Link>}
@@ -351,7 +389,7 @@ export function AdminMeasuresIndex({locale,target,pendingAppeals,requestedTarget
         {target.measures.length?<GroupedMeasures measures={target.measures} locale={locale} admin/>
           :<p>{t("measuresNone")}</p>}
         <Form method="post" key={createId} className="profile-form" aria-busy={pending}
-          onSubmitCapture={encodeMeasureExpiry}>
+          onSubmitCapture={event=>encodeMeasureExpiry(event,t("measuresExpiryMustBeFuture"))}>
           <h3>{t("measuresCreate")}</h3>
           <input type="hidden" name="intent" value="create"/>
           <input type="hidden" name="measureId" value={createId}/>
@@ -377,7 +415,7 @@ function AppealReviewForm({measure,appealId,ordinal,operationId,pending,allowAdm
   const accepting=outcome==="accepted";
   const changing=accepting&&remedy==="change";
   return <Form method="post" id={"measure-review-"+appealId} className="profile-form" aria-busy={pending}
-    onSubmitCapture={encodeMeasureExpiry}>
+    onSubmitCapture={event=>encodeMeasureExpiry(event,t("measuresExpiryMustBeFuture"))}>
     <h3>{t("measuresReview")} #{ordinal}</h3>
     <input type="hidden" name="intent" value="review"/>
     <input type="hidden" name="appealId" value={appealId}/>
@@ -431,7 +469,7 @@ export function AdminMeasureDetail({locale,measure,access,changeId,liftId,review
       <MeasureInfo measure={measure} locale={locale}/>
       {isActive&&measure.canMutate&&<>
         <Form method="post" key={changeId} className="profile-form" aria-busy={pending}
-          onSubmitCapture={encodeMeasureExpiry}>
+          onSubmitCapture={event=>encodeMeasureExpiry(event,t("measuresExpiryMustBeFuture"))}>
           <h3>{t("measuresChange")}</h3>
           <input type="hidden" name="intent" value="change"/>
           <input type="hidden" name="operationId" value={changeId}/>

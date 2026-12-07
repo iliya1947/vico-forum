@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -6,8 +7,8 @@ import { forumReaderForRequest } from "../forum/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { PopularView } from "../forum/views";
 
-export function meta() {
-  return [{ title: "Popular · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "popularHeading");
 }
 
 /** Hide/Restore changes this public listing immediately, including error results. */

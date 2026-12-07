@@ -51,6 +51,7 @@ import { readEditorPreferences, subscribeEditorPreferences, writeEditorPreferenc
 export interface MarkdownEditorHandle {
   focus: () => void;
   cancelOperation: () => void;
+  resetAfterPublication: () => void;
   rebasePublishedAttachments: (completedOperationId?: string) => boolean;
   insertText: (text: string) => void;
 }
@@ -67,6 +68,7 @@ export interface MarkdownEditorProps {
   defaultPreviewOpen?: boolean;
   defaultAuthoringMode?: "simple" | "advanced";
   editorContextKey?: string;
+  onAttachmentCancellationUnconfirmed?: () => void;
   editorLocale?: string;
   initialPublishedRevisionId?: string;
   publicationIntent?: string;
@@ -104,6 +106,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       defaultPreviewOpen = false,
       defaultAuthoringMode = "simple",
       editorContextKey,
+      onAttachmentCancellationUnconfirmed,
       editorLocale,
       initialPublishedRevisionId,
       publicationIntent,
@@ -270,7 +273,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       contextKey: accountId ? editorContextKey : undefined,
       disabled: disabled || publicationPending,
       allowNewUploads: allowAttachmentUploads,
-      publishedEdit: publicationIntent === "editPost",
       publishedAttachments: existingInlineAttachments,
       insertImage,
       removeImage,
@@ -278,8 +280,11 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     });
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
-    function cancelEditing() {
-      attachments.cancel();
+    function cancelEditing(afterPublication = false) {
+      if (afterPublication) attachments.reset();
+      else void attachments.cancel().then(outcome => {
+        if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
+      });
       historyRef.current = createEditorHistory(defaultValue);
       setValue(defaultValue);
       visualSelectionRef.current = null;
@@ -308,6 +313,8 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         if (!publicationIntent) return;
         if (publicationReplayRef.current) {
           publicationReplayRef.current = false;
+          if (!attachments.canReplayPublication()) event.preventDefault();
+          else attachments.markPublicationStarted();
           return;
         }
 
@@ -340,7 +347,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         // is ignored by the browser's firing-submission-events guard.
         window.setTimeout(() => {
           publicationPreparingRef.current = false;
-          if (previousScopeRef.current !== editorScope || !form.isConnected) return;
+          if (previousScopeRef.current !== editorScope || !form.isConnected || !attachments.canReplayPublication()) return;
           publicationPreparedRef.current = true;
           publicationReplayRef.current = true;
           form.requestSubmit(replaySubmitter);
@@ -447,7 +454,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
-
     useEffect(() => {
       const selection = historyRef.current.current.selection;
       setMentionToken(accountId && editorLocale && mode === "write" && !disabled
@@ -536,6 +542,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     function extendTable(table: MarkdownTable, dimension: "row" | "column") {
       const next = addTableDimension(value, table, dimension);
+      if (next === value) return;
       historyRef.current = recordEditorEdit(historyRef.current, next, table.span, table.span);
       setValue(next);
     }
@@ -890,6 +897,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         commitSource(nextValue, selection, after);
       },
       cancelOperation() { cancelEditing(); },
+      resetAfterPublication() { cancelEditing(true); },
     }), [mode, value, authoringMode, attachments]);
 
     const basicTools = (<>

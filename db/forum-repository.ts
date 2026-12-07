@@ -7,8 +7,9 @@ import { isBoundOwner } from "../app/authorization/owner";
 import type {HelpSignalHistoryEffect} from "./admin-history";
 import { validateProfileFields, type ForumProfile, type ProfileFields } from "../app/forum/profile";
 import { publishedMentionRecipients } from "../app/forum/mentions";
+import { FORUM_SEARCH_LIMIT, forumSearchQueryTooLong, normalizeForumSearchQuery } from "../app/forum/search-query";
 import { recordOrdinaryPostNotifications } from "./personal-notification-policy";
-import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, lt, inArray, min, isNotNull, isNull, lte, ne, or, sql, type SQLWrapper } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { alias } from "drizzle-orm/pg-core";
 import {
@@ -231,6 +232,7 @@ export interface ForumNotificationSummary {
   /** Retained reply/mention with a currently hidden or absent source. */
   unavailable?: true;
   topicId:string|null;topicTitle:string|null;postId:string|null;caseId?:string|null;appealId?:string|null;
+  topicSourceLocale?: string | null;
   createdAt:Date;readAt:Date|null;
 }
 export interface ForumNotificationPage {
@@ -259,6 +261,7 @@ export interface ForumSectionTopicSummary {
   authorIdentityKind?: "deleted";
   id: string;
   title: string;
+  sourceLocale?: string;
   authorName: string;
   activityAt: Date;
 }
@@ -420,6 +423,10 @@ export interface ForumTopicSummary {
   title: ForumRevisionContent;
   authorName: string;
   postCount: number;
+  // Lightweight readers may omit detail; do not represent absence as zero.
+  replyCount?: number;
+  isSolved?: boolean;
+  activityAt?: Date;
   createdAt: Date;
   isPinned: boolean;
   tags: ForumTag[];
@@ -1545,20 +1552,22 @@ export class DrizzleForumRepository {
   }
 
   async search(query: string, limit = 50): Promise<ForumSearchResult[]> {
-    const normalizedQuery = query.normalize("NFKC").trim().replace(/\s+/gu, " ");
+    const normalizedQuery = normalizeForumSearchQuery(query);
     if (!normalizedQuery) return [];
-    if (normalizedQuery.length > 200) {
-      throw new RangeError("search query must be at most 200 characters");
+    if (forumSearchQueryTooLong(normalizedQuery)) {
+      throw new RangeError(`search query must be at most ${FORUM_SEARCH_LIMIT} characters`);
     }
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
       throw new RangeError("search limit must be an integer between 1 and 100");
     }
 
     const pattern = `%${escapeSearchPattern(normalizedQuery)}%`;
-    const titleMatch = sql<boolean>`${forumTopicTitleRevisions.originalContent} ilike ${pattern} escape '!'`;
-    const tagMatch = sql<boolean>`coalesce(${forumTags.name} ilike ${pattern} escape '!', false)
-      or coalesce(${forumTags.key} ilike ${pattern} escape '!', false)`;
-    const postMatch = sql<boolean>`coalesce(${forumPostRevisions.originalContent} ilike ${pattern} escape '!', false)`;
+    const matches = (column: SQLWrapper) =>
+      sql<boolean>`${normalizeSearchContent(column)} ilike ${pattern} escape '!'`;
+    const titleMatch = matches(forumTopicTitleRevisions.originalContent);
+    const tagMatch = sql<boolean>`coalesce(${matches(forumTags.name)}, false)
+      or coalesce(${matches(forumTags.key)}, false)`;
+    const postMatch = sql<boolean>`coalesce(${matches(forumPostRevisions.originalContent)}, false)`;
     const matchRank = sql<number>`case
       when ${titleMatch} then 3
       when bool_or(${tagMatch}) then 2
@@ -2025,7 +2034,7 @@ export class DrizzleForumRepository {
           actor.deactivated_at as "actorDeactivatedAt",
           actor.deactivated_by_user_id as "actorDeactivatedByUserId",
           actor.retain_at_least_until as "actorRetainAtLeastUntil",
-          topic.id as "topicId",title.original_content as "topicTitle",
+          topic.id as "topicId",title.original_content as "topicTitle",title.source_locale as "topicSourceLocale",
           source_post.id as "postId",coalesce(d.case_id,a.case_id) as "caseId",a.id as "appealId"
         from forum_reply_notifications n
         left join forum_topics topic on topic.id=n.topic_id and topic.is_hidden=false
@@ -2052,6 +2061,7 @@ export class DrizzleForumRepository {
               : ordinary ? projectNotificationActor(row) : { actorName: null }),
             topicId: unavailable ? null : row.topicId,
             topicTitle: unavailable ? null : row.topicTitle,
+            topicSourceLocale: ordinary && !unavailable ? row.topicSourceLocale : null,
             postId: unavailable ? null : row.postId,
             caseId: row.caseId, appealId: row.appealId,
             createdAt: row.createdAt, readAt: row.readAt,
@@ -2410,7 +2420,7 @@ export class DrizzleForumRepository {
       body: query.body,
       tags: query.tags,
     });
-    if (terms.length === 0 && normalizedTags.length === 0) return [];
+    // A title with no usable search tokens can still match the exact title.
 
     const patterns = terms.map((term) => `%${escapeSearchPattern(term)}%`);
     const titlePatterns = terms.map(helpSimilarTitleTokenPattern);
@@ -3411,6 +3421,7 @@ export class DrizzleForumRepository {
         sectionId: forumTopics.sectionId,
         id: forumTopics.id,
         title: forumTopicTitleRevisions.originalContent,
+        sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
@@ -3441,6 +3452,7 @@ export class DrizzleForumRepository {
         sectionId: topicActivity.sectionId,
         id: topicActivity.id,
         title: topicActivity.title,
+        sourceLocale: topicActivity.sourceLocale,
         authorId: topicActivity.authorId, authorName: topicActivity.authorName,
         authorDeactivatedAt: topicActivity.authorDeactivatedAt,
         authorDeactivatedByUserId: topicActivity.authorDeactivatedByUserId,
@@ -3459,6 +3471,7 @@ export class DrizzleForumRepository {
         sectionId: rankedTopics.sectionId,
         id: rankedTopics.id,
         title: rankedTopics.title,
+        sourceLocale: rankedTopics.sourceLocale,
         authorId: rankedTopics.authorId, authorName: rankedTopics.authorName,
         authorDeactivatedAt: rankedTopics.authorDeactivatedAt,
         authorDeactivatedByUserId: rankedTopics.authorDeactivatedByUserId,
@@ -3476,6 +3489,7 @@ export class DrizzleForumRepository {
       list.push({
         id: topic.id,
         title: topic.title,
+        sourceLocale: topic.sourceLocale,
         authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         activityAt: topic.activityAt,
@@ -3488,6 +3502,7 @@ export class DrizzleForumRepository {
         sectionId: forumTopics.sectionId,
         id: forumTopics.id,
         title: forumTopicTitleRevisions.originalContent,
+        sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
@@ -3525,6 +3540,7 @@ export class DrizzleForumRepository {
         sectionId: pinnedActivity.sectionId,
         id: pinnedActivity.id,
         title: pinnedActivity.title,
+        sourceLocale: pinnedActivity.sourceLocale,
         authorId: pinnedActivity.authorId, authorName: pinnedActivity.authorName,
         authorDeactivatedAt: pinnedActivity.authorDeactivatedAt,
         authorDeactivatedByUserId: pinnedActivity.authorDeactivatedByUserId,
@@ -3543,6 +3559,7 @@ export class DrizzleForumRepository {
         sectionId: rankedPinned.sectionId,
         id: rankedPinned.id,
         title: rankedPinned.title,
+        sourceLocale: rankedPinned.sourceLocale,
         authorId: rankedPinned.authorId, authorName: rankedPinned.authorName,
         authorDeactivatedAt: rankedPinned.authorDeactivatedAt,
         authorDeactivatedByUserId: rankedPinned.authorDeactivatedByUserId,
@@ -3560,6 +3577,7 @@ export class DrizzleForumRepository {
       list.push({
         id: topic.id,
         title: topic.title,
+        sourceLocale: topic.sourceLocale,
         authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         activityAt: topic.activityAt,
@@ -3603,6 +3621,14 @@ export class DrizzleForumRepository {
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
         postCount: sql<number>`count(distinct ${forumPosts.id})::int`,
+        replyCount: sql<number>`count(distinct ${forumPosts.id}) filter (
+          where ${forumPosts.id} <> (
+            select root.id from forum_posts root where root.topic_id = ${forumTopics.id}
+            order by root.created_at, root.id limit 1
+          )
+        )::int`,
+        isSolved: forumTopics.isSolved,
+        activityAt: sql`greatest(${forumTopics.createdAt}, max(${forumPosts.createdAt}))`.mapWith(forumTopics.createdAt),
         createdAt: forumTopics.createdAt,
         isPinned: sql<boolean>`${forumTopicPins.topicId} is not null`,
       })
@@ -3631,6 +3657,9 @@ export class DrizzleForumRepository {
         authorName: author.name,
         ...(author.kind === "deleted" ? { authorIdentityKind: "deleted" as const } : {}),
         postCount: topic.postCount,
+        replyCount: topic.replyCount,
+        isSolved: topic.isSolved,
+        activityAt: topic.activityAt,
         createdAt: topic.createdAt,
         isPinned: topic.isPinned,
         tags: tagsByTopic.get(topic.id) ?? [],
@@ -5393,6 +5422,20 @@ function helpSimilarTitleTokenPattern(value: string): string {
     escaped = escaped.split(char).join("\\" + char);
   }
   return `(^|[^[:alnum:]_])${escaped}([^[:alnum:]_]|$)`;
+}
+
+// Match the query's NFKC, trim, and whitespace rules in the database while
+// leaving the projected/persisted text untouched. Use ECMAScript's whitespace
+// set, not SQL's collation-dependent POSIX space class.
+const SEARCH_WHITESPACE = "\u0009\u000A\u000B\u000C\u000D\u0020\u00A0\u1680"
+  + "\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200A"
+  + "\u2028\u2029\u202F\u205F\u3000\uFEFF";
+const SEARCH_SPACES = " ".repeat(SEARCH_WHITESPACE.length);
+
+function normalizeSearchContent(column: SQLWrapper) {
+  return sql<string>`btrim(regexp_replace(
+    translate(normalize(${column}, NFKC), ${SEARCH_WHITESPACE}, ${SEARCH_SPACES}), ' +', ' ', 'g'
+  ))`;
 }
 
 function escapeSearchPattern(value: string): string {

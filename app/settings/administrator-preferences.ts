@@ -131,17 +131,27 @@ export function subscribeAdministratorPreferences(accountId: string | null, list
   };
 }
 
-export function useAdministratorPreferences(accountId: string | null): AdministratorPreferences {
-  const [snapshot, setSnapshot] = useState<{ id: string | null; values: AdministratorPreferences }>({
-    id: null, values: DEFAULT_ADMINISTRATOR_PREFERENCES,
-  });
+export function useAdministratorPreferenceSnapshot(accountId: string | null) {
+  const [snapshot, setSnapshot] = useState<{
+    id: string | null;
+    values: AdministratorPreferences;
+    temporary: boolean;
+  }>({ id: null, values: DEFAULT_ADMINISTRATOR_PREFERENCES, temporary: false });
   useEffect(() => {
-    const update = () => setSnapshot({ id: accountId, values: readAdministratorPreferences(accountId) });
+    const update = () => setSnapshot({
+      id: accountId,
+      values: readAdministratorPreferences(accountId),
+      temporary: accountId !== null && transient.has(administratorPreferenceKey(accountId)),
+    });
     const unsubscribe = subscribeAdministratorPreferences(accountId, update);
     update();
     return unsubscribe;
   }, [accountId]);
-  return snapshot.id === accountId ? snapshot.values : DEFAULT_ADMINISTRATOR_PREFERENCES;
+  return snapshot.id === accountId ? snapshot : { values: DEFAULT_ADMINISTRATOR_PREFERENCES, temporary: false };
+}
+
+export function useAdministratorPreferences(accountId: string | null): AdministratorPreferences {
+  return useAdministratorPreferenceSnapshot(accountId).values;
 }
 
 export function selectAdminEntry(locale: string, allowed: readonly AdminEntryId[], prefs: AdministratorPreferences,

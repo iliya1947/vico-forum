@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
 
@@ -5,8 +6,8 @@ import { forumReaderForRequest } from "../forum/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { TagsView } from "../forum/views";
 
-export function meta() {
-  return [{ title: "Tags · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "tagsHeading");
 }
 
 /** Visibility can change between requests; do not cache public tag discovery or errors. */

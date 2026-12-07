@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -6,9 +7,10 @@ import { forumReaderForRequest } from "../forum/request-context";
 import { registryForRequest } from "../localization/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { SearchView } from "../forum/views";
+import { FORUM_SEARCH_LIMIT, forumSearchQueryTooLong, normalizeForumSearchQuery } from "../forum/search-query";
 
-export function meta() {
-  return [{ title: "Search · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "searchHeading");
 }
 
 /** Search results change as soon as a topic/post is hidden or restored. */
@@ -24,9 +26,10 @@ export const loader = forumReadLoader(async function loader({ request, params, c
   context: RouterContextProvider;
 }) {
   const rawQuery = new URL(request.url).searchParams.get("q") ?? "";
-  const normalizedQuery = rawQuery.normalize("NFKC").trim().replace(/\s+/gu, " ");
-  const queryTooLong = normalizedQuery.length > 200;
-  const query = queryTooLong ? normalizedQuery.slice(0, 200) : normalizedQuery;
+  const normalizedQuery = normalizeForumSearchQuery(rawQuery);
+  const queryTooLong = forumSearchQueryTooLong(normalizedQuery);
+  // Retain an over-limit value the user can correct without splitting a character.
+  const query = queryTooLong ? Array.from(normalizedQuery).slice(0, FORUM_SEARCH_LIMIT + 1).join("") : normalizedQuery;
 
   const results = query && !queryTooLong
     ? await forumReaderForRequest(context).search(query)

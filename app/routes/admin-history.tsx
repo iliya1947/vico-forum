@@ -27,7 +27,7 @@ export default function AdminHistoryRoute() {
   const routing = useAdministrativeRouting();
   return <AdminShell locale={locale} access={access} current="history">
     <section aria-labelledby="admin-history-heading"><h2 id="admin-history-heading">{t("adminHistory")}</h2>
-      <p>{t("historyCoverage")}</p><HistoryEvents events={page.events} locale={locale}/>
+      <p>{t("historyCoverage")}</p><HistoryEvents events={page.events} locale={locale} access={access}/>
       <nav className="admin-history-paging" aria-label={t("historyPaging")}>
         {paged ? <Link to={historyPagePath(locale,undefined,routing)}>{t("historyNewest")}</Link> : null}
         {page.next ? <Link to={historyPagePath(locale,page.next,routing)}>{t("historyOlder")}</Link> : null}

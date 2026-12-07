@@ -254,7 +254,7 @@ export class PostgresStructureWriter implements StructureWriter {
       const initial = category(found.rows[0]);
       const neighbor = await client.query<CategoryRow>(`select id,name,sort_position::text from forum_categories
         where id<>$1 and (sort_position,id collate "C") ${direction.comparison} ($2::bigint,$3::text collate "C")
-        order by sort_position ${direction.order},id collate "C" ${direction.order} limit 1`, [HELP_SOLUTIONS_CATEGORY_ID, initial.sortPosition, id]);
+        order by forum_categories.sort_position ${direction.order},id collate "C" ${direction.order} limit 1`, [HELP_SOLUTIONS_CATEGORY_ID, initial.sortPosition, id]);
       const other = neighbor.rows[0] ? category(neighbor.rows[0]) : undefined;
       const locked = await this.categories(client, [id, ...(other ? [other.id] : [])]);
       const before = locked.get(id)!;
@@ -277,7 +277,7 @@ export class PostgresStructureWriter implements StructureWriter {
       await this.categories(client, [initial.categoryId]);
       const neighbor = await client.query<SectionRow>(`select id,name,category_id,sort_position::text from forum_sections
         where category_id=$1 and id<>$2 and (sort_position,id collate "C") ${direction.comparison} ($3::bigint,$4::text collate "C")
-        order by sort_position ${direction.order},id collate "C" ${direction.order} limit 1`, [initial.categoryId, HELP_SOLUTIONS_SERVICE_SECTION_ID, initial.sortPosition, id]);
+        order by forum_sections.sort_position ${direction.order},id collate "C" ${direction.order} limit 1`, [initial.categoryId, HELP_SOLUTIONS_SERVICE_SECTION_ID, initial.sortPosition, id]);
       const other = neighbor.rows[0] ? section(neighbor.rows[0]) : undefined;
       const [before, lockedOther] = await this.sections(client, initial, other);
       if (!lockedOther) return { value: before };

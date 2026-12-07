@@ -1,19 +1,27 @@
+import { registryForRequest } from "../localization/request-context";
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import {strictPageQuery} from "../complaints/page-query";
-import { redirect, useLoaderData, type RouterContextProvider } from "react-router";
+import { data, redirect, useActionData, useLoaderData, type RouterContextProvider } from "react-router";
 
 import { authSessionForRequest } from "../auth/request-context";
 import { forumReaderForRequest } from "../forum/request-context";
-import { forumTopicPath } from "../forum/paths";
-import { forumMutationGuard, mutationFailure, runForumMutation } from "../forum/mutations.server";
+import { forumNotificationsPath, forumTopicPath } from "../forum/paths";
+import { forumMutationGuard, mutationFailure, runForumMutation, type ForumMutationError } from "../forum/mutations.server";
 import { ForumRouteError } from "../forum/ui";
 import { NotificationsView } from "../forum/views";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 
+export interface NotificationOpenActionError {
+  operation: "notificationOpen";
+  notificationId: string;
+  error: ForumMutationError["error"];
+}
+
 export function headers(){return {"Cache-Control":"private, no-store"};}
 
-export function meta() {
-  return [{ title: "Notifications · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  return localizedRouteTitle(matches, "notifications");
 }
 
 export async function loader({ params, context, url }: {
@@ -28,8 +36,14 @@ export async function loader({ params, context, url }: {
     // React Router's normalized URL excludes .data/_routes transport metadata.
     const page=strictPageQuery(url?.searchParams??new URL("https://localhost/notifications").searchParams,["page"]);
     const result=await forumReaderForRequest(context).readNotifications(session.user.id,page);
+    const locale = params.locale ?? "en";
+    if (page > 0 && result.total > 0 && result.items.length === 0) {
+      throw redirect(forumNotificationsPath(locale), { headers: headers() });
+    }
+    const registry = result.items.some(item => !item.unavailable && item.topicSourceLocale && item.topicSourceLocale !== "und")
+      ? (await registryForRequest(context)).registry : null;
     return {
-      locale:params.locale??"en",page:result.page,total:result.total,hasMore:result.hasMore,
+      locale,page:result.page,total:result.total,hasMore:result.hasMore,
       notifications:result.items.map(notification=>{
         const unavailable=notification.unavailable===true;
         return {
@@ -44,6 +58,9 @@ export async function loader({ params, context, url }: {
             ? {actorIdentityKind:"deleted" as const} : {}),
           topicId: unavailable ? null : notification.topicId,
           topicTitle: unavailable ? null : notification.topicTitle,
+          topicSourceLocale: unavailable ? null : notification.topicSourceLocale ?? null,
+          topicTitleDirection: !unavailable && notification.topicSourceLocale && notification.topicSourceLocale !== "und"
+            ? registry?.find(notification.topicSourceLocale)?.locale.direction ?? "auto" : ("auto" as const),
           postId: unavailable ? null : notification.postId,
           ...("caseId" in notification ? {caseId:unavailable ? null : notification.caseId} : {}),
           ...("appealId" in notification ? {appealId:unavailable ? null : notification.appealId} : {}),
@@ -96,18 +113,25 @@ export async function action({ request, params, context }: {
   const notificationId=form.get("notificationId")!;
   if(!/^[a-zA-Z0-9_-]{1,128}$/.test(notificationId))return mutationFailure("invalid",400);
 
-  return runForumMutation(request, context, async (writer, userId) => {
+  const result = await runForumMutation(request, context, async (writer, userId) => {
     const target = await writer.markNotificationRead({ userId, notificationId });
     return target.kind==="unavailable" ? redirect(`/${encodeURIComponent(locale)}/notifications`,{headers:headers()}) : target.kind==="complaint-appeal-result" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result#appeal-${encodeURIComponent(target.appealId)}`,{headers:headers()}) : target.kind==="complaint-decision" ? redirect(`/${encodeURIComponent(locale)}/complaints/${encodeURIComponent(target.caseId)}/result`,{headers:headers()}) : redirect(
       `${forumTopicPath(locale, target.topicId)}#post-${encodeURIComponent(target.postId)}`,
       {headers:headers()},
     );
   });
+  if (result instanceof Response) return result;
+  return data<NotificationOpenActionError>(
+    { operation: "notificationOpen", notificationId, error: result.data.error },
+    result.init ?? undefined,
+  );
 }
 
 export default function NotificationsRoute() {
   const data = useLoaderData<typeof loader>();
-  return <NotificationsView {...data} />;
+  const outcome = useActionData<typeof action>();
+  const openError = outcome && "operation" in outcome && outcome.operation === "notificationOpen" ? outcome : undefined;
+  return <NotificationsView {...data} openError={openError} />;
 }
 
 export const ErrorBoundary = ForumRouteError;

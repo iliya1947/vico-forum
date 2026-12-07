@@ -49,9 +49,11 @@ export function CredentialCreationView({ enabled, locale, userId, sessionId }: {
         void revalidator.revalidate();
       }
       setCanSubmit(!!proof.current);
-      setResult(outcome);
+      // A replacement link may have arrived while this request was pending.
+      if (outcome === "ok" || !proof.current) setResult(outcome);
     } else {
-      setResult(await credentialRequest("request-password-create", { redirectTo: `/${encodeURIComponent(locale)}` }, identity));
+      const outcome = await credentialRequest("request-password-create", { redirectTo: `/${encodeURIComponent(locale)}` }, identity);
+      if (!proof.current) setResult(outcome);
     }
     setPending(false);
     busy.current = false;
@@ -59,7 +61,8 @@ export function CredentialCreationView({ enabled, locale, userId, sessionId }: {
   if (!enabled && !created) return null;
   return <>
     {result === "ok" ? <p role="status">{t(created ? "settingsSecurityPasswordSaved" : "authCredentialCreateSent")}</p> : null}
-    {result && result !== "ok" ? <p role="alert">{t(result === "rate-limited" ? "authVerificationRateLimited" : "authCredentialInvalid")}</p> : null}
+    {result && result !== "ok" ? <p role="alert">{t(result === "rate-limited" ? "authVerificationRateLimited"
+      : result === "unavailable" ? "authVerificationUnavailable" : "authCredentialInvalid")}</p> : null}
     {enabled && !created ? <form method="post" className="settings-account-form" onSubmit={event => void run(event)}>
       {canSubmit ? <label>{t("settingsSecurityNewPassword")}
         <input name="newPassword" type="password" autoComplete="new-password" required minLength={8} maxLength={128} disabled={!hydrated || pending} />

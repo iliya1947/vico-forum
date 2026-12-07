@@ -171,7 +171,7 @@ export class PostgresOwnerSystemHistory {
     return { records, next: result.rows.length > limit ? records.at(-1)?.position ?? null : null };
   }
 
-  async recordObservation(input: OwnerObservationInput): Promise<{ id: string; inserted: boolean }> {
+  async recordObservation(input: OwnerObservationInput): Promise<{ id: string; inserted: boolean; observedAt: string }> {
     checkedMonitor(input.monitorKey);
     if (input.resourceScope !== "global" || !["application", "database"].includes(input.source) ||
       input.schemaVersion !== 1 || !["measured", "degraded", "unavailable"].includes(input.quality)) {
@@ -183,22 +183,22 @@ export class PostgresOwnerSystemHistory {
     return transaction(this.pool, async (client) => {
       await client.query("select pg_advisory_xact_lock(1447641936, hashtext($1::text))",
         [input.monitorKey + ":" + input.resourceScope]);
-      const latest = await client.query<{ id: string; fingerprint: string; fresh: boolean }>(`
-        select id, fingerprint,
+      const latest = await client.query<{ id: string; fingerprint: string; fresh: boolean; observed_at: Date }>(`
+        select id, fingerprint, observed_at,
           observed_at >= clock_timestamp() - interval '15 minutes' as fresh
         from owner_monitor_observations
         where monitor_key=$1 and resource_scope=$2 order by position desc limit 1`,
         [input.monitorKey, input.resourceScope]);
       if (latest.rows[0]?.fingerprint === hash && latest.rows[0].fresh) {
-        return { id: latest.rows[0].id, inserted: false };
+        return { id: latest.rows[0].id, inserted: false, observedAt: latest.rows[0].observed_at.toISOString() };
       }
-      const saved = await client.query<{ id: string }>(`insert into owner_monitor_observations
+      const saved = await client.query<{ id: string; observed_at: Date }>(`insert into owner_monitor_observations
         (id,monitor_key,resource_scope,source,schema_version,quality,value,fingerprint)
-        values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) returning id`,
+        values ($1,$2,$3,$4,$5,$6,$7::jsonb,$8) returning id, observed_at`,
         [crypto.randomUUID(), input.monitorKey, input.resourceScope, input.source,
           input.schemaVersion, input.quality, value, hash]);
       if (!saved.rows[0]) throw new Error("Owner observation invariant failed");
-      return { id: saved.rows[0].id, inserted: true };
+      return { id: saved.rows[0].id, inserted: true, observedAt: saved.rows[0].observed_at.toISOString() };
     });
   }
 

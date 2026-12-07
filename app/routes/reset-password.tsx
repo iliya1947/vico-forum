@@ -57,8 +57,9 @@ export default function ResetPasswordPage() {
       </button>
     </form> : null}
     {result === "ok" ? <p role="status">{t("settingsSecurityPasswordSaved")}</p> : null}
-    {result && result !== "ok" ? <p role="alert">{t(result === "rate-limited" ? "authVerificationRateLimited" : "authCredentialInvalid")}</p> : null}
+    {result && result !== "ok" ? <p role="alert">{t(result === "rate-limited" ? "authVerificationRateLimited"
+      : result === "unavailable" ? "authVerificationUnavailable" : "authCredentialInvalid")}</p> : null}
     <Link to={credentialPagePath(locale, "sign-in", returnTo)}>{t("authVerificationSignIn")}</Link>
-    {result && result !== "ok" ? <Link to={`/${encodeURIComponent(locale)}/forgot-password?returnTo=${encodeURIComponent(returnTo)}`}>{t("authCredentialForgot")}</Link> : null}
+    {result && result !== "ok" && result !== "unavailable" ? <Link to={`/${encodeURIComponent(locale)}/forgot-password?returnTo=${encodeURIComponent(returnTo)}`}>{t("authCredentialForgot")}</Link> : null}
   </main>;
 }

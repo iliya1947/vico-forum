@@ -1,3 +1,4 @@
+import { localizedRouteTitle, type RouteTitleMetaArgs } from "../localization/route-title";
 import { forumReadLoader } from "../forum/read-availability.server";
 import { DELETED_USER_NAME } from "../../db/public-identity";
 import { data, useLoaderData, type RouterContextProvider, type HeadersArgs } from "react-router";
@@ -6,8 +7,13 @@ import { forumReaderForRequest } from "../forum/request-context";
 import { ForumRouteError } from "../forum/ui";
 import { TagView } from "../forum/views";
 
-export function meta() {
-  return [{ title: "Tag · Vico Forum" }];
+export function meta({ matches }: RouteTitleMetaArgs = { matches: [] }) {
+  const data = matches.find(match => match?.id === "routes/tag")?.loaderData as
+    { page?: { tag?: { name?: unknown } } } | undefined;
+  const tag = data?.page?.tag?.name;
+  return typeof tag === "string"
+    ? localizedRouteTitle(matches, "tagTopicsHeading", { tag })
+    : localizedRouteTitle(matches, "tagsHeading");
 }
 
 /** Visibility can change between requests; do not cache public tag discovery or errors. */

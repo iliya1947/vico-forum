@@ -121,10 +121,12 @@ export class PostgresOwnerIntegrationMonitoring {
         const extra=key==='integrations.database'?"union all select min(observed_at),false from owner_monitor_observations where monitor_key='system.dependencies' and resource_scope='global' union all select min(occurred_at),false from owner_events where source='system' and monitor_key='system.dependencies' and kind='system.dependencyUnavailable'":
           key==='integrations.authentication'?"union all select min(occurred_at),false from owner_events where source='auth' and kind in ('account.created','auth.methodLinked','auth.passwordChanged','auth.sessionCreated','auth.sessionDeleted','auth.emailVerified','auth.emailChanged','auth.methodUnlinked') union all select min(occurred_at),false from owner_events where source='operation' and monitor_key='integrations.authentication' and kind='integration.authMailOutcome' union all select min(occurred_at),false from admin_history where action='settings.registrationChanged' union all select min(admitted_at),false from owner_attempt_patterns where surface='auth' union all select min(admitted_at),false from owner_attempt_telemetry_state where right(slot,5)='.auth'":
           key==='integrations.storage'?"union all select min(observed_at),false from owner_monitor_observations where monitor_key='integrations.storage' and resource_scope=any($2::text[])":
-          "union all select min(occurred_at),false from owner_events where source='operation' and monitor_key in ('background.translation','integrations.translation') and kind=any($2::text[])";
+          "union all select min(occurred_at),false from owner_events where source='operation' "+
+          "and ((monitor_key='background.translation' and kind=any($2::text[])) "+
+          "or (monitor_key='integrations.translation' and kind='integration.translationCall'))";
         const r=(await this.pool.query<{first:Date|null;last:Date|null}>(`select min(at) first,max(at) filter(where own) last from(
           select min(observed_at) at,true own from owner_monitor_observations where monitor_key=$1 and resource_scope='global'
-          union all select max(observed_at),true from owner_monitor_observations where monitor_key=$1 and resource_scope='global' ${extra}) retained`,key==='integrations.storage'?[key,STORAGE_SLOTS]:key==='integrations.translation'?[key,[...TASK_TRANSITION_KINDS,'integration.translationCall']]:[key])).rows[0];
+          union all select max(observed_at),true from owner_monitor_observations where monitor_key=$1 and resource_scope='global' ${extra}) retained`,key==='integrations.storage'?[key,STORAGE_SLOTS]:key==='integrations.translation'?[key,[...TASK_TRANSITION_KINDS,'task.reconciliationPass']]:[key])).rows[0];
         coverageFrom=r.first?.toISOString()??null;lastObservedAt=r.last?.toISOString()??null;
       }catch{recording='unavailable';}
       if(key==='integrations.database'&&system.recording==='unavailable')recording='unavailable';

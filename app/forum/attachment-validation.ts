@@ -186,7 +186,11 @@ export function inspectAttachment(candidate: AttachmentCandidate): AttachmentIns
   if (binaryExpected ? detected !== binaryExpected : detected !== "text") {
     return reject(detected === "unknown" && !binaryExpected ? "binary-content" : "signature-mismatch");
   }
-  const mimeExpected = declaredMimeExpectation(mime);
+  // Some clients label CSV as Excel. Use the existing CSV expectation only
+  // for that extension; the preceding content check still requires text.
+  const mimeExpected = declaredMimeExpectation(
+    extension === "csv" && mime === "application/vnd.ms-excel" ? "text/csv" : mime,
+  );
   if (mimeExpected !== "generic") {
     if (mimeExpected === "unknown") {
       // Unknown application/* is tolerated only for broad text/source names where

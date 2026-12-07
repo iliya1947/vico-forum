@@ -58,6 +58,7 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
           <div><dt>{t("profileOwnerEmail")}</dt><dd><bdi dir="auto">{account!.email}</bdi></dd></div>
           <div><dt>{t("profileOwnerEmailVerified")}</dt><dd>{t(account!.emailVerified ? "superAdminHistoryYes" : "superAdminHistoryNo")}</dd></div>
           <div><dt>{t("profileJoined")}</dt><dd><time dateTime={account!.createdAt}>{utc(account!.createdAt, locale)}</time></dd></div>
+          <div><dt>{t("profileOwnerAccountUpdatedAt")}</dt><dd><time dateTime={account!.updatedAt}>{utc(account!.updatedAt, locale)}</time></dd></div>
           <div><dt>{t("profileOwnerMethods")}</dt><dd>{
             account!.linkedMethods.length
               ? account!.linkedMethods.map(method => <span key={method}>{t(method === "password" ?
@@ -78,7 +79,7 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
               <dl>
                 <div><dt>{t("profileOwnerSessionCreated")}</dt><dd><time dateTime={session.createdAt}>{utc(session.createdAt, locale)}</time></dd></div>
                 <div><dt>{t("profileOwnerSessionExpires")}</dt><dd><time dateTime={session.expiresAt}>{utc(session.expiresAt, locale)}</time></dd></div>
-                <div><dt>{t("profileOwnerSessionDevice")}</dt><dd><bdi dir="auto">{session.deviceLabel}</bdi></dd></div>
+                <div><dt>{t("profileOwnerSessionDevice")}</dt><dd><bdi dir="auto">{session.deviceLabel ?? t("sessionDeviceUnknown")}</bdi></dd></div>
                 <div><dt>{t("profileOwnerSessionIp")}</dt><dd><bdi>{session.recordedIp ?? t("superAdminHistoryUnknown")}</bdi></dd></div>
               </dl>
             </li>)}</ol> : <p>{t("profileOwnerNone")}</p>}
@@ -92,6 +93,11 @@ export function OwnerProfileSections({ locale, targetId, owner }: {
         key={owner.viewerId + ":" + targetId + ":history"}>
         <h2 id="owner-history-heading">{t("superAdminHistory")}</h2>
         <p>{t("profileOwnerHistoryNote")}</p>
+        {owner.history.value.coverage?.filter(({ count }) => BigInt(count) > 0n).map(({ reason, count }) =>
+          <p role="status" key={reason}>
+            {t("sa06CoverageWarning")} <bdi>{new Intl.NumberFormat(locale).format(BigInt(count))}</bdi>
+          </p>
+        )}
         {owner.history.value.entries.length ?
           <ol className="super-admin-history-list">{owner.history.value.entries.map(entry =>
             <HistoryEntry key={entry.origin + ":" + entry.id} entry={entry} locale={locale}/>)}</ol> :
