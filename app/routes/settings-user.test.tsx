@@ -64,7 +64,7 @@ function showUserSettings(locale: "en" | "ru" | "he", withEditor = false,
     path: "/:locale/settings/user",
     loader: ({ params }) => ({
       locale: params.locale, canViewForum: false, accountId,
-      preferredLocale: null, localeAvailable: true, localeSaved: false,
+      preferredLocale: null, localeAvailable: true,
       availableLocales: [
         { tag: "en", nativeName: "English", direction: "ltr" },
         { tag: "ru", nativeName: "Русский", direction: "ltr" },
@@ -113,7 +113,7 @@ describe("SET-03 authenticated User preferences and browser theme", () => {
     });
     expect(authorized.data).toMatchObject({
       locale: "en", canViewForum: false, accountId: "member",
-      preferredLocale: null, localeAvailable: true, localeSaved: false,
+      preferredLocale: null, localeAvailable: true,
     });
     expect(authorized.data.availableLocales.map(locale => locale.tag)).toEqual(["en", "he", "ru"]);
     expect(new Headers(authorized.init?.headers).get("Cache-Control")).toBe("private, no-store");
@@ -146,7 +146,7 @@ describe("SET-03 authenticated User preferences and browser theme", () => {
       loader: ({ params }) => ({
         locale: params.locale ?? "en", canViewForum: false,
         accountId: actorId, preferredLocale: preferred,
-        localeAvailable: true, localeSaved: false, availableLocales: locales,
+        localeAvailable: true, availableLocales: locales,
       }),
       Component: SettingsUserRoute,
     }], { initialEntries: ["/en/settings/user"] });
@@ -172,6 +172,11 @@ describe("SET-03 authenticated User preferences and browser theme", () => {
     // Revalidation on the same mounted route now reports Bob's own preference.
     actorId = "account-bob";
     preferred = "he";
+    page.rerender(<I18nextProvider i18n={runtime("en")}>
+      <HeaderAuthProvider initialUser={{ id: actorId, name: "Bob" }}>
+        <RouterProvider router={router} />
+      </HeaderAuthProvider>
+    </I18nextProvider>);
     await router.navigate("/ru/settings/user");
     await waitFor(() => expect(page.container.querySelector(
       '.settings-locale-form input[name="expectedUserId"]',

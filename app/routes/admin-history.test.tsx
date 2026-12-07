@@ -1,3 +1,4 @@
+import type { AdminHistoryPage } from "../../db/admin-history";
 import {RouterContextProvider} from "react-router";
 import {describe,it,expect,vi} from "vitest";
 import {authSessionContext} from "../auth/request-context";
@@ -48,6 +49,29 @@ describe("independent History boundary and recent actions",()=>{
   const h=environment(["admin.history.read"]);h.read.mockRejectedValue(new AdminHistoryUnavailableError());
   await expect(loader(args(h.context))).rejects.toMatchObject({status:503});
   const error=new Error("unexpected SQL error");h.read.mockRejectedValue(error);await expect(loader(args(h.context))).rejects.toBe(error);
+ });
+ it("uses the same browser history projection in both loaders without changing stored evidence", async () => {
+  const before = {version:1,restrictions:[],expiresAt:null,lifted:false};
+  const after = {version:2,restrictions:[],expiresAt:null,lifted:true};
+  const context = {targetUserId:"member",before,after,appealId:"appeal",outcome:"accepted",remedy:"lift"} as const;
+  const stored: AdminHistoryPage = {events:[
+   {id:"measure-event",at:"2026-01-01T00:00:00.000Z",actorId:"moderator",actorLabel:"Moderator",reason:"Reviewed appeal",change:{targetType:"user-measure",targetId:"measure",targetLabel:"Measure",action:"measure.appealResolved",reason:"Reviewed appeal",context:{...context,operationId:"durable-operation",fingerprint:"durable-fingerprint"}}},
+   {id:"role-event",at:"2026-01-01T00:00:00.000Z",actorId:"owner",actorLabel:"Owner",change:{targetType:"role",targetId:"role",targetLabel:"Role",action:"role.renamed",context:{before:"Before",after:"After",slug:"role"}}}
+  ],next:{position:"19"}};
+  const original = JSON.stringify(stored);
+  for (const [kind, readArgs] of [["history",[undefined]],["overview",[undefined,5]]] as const) {
+   const e = environment(["admin.history.read"]);
+   const read = vi.fn(async()=>stored);
+   e.context.set(adminHistoryContext,{read});
+   const page = kind === "history"
+    ? (await loader(args(e.context))).data.page
+    : (await overview(args(e.context))).data.recent;
+   expect(page?.events[0]).toEqual({...stored.events[0],change:{...stored.events[0].change,context}});
+   expect(page?.events[1]).toEqual(stored.events[1]);
+   expect(page?.next).toEqual(stored.next);
+   expect(read).toHaveBeenCalledWith(...readArgs);
+   expect(JSON.stringify(stored)).toBe(original);
+  }
  });
  it("never queries or serializes recent history without permission; read outage preserves Overview",async()=>{
   const denied=environment(["access.authorization.manage"]);const result=await overview(args(denied.context));

@@ -208,24 +208,27 @@ describe("Better Auth email/password registration and login on PostgreSQL 17", (
     expect(result.rows[0]?.name).toBe("Trimmed Member");
   });
 
-  it("keeps duplicate signup neutral and preserves closure for fresh registration only", async () => {
+  it("rejects known and fresh signup uniformly while registration is closed", async () => {
     const email = "pending-closure@example.org";
     const password = "pending fixture password 123";
     const body = { name: "Pending member", email, password, callbackURL: "/ru/topics/fixture" };
     const first = await call(request("sign-up/email", body, "203.0.113.90"));
     expect(first.status).toBe(200);
-    const acknowledgement = await first.json();
+    expect(await first.json()).toEqual({ status: true, token: null });
     const firstProof = issued(email);
     expect(new URL(firstProof.url).pathname).toBe("/ru/verify-email");
     expect(new URL(firstProof.url).searchParams.get("returnTo")).toBe("/ru/topics/fixture");
     const oldHash = (await setup.query<{ password: string }>(
       `select a.password from ${schema}.account a join ${schema}."user" u on u.id=a.user_id where u.email=$1`, [email])).rows[0].password;
+    const priorSessions = (await setup.query(
+      `select s.id from ${schema}.session s join ${schema}."user" u on u.id=s.user_id where u.email=$1 order by s.id`, [email])).rows;
     await setup.query(`update ${schema}.forum_registration_settings set email_registration_enabled=false where id=1`);
     try {
       const duplicate = await call(request("sign-up/email",
         { ...body, password: "unrelated replacement password" }, "203.0.113.91"));
-      expect(duplicate.status).toBe(200);
-      expect(await duplicate.json()).toEqual(acknowledgement);
+      expect(duplicate.status).toBe(403);
+      const duplicateBody = await duplicate.json();
+      expect(duplicateBody).toMatchObject({ code: "vico_email_registration_closed" });
       expect(duplicate.headers.getSetCookie()).toEqual([]);
       expect(sent.filter(item => item.recipient === email)).toHaveLength(1);
       expect((await setup.query<{ password: string }>(
@@ -233,8 +236,12 @@ describe("Better Auth email/password registration and login on PostgreSQL 17", (
       const closed = await call(request("sign-up/email",
         { ...body, email: "new-closed@example.org" }, "203.0.113.92"));
       expect(closed.status).toBe(403);
-      expect(await closed.json()).toMatchObject({ code: "vico_email_registration_closed" });
+      expect(await closed.json()).toEqual(duplicateBody);
+      expect(closed.headers.getSetCookie()).toEqual([]);
+      expect(sent.filter(item => item.recipient === "new-closed@example.org")).toHaveLength(0);
       expect(await verified("new-closed@example.org")).toBeUndefined();
+      expect((await setup.query(
+        `select s.id from ${schema}.session s join ${schema}."user" u on u.id=s.user_id where u.email=$1 order by s.id`, [email])).rows).toEqual(priorSessions);
       const resend = await call(request("send-verification-email", { email, callbackURL: "/ru/topics/fixture" }, "203.0.113.93"));
       const absent = await call(request("send-verification-email", { email: "absent@example.org" }, "203.0.113.94"));
       expect(resend.status).toBe(200);

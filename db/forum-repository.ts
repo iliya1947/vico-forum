@@ -429,7 +429,8 @@ export interface ForumTopicSummary {
 }
 
 export interface ForumSectionPage {
-  totalTopics?:number;
+  totalTopics?: number;
+  totalMessages?: number;
   id: string;
   name: string;
   category: { id: string; name: string };
@@ -3378,9 +3379,26 @@ export class DrizzleForumRepository {
       .limit(window?.limit ?? 51).offset(window?.offset ?? 0);
     const first = rows[0];
     if (!first) {
-      const [category] = await tx.select({id:forumCategories.id,name:forumCategories.name})
-        .from(forumCategories).where(eq(forumCategories.id,id)).limit(1);
-      return category ? {...category,sections:[]} : undefined;
+      // A later window may be empty without the category being empty. Use
+      // the public per-section summaries in the same snapshot, with the same
+      // Help service exclusion as the ordinary category listing.
+      const [category] = await tx.select({
+        id:forumCategories.id,
+        name:forumCategories.name,
+        sections:sql<number>`count(${forumSections.id})::int`,
+        topics:sql<number>`coalesce(sum(${forumSectionVisibleCounts.visibleTopicCount}), 0)::int`,
+        messages:sql<number>`coalesce(sum(${forumSectionVisibleCounts.visiblePostCount}), 0)::int`,
+        missing:sql<number>`(count(${forumSections.id}) - count(${forumSectionVisibleCounts.sectionId}))::int`,
+      }).from(forumCategories)
+        .leftJoin(forumSections, and(eq(forumSections.categoryId,forumCategories.id),
+          ne(forumSections.id,HELP_SOLUTIONS_SERVICE_SECTION_ID)))
+        .leftJoin(forumSectionVisibleCounts,eq(forumSectionVisibleCounts.sectionId,forumSections.id))
+        .where(eq(forumCategories.id,id))
+        .groupBy(forumCategories.id,forumCategories.name);
+      if(!category)return undefined;
+      if(category.missing!==0)throw new Error("category section counts missing");
+      return {id:category.id,name:category.name,sections:[],
+        totals:{sections:category.sections,topics:category.topics,messages:category.messages}};
     }
     const selectedSectionIds=rows.flatMap(row=>row.sectionId===null?[]:[row.sectionId]);
     if (!selectedSectionIds.length) return {id:first.categoryId,name:first.categoryName,sections:[]};
@@ -3570,24 +3588,30 @@ export class DrizzleForumRepository {
     return this.database.transaction(async (tx) => {
     if (id === HELP_SOLUTIONS_SERVICE_SECTION_ID) return undefined;
     const [section] = await tx
-      .select({ id: forumSections.id, name: forumSections.name, categoryId: forumCategories.id, categoryName: forumCategories.name })
+      .select({
+        id: forumSections.id, name: forumSections.name, categoryId: forumCategories.id, categoryName: forumCategories.name,
+        totalTopics: sql<number | null>`${forumSectionVisibleCounts.visibleTopicCount}::int`,
+        totalMessages: sql<number | null>`${forumSectionVisibleCounts.visiblePostCount}::int`,
+      })
       .from(forumSections)
       .innerJoin(forumCategories, eq(forumCategories.id, forumSections.categoryId))
+      .leftJoin(forumSectionVisibleCounts, eq(forumSectionVisibleCounts.sectionId, forumSections.id))
       .where(eq(forumSections.id, id));
     if (!section) return undefined;
-    const topics = await tx
+    if (section.totalTopics === null || section.totalMessages === null) throw new Error("section counts missing");
+
+    // Select the window before counting its posts. Do not aggregate the entire
+    // section or grant public readers access to private per-topic summaries.
+    const page = tx
       .select({
         id: forumTopics.id,
-        totalTopics:sql<number>`(count(*) over ())::int`,
-        revisionId: forumTopicTitleRevisions.id,
+        revisionId: sql<string>`${forumTopicTitleRevisions.id}`.as("title_revision_id"),
         originalContent: forumTopicTitleRevisions.originalContent,
         sourceLocale: forumTopicTitleRevisions.sourceLocale,
         authorId: forumTopics.authorId, authorName: user.name,
         authorDeactivatedAt: user.deactivatedAt, authorDeactivatedByUserId: user.deactivatedByUserId,
         authorRetainAtLeastUntil: user.retainAtLeastUntil,
-        postCount: sql<number>`count(distinct ${forumPosts.id})::int`,
         createdAt: forumTopics.createdAt,
-        isPinned: sql<boolean>`${forumTopicPins.topicId} is not null`,
       })
       .from(forumTopics)
       .innerJoin(forumTopicTitleRevisions, and(
@@ -3595,17 +3619,27 @@ export class DrizzleForumRepository {
         eq(forumTopicTitleRevisions.id, forumTopics.currentTitleRevisionId),
       ))
       .innerJoin(user, eq(user.id, forumTopics.authorId))
-      .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
-      .leftJoin(forumTopicPins, eq(forumTopicPins.topicId, forumTopics.id))
       .where(and(eq(forumTopics.sectionId, id), eq(forumTopics.isHidden, false)))
-      .groupBy(forumTopics.id, forumTopicTitleRevisions.id, user.id, user.name,
-        user.deactivatedAt, user.deactivatedByUserId, user.retainAtLeastUntil, forumTopicPins.topicId)
       .orderBy(asc(forumTopics.createdAt), asc(forumTopics.id))
-      .limit(window?.limit ?? 51).offset(window?.offset ?? 0);
+      .limit(window?.limit ?? 51).offset(window?.offset ?? 0)
+      .as("section_topic_window");
+    const topics = await tx.select({
+      id: page.id, revisionId: page.revisionId, originalContent: page.originalContent, sourceLocale: page.sourceLocale,
+      authorId: page.authorId, authorName: page.authorName, authorDeactivatedAt: page.authorDeactivatedAt,
+      authorDeactivatedByUserId: page.authorDeactivatedByUserId, authorRetainAtLeastUntil: page.authorRetainAtLeastUntil,
+      createdAt: page.createdAt,
+      postCount: sql<number>`(select count(*)::int from ${forumPosts}
+        where ${forumPosts.topicId} = ${page.id} and not ${forumPosts.isHidden})`,
+      isPinned: sql<boolean>`${forumTopicPins.topicId} is not null`,
+    })
+      .from(page)
+      .leftJoin(forumTopicPins, eq(forumTopicPins.topicId, page.id))
+      .orderBy(asc(page.createdAt), asc(page.id));
     const tagsByTopic = await this.readTagsForTopics(topics.map((topic) => topic.id), tx);
     return {
       id: section.id,
-      totalTopics:topics[0]?.totalTopics??0,
+      totalTopics: section.totalTopics,
+      totalMessages: section.totalMessages,
       name: section.name,
       category: { id: section.categoryId, name: section.categoryName },
       topics: topics.map((topic) => {

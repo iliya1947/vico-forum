@@ -2,7 +2,7 @@ import { useAdministrativeRouting } from "../administrative-routing/provider";
 import { data, Link, useLoaderData, type RouterContextProvider } from "react-router";
 import { useTranslation } from "react-i18next";
 import { requireAdminAccess } from "../admin/access.server";
-import { historyForRequest, parseHistoryCursor } from "../admin/history.server";
+import { historyForRequest, parseHistoryCursor, presentAdminHistoryPage } from "../admin/history.server";
 import { historyPagePath } from "../admin/history-path";
 import { AdminHistoryUnavailableError } from "../../db/hyperdrive-admin-history";
 import { AdminShell } from "../admin/shell";
@@ -14,15 +14,7 @@ export async function loader({request,params,context}: {request: Request; params
   if (!access.canReadHistory) throw new Response("Forbidden", {status:403,headers:{"Cache-Control":"private, no-store"}});
   const cursor = parseHistoryCursor(request.url);
   try {
-    const stored = await historyForRequest(context).read(cursor);
-    // The writer retains replay fingerprints and operation IDs. Ordinary History
-    // needs the public history event and transition, not private replay metadata.
-    const page = { ...stored, events: stored.events.map(event => {
-      const change = event.change;
-      if (change.targetType !== "user-measure") return event;
-      const {targetUserId,before,after,appealId,outcome,remedy} = change.context;
-      return {...event, change:{...change, context:{targetUserId,before,after,appealId,outcome,remedy}}};
-    }) };
+    const page = presentAdminHistoryPage(await historyForRequest(context).read(cursor));
     return data({ locale: params.locale ?? "en", access, page, paged: !!cursor }, {headers:{"Cache-Control":"private, no-store"}});
   } catch (error) {
     if (error instanceof AdminHistoryUnavailableError) throw new Response("Unavailable", {status:503,headers:{"Cache-Control":"private, no-store"}});

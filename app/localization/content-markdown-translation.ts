@@ -96,19 +96,20 @@ export class ProtectedMarkdownTranslationDocument {
     const segmentMarkerNamespace = `VICOSEGMENT${namespaceSalt}X`;
     const tokenMarkerNamespace = `⟦VICOPROTECTED${namespaceSalt}X`;
     const tree = parseMarkdown(sourceMarkdown);
-    const attributedTextNodes = new Set(collectAttributedMarkdownQuoteHeaders(tree).map((header) => header.labelTextNode));
+    const attributedTextNodes = quoteLabelNodes(tree);
     const recordsWithoutPaths: Array<Omit<SegmentRecord, "canonicalPath">> = [];
     const segments: MarkdownTranslationSegment[] = [];
 
     walk(tree, "root", (node, path) => {
-      if (node.type !== "text" || typeof node.value !== "string" || attributedTextNodes.has(node)) return;
+      const candidate = eligibleTranslationText(node, attributedTextNodes);
+      if (!candidate) return;
 
       const protectedResult = protectTechnicalFragments(
-        node.value,
+        candidate.value,
+        candidate.spans,
         tokenMarkerNamespace,
         recordsWithoutPaths.length,
       );
-      if (!HUMAN_LANGUAGE_LETTER.test(protectedResult.humanText)) return;
 
       const id = `segment:${path}`;
       const marker = `${segmentMarkerNamespace}${recordsWithoutPaths.length}END`;
@@ -216,6 +217,35 @@ export function protectMarkdownForTranslation(
   sourceMarkdown: string,
 ): ProtectedMarkdownTranslationDocument {
   return ProtectedMarkdownTranslationDocument.create(sourceMarkdown);
+}
+
+// Monitoring needs the existence of a segment, not markers, translated records,
+// or a serialize/reparse cycle. Use the same node eligibility rule as creation.
+export function hasMarkdownTranslationSegments(sourceMarkdown: string): boolean {
+  const tree = parseMarkdown(sourceMarkdown);
+  const labels = quoteLabelNodes(tree);
+  const pending = [tree];
+  while (pending.length > 0) {
+    const node = pending.pop()!;
+    if (eligibleTranslationText(node, labels)) return true;
+    const children = node.children;
+    if (children) {
+      for (let i = children.length - 1; i >= 0; i--) pending.push(children[i]);
+    }
+  }
+  return false;
+}
+
+function quoteLabelNodes(tree: MarkdownNode): ReadonlySet<object> {
+  return new Set(collectAttributedMarkdownQuoteHeaders(tree).map(header => header.labelTextNode));
+}
+
+function eligibleTranslationText(node: MarkdownNode, labels: ReadonlySet<object>) {
+  if (node.type !== "text" || typeof node.value !== "string" || labels.has(node)) return undefined;
+  const spans = technicalSpans(node.value);
+  return HUMAN_LANGUAGE_LETTER.test(humanTextOutsideTechnicalSpans(node.value, spans))
+    ? { value: node.value, spans }
+    : undefined;
 }
 
 export function countMarkdownTranslationSemanticCharacters(sourceMarkdown: string): number {
@@ -387,16 +417,15 @@ function hasForbiddenControlCharacters(value: string): boolean {
 
 function protectTechnicalFragments(
   value: string,
+  spans: readonly TechnicalSpan[],
   tokenMarkerNamespace: string,
   segmentIndex: number,
 ): {
   readonly text: string;
-  readonly humanText: string;
   readonly tokens: readonly ProtectedToken[];
 } {
-  const spans = technicalSpans(value);
   if (spans.length === 0) {
-    return { text: value, humanText: value, tokens: [] };
+    return { text: value, tokens: [] };
   }
 
   const tokens: ProtectedToken[] = [];
@@ -413,7 +442,6 @@ function protectTechnicalFragments(
 
   return {
     text: pieces.join(""),
-    humanText: humanTextOutsideTechnicalSpans(value, spans),
     tokens,
   };
 }

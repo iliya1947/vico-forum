@@ -57,7 +57,7 @@ export class ComplaintsService {
   }
   async changePriority(actor: string, input: ComplaintPriorityCommand) {
     await this.require(actor,"forum.complaint.review");
-    if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||
+    if(!Number.isSafeInteger(input.expectedVersion)||input.expectedVersion<1||input.expectedVersion>2147483647||
       (input.priority!==null&&![1,2,3].includes(input.priority)))throw new ComplaintInputError("invalid priority/version");
     return this.repository.changePriority(actor,{caseId:complaintId(input.caseId),operationId:complaintId(input.operationId),
       expectedVersion:input.expectedVersion,priority:input.priority});

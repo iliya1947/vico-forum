@@ -133,16 +133,22 @@ try:
         record("wrong-identity-invalid-alias-and-origin-fail-closed")
 
         settings.locator("#settings-preferred-locale").select_option("ru")
-        settings.get_by_role("button", name="Save language").click()
-        settings.wait_for_url("**/ru/settings/user?localeSaved=1")
+        with settings.expect_response(lambda response: response.request.method == "POST" and "/settings/user" in response.url) as saved:
+            settings.get_by_role("button", name="Save language").click()
+        assert saved.value.status in (202, 303), ("language save redirect", saved.value.status)
+        settings.wait_for_url("**/ru/settings/user")
+        expect(settings.locator("#settings-preferred-locale")).to_have_value("ru")
         assert sql('select locale from "user" where id=$1', [a_id])[0]["locale"] == "ru"
         root = a_context.request.get(base + "/", max_redirects=0)
         assert root.status == 307 and root.headers["location"] == "/ru/", (root.status, root.headers)
         document(settings, "/en/settings/user", private=True)
         expect(settings.locator("#settings-preferred-locale")).to_have_value("ru")
         settings.locator("#settings-preferred-locale").select_option("fr-CA")
-        settings.get_by_role("button", name="Save language").click()
-        settings.wait_for_url("**/fr-CA/settings/user?localeSaved=1")
+        with settings.expect_response(lambda response: response.request.method == "POST" and "/settings/user" in response.url) as saved:
+            settings.get_by_role("button", name="Save language").click()
+        assert saved.value.status in (202, 303), ("language save redirect", saved.value.status)
+        settings.wait_for_url("**/fr-CA/settings/user")
+        expect(settings.locator("#settings-preferred-locale")).to_have_value("fr-CA")
         assert sql('select locale from "user" where id=$1', [a_id])[0]["locale"] == "fr-CA"
         root = a_context.request.get(base + "/", max_redirects=0)
         assert root.status == 307 and root.headers["location"] == "/fr-CA/"
@@ -288,8 +294,11 @@ try:
         assert sql('select locale from "user" where id=$1', [a_id])[0]["locale"] == "en"
         assert sql('select locale from "user" where id=$1', [b_id])[0]["locale"] == "he"
         settings.locator("#settings-preferred-locale").select_option("ru")
-        settings.locator(".settings-locale-form button[type='submit']").click()
-        settings.wait_for_url("**/ru/settings/user?localeSaved=1")
+        with settings.expect_response(lambda response: response.request.method == "POST" and "/settings/user" in response.url) as saved:
+            settings.locator(".settings-locale-form button[type='submit']").click()
+        assert saved.value.status in (202, 303), ("language save redirect", saved.value.status)
+        settings.wait_for_url("**/ru/settings/user")
+        expect(settings.locator("#settings-preferred-locale")).to_have_value("ru")
         assert sql('select locale from "user" where id=$1', [a_id])[0]["locale"] == "en"
         assert sql('select locale from "user" where id=$1', [b_id])[0]["locale"] == "ru"
         record("same-mounted-account-switch-discards-old-unsaved-locale")

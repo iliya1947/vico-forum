@@ -185,15 +185,19 @@ def run():
         # actions are actual HTTP/browser requests; never reset lifecycle budgets.
         sql("update forum_registration_settings set email_registration_enabled=false where id=1 returning id")
         fresh = call(guest, "sign-up/email", {"name": "closed", "email": "closed@auth02b.test.invalid", "password": password})
-        assert fresh.status == 403 and fresh.json().get("code") == "vico_email_registration_closed"
+        assert private(fresh).status == 403 and fresh.json().get("code") == "vico_email_registration_closed"
+        no_cookie(fresh)
+        assert not mail("closed@auth02b.test.invalid")
         assert not sql('select id from "user" where email=$1', ["closed@auth02b.test.invalid"])
+        before_sessions = sessions(en_id)
         before = sql("select password from account where user_id=$1 and provider_id='credential'", [en_id])
         duplicate = call(guest, "sign-up/email", {"name": "duplicate", "email": en, "password": "Different-synthetic-password-123"})
-        assert private(duplicate).status == 200 and duplicate.json() == {"status": True, "token": None}
+        assert private(duplicate).status == 403 and duplicate.json() == fresh.json()
         no_cookie(duplicate)
         assert len(mail(en)) == 1 and proof(en_id) == [{"generation": first[2]}]
         assert sql("select password from account where user_id=$1 and provider_id='credential'", [en_id]) == before
-        record("closure-fresh-denial-and-neutral-duplicate-no-mutation")
+        assert sessions(en_id) == before_sessions
+        record("closure-uniform-denial-and-no-mutation")
 
         # The original GET is read-only, even when loaded by Chromium.
         legacy = call(guest, "verify-email", query={"token": first[1]})

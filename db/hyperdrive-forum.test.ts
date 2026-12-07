@@ -30,6 +30,29 @@ function client(options: {
 
 describe("Hyperdrive forum reader availability boundary", () => {
 
+  it("sets a transaction-local DB deadline on exact rankings and does not convert timeouts into empty results", async () => {
+    const first = client({});
+    const next = client({});
+    const timeout = Object.assign(new Error("canceling statement due to statement timeout"), { code: "57014" });
+    vi.mocked(first.query).mockImplementation((async (statement: unknown) => {
+      if (typeof statement === "object") throw timeout;
+      return { rows: [], rowCount: 0 };
+    }) as typeof first.query);
+    const create = vi.fn<() => Client>().mockReturnValueOnce(first).mockReturnValueOnce(next);
+    const reader = createHyperdriveForumReader("postgresql://example.invalid/db", create);
+
+    await expect(reader.readPopular(new Date("2026-01-01"))).rejects.toBeInstanceOf(ForumStorageUnavailableError);
+    expect(first.query).toHaveBeenNthCalledWith(1, "begin read only");
+    expect(first.query).toHaveBeenNthCalledWith(2, "select set_config('statement_timeout', $1, true)", ["5s"]);
+    expect(first.query).toHaveBeenLastCalledWith("rollback");
+    expect(first.end).toHaveBeenCalledOnce();
+
+    await expect(reader.search("forum")).resolves.toEqual([]);
+    expect(next.query).toHaveBeenNthCalledWith(1, "begin read only");
+    expect(next.query).toHaveBeenLastCalledWith("commit");
+    expect(next.end).toHaveBeenCalledOnce();
+  });
+
   it.each([
     ["synchronous cleanup throw", true],
     ["asynchronous cleanup rejection", false],

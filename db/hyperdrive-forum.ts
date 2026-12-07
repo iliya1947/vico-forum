@@ -79,16 +79,43 @@ export class ForumStorageUnavailableError extends Error {
 
 type ClientFactory = () => Client;
 
+// Search and Popular still compute exact ranked results. Bound each SQL
+// statement on the server, below the web driver's 7 s read timeout, rather
+// than returning an incomplete ranking or leaving the server to keep working.
+const PUBLIC_RANKING_STATEMENT_TIMEOUT = "5s";
+
+async function readRankedForumResult<T>(client: Client, operation: () => Promise<T>): Promise<T> {
+  await client.query("begin read only");
+  try {
+    await client.query("select set_config('statement_timeout', $1, true)", [PUBLIC_RANKING_STATEMENT_TIMEOUT]);
+    const result = await operation();
+    await client.query("commit");
+    return result;
+  } catch (error) {
+    try {
+      await client.query("rollback");
+    } catch {
+      // Preserve the statement failure; the request's client is discarded.
+    }
+    throw error;
+  }
+}
+
+
 /** Creates the public forum read capability exposed to one Worker request. */
 export function createHyperdriveForumReader(
   connectionString: string,
   clientFactory: ClientFactory = () => createWebClient(connectionString),
 ): ForumReader {
-  async function read<T>(operation: (repository: DrizzleForumRepository) => Promise<T>): Promise<T> {
+  async function read<T>(
+    operation: (repository: DrizzleForumRepository) => Promise<T>,
+    ranked = false,
+  ): Promise<T> {
     const client = clientFactory();
     try {
       await client.connect();
-      return await operation(new DrizzleForumRepository(drizzle(client)));
+      const repository = new DrizzleForumRepository(drizzle(client));
+      return await (ranked ? readRankedForumResult(client, () => operation(repository)) : operation(repository));
     } catch (error) {
       if (isForumStorageAvailabilityFailure(error)) {
         throw new ForumStorageUnavailableError({ cause: error });
@@ -106,11 +133,11 @@ export function createHyperdriveForumReader(
     listCategories: () => read((repository) => repository.listCategories()),
     readAdminOverviewCounts: () => read((repository) => repository.readAdminOverviewCounts()),
     readHomepage: () => read((repository) => repository.readHomepage()),
-    readPopular: (referenceTime, limitPerPeriod) => read((repository) => repository.readPopular(referenceTime, limitPerPeriod)),
+    readPopular: (referenceTime, limitPerPeriod) => read((repository) => repository.readPopular(referenceTime, limitPerPeriod), true),
     readUnanswered: (window) => read((repository) => repository.readUnanswered(window)),
     readTags: (window) => read((repository) => repository.readTags(window)),
     readTag: (key, window) => read((repository) => repository.readTag(key, window)),
-    search: (query, limit) => read((repository) => repository.search(query, limit)),
+    search: (query, limit) => read((repository) => repository.search(query, limit), true),
     readUnreadForUser: (userId, window, topicIds) => read((repository) => repository.readUnreadForUser(userId, window, topicIds)),
     readTopicReadState: (userId, topicId) => read((repository) => repository.readTopicReadState(userId, topicId)),
     readTopicWatch: (userId, topicId) => read((repository) => repository.readTopicWatch(userId, topicId)),

@@ -140,8 +140,21 @@ describe("guarded source-free structure reads",()=>{
    expect(await safe.readMoveContext("mover","t")).toBeDefined();expect((await safe.listDestinations("mover",{kind:"sections",search:""})).total).toBe(63);
    expect((await new PostgresAdminForumReader(web).listCategories({search:""})).structureVersion).toBe("0");
    expect((await forum(web).readHomepage()).find(c=>c.id==="z")?.topicCount).toBe(1);
-   expect((await forum(web).readCategory("z"))?.sections).toHaveLength(62);expect((await forum(web).readSection("s000"))?.topics[0].id).toBe("t");
+   const categoryFirst = await forum(web).readCategory("z",10,{limit:51,offset:0});
+   const categoryRest = await forum(web).readCategory("z",10,{limit:51,offset:51});
+   expect(categoryFirst?.totals?.sections).toBe(62);
+   expect(categoryRest?.totals?.sections).toBe(62);
+   expect(categoryFirst?.sections).toHaveLength(51);
+   expect(categoryRest?.sections).toHaveLength(11);
+   expect(await forum(web).readCategory("z",10,{limit:51,offset:102}))
+    .toMatchObject({totals:{sections:62,topics:1,messages:1},sections:[]});
+   expect(await forum(web).readSection("s000",{limit:1,offset:0}))
+    .toMatchObject({totalTopics:1,totalMessages:1,topics:[{id:"t",postCount:1}]});
+   expect(await forum(web).readSection("s000",{limit:1,offset:1}))
+    .toMatchObject({totalTopics:1,totalMessages:1,topics:[]});
    await forum().setTopicVisibility({topicId:"t",actorId:"dual",hidden:true,expectedVisibilityVersion:0,expectedRevisionId:"tr",reason:"private"});
+   expect(await forum(web).readSection("s000",{limit:1,offset:0}))
+    .toMatchObject({totalTopics:0,totalMessages:0,topics:[]});
    expect((await safe.readMoveContext("dual","t"))?.isHidden).toBe(true);expect(await safe.readMoveContext("mover","t")).toBeUndefined();
   }finally{await web.end();await client.query(`drop owned by ${role};drop role ${role}`);}
  });
@@ -252,10 +265,12 @@ describe("real PostgreSQL hierarchy snapshot races",()=>{
  });
  it("category counts/latest/pins use one snapshot when a topic moves between their SQL statements",async()=>{
   const gate=readBarrier(sql=>sql.includes('from "forum_categories"'));
-  const pending=forum(gate.pool).readCategory("z");await gate.ready;
+  // The fixture's s000 is last by persisted sort position and is on page two.
+  const window={limit:51,offset:51};
+  const pending=forum(gate.pool).readCategory("z",10,window);await gate.ready;
   try {await moves().moveTopic("mover","t",{expectedSectionId:"s000",targetSectionId:"target",expectedStructureVersion:"0",expectedLocationVersion:"0"});}finally{gate.resume();}
   const old=await pending;expect(old?.sections.find(s=>s.id==="s000")).toMatchObject({topicCount:1,postCount:1,latestTopics:[{id:"t"}]});
-  const fresh=await forum().readCategory("z");expect(fresh?.sections.find(s=>s.id==="s000")).toMatchObject({topicCount:0,postCount:0,latestTopics:[]});
+  const fresh=await forum().readCategory("z",10,window);expect(fresh?.sections.find(s=>s.id==="s000")).toMatchObject({topicCount:0,postCount:0,latestTopics:[]});
  });
  it("section breadcrumb and topics stay on the same side of reparent",async()=>{
   const gate=readBarrier(sql=>sql.includes('from "forum_sections"'));
@@ -302,7 +317,8 @@ describe("F6 complete discovery location projections",()=>{
    await located("s000","z");
    await moves().moveTopic("mover","t",{expectedSectionId:"s000",targetSectionId:"target",expectedStructureVersion:"0",expectedLocationVersion:"0"});
    await located("target","a");
-   expect((await repo.readCategory("z"))?.sections.find(s=>s.id==="s000")?.topicCount).toBe(0);
+   const sourceWindows = await Promise.all([0,51].map(offset=>repo.readCategory("z",10,{limit:51,offset})));
+   expect(sourceWindows.flatMap(page=>page?.sections??[]).find(s=>s.id==="s000")?.topicCount).toBe(0);
    await structures().moveSection("owner","target",{expectedCategoryId:"a",targetCategoryId:"z",expectedStructureVersion:"0"});
    await located("target","z");
    expect((await repo.readCategory("a"))?.sections).toHaveLength(0);

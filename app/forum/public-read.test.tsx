@@ -2,7 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import type { ComponentType } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { I18nextProvider } from "react-i18next";
-import { RouterContextProvider, RouterProvider, createMemoryRouter, data, matchRoutes } from "react-router";
+import { RouterContextProvider, RouterProvider, createMemoryRouter, data, matchRoutes, redirect } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ForumCategoryPage, ForumPopularPage, ForumReader, ForumSearchResult, ForumSectionPage, ForumTagPage, ForumUnreadTopicSummary, ForumTopicPage, ForumUnansweredTopicSummary } from "../../db/forum-repository";
 import { ForumStorageUnavailableError } from "../../db/hyperdrive-forum";
@@ -71,7 +71,7 @@ async function topicLoader(args: Parameters<typeof rawTopicLoader>[0]) {
   return "data" in result && "init" in result ? result.data : result;
 }
 
-import { forumCategoryPath, forumPopularPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath, forumUnansweredPath } from "./paths";
+import { forumCategoryPath, forumPopularPath, forumPostPath, forumSearchPath, forumSectionPath, forumTagPath, forumTagsPath, forumTopicPath, forumUnansweredPath } from "./paths";
 import { forumReaderContext, forumWriterContext } from "./request-context";
 import { forumAttachmentStoreContext } from "./attachment-request-context";
 
@@ -2420,14 +2420,14 @@ describe("DISCOVERY-01 generic public topic location", () => {
   });
 
   it("shows category-only Help identity in authenticated Unread/New cards", async () => {
-    const loaded = { locale: "en", topics: [
+    const loaded = { locale: "en", accountId: "unread-reader", topics: [
       { ...publicHelp, state: "new" as const, firstUnreadPostId: helpTopic.posts[0]!.id,
         latestPostId: helpTopic.posts[0]!.id, unreadCount: 1, activityAt: helpTopic.createdAt },
       { ...publicNormal, state: "unread" as const, firstUnreadPostId: topic.posts[0]!.id,
         latestPostId: topic.posts[0]!.id, unreadCount: 1, activityAt: topic.createdAt },
     ] };
     expect(JSON.stringify(loaded)).not.toContain(HELP_SOLUTIONS_SERVICE_SECTION_ID);
-    renderRoute(UnreadRoute, loaded, "/en/unread", "en", "ltr");
+    renderRoute(UnreadRoute, loaded, "/en/unread", "en", "ltr", { id: loaded.accountId, name: "Unread reader" });
     const helpCard = await screen.findByRole("link", { name: /Why does my Worker lose auth state\?/u });
     const normalCard = screen.getByRole("link", { name: /How do I type an API\?/u });
     expect(helpCard).toHaveAttribute("href", forumTopicPath("en", helpTopic.id) + "?post=help-question-post#post-help-question-post");
@@ -3327,6 +3327,94 @@ describe("published attachment caller integration", () => {
 });
 
 describe("forum read states", () => {
+  it("keeps section-wide counts when the topic window is empty", async () => {
+    renderRoute(SectionRoute, {
+      locale: "en",
+      section: { ...section, totalTopics: 61, totalMessages: 137, topics: [] },
+      canCreateTopic: false,
+      topicReadStates: null,
+      routePage: 3,
+      more: false,
+    }, "/en/sections/typescript%2Fbasics?page=3", "en", "ltr");
+    await screen.findByRole("heading", { name: "TypeScript" });
+    const stats = document.querySelector<HTMLElement>(".section-heading-stats")!;
+    expect(within(stats).getByText("61 topics")).toBeVisible();
+    expect(within(stats).getByText("137 messages")).toBeVisible();
+  });
+
+  it("keeps the selected reply destination and ordinal off-window until explicitly cleared or published", async () => {
+    const root = { ...topic.posts[0]!, id: "root" };
+    const target = {
+      ...root, id: "target", parentPostId: "root",
+      body: { ...root.body, id: "target-body", originalContent: "This is the intended reply destination." },
+    };
+    const later = {
+      ...root, id: "later",
+      body: { ...root.body, id: "later-body", originalContent: "This is on a later page." },
+    };
+    const first: ForumTopicPage = { ...topic, posts: [root, target], window: {
+      firstPostId: root.id, pagePostIds: [root.id, target.id], firstOrdinal: 1,
+      previous: null, next: target.id, externalOrdinals: {}, moreReplyParents: [],
+    } };
+    const next: ForumTopicPage = { ...topic, posts: [root, later], window: {
+      firstPostId: root.id, pagePostIds: [later.id], firstOrdinal: 3,
+      previous: later.id, next: null, externalOrdinals: { [root.id]: 1 }, moreReplyParents: [],
+    } };
+    let submitted: FormData | undefined;
+    const posted = { ...later, id: "posted", parentPostId: target.id,
+      body: { ...later.body, id: "posted-body", originalContent: "Draft for message two." } };
+    const published: ForumTopicPage = { ...next, posts: [root, later, posted], window: {
+      firstPostId: root.id, pagePostIds: [later.id, posted.id], firstOrdinal: 3,
+      previous: later.id, next: null, externalOrdinals: { [root.id]: 1, [target.id]: 2 }, moreReplyParents: [],
+    } };
+    const router = createMemoryRouter([{
+      id: "page",
+      path: "*",
+      Component: TopicRoute,
+      loader: ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        return topicRenderData(params.get("post") === posted.id ? published : params.has("after") ? next : first,
+          { canReply: true });
+      },
+      action: async ({ request }) => {
+        submitted = await request.formData();
+        return redirect(forumPostPath("en", topic.id, posted.id));
+      },
+    }], { initialEntries: ["/en/topics/typed%2Fapi"] });
+    render(<I18nextProvider i18n={runtime("en", "ltr")}>
+      <HeaderAuthProvider initialUser={null}><RouterProvider router={router} /></HeaderAuthProvider>
+    </I18nextProvider>);
+    await screen.findByText(target.body.originalContent);
+    const post = document.querySelector<HTMLElement>("#post-target")!;
+    fireEvent.click(within(post).getByRole("button", { name: "Reply" }));
+    const form = screen.getByRole("form", { name: "Add a reply" }) as HTMLFormElement;
+    expect(await within(form).findByText("Replying to Message #2")).toBeVisible();
+    expect(new FormData(form).get("parentPostId")).toBe("target");
+    fireEvent.click(within(form).getByRole("button", { name: "Advanced" }));
+    fireEvent.change(form.querySelector("textarea")!, { target: { value: "Draft for message two." } });
+    fireEvent.click(screen.getByRole("link", { name: "Next" }));
+    await screen.findByText(later.body.originalContent);
+    expect(screen.queryByText(target.body.originalContent)).not.toBeInTheDocument();
+    expect(screen.getByRole("form", { name: "Add a reply" })).toBe(form);
+    expect(within(form).getByText("Replying to Message #2")).toBeVisible();
+    expect(new FormData(form).get("parentPostId")).toBe("target");
+    expect(new FormData(form).get("body")).toBe("Draft for message two.");
+    fireEvent.click(within(form).getByRole("button", { name: "Reply to topic instead" }));
+    expect(new FormData(form).has("parentPostId")).toBe(false);
+    fireEvent.click(screen.getByRole("link", { name: "Previous" }));
+    await screen.findByText(target.body.originalContent);
+    fireEvent.click(within(document.querySelector<HTMLElement>("#post-target")!).getByRole("button", { name: "Reply" }));
+    fireEvent.click(screen.getByRole("link", { name: "Next" }));
+    await screen.findByText(later.body.originalContent);
+    const submit = within(form).getByRole("button", { name: "Post reply" });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+    await waitFor(() => expect(submitted?.get("parentPostId")).toBe("target"));
+    expect(submitted?.get("body")).toBe("Draft for message two.");
+    await waitFor(() => expect(router.state.location.hash).toBe("#post-posted"));
+    await waitFor(() => expect(new FormData(form).has("parentPostId")).toBe(false));
+  });
+
   it("marks only the latest post present in the delivered topic snapshot", async () => {
     const delivered = { ...topic, posts: [topic.posts[0]!] };
     const submitted: string[] = [];
@@ -4873,6 +4961,7 @@ describe.each([
     const loaded = await unreadLoader({ params: { locale }, context: ctx });
     expect(readUnreadForUser).toHaveBeenCalledWith("c3c-reader", {offset:0,limit:51});
     expect(loaded.locale).toBe(locale);
+    expect(loaded.accountId).toBe("c3c-reader");
     expect(loaded.topics).toMatchObject([
       { id: "c3c/unread-deleted", authorName: "Deleted user", authorIdentityKind: "deleted",
         state: "unread", firstUnreadPostId: "c3c-reply", latestPostId: "c3c-reply", unreadCount: 2 },
@@ -4890,7 +4979,8 @@ describe.each([
     ]));
     expect(JSON.stringify(loaded)).not.toContain("SECRET_C3C_");
 
-    const view = renderRoute(UnreadRoute, loaded, `/${locale}/unread`, locale, direction);
+    const headerViewer = { id: "c3c-reader", name: "C3c viewer" };
+    const view = renderRoute(UnreadRoute, loaded, `/${locale}/unread`, locale, direction, headerViewer);
     const unreadCard = await screen.findByRole("link", { name: /C3c unread deleted/u });
     const newCard = screen.getByRole("link", { name: /C3c new deleted/u });
     const activeCard = screen.getByRole("link", { name: /C3c active topic/u });
@@ -4907,10 +4997,16 @@ describe.each([
     view.unmount();
 
     // A malformed deleted presentation fixture must not reintroduce the original name.
-    const rawView = renderRoute(UnreadRoute, { ...loaded, topics: mixed }, `/${locale}/unread`, locale, direction);
+    const rawView = renderRoute(UnreadRoute, { ...loaded, topics: mixed }, `/${locale}/unread`, locale, direction, headerViewer);
     expect(await screen.findByRole("link", { name: /C3c unread deleted/u })).toBeVisible();
     expect(rawView.container.innerHTML).not.toContain("SECRET_C3C_");
     rawView.unmount();
+
+    const otherViewer = renderRoute(UnreadRoute, loaded, `/${locale}/unread`, locale, direction,
+      { id: "c3c-other-reader", name: "Another viewer" });
+    await waitFor(() => expect(otherViewer.container.querySelector("a, h1")).toBeNull());
+    expect(otherViewer.container).not.toHaveTextContent("C3c unread deleted");
+    otherViewer.unmount();
   });
 });
 

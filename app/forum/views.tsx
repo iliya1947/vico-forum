@@ -1977,7 +1977,7 @@ export function SectionView({
   const isCreateTopicSubmitting =
     navigation.state !== "idle"
     && navigation.formData?.get("intent") === "createTopic";
-  const messageTotal = section.topics.reduce((sum, topic) => sum + topic.postCount, 0);
+  const messageTotal = section.totalMessages ?? section.topics.reduce((sum, topic) => sum + topic.postCount, 0);
 
   return (
     <ForumShell locale={locale} variant="section">
@@ -2415,7 +2415,7 @@ export function TopicView({
     return forumTopicPath(locale, topic.id) + "?" + params;
   };
   const [messageLinkFeedback, setMessageLinkFeedback] = useState<MessageLinkFeedback>(null);
-  const [replyTargetPostId, setReplyTargetPostId] = useState<string | null>(null);
+  const [replyTarget, setReplyTarget] = useState<{ scope: string; postId: string; ordinal: number } | null>(null);
   const [replyReady, setReplyReady] = useState(false);
   const [replyComposerOpen, setReplyComposerOpen] = useState(true);
   const replyNeedsFocusRef = useRef(false);
@@ -2456,12 +2456,15 @@ export function TopicView({
   } | null>(null);
   const [quoteSelectionErrorPostId, setQuoteSelectionErrorPostId] = useState<string | null>(null);
   const [openMessageActionsPostId, setOpenMessageActionsPostId] = useState<string | null>(null);
-  const activeReplyTargetPostId =
-    replyTargetPostId && messageNumberById.has(replyTargetPostId) ? replyTargetPostId : null;
+  // The draft's destination belongs to its actor/topic, not to the current
+  // window. An absent target is still submitted for the server to validate.
+  const activeReplyTarget = replyTarget?.scope === replyScope ? replyTarget : null;
   const messageLinkRequestId = useRef(0);
   const replyEditorRef = useRef<MarkdownEditorHandle>(null);
   const replyPublicationRef = useRef<{
     topicId: string;
+    scope: string;
+    parentPostId: string | null;
     existingPostIds: Set<string>;
   } | null>(null);
   const navigation = useNavigation();
@@ -2480,7 +2483,7 @@ export function TopicView({
   const [deniedReplyRefreshing, setDeniedReplyRefreshing] = useState(false);
   // Prevent a repeat submit before the 403 effect runs and throughout its loader refresh.
   const freshDeniedReply = forumWriteError === "forbidden" && !!actionData
-    && replyPublicationRef.current?.topicId === topic.id
+    && replyPublicationRef.current?.scope === replyScope
     && lastDeniedReplyResponse.current !== actionData;
   useEffect(() => {
     if (navigation.state !== "idle" || !freshDeniedReply) return;
@@ -2499,7 +2502,6 @@ export function TopicView({
   useEffect(() => {
     if (mountedTopicIdRef.current === topic.id) return;
     mountedTopicIdRef.current = topic.id;
-    setReplyTargetPostId(null);
     setReplyReady(false);
     setQuoteSelectionErrorPostId(null);
     setOpenMessageActionsPostId(null);
@@ -2510,7 +2512,11 @@ export function TopicView({
     setEditBaseRevisionId(null);
   }, [topic.id]);
 
-  useEffect(() => { setReplyReady(false); }, [replyScope]);
+  useEffect(() => {
+    setReplyTarget(current => current?.scope === replyScope ? current : null);
+    setReplyReady(false);
+    if (replyPublicationRef.current?.scope !== replyScope) replyPublicationRef.current = null;
+  }, [replyScope]);
 
   useEffect(() => {
     const requested = new URLSearchParams(location.search).get("editPost");
@@ -2582,32 +2588,46 @@ export function TopicView({
       navigation.state !== "submitting"
       || navigation.formData?.get("intent") !== "reply"
     ) return;
+    if (replyPublicationRef.current?.scope === replyScope) return;
+    const parent = navigation.formData.get("parentPostId");
     replyPublicationRef.current = {
       topicId: topic.id,
+      scope: replyScope,
+      parentPostId: typeof parent === "string" && parent ? parent : null,
       existingPostIds: new Set(topic.posts.map((post) => post.id)),
     };
-  }, [navigation.state, navigation.formData, topic.id, topic.posts]);
+  }, [navigation.state, navigation.formData, replyScope, topic.id, topic.posts]);
 
   useEffect(() => {
     const pending = replyPublicationRef.current;
-    if (!pending || navigation.state !== "idle") return;
+    if (!pending) return;
+    if (navigation.state === "loading" && navigation.formData?.get("intent") !== "reply") {
+      // A later GET superseded the pending form; its anchor is not a reply receipt.
+      replyPublicationRef.current = null;
+      return;
+    }
+    if (navigation.state !== "idle") return;
     if (forumWriteError) {
       replyPublicationRef.current = null;
       return;
     }
-    if (pending.topicId !== topic.id || !location.hash.startsWith("#post-")) return;
+    if (pending.scope !== replyScope || pending.topicId !== topic.id || !location.hash.startsWith("#post-")) return;
     let postId: string;
     try {
       postId = decodeURIComponent(location.hash.slice("#post-".length));
     } catch {
       return;
     }
-    if (!postId || pending.existingPostIds.has(postId) || !topic.posts.some((post) => post.id === postId)) return;
-    setReplyTargetPostId(null);
+    const published = topic.posts.find((post) => post.id === postId && post.kind !== "hidden");
+    if (!postId || new URLSearchParams(location.search).get("post") !== postId
+      || pending.existingPostIds.has(postId) || !published
+      || published.kind === "hidden" || published.parentPostId !== pending.parentPostId
+      || (headerActorId !== null && published.authorId !== headerActorId)) return;
+    setReplyTarget(null);
     setQuoteSelectionErrorPostId(null);
     replyEditorRef.current?.cancelOperation();
     replyPublicationRef.current = null;
-  }, [forumWriteError, location.hash, navigation.state, topic.id, topic.posts]);
+  }, [forumWriteError, headerActorId, location.hash, location.search, navigation.formData, navigation.state, replyScope, topic.id, topic.posts]);
 
   // Legacy external links only have a fragment, which SSR never receives.
   // Rewrite only an off-window post. New links always carry an SSR query.
@@ -2696,7 +2716,9 @@ export function TopicView({
   }
 
   function targetReply(postId: string) {
-    setReplyTargetPostId(postId);
+    const ordinal = messageNumberById.get(postId);
+    if (ordinal === undefined) return;
+    setReplyTarget({ scope: replyScope, postId, ordinal });
     setQuoteSelectionErrorPostId(null);
     focusReplyForm();
   }
@@ -2704,15 +2726,16 @@ export function TopicView({
   function insertAttributedQuote(postId: string, content: string) {
     const source = topic.posts.find((post) => post.kind !== "hidden" && post.id === postId);
     const editor = replyEditorRef.current;
-    if (!source || source.kind === "hidden" || !editor) return;
+    const ordinal = messageNumberById.get(postId);
+    if (!source || source.kind === "hidden" || !editor || ordinal === undefined) return;
     const permalink = forumPostPath(locale, topic.id, postId);
     const quote = attributedQuoteMarkdown({
       author: source.authorName,
-      messageNumber: messageNumberById.get(postId)!,
+      messageNumber: ordinal,
       permalink,
       content,
     });
-    setReplyTargetPostId(postId);
+    setReplyTarget({ scope: replyScope, postId, ordinal });
     setQuoteSelectionErrorPostId(null);
     editor.insertText(quote);
     if (!replyComposerOpen) { replyNeedsFocusRef.current = true; setReplyComposerOpen(true); }
@@ -3354,12 +3377,14 @@ export function TopicView({
               // Capture intent before a fast 403 can skip the submitting render.
               replyPublicationRef.current = {
                 topicId: topic.id,
+                scope: replyScope,
+                parentPostId: activeReplyTarget?.postId ?? null,
                 existingPostIds: new Set(topic.posts.map(post => post.id)),
               };
             }}
           >
             <input type="hidden" name="intent" value="reply" />
-            {activeReplyTargetPostId && <input type="hidden" name="parentPostId" value={activeReplyTargetPostId} />}
+            {activeReplyTarget && <input type="hidden" name="parentPostId" value={activeReplyTarget.postId} />}
 
             <header className="forum-write-header">
               <div>
@@ -3369,13 +3394,13 @@ export function TopicView({
               <p>{t("replyHelp")}</p>
             </header>
 
-            {activeReplyTargetPostId && (
+            {activeReplyTarget && (
               <div className="reply-target-banner">
-                <span>{t("replyingToMessage", { number: messageNumberById.get(activeReplyTargetPostId)! })}</span>
+                <span>{t("replyingToMessage", { number: messageNumberById.get(activeReplyTarget.postId) ?? activeReplyTarget.ordinal })}</span>
                 <button
                   type="button"
                   onClick={() => {
-                    setReplyTargetPostId(null);
+                    setReplyTarget(null);
                     setQuoteSelectionErrorPostId(null);
                     replyEditorRef.current?.focus();
                   }}
@@ -3392,6 +3417,7 @@ export function TopicView({
               <div className="forum-write-field">
                 <label htmlFor="reply-body">{t("replyBodyLabel")}</label>
                 <MarkdownEditor
+                  key={replyScope}
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
@@ -3401,7 +3427,13 @@ export function TopicView({
                   publicationDisabled={!replyPublicationAllowed}
                   onPublicationReadyChange={setReplyReady}
                   actions={<>
-                    <button type="button" disabled={isReplySubmitting} onClick={() => {replyEditorRef.current?.cancelOperation();setReplyComposerOpen(false);}}>{t("postEditCancel")}</button>
+                    <button type="button" disabled={isReplySubmitting} onClick={() => {
+                      replyEditorRef.current?.cancelOperation();
+                      replyPublicationRef.current = null;
+                      setReplyTarget(null);
+                      setQuoteSelectionErrorPostId(null);
+                      setReplyComposerOpen(false);
+                    }}>{t("postEditCancel")}</button>
                     <button type="submit" disabled={isReplySubmitting || !replyReady || !replyPublicationAllowed}>
                       {t(isReplySubmitting ? "replySubmitting" : "replySubmit")}
                     </button>
