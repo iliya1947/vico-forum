@@ -10,11 +10,11 @@
 12	/:locale/sections/:sectionId	app/routes/section.tsx	BOOTSTRAP-OBSERVED	Guest:/en/sections/iskra-audit-section
 13	/:locale/topics/:topicId	app/routes/topic.tsx	FLOW-OBSERVED	Guest:/en/topics/iskra-audit-topic Видимая тема, ответ, close/reopen, hide/restore, выбор лучшего ответа и несовпадение UI Own; редактирование и остальные варианты отдельно.
 14	/:locale/topics/:topicId/complaints	app/routes/complaint-submit.ts	ACTION-OBSERVED	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW. Из обычной формы 400, затем правильное сохранение и чек; не все причины.
-15	/:locale/attention/complaints/settings	app/routes/complaint-priority-settings.tsx	OPEN	
-16	/:locale/attention/complaints/:caseId	app/routes/complaint-triage.tsx	OPEN	
+15	/:locale/attention/complaints/settings	app/routes/complaint-priority-settings.tsx	BOOTSTRAP-OBSERVED	Owner штатный экран веса причин, 200; сохранение отдельно.
+16	/:locale/attention/complaints/:caseId	app/routes/complaint-triage.tsx	BOOTSTRAP-OBSERVED	Открытое дело 200, то же после закрытия 404 по контракту.
 17	/:locale/attention/complaints/:caseId/activity	app/routes/complaint-activity.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 18	/:locale/attention/complaints/:caseId/review	app/routes/complaint-review.tsx	FLOW-OBSERVED	Штатное решение видит тот же проверяющий после чтения заново; одна фиктивная жалоба.
-19	/:locale/attention/complaints/:caseId/history	app/routes/complaint-history.tsx	OPEN	
+19	/:locale/attention/complaints/:caseId/history	app/routes/complaint-history.tsx	BOOTSTRAP-OBSERVED	До решения 404 (resolved-only); после решения 200, видима история.
 20	/:locale/complaints/:caseId/result	app/routes/complaint-result.tsx	FLOW-OBSERVED	Участник видит решение, подаёт апелляцию и видит начальный и перевёрнутый результаты после ответа.
 21	/:locale/attention/complaints/:caseId/appeals/:appealId	app/routes/complaint-appeal-review.tsx	FLOW-OBSERVED	Review видит аргумент, результат overturn сохраняется; переходы между разными appellant отдельно.
 22	/:locale/attention/complaints/:caseId/appeals/:appealId/context/:postId	app/routes/complaint-appeal-context.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
@@ -53,11 +53,11 @@
 55	/:locale/admin/users	app/routes/admin-users.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/users
 56	/:locale/admin/measures	app/routes/admin-measures.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/measures
 57	/:locale/admin/measures/:measureId	app/routes/admin-measure.tsx	FLOW-OBSERVED	Результат штатного создания синтетической меры; изменение и снятие отдельно.
-58	/:locale/admin/users/:userId	app/routes/admin-user.tsx	OPEN	
+58	/:locale/admin/users/:userId	app/routes/admin-user.tsx	BOOTSTRAP-OBSERVED	Старый админский URL ведёт на канонический профиль того же пользователя.
 59	/:locale/admin/forum	app/routes/admin-forum.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum
 60	/:locale/admin/forum/destinations	app/routes/admin-forum-destinations.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
 61	/:locale/admin/forum/topics/:topicId/move	app/routes/admin-topic-move.ts	ACTION-RESOURCE	Не прямое открытие экрана: доказательства через штатное действие/ресурс, см. REVIEW.
-62	/:locale/admin/forum/content	app/routes/admin-forum-content.tsx	OPEN	
+62	/:locale/admin/forum/content	app/routes/admin-forum-content.tsx	BOOTSTRAP-OBSERVED	Страница скрытого содержимого видима, 200; более глубокие операции отдельно.
 63	/:locale/admin/forum/categories/:categoryId	app/routes/admin-category.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum/categories/iskra-audit-category
 64	/:locale/admin/forum/sections/:sectionId	app/routes/admin-section.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum/sections/iskra-audit-section
 65	/:locale/admin/forum/topics/:topicId	app/routes/admin-topic.tsx	BOOTSTRAP-OBSERVED	Owner:/en/admin/forum/topics/iskra-audit-topic
@@ -79,9 +79,9 @@
 81	/:locale/super-admin/monitoring/administration	app/routes/super-admin-administration.tsx	BOOTSTRAP-OBSERVED	Owner:/en/super-admin/monitoring/administration
 82	/:locale/super-admin/monitoring/moderation	app/routes/super-admin-moderation.tsx	BOOTSTRAP-OBSERVED	Owner:/en/super-admin/monitoring/moderation
 83	/:locale/super-admin/monitoring/notifications	app/routes/super-admin-notifications.tsx	BOOTSTRAP-OBSERVED	Owner:/en/super-admin/monitoring/notifications
-84	/:locale/super-admin/monitoring/:area/:monitorKey/history	app/routes/super-admin-monitor-history.tsx	OPEN	
+84	/:locale/super-admin/monitoring/:area/:monitorKey/history	app/routes/super-admin-monitor-history.tsx	BOOTSTRAP-OBSERVED	Форум → Состояние History отвечает 200; scoped ранее подтвердил pin.
 85	/:locale/super-admin/events	app/routes/super-admin-events.tsx	BOOTSTRAP-OBSERVED	Owner:/en/super-admin/events
 86	/:locale/super-admin/infrastructure	app/routes/super-admin-infrastructure.tsx	BOOTSTRAP-OBSERVED	Owner:/en/super-admin/infrastructure
-87	/:locale/admin/authorization	app/routes/authorization-admin.tsx	OPEN	
+87	/:locale/admin/authorization	app/routes/authorization-admin.tsx	BOOTSTRAP-OBSERVED	Реальный экран «Authorization management», 200; отдельные формы ещё проверяются.
 88	/:locale/under-development	app/routes/under-development.tsx	BOOTSTRAP-OBSERVED	Guest:/en/under-development
 89	/:locale/*	app/routes/not-found.ts	FLOW-OBSERVED	Обычный неизвестный URL дал 404 на отображаемом экране.
