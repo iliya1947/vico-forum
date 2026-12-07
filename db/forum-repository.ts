@@ -33,6 +33,7 @@ import {
   forumPosts,
   forumReplyNotifications,
   forumSections,
+  forumSectionVisibleCounts,
   forumTags,
   forumTopicReadStates,
   forumTopicBookmarks,
@@ -1290,70 +1291,52 @@ export class DrizzleForumRepository {
 
   async readHomepage(): Promise<ForumHomepageCategorySummary[]> {
     return this.database.transaction(async (tx) => {
-    const categories = await tx
-      .select({
-        id: forumCategories.id,
-        name: forumCategories.name,
-        topicCount: sql<number>`count(distinct ${forumTopics.id})::int`,
-        messageCount: sql<number>`count(distinct ${forumPosts.id})::int`,
+      const rows = await tx.select({
+        categoryId: forumCategories.id,
+        categoryName: forumCategories.name,
+        sectionId: forumSections.id,
+        sectionName: forumSections.name,
+        // Keep the DTO's previous PostgreSQL int range; the persisted counters are bigint.
+        topicCount: sql<number | null>`${forumSectionVisibleCounts.visibleTopicCount}::int`,
+        messageCount: sql<number | null>`${forumSectionVisibleCounts.visiblePostCount}::int`,
       })
-      .from(forumCategories)
-      .leftJoin(forumSections, eq(forumSections.categoryId, forumCategories.id))
-      .leftJoin(forumTopics, and(eq(forumTopics.sectionId, forumSections.id), eq(forumTopics.isHidden, false)))
-      .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
-      .groupBy(forumCategories.id, forumCategories.name, forumCategories.createdAt)
-      .orderBy(
-        sql`case when ${forumCategories.id} = ${HELP_SOLUTIONS_CATEGORY_ID} then 0 else 1 end`,
-        asc(forumCategories.sortPosition),
-        sql`${forumCategories.id} collate "C"`,
-      );
+        .from(forumCategories)
+        .leftJoin(forumSections, eq(forumSections.categoryId, forumCategories.id))
+        .leftJoin(forumSectionVisibleCounts, eq(forumSectionVisibleCounts.sectionId, forumSections.id))
+        .orderBy(
+          sql`case when ${forumCategories.id} = ${HELP_SOLUTIONS_CATEGORY_ID} then 0 else 1 end`,
+          asc(forumCategories.sortPosition),
+          sql`${forumCategories.id} collate "C"`,
+          asc(forumSections.sortPosition),
+          sql`${forumSections.id} collate "C"`,
+        );
 
-    const sectionRows = await tx
-      .select({
-        categoryId: forumSections.categoryId,
-        id: forumSections.id,
-        name: forumSections.name,
-        topicCount: sql<number>`count(distinct ${forumTopics.id})::int`,
-        messageCount: sql<number>`count(distinct ${forumPosts.id})::int`,
-      })
-      .from(forumSections)
-      .leftJoin(forumTopics, and(eq(forumTopics.sectionId, forumSections.id), eq(forumTopics.isHidden, false)))
-      .leftJoin(forumPosts, and(eq(forumPosts.topicId, forumTopics.id), eq(forumPosts.isHidden, false)))
-      .where(ne(forumSections.id, HELP_SOLUTIONS_SERVICE_SECTION_ID))
-      .groupBy(
-        forumSections.id,
-        forumSections.categoryId,
-        forumSections.name,
-        forumSections.createdAt,
-      )
-      .orderBy(
-        asc(forumSections.categoryId),
-        asc(forumSections.sortPosition),
-        sql`${forumSections.id} collate "C"`,
-      );
-
-    const sectionsByCategory = new Map<string, ForumHomepageSectionSummary[]>();
-    for (const section of sectionRows) {
-      const sections = sectionsByCategory.get(section.categoryId) ?? [];
-      sections.push({
-        id: section.id,
-        name: section.name,
-        topicCount: section.topicCount,
-        messageCount: section.messageCount,
-      });
-      sectionsByCategory.set(section.categoryId, sections);
-    }
-
-    return categories.map((category) => {
-      const sections = sectionsByCategory.get(category.id) ?? [];
-      return {
-        ...category,
-        sectionCount: sections.length,
-        topicCount: category.topicCount,
-        messageCount: category.messageCount,
-        sections,
-      };
-    });
+      const categories = new Map<string, ForumHomepageCategorySummary>();
+      for (const row of rows) {
+        let category = categories.get(row.categoryId);
+        if (!category) {
+          category = { id: row.categoryId, name: row.categoryName, topicCount: 0, messageCount: 0,
+            sectionCount: 0, sections: [] };
+          categories.set(row.categoryId, category);
+        }
+        if (row.sectionId === null) continue; // Category with no sections.
+        if (row.sectionName === null || row.topicCount === null || row.messageCount === null)
+          throw new Error("homepage section counts missing");
+        category.topicCount += row.topicCount;
+        category.messageCount += row.messageCount;
+        if (category.topicCount > 2_147_483_647 || category.messageCount > 2_147_483_647)
+          throw new RangeError("homepage category count out of range");
+        // Help questions contribute to category totals, but the service section is not listed.
+        if (row.sectionId === HELP_SOLUTIONS_SERVICE_SECTION_ID) continue;
+        category.sections.push({
+          id: row.sectionId,
+          name: row.sectionName,
+          topicCount: row.topicCount,
+          messageCount: row.messageCount,
+        });
+        category.sectionCount += 1;
+      }
+      return [...categories.values()];
     }, { isolationLevel: "repeatable read", accessMode: "read only" });
   }
 

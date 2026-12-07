@@ -779,6 +779,31 @@ export const forumTopics = pgTable(
   ],
 );
 
+/** Trigger-owned exact counts, read-only to the web role. */
+export const forumSectionVisibleCounts = pgTable("forum_section_visible_counts", {
+  sectionId: text("section_id").primaryKey(),
+  visibleTopicCount: bigint("visible_topic_count", { mode: "bigint" }).notNull().default(sql`0`),
+  visiblePostCount: bigint("visible_post_count", { mode: "bigint" }).notNull().default(sql`0`),
+}, (table) => [
+  foreignKey({
+    name: "forum_section_visible_counts_section_fk",
+    columns: [table.sectionId], foreignColumns: [forumSections.id],
+  }).onDelete("cascade"),
+  check("forum_section_visible_counts_nonnegative", sql`${table.visibleTopicCount} >= 0 and ${table.visiblePostCount} >= 0`),
+]);
+
+/** Private trigger state includes visible posts of hidden topics, for exact restore. */
+export const forumTopicVisibleCounts = pgTable("forum_topic_visible_counts", {
+  topicId: text("topic_id").primaryKey(),
+  visiblePostCount: bigint("visible_post_count", { mode: "bigint" }).notNull().default(sql`0`),
+}, (table) => [
+  foreignKey({
+    name: "forum_topic_visible_counts_topic_fk",
+    columns: [table.topicId], foreignColumns: [forumTopics.id],
+  }).onDelete("cascade"),
+  check("forum_topic_visible_counts_nonnegative", sql`${table.visiblePostCount} >= 0`),
+]);
+
 export const forumTags = pgTable(
   "forum_tags",
   {

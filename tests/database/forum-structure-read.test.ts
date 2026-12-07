@@ -211,6 +211,37 @@ describe("F4-01 mandatory structure singleton",()=>{
 });
 
 describe("real PostgreSQL hierarchy snapshot races",()=>{
+ it("homepage totals follow normal topic and reply visibility changes",async()=>{
+  const repository=forum();
+  const counts=async()=> (await repository.readHomepage()).find(c=>c.id==="z");
+  const section=async()=> (await counts())?.sections.find(s=>s.id==="s000");
+  const expectCounts=async(topicCount:number,messageCount:number)=>{
+   expect(await counts()).toMatchObject({topicCount,messageCount});
+   expect(await section()).toMatchObject({topicCount,messageCount});
+  };
+  await expectCounts(1,1);
+  await repository.createPost({id:"homepage-reply",topicId:"t",authorId:"mover",parentPostId:"p",
+   bodyRevision:{id:"homepage-reply-body",originalContent:"Thanks for posting the guide.",sourceLocale:"en"}});
+  const changeTopic=(hidden:boolean,expectedVisibilityVersion:number)=>repository.setTopicVisibility(
+   {topicId:"t",actorId:"dual",hidden,expectedVisibilityVersion,expectedRevisionId:"tr",reason:"Review complete"});
+  const changePost=(hidden:boolean,expectedVisibilityVersion:number)=>repository.setPostVisibility(
+   {topicId:"t",postId:"homepage-reply",actorId:"dual",hidden,expectedVisibilityVersion,
+    expectedRevisionId:"homepage-reply-body",reason:"Review complete"});
+  try {
+   await expectCounts(1,2);
+   await changeTopic(true,0);
+   await expectCounts(0,0);
+   await changePost(true,0);
+   await expectCounts(0,0);
+   await changeTopic(false,1);
+   await expectCounts(1,1);
+   await changePost(false,1);
+   await expectCounts(1,2);
+  } finally {
+   await client.query("delete from forum_posts where id=$1",["homepage-reply"]);
+  }
+  await expectCounts(1,1);
+ });
  it("homepage keeps old parent, count and children together across committed reparent",async()=>{
   const gate=readBarrier(sql=>sql.includes('from "forum_categories"'));
   const pending=forum(gate.pool).readHomepage();await gate.ready;
