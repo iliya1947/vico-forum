@@ -155,12 +155,12 @@ app/auth/account-security-endpoints.server.ts	A	SOURCE-READ	Пакет исхо�
 app/auth/account-security-lifecycle.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
 app/auth/account-security-view.test.tsx	E	HOLD-TESTS	
 app/auth/account-security-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–82); стык/браузер отдельно; stages/REVIEW.md
-app/auth/account-security-wire.server.ts	A	OPEN	
+app/auth/account-security-wire.server.ts	A	SOURCE-READ	Полный исходный проход 1–74; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/auth/auth-client.test.ts	E	HOLD-TESTS	
 app/auth/auth-client.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–88); стык/браузер отдельно; stages/REVIEW.md
 app/auth/auth-controls.test.tsx	E	HOLD-TESTS	
 app/auth/auth-controls.tsx	A	SOURCE-READ	Пакет исходников 1–148; браузер и обратные зависимости отдельно; stages/REVIEW.md
-app/auth/auth-creation-evidence.ts	A	OPEN	
+app/auth/auth-creation-evidence.ts	A	SOURCE-READ	Полный исходный проход 1–152; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/auth/auth-mail-contract.server.ts	A	SOURCE-READ	Полный исходный проход 1–64; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail-templates.server.ts	A	SOURCE-READ	Полный исходный проход 1–41; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail-transports.server.ts	A	SOURCE-READ	Полный исходный проход 1–117; внешнее состояние и браузер отдельно; stages/REVIEW.md
@@ -188,8 +188,8 @@ app/auth/google-account-link.test.tsx	E	HOLD-TESTS
 app/auth/google-account-link.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
 app/auth/lifecycle-budget.server.ts	A	SOURCE-READ	Весь исходник 1–181; clean apply проверен для SQL, поведение и upgrade отдельно.
 app/auth/lifecycle-plugin.server.ts	A	OPEN	
-app/auth/lifecycle-state.server.ts	A	OPEN	
-app/auth/lifecycle-transaction.server.ts	A	OPEN	
+app/auth/lifecycle-state.server.ts	A	SOURCE-READ	Полный исходный проход 1–303; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/auth/lifecycle-transaction.server.ts	A	SOURCE-READ	Полный исходный проход 1–211; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/auth/lifecycle-transaction.test.ts	E	HOLD-TESTS	
 app/auth/own-session.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
 app/auth/registration-admission.ts	A	SOURCE-READ	Полный исходный проход 1–50; внешнее состояние и браузер отдельно; stages/REVIEW.md
@@ -200,10 +200,10 @@ app/auth/registration-oauth-endpoints.server.ts	A	SOURCE-READ	Полный ис�
 app/auth/request-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–102); стык/браузер отдельно; stages/REVIEW.md
 app/auth/session-context.test.ts	E	HOLD-TESTS	
 app/auth/session-context.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–64); стык/браузер отдельно; stages/REVIEW.md
-app/auth/session-deletion-evidence.ts	A	OPEN	
+app/auth/session-deletion-evidence.ts	A	SOURCE-READ	Полный исходный проход 1–211; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/auth/session-label.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
 app/auth/session-write-guard.ts	A	OPEN	
-app/auth/signup-verification-evidence.server.ts	A	OPEN	
+app/auth/signup-verification-evidence.server.ts	A	SOURCE-READ	Полный исходный проход 1–79; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/authorization/admin-view.test.tsx	E	HOLD-TESTS	
 app/authorization/admin-view.tsx	X	OPEN	
 app/authorization/catalog.ts	X	OPEN	
@@ -570,28 +570,28 @@ app/routes/settings-user.test.tsx	E	HOLD-TESTS
 app/routes/settings-user.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–197); стык/браузер отдельно; stages/REVIEW.md
 app/routes/settings.test.tsx	E	HOLD-TESTS	
 app/routes/settings.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–43); стык/браузер отдельно; stages/REVIEW.md
-app/routes/super-admin-accounts.tsx	M	OPEN	
-app/routes/super-admin-administration.tsx	M	OPEN	
+app/routes/super-admin-accounts.tsx	M	SOURCE-READ	Полный исходный проход 1–12; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-administration.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-background.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-background.tsx	M	OPEN	
+app/routes/super-admin-background.tsx	M	SOURCE-READ	Полный исходный проход 1–21; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-current.test.tsx	E	HOLD-TESTS	
 app/routes/super-admin-data.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-data.tsx	M	OPEN	
+app/routes/super-admin-data.tsx	M	SOURCE-READ	Полный исходный проход 1–15; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-events.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–36); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin-files.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-files.tsx	M	OPEN	
-app/routes/super-admin-forum.tsx	M	OPEN	
+app/routes/super-admin-files.tsx	M	SOURCE-READ	Полный исходный проход 1–19; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-forum.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-history-view.test.tsx	E	HOLD-TESTS	
-app/routes/super-admin-infrastructure.tsx	M	OPEN	
+app/routes/super-admin-infrastructure.tsx	M	SOURCE-READ	Полный исходный проход 1–21; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-integrations.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-integrations.tsx	M	OPEN	
+app/routes/super-admin-integrations.tsx	M	SOURCE-READ	Полный исходный проход 1–15; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-localization.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-localization.tsx	M	OPEN	
-app/routes/super-admin-moderation.tsx	M	OPEN	
+app/routes/super-admin-localization.tsx	M	SOURCE-READ	Полный исходный проход 1–20; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/routes/super-admin-moderation.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-monitor-history.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–59); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin-monitoring.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 app/routes/super-admin-native.test.ts	E	HOLD-TESTS	
-app/routes/super-admin-notifications.tsx	M	OPEN	
+app/routes/super-admin-notifications.tsx	M	SOURCE-READ	Полный исходный проход 1–10; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/routes/super-admin-sa02.test.ts	E	HOLD-TESTS	
 app/routes/super-admin-security.tsx	M	OPEN	
 app/routes/super-admin-system.test.tsx	E	HOLD-TESTS	
@@ -631,10 +631,10 @@ app/styles.css	X	OPEN
 app/super-admin/access-attempt.test.ts	E	HOLD-TESTS	
 app/super-admin/access.server.ts	M	OPEN	
 app/super-admin/area-navigation.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
-app/super-admin/current-loader.server.ts	M	OPEN	
-app/super-admin/current-route.tsx	M	OPEN	
+app/super-admin/current-loader.server.ts	M	SOURCE-READ	Полный исходный проход 1–24; наблюдаемый результат и отдельные интеграции см. REVIEW.
+app/super-admin/current-route.tsx	M	SOURCE-READ	Полный исходный проход 1–160; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/super-admin/data-current.test.tsx	E	HOLD-TESTS	
-app/super-admin/data-current.tsx	M	OPEN	
+app/super-admin/data-current.tsx	M	SOURCE-READ	Полный исходный проход 1–45; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/super-admin/data-labels.ts	M	OPEN	
 app/super-admin/file-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/file-current.tsx	M	OPEN	
@@ -646,10 +646,10 @@ app/super-admin/history-filters.tsx	M	SOURCE-READ	Полное чтение 1–
 app/super-admin/history-query-links.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/history-query.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/integration-current.test.tsx	E	HOLD-TESTS	
-app/super-admin/integration-current.tsx	M	OPEN	
+app/super-admin/integration-current.tsx	M	SOURCE-READ	Полный исходный проход 1–75; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/super-admin/integration-labels.ts	M	OPEN	
 app/super-admin/localization-current.test.tsx	E	HOLD-TESTS	
-app/super-admin/localization-current.tsx	M	OPEN	
+app/super-admin/localization-current.tsx	M	SOURCE-READ	Полный исходный проход 1–41; наблюдаемый результат и отдельные интеграции см. REVIEW.
 app/super-admin/localization-labels.ts	M	OPEN	
 app/super-admin/native-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/native-current.tsx	M	OPEN	
@@ -761,12 +761,12 @@ db/owner-account-history.ts	D	SOURCE-READ	Полное чтение 1–15; дл
 db/owner-account-lifecycle.ts	D	SOURCE-READ	Полное чтение 1–195. Обычные цепочки; браузер и область Anora отдельно.
 db/owner-attempt-telemetry.ts	D	OPEN	
 db/owner-auth-facts.ts	D	OPEN	
-db/owner-data-catalog.ts	D	OPEN	
-db/owner-data-monitoring.ts	D	OPEN	
-db/owner-file-monitoring.ts	D	OPEN	
-db/owner-integration-catalog.ts	D	OPEN	
-db/owner-integration-monitoring.ts	D	OPEN	
-db/owner-localization-monitoring.ts	D	OPEN	
+db/owner-data-catalog.ts	D	SOURCE-READ	Полный исходный проход 1–40; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-data-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–183; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-file-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–129; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-integration-catalog.ts	D	SOURCE-READ	Полный исходный проход 1–22; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-integration-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–137; наблюдаемый результат и отдельные интеграции см. REVIEW.
+db/owner-localization-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–266; наблюдаемый результат и отдельные интеграции см. REVIEW.
 db/owner-monitor-catalog.ts	D	SOURCE-READ	Полное чтение 1–57; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-monitor-observations.ts	D	SOURCE-READ	Прочитан полностью 1–16; конечный runtime и связи отражаются отдельно.
 db/owner-native-current.ts	D	OPEN	
@@ -783,7 +783,7 @@ db/owner-storage-observations.ts	D	SOURCE-READ	Пакет исходников, 
 db/owner-structure-history.ts	D	SOURCE-READ	Полное чтение 1–13; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-system-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–219); стык/браузер отдельно; stages/REVIEW.md
 db/owner-system-monitoring.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–193); стык/браузер отдельно; stages/REVIEW.md
-db/owner-task-monitoring.ts	D	OPEN	
+db/owner-task-monitoring.ts	D	SOURCE-READ	Полный исходный проход 1–104; наблюдаемый результат и отдельные интеграции см. REVIEW.
 db/owner-user-history.ts	D	OPEN	
 db/owner-user-profile.ts	D	OPEN	
 db/personal-notification-policy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–61); стык/браузер отдельно; stages/REVIEW.md
@@ -794,7 +794,7 @@ db/public-identity.test.ts	E	HOLD-TESTS
 db/public-identity.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–120); стык/браузер отдельно; stages/REVIEW.md
 db/registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–105); стык/браузер отдельно; stages/REVIEW.md
 db/sa04-settings-availability.test.ts	E	HOLD-TESTS	
-db/schema.ts	D	OPEN	
+db/schema.ts	D	SOURCE-READ	Полный исходный проход 1–2242; наблюдаемый результат и отдельные интеграции см. REVIEW.
 db/structure-browse.test.ts	E	HOLD-TESTS	
 db/structure-browse.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–50); стык/браузер отдельно; stages/REVIEW.md
 db/topic-move.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–131); стык/браузер отдельно; stages/REVIEW.md
