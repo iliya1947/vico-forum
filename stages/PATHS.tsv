@@ -106,7 +106,7 @@ app/admin/history.server.ts	M	OPEN
 app/admin/history.test.tsx	E	HOLD-TESTS	
 app/admin/history.tsx	M	OPEN	
 app/admin/message-quick-actions.test.tsx	E	HOLD-TESTS	
-app/admin/message-quick-actions.tsx	M	OPEN	
+app/admin/message-quick-actions.tsx	M	SOURCE-READ	Полное чтение 1–150; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/admin/overview.test.tsx	E	HOLD-TESTS	
 app/admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–39); стык/браузер отдельно; stages/REVIEW.md
 app/admin/quick-actions.test.tsx	E	HOLD-TESTS	
@@ -212,7 +212,7 @@ app/authorization/owner.test.ts	E	HOLD-TESTS
 app/authorization/owner.ts	X	OPEN	
 app/authorization/request-context.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–11); стык/браузер отдельно; stages/REVIEW.md
 app/authorization/user-controls.tsx	X	OPEN	
-app/complaints/appeal-context.ts	M	OPEN	
+app/complaints/appeal-context.ts	M	SOURCE-READ	Полное чтение 1–24; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/complaints/appeal-feedback.test.tsx	E	HOLD-TESTS	
 app/complaints/appeal-feedback.ts	M	OPEN	
 app/complaints/appeal-policy-view.test.ts	E	HOLD-TESTS	
@@ -225,24 +225,24 @@ app/complaints/history-view.tsx	M	SOURCE-READ	Пакет исходников, �
 app/complaints/page-query.test.ts	E	HOLD-TESTS	
 app/complaints/page-query.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–11); стык/браузер отдельно; stages/REVIEW.md
 app/complaints/priority-settings-view.test.tsx	E	HOLD-TESTS	
-app/complaints/priority-settings-view.tsx	M	OPEN	
+app/complaints/priority-settings-view.tsx	M	SOURCE-READ	Полное чтение 1–32; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/complaints/priority-settings.test.ts	E	HOLD-TESTS	
-app/complaints/queue-context.ts	M	OPEN	
-app/complaints/queue-contract.ts	M	OPEN	
+app/complaints/queue-context.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/queue-contract.ts	M	SOURCE-READ	Полное чтение 1–29; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/complaints/queue-http.test.ts	E	HOLD-TESTS	
 app/complaints/queue-presentation.server.ts	M	OPEN	
 app/complaints/queue-presentation.test.ts	E	HOLD-TESTS	
 app/complaints/queue-view.test.tsx	E	HOLD-TESTS	
 app/complaints/queue-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–102); стык/браузер отдельно; stages/REVIEW.md
-app/complaints/queue.server.ts	M	OPEN	
-app/complaints/request-context.ts	M	OPEN	
-app/complaints/response.ts	M	OPEN	
-app/complaints/review-context.ts	M	OPEN	
+app/complaints/queue.server.ts	M	SOURCE-READ	Полное чтение 1–61; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/request-context.ts	M	SOURCE-READ	Полное чтение 1–8; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/response.ts	M	SOURCE-READ	Полное чтение 1–4; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/complaints/review-context.ts	M	SOURCE-READ	Полное чтение 1–11; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/complaints/review-contract.ts	M	OPEN	
 app/complaints/review-http.test.ts	E	HOLD-TESTS	
 app/complaints/review-view.test.tsx	E	HOLD-TESTS	
 app/complaints/review-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–146); стык/браузер отдельно; stages/REVIEW.md
-app/complaints/review.server.ts	M	OPEN	
+app/complaints/review.server.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/complaints/sa04-n3-errors.test.ts	E	HOLD-TESTS	
 app/complaints/submission-form.test.tsx	E	HOLD-TESTS	
 app/complaints/submission-form.tsx	M	OPEN	
@@ -285,7 +285,7 @@ app/forum/editor-attachments.test.tsx	E	HOLD-TESTS
 app/forum/editor-attachments.tsx	C	SOURCE-READ	Пакет исходников 1–390; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/editor-document.test.ts	E	HOLD-TESTS	
 app/forum/editor-document.ts	C	SOURCE-READ	Пакет исходников 1–888; браузер и обратные зависимости отдельно; stages/REVIEW.md
-app/forum/editor-permission.server.ts	C	OPEN	
+app/forum/editor-permission.server.ts	C	SOURCE-READ	Полное чтение 1–45; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/forum/filters-view.test.tsx	E	HOLD-TESTS	
 app/forum/filters-view.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–154); стык/браузер отдельно; stages/REVIEW.md
 app/forum/homepage.test.tsx	E	HOLD-TESTS	
@@ -345,10 +345,10 @@ app/forum/visibility-actions.test.ts	E	HOLD-TESTS
 app/forum/visual-markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–661; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/write-actions.test.ts	E	HOLD-TESTS	
 app/i18next.d.ts	X	OPEN	
-app/localization/auth-mail-manual.ts	P	OPEN	
+app/localization/auth-mail-manual.ts	P	SOURCE-READ	Полное чтение 1–73; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/bundles.test.ts	E	HOLD-TESTS	
 app/localization/bundles.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–231); стык/браузер отдельно; stages/REVIEW.md
-app/localization/catalog.ts	P	OPEN	
+app/localization/catalog.ts	P	SOURCE-READ	Полное чтение 1–2117; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/cloudflare-m2m100-provider.test.ts	E	HOLD-TESTS	
 app/localization/cloudflare-m2m100-provider.ts	P	OPEN	
 app/localization/content-generation-action.server.test.ts	E	HOLD-TESTS	
@@ -389,9 +389,9 @@ app/localization/locale-navigation.tsx	P	SOURCE-READ	Пакет исходник
 app/localization/locale-rules.test.ts	E	HOLD-TESTS	
 app/localization/locale-rules.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–42); стык/браузер отдельно; stages/REVIEW.md
 app/localization/locale.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–63); стык/браузер отдельно; stages/REVIEW.md
-app/localization/manual-fingerprints.ts	P	OPEN	
+app/localization/manual-fingerprints.ts	P	SOURCE-READ	Полное чтение 1–1973; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/manual-packs.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–29); стык/браузер отдельно; stages/REVIEW.md
-app/localization/manual-values.ts	P	OPEN	
+app/localization/manual-values.ts	P	SOURCE-READ	Полное чтение 1–4001; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/persistent-registry.test.ts	E	HOLD-TESTS	
 app/localization/persistent-registry.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–220); стык/браузер отдельно; stages/REVIEW.md
 app/localization/persistent-sources.test.ts	E	HOLD-TESTS	
@@ -427,7 +427,7 @@ app/localization/translation-task-reconciliation.ts	P	OPEN
 app/localization/translation-tasks.test.ts	E	HOLD-TESTS	
 app/localization/translation-tasks.ts	P	OPEN	
 app/localization/translation-validation.test.ts	E	HOLD-TESTS	
-app/localization/translation-validation.ts	P	OPEN	
+app/localization/translation-validation.ts	P	SOURCE-READ	Полное чтение 1–178; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/ui-translation-service.test.ts	E	HOLD-TESTS	
 app/localization/ui-translation-service.ts	P	OPEN	
 app/markdown-syntax.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–103); стык/браузер отдельно; stages/REVIEW.md
@@ -469,7 +469,7 @@ app/routes/admin-forum-content.tsx	M	SOURCE-READ	Пакет исходников
 app/routes/admin-forum-create.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum-destinations.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-forum-hidden-attachment.test.ts	E	HOLD-TESTS	
-app/routes/admin-forum-hidden-attachment.ts	M	OPEN	
+app/routes/admin-forum-hidden-attachment.ts	M	SOURCE-READ	Полное чтение 1–49; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/admin-forum-inspect.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum-inspect.ts	M	OPEN	
 app/routes/admin-forum-legacy.test.ts	E	HOLD-TESTS	
@@ -500,7 +500,7 @@ app/routes/attention-admin-forum.test.ts	E	HOLD-TESTS
 app/routes/attention-appeals.test.ts	E	HOLD-TESTS	
 app/routes/attention-history.test.ts	E	HOLD-TESTS	
 app/routes/attention-security.test.ts	E	HOLD-TESTS	
-app/routes/attention.tsx	X	OPEN	
+app/routes/attention.tsx	X	SOURCE-READ	Полное чтение 1–281; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/auth-api.test.ts	E	HOLD-TESTS	
 app/routes/auth-api.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/routes/authorization-admin.test.ts	E	HOLD-TESTS	
@@ -508,20 +508,20 @@ app/routes/authorization-admin.tsx	A	OPEN
 app/routes/bookmarks.test.ts	E	HOLD-TESTS	
 app/routes/bookmarks.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–86); стык/браузер отдельно; stages/REVIEW.md
 app/routes/category.tsx	P	SOURCE-READ	Пакет исходников 1–222; браузер и обратные зависимости отдельно; stages/REVIEW.md
-app/routes/complaint-activity.ts	M	OPEN	
+app/routes/complaint-activity.ts	M	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/complaint-admin-restrictions.test.ts	E	HOLD-TESTS	
 app/routes/complaint-appeal-context.ts	M	OPEN	
-app/routes/complaint-appeal-evidence.ts	M	OPEN	
+app/routes/complaint-appeal-evidence.ts	M	SOURCE-READ	Полное чтение 1–26; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/complaint-appeal-review.test.ts	E	HOLD-TESTS	
 app/routes/complaint-appeal-review.tsx	M	SOURCE-READ	Пакет исходников 1–50; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/complaint-history-navigation.test.tsx	E	HOLD-TESTS	
 app/routes/complaint-history.test.ts	E	HOLD-TESTS	
 app/routes/complaint-history.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–18); стык/браузер отдельно; stages/REVIEW.md
-app/routes/complaint-priority-settings.tsx	M	OPEN	
+app/routes/complaint-priority-settings.tsx	M	SOURCE-READ	Полное чтение 1–35; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/complaint-result.test.ts	E	HOLD-TESTS	
 app/routes/complaint-result.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–81); стык/браузер отдельно; stages/REVIEW.md
 app/routes/complaint-review-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
-app/routes/complaint-review-evidence.ts	M	OPEN	
+app/routes/complaint-review-evidence.ts	M	SOURCE-READ	Полное чтение 1–30; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/complaint-review.tsx	M	SOURCE-READ	Пакет исходников 1–72; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/complaint-submit.test.ts	E	HOLD-TESTS	
 app/routes/complaint-submit.ts	M	OPEN	
@@ -639,10 +639,10 @@ app/super-admin/data-labels.ts	M	OPEN
 app/super-admin/file-current.test.tsx	E	HOLD-TESTS	
 app/super-admin/file-current.tsx	M	OPEN	
 app/super-admin/file-labels.ts	M	OPEN	
-app/super-admin/history-entry.tsx	M	OPEN	
+app/super-admin/history-entry.tsx	M	SOURCE-READ	Полное чтение 1–229; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/super-admin/history-filter-types.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
-app/super-admin/history-filters.server.ts	M	OPEN	
-app/super-admin/history-filters.tsx	M	OPEN	
+app/super-admin/history-filters.server.ts	M	SOURCE-READ	Полное чтение 1–16; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+app/super-admin/history-filters.tsx	M	SOURCE-READ	Полное чтение 1–39; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/super-admin/history-query-links.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/history-query.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–33); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/integration-current.test.tsx	E	HOLD-TESTS	
@@ -656,7 +656,7 @@ app/super-admin/native-current.tsx	M	OPEN
 app/super-admin/native-labels.ts	M	OPEN	
 app/super-admin/native-loader.server.ts	M	OPEN	
 app/super-admin/overview.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–81); стык/браузер отдельно; stages/REVIEW.md
-app/super-admin/owner-snapshot.ts	M	OPEN	
+app/super-admin/owner-snapshot.ts	M	SOURCE-READ	Полное чтение 1–18; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/super-admin/paths.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–28); стык/браузер отдельно; stages/REVIEW.md
 app/super-admin/request-context.test.ts	E	HOLD-TESTS	
 app/super-admin/request-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
@@ -685,8 +685,8 @@ db/authorization-service.ts	D	OPEN
 db/complaint-appeal-policy.test.ts	E	HOLD-TESTS	
 db/complaint-appeal-policy.ts	D	OPEN	
 db/complaint-appeal-read.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
-db/complaint-history-read.ts	D	OPEN	
-db/complaint-queue-read.ts	D	OPEN	
+db/complaint-history-read.ts	D	SOURCE-READ	Полное чтение 1–75; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+db/complaint-queue-read.ts	D	SOURCE-READ	Полное чтение 1–42; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/complaint-review-read.ts	D	OPEN	
 db/complaints-domain.ts	D	OPEN	
 db/complaints-repository.ts	D	OPEN	
@@ -701,7 +701,7 @@ db/content-translation-store.ts	D	SOURCE-READ	Пакет исходников, �
 db/editor-draft-context.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–30); стык/браузер отдельно; stages/REVIEW.md
 db/forum-attachment-cleanup.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–254); стык/браузер отдельно; stages/REVIEW.md
 db/forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–382); стык/браузер отдельно; stages/REVIEW.md
-db/forum-history.ts	D	OPEN	
+db/forum-history.ts	D	SOURCE-READ	Полное чтение 1–47; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/forum-identifiers.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
 db/forum-notifications.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
 db/forum-repository.ts	D	OPEN	
@@ -719,7 +719,7 @@ db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, ве�
 db/hyperdrive-authorization.test.ts	E	HOLD-TESTS	
 db/hyperdrive-authorization.ts	D	OPEN	
 db/hyperdrive-complaint-appeal.ts	D	OPEN	
-db/hyperdrive-complaint-queue.ts	D	OPEN	
+db/hyperdrive-complaint-queue.ts	D	SOURCE-READ	Полное чтение 1–33; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/hyperdrive-complaint-review.ts	D	OPEN	
 db/hyperdrive-complaints.ts	D	OPEN	
 db/hyperdrive-content-generation-admission.ts	D	OPEN	
@@ -742,7 +742,7 @@ db/hyperdrive-owner-localization.test.ts	E	HOLD-TESTS
 db/hyperdrive-owner-localization.ts	D	OPEN	
 db/hyperdrive-owner-overview.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-owner-profile.ts	D	OPEN	
-db/hyperdrive-owner-system.ts	D	OPEN	
+db/hyperdrive-owner-system.ts	D	SOURCE-READ	Полное чтение 1–67; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/hyperdrive-private-visibility-queue.ts	D	OPEN	
 db/hyperdrive-registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–39); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-registry.test.ts	E	HOLD-TESTS	
@@ -757,7 +757,7 @@ db/hyperdrive-user-privacy.test.ts	E	HOLD-TESTS
 db/hyperdrive-user-privacy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–59); стык/браузер отдельно; stages/REVIEW.md
 db/locale-repository.test.ts	E	HOLD-TESTS	
 db/locale-repository.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–159); стык/браузер отдельно; stages/REVIEW.md
-db/owner-account-history.ts	D	OPEN	
+db/owner-account-history.ts	D	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-account-lifecycle.ts	D	OPEN	
 db/owner-attempt-telemetry.ts	D	OPEN	
 db/owner-auth-facts.ts	D	OPEN	
@@ -767,10 +767,10 @@ db/owner-file-monitoring.ts	D	OPEN
 db/owner-integration-catalog.ts	D	OPEN	
 db/owner-integration-monitoring.ts	D	OPEN	
 db/owner-localization-monitoring.ts	D	OPEN	
-db/owner-monitor-catalog.ts	D	OPEN	
+db/owner-monitor-catalog.ts	D	SOURCE-READ	Полное чтение 1–57; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-monitor-observations.ts	D	OPEN	
 db/owner-native-current.ts	D	OPEN	
-db/owner-native-history.ts	D	OPEN	
+db/owner-native-history.ts	D	SOURCE-READ	Полное чтение 1–86; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-operational-facts.ts	D	OPEN	
 db/owner-overview-catalog.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
 db/owner-overview-monitoring.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–191); стык/браузер отдельно; stages/REVIEW.md
@@ -780,7 +780,7 @@ db/owner-sa02-catalog.ts	D	OPEN
 db/owner-sa02-current.ts	D	OPEN	
 db/owner-sa02-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–447); стык/браузер отдельно; stages/REVIEW.md
 db/owner-storage-observations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
-db/owner-structure-history.ts	D	OPEN	
+db/owner-structure-history.ts	D	SOURCE-READ	Полное чтение 1–13; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/owner-system-history.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–219); стык/браузер отдельно; stages/REVIEW.md
 db/owner-system-monitoring.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–193); стык/браузер отдельно; stages/REVIEW.md
 db/owner-task-monitoring.ts	D	OPEN	
@@ -901,18 +901,18 @@ drizzle/0021_forum_tags.sql	D	SOURCE-READ	Пакет исходников, ве�
 drizzle/0022_forum_reply_relationships.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–7); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0023_forum_topic_read_states.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–13); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0024_forum_reply_notifications.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–23); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0025_forum_topic_pins.sql	D	OPEN	
+drizzle/0025_forum_topic_pins.sql	D	SOURCE-READ	Полное чтение 1–28; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 drizzle/0026_best_answer_independent_from_solved.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–1); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0027_help_solutions_foundation.sql	D	OPEN	
-drizzle/0028_help_solution_moderation.sql	D	OPEN	
-drizzle/0029_help_question_needs_details.sql	D	OPEN	
-drizzle/0030_help_duplicate_workflow.sql	D	OPEN	
-drizzle/0031_help_user_moderation_signals.sql	D	OPEN	
-drizzle/0032_forum_profiles.sql	D	OPEN	
-drizzle/0033_forum_online_presence.sql	D	OPEN	
+drizzle/0027_help_solutions_foundation.sql	D	SOURCE-READ	Полное чтение 1–5; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0028_help_solution_moderation.sql	D	SOURCE-READ	Полное чтение 1–35; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0029_help_question_needs_details.sql	D	SOURCE-READ	Полное чтение 1–1; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0030_help_duplicate_workflow.sql	D	SOURCE-READ	Полное чтение 1–94; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0031_help_user_moderation_signals.sql	D	SOURCE-READ	Полное чтение 1–102; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0032_forum_profiles.sql	D	SOURCE-READ	Полное чтение 1–12; для каталогов структура/отпечатки, не все переводы; runtime отдельно
+drizzle/0033_forum_online_presence.sql	D	SOURCE-READ	Полное чтение 1–8; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 drizzle/0034_forum_editor_drafts.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0035_forum_attachments_foundation.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–44); стык/браузер отдельно; stages/REVIEW.md
-drizzle/0036_forum_attachment_security_events.sql	D	OPEN	
+drizzle/0036_forum_attachment_security_events.sql	D	SOURCE-READ	Полное чтение 1–18; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 drizzle/0037_forum_attachment_draft_generations.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0038_forum_attachment_cleanup_claims.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–49); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0039_forum_publication_receipts.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–16); стык/браузер отдельно; stages/REVIEW.md
