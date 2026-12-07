@@ -1,6 +1,6 @@
 Путь	Первичная группа	Статус	Доказательство / связь с требованием или сценарием
 .env.example	X	SOURCE-READ	Прочитан полностью 1–14; конечный runtime и связи отражаются отдельно.
-.github/production-schema-manifest.json	X	OPEN	
+.github/production-schema-manifest.json	X	STRUCTURE-CHECK	Механически разобраны все объекты; без утверждения о внешней БД.
 .github/runtime-migration-evidence.json	X	SOURCE-READ	Полный исходный проход 1–7; внешнее состояние и браузер отдельно; stages/REVIEW.md
 .github/scripts/bootstrap-production-web-credential.mjs	X	OPEN	
 .github/scripts/bootstrap-production-web-credential.test.mjs	E	HOLD-TESTS	
@@ -12,7 +12,7 @@
 .github/scripts/production-migration-contract.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-privileges.mjs	X	OPEN	
 .github/scripts/production-privileges.test.mjs	E	HOLD-TESTS	
-.github/scripts/production-schema-manifest.mjs	X	OPEN	
+.github/scripts/production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–330. Обычные цепочки; браузер и область Anora отдельно.
 .github/scripts/production-schema-manifest.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-web-credential-bootstrap-workflow.test.mjs	E	HOLD-TESTS	
 .github/scripts/production-web-credential-diagnostic-workflows.test.mjs	E	HOLD-TESTS	
@@ -36,7 +36,7 @@
 .github/scripts/verify-production-migration-identity.test.mjs	E	HOLD-TESTS	
 .github/scripts/verify-production-migration.mjs	X	OPEN	
 .github/scripts/verify-production-runtime-privileges.mjs	X	OPEN	
-.github/scripts/verify-production-schema-manifest.mjs	X	OPEN	
+.github/scripts/verify-production-schema-manifest.mjs	X	SOURCE-READ	Полное чтение 1–34. Обычные цепочки; браузер и область Anora отдельно.
 .github/scripts/verify-recovery-v2-validation-run.mjs	X	OPEN	
 .github/scripts/verify-recovery-v2-validation-run.test.mjs	E	HOLD-TESTS	
 .github/scripts/verify-runtime-migration-evidence.mjs	X	SOURCE-READ	Полный исходный проход 1–39; внешнее состояние и браузер отдельно; stages/REVIEW.md
@@ -82,12 +82,12 @@
 .github/workflows/ui-preview-pages.yml	D	OPEN	
 .gitignore	X	SOURCE-READ	Прочитан полностью 1–19; конечный runtime и связи отражаются отдельно.
 .node-version	X	SOURCE-READ	Прочитан полностью 1–2; конечный runtime и связи отражаются отдельно.
-AGENTS.md	X	OPEN	
+AGENTS.md	X	SOURCE-READ	Полное чтение 1–114. Обычные цепочки; браузер и область Anora отдельно.
 AGENT_LOGIC_ERRORS.md	X	OPEN	
 PROJECT.md	X	SOURCE-READ	Прочитан полностью (1–308); критерии и исполнения сопоставляются отдельно
 PROJECT_STATE.md	X	OPEN	
 README.md	X	SOURCE-READ	Прочитан полностью 1–51; конечный runtime и связи отражаются отдельно.
-ROADMAP.md	X	OPEN	
+ROADMAP.md	X	SOURCE-READ	Полное чтение 1–550. Обычные цепочки; браузер и область Anora отдельно.
 SCAFFOLD_PLAN.md	X	OPEN	
 SERVICE_PR_RULES.md	X	OPEN	
 SERVICE_PR_STRUCTURE.md	X	OPEN	
@@ -114,7 +114,7 @@ app/admin/quick-actions.tsx	M	SOURCE-READ	Прочитан полностью 1�
 app/admin/shell-preferences.test.tsx	E	HOLD-TESTS	
 app/admin/shell.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–62); стык/браузер отдельно; stages/REVIEW.md
 app/admin/structure-access.test.ts	E	HOLD-TESTS	
-app/admin/structure-actions.server.ts	M	OPEN	
+app/admin/structure-actions.server.ts	M	SOURCE-READ	Полное чтение 1–136. Обычные цепочки; браузер и область Anora отдельно.
 app/admin/structure-forms.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–156); стык/браузер отдельно; stages/REVIEW.md
 app/admin/structure-history.test.tsx	E	HOLD-TESTS	
 app/admin/structure-history.tsx	M	SOURCE-READ	Прочитан полностью 1–38; конечный runtime и связи отражаются отдельно.
@@ -128,15 +128,15 @@ app/admin/topic.tsx	M	SOURCE-READ	Пакет исходников, весь фа
 app/admin/user-measure-restrictions.test.ts	E	HOLD-TESTS	
 app/admin/user-measure-restrictions.ts	M	OPEN	
 app/admin/users-authorization.test.tsx	E	HOLD-TESTS	
-app/admin/users-paths.ts	M	OPEN	
-app/admin/users.server.ts	M	OPEN	
+app/admin/users-paths.ts	M	SOURCE-READ	Полное чтение 1–15. Обычные цепочки; браузер и область Anora отдельно.
+app/admin/users.server.ts	M	SOURCE-READ	Полное чтение 1–24. Обычные цепочки; браузер и область Anora отдельно.
 app/admin/users.test.tsx	E	HOLD-TESTS	
-app/admin/users.tsx	M	OPEN	
+app/admin/users.tsx	M	SOURCE-READ	Полное чтение 1–61. Обычные цепочки; браузер и область Anora отдельно.
 app/admin/visibility-conflict.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-denial.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-hide-form.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-hide-form.tsx	M	SOURCE-READ	Полный исходный проход 1–102; внешнее состояние и браузер отдельно; stages/REVIEW.md
-app/admin/visibility-inspector.tsx	M	OPEN	
+app/admin/visibility-inspector.tsx	M	SOURCE-READ	Полное чтение 1–101. Обычные цепочки; браузер и область Anora отдельно.
 app/admin/visibility-late-response.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-pending.test.tsx	E	HOLD-TESTS	
 app/admin/visibility-queue-path.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–116); стык/браузер отдельно; stages/REVIEW.md
@@ -149,8 +149,8 @@ app/administrative-routing/addresses.test.ts	E	HOLD-TESTS
 app/administrative-routing/addresses.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–111); стык/браузер отдельно; stages/REVIEW.md
 app/administrative-routing/provider.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/administrative-routing/request-context.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–9); стык/браузер отдельно; stages/REVIEW.md
-app/assets/vico-forum-logo-dark.webp	P	OPEN	
-app/assets/vico-forum-logo-light.webp	P	OPEN	
+app/assets/vico-forum-logo-dark.webp	P	STRUCTURE-CHECK	Проверены полный двоичный контейнер, формат и 200×103; см. REVIEW.
+app/assets/vico-forum-logo-light.webp	P	STRUCTURE-CHECK	Проверены полный двоичный контейнер, формат и 200×103; см. REVIEW.
 app/auth/account-security-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–89); стык/браузер отдельно; stages/REVIEW.md
 app/auth/account-security-lifecycle.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–135); стык/браузер отдельно; stages/REVIEW.md
 app/auth/account-security-view.test.tsx	E	HOLD-TESTS	
@@ -219,7 +219,7 @@ app/complaints/appeal-policy-view.test.ts	E	HOLD-TESTS
 app/complaints/appeal-review-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–112); стык/браузер отдельно; stages/REVIEW.md
 app/complaints/appeal.server.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
 app/complaints/complaint-timezone-hydration.test.tsx	E	HOLD-TESTS	
-app/complaints/connected-lifecycle.dbtest.tsx	M	OPEN	
+app/complaints/connected-lifecycle.dbtest.tsx	E	HOLD-TESTS	Распознано по имени, содержимое не использовалось.
 app/complaints/history-view.test.tsx	E	HOLD-TESTS	
 app/complaints/history-view.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–74); стык/браузер отдельно; stages/REVIEW.md
 app/complaints/page-query.test.ts	E	HOLD-TESTS	
@@ -251,7 +251,7 @@ app/entry.server.tsx	X	SOURCE-READ	Пакет исходников, весь ф�
 app/forum/actions-attachment-publication.test.ts	E	HOLD-TESTS	
 app/forum/actions.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–801); стык/браузер отдельно; stages/REVIEW.md
 app/forum/attachment-container-validation.test.ts	E	HOLD-TESTS	
-app/forum/attachment-container-validation.ts	C	OPEN	
+app/forum/attachment-container-validation.ts	C	SOURCE-READ	Полное чтение 1–438. Обычные цепочки; браузер и область Anora отдельно.
 app/forum/attachment-operation.test.tsx	E	HOLD-TESTS	
 app/forum/attachment-presentation.css	C	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 app/forum/attachment-presentation.test.tsx	E	HOLD-TESTS	
@@ -261,11 +261,11 @@ app/forum/attachment-r2.ts	C	SOURCE-READ	Прочитан полностью (1�
 app/forum/attachment-request-context.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
 app/forum/attachment-storage-protocol.ts	C	SOURCE-READ	Прочитан полностью (1–7); критерии и исполнения сопоставляются отдельно
 app/forum/attachment-structural-validation.test.ts	E	HOLD-TESTS	
-app/forum/attachment-structural-validation.ts	C	OPEN	
+app/forum/attachment-structural-validation.ts	C	SOURCE-READ	Полное чтение 1–337. Обычные цепочки; браузер и область Anora отдельно.
 app/forum/attachment-validation.test.ts	E	HOLD-TESTS	
-app/forum/attachment-validation.ts	C	OPEN	
+app/forum/attachment-validation.ts	C	SOURCE-READ	Полное чтение 1–211. Обычные цепочки; браузер и область Anora отдельно.
 app/forum/attachment-zip-validation.test.ts	E	HOLD-TESTS	
-app/forum/attachment-zip-validation.ts	C	OPEN	
+app/forum/attachment-zip-validation.ts	C	SOURCE-READ	Полное чтение 1–524. Обычные цепочки; браузер и область Anora отдельно.
 app/forum/attachment-zip.test-fixtures.ts	E	HOLD-TESTS	Отложенный тестовый материал; содержимое не использовалось.
 app/forum/avatar.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 app/forum/bookmarks-view.test.tsx	E	HOLD-TESTS	
@@ -344,13 +344,13 @@ app/forum/visibility-actions.server.ts	C	SOURCE-READ	Полный исходны
 app/forum/visibility-actions.test.ts	E	HOLD-TESTS	
 app/forum/visual-markdown-editor.tsx	C	SOURCE-READ	Пакет исходников 1–661; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/forum/write-actions.test.ts	E	HOLD-TESTS	
-app/i18next.d.ts	X	OPEN	
+app/i18next.d.ts	X	SOURCE-READ	Полное чтение 1–10. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/auth-mail-manual.ts	P	SOURCE-READ	Полное чтение 1–73; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/bundles.test.ts	E	HOLD-TESTS	
 app/localization/bundles.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–231); стык/браузер отдельно; stages/REVIEW.md
 app/localization/catalog.ts	P	SOURCE-READ	Полное чтение 1–2117; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/cloudflare-m2m100-provider.test.ts	E	HOLD-TESTS	
-app/localization/cloudflare-m2m100-provider.ts	P	OPEN	
+app/localization/cloudflare-m2m100-provider.ts	P	SOURCE-READ	Полное чтение 1–236. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/content-generation-action.server.test.ts	E	HOLD-TESTS	
 app/localization/content-generation-action.server.ts	P	SOURCE-READ	Прочитан полностью 1–244; конечный runtime и связи отражаются отдельно.
 app/localization/content-generation-policy.ts	P	SOURCE-READ	Полный исходный проход 1–2; внешнее состояние и браузер отдельно; stages/REVIEW.md
@@ -367,7 +367,7 @@ app/localization/content-post-body-planning.ts	P	SOURCE-READ	Прочитан п
 app/localization/content-post-body-publication.ts	P	SOURCE-READ	Прочитан полностью 1–109; конечный runtime и связи отражаются отдельно.
 app/localization/content-post-body-task-consumer.ts	P	SOURCE-READ	Прочитан полностью 1–243; конечный runtime и связи отражаются отдельно.
 app/localization/content-provider-allowance.test.ts	E	HOLD-TESTS	
-app/localization/content-provider-allowance.ts	P	OPEN	
+app/localization/content-provider-allowance.ts	P	SOURCE-READ	Полное чтение 1–549. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/content-request-budget.server.test.ts	E	HOLD-TESTS	
 app/localization/content-request-budget.server.ts	P	SOURCE-READ	Прочитан полностью 1–339; конечный runtime и связи отражаются отдельно.
 app/localization/content-source-locale.test.ts	E	HOLD-TESTS	
@@ -410,26 +410,26 @@ app/localization/sources.ts	P	SOURCE-READ	Пакет исходников, ве�
 app/localization/tinyld-source-locale-detector.test.ts	E	HOLD-TESTS	
 app/localization/tinyld-source-locale-detector.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–187); стык/браузер отдельно; stages/REVIEW.md
 app/localization/translation-execution.test.ts	E	HOLD-TESTS	
-app/localization/translation-execution.ts	P	OPEN	
+app/localization/translation-execution.ts	P	SOURCE-READ	Полное чтение 1–182. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/translation-failures.ts	P	SOURCE-READ	Полный исходный проход 1–33; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/translation-provider-data-policy.test.ts	E	HOLD-TESTS	
 app/localization/translation-provider-data-policy.ts	P	SOURCE-READ	Полный исходный проход 1–95; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/translation-provider.test.ts	E	HOLD-TESTS	
 app/localization/translation-provider.ts	P	SOURCE-READ	Полный исходный проход 1–217; внешнее состояние и браузер отдельно; stages/REVIEW.md
 app/localization/translation-publication.test.ts	E	HOLD-TESTS	
-app/localization/translation-publication.ts	P	OPEN	
+app/localization/translation-publication.ts	P	SOURCE-READ	Полное чтение 1–66. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/translation-task-consumer.test.ts	E	HOLD-TESTS	
-app/localization/translation-task-consumer.ts	P	OPEN	
+app/localization/translation-task-consumer.ts	P	SOURCE-READ	Полное чтение 1–170. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/translation-task-dispatch.test.ts	E	HOLD-TESTS	
-app/localization/translation-task-dispatch.ts	P	OPEN	
+app/localization/translation-task-dispatch.ts	P	SOURCE-READ	Полное чтение 1–65. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/translation-task-reconciliation.test.ts	E	HOLD-TESTS	
-app/localization/translation-task-reconciliation.ts	P	OPEN	
+app/localization/translation-task-reconciliation.ts	P	SOURCE-READ	Полное чтение 1–158. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/translation-tasks.test.ts	E	HOLD-TESTS	
-app/localization/translation-tasks.ts	P	OPEN	
+app/localization/translation-tasks.ts	P	SOURCE-READ	Полное чтение 1–373. Обычные цепочки; браузер и область Anora отдельно.
 app/localization/translation-validation.test.ts	E	HOLD-TESTS	
 app/localization/translation-validation.ts	P	SOURCE-READ	Полное чтение 1–178; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/localization/ui-translation-service.test.ts	E	HOLD-TESTS	
-app/localization/ui-translation-service.ts	P	OPEN	
+app/localization/ui-translation-service.ts	P	SOURCE-READ	Полное чтение 1–186. Обычные цепочки; браузер и область Anora отдельно.
 app/markdown-syntax.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–103); стык/браузер отдельно; stages/REVIEW.md
 app/measures/paths.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–8); стык/браузер отдельно; stages/REVIEW.md
 app/measures/presentation.server.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–20); стык/браузер отдельно; stages/REVIEW.md
@@ -450,14 +450,14 @@ app/observability/operational-facts.test.ts	E	HOLD-TESTS
 app/observability/operational-facts.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–158); стык/браузер отдельно; stages/REVIEW.md
 app/observability/storage-observations.test.ts	E	HOLD-TESTS	
 app/observability/storage-observations.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–76); стык/браузер отдельно; stages/REVIEW.md
-app/profile/admission.server.ts	A	OPEN	
-app/profile/authorization-view.tsx	A	OPEN	
+app/profile/admission.server.ts	A	SOURCE-READ	Полное чтение 1–23. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/authorization-view.tsx	A	SOURCE-READ	Полное чтение 1–41. Обычные цепочки; браузер и область Anora отдельно.
 app/profile/lifecycle-control.test.tsx	E	HOLD-TESTS	
-app/profile/lifecycle-control.tsx	A	OPEN	
-app/profile/owner-view.tsx	A	OPEN	
+app/profile/lifecycle-control.tsx	A	SOURCE-READ	Полное чтение 1–121. Обычные цепочки; браузер и область Anora отдельно.
+app/profile/owner-view.tsx	A	SOURCE-READ	Полное чтение 1–103. Обычные цепочки; браузер и область Anora отдельно.
 app/profile/request-context.test.ts	E	HOLD-TESTS	
 app/profile/request-context.ts	A	SOURCE-READ	Прочитан полностью 1–33; конечный runtime и связи отражаются отдельно.
-app/profile/sections.server.ts	A	OPEN	
+app/profile/sections.server.ts	A	SOURCE-READ	Полное чтение 1–123. Обычные цепочки; браузер и область Anora отдельно.
 app/profile/sections.ts	A	SOURCE-READ	Прочитан полностью 1–25; конечный runtime и связи отражаются отдельно.
 app/root.tsx	X	SOURCE-READ	Пакет исходников 1–56; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–92); стык/браузер отдельно; stages/REVIEW.md
@@ -471,7 +471,7 @@ app/routes/admin-forum-destinations.ts	M	SOURCE-READ	Пакет исходник
 app/routes/admin-forum-hidden-attachment.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum-hidden-attachment.ts	M	SOURCE-READ	Полное чтение 1–49; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 app/routes/admin-forum-inspect.test.ts	E	HOLD-TESTS	
-app/routes/admin-forum-inspect.ts	M	OPEN	
+app/routes/admin-forum-inspect.ts	M	SOURCE-READ	Полное чтение 1–63. Обычные цепочки; браузер и область Anora отдельно.
 app/routes/admin-forum-legacy.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum.test.ts	E	HOLD-TESTS	
 app/routes/admin-forum.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
@@ -485,13 +485,13 @@ app/routes/admin-structure.test.ts	E	HOLD-TESTS
 app/routes/admin-topic-move.ts	M	SOURCE-READ	Пакет исходников, весь файл (1–25); стык/браузер отдельно; stages/REVIEW.md
 app/routes/admin-topic.test.ts	E	HOLD-TESTS	
 app/routes/admin-topic.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–129); стык/браузер отдельно; stages/REVIEW.md
-app/routes/admin-user.tsx	M	OPEN	
+app/routes/admin-user.tsx	M	SOURCE-READ	Полное чтение 1–26. Обычные цепочки; браузер и область Anora отдельно.
 app/routes/admin-users-access.test.ts	E	HOLD-TESTS	
 app/routes/admin-users.test.ts	E	HOLD-TESTS	
-app/routes/admin-users.tsx	M	OPEN	
+app/routes/admin-users.tsx	M	SOURCE-READ	Полное чтение 1–29. Обычные цепочки; браузер и область Anora отдельно.
 app/routes/admin.test.tsx	E	HOLD-TESTS	
 app/routes/admin.tsx	M	SOURCE-READ	Пакет исходников, весь файл (1–45); стык/браузер отдельно; stages/REVIEW.md
-app/routes/api.ts	X	OPEN	
+app/routes/api.ts	X	SOURCE-READ	Полное чтение 1–8. Обычные цепочки; браузер и область Anora отдельно.
 app/routes/attachment-download.test.ts	E	HOLD-TESTS	
 app/routes/attachment-download.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–98); стык/браузер отдельно; stages/REVIEW.md
 app/routes/attachment-upload.test.ts	E	HOLD-TESTS	
@@ -538,13 +538,13 @@ app/routes/locale-boundary.tsx	X	SOURCE-READ	Пакет исходников 1�
 app/routes/locale-negotiation.test.ts	E	HOLD-TESTS	
 app/routes/locale-negotiation.ts	X	SOURCE-READ	Пакет исходников 1–19; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/mentions.test.ts	E	HOLD-TESTS	
-app/routes/mentions.ts	X	OPEN	
+app/routes/mentions.ts	X	SOURCE-READ	Полное чтение 1–32. Обычные цепочки; браузер и область Anora отдельно.
 app/routes/not-found.test.ts	E	HOLD-TESTS	
 app/routes/not-found.ts	X	SOURCE-READ	Пакет исходников, весь файл (1–6); стык/браузер отдельно; stages/REVIEW.md
 app/routes/notifications.test.ts	E	HOLD-TESTS	
 app/routes/notifications.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–113); стык/браузер отдельно; stages/REVIEW.md
 app/routes/owner-deactivate.test.ts	E	HOLD-TESTS	
-app/routes/owner-deactivate.ts	X	OPEN	
+app/routes/owner-deactivate.ts	X	SOURCE-READ	Полное чтение 1–95. Обычные цепочки; браузер и область Anora отдельно.
 app/routes/personal-filter-actions.test.ts	E	HOLD-TESTS	
 app/routes/popular.tsx	X	SOURCE-READ	Пакет исходников 1–54; браузер и обратные зависимости отдельно; stages/REVIEW.md
 app/routes/post-edit.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–34); стык/браузер отдельно; stages/REVIEW.md
@@ -614,7 +614,7 @@ app/routes/user-measures.test.ts	E	HOLD-TESTS
 app/routes/verify-email.test.tsx	E	HOLD-TESTS	
 app/routes/verify-email.tsx	X	SOURCE-READ	Пакет исходников, весь файл (1–80); стык/браузер отдельно; stages/REVIEW.md
 app/server-logging.test.ts	E	HOLD-TESTS	
-app/server-logging.ts	X	OPEN	
+app/server-logging.ts	X	SOURCE-READ	Полное чтение 1–51. Обычные цепочки; браузер и область Anora отдельно.
 app/settings/administrator-preferences.test.tsx	E	HOLD-TESTS	
 app/settings/administrator-preferences.ts	A	SOURCE-READ	Прочитан полностью 1–179; конечный runtime и связи отражаются отдельно.
 app/settings/editor-preferences.test.ts	E	HOLD-TESTS	
@@ -674,10 +674,10 @@ app/ui-preview/preview-app.tsx	E	EXCLUDE-STANDALONE-PREVIEW
 app/ui-preview/preview-i18n.ts	E	EXCLUDE-STANDALONE-PREVIEW	
 app/ui-preview/preview.css	E	EXCLUDE-STANDALONE-PREVIEW	
 app/ui-preview/vite.config.ts	E	EXCLUDE-STANDALONE-PREVIEW	
-db/account-state.ts	D	OPEN	
+db/account-state.ts	D	SOURCE-READ	Полное чтение 1–199. Обычные цепочки; браузер и область Anora отдельно.
 db/admin-forum.ts	D	OPEN	
 db/admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–175; конечный runtime и связи отражаются отдельно.
-db/admin-users.ts	D	OPEN	
+db/admin-users.ts	D	SOURCE-READ	Полное чтение 1–85. Обычные цепочки; браузер и область Anora отдельно.
 db/attachment-draft-generation.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–65); стык/браузер отдельно; stages/REVIEW.md
 db/authorization-repository.test.ts	E	HOLD-TESTS	
 db/authorization-repository.ts	D	OPEN	
@@ -709,11 +709,11 @@ db/forum-service.test.ts	E	HOLD-TESTS
 db/forum-service.ts	D	SOURCE-READ	Прочитан полностью 1–578; конечный runtime и связи отражаются отдельно.
 db/forum-structure-reader.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–91); стык/браузер отдельно; stages/REVIEW.md
 db/forum-structure.test.ts	E	HOLD-TESTS	
-db/forum-structure.ts	D	OPEN	
-db/forum-write-policy.ts	D	OPEN	
+db/forum-structure.ts	D	SOURCE-READ	Полное чтение 1–303. Обычные цепочки; браузер и область Anora отдельно.
+db/forum-write-policy.ts	D	SOURCE-READ	Полное чтение 1–17. Обычные цепочки; браузер и область Anora отдельно.
 db/hyperdrive-admin-forum.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-admin-history.ts	D	SOURCE-READ	Прочитан полностью 1–17; конечный runtime и связи отражаются отдельно.
-db/hyperdrive-admin-users.ts	D	OPEN	
+db/hyperdrive-admin-users.ts	D	SOURCE-READ	Полное чтение 1–23. Обычные цепочки; браузер и область Anora отдельно.
 db/hyperdrive-attempt-telemetry.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–17); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-auth-facts.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–14); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-authorization.test.ts	E	HOLD-TESTS	
@@ -728,13 +728,13 @@ db/hyperdrive-content-generation-status.ts	D	OPEN
 db/hyperdrive-content-translations.test.ts	E	HOLD-TESTS	
 db/hyperdrive-content-translations.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–55); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–99); стык/браузер отдельно; stages/REVIEW.md
-db/hyperdrive-forum-structure-reader.ts	D	OPEN	
-db/hyperdrive-forum-structure-writer.ts	D	OPEN	
+db/hyperdrive-forum-structure-reader.ts	D	SOURCE-READ	Полное чтение 1–17. Обычные цепочки; браузер и область Anora отдельно.
+db/hyperdrive-forum-structure-writer.ts	D	SOURCE-READ	Полное чтение 1–29. Обычные цепочки; браузер и область Anora отдельно.
 db/hyperdrive-forum.test.ts	E	HOLD-TESTS	
 db/hyperdrive-forum.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–307); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-operational-recording.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–29); стык/браузер отдельно; stages/REVIEW.md
 db/hyperdrive-owner-account-lifecycle.test.ts	E	HOLD-TESTS	
-db/hyperdrive-owner-account-lifecycle.ts	D	OPEN	
+db/hyperdrive-owner-account-lifecycle.ts	D	SOURCE-READ	Полное чтение 1–43. Обычные цепочки; браузер и область Anora отдельно.
 db/hyperdrive-owner-data.ts	D	OPEN	
 db/hyperdrive-owner-files.ts	D	OPEN	
 db/hyperdrive-owner-integrations.ts	D	OPEN	
@@ -758,7 +758,7 @@ db/hyperdrive-user-privacy.ts	D	SOURCE-READ	Пакет исходников, в�
 db/locale-repository.test.ts	E	HOLD-TESTS	
 db/locale-repository.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–159); стык/браузер отдельно; stages/REVIEW.md
 db/owner-account-history.ts	D	SOURCE-READ	Полное чтение 1–15; для каталогов структура/отпечатки, не все переводы; runtime отдельно
-db/owner-account-lifecycle.ts	D	OPEN	
+db/owner-account-lifecycle.ts	D	SOURCE-READ	Полное чтение 1–195. Обычные цепочки; браузер и область Anora отдельно.
 db/owner-attempt-telemetry.ts	D	OPEN	
 db/owner-auth-facts.ts	D	OPEN	
 db/owner-data-catalog.ts	D	OPEN	
@@ -789,7 +789,7 @@ db/owner-user-profile.ts	D	OPEN
 db/personal-notification-policy.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–61); стык/браузер отдельно; stages/REVIEW.md
 db/postgres-deadlines.test.ts	E	HOLD-TESTS	
 db/postgres-deadlines.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–86); стык/браузер отдельно; stages/REVIEW.md
-db/private-visibility-queue.ts	D	OPEN	
+db/private-visibility-queue.ts	D	SOURCE-READ	Полное чтение 1–268. Обычные цепочки; браузер и область Anora отдельно.
 db/public-identity.test.ts	E	HOLD-TESTS	
 db/public-identity.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–120); стык/браузер отдельно; stages/REVIEW.md
 db/registration-settings.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–105); стык/браузер отдельно; stages/REVIEW.md
@@ -1035,7 +1035,7 @@ drizzle/meta/0076_snapshot.json	D	STRUCTURE-CHECK	Проверено целик�
 drizzle/meta/0077_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
 drizzle/meta/0078_snapshot.json	D	STRUCTURE-CHECK	Проверено целиком как generated JSON: полный парсинг, уникальные ключи и UUID, родитель, порядок, журнал, схема; сравнение конечной миграции в stages/REVIEW.md.
 drizzle/meta/_journal.json	D	SOURCE-READ	Пакет исходников, весь файл (1–559); стык/браузер отдельно; stages/REVIEW.md
-eslint.config.js	X	OPEN	
+eslint.config.js	X	SOURCE-READ	Полное чтение 1–16. Обычные цепочки; браузер и область Anora отдельно.
 package.json	D	OPEN	
 pnpm-lock.yaml	D	OPEN	
 pnpm-workspace.yaml	D	SOURCE-READ	Прочитан полностью 1–11; конечный runtime и связи отражаются отдельно.
