@@ -68,7 +68,6 @@ export interface MarkdownEditorProps {
   defaultPreviewOpen?: boolean;
   defaultAuthoringMode?: "simple" | "advanced";
   editorContextKey?: string;
-  clipboardTargetKey?: string | null;
   onAttachmentCancellationUnconfirmed?: () => void;
   editorLocale?: string;
   initialPublishedRevisionId?: string;
@@ -107,7 +106,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
       defaultPreviewOpen = false,
       defaultAuthoringMode = "simple",
       editorContextKey,
-      clipboardTargetKey,
       onAttachmentCancellationUnconfirmed,
       editorLocale,
       initialPublishedRevisionId,
@@ -204,7 +202,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     const [value, setValue] = useState(defaultValue);
     const editorScope = JSON.stringify([accountId, editorContextKey ?? null, editorLocale ?? null]);
     const previousScopeRef = useRef(editorScope);
-    const clipboardGenerationRef = useRef(0);
     useEffect(() => {
       if (previousScopeRef.current === editorScope) return;
       previousScopeRef.current = editorScope;
@@ -284,7 +281,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
 
     const hasPublishContent = value.trim().length > 0 || attachments.selectedAttachmentIds.length + attachments.retainedAttachmentIds.length > 0;
     function cancelEditing(afterPublication = false) {
-      clipboardGenerationRef.current++;
       if (afterPublication) attachments.reset();
       else void attachments.cancel().then(outcome => {
         if (outcome === "unconfirmed") onAttachmentCancellationUnconfirmed?.();
@@ -458,12 +454,6 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
     const [codeLanguage, setCodeLanguage] = useState("");
     const [mode, setMode] = useState<EditorMode>(defaultPreviewOpen ? "preview" : "write");
-    useLayoutEffect(() => {
-      // Invalidate on committed state changes and on unmount, not on moving the caret.
-      return () => { clipboardGenerationRef.current++; };
-    }, [value, editorScope, clipboardTargetKey, initialPublishedRevisionId, authoringMode,
-      mode, fullScreen, codeLanguage, disabled, publicationPending]);
-
     useEffect(() => {
       const selection = historyRef.current.current.selection;
       setMentionToken(accountId && editorLocale && mode === "write" && !disabled
@@ -639,17 +629,12 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
     }
 
     async function pasteFromClipboard(format: "plain" | "code") {
-      if (disabledRef.current || publicationPending || previousScopeRef.current !== editorScope
-        || historyRef.current.current.markdown !== value || authoringModeRef.current !== authoringMode) return;
-      const generation = ++clipboardGenerationRef.current;
-      const isCurrent = () => clipboardGenerationRef.current === generation
-        && !disabledRef.current && previousScopeRef.current === editorScope
-        && historyRef.current.current.markdown === value && authoringModeRef.current === authoringMode;
+      if (disabledRef.current) return;
       try {
         if (!navigator.clipboard?.readText) throw new Error("Clipboard unsupported");
         const text = await navigator.clipboard.readText();
-        if (!isCurrent()) return;
-        // A caret/selection-only change keeps the same source and uses the live editor selection.
+        // Clipboard completion retains the initiating render's props.
+        if (disabledRef.current) return;
         if (format === "plain") {
           const selection = sourceSelection();
           if (!selection) { setPasteNotice("error"); return; }
@@ -668,7 +653,7 @@ export const MarkdownEditor = forwardRef<MarkdownEditorHandle, MarkdownEditorPro
         }
         const fence = String.fromCharCode(96).repeat(Math.max(3, longestBacktickRun(text) + 1));
         insertTechnicalBlock(fence + normalizedCodeLanguage(codeLanguage) + "\n" + text + "\n" + fence);
-      } catch { if (isCurrent()) setPasteNotice("error"); }
+      } catch { if (!disabledRef.current) setPasteNotice("error"); }
     }
 
     function clearInlineFormatting() {

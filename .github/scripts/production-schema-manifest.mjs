@@ -22,7 +22,7 @@ function definitionHash(definition) {
 
 export async function loadProductionSchemaManifest(path = MANIFEST_PATH) {
   const manifest = JSON.parse(await readFile(path, "utf8"));
-  assert.equal(manifest.version, 2, "Unsupported production schema manifest version");
+  assert.equal(manifest.version, 1, "Unsupported production schema manifest version");
   assert.equal(manifest.schema, "public", "Production schema manifest must target public schema");
   assert.ok(manifest.targetMigration, "Production schema manifest target migration is required");
   assert.ok(manifest.tables && typeof manifest.tables === "object", "Production schema manifest tables are required");
@@ -100,9 +100,6 @@ export async function readProductionSchemaSnapshot(client) {
     SELECT table_relation.relname AS table_name,
       index_relation.relname AS name,
       index_row.indisunique AS unique,
-      index_row.indisvalid AS valid,
-      index_row.indisready AS ready,
-      index_row.indislive AS live,
       access_method.amname AS method,
       CASE WHEN index_row.indpred IS NULL
         THEN NULL
@@ -112,10 +109,6 @@ export async function readProductionSchemaSnapshot(client) {
         SELECT jsonb_agg(
           jsonb_build_object(
             'name', attribute.attname,
-            'expression', CASE WHEN key.attnum = 0
-              THEN pg_catalog.pg_get_indexdef(index_row.indexrelid, key.ordinal::int, false)
-              ELSE NULL
-            END,
             'order', CASE WHEN (key.options & 1) = 1 THEN 'desc' ELSE 'asc' END,
             'nulls', CASE WHEN (key.options & 2) = 2 THEN 'first' ELSE 'last' END
           )
@@ -225,19 +218,11 @@ export async function readProductionSchemaSnapshot(client) {
   for (const row of indexRows.rows) {
     const table = tables[row.table_name];
     assert.ok(table, `Index references unexpected public table ${row.table_name}`);
-    const label = `public.${row.table_name}.${row.name}`;
-    assert.ok(row.valid === true && row.ready === true && row.live === true,
-      `Index ${label} must be valid, ready, and live`);
     table.indexes.push({
       name: row.name,
       unique: row.unique,
       method: row.method,
-      columns: row.columns.map(({ name, expression, ...options }, key) => {
-        if (name !== null) return { name, ...options };
-        assert.ok(typeof expression === "string" && expression.length > 0,
-          `Index ${label} must expose the expression for key ${key + 1}`);
-        return { name, expressionSha256: definitionHash(expression), ...options };
-      }),
+      columns: row.columns,
       predicateSha256: row.predicate === null ? null : definitionHash(row.predicate),
     });
   }

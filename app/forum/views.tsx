@@ -3402,7 +3402,6 @@ export function TopicView({
                   ref={replyEditorRef}
                   id="reply-body"
                   editorContextKey={`topic:${topic.id}:reply`} editorLocale={locale}
-                  clipboardTargetKey={activeReplyTargetPostId}
                   onAttachmentCancellationUnconfirmed={topicCancelNotice.report}
                   allowAttachmentUploads={canUploadAttachments && !freshDeniedReply && !deniedReplyRefreshing}
                   publicationIntent="reply"

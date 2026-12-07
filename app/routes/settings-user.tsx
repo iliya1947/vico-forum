@@ -10,7 +10,6 @@ import { requireSameOrigin } from "../forum/mutations.server";
 import { UserLocaleUnavailableError } from "../../db/hyperdrive-user-locale";
 import { AccountInactiveError, AccountMissingError } from "../../db/account-state";
 import { ForumRouteError } from "../forum/ui";
-import { useRedirectReceipt } from "../forum/use-redirect-receipt";
 import { SettingsShell } from "../settings/shell";
 import { settingsUserPath } from "../settings/paths";
 import { userLocaleWriterContext } from "../settings/user-locale-context";
@@ -101,7 +100,6 @@ export default function SettingsUserRoute() {
   const localAccountId = displayedUserId === state.accountId ? state.accountId : null;
   const { values: editor, temporary: editorTemporary } = useEditorPreferenceSnapshot(localAccountId);
   const pending = navigation.state !== "idle";
-  const localeSaved = useRedirectReceipt("save-locale", state.localeSaved);
   const savedLocale = state.availableLocales.some(option => option.tag === state.preferredLocale)
     ? state.preferredLocale! : "";
 
@@ -144,7 +142,7 @@ export default function SettingsUserRoute() {
         </Form>
         {!state.localeAvailable ? <p role="alert">{t("settingsLocaleUnavailable")}</p> : null}
         {result?.error ? <p role="alert">{t(localeErrorKeys[result.error])}</p> : null}
-        {localeSaved ? <p role="status">{t("settingsLocaleSaved")}</p> : null}
+        {state.localeSaved ? <p role="status">{t("settingsLocaleSaved")}</p> : null}
       </section>
       <section className="settings-editor-section" aria-labelledby="settings-editor-heading">
         <h3 id="settings-editor-heading">{t("settingsEditorHeading")}</h3>
