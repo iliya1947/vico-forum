@@ -1369,3 +1369,9 @@ SA-040: сверены две исходные ветви и конкретны�
 ### 09:36 UTC — CT-15 замкнут штатным Chromium, raw UI и Reader на одном stand
 
 Exact a990bff, PostgreSQL из 79 миграций, fr-CA активен, готового UI-пакета и активной UI machine policy нет. Пара реально сохранённых approved UI rows: ручное Popular отображается; машинное Search исключается и виден локальный RU fallback. На той же locale уже сохранённое машинное тело текущей редакции читается, а штатное раскрытие показывает точный исходник. Пройдено без JS и с гидратацией, локальные записи не менялись от GET, после проверки удалены только собственные fixtures. В сочетании с отдельными exact-browser invalidation/healthy compiled hit и точным Node policy selection контракт обычного source/read закрыт; X13 при отказе compiled остаётся отдельным дефектом. Никакой активации внешней policy, provider/Queue или CI.
+
+### 09:38 UTC — SA-051 native browser: удержанные завершения, не выполнение задач
+
+Exact main, 79 миграций, Chromium: добавлены только четыре синтетических сохранённых строки/факта для declared task outcomes. Current дал Completed +1, Stale +1, Failed/Terminal +2; два неизвестных кода сведены в одну группу с правдивой подписью «объединена или не показана». Родные ID, дата и task ID совпали ровно один раз в общей, смежной Background и Localization UI History; в Content этих UI фактов нет. Обычный Refresh и навигация не создали событий и не обработали очередь. В совокупности с прежним контрольным набором pending/processing/live/expired это покрывает обычный пассивный контракт SA-051; не обещает scheduler, provider или background deployment. X10 отдельно.
+
+P15: две независимые карты обратных потребителей подтвердили общий `HelpQuestionCards` у All/Open/Active/Solutions/Mine/Want to Help/For Me. Browser-подтверждение дефекта по-прежнему только All. Для будущей правки есть существующий `bestAnswer` EN/RU/HE; Similar и Attention используют отдельные представления и не изменяются.
