@@ -169,7 +169,7 @@ app/auth/auth-mail-urls.server.ts	A	SOURCE-READ	Полный исходный п
 app/auth/auth-mail.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–161); стык/браузер отдельно; stages/REVIEW.md
 app/auth/auth-mail.test.ts	E	HOLD-TESTS	
 app/auth/auth.server.test.ts	E	HOLD-TESTS	
-app/auth/auth.server.ts	A	OPEN	
+app/auth/auth.server.ts	A	SOURCE-READ	Полное чтение 1–794: обычные вход/выход/подтверждение/настройки; защита отдельно у Anora.
 app/auth/credential-auth-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–114); стык/браузер отдельно; stages/REVIEW.md
 app/auth/credential-creation-view.tsx	A	SOURCE-READ	Пакет исходников, весь файл (1–72); стык/браузер отдельно; stages/REVIEW.md
 app/auth/credential-lifecycle-endpoints.server.ts	A	SOURCE-READ	Пакет исходников, весь файл (1–151); стык/браузер отдельно; stages/REVIEW.md
@@ -704,7 +704,7 @@ db/forum-attachments.ts	D	SOURCE-READ	Пакет исходников, весь 
 db/forum-history.ts	D	SOURCE-READ	Полное чтение 1–47; для каталогов структура/отпечатки, не все переводы; runtime отдельно
 db/forum-identifiers.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–4); стык/браузер отдельно; stages/REVIEW.md
 db/forum-notifications.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–41); стык/браузер отдельно; stages/REVIEW.md
-db/forum-repository.ts	D	OPEN	
+db/forum-repository.ts	D	SOURCE-READ	Полный непрерывный проход 1–5449 четырьмя участками; потребители и отдельные runtime-ветки остаются.
 db/forum-service.test.ts	E	HOLD-TESTS	
 db/forum-service.ts	D	SOURCE-READ	Прочитан полностью 1–578; конечный runtime и связи отражаются отдельно.
 db/forum-structure-reader.ts	D	SOURCE-READ	Пакет исходников, весь файл (1–91); стык/браузер отдельно; stages/REVIEW.md
