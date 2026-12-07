@@ -84,7 +84,7 @@
 .node-version	X	OPEN	
 AGENTS.md	X	OPEN	
 AGENT_LOGIC_ERRORS.md	X	OPEN	
-PROJECT.md	X	OPEN	
+PROJECT.md	X	SOURCE-READ	Прочитан полностью (1–308); критерии и исполнения сопоставляются отдельно
 PROJECT_STATE.md	X	OPEN	
 README.md	X	OPEN	
 ROADMAP.md	X	OPEN	
@@ -257,9 +257,9 @@ app/forum/attachment-presentation.css	C	SOURCE-READ	Пакет исходник�
 app/forum/attachment-presentation.test.tsx	E	HOLD-TESTS	
 app/forum/attachment-presentation.tsx	C	SOURCE-READ	Пакет исходников, весь файл (1–47); стык/браузер отдельно; stages/REVIEW.md
 app/forum/attachment-r2.test.ts	E	HOLD-TESTS	
-app/forum/attachment-r2.ts	C	OPEN	
+app/forum/attachment-r2.ts	C	SOURCE-READ	Прочитан полностью (1–330); критерии и исполнения сопоставляются отдельно
 app/forum/attachment-request-context.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–24); стык/браузер отдельно; stages/REVIEW.md
-app/forum/attachment-storage-protocol.ts	C	OPEN	
+app/forum/attachment-storage-protocol.ts	C	SOURCE-READ	Прочитан полностью (1–7); критерии и исполнения сопоставляются отдельно
 app/forum/attachment-structural-validation.test.ts	E	HOLD-TESTS	
 app/forum/attachment-structural-validation.ts	C	OPEN	
 app/forum/attachment-validation.test.ts	E	HOLD-TESTS	
@@ -401,7 +401,7 @@ app/localization/registry.ts	P	SOURCE-READ	Пакет исходников, ве
 app/localization/request-context.test.ts	E	HOLD-TESTS	
 app/localization/request-context.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–105); стык/браузер отдельно; stages/REVIEW.md
 app/localization/resolver.test.ts	E	HOLD-TESTS	
-app/localization/resolver.ts	P	OPEN	
+app/localization/resolver.ts	P	SOURCE-READ	Прочитан полностью (1–134); критерии и исполнения сопоставляются отдельно
 app/localization/resource-loader-bundles.test.ts	E	HOLD-TESTS	
 app/localization/resource-loader.ts	P	SOURCE-READ	Пакет исходников, весь файл (1–78); стык/браузер отдельно; stages/REVIEW.md
 app/localization/resources.test.ts	E	HOLD-TESTS	
@@ -495,7 +495,7 @@ app/routes/api.ts	X	OPEN
 app/routes/attachment-download.test.ts	E	HOLD-TESTS	
 app/routes/attachment-download.ts	C	SOURCE-READ	Пакет исходников, весь файл (1–98); стык/браузер отдельно; stages/REVIEW.md
 app/routes/attachment-upload.test.ts	E	HOLD-TESTS	
-app/routes/attachment-upload.ts	C	OPEN	
+app/routes/attachment-upload.ts	C	SOURCE-READ	Прочитан полностью (1–288); критерии и исполнения сопоставляются отдельно
 app/routes/attention-admin-forum.test.ts	E	HOLD-TESTS	
 app/routes/attention-appeals.test.ts	E	HOLD-TESTS	
 app/routes/attention-history.test.ts	E	HOLD-TESTS	
@@ -824,8 +824,8 @@ doc_old/PROJECT_STATE_old_23.9.26_1.md	X	OPEN
 doc_old/docs/auth/AUTHORIZATION_old_22.9.26_1.md	X	OPEN	
 doc_old/docs/translation/PROVIDERS_AND_JOBS_old_22.9.26_1.md	X	OPEN	
 doc_old/docs/translation/STORAGE_AND_VERSIONING_old_22.9.26_1.md	X	OPEN	
-docs/ADMIN_PANEL.md	X	OPEN	
-docs/EDITOR.md	X	OPEN	
+docs/ADMIN_PANEL.md	X	SOURCE-READ	Прочитан полностью (1–995); критерии и исполнения сопоставляются отдельно
+docs/EDITOR.md	X	SOURCE-READ	Прочитан полностью (1–452); критерии и исполнения сопоставляются отдельно
 docs/PROJECT_HISTORY/PROJECT_HISTORY.md	H	REFERENCE-PENDING	
 docs/PROJECT_HISTORY/PROJECT_HISTORY_01.md	H	REFERENCE-PENDING	
 docs/PROJECT_HISTORY/PROJECT_HISTORY_02.md	H	REFERENCE-PENDING	
@@ -862,19 +862,19 @@ docs/PROJECT_HISTORY/PROJECT_HISTORY_32.md	H	REFERENCE-PENDING
 docs/PROJECT_HISTORY/PROJECT_HISTORY_33.md	H	REFERENCE-PENDING	
 docs/PROJECT_HISTORY/PROJECT_HISTORY_34.md	H	REFERENCE-PENDING	
 docs/PROJECT_HISTORY/PROJECT_HISTORY_35.md	H	REFERENCE-PENDING	
-docs/SETTINGS.md	X	OPEN	
-docs/SUPER_ADMIN.md	X	OPEN	
-docs/UI_UX_PASS.md	X	OPEN	
+docs/SETTINGS.md	X	SOURCE-READ	Прочитан полностью (1–449); критерии и исполнения сопоставляются отдельно
+docs/SUPER_ADMIN.md	X	SOURCE-READ	Прочитан полностью (1–433); критерии и исполнения сопоставляются отдельно
+docs/UI_UX_PASS.md	X	SOURCE-READ	Прочитан полностью (1–741); критерии и исполнения сопоставляются отдельно
 docs/auth/AUTHORIZATION.md	X	OPEN	
-docs/database/HYPERDRIVE.md	D	OPEN	
-docs/database/MIGRATIONS.md	D	OPEN	
-docs/moderation/COMPLAINTS.md	X	OPEN	
+docs/database/HYPERDRIVE.md	D	SOURCE-READ	Прочитан полностью (1–647); критерии и исполнения сопоставляются отдельно
+docs/database/MIGRATIONS.md	D	SOURCE-READ	Прочитан полностью (1–313); критерии и исполнения сопоставляются отдельно
+docs/moderation/COMPLAINTS.md	X	SOURCE-READ	Прочитан полностью (1–426); критерии и исполнения сопоставляются отдельно
 docs/translation/CONTENT_TRANSLATION.md	X	SOURCE-READ	Пакет исходников, весь файл (1–174); стык/браузер отдельно; stages/REVIEW.md
-docs/translation/LOCALES.md	X	OPEN	
+docs/translation/LOCALES.md	X	SOURCE-READ	Прочитан полностью (1–571); критерии и исполнения сопоставляются отдельно
 docs/translation/PROVIDERS_AND_JOBS.md	X	OPEN	
 docs/translation/RESEARCH.md	X	OPEN	
 docs/translation/STORAGE_AND_VERSIONING.md	X	OPEN	
-docs/translation/UI_TRANSLATION.md	X	OPEN	
+docs/translation/UI_TRANSLATION.md	X	SOURCE-READ	Прочитан полностью (1–453); критерии и исполнения сопоставляются отдельно
 drizzle.config.ts	D	OPEN	
 drizzle/0000_tan_johnny_storm.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–31); стык/браузер отдельно; stages/REVIEW.md
 drizzle/0001_seed-locales.sql	D	SOURCE-READ	Пакет исходников, весь файл (1–15); стык/браузер отдельно; stages/REVIEW.md
