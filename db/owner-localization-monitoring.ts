@@ -37,12 +37,25 @@ const ROW_LIMIT=10000;
 // String.length is available without encoding/copying the historical body.
 const MAX_MARKDOWN_REVISION_UNITS=1024*1024;
 const MAX_MARKDOWN_SNAPSHOT_UNITS=8*MAX_MARKDOWN_REVISION_UNITS;
+// Refuse oversized current/retained payloads before PostgreSQL sends the
+// strings to the Worker. This is separate from the parser budget.
+const MAX_CONTENT_SNAPSHOT_BYTES=8*1024*1024;
+
 type Reader=Pick<ClientBase,"query">;
 /** Complete input or explicit unavailability, never successful counts over a truncated prefix. */
 async function boundedRows<T extends QueryResultRow>(c:Reader,sql:string,args:unknown[]=[]):Promise<T[]>{
   const rows=(await c.query<T>(sql+` limit ${ROW_LIMIT+1}`,args)).rows;
   if(rows.length>ROW_LIMIT)throw new OwnerLocalizationUnavailableError("Localization verification capacity unavailable");
   return rows;
+}
+async function contentBytes(c:Reader, query:string, document:"original"|"translation", args:unknown[]=[]):Promise<bigint>{
+  const length=document==="original"?'octet_length("originalContent")::bigint':
+    `coalesce(octet_length("translatedContent"),0)::bigint + coalesce(octet_length(provider),0)::bigint
+      + coalesce(octet_length("providerModel"),0)::bigint + coalesce(octet_length(attribution),0)::bigint`;
+  const [size]=(await c.query<{count:string;bytes:string}>(`select count(*)::text count,
+    coalesce(sum(${length}),0)::text bytes from (${query} limit ${ROW_LIMIT+1}) measured`,args)).rows;
+  if(!size||BigInt(size.count)>BigInt(ROW_LIMIT))throw new OwnerLocalizationUnavailableError("Localization verification capacity unavailable");
+  return BigInt(size.bytes);
 }
 function deadlineCheck(until:number){if(performance.now()>until)throw new OwnerLocalizationUnavailableError("Localization verification deadline");}
 function counts(names:string[]):Record<string,bigint>{return Object.fromEntries(names.map(n=>[n,0n]));}
@@ -138,9 +151,20 @@ const results=`select 'topic-title'::text as "contentType",topic_id as "contentI
 export async function readLocalizationWeb(c:Reader,active:readonly string[],until:number){
   deadlineCheck(until);
   const observedAt=(await c.query<{at:string}>(`select ${exactTime} at`)).rows[0].at;
-  const revisions=await boundedRows<RevisionRow>(c,`select * from (${currentRevisions}) r`);
+  const revisionQuery=`select * from (${currentRevisions}) r`;
+  const translationQuery=`select * from (${results}) r where "targetLocale"=any($1::text[])`;
+  // readLocalizationWeb is called in a repeatable-read, read-only snapshot,
+  // so preflight and the bounded data reads see the same rows.
+  const originalBytes=await contentBytes(c,revisionQuery,"original");
   deadlineCheck(until);
-  const translations=await boundedRows<TranslationRow>(c,`select * from (${results}) r where "targetLocale"=any($1::text[])`,[active]);
+  const translatedBytes=await contentBytes(c,translationQuery,"translation",[active]);
+  deadlineCheck(until);
+  if(originalBytes+translatedBytes>BigInt(MAX_CONTENT_SNAPSHOT_BYTES)){
+    throw new OwnerLocalizationUnavailableError("Localization content verification capacity unavailable");
+  }
+  const revisions=await boundedRows<RevisionRow>(c,revisionQuery);
+  deadlineCheck(until);
+  const translations=await boundedRows<TranslationRow>(c,translationQuery,[active]);
   deadlineCheck(until);
   const resolutions=await boundedRows<{kind:string;id:string;locale:string;source:string}>(c,`select t.translation_kind kind,t.source_key id,t.target_locale locale,
     coalesce(tm.resolved_source_locale,bm.resolved_source_locale) source from translation_task_generation_heads h
