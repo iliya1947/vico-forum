@@ -11,7 +11,7 @@ export function createHyperdriveForumStructureReader(connectionString:string,aut
       if(isPostgresAvailabilityFailure(error)||isPostgresConnectionTimeout(error)||isPostgresQueryTimeout(error))
         throw new StructureReadUnavailableError("Structure read unavailable",{cause:error});
       throw error;
-    } finally { bestEffortDiscardClient(pool); }
+    } finally { await bestEffortDiscardClient(pool); }
   }
   return {readMoveContext:(actor,id)=>read(r=>r.readMoveContext(actor,id)),listDestinations:(actor,query)=>read(r=>r.listDestinations(actor,query))};
 }

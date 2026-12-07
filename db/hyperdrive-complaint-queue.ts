@@ -18,7 +18,7 @@ export function createHyperdriveComplaintQueue(connectionString: string, authori
     } catch(error) {
       if(isComplaintStorageUnavailable(error))throw new ComplaintStorageUnavailableError("complaint queue unavailable",{cause:error});
       throw error;
-    } finally {bestEffortDiscardClient(client);}
+    } finally {await bestEffortDiscardClient(client);}
   }
   return {
     readPrioritySettings:actor=>run(s=>s.readPrioritySettings(actor)),

@@ -172,7 +172,7 @@ Google связывается только явно из собственног�
 email. Better Auth отвечает за authentication/session и authoritative identity пользователя;
 application permissions разрешаются отдельно server-side.
 
-Единая auth-mail граница поддерживает адаптеры Resend/Brevo и локальный тестовый
+Единая auth-mail граница поддерживает адаптеры Resend/Brevo и локальный изолированный
 transport; provider-neutral anti-abuse/registration challenge foundation переиспользует
 серверную политику регистрации и DB-backed лимиты. В repository/local-CI завершены
 authentication lifecycle и pre-Stage-6 security gate. Реальная отправка писем,
@@ -289,7 +289,7 @@ detail documents.
   не развивается дальше без необходимости текущей продуктовой функции.
 - Обычная feature-разработка не должна зависеть от реального production rollout, Neon,
   Hyperdrive, Google OAuth или translation providers, если задачу можно полноценно проверить
-  локально и в CI.
+  имеющимися локальными средствами. Технический CI используют по необходимости.
 - External deployment, production migrations, реальные OAuth/provider credentials,
   infrastructure smoke и destructive/fault-injection проверки выполняются только когда
   этого требует текущий этап pre-release/release либо конкретная задача действительно не

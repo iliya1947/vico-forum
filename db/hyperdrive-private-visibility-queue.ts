@@ -22,7 +22,7 @@ export function createHyperdriveHiddenQueue(
         if (error instanceof HiddenQueueForbiddenError) throw error;
         throw new HiddenQueueUnavailableError();
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     },
     async inspect(actorId, target) {
@@ -33,7 +33,7 @@ export function createHyperdriveHiddenQueue(
         if (error instanceof HiddenQueueForbiddenError) throw error;
         throw new HiddenQueueUnavailableError();
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     },
     async revisions(actorId, target, before) {
@@ -44,7 +44,7 @@ export function createHyperdriveHiddenQueue(
         if (error instanceof HiddenQueueForbiddenError) throw error;
         throw new HiddenQueueUnavailableError();
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     },
     async attachment(actorId, topicId, postId, attachmentId) {
@@ -55,7 +55,7 @@ export function createHyperdriveHiddenQueue(
         if (error instanceof HiddenQueueForbiddenError) throw error;
         throw new HiddenQueueUnavailableError();
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     },
   };

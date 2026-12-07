@@ -16,7 +16,7 @@ export function createHyperdriveAdminUsers(connectionString: string): AdminUsers
         }
         throw error;
       } finally {
-        bestEffortDiscardClient(pool);
+        await bestEffortDiscardClient(pool);
       }
     },
   };

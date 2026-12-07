@@ -80,7 +80,7 @@ export function withForumAdministrativeRestrictions(
           ) throw new AuthorizationUnavailableError({ cause: error });
           throw error;
         } finally {
-          bestEffortDiscardClient(pool);
+          await bestEffortDiscardClient(pool);
         }
       })();
       blocked.set(key, current);

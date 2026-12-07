@@ -365,8 +365,8 @@ sources, with fixed read-only catalogs:
   successful external operation.
 
 A successful operational event remains one native `owner_events` identity
-through global/scoped History. Local transport/mock provider fixtures used in
-CI never claim a live Cloudflare/Neon/Google/provider integration. Monitoring
+through global/scoped History. Evidence from an isolated transport or provider does not confirm a live
+Cloudflare/Neon/Google/provider integration. Monitoring
 does not trigger R2 calls, translation-generation/provider work, Queue jobs,
 credential changes, background cleanup or a second audit writer. Sources
 distinguish measured, sampled, best-effort, disabled, unavailable, stale
@@ -426,7 +426,7 @@ privacy, keyboard/responsive and EN/RU/HE/RTL presentation. These checks
 do **not** establish deployed infrastructure, production migration/roles,
 live Google OAuth, real `VICO_OWNER_USER_ID`, active external
 provider/Queue operations or full security/event collection. Optional Owner visual polish
-is deferred and does not block the test launch. Functional and security acceptance for the
+is deferred and does not block the pilot launch. Functional and security acceptance for the
 working forum and external Stage 6 checks are still separate from the SA-08 implementation merge.
 No other disabled capability
 becomes implemented merely by documenting its approved destination.

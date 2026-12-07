@@ -1,3 +1,4 @@
+import { withPostgresCleanup } from "../db/postgres-deadlines";
 import {createHyperdriveOwnerOverview} from "../db/hyperdrive-owner-overview";
 import {ownerOverviewMonitoringContext} from "../app/super-admin/request-context";
 import {createHyperdriveOwnerIntegrations} from "../db/hyperdrive-owner-integrations";
@@ -210,8 +211,7 @@ async function applicationFetch(request: Request, env: Env, executionContext: Ex
     }
 }
 
-/** The default entrypoint never supplies local mail fixtures. A separate CI-only
- * entrypoint can inject the existing request-local mail boundary. */
+/** The default entrypoint uses the configured request-local mail boundary. */
 export function createApplication(createMailRuntime: RequestMailFactory = createRequestAuthMailRuntime,
   createChallengeRuntime?: RequestChallengeFactory) {
   return {
@@ -228,7 +228,10 @@ export function createApplication(createMailRuntime: RequestMailFactory = create
         return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
       };
       try {
-        return protect(await applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime));
+        return protect(await withPostgresCleanup(
+          executionContext?.waitUntil ? (task) => executionContext.waitUntil(task) : undefined,
+          () => applicationFetch(request, env, executionContext, createMailRuntime, createChallengeRuntime),
+        ));
       } catch (error) {
         if (!privateBoundary && !guestVerification) throw error;
         if (error instanceof Response && error.status < 500) return protect(error);
