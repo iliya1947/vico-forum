@@ -222,12 +222,12 @@ UX-A24	docs/UI_UX_PASS.md:223–229	PARTIAL	Real pins/latest/stats on category; 
 UX-A25	docs/UI_UX_PASS.md:230–233	PARTIAL	Wide more rows / narrow secondary content disclosure		Compact/expanded 3/2→10/6 доказано на 1100 px. Наблюдение на мобильном отдельно.
 UX-A26	docs/UI_UX_PASS.md:234–240	PARTIAL BROWSER + OPEN	Real stats and visible authenticated five-minute presence, 12 profile-linked members max		Local fresh control 0/1 link and ordinary presence preference before/after real heartbeats. Five-minute expiry, max 12 and additional external states separate.
 UX-A27	docs/UI_UX_PASS.md:244–246	OPEN	Question first; selected answer promoted while anchor unchanged; linear rest		OPEN
-UX-A28	docs/UI_UX_PASS.md:247–250	OPEN, RF1 specific replacement only	Selected best answer independent of explicit solved confirmation		OPEN, RF1 specific replacement only
+UX-A28	docs/UI_UX_PASS.md:247–250	PARTIAL BROWSER + OPEN	Selected best answer independent of explicit solved confirmation		Ordinary real Help Best Answer selection then replacement where both posts visible transfers profile count and question remains unsolved; RF1 hidden previous answer separate.
 UX-A29	docs/UI_UX_PASS.md:251–253	PARTIAL ordinary reply/quote and C02	Stable link, reply/selection quote and parent/direct links		PARTIAL ordinary reply/quote and C02
 UX-A30	docs/UI_UX_PASS.md:254–255	OPEN	Scan statuses, tags, relative activity, replies, actual unanswered filter		OPEN
 UX-A31	docs/UI_UX_PASS.md:256–257	OPEN	Full code editor semantics and LTR code under RTL		OPEN; EDIT area
 UX-A32	docs/UI_UX_PASS.md:258–259	PARTIAL_BROWSER	Unread anchor, drafts, notifications and persisted theme	Обычная цепочка read→два новых ответа→якорь первого→подтверждённый маркер последнего→Back/Reload→новый третий; счётчик 2→0→1.	Не покрывает быстрый Back до ACK или весь контур черновиков и уведомлений.
-UX-A33	docs/UI_UX_PASS.md:260–268,275	OPEN	Canonical forum profile identity fields/links and derived actual totals		OPEN
+UX-A33	docs/UI_UX_PASS.md:260–268,275	PARTIAL BROWSER + OPEN	Canonical forum profile identity fields/links and derived actual totals		Actual own Help root and two replies each increment one guest profile; best answer replacement on unsolved moves exact +1, same message counts. Ordinary/hidden branches and full field census separately.
 UX-A34	docs/UI_UX_PASS.md:269–270	BROWSER CONTROL VERIFIED	Own profile update validates bio+links; real readback		Current exact a990bff Own Profile readback recorded in REVIEW: Cancel no POST; 400 retains three edits, guest unchanged; 500 emoji, normalized GitHub and Website persisted, clearing all removes links. Stale A06 separately.
 UX-A35	docs/UI_UX_PASS.md:281–292	FAIL P04 stale Settings	Localized unfinished helper lists only actual unfinished items before launch		FAIL P04 stale Settings
 UX-B01	docs/UI_UX_PASS.md:296–324,327–343	OPEN	Shared shell without another presentation system; old preview not runtime evidence		OPEN
